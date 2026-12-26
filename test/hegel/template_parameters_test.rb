@@ -4,7 +4,7 @@
 # and leave a block named by the template alone.
 require "test_helper"
 require "hegel"
-require "sigfactory/templates"
+require "sigfactory/checker/templates"
 
 class TemplateParametersTest < Minitest::Test
   include Hegel::Syntax::Methods

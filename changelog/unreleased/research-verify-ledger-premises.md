@@ -1,0 +1,1 @@
+- With `SIGFACTORY_LEDGER=1`, the third column of `.sigfactory/ledger.tsv` is now `assumes_json`, a JSON array of strings. This keeps each hypothesis intact when its text contains commas. Regenerate older ledgers before running the Lean withdrawal checker. The checker rejects the old header because the original list cannot always be recovered.

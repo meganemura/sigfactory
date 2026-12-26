@@ -1,0 +1,452 @@
+# Generated from lib/sigfactory/rails/projected_scopes.rb with RBS::Inline
+
+module Sigfactory
+  # Where code loads records of a model with some of its columns through a
+  # relation that the signatures type as one of whole records. `select`
+  # with columns gives an untyped value, but that value goes on: a class
+  # method of the model runs inside it, so in `Order.select(:status).latest`
+  # the `first!` of `def self.latest = first!.id` loads a record whose id
+  # is nil, and code that a create or a scoping block runs reads the model
+  # in it. A relation given other columns in place is LateChanges'.
+  #
+  # A value is followed from a constant that names a model, an association
+  # by its name, or self on the class, through query methods, scopes, class
+  # methods, variables, collections, the parameters and the block of each
+  # def that a call may run, and what such a def gives. It is not followed
+  # through code that the texts do not hold, such as the members of a Struct
+  # or a cache, nor through a lambda's parameters.
+  #
+  # Pure: the texts and the models in, each model with the first path that
+  # does so out. Knows Prism and nothing of Rails' code, files, or Steep.
+  class ProjectedScopes
+    SELECTS: Array[Symbol]
+
+    # The query methods that give the relation on, with its columns.
+    KEEPS: Set[Symbol]
+
+    # The last names of the classes whose methods a class or a relation has
+    # beside those written for it.
+    SELVES: Array[String]
+
+    # The calls that give a query as Arel holds it.
+    ARELS: Array[Symbol]
+
+    # A text that may write a method of an object of Arel in place, or hands
+    # one of its classes on.
+    AREL_CHANGED: Regexp
+
+    # What a class or a relation answers without a record of its own query:
+    # SQL, names, a value the database counts, or a row it writes.
+    WITHOUT_RECORDS: Set[Symbol]
+
+    # The calls that run code of the model inside the relation: a block, or
+    # the callbacks of the record that Active Record makes in its scope.
+    MAKES: Set[Symbol]
+
+    # What only a class or a relation of records answers. On a receiver that
+    # the texts do not show, one of them may load a record of any model.
+    FINDERS: Set[Symbol]
+
+    SENDS: Array[Symbol]
+
+    # The calls that hand a relation to their block, whose receiver's
+    # columns it has.
+    YIELDS: Array[Symbol]
+
+    # What a constant keeps, which every read of it gives.
+    ALL_KINDS: Array[kind]
+
+    # What a parameter or a block gets followed: a class or a relation of
+    # whole records is not, since another call may give another one.
+    KINDS: Array[:chosen | :many]
+
+    # The calls that run their block with their receiver as self.
+    EVALS: Array[Symbol]
+
+    # A stretch of text with locals of its own: a def, a scope, or a body
+    # with the rest of its blocks. The models are those self is a class or a
+    # relation of there.
+    class Part < Data
+      attr_reader path(): String
+
+      attr_reader nodes(): Array[Prism::Node]
+
+      attr_reader body(): Prism::Node?
+
+      attr_reader models(): Set[String]
+
+      def self.new: (String path, Array[Prism::Node] nodes, Prism::Node? body, Set[String] models) -> instance
+                  | (path: String, nodes: Array[Prism::Node], body: Prism::Node?, models: Set[String]) -> instance
+
+      def self.members: () -> [ :path, :nodes, :body, :models ]
+
+      def members: () -> [ :path, :nodes, :body, :models ]
+    end
+
+    # A def, with the class or the module it is written in.
+    class Written < Data
+      attr_reader part(): Part
+
+      attr_reader parameters(): Prism::ParametersNode?
+
+      attr_reader owner(): String?
+
+      attr_reader in_module(): bool
+
+      attr_reader on_class(): bool
+
+      def self.new: (Part part, Prism::ParametersNode? parameters, String? owner, bool in_module, bool on_class) -> instance
+                  | (part: Part, parameters: Prism::ParametersNode?, owner: String?, in_module: bool, on_class: bool) -> instance
+
+      def self.members: () -> [ :part, :parameters, :owner, :in_module, :on_class ]
+
+      def members: () -> [ :part, :parameters, :owner, :in_module, :on_class ]
+    end
+
+    # Where a body is written: the classes and modules around it, and the
+    # models that a def on self there answers for.
+    class Place < Data
+      attr_reader path(): String
+
+      attr_reader nesting(): Array[String]
+
+      attr_reader models(): Set[String]
+
+      attr_reader in_module(): bool
+
+      attr_reader on_class(): bool
+
+      def self.new: (String path, Array[String] nesting, Set[String] models, bool in_module, bool on_class) -> instance
+                  | (path: String, nesting: Array[String], models: Set[String], in_module: bool, on_class: bool) -> instance
+
+      def self.members: () -> [ :path, :nesting, :models, :in_module, :on_class ]
+
+      def members: () -> [ :path, :nesting, :models, :in_module, :on_class ]
+    end
+
+    type kind = :whole | :chosen | :many
+
+    type key = [ kind, Integer | Symbol, Symbol ]
+
+    @direct: Hash[Integer, Set[Prism::Node]]
+
+    @models: Hash[String, Array[String]]
+
+    @every: Set[String]
+
+    @associations: Hash[String, Set[String]]
+
+    @made: Hash[String, Set[Symbol]]
+
+    @arel_changed: bool
+
+    @tables: Hash[String, String?]
+
+    @columns: Set[String]
+
+    @above: Hash[String, Set[String]]
+
+    @higher: Set[String]
+
+    @extended: Set[String]
+
+    @attributes: Set[Symbol]
+
+    @methods: Hash[Symbol, Array[Part]]
+
+    @defs: Hash[Symbol, Array[Written]]
+
+    @parts: Array[Part]
+
+    @held: Hash[key, Set[String]]
+
+    @seen: Hash[kind, Hash[Prism::Node, Set[String]]]
+
+    @before: Hash[kind, Hash[Prism::Node, Set[String]]]
+
+    @exits: Hash[Integer, Array[Prism::Node]]
+
+    @placed: Hash[Prism::ParametersNode, Hash[Prism::Node, Array[[ Symbol, Prism::Node ]]]]
+
+    @reads: Hash[[ String, Symbol ], bool]
+
+    @unread: Set[Symbol]
+
+    # The models with some of whose columns a record may be loaded so, each
+    # with the first path that does it.
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # @rbs scopes: Hash[String, Array[String]] -- the names of each model's scopes
+    # : (Hash[String, String], Array[Facts::Model], Hash[String, Array[String]]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model], Hash[String, Array[String]]) -> Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # @rbs scopes: Hash[String, Array[String]]
+    def initialize: (Hash[String, String] texts, Array[Facts::Model] models, Hash[String, Array[String]] scopes) -> void
+
+    # : () -> Hash[String, String]
+    def found: () -> Hash[String, String]
+
+    private
+
+    # A round reads each node of the app, so a node is found by its identity.
+    # : () -> Hash[kind, Hash[Prism::Node, Set[String]]]
+    def unseen: () -> Hash[kind, Hash[Prism::Node, Set[String]]]
+
+    # The models whose records the call may load with some of their columns.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> Set[String]
+    def projected_by: (Prism::CallNode, Part) -> Set[String]
+
+    # Whether the model's class method of the name may run the block it is
+    # given, in the scope it runs in itself. What the block reaches is not
+    # read: it may call anything of the app.
+    # @rbs model: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> bool
+    def runs_block?: (String, Symbol) -> bool
+
+    # Whether the model's class method or scope of the name may load a
+    # record in the scope it runs in, or hand that scope on.
+    # @rbs model: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> bool
+    def reads?: (String, Symbol) -> bool
+
+    # Whether one of the parts, or a def of the app that they may run, may
+    # load a record of the model. The scope is the thread's, so an object's
+    # method that spells the model reads it there as the class method does.
+    # @rbs model: String
+    # @rbs parts: Array[Part]
+    # : (String, Array[Part]) -> bool
+    def loads?: (String, Array[Part]) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # @rbs model: String
+    # @rbs own: bool -- whether self is the model in the part
+    # : (Prism::CallNode, Part, String, bool) -> bool
+    def record?: (Prism::CallNode, Part, String, bool) -> bool
+
+    # Whether the call's receiver may be the model's class or a relation of
+    # it.
+    # @rbs receiver: Prism::Node?
+    # @rbs part: Part
+    # @rbs model: String
+    # @rbs own: bool
+    # : (Prism::Node?, Part, String, bool) -> bool
+    def on?: (Prism::Node?, Part, String, bool) -> bool
+
+    # Whether self may be the model's class in the part.
+    # @rbs part: Part
+    # @rbs model: String
+    # : (Part, String) -> bool
+    def of?: (Part, String) -> bool
+
+    # The class methods and scopes of the name that the model may answer.
+    # @rbs model: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> Array[Part]
+    def answers: (String, Symbol) -> Array[Part]
+
+    # Whether the name is a scope of the model that no text writes out, as
+    # an enum makes one for each of its values: a where, which reads nothing.
+    # @rbs model: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> bool
+    def made?: (String, Symbol) -> bool
+
+    # The models that the value may be the class, a relation, or a
+    # collection of.
+    # @rbs node: Prism::Node?
+    # @rbs part: Part
+    # : (Prism::Node?, Part) -> Set[String]
+    def relation: (Prism::Node?, Part) -> Set[String]
+
+    # The models that the value may be a relation of with chosen columns.
+    # @rbs node: Prism::Node?
+    # @rbs part: Part
+    # : (Prism::Node?, Part) -> Set[String]
+    def projected: (Prism::Node?, Part) -> Set[String]
+
+    # The models of such relations that the value may hold as a collection.
+    # @rbs node: Prism::Node?
+    # @rbs part: Part
+    # : (Prism::Node?, Part) -> Set[String]
+    def gathered: (Prism::Node?, Part) -> Set[String]
+
+    # A round reads each value once: what a variable gains later in the
+    # round is read in the next one.
+    # @rbs node: Prism::Node?
+    # @rbs part: Part
+    # @rbs kind: kind
+    # : (Prism::Node?, Part, kind) -> Set[String]
+    def value: (Prism::Node?, Part, kind) -> Set[String]
+
+    # A branch may give any of its ends, and a body its last statement.
+    # @rbs node: Prism::Node
+    # @rbs part: Part
+    # @rbs kind: kind
+    # : (Prism::Node, Part, kind) -> Set[String]
+    def ends: (Prism::Node, Part, kind) -> Set[String]
+
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # @rbs kind: kind
+    # : (Prism::CallNode, Part, kind) -> Set[String]
+    def called: (Prism::CallNode, Part, kind) -> Set[String]
+
+    # Whether the call gives columns beside every one of the model's own, as
+    # `select(arel_table[Arel.star], votes.as("vote"))` does. An `as` that
+    # takes the name of a column of some model may hide it, and a `*` with no
+    # table may give a joined table's. The name goes into the SQL as it is,
+    # and so does SQL in a string, which may name more columns; only a query
+    # of its own stands in brackets.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> bool
+    def beside_all?: (Prism::CallNode, Part) -> bool
+
+    # Whether the node is a relation's query, or whether one finds a row.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def query?: (Prism::Node?) -> bool
+
+    # @rbs argument: Prism::Node
+    # @rbs receiver: Prism::Node?
+    # @rbs part: Part
+    # : (Prism::Node, Prism::Node?, Part) -> bool
+    def every_column?: (Prism::Node, Prism::Node?, Part) -> bool
+
+    # What the def or the scope gives: its last statement, or what a next or
+    # a return hands out.
+    # @rbs part: Part
+    # @rbs kind: kind
+    # : (Part, kind) -> Set[String]
+    def handed_out: (Part, kind) -> Set[String]
+
+    # @rbs sets: Array[Set[String]]
+    # : (Array[Set[String]]) -> Set[String]
+    def union: (Array[Set[String]]) -> Set[String]
+
+    # A variable that is no local is one by its name, whichever object holds
+    # it: a controller's is read in its concerns and its views.
+    # @rbs kind: kind
+    # @rbs part: Part
+    # @rbs name: Symbol
+    # : (kind, Part, Symbol) -> key
+    def variable: (kind, Part, Symbol) -> key
+
+    # Adds what the part gives, what its variables hold, and what its calls
+    # hand to a parameter or a block. A parameter holds only relations with
+    # chosen columns: what else a call gives it stays unknown, which stands
+    # for every model.
+    # @rbs part: Part
+    # : (Part) -> void
+    def hold: (Part) -> void
+
+    # @rbs key: key
+    # @rbs models: Set[String]
+    # : (key, Set[String]) -> void
+    def add: (key, Set[String]) -> void
+
+    # The parameters of the block written at the call.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol]
+    def yielded: (Prism::CallNode) -> Array[Symbol]
+
+    # Gives each argument to the parameter it reaches in every def the call
+    # may run.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> void
+    def hand: (Prism::CallNode, Part) -> void
+
+    # Each parameter with an argument it may take. A splat, or an optional
+    # parameter before a required one, ends what the place of an argument
+    # tells, so each argument goes to each parameter there.
+    # @rbs written: Prism::ParametersNode
+    # @rbs arguments: Array[Prism::Node]
+    # : (Prism::ParametersNode, Array[Prism::Node]) -> Array[[Symbol, Prism::Node]]
+    def taken: (Prism::ParametersNode, Array[Prism::Node]) -> Array[[ Symbol, Prism::Node ]]
+
+    # The defs that the call may run: on a class, its own and those above
+    # it, and anywhere else each one of the name.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> Array[Written]
+    def reached: (Prism::CallNode, Part) -> Array[Written]
+
+    # Whether self at the call is the model's class or a relation of it: in
+    # a scope or a class method, outside each block, which may run on
+    # another object.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> bool
+    def by_class?: (Prism::CallNode, Part) -> bool
+
+    # Whether the value is a part of a query as Arel holds it:
+    # `arel_table[:id]`, `votes.arel.as("vote")`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def arel?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def given: (Prism::CallNode) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+
+    # What a literal symbol or string says.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def word: (Prism::Node?) -> Symbol?
+
+    # The models that the constant may name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Set[String]
+    def named: (Prism::Node) -> Set[String]
+
+    # @rbs path: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # The class of the name with the ones above it that the texts write, by
+    # the last part of each name.
+    # @rbs name: String
+    # : (String) -> Set[String]
+    def line: (String) -> Set[String]
+
+    # Notes the class each class text names above it, the modules that code
+    # extends something with, and the names of the attributes.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> void
+    def survey: (Prism::Node) -> void
+
+    # Reads a body into parts: its defs and scopes, and the rest of it.
+    # @rbs place: Place
+    # @rbs node: Prism::Node?
+    # : (Place, Prism::Node?) -> void
+    def read: (Place, Prism::Node?) -> void
+
+    # @rbs place: Place
+    # @rbs node: Prism::Node
+    # @rbs nodes: Array[Prism::Node]
+    # : (Place, Prism::Node, Array[Prism::Node]) -> void
+    def walk: (Place, Prism::Node, Array[Prism::Node]) -> void
+
+    # @rbs place: Place
+    # @rbs node: Prism::DefNode
+    # : (Place, Prism::DefNode) -> void
+    def define: (Place, Prism::DefNode) -> void
+
+    # The nodes of a def or a scope, with those of its blocks.
+    # @rbs part: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def inside: (Prism::Node) -> Array[Prism::Node]
+  end
+end

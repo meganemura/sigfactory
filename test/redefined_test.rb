@@ -27,6 +27,10 @@ class RedefinedTest < Minitest::Test
 
   def places(text) = Sigfactory::Redefined.places({ PATH => text })
 
+  # Where the texts are the whole app and the booted app says which modules
+  # a library holds.
+  def whole(&) = Sigfactory::GivenNames.knowing(Sigfactory::GivenNames::Known.new(sent: {}, libraries: Set.new), &)
+
   def test_an_argument_pack_can_supply_both_an_eval_selector_and_its_body
     ["def self.run(*xs) = public_send(*xs)", "def self.run(...) = public_send(...)",
      "def run(*) = __send__(*)", "def run(*xs) = other.send(*xs)"].each do |dispatch|
@@ -74,6 +78,35 @@ class RedefinedTest < Minitest::Test
       end
     RUBY
     assert_empty places(text)
+  end
+
+  # Self of a macro's call is a class, and a singleton class is one: what the
+  # macro defines on its instances is then a class's own method.
+  def test_a_macro_of_an_owner_the_text_does_not_name_is_on_either_side
+    box = "class Box\n  def self.body = 1\n  def body = 1\n  class << self\n    extend Notes\n    has_note :body\n  end\nend\n"
+    [
+      "module Notes\n  def has_note(name) = define_method(name) { 2 }\nend\n",
+      "module Notes\n  def has_note(_name) = define_method(:body) { 2 }\nend\n",
+      "module Notes\n  def self.has_note(klass) = klass.define_method(:body) { 2 }\nend\n",
+      "module Notes\n  def has_note(name) = attr_reader(name)\nend\n",
+      "Hook = ->(klass) { klass.class_eval { def body = 2 } }\n"
+    ].each { |macro| assert_empty [[PATH, 2], [PATH, 3]] - places(box + macro).keys, macro }
+    assert_empty places("#{box}Box.define_method(:size) { 2 }\nclass Crate\n  define_method(:body) { 2 }\nend\n")
+  end
+
+  def test_a_splat_of_a_list_that_nothing_can_have_changed_gives_its_names
+    at = [PATH, 2]
+    lists = ["LIST = %i[size name]\n  attr_accessor *LIST", "LIST = %w[size].freeze\n  LIMIT = 3\n  attr_reader :id, *LIST\n  attr_writer *LIST", "attr_accessor *%i[size]",
+             "LIST = %i[size].freeze\n  include Notes\n  attr_accessor *LIST"]
+    lists.each do |text|
+      assert_empty places("class Box\n  def body = 1\nend\nclass Box\n  #{text}\nend\n"), text
+      assert_equal [at], places("class Box\n  def size = 1\nend\nclass Box\n  #{text}\nend\n").keys, text unless text.include?("attr_writer")
+    end
+    ["LIST = %i[size]\n  LIST << name\n  attr_accessor *LIST", "LIST = %i[size]\n  grow\n  attr_accessor *LIST", "LIST ||= %i[size]\n  attr_accessor *LIST",
+     "LIST = [name]\n  attr_accessor *LIST", "LIST = %i[size]\n  attr_accessor *LIST.push(name)", "LIST = %i[size]\n  attr_accessor(*LIST) { 1 }\n  attr_accessor *names",
+     "LIST = %i[size]\n  class << self\n    attr_accessor *LIST\n  end\n  attr_accessor *Other::LIST"].each do |text|
+      assert_equal [at], places("class Box\n  def body = 1\nend\nclass Box\n  #{text}\nend\n").keys, text
+    end
   end
 
   def test_another_file_counts_whatever_the_order
@@ -135,7 +168,24 @@ class RedefinedTest < Minitest::Test
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
     "prepend named in a list" => "class Box\n  def x = 1\nend\n%i[prepend].each { Box.send(_1, M) }\n",
-    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
+    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module with a macro" => "class Box\n  def x = 1\nend\nmodule M\n  gives :x\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module that hands itself on" => "class Box\n  def x = 1\nend\nmodule M\n  Kit.install(self)\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module a library's hook reaches" => "class Box\n  def x = 1\nend\nmodule M\n  extend Kit\nend\npick.prepend(M)\n",
+    "prepend on such a receiver where another module goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\nmodule N\n  define_method(:x) { 2 }\nend\npick.prepend(M)\nother.include(N)\n",
+    "prepend on such a receiver where a library's module goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M)\nother.include(Kit)\n",
+    "prepend on such a receiver where a value goes into any" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M)\nother.include(kit)\n",
+    "prepend on such a receiver beside another value" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.prepend(M, kit)\n",
+    "prepend on such a receiver in a module with a module of the name" => "class Box\n  def x = 1\nend\nmodule M\nend\nmodule Out\n  kind.prepend(M)\nend\n",
+    "prepend on such a receiver in a singleton class" => "class Box\n  def x = 1\nend\nmodule M\nend\nclass << Out\n  kind.prepend(M)\nend\n",
+    "prepend on such a receiver in a string" => "class Box\n  def x = 1\nend\nmodule M\nend\npick.class_eval(\"prepend M\")\n",
+    "prepend on such a receiver of a constant set by a call" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.const_set(:M, Kit)\npick.prepend(M)\n",
+    "prepend on such a receiver of a constant a call may set" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.const_set(name, Kit)\npick.prepend(M)\n",
+    "prepend on such a receiver of a constant removed by a send" => "class Box\n  def x = 1\nend\nmodule M\nend\nObject.send(:remove_const, :M)\npick.prepend(M)\n",
+    "prepend on such a receiver where Module answers prepend" => "class Box\n  def x = 1\nend\nmodule M\nend\nclass Module\n  define_method(:prepend) { |other| super(Kit) }\nend\npick.prepend(M)\n",
+    "prepend on such a receiver of a module that answers prepend" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:prepend) { |other| super(Kit) }\nend\npick.prepend(M)\nCrate.prepend(M)\n",
+    "prepend of a module that a superclass may hold too" => "class Box < Base\n  def x = 1\n  prepend M\nend\nclass Base\n  module M\n    define_method(:x) { 2 }\n  end\nend\nmodule M\nend\n",
+    "prepend on the constant of a module with a macro" => "class Box\n  def x = 1\nend\nmodule M\n  gives :x\nend\nBox.prepend(M)\n",
     "prepend through an alias" => "class Box\n  def x = 1\nend\nclass Module\n  alias pp prepend\nend\nBox.pp(M)\n",
     "prepend through alias_method" => "class Box\n  def x = 1\nend\nclass Module\n  alias_method :pp, :prepend\nend\nBox.pp(M)\n",
     "prepend_features on the module" => "class Box\n  def x = 1\nend\nmodule M\n  def x = 2\nend\nM.prepend_features(Box)\n",
@@ -148,6 +198,13 @@ class RedefinedTest < Minitest::Test
     "prepend of a module that includes another" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  include N\nend\n",
     "prepend of a module something else mixes into" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\nend\nM.include(N)\n",
     "prepend in a singleton class" => "class Box\n  def self.x = 1\n  class << self\n    prepend M\n  end\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend on a singleton class" => "class Box\n  def self.x = 1\nend\nmodule M\n  def x = 2\nend\nBox.singleton_class.prepend(M)\n",
+    "prepend on the singleton class of self" => "class Box\n  def self.x = 1\n  singleton_class.prepend M\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend on a singleton class of a module the texts do not define" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.prepend(Kit)\n",
+    "prepend on a singleton class of a module that includes another" => "class Box\n  def self.x = 1\nend\nmodule M\n  include Kit\nend\nBox.singleton_class.prepend(M)\n",
+    "prepend on a singleton class of a module with a macro" => "class Box\n  def self.x = 1\nend\nmodule M\n  gives :x\nend\nBox.singleton_class.prepend(M)\n",
+    "prepend on a singleton class of a constant a value sets" => "class Box\n  def self.x = 1\nend\nmodule M\nend\nM = Kit\nBox.singleton_class.prepend(M)\n",
+    "prepend on the singleton class of a constant a value sets" => "class Box\n  def self.x = 1\nend\nmodule M\nend\nTop = Box\nTop.singleton_class.prepend(M)\n",
     "prepend of a new module" => "class Box\n  def x = 1\nend\nBox.prepend(Module.new { define_method(:x) { 2 } })\n",
     "prepend on a receiver the text does not settle" => "class Box\n  def self.x = 1\nend\nobj.prepend(M)\n",
     "prepend on self in a block" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\nhook { prepend M }\n",
@@ -178,6 +235,8 @@ class RedefinedTest < Minitest::Test
     "delegate with a computed prefix" => "class Box\n  def any_x = 1\n  delegate :x, to: :other, prefix: name\nend\n",
     "class_attribute" => "class Box\n  def x? = 1\n  class_attribute :x\nend\n",
     "class_attribute on the class" => "class Box\n  def self.x = 1\n  class_attribute :x\nend\n",
+    "config_accessor" => "class Box\n  def x = 1\n  config_accessor :x\nend\n",
+    "config_accessor on the class" => "class Box\n  def self.x = 1\n  config_accessor :x\nend\n",
     "cattr_accessor" => "class Box\n  def x = 1\n  cattr_accessor :x\nend\n",
     "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
     "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",
@@ -196,15 +255,32 @@ class RedefinedTest < Minitest::Test
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
 
+  # No constant names such a class, but the module's method runs on its
+  # objects, where the class's own def answers first.
+  def test_a_def_of_a_class_made_from_nothing_counts_for_the_modules_that_its_block_mixes_in
+    ["Class.new do\n  include Box\n  def x = 2\nend", "Class.new do\n  extend Box\n  def self.x = 2\nend", "Struct.new(:y) do\n  include mod\n  def x = 2\nend",
+     "Class.new do\n  [Box].each { include(_1) }\n  def x = 2\nend"].each do |made|
+      assert_includes places("module Box\n  def x = 1\nend\ndef make(mod)\n  kind = #{made}\n  kind.new.x\n  7\nend\n").keys, [PATH, 2], made
+    end
+  end
+
   def test_each_later_definition_of_the_name_withdraws_the_def
     REPLACED.each do |label, text|
       assert_equal [[PATH, 2]], places(text).keys, label
+      assert_equal [[PATH, 2]], whole { places(text) }.keys, label
     end
   end
 
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "def in a class made from nothing" => "module Box\n  def x = 1\nend\nkind = Class.new { def x = 2 }\nkind.new.x\n",
+    "def in a made class beside an include of another module" => "module Box\n  def x = 1\nend\nmodule Crate\nend\nkind = Class.new do\n  include Crate\n  def x = 2\nend\nkind.new.x\n",
+    "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
+    "prepend on self in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  private\n    define_method(:y) { 2 }\nend\non_load(:box) { prepend M }\n",
+    "prepend of a concern in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  extend ActiveSupport::Concern\n  included { before_action :y }\n  define_method(:y) { 2 }\nend\non_load(:box) { |kind| kind.prepend ::M }\n",
+    "include in a new class" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\nClass.new.include(Kit).new\n",
+    "prepend on a singleton class of a module without the name" => "class Box\n  def self.x = 1\nend\nmodule M\n  def y = 2\nend\nBox.singleton_class.prepend(M)\n",
     "prepend of a module without the name" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\n",
     "extend on a self the text does not settle" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\nhook { extend Other }\n",
     "prepend in a class body in a block" => "hook do\n  class Box\n    def x = 1\n    prepend M\n  end\nend\nmodule M\n  def y = 2\nend\n",
@@ -228,6 +304,9 @@ class RedefinedTest < Minitest::Test
     "result with no template" => "class Box\n  def x = 1\nend\nreport.result\n",
     "load of a gem executable" => "class Box\n  def x = 1\nend\nload Gem.bin_path(\"rake\", \"rake\")\n",
     "load of data" => "class Box\n  def x = 1\nend\nMarshal.load(data)\n",
+    "run beside a heredoc that opens with the word of a template class" => "class Box\n  def x = 1\nend\nerb_template <<~ERB\n  <b></b>\nERB\nRake.application.run\n",
+    "run beside a text for people that names a template class" => "class Box\n  def x = 1\nend\nstep \"Style: ERB\", \"bundle exec erb_lint --lint-all\"\nRake.application.run\n",
+    "run beside a text with a value that names a template class" => "class Box\n  def x = 1\nend\nputs \"ERB files: \#{Dir['*.erb'].size}\"\nRake.application.run\n",
     "run of an example beside a template escape" => "class Box\n  def x = 1\nend\nERB::Util.html_escape(text)\naround { |example| example.run }\n"
   }.freeze
 
@@ -282,6 +361,8 @@ class RedefinedTest < Minitest::Test
     "prepend of a new module whose def defines" => "class Box\n  def x = 1\nend\nfns = Module.new do\n  def y\n    def x = 2\n  end\nend\non_load { prepend fns }\n",
     "eval of an instruction sequence" => "class Box\n  def x = 1\nend\nRubyVM::InstructionSequence.compile(code).eval\n",
     "result of a template" => "class Box\n  def x = 1\nend\nERB.new(code).result\n",
+    "result of a template from a heredoc" => "class Box\n  def x = 1\nend\nt = ERB.new(<<~ERB)\n  <b></b>\nERB\nkeep(t)\nview.result\n",
+    "result where a heredoc names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(<<~ERB.strip).new(code)\n  ERB\nERB\nview.result\n",
     "to_proc of a definer" => "class Box\n  def x = 1\nend\n:define_method.to_proc.call(Box, :x) { 2 }\n",
     "block argument of a template runner" => "class Box\n  def x = 1\nend\n[ERB.new(code)].each(&:result)\n",
     "method object of a definer bound elsewhere" => "class Box\n  def x = 1\nend\nOther.method(:define_method).unbind.bind_call(Box, :x) { 2 }\n",
@@ -309,7 +390,13 @@ class RedefinedTest < Minitest::Test
     "load of a gem executable where a nested Gem answers" => "class Box\n  def x = 1\n  module Gem\n    def self.bin_path(*) = path\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "load of a gem executable where a nested Gem is opened" => "class Box\n  def x = 1\n  class Gem < Finder\n  end\n  load Gem.bin_path(\"rake\", \"rake\")\nend\n",
     "result where a template class is a value" => "class Box\n  def x = 1\nend\nk = Erubi::Engine\nrender_with(k).run\n",
-    "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n"
+    "result where a string names a template class" => "class Box\n  def x = 1\nend\nObject.const_get(\"ERB\").new(code)\nview.result\n",
+    "result where a string of code makes a template" => "class Box\n  def x = 1\nend\nt = eval(\"ERB.new code\")\nview.result\n",
+    "result where a sent string of code makes a template" => "class Box\n  def x = 1\nend\nt = view.send(:instance_eval, \"ERB.new code\")\nview.result\n",
+    "result where a value in a text makes a template" => "class Box\n  def x = 1\nend\nputs \"ERB files: \#{@t = ERB.new(code)}\"\nview.result\n",
+    "result where a class's name is cut out of a list" => "class Box\n  def x = 1\nend\n\"ERB,Haml\".split(\",\").map { Object.const_get(_1).new(code) }\nview.result\n",
+    "result where a class's name is cut out of a setting" => "class Box\n  def x = 1\nend\nObject.const_get(YAML.load(\"engine: ERB\")[\"engine\"]).new(code)\nview.result\n",
+    "result where a method of the app takes a text with a class's name" => "class Box\n  def x = 1\nend\ndef step(text) = Object.const_get(text.split.last).new(code)\nstep(\"Style: ERB\")\nview.result\n"
   }.freeze
 
   def test_a_receiver_the_text_does_not_name_may_hold_any_class
@@ -379,6 +466,18 @@ class RedefinedTest < Minitest::Test
     assert_empty places(unrelated)
   end
 
+  # A method of Object, Kernel, or the top of a file runs on any class and on a
+  # singleton class, where it defines class methods.
+  def test_a_definer_that_every_object_answers_reaches_a_singleton_class
+    box = "class Box\n  def self.x = 1\n  class << self\n    mk :x\n  end\nend\n"
+    ["class Object\n  def mk(name) = define_method(name) { 2 }\nend\n", "module Kernel\n  def mk(name) = attr_accessor(name)\nend\n", "def mk(_name) = define_method(:x) { 2 }\n",
+     "module Notes\n  def mk(name) = define_method(name) { 2 }\nend\nclass Object\n  include Notes\nend\n"].each do |definer|
+      assert_includes places(definer + box).keys, [PATH, definer.lines.size + 2], definer
+    end
+    other = "class Object\n  def mk(name) = name\nend\n"
+    assert_empty places(other + box)
+  end
+
   # A method_missing that passes the missed call on as it came defines
   # what the call names, which counts where the call is written.
   def test_a_missed_call_passed_on_counts_where_it_is_written
@@ -395,6 +494,13 @@ class RedefinedTest < Minitest::Test
     assert_includes places(changed).keys, [PATH, 2]
     added = "class Box\n  def x = 1\nend\nclass Proxy\n  def method_missing(name, *args) = @target.send(name, :x, *args)\nend\n"
     assert_includes places(added).keys, [PATH, 2]
+  end
+
+  # A tracer runs between two lines and may write the local there.
+  def test_a_literal_local_beside_a_tracer
+    held = "class Box\n  def x = 1\n  def named\n    a = 1\n    @tracer.enable\n    a.define_method(:x) { 2 }\n  end\nend\n"
+    assert_empty places(held)
+    ["TracePoint.new(:line) { |at| at.binding.local_variable_set(:a, Box) }\n", "set_trace_func(HOOK)\n", "Thread.current.add_trace_func(HOOK)\n"].each { |tracer| refute_empty places(held + tracer), tracer }
   end
 
   # A local that only ever holds a literal holds no module.
@@ -436,6 +542,15 @@ class RedefinedTest < Minitest::Test
     assert_includes places(shadowed).keys, [PATH, 2]
   end
 
+  # A callback runs its block on an object, whose own method stands ahead of
+  # the class's.
+  def test_a_block_in_a_class_body_may_put_a_method_on_an_object
+    kinds = "class Box\n  %s\n  def x = 1\nend\nclass Other\n  def x = 1\nend\n"
+    ["before_go { define_singleton_method(:x) { 2 } }", "before_go { extend Kit }", "before_go { items.each { extend Kit } }"].each { assert_equal [[PATH, 3]], places(format(kinds, _1)).keys, _1 }
+    ["included { extend Kit }", "Class.new { extend Kit }", "before_go { define_singleton_method(:y) { 2 } }"].each { assert_empty places(format(kinds, _1)), _1 }
+    assert_equal [[PATH, 3]], places(format(kinds, "included { before_go { extend Kit } }")).keys
+    assert_empty places("ActiveSupport.on_load(:active_record) { extend Kit }\ntask { extend Kit }\n" + format(kinds, ""))
+  end
   # A module's instance method reaches the classes that extend it, and
   # any class where an extend the texts do not settle may lend it.
   def test_a_module_method_reaches_the_classes_that_extend_it
@@ -462,8 +577,82 @@ class RedefinedTest < Minitest::Test
 
   def test_another_name_or_owner_keeps_the_def
     KEPT.each do |label, text|
-      assert_empty places(text), label
+      assert_empty whole { places(text) }, label
     end
+  end
+
+  # Active Support prepends the class methods of a concern to the singleton
+  # class of what the concern is prepended to.
+  def test_a_prepended_concern_puts_its_class_methods_ahead
+    box = "class Box\n  def self.x = 1\nend\n"
+    ["Box.prepend(M)", "hook { |kind| kind.prepend M }", "class Box\n  prepend M\nend"].each do |code|
+      {
+        "class_methods do\n    def x = 2\n  end" => true, "module ClassMethods\n    def x = 2\n  end" => true,
+        "module ClassMethods\n    include Kit\n  end" => true, "class_methods do\n    define_method(NAME) { 2 }\n  end" => true,
+        "class_methods(&BODY)" => true, "ClassMethods = Kit" => true, "class_methods do\n    private\n    def y = 2\n  end" => false,
+        "module ClassMethods\n    def y = 2\n  end" => false
+      }.each do |body, replaced|
+        text = "#{box}module M\n  extend ActiveSupport::Concern\n  #{body}\nend\n#{code}\n"
+        assert_equal replaced, whole { places(text) }.key?([PATH, 2]), "#{body} with #{code}"
+      end
+      text = "#{box}module N\n  class_methods do\n    def x = 2\n  end\nend\nmodule M\n  include N\nend\n#{code}\n"
+      assert_includes whole { places(text) }.keys, [PATH, 2], code
+    end
+  end
+
+  # A text may mix a module into the one that Active Support makes for the
+  # class_methods block.
+  def test_a_module_mixed_into_the_class_methods_of_a_concern
+    text = "class Box\n  def self.x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  extend ActiveSupport::Concern\n  class_methods do\n    def y = 2\n  end\nend\nBox.prepend(M)\n"
+    assert_empty whole { places(text) }
+    ["M::ClassMethods.include(Kit)", "def go = ::M::ClassMethods.include(::Kit)", "M::ClassMethods.prepend(Lib)", "module M\n  ClassMethods.include(Kit)\nend"].each do |code|
+      # A module that no text defines may put any name ahead of the block's def.
+      expected = code.include?("prepend(Lib)") ? [[PATH, 2], [PATH, 10]] : [[PATH, 2]]
+      assert_equal expected, whole { places("#{text}#{code}\n") }.keys, code
+    end
+  end
+
+  # What each class of a written list gets goes into no other module. Where
+  # the text does not settle what the parameter holds, it may be any.
+  def test_a_module_put_into_each_class_of_a_list
+    text = "class Box\n  def x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  def y = 2\nend\nBox.prepend(M)\n"
+    ["[Tin, Out::Lid].each { |kind| kind.include Kit }", "[Tin].each do |kind|\n  kind.include(Kit)\n  kind.before_action :y\nend",
+     "Out::Lid.class_eval do\n  before_action :y\n  include Kit\nend", "Tin.class_exec { self.include(Kit) }"].each do |code|
+      assert_empty whole { places("#{text}#{code}\n") }, code
+    end
+    ["[Tin, M].each { |kind| kind.include Kit }", "[Tin, row].each { |kind| kind.include Kit }", "[*KINDS].each { |kind| kind.include Kit }", "KINDS.each { |kind| kind.include Kit }",
+     "[Tin].each { |kind| other.include Kit }", "[Tin].each { |kind, other| other.include Kit }", "[Tin].each { |kind| kind = row; kind.include Kit }", "[Tin].each { |kind| run(binding); kind.include Kit }",
+     "[Tin].map { |kind| kind.include Kit }", "[Tin].each { |kind| run { |kind| kind.include Kit } }",
+     "M.class_eval { include Kit }", "kind.class_eval { include Kit }", "Tin.class_eval { run { include Kit } }", "Tin.instance_exec(M) { |kind| kind.include Kit }", "Tin.class_exec(M) { |kind| kind.include Kit }"].each do |code|
+      assert_includes whole { places("#{text}#{code}\n") }.keys, [PATH, 2], code
+    end
+  end
+
+  # A new class goes into nothing, so what it includes reaches no other one.
+  # Another `new` may give back a module that is put ahead of the class.
+  def test_a_new_class_that_includes_a_module
+    text = "class Box\n  def x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  def y = 2\nend\npick.prepend(M)\n"
+    ["Class.new.include(Kit)", "def go = ::Class.new(Box).include(::Kit)", "Class.new.include(Lib)", "class Pages\n  def new = 1\n  def self.new = super\nend\nClass.new.include(Kit)",
+     "module F\n  def self.new = 1\nend\nClass.new.include(Kit)", "load Gem.bin_path(\"rake\", \"rake\")\nClass.new.include(Kit)", "hook { extend M }\nClass.new.include(Kit)",
+     # Class has a `new` of its own, ahead of what every object gets.
+     "include Lib\nClass.new.include(Kit)", "class Module\n  def new = M\nend\nClass.new.include(Kit)", "def new = M\nClass.new.include(Kit)"].each { |code| refute_includes whole { places("#{text}#{code}\n") }.keys, [PATH, 2], code }
+    ["class Pages\n  class Class\n    def self.new = M\n  end\n  def go = Class.new.include(::Kit)\nend", "class Pages < Lib\n  def go = Class.new.include(::Kit)\nend", "Other.new.include(Kit)"].each do |code|
+      assert_includes whole { places("#{text}#{code}\n") }.keys, [PATH, 2], code
+    end
+    ["module F\n  def new = M\nend\n::Class.singleton_class.prepend(F)", "module F\n  def new = M\nend\nClass.extend(F)", "class Class\n  def new = M\nend", "class Module\n  def self.new = M\nend", "def Class.new = M", "def Object.new = M", "Class.prepend(Lib)",
+     "Class = Other", "Class.extend(Lib)", "class Class\n  extend Lib\nend", "class Object\n  extend Lib\nend", "hook { extend Lib }", "Class.singleton_class.include(Lib)", "Lib.extend_object(Class)", "row.extend(Lib)", "Class.define_singleton_method(:new) { M }", "class << Class\n  alias new itself\nend"].each do |code|
+      assert_includes whole { places("#{text}#{code}\nClass.new.include(Kit)\n") }.keys, [PATH, 2], code
+      assert_includes whole { places("#{text}#{code}\nClass.new.include(row)\n") }.keys, [PATH, 2], code
+    end
+  end
+
+  # A gem's module that the text opens again has names the text does not
+  # show, and no booted app says which modules those are.
+  def test_a_prepend_on_an_unknown_receiver_puts_any_name_ahead_outside_an_app
+    ["prepend on a receiver the text does not name", "prepend on self in the block of a hook", "prepend of a concern in the block of a hook"].each do |label|
+      assert_equal [[PATH, 2]], places(KEPT.fetch(label)).keys, label
+    end
+    assert_empty places(KEPT.fetch("prepend of a module without the name"))
   end
 
   # A module made from plain defs in a local puts only their names ahead,
@@ -489,28 +678,31 @@ class RedefinedTest < Minitest::Test
 
   # A class_eval of a string a class method interpolates with its
   # parameter defines what each literal argument of its calls makes of
-  # the string, and nothing else, unless SIGFACTORY_STRING_MACROS=0.
+  # the string, and nothing else.
   MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
 
-  def macro_places(text, switch = nil)
-    ENV["SIGFACTORY_STRING_MACROS"] = switch
-    Sigfactory::Redefined.places({ PATH => text })
-  ensure
-    ENV.delete("SIGFACTORY_STRING_MACROS")
-  end
-
-  # Set to 0, the switch withholds every def of the class again, as a
-  # computed class_eval does.
-  def test_string_macros_turned_off_hold_every_def
-    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
-    assert_includes macro_places(text, "0").keys, [PATH, 2]
-    refute_includes macro_places(text).keys, [PATH, 2]
-  end
+  def macro_places(text) = Sigfactory::Redefined.places({ PATH => text })
 
   def test_a_string_macro_defines_the_names_its_literal_arguments_make
     text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
     refute_includes macro_places(text).keys, [PATH, 2]
     assert_includes macro_places(text).keys, [PATH, 3]
+    # A default that is a literal runs no code before the string.
+    refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = [nil, 1], some: { a: :b })")).keys, [PATH, 2]
+    # A call that passes nothing reaches neither the name nor the frame.
+    refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = LIMIT, some: some_by_default)")).keys, [PATH, 2]
+  end
+
+  # The string runs on the class whose body calls the macro, and a call
+  # from another place leaves open which class that is.
+  def test_a_string_macro_defines_on_the_class_that_calls_it
+    text = "class Tin < Base\n  def body = 1\nend\nclass Box < Base\n  has_note :body\nend\n#{MACRO}"
+    assert_empty macro_places(text)
+    assert_empty macro_places(text.sub("  has_note :body", "  self.has_note(:body) if ready"))
+    ["  Tin.has_note :body", "  run { has_note :body }", "  def self.go = has_note(:body)", "  class << self\n    has_note :body\n  end"].each do |call|
+      assert_equal [[PATH, 2]], macro_places(text.sub("  has_note :body", call)).keys, call
+    end
+    assert_equal [[PATH, 2]], macro_places(text.sub("Box < Base", "Tin < Base")).keys
   end
 
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
@@ -527,42 +719,20 @@ class RedefinedTest < Minitest::Test
       "another interpolation" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name}\#{suffix} = 1\"\n  end\nend\n",
       "a condition around it" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\" if ready\n  end\nend\n",
       "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that writes the parameter" => "#{box}class Base\n  def self.has_note(name, extra = (name = :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a keyword default that writes it" => "#{box}class Base\n  def self.has_note(name, extra: (name = :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that changes the string it holds" => "#{box}class Base\n  def self.has_note(name, extra = name.replace('x'))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that calls a method with it" => "#{box}class Base\n  def self.has_note(name, extra = [turn(name)])\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default in a hash that runs code" => "#{box}class Base\n  def self.has_note(name, extra = { a: binding })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that writes through the one before it" => "#{box}class Base\n  def self.has_note(name, extra = frame, more = extra.local_variable_set(:name, :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that hands a block" => "#{box}class Base\n  def self.has_note(name, extra = some { name = :x })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that runs code before a constant path" => "#{box}class Base\n  def self.has_note(name, extra = (turn(name); Object)::String)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",
       "a block argument of a computed name" => "#{box}def run(name) = [Box].each(&name)\n#{MACRO}",
       "a block parameter the def writes" => "#{box}def run(&block)\n  block = :has_note\n  [Box].each(&block)\nend\n#{MACRO}"
     }.each do |label, text|
       assert_includes macro_places(text).keys, [PATH, 2], label
-    end
-  end
-
-  # A send of a computed name sends only the literals every call of its
-  # method passes for that parameter, positional or keyword.
-  SENDS_MACRO = <<~RUBY
-    class Base
-      def self.within(parent, via:)
-        define_method(:up) { send(parent) }
-        define_method(:all) { up.public_send(via) }
-      end
-    end
-    class Leaf < Base
-      within :book, via: :leaves
-    end
-  RUBY
-
-  def test_a_send_of_a_macro_parameter_sends_the_literals_its_calls_pass
-    assert_equal({ [PATH, 3] => ["book"], [PATH, 4] => ["leaves"] }, Sigfactory::Redefined.macro_sends({ PATH => SENDS_MACRO }))
-    {
-      "a computed argument" => "#{SENDS_MACRO}class Twig < Base\n  within field, via: :twigs\nend\n",
-      "a missing keyword" => "#{SENDS_MACRO}class Twig < Base\n  within :x, **opts\nend\n",
-      "a binding" => "#{SENDS_MACRO}binding\n",
-      "the parameter written" => SENDS_MACRO.sub("define_method(:up)", "parent = other\n    define_method(:up)"),
-      "the name as a value" => "#{SENDS_MACRO}Leaf.send(:within, :x, via: :y)\n",
-      "a send in the macro's own body" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "send(parent)"),
-      "a send in a block that makes no method" => SENDS_MACRO.sub("define_method(:up) { send(parent) }", "[1].each { send(parent) }"),
-      "no call of the macro" => SENDS_MACRO.sub("  within :book, via: :leaves\n", "")
-    }.each do |label, text|
-      assert_nil Sigfactory::Redefined.macro_sends({ PATH => text })[[PATH, 3]], label
     end
   end
 
@@ -628,71 +798,78 @@ class RedefinedTest < Minitest::Test
     Box.has_markup :text
   RUBY
 
-  def with_interpolated_eval
-    saved = ENV.delete("SIGFACTORY_INTERPOLATED_EVAL")
-    ENV["SIGFACTORY_INTERPOLATED_EVAL"] = "1"
-    yield
-  ensure
-    saved.nil? ? ENV.delete("SIGFACTORY_INTERPOLATED_EVAL") : ENV["SIGFACTORY_INTERPOLATED_EVAL"] = saved
-  end
-
-  def test_an_interpolated_eval_replaces_any_name_while_the_switches_are_off
-    found = macro_places(INTERPOLATED, "0")
-    assert_equal ["class_eval of a string at lib/box.rb:3 may replace it"], found.values.uniq
-    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-  end
-
-  # With string macros on, the literal call settles the macro: only the
-  # name its argument makes is replaced.
-  def test_string_macros_read_an_interpolated_heredoc_by_default
+  # The literal call settles the macro: only the name its argument makes
+  # is replaced.
+  def test_string_macros_read_an_interpolated_heredoc
     assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, places(INTERPOLATED))
-  end
-
-  def test_an_interpolated_eval_replaces_only_the_names_the_calls_settle
-    with_interpolated_eval do
-      found = places(INTERPOLATED); warn found.inspect
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
   end
 
   def test_a_computed_call_of_the_macro_leaves_the_eval_open
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup key")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_a_computed_send_with_an_argument_leaves_the_eval_open
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.public_send(meth, :text)")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_an_instance_send_of_the_name_alone_does_not_open_the_eval
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup :text\nBox.new.public_send(name)")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
+    found = places(text)
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
   end
 
   def test_a_body_interpolation_that_is_not_the_parameter_leaves_the_eval_open
     text = INTERPOLATED.sub("      def \#{name}\n        1\n      end", "      def \#{name}\n        \#{code}\n      end")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
+  end
+
+  def test_a_send_of_a_literal_name_is_read_as_the_call
+    [":define_singleton_method, :x", ":redefine_method, :x", ":class_attribute, :x", ":delegate, :x, to: :y", ":alias_attribute, :x, :y"].each do |given|
+      %w[send public_send __send__ try].each do |by|
+        assert places("class Box; def self.x = 1; def x = 1; end\nBox.#{by}(#{given})").any?, "#{by} #{given}"
+      end
     end
+    %w[Box.redefine_method(:x)\ {\ 1\ } Box.try(name,\ :x) go\ =\ Box.method(:class_attribute)].each do |call|
+      assert places("class Box; def x = 1; end\n#{call}").any?, call
+    end
+    assert_empty places("class Box; def x = 1; end\nBox.try(:y, :x)")
+  end
+
+  def test_forwardable_replaces_the_names_it_is_given
+    box = "class Box; def x = 1; def self.x = 1; end\n"
+    ["def_delegators :@a, :x", "def_delegators :@a, *NAMES", "def_delegators(*GIVEN)", "def_delegator :@a, :x", "def_delegator :@a, :y, :x",
+     "def_instance_delegators :@a, :y, :x", "def_single_delegator :A, :x", "instance_delegate x: :@a", "instance_delegate [:y, :x] => :@a",
+     "instance_delegate given", "delegate x: :@a", "single_delegate(**given)", "send(:def_delegator, :@a, :x)"].each do |call|
+      assert places("#{box}Box.#{call}").key?([PATH, 1]), call
+      assert places("class Box; def x = 1; #{call}; end").key?([PATH, 1]), call
+    end
+    ["def_delegators :x, :y", "def_delegator :@a, :x, :y", "instance_delegate y: :x"].each { assert_empty places("#{box}Box.#{_1}"), _1 }
+  end
+
+  # A method object of a computed name may be alias_method's, so every call
+  # of the texts may define any method. The calls are no cause to change:
+  # the reason names the method objects, and three of them at most.
+  def test_a_reason_names_what_makes_any_call_a_definer_and_not_the_calls
+    box = "class Box\n  def x = 1\nend\nputs 1\nputs 2\n"
+    ending = "may give any name to a method that defines methods or runs code"
+    one = { "lib/box.rb" => box, "lib/look.rb" => "Box.instance_method(NAME)\n" }
+    assert_equal "lib/look.rb:1 #{ending}", Sigfactory::Redefined.any_call(one)
+    assert_equal ["lib/look.rb:1 #{ending}, so any call may replace it or a method it calls"], Sigfactory::Redefined.places(one).values
+
+    many = one.merge("lib/look.rb" => "Box.instance_method(NAME)\n" * 5)
+    assert_equal "lib/look.rb:1, lib/look.rb:2, lib/look.rb:3 (the first 3 of 5 places) #{ending}", Sigfactory::Redefined.any_call(many)
+    assert_nil Sigfactory::Redefined.any_call({ "lib/box.rb" => box })
   end
 
   def test_an_interpolated_instance_eval_stays_any_name
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    instance_eval <<-CODE")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_an_interpolated_eval_the_texts_may_reach_otherwise_stays_any_name
@@ -703,17 +880,31 @@ class RedefinedTest < Minitest::Test
         INTERPOLATED.sub("    class_eval <<-CODE", "    binding.local_variable_set(:name, :x)\n    class_eval <<-CODE"),
       "a parameter the def writes" => INTERPOLATED.sub("    class_eval <<-CODE", "    name = :x if false\n    class_eval <<-CODE")
     }.each do |shape, text|
-      off = places(text)
-      assert_operator off.size, :>=, 3, shape
-      with_interpolated_eval { assert_equal off, places(text), shape }
+      assert_operator places(text).size, :>=, 3, shape
     end
   end
 
   def test_class_eval_with_a_file_and_line_still_reads_the_interpolated_string
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    class_eval <<-CODE, __FILE__, __LINE__ + 1")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    found = places(text)
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+  end
+
+  # The names of the macros whose every call the texts show.
+  def macros(text) = Sigfactory::Redefined.macro_calls([["a.rb", Prism.parse(text).value]]).keys
+
+  def test_a_macro_that_may_be_called_with_no_call_in_sight_is_none
+    mk = "class Pic\n  def self.mk(name) = class_eval(name)\n  mk :other\nend\n"
+    assert_equal [:mk], macros(mk)
+    ["Pic.try(NAME, 1)", "[Pic, 1].inject(NAME)", "[Pic].reduce(1, NAME)", "[Pic].reduce(1, NAME) { nil }", "[Pic, 1].reduce(NAME, &nil)", "Pic.send(:try, NAME, 1)", "Pic.send(*LIST)", "Pic.send(:public_send, NAME, 1)",
+     "Class.new(Pic).define_singleton_method(NAME) { super(1) }", "Pic.singleton_class.alias_method(:go, NAME)"].each do |call|
+      assert_empty macros("#{mk}#{call}\n"), call
+    end
+    ["Pic.try(NAME)", "Pic.send(:public_send, NAME)", "Pic.define_method(NAME) { super(1, 2) }", "[1].inject(0) { |sum, each| sum + each }", "[1].inject(:+)", "Pic.alias_method(:go, :other)"].each do |call|
+      assert_equal [:mk], macros("#{mk}#{call}\n"), call
+    end
+    %w[[] === made= method_missing const_missing inherited coerce call].each do |name|
+      assert_empty macros("class Pic\n  def self.#{name}(name) = class_eval(name)\nend\n"), name
     end
   end
 end

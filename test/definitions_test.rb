@@ -64,6 +64,20 @@ class DefinitionsTest < Minitest::Test
     end
   RUBY
 
+  # A class that a call makes and a constant names, as Active Record's
+  # TokenDefinition is: the key of its def follows the module alone.
+  MADE = <<~RUBY
+    module DefinitionsProbe
+      Fold = Struct.new(:times) do
+        def deep = times * 2
+
+        def flat = 0
+      end
+
+      Fold.class_eval { def flat = 1 }
+    end
+  RUBY
+
   # What stands between a class and Sheet when Sheet's method is asked for.
   AHEAD = <<~RUBY
     module DefinitionsProbe
@@ -106,6 +120,33 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["active", nil], running("DefinitionsProbe::Sheet#crease@1")
     assert_equal ["active", nil], running("DefinitionsProbe::Sheet::<<self#ruled@0")
     assert_equal ["active", nil], running("DefinitionsProbe::Folding#halve@0")
+  end
+
+  # Active Support's class_methods evaluates its block in a module of the
+  # name, so the def is that module's, and the key names the concern.
+  def test_a_def_in_a_class_methods_block_is_active
+    sheet = "module DefinitionsProbeConcern\n  extend ActiveSupport::Concern\n\n  class_methods do\n    def shade = :gray\n  end\nend\n"
+    Dir.mktmpdir do |dir|
+      path = File.join(File.realpath(dir), "concern.rb")
+      File.write(path, sheet)
+      made = Module.new
+      made.const_set(:ClassMethods, Module.new { module_eval("def shade = :gray\n", path, 5) })
+      Object.const_set(:DefinitionsProbeConcern, made)
+      assert_equal "active", Sigfactory::Definitions.running("DefinitionsProbeConcern#shade@0", path, sheet, dir).first
+      made.const_get(:ClassMethods).module_eval("def shade = :black", "elsewhere.rb", 1)
+      assert_equal "displaced", Sigfactory::Definitions.running("DefinitionsProbeConcern#shade@0", path, sheet, dir).first
+    end
+  ensure
+    Object.send(:remove_const, :DefinitionsProbeConcern) if Object.const_defined?(:DefinitionsProbeConcern)
+  end
+
+  def test_a_def_in_the_block_of_a_made_class_is_that_classs
+    file = File.join(@dir, "made.rb")
+    File.write(file, MADE)
+    load file
+    running = ->(key) { Sigfactory::Definitions.running(key, file, MADE, @dir) }
+    assert_equal ["active", nil], running.("DefinitionsProbe#deep@0")
+    assert_equal "displaced", running.("DefinitionsProbe#flat@0").first
   end
 
   def test_ownership_is_independent_of_module_hooks
@@ -224,6 +265,158 @@ class DefinitionsTest < Minitest::Test
     assert_equal "def", typed("Sheet", "fold").fetch(:defined_as)
   end
 
+  # A library that makes many methods from one text, as Action View makes
+  # the elements of its tag builder, leaves no line that shows one. Ruby's
+  # own code of the method says what it returns.
+  BATCH = <<~'RUBY'
+    module DefinitionsProbe
+      class Press
+        def self.batch(codes) = class_eval(codes.join("\n"), __FILE__, 1)
+        batch([
+          "def card(text = nil, wide: true, **rest, &block) = print_out(:card, text, wide, rest, &block)",
+          "def note(text = nil, &block)\nif text || block\nprint_out(:note, text, &block)\nelse\nprint_blank(:note)\nend\nend",
+          "def plain(text) = text",
+          "def added(text) = print_out(text) + text",
+          "def kept(text) = @kept = print_out(text)",
+          "def perhaps(text)\nprint_out(text) if text\nend",
+          "def other(text) = print_back(text)",
+          "def elsewhere(text) = Press.new.print_out(text)",
+          "def early(text)\nreturn text if text\nprint_out(text)\nend",
+          "def saved(text)\nprint_out(text)\nrescue ArgumentError\ntext\nend",
+          "def in_a_block(text) = [1].each { print_out(text) }",
+          "def around(text) = yield(print_out(text))"
+        ])
+        private
+          def print_out(*) = :sheet
+          def print_blank(*) = :blank
+          def print_back(*) = :back
+      end
+    end
+  RUBY
+
+  def test_a_method_of_a_batch_is_known_by_its_compiled_code
+    File.write(File.join(@dir, "press.rb"), BATCH)
+    load File.join(@dir, "press.rb")
+    names = %w[card note plain added kept perhaps other elsewhere early saved in_a_block around]
+    kinds = lambda do |calls|
+      asked = names.map { { "owner" => "DefinitionsProbe::Press", "name" => _1, "compiled" => calls }.compact }
+      Sigfactory::Definitions.typed(asked, @dir).to_h { [_1.fetch(:name), _1.fetch(:defined_as)] }
+    end
+    assert_equal %w[card note], kinds.(%w[print_out print_blank]).select { _2 == "batch" }.keys
+    assert_equal %w[card], kinds.(%w[print_out]).select { _2 == "batch" }.keys
+    assert_empty(kinds.(nil).select { _2 == "batch" })
+  end
+
+  # A loop of a class body that gives each name to class_eval with a
+  # heredoc: Ruby names a line of the string, on which no statement starts,
+  # and the answer names the loop. A line of the file that the string only
+  # says it stands on names none.
+  def test_a_method_a_loop_of_strings_makes_is_named_by_the_loop
+    loop_of = <<~'RUBY'.chomp
+      %w[wide tall].each do |name|
+        class_eval <<-METHOD, __FILE__, __LINE__ + 1
+          def #{name}
+            1
+          end
+        METHOD
+      end
+    RUBY
+    File.write(File.join(@dir, "frame.rb"), <<~RUBY)
+      class DefinitionsProbe::Frame
+        #{loop_of.gsub("\n", "\n  ")}
+
+        def deep
+          3
+        end
+        class_eval "def thin = 2", __FILE__, #{loop_of.lines.size + 5}
+      end
+    RUBY
+    load File.join(@dir, "frame.rb")
+    statement = Prism.parse_file(File.join(@dir, "frame.rb")).value.statements.body.first.body.body.first
+    digest = Sigfactory::TreeDigest.of(statement, Encoding::UTF_8)
+    wide, tall, thin = Sigfactory::Definitions.typed(%w[wide tall thin].map { { "owner" => "DefinitionsProbe::Frame", "name" => _1 } }, @dir)
+    [wide, tall].each { assert_equal ["defined", "statement", digest], _1.values_at(:state, :defined_as, :defined_by) }
+    refute_equal "statement", thin.fetch(:defined_as)
+  end
+
+  # Who runs, wherever it is defined: Ruby, or the def ahead of it, under
+  # the name that def was written with.
+  def test_who_answers_a_method_is_ruby_or_the_def_ahead
+    File.write(File.join(@dir, "clock.rb"), <<~RUBY)
+      class DefinitionsProbe::Clock < Time
+        def hour = 25
+        def self.utc(*) = nil
+      end
+      DefinitionsProbe::Clock.prepend(Module.new { def min = 61 })
+    RUBY
+    load File.join(@dir, "clock.rb")
+    answers = lambda do |owner, name|
+      found = Sigfactory::Definitions.answering([{ "owner" => owner, "name" => name }], @dir).fetch(0)
+      assert_equal [owner, name, nil, []], found.values_at(:owner, :name, :reads, :ahead)
+      found.values_at(:state, :defined_as, :defined_by, :path)
+    end
+    assert_equal ["defined", "ruby", "Time#hour", nil], answers.("Time", "hour")
+    assert_equal ["defined", "ruby", "Comparable#<", nil], answers.("Time", "<")
+    assert_equal ["defined", "ruby", "Time#min", nil], answers.("Time", "min")
+    assert_equal ["defined", "ruby", "Time::<<self#utc", nil], answers.("Time::<<self", "utc")
+    assert_equal ["defined", "library", "DefinitionsProbe::Clock#hour", "clock.rb"], answers.("DefinitionsProbe::Clock", "hour")
+    assert_equal ["defined", "library", "DefinitionsProbe::Clock::<<self#utc", "clock.rb"], answers.("DefinitionsProbe::Clock::<<self", "utc")
+    assert_equal ["defined", "library", "a module with no name#min", "clock.rb"], answers.("DefinitionsProbe::Clock", "min")
+    assert_equal ["defined", "library", "DefinitionsProbe::Loud#tear", "other.rb"], answers.("DefinitionsProbe::Sheet", "tear")
+    assert_equal ["absent", "library", nil, nil], answers.("Time", "fold")
+    assert_equal ["unloaded", "library", nil, nil], answers.("DefinitionsProbe::Nowhere", "fold")
+  end
+
+  # A body of Ruby's own under another name, and a block that Ruby gives no
+  # line, name no file, as Ruby's own method does. Only the same answer of
+  # a Ruby that loaded nothing else is Ruby's own. The replacements run in
+  # a process of their own, since this one tells the time.
+  def test_a_body_of_rubys_own_under_another_name_is_not_rubys_own
+    script = <<~'RUBY'
+      require "json"
+      require "sigfactory/definitions"
+      class Time
+        alias_method :hour, :zone
+        define_method(:min, instance_method(:zone))
+        define_method(:sec, &:zone)
+        define_method(:day, &5.method(:succ))
+        define_method(:tone, &:zone)
+        alias_method :month, :tone
+        alias_method :early?, :<
+        singleton_class.alias_method :utc, :now
+      end
+      asked = %w[hour min sec day month year iso8601 early?].map { { "owner" => "Time", "name" => _1 } } + [{ "owner" => "Time::<<self", "name" => "utc" }]
+      puts JSON.generate(Sigfactory::Definitions.answering(asked, Dir.pwd).to_h { [_1[:name], _1.values_at(:defined_as, :defined_by)] })
+    RUBY
+    said, status = Open3.capture2(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert_predicate status, :success?
+    assert_equal({ "hour" => ["library", "Time#zone"], "min" => ["library", "Time#zone"],
+                   "sec" => ["library", "a block that Time#sec runs"], "day" => ["library", "a block that Time#day runs"], "month" => ["library", "a block that Time#tone runs"],
+                   "year" => ["ruby", "Time#year"], "iso8601" => ["ruby", "Time#xmlschema"], "early?" => ["compiled", "Time#<"], "utc" => ["library", "Time::<<self#now"] }, JSON.parse(said))
+  end
+
+  # One statement can make many methods, and one def that defines methods
+  # as well. A method that other code gave another's name is not the one
+  # that the statement made under it.
+  def test_a_made_method_under_another_name_is_not_the_one_the_statement_made
+    File.write(File.join(@dir, "shelf.rb"), <<~RUBY)
+      class DefinitionsProbe::Shelf
+        %w[left right].each { |side| define_method(side) { side } }
+        def self.board(name) = class_eval("def \#{name} = 1", __FILE__, __LINE__)
+        board :upper
+        board :lower
+      end
+    RUBY
+    load File.join(@dir, "shelf.rb")
+    kinds = -> { Sigfactory::Definitions.typed(%w[left right upper lower].map { { "owner" => "DefinitionsProbe::Shelf", "name" => _1 } }, @dir).map { _1.fetch(:defined_as) } }
+    assert_equal %w[statement statement generated generated], kinds.()
+    DefinitionsProbe::Shelf.class_eval do
+      alias_method :left, :right
+      alias_method :upper, :lower
+    end
+    assert_equal %w[unread statement unread generated], kinds.()
+  end
+
   # Ruby names the line of the def for every other name of it. The one
   # `alias` of the file that gives the name is what defines it. An
   # alias_method, two aliases of the name, and an alias of another def
@@ -260,8 +453,12 @@ class DefinitionsTest < Minitest::Test
   def test_what_answers_the_name_ahead_of_the_owner_is_listed
     assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, reads: nil, ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
     # A module prepended to the owner and one included in a subclass
-    # both stand before the owner's own def.
-    assert_equal [{ name: "DefinitionsProbe::Loud", kind: "module" }, { name: "DefinitionsProbe::Thick", kind: "module" }], typed("Sheet", "tear").fetch(:ahead)
+    # both stand before the owner's own def. Each says the classes it
+    # answers in, and Sheet among them, as a Sheet may be a Board.
+    assert_equal [
+      { name: "DefinitionsProbe::Loud", kind: "module", within: %w[DefinitionsProbe::Card DefinitionsProbe::Scrap DefinitionsProbe::Sheet] },
+      { name: "DefinitionsProbe::Thick", kind: "module", within: %w[DefinitionsProbe::Board DefinitionsProbe::Sheet] }
+    ], typed("Sheet", "tear").fetch(:ahead)
     # A class that removed the name answers with nothing.
     assert_equal({ state: "defined", gem: nil, path: "other.rb", defined_as: "def", defined_by: nil, reads: nil, ahead: [{ name: "DefinitionsProbe::Scrap", kind: "class" }] }, typed("Sheet", "press"))
   end
@@ -271,8 +468,32 @@ class DefinitionsTest < Minitest::Test
     card.singleton_class.define_method(:halve) { 2 }
     assert_equal [{ name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
     DefinitionsProbe::Card.prepend(Module.new { def halve = 3 })
-    assert_equal [{ name: nil, kind: "module" }, { name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
+    assert_equal [{ name: nil, kind: "module", within: ["DefinitionsProbe::Card"] }, { name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
     assert card
+  end
+
+  # A module that a class with no name mixes in may answer in any class, so
+  # the row does not say where.
+  def test_a_module_in_a_class_with_no_name_says_no_place
+    assert_equal [], typed("Sheet", "crease").fetch(:ahead)
+    unnamed = Class.new(DefinitionsProbe::Board)
+    unnamed.include(DefinitionsProbe.const_set(:Heavy, Module.new { def crease = 4 }))
+    assert_equal [{ name: "DefinitionsProbe::Heavy", kind: "module" }], typed("Sheet", "crease").fetch(:ahead)
+    assert unnamed
+  ensure
+    # The class stays, so the module gives the name up for the other tests.
+    DefinitionsProbe::Heavy.remove_method(:crease)
+  end
+
+  # String defines a `new` of its own, which a subclass answers with, as
+  # Active Support's SafeBuffer does. That is Ruby's own new and nothing
+  # ahead of it, where a new of the app's on String or on the subclass is.
+  def test_the_new_of_a_subclass_of_string_is_rubys_own
+    label = DefinitionsProbe.const_set(:Label, Class.new(String))
+    asked = [{ "owner" => "DefinitionsProbe::Label::<<self", "name" => "new", "answered_by" => "Class" }]
+    assert_equal [], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
+    label.define_singleton_method(:new) { |*| super() }
+    assert_equal [{ name: "DefinitionsProbe::Label", kind: "singleton" }], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
   end
 
   # The singleton of a class or module is named by it, so the signatures
@@ -334,5 +555,10 @@ class DefinitionsTest < Minitest::Test
       { gem: "paper", version: "1.2.0", path: "roll.rb", key: "Roll#cut@0", digest: nil, state: "unwritten", detail: "the gem has no such file" },
       { gem: "ink", version: nil, path: "ink.rb", key: "Ink#mix@0", digest: nil, state: "missing", detail: "the bundle has no such gem" }
     ], answers
+  end
+
+  def test_an_owner_the_app_holds_without_the_gem_is_no_missing_gem
+    answer = Sigfactory::Definitions.read([{ "gem" => "ink", "path" => "ink.rb", "keys" => ["Comparable#clamp@0"] }], @dir, {}).first
+    assert_equal ["displaced", "the bundle has no such gem, and the app defines Comparable without it"], answer.values_at(:state, :detail)
   end
 end

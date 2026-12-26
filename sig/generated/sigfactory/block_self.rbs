@@ -1,0 +1,148 @@
+# Generated from lib/sigfactory/block_self.rb with RBS::Inline
+
+module Sigfactory
+  # The blocks that run with the self around them, by what the checker says
+  # the call reaches, so that an instance variable such a block writes is a
+  # write on the object of the method that holds it. Any other block may run
+  # with another self: whoever gets the block as an object can hand it to
+  # instance_exec or define_method. Pure: a text and the calls the checker
+  # found in, offsets of blocks out. It knows Prism and nothing of the
+  # checker, Rails, or files.
+  module BlockSelf
+    # A call with a literal block that writes an instance variable: the line
+    # the call starts on, its name, and where the block starts. One line may
+    # hold two calls of a name, which the checker's line does not tell
+    # apart, so such calls are left out.
+    class Site < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader offset(): Integer
+
+      def self.new: (Integer line, String name, Integer offset) -> instance
+                  | (line: Integer, name: String, offset: Integer) -> instance
+
+      def self.members: () -> [ :line, :name, :offset ]
+
+      def members: () -> [ :line, :name, :offset ]
+    end
+
+    # The methods of Ruby's own that call their block with `yield`, or keep
+    # it and call it, and that give the block to no code as an object. The
+    # ones that change self (instance_eval, define_method, Class.new) are
+    # not here, nor are the ones that give the block back (proc, lambda,
+    # Hash.new, whose default_proc is the block).
+    LISTS: Array[String]
+
+    CORE: Hash[String, Array[String]]
+
+    # The calls in the body of a test class whose block Rails runs on the
+    # test, as the signatures say (Signatures::TEST_BLOCKS).
+    ON_TESTS: Array[String]
+
+    RUNS_ON_TEST: Array[String]
+
+    # A write of an instance variable in such a block: the line of the
+    # write, and the call with the line it starts on.
+    class TestWrite < Data
+      attr_reader line(): Integer
+
+      attr_reader call(): Integer
+
+      attr_reader name(): String
+
+      def self.new: (Integer line, Integer call, String name) -> instance
+                  | (line: Integer, call: Integer, name: String) -> instance
+
+      def self.members: () -> [ :line, :call, :name ]
+
+      def members: () -> [ :line, :call, :name ]
+    end
+
+    # The calls that run a block as the body of the class they are on.
+    EVALUATES: Regexp
+
+    # The writes of a text in the blocks of ON_TESTS written straight in the
+    # body of a class. A def, a class, or a module in the block has another
+    # self. The checker gives a write by its line, so a call is left out
+    # where a line of its writes holds a write on another self too.
+    # @rbs text: String
+    # : (String) -> Array[TestWrite]
+    def self.test_writes: (String) -> Array[TestWrite]
+
+    # What a test hands to an assertion of Minitest is as it was.
+    ASSERTS: Regexp
+
+    # The variables that such a block of the texts reads where the value may
+    # change there, or may go to code that changes it: `setup { @rows << 1 }`.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Set[String]
+    def self.changed: (Enumerable[String]) -> Set[String]
+
+    # The variables that the texts write in the body of a library's class or
+    # module, each with the class and the first place: test_helper.rb may open
+    # ActiveSupport::TestCase again, whose `setup` runs on every test. A body
+    # is the block of `class_eval` on the name too.
+    # @rbs texts: Hash[String, String]
+    # @rbs library: ^(String) -> bool
+    # : (Hash[String, String], ^(String) -> bool) -> Hash[[String, String], String]
+    def self.library_writes: (Hash[String, String], ^(String) -> bool) -> Hash[[ String, String ], String]
+
+    # The library's class or module that a constant written there names, from
+    # the nearest name around it out, or nil.
+    # @rbs written: String
+    # @rbs around: String?
+    # @rbs library: ^(String) -> bool
+    # : (String, String?, ^(String) -> bool) -> String?
+    def self.named: (String, String?, ^(String) -> bool) -> String?
+
+    # Whether each call that the checker found at such a place reached the
+    # method of Rails' test class.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> bool
+    def self.on_test?: (Array[Parameters::Call]) -> bool
+
+    # The calls of a text whose literal block writes an instance variable.
+    # @rbs text: String
+    # : (String) -> Array[Site]
+    def self.sites: (String) -> Array[Site]
+
+    # Calls that may hand a method's own block on, or run a string that does.
+    HANDS: Array[Symbol]
+
+    # The methods of the texts that do no more with their block than `yield`
+    # to it, as "Owner#name" or "Owner.name" with no leading colons. A yield
+    # keeps the self that the block was written with. The def takes no block
+    # parameter, forwards nothing with `...` or `super`, and runs nothing
+    # that may, and it is the one definition of its name in the texts, so no
+    # subclass, module, or object answers the name with another body.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+    def self.yielders: (Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+
+    # @rbs definition: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.yields_alone?: (Prism::DefNode) -> bool
+
+    # The places of the sites whose every call reaches a method of CORE or
+    # one of yielding (yielders), by
+    # path. held says of a class of Ruby's own and a name whether code
+    # outside Ruby may give the name another body there, and doubted holds
+    # the lines where a definition of the app may answer in its place.
+    # @rbs sites: Hash[String, Array[Site]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs held: Set[String]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs yielding: Set[String]
+    # @rbs tests: Set[[String, Integer, String]] -- the places of the calls of test_writes
+    # : (Hash[String, Array[Site]], Array[Parameters::Call], Set[String], Set[[String, Integer]], ?yielding: Set[String], ?tests: Set[[String, Integer, String]]) -> Hash[String, Set[Integer]]
+    def self.kept: (Hash[String, Array[Site]], Array[Parameters::Call], Set[String], Set[[ String, Integer ]], ?yielding: Set[String], ?tests: Set[[ String, Integer, String ]]) -> Hash[String, Set[Integer]]
+
+    # @rbs method: String
+    # @rbs held: Set[String]
+    # : (String, Set[String]) -> bool
+    def self.core?: (String, Set[String]) -> bool
+  end
+end

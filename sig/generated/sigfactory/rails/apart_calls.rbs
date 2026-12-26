@@ -1,0 +1,44 @@
+# Generated from lib/sigfactory/rails/apart_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that stand on no controller, though the checker may know no
+  # type for what they stand on, for a rename tool: `@hat.update` says
+  # nothing of an action `update`. ControllerReach answers for each
+  # receiver, and this says where an answer counts: of an instance method
+  # whose owner is a controller or a module that only controllers hold, and
+  # nowhere while a loader may build an object of any class from data, since
+  # no text says then where a controller came from.
+  #
+  # It is no proof: ControllerReach takes for granted that no gem hands a
+  # controller on (ControllerReach::PREMISE). So no type stands on it, and the
+  # tool that reads the list has to say so.
+  #
+  # Pure: the texts, the reader of the receivers, and the owners in, the
+  # calls by name and path out. It knows Prism and nothing of files, the
+  # checker, or tydy.
+  module ApartCalls
+    # The owners that no code hands on, among them each one that could stand
+    # for another: a leak of any object, or of a class that shares objects with
+    # an owner, takes that owner away.
+    # @rbs owners: Array[String]
+    # @rbs leaks: Set[String]
+    # @rbs related: ^(String?, String) -> bool
+    # : (Array[String], Set[String], ^(String?, String) -> bool) -> Array[String]
+    def self.held: (Array[String], Set[String], ^(String?, String) -> bool) -> Array[String]
+
+    # The first text that lets a loader build an object of a class of the
+    # app. words are the texts that are read as no code.
+    # @rbs texts: Hash[String, String]
+    # @rbs words: Hash[String, String]
+    # : (Hash[String, String], Hash[String, String]) -> String?
+    def self.loading: (Hash[String, String], Hash[String, String]) -> String?
+
+    # The calls of the names in a text, each by the line and the column, in
+    # characters, where the call starts. Two calls of a name may start at one
+    # place, as in `row.update.update`, and there each has to be apart.
+    # @rbs text: String
+    # @rbs names: Set[String]
+    # : (String, Set[String]) { (Prism::Node) -> bool } -> Hash[String, Array[[Integer, Integer]]]
+    def self.in_text: (String, Set[String]) { (Prism::Node) -> bool } -> Hash[String, Array[[ Integer, Integer ]]]
+  end
+end

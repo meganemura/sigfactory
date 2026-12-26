@@ -22,6 +22,16 @@ module Sigfactory
 
     DIRECTORY: String
 
+    # The premise that every type of a value a library holds shares, as
+    # Rails.application and a controller's request. A write that the checked
+    # code spells takes the type away (Member#reads, #reaches, #writers).
+    # The ways to hide one have no end, so this names what stays unread. It
+    # covers no class, constant, or variable of the app's own. The builder
+    # of the shipped files puts the sentence on each contract that rests on
+    # it, so one search lists them all and withdrawing the one sentence
+    # shows what they are worth.
+    LIBRARY_VALUES: String
+
     # The text is not a list of contracts this sigfactory can read.
     class Invalid < StandardError
     end
@@ -29,9 +39,10 @@ module Sigfactory
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
     # that were checked. A premise where_loaded holds also where the app
-    # cannot load its owner: it is one of several modules, as the schema
-    # statements of each database adapter, of which the app runs the one
-    # it loads, and Reflect settles that one before a type stands on it.
+    # cannot load its owner, or has no such gem: it is one of several
+    # modules, as the schema statements of each database adapter, or the
+    # hashes of several gems, of which the app runs the ones it loads, and
+    # Reflect settles those before a type stands on them.
     # A premise where_written holds also where the gem's file has no def
     # of the method, or the gem no such file: the contract reads it on one
     # path only, as one version of the gem reaches the method and another
@@ -74,7 +85,8 @@ module Sigfactory
     # the owner is a class the library makes for each value, as Active
     # Record makes `Model::ActiveRecord_Relation` for each model and gives
     # it find_each through ActiveRecord::Batches. Such an owner is a
-    # template filled by its expansion, made by no generator: the owner
+    # template filled by its expansion, made by no generator, or a class of
+    # Ruby's own that HEIRS lists: the owner
     # answers the name with the def of answered_by, and gem, path, and the
     # premises are that def's.
     #
@@ -108,6 +120,44 @@ module Sigfactory
     # the type is withheld where ClosedWorld.may_answer_ahead? says the
     # checked code may do that, and the premise is checked on every run in
     # place of being assumed.
+    #
+    # core names the methods, as `Owner#name`, that the bodies of by call on a
+    # value of Ruby's own class, as TimeWithZone#hour calls Time#hour. Ruby
+    # defines them, or Active Support does in front of Ruby, so no gem's file
+    # holds the premise. The booted app says who answers each, and it must be
+    # Ruby or a def of by; the app's texts are read for each as closed has
+    # them read for calls, whether the member is closed or not.
+    # core_as names the defs of by that answer one of them under another
+    # name, as Active Support's plus_with_duration answers Time#+.
+    #
+    # variables names the instance variables, as "@time", that the bodies
+    # read the value from and that no reader of the library's makes: a write
+    # of the app's on such an object takes the type away, as for reaches.
+    #
+    # alias_of is the name of the method that this one is an alias of, as
+    # `alias_method :iso8601, :xmlschema` makes it: Ruby then runs that
+    # method's body, a def of by, or one of Ruby's own as Comparable's `<`.
+    #
+    # makes names the classes whose `new` gives the value the type names, as
+    # respond_to yields what Collector.new gives. An object or a module of the
+    # app's may answer `new` in place of Ruby's own, on the class itself, in
+    # front of it, or on Class, or the app may put another class under the name.
+    # The booted app is asked who answers it, and the app's texts on each run.
+    #
+    # compiled names the methods, on self, that the method's compiled code may
+    # call. It is for a method a library makes from text it evaluates in a
+    # batch, as Action View makes `div` and each other element of its tag
+    # builder: Ruby names a line of the file that is in no def, so neither a
+    # def nor a generator can be shown to hold it. The booted app reads the
+    # compiled code itself, and the type stands where the method returns what
+    # one of these calls gives, on every way out, and calls nothing else
+    # (Definitions.compiled?). Such a member is a template, made by no
+    # generator: expands gives the names.
+    # kept_names are the methods whose value the bodies give and that no
+    # file of the library shows to be theirs alone, as
+    # `_run_destroy_callbacks`, which Active Support makes for each class
+    # with a callback, or `is_a?`, which the job class asks of an argument.
+    # A text of the app that defines one, on any class, takes the type away.
     #
     # partial says that type answers only the calls that name one value of
     # its expansion, as FactoryBot's `create(:user)` names one factory. Such
@@ -154,12 +204,26 @@ module Sigfactory
 
       attr_reader closed(): bool
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool) -> instance
+      attr_reader makes(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed ]
+      attr_reader core(): Array[String]
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed ]
+      attr_reader core_as(): Hash[String, String]
+
+      attr_reader variables(): Array[String]
+
+      attr_reader alias_of(): String?
+
+      attr_reader compiled(): Array[String]
+
+      attr_reader kept_names(): Array[String]
+
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] core, Hash[String, String] core_as, Array[String] variables, String? alias_of, Array[String] compiled, Array[String] kept_names) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], core: Array[String], core_as: Hash[String, String], variables: Array[String], alias_of: String?, compiled: Array[String], kept_names: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :compiled, :kept_names ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :compiled, :kept_names ]
     end
 
     class Member
@@ -182,8 +246,20 @@ module Sigfactory
       # @rbs partial: bool
       # @rbs calls: Array[String]
       # @rbs closed: bool
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool) -> void
+      # @rbs makes: Array[String]
+      # @rbs core: Array[String]
+      # @rbs core_as: Hash[String, String]
+      # @rbs variables: Array[String]
+      # @rbs alias_of: String?
+      # @rbs compiled: Array[String]
+      # @rbs kept_names: Array[String]
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String], ?kept_names: Array[String]) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String], ?kept_names: Array[String]) -> void
+
+      # The member as the shipped file writes it: the fields that few have
+      # only where they say something.
+      # : () -> Hash[Symbol, untyped]
+      def to_row: () -> Hash[Symbol, untyped]
 
       # How a `by:` list names the method.
       # : () -> String
@@ -252,6 +328,9 @@ module Sigfactory
     # class: such a call leaves the name untyped. With no enabled_by,
     # every instance of owner answers, as FactoryBot's definition proxy
     # answers each name it does not define.
+    # where_typed names a typed method, as `Owner#name`, without whose type
+    # the answer has none either: what replaces a method that both reach
+    # takes that method's type away.
     # For a forwarded name, reads names the live attribute reader it needs.
     # forwards_to needs a public method with the given parameters, even when inherited.
     # on_include installs a delegate on the including group, never on the module itself.
@@ -282,12 +361,37 @@ module Sigfactory
 
       attr_reader overridden_by(): Array[String]
 
-      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? forwards_to, String? on_include, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by) -> instance
-                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String]) -> instance
+      attr_reader where_typed(): String?
 
-      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.new: (String owner, String name, String type, String answered_by, String? enabled_by, String? reads, String? forwards_to, String? on_include, String? required, String? expands, Array[String] by, String? untyped, Array[String] overridden_by, String? where_typed) -> instance
+                  | (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], where_typed: String?) -> instance
 
-      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by ]
+      def self.members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by, :where_typed ]
+
+      def members: () -> [ :owner, :name, :type, :answered_by, :enabled_by, :reads, :forwards_to, :on_include, :required, :expands, :by, :untyped, :overridden_by, :where_typed ]
+    end
+
+    class Answered
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs answered_by: String
+      # @rbs enabled_by: String?
+      # @rbs reads: String?
+      # @rbs forwards_to: String?
+      # @rbs on_include: String?
+      # @rbs required: String?
+      # @rbs expands: String?
+      # @rbs by: Array[String]
+      # @rbs untyped: String?
+      # @rbs overridden_by: Array[String]
+      # @rbs where_typed: String?
+      # : (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+      def initialize: (owner: String, name: String, type: String, answered_by: String, enabled_by: String?, reads: String?, forwards_to: String?, on_include: String?, required: String?, expands: String?, by: Array[String], untyped: String?, overridden_by: Array[String], ?where_typed: String?) -> void
+
+      # The row dump writes, with where_typed only where there is one.
+      # : () -> Hash[Symbol, untyped]
+      def to_row: () -> Hash[Symbol, untyped]
     end
 
     # assumed holds what the type takes for granted and cannot show, each
@@ -315,6 +419,17 @@ module Sigfactory
     # bodies, and only there does a column writer of the app's models
     # count as a change of those readers alone.
     #
+    # raises names the methods of the library, as `Owner#name`, that raise
+    # for a value of another class than the one they ask for, as Active
+    # Record's association writers do: the contract stands where the app
+    # holds the reviewed bodies of every method between a call and the one
+    # that raises, and only there does the gem say the class of a parameter
+    # that is handed to such a writer.
+    #
+    # places says what methods of the library ask of a value that they are
+    # handed (LibraryPlaces): a parameter that the app only hands to one of
+    # them needs that, where the app holds the bodies it was read from.
+    #
     # helper_tests names the test classes of the library, such as
     # ActionView::TestCase, whose direct subclasses include the helper
     # module they test when Ruby makes their first instance: the contract
@@ -324,6 +439,10 @@ module Sigfactory
     # instances answer the app's route helpers through method_missing, as
     # ActionDispatch::IntegrationTest does: only where such a contract
     # stands does the gem give a test of a subclass the route helpers.
+    # tested_views names the modules of a library for spec groups whose
+    # `helper` gives the view that Action View makes for a test, as RSpec's
+    # HelperExampleGroup does: only where such a contract stands does the gem
+    # type `helper` with that view (Facts#tested_view).
     #
     # keeps_self names the methods of the library, as `Owner#name`, that
     # keep the block they are given, and the blocks given to the calls on
@@ -363,16 +482,22 @@ module Sigfactory
 
       attr_reader routed_tests(): Array[String]
 
+      attr_reader tested_views(): Array[String]
+
       attr_reader keeps_self(): Array[String]
+
+      attr_reader raises(): Array[String]
+
+      attr_reader places(): Array[LibraryPlaces::Place]
 
       attr_reader withdrawn(): String?
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, Array[String] keeps_self, String? withdrawn) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], keeps_self: Array[String], withdrawn: String?) -> instance
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, Array[String] tested_views, Array[String] keeps_self, Array[String] raises, Array[LibraryPlaces::Place] places, String? withdrawn) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], tested_views: Array[String], keeps_self: Array[String], raises: Array[String], places: Array[LibraryPlaces::Place], withdrawn: String?) -> instance
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :withdrawn ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :tested_views, :keeps_self, :raises, :places, :withdrawn ]
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :withdrawn ]
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :tested_views, :keeps_self, :raises, :places, :withdrawn ]
     end
 
     class Contract
@@ -391,10 +516,13 @@ module Sigfactory
       # @rbs answered: Array[Answered]
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
+      # @rbs tested_views: Array[String]
       # @rbs keeps_self: Array[String]
+      # @rbs raises: Array[String]
+      # @rbs places: Array[LibraryPlaces::Place]
       # @rbs withdrawn: String?
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?tested_views: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?tested_views: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?places: Array[LibraryPlaces::Place], ?withdrawn: String?) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -499,12 +627,30 @@ module Sigfactory
     # : (Array[Contract]) -> Array[[String, String, String?]]
     def self.typed: (Array[Contract]) -> Array[[ String, String, String? ]]
 
+    # The methods, as `Owner#name`, that the app is asked who answers: the
+    # ones of Ruby's own classes that the members' bodies call, and the
+    # members that are aliases.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Array[[String, String]]
+    def self.core: (Array[Contract]) -> Array[[ String, String ]]
+
     # The module or class whose def each template owner answers with, by
     # the owner and name the contracts type: the booted app is asked about
     # that def where it fills such an owner (Member#answered_by).
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Hash[[String, String], String]
     def self.answering: (Array[Contract]) -> Hash[[ String, String ], String]
+
+    # The calls that the compiled code of each such method may make, by the
+    # owner and name the contracts type (Member#compiled): the booted app
+    # reads that code where it answers for the method.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Hash[[String, String], Array[String]]
+    def self.compiled: (Array[Contract]) -> Hash[[ String, String ], Array[String]]
+
+    # The object of a class, as an owner is written.
+    # : (String) -> String
+    def self.factory: (String) -> String
 
     # Each contract with its template members filled by the app's values:
     # one member for each value the app gave, none where it gave none. A
@@ -536,7 +682,8 @@ module Sigfactory
     CHECKED_EXPANSIONS: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
-    # templates with.
+    # templates with, and of the ones that a rule on a contract's body reads
+    # beside it (RecordMails).
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Array[String]
     def self.expanded: (Array[Contract]) -> Array[String]
@@ -598,6 +745,22 @@ module Sigfactory
     # : (Array[Contract], Array[Facts::Body]?, String) -> String?
     def self.unwritten: (Array[Contract], Array[Facts::Body]?, String) -> String?
 
+    # Why the gem does not know that that method (`Owner#name`) raises for
+    # a value of another class, as the contracts on it say, nil when one of
+    # them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    # : (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unraised: (Array[Contract], Array[Facts::Body]?, String) -> String?
+
+    # What the libraries of the app ask of the values they are handed, from
+    # the contracts that stand there.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # : (Array[Contract], Array[Facts::Body]?) -> Array[LibraryPlaces::Place]
+    def self.places: (Array[Contract], Array[Facts::Body]?) -> Array[LibraryPlaces::Place]
+
     # Why the app does not render a partial in the view of the template
     # that calls that method (`Owner#name`) with `partial:`, as the
     # contracts that render through it say, nil when one of them stands.
@@ -648,7 +811,11 @@ module Sigfactory
 
     # The members of typed that lose their type because a method their
     # `by` names is one another of the shipped members types and that one
-    # has none in the app, each with the member it read through. A member
+    # has none in the app, each with the member it read through. Where its
+    # `core` names the class whose object it calls the method on, as String#in?
+    # for Object#in?, the booted app said that the reviewed body runs there
+    # (Signatures' replaced_core), so what another class answers takes nothing
+    # from it. A member
     # of a class made for each value names the module's def it stands on,
     # as update stands on ActiveRecord::Suppressor#save, and so falls with
     # the member of the same class that def answers (`answered_by`), as
@@ -661,11 +828,47 @@ module Sigfactory
     # : (Array[Member], Array[Member]) -> Array[[Member, Member]]
     def self.withdrawn: (Array[Member], Array[Member]) -> Array[[ Member, Member ]]
 
+    # Of members that read through others (leaning), each whose own name is
+    # still kept and which reads through one whose name is not, with that one.
+    # @rbs leaning: Array[[Member, Array[Member]]]
+    # @rbs kept: Set[String]
+    # : (Array[[Member, Array[Member]]], Set[String]) -> Array[[Member, Member]]
+    def self.fallen: (Array[[ Member, Array[Member] ]], Set[String]) -> Array[[ Member, Member ]]
+
+    # The members of typed that read through another shipped member, each with
+    # the ones it reads through. It says nothing of which have a type so far,
+    # so a caller that drops members in rounds asks for it once: finding it
+    # took most of the time of a round.
+    # @rbs typed: Array[Member]
+    # @rbs members: Array[Member]
+    # : (Array[Member], Array[Member]) -> Array[[Member, Array[Member]]]
+    def self.leaning: (Array[Member], Array[Member]) -> Array[[ Member, Array[Member] ]]
+
+    # Whether the booted app was asked for the method on the one class that
+    # the member calls it on.
+    # @rbs member: Member
+    # @rbs method: String
+    # : (Member, String) -> bool
+    def self.asked_there?: (Member, String) -> bool
+
     # The classes and modules the types of the members name, which the
     # signatures an app reads have to know before a type can be written.
     # @rbs members: Array[Member]
     # : (Array[Member]) -> Array[String]
     def self.names: (Array[Member]) -> Array[String]
+
+    # The classes of Ruby's own that a type may be written on for a method
+    # they inherit, where it holds for the class and not for the module that
+    # defines it: compact_blank gives an Array on an Array, and a
+    # lazy list on a lazy one, which includes Enumerable too.
+    HEIRS: Array[String]
+
+    # The type parameters of its owner that a type names, as K and V in
+    # `() -> ::Hash[K, V]`: every class is named from the root, and an
+    # overload lists its own ones in front, as `[T] () { () -> T } -> T`.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.variables: (String) -> Array[String]
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.
@@ -718,6 +921,13 @@ module Sigfactory
     # @rbs at: String
     # : (untyped, String) -> String
     def self.string: (untyped, String) -> String
+
+    # A row that says neither what the method asks nor that it takes any value
+    # says nothing, and one that takes any value takes nil and false too.
+    # @rbs found: untyped
+    # @rbs at: String
+    # : (untyped, String) -> LibraryPlaces::Place
+    def self.library_place: (untyped, String) -> LibraryPlaces::Place
 
     # @rbs value: untyped
     # @rbs at: String

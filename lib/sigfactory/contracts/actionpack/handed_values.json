@@ -1,0 +1,945 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/handed_values: asks ActionController::Instrumentation#render status",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#render@0",
+          "bodies": [
+            "00fe0e52530b0a02e57d09e93f226aaea830deddf17e86e4bdd510a0d7611604",
+            "edf0d4cf1a436856c23d9b6d654590dacba98723beef38ab36e07b8ca4526869"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#render@0",
+          "bodies": [
+            "667e2ed945e34a9fd46afc528cdc01ee443cb57d67141a921dec52e17e00d1ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#render@0",
+          "bodies": [
+            "0786584f146cc20a0c953e32cc733d0cff39d3c64e41d27c547e66d615c3e3b3",
+            "a08c2dc5480f8d69c785eab3f21777edf1dadedb23117d909c1a74977c90cb2c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/rendering.rb",
+          "key": "AbstractController::Rendering#_normalize_render@0",
+          "bodies": [
+            "5b73bdb2c491dc5f520974fbefdcec01dbb7be6f220a85a62a83d12a1b02b441",
+            "797f9babe05563d7690770af818d9855d8bda044d2a7ad1646743e4c37f818c4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/rendering.rb",
+          "key": "ActionController::Rendering#_normalize_options@0",
+          "bodies": [
+            "6f2d6c744aeba6c2570a9578ba4b9a9ba03f87d37408dc562446a1685155b1b4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "key": "ActionDispatch::Response::<<self#rack_status_code@0",
+          "bodies": [
+            "c5c7040ec611dc64c525097b569a8ae5536dec8da231cddc0c4f8e6c9ff64653"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rack",
+          "path": "lib/rack/utils.rb",
+          "key": "Rack::Utils#status_code@0",
+          "bodies": [
+            "532f1659514fff22f148251d464258d2300020117251caf21ca152a5b662294c",
+            "dfdb1c41c8d6bd25dfb7ca06fd5fc7628bf7c0775428e59385387cfc47daae39"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionController::Instrumentation#render",
+          "place": "status",
+          "asks": [
+            "::Symbol | ::_ToI"
+          ],
+          "passes": [
+            "nil",
+            "false"
+          ],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionController::Instrumentation#send_file 0",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#send_file@0",
+          "bodies": [
+            "6ed957d1294ca39f7d3a93d5964dc18ace3efaf67b20fba08d73a9c54def54eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/data_streaming.rb",
+          "key": "ActionController::DataStreaming#send_file@0",
+          "bodies": [
+            "0d24168269f9ada6e5c49966d530659ce13b82d8141bf21518b1bb313f0df808"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionController::Instrumentation#send_file",
+          "place": 0,
+          "asks": [
+            "::String | ::_ToPath | ::_ToStr"
+          ],
+          "passes": [],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call 0",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection#define_url_helper@0",
+          "bodies": [
+            "4965d3eb8a277df145107d49cb4d4916d983ec56c933eac8d8b092e356b6cb0d",
+            "7c06b265d701dcc5b0dfc45fb5b5116af824dc98c0e5d90a5fcba1b7f9673ee8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call@0",
+          "bodies": [
+            "8ef5d5bd97093fb4f04a31fbc65682f439a2ac8f10c79cde387027630f95b834",
+            "af1832685b34e3fb935f9a8aed0686151aa1a3cdc7e21c5ad838d5bd29afa4b3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#handle_positional_args@0",
+          "bodies": [
+            "6589da6735336f8d32b16f5dc6fee96501a45dda03c87e38f626585bb434ec2e",
+            "65d1681fbfc4a23a2ccaabfaf600f5aae13f90769efaa92655ce08e52d6a2922"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper::OptimizedUrlHelper#call@0",
+          "bodies": [
+            "5d52b7e272934a74fccb13e7bef70bf1139b1d5dedd170b2cac12973a6b10763",
+            "8a2304f48efb88f3911db8b6f920192048c993342800ece5169de57948ed6751"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper::OptimizedUrlHelper#parameterize_args@0",
+          "bodies": [
+            "3011d3d3c82c7182ed9f93fd5717ef6e59221e19213c88f19cd1883ab3767754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#url_for@0",
+          "bodies": [
+            "39f82411b2df3763bf47286d506eb2e1c130666d12637c51ef2ceb9f05ebb7ec",
+            "c760d9e502b63223611d0658b8fb10b55e7c1f86109de6cd0600db27c532ad58"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::Generator#normalize_options!@0",
+          "bodies": [
+            "74e216eaad108b430ed72a99fb919ab5136a82dd03d765fd992431667fdd7c39"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::Generator#use_recall_for@0",
+          "bodies": [
+            "5c67031908a952bf7ffba208aa35cfa1c157358c9f60687589b66bc4afec6d55"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/formatter.rb",
+          "key": "ActionDispatch::Journey::Formatter#generate@0",
+          "bodies": [
+            "181cab0d2357d976a47686a8ca5767d005f5b2d2c5aef945b110532fce31f806",
+            "61e21e003cd4eba0c937a5573faa3e60926441d1267fb9440b4a34d8ad4430ec",
+            "61f3aea8be5d427ca2ec3b2ce6a4130d6fd5ea94f15640bccb86470498fbaa84",
+            "8c61c9dbc40c76c572dae886954483e6b868f5f0b8d16b40eb9369a33d2c4b83"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/formatter.rb",
+          "key": "ActionDispatch::Journey::Formatter#extract_parameterized_parts@0",
+          "bodies": [
+            "736128007f22be2d3ff0649d95d67c8f4d392ce5513b480206480d0c811126c6",
+            "c959ba57b33c7ba14c95edb31d1e8331ce501297722b6364a0cc6fcba24b4408"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/url.rb",
+          "key": "ActionDispatch::Http::URL::<<self#add_anchor@0",
+          "bodies": [
+            "b2244735740500466ee1db81a64c905d5f36208f3a05d9507735e319e4f64121"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call",
+          "place": 0,
+          "asks": [
+            "to_param"
+          ],
+          "passes": [],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call anchor",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection#define_url_helper@0",
+          "bodies": [
+            "4965d3eb8a277df145107d49cb4d4916d983ec56c933eac8d8b092e356b6cb0d",
+            "7c06b265d701dcc5b0dfc45fb5b5116af824dc98c0e5d90a5fcba1b7f9673ee8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call@0",
+          "bodies": [
+            "8ef5d5bd97093fb4f04a31fbc65682f439a2ac8f10c79cde387027630f95b834",
+            "af1832685b34e3fb935f9a8aed0686151aa1a3cdc7e21c5ad838d5bd29afa4b3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#handle_positional_args@0",
+          "bodies": [
+            "6589da6735336f8d32b16f5dc6fee96501a45dda03c87e38f626585bb434ec2e",
+            "65d1681fbfc4a23a2ccaabfaf600f5aae13f90769efaa92655ce08e52d6a2922"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper::OptimizedUrlHelper#call@0",
+          "bodies": [
+            "5d52b7e272934a74fccb13e7bef70bf1139b1d5dedd170b2cac12973a6b10763",
+            "8a2304f48efb88f3911db8b6f920192048c993342800ece5169de57948ed6751"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper::OptimizedUrlHelper#parameterize_args@0",
+          "bodies": [
+            "3011d3d3c82c7182ed9f93fd5717ef6e59221e19213c88f19cd1883ab3767754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#url_for@0",
+          "bodies": [
+            "39f82411b2df3763bf47286d506eb2e1c130666d12637c51ef2ceb9f05ebb7ec",
+            "c760d9e502b63223611d0658b8fb10b55e7c1f86109de6cd0600db27c532ad58"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::Generator#normalize_options!@0",
+          "bodies": [
+            "74e216eaad108b430ed72a99fb919ab5136a82dd03d765fd992431667fdd7c39"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet::Generator#use_recall_for@0",
+          "bodies": [
+            "5c67031908a952bf7ffba208aa35cfa1c157358c9f60687589b66bc4afec6d55"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/formatter.rb",
+          "key": "ActionDispatch::Journey::Formatter#generate@0",
+          "bodies": [
+            "181cab0d2357d976a47686a8ca5767d005f5b2d2c5aef945b110532fce31f806",
+            "61e21e003cd4eba0c937a5573faa3e60926441d1267fb9440b4a34d8ad4430ec",
+            "61f3aea8be5d427ca2ec3b2ce6a4130d6fd5ea94f15640bccb86470498fbaa84",
+            "8c61c9dbc40c76c572dae886954483e6b868f5f0b8d16b40eb9369a33d2c4b83"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/formatter.rb",
+          "key": "ActionDispatch::Journey::Formatter#extract_parameterized_parts@0",
+          "bodies": [
+            "736128007f22be2d3ff0649d95d67c8f4d392ce5513b480206480d0c811126c6",
+            "c959ba57b33c7ba14c95edb31d1e8331ce501297722b6364a0cc6fcba24b4408"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/url.rb",
+          "key": "ActionDispatch::Http::URL::<<self#add_anchor@0",
+          "bodies": [
+            "b2244735740500466ee1db81a64c905d5f36208f3a05d9507735e319e4f64121"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionDispatch::Routing::RouteSet::NamedRouteCollection::UrlHelper#call",
+          "place": "anchor",
+          "asks": [],
+          "passes": [],
+          "any": true,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionView::Helpers::AssetTagHelper#image_tag 1",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/asset_tag_helper.rb",
+          "key": "ActionView::Helpers::AssetTagHelper#image_tag@0",
+          "bodies": [
+            "71a9a2c0aaa918205780b4ca722741f1249b51c5bacba9acbeae2eb7d5649e2a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionView::Helpers::AssetTagHelper#image_tag",
+          "place": 1,
+          "asks": [
+            "symbolize_keys"
+          ],
+          "passes": [],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionView::Helpers::FormTagHelper#file_field_tag 0",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/form_tag_helper.rb",
+          "key": "ActionView::Helpers::FormTagHelper#file_field_tag@0",
+          "bodies": [
+            "36e93f547507836ddc2e307e08d63e28d5c64a16662dcc15e8a1f07dcc7d16e6",
+            "4522c58fef97adbab98f5dfcdff3c61f8ebefe7cb38e192ec60cb8cfae493cdd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/form_tag_helper.rb",
+          "key": "ActionView::Helpers::FormTagHelper#text_field_tag@0",
+          "bodies": [
+            "5143209b63df7793167a152f5319c44a387502f1019253734400734db0f0b627",
+            "72bd62d8188fe1ae442be46960cffdab659ad779a6e954f9d34c89ff343dff27"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/form_tag_helper.rb",
+          "key": "ActionView::Helpers::FormTagHelper#sanitize_to_id@0",
+          "bodies": [
+            "10610c34292e7257bedc2a6703b1dd50fc7114ca64bdf2d3df550b45d78836e7",
+            "87c68f070ca471a016f16cea639cd5222f823fc12812e5061dbd374e96169430"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_options@0",
+          "bodies": [
+            "44e3b7e91bb047f42550d819f3f11fb29c651781df46f9c99848db4bca20c54a",
+            "46f803688e7a08c06bf34219a32a75e557075d0aec368bf0126ab1ec00df3e17",
+            "92c4b5d890e91fb4a23dbb302b919e66341c201ece18720f0b16f63be7b3f98d",
+            "cd0edc5f251ddfc25ad047714af5fe1f93f3b273b85c2507ecf3caf618a0c560",
+            "d4d8b47a308562d464207f0c56809afe596ebca22c90f6c56dcbfb8661d0b71e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_option@0",
+          "bodies": [
+            "127a6f6c0263b9a1a94abb7b9d2fc408d318b1876683696e29d853571277b5b8",
+            "9dbd5109c85568b59cac57a09bd426712c370c4b03ad30aac374f41f38bad985",
+            "ad70ddaeaf37fdcee4eecc572c8e5ffa8db6d6e4cc4fbcec951e2499f7e24a54"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#append_tag_option@0",
+          "bodies": [
+            "28246161ce622e047e3ec57acb8b4438cacac7d881e8677577771f8b5d858511"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionView::Helpers::FormTagHelper#file_field_tag",
+          "place": 0,
+          "asks": [],
+          "passes": [],
+          "any": true,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionView::Helpers::SanitizeHelper#sanitize 0",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/sanitize_helper.rb",
+          "key": "ActionView::Helpers::SanitizeHelper#sanitize@0",
+          "bodies": [
+            "f5aa0d72a5ec19fa25e1e6fc46cd18b0fa1c89220cc05ac94b081768cef0508c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/sanitizer.rb",
+          "key": "Rails::HTML::Concern::ComposedSanitize#sanitize@0",
+          "bodies": [
+            "98342b60877cc54eab0f8578a3d14cadfceb7cfe8ba02dfea170ea6278a539a4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionView::Helpers::SanitizeHelper#sanitize",
+          "place": 0,
+          "asks": [
+            "empty?"
+          ],
+          "passes": [
+            "nil",
+            "false"
+          ],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActionView::RecordIdentifier#dom_id 0",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/record_identifier.rb",
+          "key": "ActionView::RecordIdentifier#dom_id@0",
+          "bodies": [
+            "07d196334c4765180f71ebd9f18531862d46930e932e6a2020b568d97a04faa7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/record_identifier.rb",
+          "key": "ActionView::RecordIdentifier#record_key_for_dom_id@0",
+          "bodies": [
+            "55ed7e5f67c61ce18b3ddb97e3ab0ad339ef30c9179888e02f1da9cf3f92d49c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/model_naming.rb",
+          "key": "ActionView::ModelNaming#convert_to_model@0",
+          "bodies": [
+            "4b69c47c28bf12241bc1ea91ea0c4bba8e28878428119b66e90fe394ebd6d66b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionView::RecordIdentifier#dom_id",
+          "place": 0,
+          "asks": [
+            "::Class | ::Sigfactory::_Needs_to_model | ::Sigfactory::_Needs_to_key"
+          ],
+          "passes": [],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActiveRecord::SignedId::ClassMethods#find_signed! 0",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/signed_id.rb",
+          "key": "ActiveRecord::SignedId::ClassMethods#find_signed!@0",
+          "bodies": [
+            "58a4f5753abeedc19a866d03a9b6d37e864deadfa2e0326645fd821174090d97",
+            "94d58d3f527a3be6a106a890d060e4dc35d3c6ae05a9f9703c522bbd3b69eb6f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#verify@0",
+          "bodies": [
+            "ae984132d59bca5ca7c2cc84ad94155735efc8d1d591f9903ee6556dd59da3e3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/messages/rotator.rb",
+          "key": "ActiveSupport::Messages::Rotator#read_message@0",
+          "bodies": [
+            "11bac05e542e090063ed005349c12c6fc4767b9d5d8975f67c7a938c42938668"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#extract_encoded@0",
+          "bodies": [
+            "55b2a331c54eeb3117afb708195e52fb86bd541256f4b1a6be25aac57f2d4bac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#separator_index_for@0",
+          "bodies": [
+            "e6a61d66b657d1d4cab02390923778f2eee97bd48fde218096aebae9e09c7585"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#separator_at?@0",
+          "bodies": [
+            "9e72404e3bda8d359103cb26aeba280a41452303c5ff3d66f713b1789599c801"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActiveRecord::SignedId::ClassMethods#find_signed!",
+          "place": 0,
+          "asks": [
+            "valid_encoding?",
+            "length",
+            "[]"
+          ],
+          "passes": [],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionpack/handed_values: asks ActiveSupport::MessageVerifier#verify 0",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#verify@0",
+          "bodies": [
+            "ae984132d59bca5ca7c2cc84ad94155735efc8d1d591f9903ee6556dd59da3e3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/messages/rotator.rb",
+          "key": "ActiveSupport::Messages::Rotator#read_message@0",
+          "bodies": [
+            "11bac05e542e090063ed005349c12c6fc4767b9d5d8975f67c7a938c42938668"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#extract_encoded@0",
+          "bodies": [
+            "55b2a331c54eeb3117afb708195e52fb86bd541256f4b1a6be25aac57f2d4bac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#separator_index_for@0",
+          "bodies": [
+            "e6a61d66b657d1d4cab02390923778f2eee97bd48fde218096aebae9e09c7585"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#separator_at?@0",
+          "bodies": [
+            "9e72404e3bda8d359103cb26aeba280a41452303c5ff3d66f713b1789599c801"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no module that a gem puts in front of one of these methods hands it another value, and no code puts a sanitizer or a verifier of its own into a class after the boot",
+        "no code writes ActiveSupport::MessageVerifier#read_message or ERB::Util.unwrapped_html_escape again",
+        "every object answers to_param and to_s, as Active Support and Ruby have it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActiveSupport::MessageVerifier#verify",
+          "place": 0,
+          "asks": [
+            "valid_encoding?",
+            "length",
+            "[]"
+          ],
+          "passes": [],
+          "any": false,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    }
+  ]
+}

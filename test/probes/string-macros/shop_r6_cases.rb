@@ -1,4 +1,4 @@
-# Run with --env SIGFACTORY_STRING_MACROS=1 (and with SIGFACTORY_INTERPOLATED_EVAL=1, which reads the same strings): a string macro
+# A string macro
 # the app's own class defines, reached by a computed Symbol#to_proc or with its parameter rebound.
 SHOP = {
   "write" => {

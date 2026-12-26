@@ -1,23 +1,20 @@
 name: Pages
 
 # Draws the KPIs of docs/metrics.md on the project's page, with the
-# README's badges: after each Targets run on main, once a day, and by
-# hand, under the roadmap in docs/roadmap.html. The numbers live in kpi.jsonl on the targets branch, which
-# keep_runs.rb writes; nothing is committed to main.
-# verification/metrics/dashboard.rb builds the page from that file and the roadmap.
+# README's badges, under the roadmap in docs/roadmap.html, and builds the
+# learning pages: on each push to main, after each Targets or Samples run
+# on main, once a day, and by hand. The numbers live in kpi.jsonl and
+# generation.jsonl on the targets branch, which keep_runs.rb and
+# keep_samples.rb write; nothing is committed to main.
+# verification/metrics/dashboard.rb builds the page from those files and the
+# roadmap. It measures nothing, so a push is on the site in minutes.
 on:
+  # No list of paths: the page reads files of many folders, and one that a
+  # list forgets, as docs/roadmap.html once was, stays old on the site.
   push:
     branches: [main]
-    paths:
-      - "lib/**"
-      - "Gemfile.lock"
-      - "sigfactory.gemspec"
-      - "verification/targets/*"
-      - "verification/metrics/**"
-      - "docs/learn/**"
-      - ".github/workflows/pages.yml"
   workflow_run:
-    workflows: [Targets]
+    workflows: [Targets, Samples]
     types: [completed]
     branches: [main]
   schedule:
@@ -36,89 +33,7 @@ concurrency:
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
 jobs:
-  # Each target runs in isolation without credentials or deployment rights.
-  measure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [lobsters, codetriage, campfire, writebook]
-    services:
-      postgres:
-        image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
-        env:
-          POSTGRES_PASSWORD: password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      TARGET: ${{ matrix.target }}
-      LANG: C.UTF-8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: git submodule update --init --depth 1 "verification/targets/$TARGET"
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
-        with:
-          ruby-version: "3.4"
-          bundler-cache: true
-      - if: matrix.target != 'codetriage'
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libvips
-      - name: Measure the installed gem and retain only aggregate counts
-        run: |
-          source_dir=verification/targets/$TARGET
-          pin=$(git -C "$source_dir" rev-parse HEAD)
-          test "$pin" = "$(git rev-parse "HEAD:$source_dir")"
-          test ! -e "$source_dir/rbs_collection.yaml"
-          test ! -e "$source_dir/config/sigfactory.rb"
-          test -z "$(find "$source_dir/sig" -name '*.rbs' -print -quit 2>/dev/null || true)"
-          app=$RUNNER_TEMP/app
-          bash verification/targets/run.sh "$TARGET" "$RUNNER_TEMP/prep" --prepare-only > "$RUNNER_TEMP/prep.log" 2>&1
-          export SIGFACTORY_SAMPLE_DIR="$RUNNER_TEMP"
-          bash verification/targets/gem_app.sh "$TARGET" "$app" > "$RUNNER_TEMP/init.log" 2>&1
-          bundle exec ruby verification/targets/pages_sample.rb "$app" "$pin" "$GITHUB_SHA" "$RUNNER_TEMP/$TARGET.json" 2> "$RUNNER_TEMP/sample.log"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: generation-${{ matrix.target }}
-          path: ${{ runner.temp }}/${{ matrix.target }}.json
-          retention-days: 7
-
-  # The samples' artifacts expire in a week, so main's samples also go on
-  # the targets branch, where the page draws them over time. It is the one
-  # job that can write to the repository, and it runs no code of an app.
-  keep:
-    needs: measure
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
-        with:
-          ruby-version: "3.4"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: generation-*
-          path: ${{ runner.temp }}/samples
-          merge-multiple: true
-      - name: Add the samples to generation.jsonl
-        run: |
-          mkdir -p "$RUNNER_TEMP/samples"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash verification/metrics/keep_samples.sh "$RUNNER_TEMP/samples"
-
-  # When keep fails, the page is built from the samples kept before.
   build:
-    needs: [measure, keep]
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       # The whole history, so the page can tell which runs measured a
@@ -153,13 +68,8 @@ jobs:
         run: |
           bin/review-pending --json --all > "$RUNNER_TEMP/review.json"
           ruby -rjson -e 'puts "#{JSON.parse(File.read(ARGV[0])).fetch("pending").size} awaiting review"' "$RUNNER_TEMP/review.json"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: generation-*
-          path: ${{ runner.temp }}/samples
-          merge-multiple: true
       - name: Build the page
-        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site" "$RUNNER_TEMP/review.json" "$RUNNER_TEMP/samples" "$RUNNER_TEMP/generation.jsonl"
+        run: ruby verification/metrics/dashboard.rb "$RUNNER_TEMP/kpi.jsonl" "$RUNNER_TEMP/site" "$RUNNER_TEMP/review.json" "$RUNNER_TEMP/generation.jsonl"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -171,7 +81,7 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

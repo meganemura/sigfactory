@@ -1,33 +1,30 @@
-# What a method of Ruby takes at a place
+# What Ruby's own methods ask of a value
 
-A parameter that a body hands to a method of Ruby (`Array(x)`, `File.join(dir, x)`) has the type that the method takes there, where every value that is not of that type raises. Such a type is a row: a method, a place, and a type. The rule on paper observes each row by calling the method with a short list of values. `asked.rb` asks how short the list may be.
+A parameter that a body only hands to a method of Ruby, as in `def keep(key) = @seen.key?(key)`, needs what that method needs. Ruby's own methods are C, so no contract reads their bodies. This folder calls them instead, and writes what each place takes to `lib/sigfactory/ruby_places.json`, which `lib/sigfactory/library_places.rb` reads.
 
-```bash
-bundle exec ruby -W0 verification/library_places/asked.rb String Array Kernel
+A row is a claim on the callers: a value without what the row asks for makes the call raise. It is never a type of the value.
+
+## The files
+
+- `candidates.rb` reads the core signatures of the rbs gem and lists the places. A signature is where a claim comes from and never why it holds.
+- `samples.rb` holds the receivers and some 270 values, among them objects that answer one conversion alone, texts and symbols that name something (a date, a signal, a place to seek from), numbers that answer `coerce`, and proxies that answer everything.
+- `conformance.rb` calls each method with each value at each place, with a block and without, and with every other argument at values that may end the call early (nil, a place past the end, an empty text), each method in a process of its own. A value on which a call does not end counts as one that the place takes. It writes which calls came back, by the shape of the call: how many arguments, and whether a block.
+- `rows.rb` joins the candidates with what each Ruby said. A place is kept where every value that came back on some Ruby fits the row. A row names the shapes of the call it was seen with, and shapes that ask for different things get a row each: `5.upto(value)` with no block gives an Enumerator and reads nothing, and `text.rindex(part, at)` returns before it reads `part` where `at` is outside the text. A row that a plain object fits is left out unless it is on the list of places that take any value, which was read by hand from Ruby's sources.
+
+```sh
+ruby verification/library_places/candidates.rb > candidates.json          # needs rbs
+ruby verification/library_places/conformance.rb candidates.json > rows-4.0.json   # on each Ruby
+ruby verification/library_places/rows.rb candidates.json rows-3.4.json rows-4.0.json > lib/sigfactory/ruby_places.json
 ```
 
-For each core method and each place it calls the method in two ways. `few` holds the other arguments at one value, three receivers, and a fixed list of values. `more` takes every state of the other arguments, a block and none, more receivers, and values made from what the first ones were asked for: a value that answers `to_r`, `coerce`, or `begin` because the method called it. It prints each place where `few` finds nothing that runs outside the declared type, and `more` does.
+The rows in the repository come from Ruby 3.4.10 and 4.0.6, and hold in an application on 3.4 or 4.0 alone: `sleep(nil)` raised before 3.3 and does not since.
 
-On Ruby 3.4.10, with the signatures of rbs 4.2.0:
+## Where a row does not hold
 
-| classes | places | held by `few` | wrong by `few` |
-| --- | --- | --- | --- |
-| String | 232 | 200 | 3 |
-| Symbol, Regexp | 62 | 53 | 1 |
-| Integer, Float, Rational, Complex, Range | 209 | 159 | 5 |
-| Array, Hash, Set, Struct | 385 | 293 | 3 |
-| MatchData, Time, IO, File, Dir, Process, Math, Kernel and others | 458 | 257 | 0 |
-
-So a short list is right for 950 of 962 places. The 12 are of two kinds. A method without its block returns an Enumerator and reads no argument (`5.upto(nil)`, `[1].cycle(false)`, `5.step(1, nil)`). And another argument ends the call before the place is read (`"".rindex(nil, -1)`, `"abc".end_with?("", nil)`).
-No place is wrong only by the kind of value: whatever ran outside the type also ran for `nil`, `false`, a number, or a text.
-
-## Conditions for a row
-
-1. **It names the shape of the call**: how many arguments, which keywords, and whether there is a block. A body whose call has another shape, or a splat, has no row. A splat behind the place is no harm.
-2. **It is observed in every state of the other arguments**: past the end, empty, nil where the signature lets it, the first one that already decides the answer (`start_with?("a", x)`, `between?(10, x)`, `dig(:gone, x)`), `exception: false`. In a body where the other arguments are not literals, one such state that runs with another value ends the row. So a row holds for the last place that every call reads, or for a state the body writes out.
-3. **The receiver is Ruby's own method, in the booted app.** Redefined below the class it is another method. A booted Rails app has that for 60 of 131 methods of String (SafeBuffer), 53 of 110 of Set, 34 of 119 of Hash (HashWithIndifferentAccess, Rack::Headers), 12 of 58 of Time, 4 of 135 of Array, 2 of 72 of Range, and none of Integer, Float, Symbol, and Regexp. Taking them out would lose half of String. Each such def is Ruby, so it can be observed as a row of its own, and a place is right where all rows of the name give the same type. `SafeBuffer#+` takes an Integer, so `String#+` has none, and `HashWithIndifferentAccess#key?` takes any value, as `Hash#key?` does.
-4. **The call returns.** `s&.m(x)`, a `rescue` around it, and a branch count as some ways only, as for an interface.
-5. **It names the Rubies it was observed on**, and an app on another one has none until it was. `sleep(nil)` runs since 3.3.
-6. **A value that answers through `respond_to_missing?`** (SimpleDelegator, ActiveSupport::Duration, Multibyte::Chars) runs and is refused by the type. The callers decide, as they do for an interface: one that gives such a value takes the type away.
-
-A type that is too wide is still true. So a signature's own type stands where observation finds nothing outside it, and nothing has to be shown about the values inside it.
+- A call with a splat or a keyword has no row, since `Integer(value, exception: false)` takes a nil.
+- A call that may not run, or whose failure the body rescues, asks nothing.
+- A value that answers through `respond_to_missing?` runs, and the type refuses it. A caller that is seen to give one takes the type away, as for every other interface.
+- A definition of the application that may answer the call takes the row out, as it does for every other reading of a call.
+- A gem may write a method again on a class below Ruby's, as `ActiveSupport::SafeBuffer` does with `String#+`, and a value typed as a String may be one. Reflect asks the booted application which of the methods something outside Ruby answers, on the class or below it (`core_places` in the facts), and those rows go. With no booted application, no row stands.
+- The methods that end the process, write files, or sleep are not called (`UNSAFE` in `samples.rb`) and have no row but the ones read by hand.
+- The values are a sample. A value that is not on the list and comes back where the row says it cannot would make the row too narrow; `rows.rb` therefore widens a row to every conversion that Ruby tries at that place on some value.

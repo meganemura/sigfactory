@@ -1,0 +1,81 @@
+# Generated from lib/sigfactory/refusals/loaded_methods.rb with RBS::Inline
+
+module Sigfactory
+  # The methods a file gets by its own `require_relative`: a script of the app
+  # may open a class of Ruby's own, and the test of the script loads it.
+  #
+  #     require_relative "../script/print_labels"
+  #
+  #     "Tea".boxed
+  #
+  # The booted app never loads the script, so no signature declares `boxed`,
+  # and the same call in app/ fails when it runs. In the file that loads the
+  # script, below the line that does, it is no finding.
+  #
+  # Only what the texts say for sure counts. The `require_relative` stands at
+  # the top of the file and names its file whole. That file opens the class at
+  # its top, after nothing but requires and other definitions, and the class's
+  # body holds only defs and constants, so each def is public and is there
+  # when the line returns. The call gives the def as many arguments as it
+  # takes. A text of the app that takes a method away, whichever, keeps every
+  # finding.
+  #
+  # It is pure: the texts and a diagnostic in. It knows Prism and nothing of
+  # Steep or files.
+  class LoadedMethods
+    REFUSED: Regexp
+
+    # What takes a method away, or answers `require_relative` in Ruby's place.
+    CHANGES: Regexp
+
+    @text: ^(String) -> String?
+
+    @texts: ^() -> Hash[String, String]
+
+    @changed: bool?
+
+    @read: Hash[String, [ Prism::ProgramNode, Array[[ Integer, String ]] ]]
+
+    # texts gives the text of every file of the app, asked for only where a
+    # file has a method to settle, and text gives one by its path.
+    # @rbs texts: ^() -> Hash[String, String]
+    # @rbs &text: (String) -> String?
+    # : (^() -> Hash[String, String]) { (String) -> String? } -> void
+    def initialize: (^() -> Hash[String, String]) { (String) -> String? } -> void
+
+    # Whether the diagnostic is of a call of a method that a file loaded
+    # above it adds to the receiver's class.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def brought?: (Diagnostic) -> bool
+
+    private
+
+    # : () -> bool
+    def changed?: () -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::CallNode, Diagnostic) -> bool
+    def at?: (Prism::CallNode, Diagnostic) -> bool
+
+    # The file's tree and the files it loads at its top, each with the line.
+    # @rbs path: String
+    # : (String) -> [Prism::ProgramNode, Array[[Integer, String]]]
+    def read: (String) -> [ Prism::ProgramNode, Array[[ Integer, String ]] ]
+
+    # The def that a file adds to a class for sure.
+    # @rbs path: String
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String, String) -> Prism::DefNode?
+    def added: (String, String, String) -> Prism::DefNode?
+
+    # Whether the def takes as many arguments as the call gives. Only ones by
+    # position are counted, so a call or a def with others is not known.
+    # @rbs added: Prism::DefNode
+    # @rbs call: Prism::CallNode
+    # : (Prism::DefNode, Prism::CallNode) -> bool
+    def takes?: (Prism::DefNode, Prism::CallNode) -> bool
+  end
+end

@@ -67,8 +67,7 @@ module Contracts
       by: ["Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActionDispatch::Response#initialize", "ActionDispatch::Response#headers"],
       through: "ActionController::Metal#response", expands: "whole_responses"
     at_run_time "the controller's request and response", assumed: "the controller runs inside a request that dispatch set, so " \
-      "request and response are there; in a class body, in initialize, or on a controller made with new they are nil; " \
-      "and the app never calls set_request!, request=, set_response!, response=, or dispatch through a name built at run time, which sigfactory cannot see"
+      "request and response are there; in a class body, in initialize, or on a controller made with new they are nil"
     at_run_time "the env hash", free: "a value read from the env or from a header is untyped, so the types say nothing of what " \
       "the server or a middleware put there"
     # It reads the readers on a request and a response of the booted application.

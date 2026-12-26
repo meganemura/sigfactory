@@ -68,6 +68,43 @@ class PlainProjectTest < Minitest::Test
     end
   RUBY
 
+  # Ruby's Singleton gives each class that includes it `instance`. Another
+  # module of that name gives nothing.
+  def test_a_class_that_includes_singleton_answers_instance
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      Probe.write(root, "lib/crate/settings.rb", <<~RUBY)
+        require "singleton"
+
+        module Crate
+          class Settings
+            include Singleton
+            def level = 1
+          end
+
+          class Loud < Settings; end
+
+          module Quiet
+            module Singleton; end
+
+            class Settings
+              include Singleton
+            end
+          end
+
+          def self.right = [Settings.instance.level, Loud.instance.level]
+          def self.misspelled = Settings.instance.levle
+          def self.other = Quiet::Settings.instance
+        end
+      RUBY
+      status, out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, out + err
+      _, out, err = Shop.sigfactory(root, "check", "--no-baseline")
+      found = out.lines.grep(%r{\Alib/crate/settings\.rb.*does not have method}).map { [_1[/:(\d+):/, 1].to_i, _1[/Type `([^`]+)`/, 1]] }
+      assert_equal [[20, "::Crate::Settings"], [21, "singleton(::Crate::Quiet::Settings)"]], found, out + err
+    end
+  end
+
   def test_init_rbs_and_check_read_a_gem_from_its_text
     Dir.mktmpdir do |dir|
       root = gem_in(dir)
@@ -113,6 +150,65 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  # The checker reports such a comment at a place in the RBS of the
+  # comment, not in the Ruby: the counts must still come.
+  def test_stats_counts_a_file_whose_type_comment_names_no_known_type
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/basket.rb"), <<~RUBY)
+        class Basket
+          def label
+            items = [] #: Array[json]
+            items.size.to_s
+          end
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      status, out, err = Shop.sigfactory(root, "stats", "--json", "lib/basket.rb")
+      assert_equal 0, status, err
+      calls = JSON.parse(out).fetch("call_coverage")
+      assert_equal [0, false], calls.values_at("unread", "incomplete"), out
+      assert_equal 2, calls.fetch("total"), out
+    end
+  end
+
+  # One line that takes a method object of a computed name holds every
+  # method: untyped prints it once, with how many it holds, and results.json
+  # keeps the same short reason. --all and --json give a row for each.
+  def test_untyped_prints_a_reason_that_holds_many_methods_once
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/basket.rb"), <<~RUBY)
+        class Basket
+          def one = 1.to_s
+          def two = 2.to_s
+          def three = 3.to_s
+          def four = 4.to_s
+          def five = 5.to_s
+          def look(name) = self.class.instance_method(name)
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      cause = "lib/basket.rb:7 may give any name to a method that defines methods or runs code"
+      status, out, err = Shop.sigfactory(root, "untyped")
+      assert_equal 0, status, err
+      holding = out.lines(chomp: true).select { _1.include?(cause) }
+      assert_equal 1, holding.size, out
+      assert_match(/\ABasket method \w+, Basket method \w+, Basket method \w+, and \d+ more \(\d+ in all; --all lists each\): /, holding.first)
+
+      _, out, = Shop.sigfactory(root, "untyped", "--all")
+      each = out.lines.grep(/\ABasket method (one|two|three|four|five): #{Regexp.escape(cause)}/)
+      assert_equal 5, each.size, out
+      _, out, = Shop.sigfactory(root, "untyped", "--json")
+      assert_equal(5, out.lines.map { JSON.parse(_1) }.count { _1["reason"].start_with?(cause) && _1["subject"].match?(/\Amethod (one|two|three|four|five)\z/) })
+    end
+  end
+
   # The project's own signatures are its own: sigfactory writes none of
   # what they declare, and boots nothing to judge them.
   def test_a_plain_gem_cannot_see_all_the_callers_of_a_writer
@@ -132,7 +228,7 @@ class PlainProjectTest < Minitest::Test
       RUBY
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
@@ -176,7 +272,7 @@ def test_literals_of_invalid_bytes_name_nothing
     RUBY
     status, _, err = Shop.sigfactory(root, "init")
     assert_equal 0, status, err
-    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+    File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
     status, _, err = Shop.sigfactory(root, "rbs")
     assert_equal 0, status, err
   end
@@ -214,11 +310,16 @@ end
   # The switches are read as they are written; anything else would take a
   # run of the file.
   def test_the_config_switches_are_read_not_run
-    assert_equal({ "types_from_bodies" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false }, Sigfactory::Plain.switches(nil))
-    assert_equal({ "types_from_bodies" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_tasks" => false, "check_scripts" => false, "check_config" => false, "spec_constants" => false },
-                 Sigfactory::Plain.switches("Sigfactory.types_from_bodies = true\nSigfactory.attribute_type \"X\", reads: X, writes: [X]\n"))
-    error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.types_from_bodies = on\n") }
-    assert_equal "config/sigfactory.rb:2: types_from_bodies takes true or false as written, because sigfactory does not run a project's code", error.message
+    assert_equal({ "infer_types" => false, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_scripts" => false }, Sigfactory::Plain.switches(nil))
+    assert_equal({ "infer_types" => true, "check_templates" => false, "check_tests" => false, "check_db" => false, "check_scripts" => false },
+                 Sigfactory::Plain.switches("Sigfactory.infer_types = true\nSigfactory.attribute_type \"X\", reads: X, writes: [X]\n"))
+    old = "Sigfactory.types_from_bodies = true\n"
+    assert Sigfactory::Plain.switches(old).fetch("infer_types"), "the old name still works"
+    assert_equal [["types_from_bodies"], []], [old, "# #{old}Sigfactory.infer_types = true\n"].map { Sigfactory::Plain.renamed(_1) }
+    assert_equal({ infer_types: true, check_db: false }, Sigfactory::Plain.written("#{old}Sigfactory.check_db = false\nSigfactory.check_tests = on\nputs 1 if Sigfactory.check_scripts = true\n"))
+    assert_equal [{}, {}], [nil, "#{old}Sigfactory.infer_types = on\n"].map { Sigfactory::Plain.written(_1) }
+    error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.switches("on = true\nSigfactory.infer_types = on\n") }
+    assert_equal "config/sigfactory.rb:2: infer_types takes true or false as written, because sigfactory does not run a project's code", error.message
   end
 
   # The premises the app says do not hold are read as written too, in a
@@ -226,7 +327,7 @@ end
   # sigfactory assumed is the one compared.
   def test_the_premises_that_do_not_hold_are_read_not_run
     assert_equal [], Sigfactory::Plain.withdrawn(nil)
-    text = "Sigfactory.types_from_bodies = true\nSigfactory.does_not_hold \"a\", \"b\"\nSigfactory.does_not_hold \"c\"\n"
+    text = "Sigfactory.infer_types = true\nSigfactory.does_not_hold \"a\", \"b\"\nSigfactory.does_not_hold \"c\"\n"
     assert_equal [[2, "a"], [2, "b"], [3, "c"]], Sigfactory::Plain.withdrawn(text)
     error = assert_raises(Sigfactory::Plain::Unreadable) { Sigfactory::Plain.withdrawn("said = \"a\"\nSigfactory.does_not_hold said\n") }
     assert_equal "config/sigfactory.rb:2: does_not_hold takes the sentences of sigfactory assumed as written, because sigfactory does not run the config to read them", error.message
@@ -266,7 +367,7 @@ end
       status, _out, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       steepfile = File.read(File.join(root, "Steepfile"))
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
 
@@ -305,7 +406,7 @@ end
       RUBY
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       sig = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
@@ -389,6 +490,52 @@ end
       refute_includes File.read(File.join(root, "sig/sigfactory/crate/parcel.rbs")), "Label", "a statement in a body may not run"
       _, out, = Shop.sigfactory(root, "check", "--no-baseline")
       assert_empty out.lines(chomp: true).grep(/tag\.rb.*\[error\]/)
+    end
+  end
+
+  # What a module's methods run on is every class that includes it, itself
+  # or through another module, and every one that extends it. RBS says none
+  # of them, so a check says so in the text.
+  def test_a_modules_methods_are_checked_on_the_classes_that_run_them
+    Dir.mktmpdir do |dir|
+      root = gem_in(dir)
+      File.write(File.join(root, "lib/crate/sized.rb"), <<~RUBY)
+        module Crate
+          module Sized
+            def sized # :nodoc:
+              [width, depth, name]
+            end
+          end
+
+          module Boxed
+            include Sized
+          end
+
+          class Small
+            include Boxed
+            def width = 1
+            def depth = 1
+          end
+
+          class Large
+            include Sized
+            def width = 2
+          end
+
+          class Kind
+            extend Boxed
+            def self.width = 3
+            def self.depth = 3
+          end
+        end
+      RUBY
+      status, _out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      _, out, = Shop.sigfactory(root, "check", "--no-baseline")
+      found = out.lines(chomp: true).grep(/sized\.rb/)
+      assert_empty found.grep(/`width`/)
+      assert_equal 1, found.grep(/`depth`/).size, "Large has no depth"
+      assert_equal 1, found.grep(/`name`/).size
     end
   end
 

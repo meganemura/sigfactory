@@ -1,0 +1,50 @@
+# Generated from lib/sigfactory/rails/event_payloads.rb with RBS::Inline
+
+module Sigfactory
+  # Says whether a text may get the transaction that an event of Active
+  # Record's holds, as `payload[:transaction]` in a block that subscribes to
+  # `sql.active_record`. A block that only reads other keys of the payload,
+  # written out, or asks the event for its name or its times, gets none.
+  #
+  # Pure: the nodes of a text in, an answer out. It lists the uses that give
+  # no transaction, so any other use counts. It knows Prism alone.
+  module EventPayloads
+    SUBSCRIBERS: Array[Symbol]
+
+    # What an event answers that holds nothing of the payload.
+    PLAIN: Array[Symbol]
+
+    READS: Array[Symbol]
+
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.transaction?: (Array[Prism::Node]) -> bool
+
+    # Whether an argument may name an event of Active Record's: it does
+    # unless the text writes out another library's.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.event?: (Prism::Node) -> bool
+
+    # The block or the lambda that an event is handed to, nil where the text
+    # does not show it.
+    # @rbs node: Prism::Node
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode)?
+    def self.handler: (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode)?
+
+    # Whether a block hands on what it is given of the event, or reads the
+    # transaction of it.
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # : (Prism::BlockNode | Prism::LambdaNode, Hash[Prism::Node, Prism::Node]) -> bool
+    def self.keeps?: (Prism::BlockNode | Prism::LambdaNode, Hash[Prism::Node, Prism::Node]) -> bool
+
+    # Whether a call on the event or its payload gives nothing of the
+    # transaction.
+    # @rbs call: Prism::CallNode
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # : (Prism::CallNode, Hash[Prism::Node, Prism::Node]) -> bool
+    def self.reads?: (Prism::CallNode, Hash[Prism::Node, Prism::Node]) -> bool
+  end
+end

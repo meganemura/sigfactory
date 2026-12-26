@@ -3,6 +3,111 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "activerecord/transaction: ActiveRecord::Locking::Pessimistic#with_lock",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/locking/pessimistic.rb",
+          "key": "ActiveRecord::Locking::Pessimistic#with_lock@0",
+          "bodies": [
+            "1ded9773d0299b02e0cbca0ef12989031f4a5fd97135dc1f59f793c79a41cc7e",
+            "f435f6ceaa92a8b052ad4bb916782ebdb1fd92a426b7bbb7bdf458f588e26333"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#transaction@0",
+          "bodies": [
+            "e7166cfd2378cf7fa198a54f539e1c08b6afad9fb7ab9c4f7b31d1445e3bba32"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
+          "bodies": [
+            "7576ded7ff653331b9880c2220cc1c92d3d9733d9d83740164f0b7e189039583",
+            "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
+          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
+          "bodies": [
+            "19a155022687a0210e04415156e049498d00f3d5b758b7862e284bb04e00b5d5",
+            "664f19bd353b8b9d83e354ffad456d6b56710d5ab31ca4d388a1987cb03df90d",
+            "b7ba85360e1d354a807bd22be3af7109c28004e71e47fb48281b021717f1839b",
+            "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
+          "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
+          "bodies": [
+            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00",
+            "8609e9061239d43ac41c2f6501c271902ed88f24acfdfdc5b7fe257ff2778b48"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Locking::Pessimistic",
+          "name": "with_lock",
+          "gem": "activerecord",
+          "path": "lib/active_record/locking/pessimistic.rb",
+          "shape": "(*untyped args)",
+          "type": "[A] (*untyped, **untyped) { () -> A } -> A? | (*untyped, **untyped) ?{ () -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Locking::Pessimistic#with_lock",
+            "ActiveRecord::Transactions#transaction",
+            "ActiveRecord::Transactions::ClassMethods#transaction",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction",
+            "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Transactions#transaction",
+            "ActiveRecord::Transactions::ClassMethods#transaction"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/transaction: ActiveRecord::Transactions#transaction",
       "premises": [
         {
@@ -20,6 +125,7 @@
           "path": "lib/active_record/transactions.rb",
           "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
           "bodies": [
+            "7576ded7ff653331b9880c2220cc1c92d3d9733d9d83740164f0b7e189039583",
             "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3"
           ],
           "where_loaded": false,
@@ -30,6 +136,8 @@
           "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
           "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
           "bodies": [
+            "19a155022687a0210e04415156e049498d00f3d5b758b7862e284bb04e00b5d5",
+            "664f19bd353b8b9d83e354ffad456d6b56710d5ab31ca4d388a1987cb03df90d",
             "b7ba85360e1d354a807bd22be3af7109c28004e71e47fb48281b021717f1839b",
             "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c"
           ],
@@ -41,7 +149,8 @@
           "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
           "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
           "bodies": [
-            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00"
+            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00",
+            "8609e9061239d43ac41c2f6501c271902ed88f24acfdfdc5b7fe257ff2778b48"
           ],
           "where_loaded": false,
           "where_written": false
@@ -96,6 +205,7 @@
           "path": "lib/active_record/transactions.rb",
           "key": "ActiveRecord::Transactions::ClassMethods#transaction@0",
           "bodies": [
+            "7576ded7ff653331b9880c2220cc1c92d3d9733d9d83740164f0b7e189039583",
             "9b0ea500e3ce46e7fabf2c3a35ad0a3b3b900bb6b9ac87fc7d7909646f5913f3"
           ],
           "where_loaded": false,
@@ -106,6 +216,8 @@
           "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
           "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#transaction@0",
           "bodies": [
+            "19a155022687a0210e04415156e049498d00f3d5b758b7862e284bb04e00b5d5",
+            "664f19bd353b8b9d83e354ffad456d6b56710d5ab31ca4d388a1987cb03df90d",
             "b7ba85360e1d354a807bd22be3af7109c28004e71e47fb48281b021717f1839b",
             "c20405a72ce8a0c279cead01925dbe05ce86d0c8dada24a4d99e3b014cfbbe4c"
           ],
@@ -117,7 +229,8 @@
           "path": "lib/active_record/connection_adapters/abstract/transaction.rb",
           "key": "ActiveRecord::ConnectionAdapters::TransactionManager#within_new_transaction@0",
           "bodies": [
-            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00"
+            "46d890fb47f921eeb8935f28beb9ecc9f4b8e444935f9a2a50e49e8d9ad62e00",
+            "8609e9061239d43ac41c2f6501c271902ed88f24acfdfdc5b7fe257ff2778b48"
           ],
           "where_loaded": false,
           "where_written": false

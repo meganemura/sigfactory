@@ -1,0 +1,132 @@
+# Generated from lib/sigfactory/passed_on.rb with RBS::Inline
+
+module Sigfactory
+  # A parameter that a body only hands on, as `create!(scope: scope)` does.
+  # Where every run hands it to a place whose type is known, a call of the
+  # method keeps to that type exactly where the value it passes is one that
+  # the place takes (verification/interface_parameters/HandedOn.lean). So
+  # the parameter takes what the place takes: the checker refuses at the
+  # method's callers what it refuses where the callee is called itself.
+  #
+  # The type is a demand on the callers and no claim about what the body
+  # holds, since a value that nothing types may come from any of them. So it
+  # is given only where the body does nothing else with the value: a method
+  # called on it would get a type from the claim. An interface refuses only a
+  # call that raises, and this type also refuses a value that the callee
+  # converts, as the callee's own does.
+  #
+  # The type of a place is the checker's own word and no reading of the
+  # signatures: it reads the code once with each such parameter typed as a
+  # value that no class takes (MARK), and says at each place what it wanted
+  # there instead. Of a call that no overload takes it says no type, and the
+  # overloads that sigfactory wrote are read for it (PlaceTypes). It is
+  # pure: the methods, those lines, and the overloads in, the types out. It
+  # knows Prism and the checker's words for a refused argument, and nothing
+  # of files or Rails.
+  class PassedOn
+    # The one method of the interface that such a parameter has for that
+    # reading. It answers what every object answers beside it, so a place
+    # that takes every object says nothing.
+    MARK: String
+
+    # The parts of a type that says which values it takes: names, `nil` and
+    # `bool`, literals, and what holds them together. A type with another
+    # part, as a type variable, `self`, or a proc, gives none. `untyped`
+    # says nothing by itself, and leaves open only what a list or a hash
+    # holds.
+    PART: Regexp
+
+    @reads: Hash[[ String, Integer, Symbol ], Array[[ Prism::CallNode, Needs::place ]]?]
+
+    @overloads: Hash[String, Array[RBS::MethodType]]?
+
+    @written: ^() -> Hash[String, Array[RBS::MethodType]]
+
+    @found: Hash[[ String, Integer, Integer ], [ String, bool ]?]
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    @methods: Hash[String, Array[Needs::Method]]
+
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String] -- the app's methods that a call reaches
+    # @rbs written: ^() -> Hash[String, Array[RBS::MethodType]] -- the overloads that sigfactory wrote, by the method's name as the checker spells it; read only where a place needs them
+    # : (Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], ^() -> Hash[String, Array[RBS::MethodType]]) -> void
+    def initialize: (Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], ^() -> Hash[String, Array[RBS::MethodType]]) -> void
+
+    # The decisions of the reading that asks: each parameter with no type
+    # that its body only hands on.
+    # @rbs known: Interfaces::Known
+    # : (Interfaces::Known) -> Array[Interfaces::Decision]
+    def marked: (Interfaces::Known) -> Array[Interfaces::Decision]
+
+    # Takes the types from what the checker said in that reading. A place
+    # that it spoke of in two ways gives none.
+    # @rbs diagnostics: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> void
+    def hear: (Array[Diagnostic]) -> void
+
+    # The types that a call takes, by the place, each without nil, and
+    # whether the place takes nil too.
+    # @rbs path: String
+    # @rbs call: Prism::CallNode
+    # @rbs places: Array[Needs::place]
+    # : (String, Prism::CallNode, Array[Needs::place]) -> Array[[String, bool]]
+    def types: (String, Prism::CallNode, Array[Needs::place]) -> Array[[ String, bool ]]
+
+    # Whether every read of the parameter hands it on to a place whose type
+    # is known, or to a method of the app: a call of any other one may give
+    # the value back, with the type the parameter has.
+    # @rbs definition: Needs::Method
+    # @rbs parameter: Symbol
+    # : (Needs::Method, Symbol) -> bool
+    def only?: (Needs::Method, Symbol) -> bool
+
+    # A type as the checker prints it, without nil, and whether nil was in
+    # it. nil where it does not say which values it takes.
+    # @rbs text: String
+    # : (String) -> [String, bool]?
+    def self.type: (String) -> [ String, bool ]?
+
+    private
+
+    # @rbs path: String
+    # @rbs call: Prism::CallNode
+    # @rbs place: Needs::place
+    # : (String, Prism::CallNode, Needs::place) -> [String, bool]?
+    def type: (String, Prism::CallNode, Needs::place) -> [ String, bool ]?
+
+    # The types that the places of a call take, where sigfactory wrote more
+    # than one overload for each method that the call reaches.
+    # @rbs path: String
+    # @rbs call: Prism::CallNode
+    # : (String, Prism::CallNode) -> Hash[Needs::place, [String, bool]?]
+    def overloaded: (String, Prism::CallNode) -> Hash[Needs::place, [ String, bool ]?]
+
+    # Each place of a call that a read of the parameter hands it on to, nil
+    # where the body reads it anywhere else, or writes the name.
+    # @rbs definition: Needs::Method
+    # @rbs parameter: Symbol
+    # : (Needs::Method, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
+    def reads: (Needs::Method, Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
+
+    # The same for a rest, whose values are what the loops over it give: nil
+    # where a value goes elsewhere, or is asked for a method.
+    # @rbs node: Prism::DefNode
+    # @rbs uses: Rests::Uses
+    # : (Prism::DefNode, Rests::Uses) -> Array[[Prism::CallNode, Needs::place]]?
+    def looped: (Prism::DefNode, Rests::Uses) -> Array[[ Prism::CallNode, Needs::place ]]?
+
+    # @rbs parts: Array[Prism::node?] -- where the name is the parameter's
+    # @rbs parameter: Symbol
+    # : (Array[Prism::node?], Symbol) -> Array[[Prism::CallNode, Needs::place]]?
+    def handed: (Array[Prism::node?], Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
+
+    # Whether a node is a read of the parameter. In `parameter || other` the
+    # test does nothing with the value.
+    # @rbs node: Prism::node
+    # @rbs parameter: Symbol
+    # : (Prism::node, Symbol) -> bool
+    def named?: (Prism::node, Symbol) -> bool
+  end
+end

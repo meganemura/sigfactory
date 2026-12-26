@@ -1,0 +1,312 @@
+# Generated from lib/sigfactory/rails/conversions.rb with RBS::Inline
+
+module Sigfactory
+  # Finds where the app's code gives an object a conversion that the text
+  # does not show to be Ruby's: a `to_i` that may give no Integer, or a
+  # `to_s` that may give no String. A cast of Active Model calls the
+  # conversion of a value it does not know and keeps what it gives, so a
+  # type that rests on the cast goes where such an object may exist. Pure:
+  # texts in, places out. It knows Prism and nothing of files, Rails, or
+  # Steep.
+  #
+  # It lists what shows the class and never what is strange, since a list of
+  # strange bodies is never whole. The same holds for the calls that make a
+  # method: one counts as making every conversion unless its text shows
+  # that the name is another, and so does the name of such a call wherever
+  # it is handed on (`op = :alias_method`), since the call may then stand
+  # anywhere under any name. A name that comes from data, as in
+  # `send(params[:op])`, stays with the premise that the type states. A conversion that calls the same one on another object is as
+  # good as that one, which is read where it is written.
+  module Conversions
+    # What Ruby's own conversion gives, as the literals that give it.
+    GIVES: Hash[String, Array[untyped]]
+
+    # The method of Kernel that gives the class, or raises.
+    KERNEL: Hash[String, Symbol]
+
+    # The class of Ruby whose own `raise` gives a value: what the fiber
+    # yields next.
+    FIBER: Regexp
+
+    # The method that a command in backticks calls.
+    COMMAND: Symbol
+
+    # What answers a conversion that its object has no method for. Every
+    # object has a to_s, but one that starts from nothing.
+    MISSING: String
+
+    ALL: Array[String]
+
+    # The writers under a conversion's name. An object that answers any name
+    # with what was stored under it, as an ActiveSupport::OrderedOptions
+    # does, gives back what `options.to_i = "none"` stored, with no def.
+    WRITERS: Hash[String, String]
+
+    # The calls that make a method, with how the text says its name: the
+    # first argument, the last one, or each.
+    MAKERS: Hash[Symbol, Symbol]
+
+    # The ones of Rails. Their names are not looked for as values, since
+    # `:attribute` and `:delegate` are words of an app too.
+    MACROS: Hash[Symbol, Symbol]
+
+    # The calls that put a part of its own around the names they take.
+    AFFIXING: Array[Symbol]
+
+    # What runs a text, which may make any.
+    EVALS: Array[Symbol]
+
+    # The classes whose `new` or `define` makes a reader for each argument.
+    RECORDS: Hash[Symbol, String]
+
+    MAKING: Set[String]
+
+    # What is neither a name nor code.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # What a text holds that may make a conversion.
+    WORD: Regexp
+
+    # A text that is put together or changed, which may give the name of
+    # such a call with no word of WORD in it.
+    BUILT: Regexp
+
+    # What Outline.code writes for a part of a string that code computes.
+    COMPUTED: String
+
+    BARE: Regexp
+
+    # A part of a text that code computes, or a text put together.
+    MIXED: Regexp
+
+    # The calls whose first argument is a name they call or ask for.
+    CALLERS: Array[Symbol]
+
+    # The calls that give an object a conversion under its own name, by
+    # another object's of that name, or give none.
+    PASSES: Array[Symbol]
+
+    # The ones that give it under a last argument of its own.
+    RENAMES: Array[Symbol]
+
+    # Each conversion that some text may make strange, with the first place.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.strange: (Hash[String, String]) -> Hash[String, String]
+
+    # The method that a call calls and what it hands to it, through a `send`
+    # whose text says the name. nil where the text builds the name from
+    # literals in a way that is not read here, so it may be any.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Symbol?, Array[Prism::Node]]
+    def self.reached: (Prism::CallNode) -> [ Symbol?, Array[Prism::Node] ]
+
+    # What may give a local another value.
+    OTHERS: Array[singleton(Prism::Node)]
+
+    # The calls whose first argument is the name they call at once, which
+    # `reached` follows, or which they only ask for.
+    ASKERS: Array[Symbol]
+
+    # Whether an expression may be the name of a call that makes a method:
+    # a literal, or a text put together with a literal of three letters or more. A
+    # shorter one, as the "s" of a plural, says too little.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.maker?: (Prism::Node) -> bool
+
+    # The variables and constants of a text that hold a literal text which
+    # some call changed, as `"ALIAS_METHOD".downcase` or `op << "method"`
+    # does. The names of a text are enough: which scope one is of does not
+    # matter.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.built: (String) -> Set[String]
+
+    # The calls that change a text in place.
+    CHANGES: Array[Symbol]
+
+    # Whether a call sends a name that such a variable holds, or that is
+    # changed on the spot, with what may name a conversion.
+    # @rbs node: Prism::CallNode
+    # @rbs built: Set[String]
+    # @rbs among: Array[String]
+    # : (Prism::CallNode, Set[String], ?Array[String]) -> bool
+    def self.takes?: (Prism::CallNode, Set[String], ?Array[String]) -> bool
+
+    # The name of the variable or the constant that an expression reads.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.variable: (Prism::Node?) -> String?
+
+    # Whether an expression is a literal text with a call on it that
+    # `pattern` does not read.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.changed?: (Prism::Node) -> bool
+
+    # Whether an expression is a text with a letter that a literal gives.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.lettered?: (Prism::Node) -> bool
+
+    # The texts that an expression may give, as a pattern: what its literals
+    # say, and anything where code decides.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def self.pattern: (Prism::Node) -> String
+
+    # The code that a call runs, where a literal gives it.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def self.run: (Prism::CallNode) -> String?
+
+    # The conversions, or the other names asked for, that a call may make
+    # under a name that its text does not show to be another.
+    # @rbs node: Prism::CallNode
+    # @rbs quiet: Set[Prism::Node]
+    # @rbs among: Array[String]
+    # : (Prism::CallNode, Set[Prism::Node], ?Array[String]) -> Array[String]
+    def self.made: (Prism::CallNode, Set[Prism::Node], ?Array[String]) -> Array[String]
+
+    # The conversions that `delegate :i, to: :code, prefix: :to` may make: a
+    # name with a part in front of it or behind it.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # @rbs among: Array[String]
+    # : (Symbol, Array[Prism::Node], Array[String]) -> Array[String]
+    def self.affixed: (Symbol, Array[Prism::Node], Array[String]) -> Array[String]
+
+    # The arguments that name what a maker makes.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
+    def self.naming: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The conversions that a text put together with a literal may name,
+    # whatever takes it: a macro of a gem makes a method under the name it is
+    # handed. A single letter, as in `"#{name}_s"`, says too little.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # @rbs among: Array[String]
+    # : (Prism::Node, Set[Prism::Node], ?Array[String]) -> Array[String]
+    def self.composed: (Prism::Node, Set[Prism::Node], ?Array[String]) -> Array[String]
+
+    # What an expression that gives one text is made of. A write in it is
+    # none of them, since it hands the name on.
+    PARTS: Array[singleton(Prism::Node)]
+
+    # An expression and the parts that put its text together.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.within: (Prism::Node) -> Array[Prism::Node]
+
+    # The conversions that an expression may name. A plain literal is for
+    # `named` to read.
+    # @rbs node: Prism::Node
+    # @rbs among: Array[String]
+    # : (Prism::Node, ?Array[String]) -> Array[String]
+    def self.may_be: (Prism::Node, ?Array[String]) -> Array[String]
+
+    # The conversions that a name in a text of code may be, where the text
+    # computes a part of it.
+    # @rbs name: String
+    # @rbs among: Array[String]
+    # : (String, ?Array[String]) -> Array[String]
+    def self.computed: (String, ?Array[String]) -> Array[String]
+
+    # The reads of the parameter of a block that runs over a list of
+    # literals, as in `%i[a b].each { |name| define_method(name) }`. The
+    # list says each name.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.listed: (Prism::CallNode) -> Array[Prism::Node]
+
+    # A text, with each name that it hides after it, for a search.
+    # @rbs text: String
+    # : (String) -> String
+    def self.shown: (String) -> String
+
+    # What a text holds that may give a method of Kernel another body.
+    # @rbs name: Symbol
+    # : (Symbol) -> Regexp
+    def self.mention: (Symbol) -> Regexp
+
+    # Whether a text mentions a method of Kernel as anything but a call of
+    # it, a constant, or the old name of an `alias`. Those leave the method
+    # alone, and a list of what may replace it is never whole: a def, an
+    # `alias`, an `undef`, a `define_method`, a delegator, or a hash of
+    # names that a loop defines. A string counts where it is the name, or code that names
+    # it so. A name that is put together counts by the rule for the
+    # conversions.
+    # @rbs text: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> bool
+    def self.replaced?: (String, Symbol) -> bool
+
+    # The conversions, and method_missing, that a node may make strange. A
+    # parent is asked before its children, and says which of them only call
+    # one.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
+    def self.named: (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
+
+    # The conversions that a node stores a value under by a writer: a call of
+    # it (`options.to_i = value`, alone, with `||=`, or among others), or its
+    # name, which a call may send.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.stored: (Prism::Node) -> Array[String]
+
+    # The arguments of a call that name a method and make none.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.asked: (Prism::CallNode) -> Array[Prism::Node]
+
+    # The arguments of a call that name a conversion and make none.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.called: (Prism::CallNode) -> Array[Prism::Node]
+
+    # A def of a conversion with an end that does not show its class, and
+    # one of method_missing with an end that is not super.
+    # @rbs node: Prism::DefNode
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::DefNode, ^(Symbol) -> bool) -> Array[String]
+    def self.written: (Prism::DefNode, ^(Symbol) -> bool) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.above?: (Prism::Node) -> bool
+
+    # Whether an expression at the end of a conversion shows that it gives
+    # the class of Ruby's own, or nil, which every reader that rests on a
+    # cast may be, or nothing at all.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::Node, String, ^(Symbol) -> bool) -> bool
+    def self.shown?: (Prism::Node, String, ^(Symbol) -> bool) -> bool
+
+    # Whether the block written on a call may end the call with a value of
+    # its own, as in `super { break "none" }`. A call that hands a value to
+    # its block may give back what `next` gives there. What a `return` in
+    # the block gives is an end of the def (returned).
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.left?: (Prism::Node) -> bool
+
+    # The expressions that a body may end with. One that is not taken apart
+    # here is an end itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?) -> Array[Prism::Node]
+
+    # What each `return` of the def itself gives.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.returned: (Prism::Node?) -> Array[Prism::Node]
+  end
+end

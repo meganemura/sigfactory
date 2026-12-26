@@ -71,6 +71,7 @@ class ::Tracking::Shipment < ::Tracking::Record
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
+  def destroy: () -> (::Tracking::Shipment | bool)?
   def destroy!: () -> (::Tracking::Shipment | true)
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> ::Tracking::Shipment
   def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Shipment
@@ -78,6 +79,7 @@ class ::Tracking::Shipment < ::Tracking::Record
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :number | :carrier | ::String attribute) -> ::Tracking::Shipment
   def toggle!: (:id | :number | :carrier | ::String attribute) -> bool?
+  def touch: (*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?
   def update: (?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Array[::Tracking::Scan]) -> bool?
             | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Array[::Tracking::Scan] } attributes) -> bool?
             | (::Hash[::String, untyped] attributes) -> bool?
@@ -114,9 +116,11 @@ class ::Tracking::Shipment < ::Tracking::Record
   def self.any?: () -> bool | () { (::Tracking::Shipment) -> untyped } -> bool | (untyped pattern) -> bool
   def self.count: () { (::Tracking::Shipment) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
   def self.delete_all: () -> ::Integer
+  def self.destroy_all: () -> ::Array[::Tracking::Shipment]
   def self.distinct: (?untyped value) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.except: (*untyped skips) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.excluding: (*untyped records) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Tracking::Shipment?
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def self.first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
@@ -140,6 +144,7 @@ class ::Tracking::Shipment < ::Tracking::Record
   def self.unscope: (*untyped args) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.unscoped: () -> ::Tracking::Shipment::ActiveRecord_Relation | [T] () { () -> T } -> T
   def self.update_all: (untyped) -> ::Integer
+  def self.with_recursive: (*untyped args) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def self.or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
@@ -162,7 +167,7 @@ class ::Tracking::Shipment < ::Tracking::Record
   def self.exists?: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> bool
                   | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> bool
                   | () -> bool
-                  | (::Integer | ::Array[untyped] | false conditions) -> bool
+                  | (::Integer | ::Array[untyped] | false | nil conditions) -> bool
   def self.destroy_by: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> untyped
                      | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> untyped
                      | (::String sql, *untyped binds) -> untyped
@@ -204,20 +209,23 @@ class ::Tracking::Shipment < ::Tracking::Record
                   | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Array[::Tracking::Scan] } attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
                   | (::Hash[::String, untyped] attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
                   | (::ActionController::Parameters attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def self.order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
-  def self.select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+  def self.select: (:id key, *(:id | :number | :carrier) columns) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
+                 | (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects])) -> untyped
                  | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
-  def self.group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
+  def self.group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def self.pluck: [T1, T2] (:id column) -> ::Array[::Integer]
                 | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
                 | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
                 | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
                 | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+                | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> ::Array[untyped]
   def self.pick: [T1, T2] (:id column) -> ::Integer?
                | [T1, T2, T3] (:number | :carrier column) -> ::String?
                | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
                | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+               | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def self.minimum: [T1, T2] (:id column) -> ::Integer?
                   | [T1, T2, T3] (:number | :carrier column) -> ::String?
                   | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -241,6 +249,11 @@ class ::Tracking::Shipment < ::Tracking::Record
                | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
                | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
                | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
+
+  type sigfactory_columns = :id | :number | :carrier
+  type sigfactory_selects = { ?id: ::Symbol | ::String, ?number: ::Symbol | ::String, ?carrier: ::Symbol | ::String, ?tracking_shipments: ::Array[sigfactory_columns | ::String] | ::Hash[sigfactory_columns | ::String, ::Symbol | ::String] } | ::Hash[::String, untyped]
+  type sigfactory_reads = { ?tracking_shipments: sigfactory_columns | ::String | ::Array[sigfactory_columns | ::String] } | ::Hash[::String, untyped]
+  type sigfactory_orders = { ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"] } | ::Hash[::String, untyped]
 end
 
 %a{implemented_by: ::Tracking::Shipment}
@@ -249,6 +262,7 @@ interface ::Tracking::Shipment::_Unsaved
   %a{pure} def number: () -> ::String?
   def decrement: (:id | :number | :carrier | ::String attribute, ?untyped by) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
   def decrement!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def destroy: () -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | bool)?
   def destroy!: () -> ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) | true)
   def increment: (:id | :number | :carrier | ::String attribute, ?untyped by) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
   def increment!: (:id | :number | :carrier | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
@@ -278,11 +292,13 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def any?: () -> bool | () { (::Tracking::Shipment) -> untyped } -> bool | (untyped pattern) -> bool
   def count: () { (::Tracking::Shipment) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
   def delete_all: () -> ::Integer
+  def destroy_all: () -> ::Array[::Tracking::Shipment]
   def distinct: (?untyped value) -> ::Tracking::Shipment::ActiveRecord_Relation
   def each: () { (::Tracking::Shipment) -> void } -> ::Array[::Tracking::Shipment] | () -> ::Enumerator[::Tracking::Shipment, ::Array[::Tracking::Shipment]]
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Tracking::Shipment::ActiveRecord_Relation
   def excluding: (*untyped records) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Tracking::Shipment?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
@@ -313,6 +329,8 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def to_ary: () -> ::Array[::Tracking::Shipment]
   def unscope: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_Relation
   def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def with_recursive: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_Relation
   def without: (*untyped records) -> ::Tracking::Shipment::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> ::Tracking::Shipment::ActiveRecord_Relation
@@ -335,7 +353,7 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def exists?: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> bool
              | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> bool
              | () -> bool
-             | (::Integer | ::Array[untyped] | false conditions) -> bool
+             | (::Integer | ::Array[untyped] | false | nil conditions) -> bool
   def destroy_by: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> untyped
                 | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> untyped
                 | (::String sql, *untyped binds) -> untyped
@@ -381,20 +399,23 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
              | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Array[::Tracking::Scan] } attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
              | (::Hash[::String, untyped] attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
              | (::ActionController::Parameters attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_Relation
-  def select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_Relation
+  def select: (:id key, *(:id | :number | :carrier) columns) -> ::Tracking::Shipment::ActiveRecord_Relation
+            | (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects])) -> untyped
             | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
-  def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
+  def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def pluck: [T1, T2] (:id column) -> ::Array[::Integer]
            | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
            | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
            | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
            | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+           | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> ::Array[untyped]
   def pick: [T1, T2] (:id column) -> ::Integer?
           | [T1, T2, T3] (:number | :carrier column) -> ::String?
           | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+          | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def minimum: [T1, T2] (:id column) -> ::Integer?
              | [T1, T2, T3] (:number | :carrier column) -> ::String?
              | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -433,11 +454,14 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
   def annotate: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def any?: () -> bool | () { (::Tracking::Shipment) -> untyped } -> bool | (untyped pattern) -> bool
   def count: () { (::Tracking::Shipment) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
+  def delete_all: () -> ::Integer
+  def destroy_all: () -> ::Array[::Tracking::Shipment]
   def distinct: (?untyped value) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def each: () { (::Tracking::Shipment) -> void } -> ::Array[::Tracking::Shipment] | () -> ::Enumerator[::Tracking::Shipment, ::Array[::Tracking::Shipment]]
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Tracking::Shipment?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
@@ -466,10 +490,11 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
   def to_a: () -> ::Array[::Tracking::Shipment]
   def to_ary: () -> ::Array[::Tracking::Shipment]
   def unscope: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def with_recursive: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
@@ -491,7 +516,7 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
   def exists?: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> bool
              | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> bool
              | () -> bool
-             | (::Integer | ::Array[untyped] | false conditions) -> bool
+             | (::Integer | ::Array[untyped] | false | nil conditions) -> bool
   def destroy_by: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> untyped
                 | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> untyped
                 | (::String sql, *untyped binds) -> untyped
@@ -537,20 +562,23 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
              | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Array[::Tracking::Scan] } attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
              | (::Hash[::String, untyped] attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
              | (::ActionController::Parameters attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def select: (:id key, *(:id | :number | :carrier) columns) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+            | (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects])) -> untyped
             | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
-  def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
+  def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def pluck: [T1, T2] (:id column) -> ::Array[::Integer]
            | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
            | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
            | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
            | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+           | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> ::Array[untyped]
   def pick: [T1, T2] (:id column) -> ::Integer?
           | [T1, T2, T3] (:number | :carrier column) -> ::String?
           | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+          | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def minimum: [T1, T2] (:id column) -> ::Integer?
              | [T1, T2, T3] (:number | :carrier column) -> ::String?
              | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -594,6 +622,7 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Tracking::Shipment?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Tracking::Shipment) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Tracking::Shipment, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
@@ -622,6 +651,8 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def to_ary: () -> ::Array[::Tracking::Shipment]
   def unscope: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def with_recursive: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Tracking::Shipment?
   def or: ((::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
@@ -644,7 +675,7 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
   def exists?: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> bool
              | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> bool
              | () -> bool
-             | (::Integer | ::Array[untyped] | false conditions) -> bool
+             | (::Integer | ::Array[untyped] | false | nil conditions) -> bool
   def destroy_by: (?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped) -> untyped
                 | ({ ?id: ::Integer? | ::Array[::Integer? | ::Range[::Integer?]] | ::Set[::Integer? | ::Range[::Integer?]] | ::Range[::Integer?] | ::ActiveRecord::Relation, ?number: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?carrier: ::String? | ::Array[::String? | ::Range[::String?]] | ::Set[::String? | ::Range[::String?]] | ::Range[::String?] | ::ActiveRecord::Relation, ?scans: untyped, ?tracking_shipments: untyped, ?tracking_scans: untyped } conditions) -> untyped
                 | (::String sql, *untyped binds) -> untyped
@@ -690,20 +721,23 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
              | ({ ?id: ::Integer, ?number: ::String, ?carrier: ::String?, ?scans: ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy | ::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation | ::Array[::Tracking::Scan] } attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
              | (::Hash[::String, untyped] attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
              | (::ActionController::Parameters attributes) ?{ (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def select: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def order: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def reorder: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_orders | ::Numeric | ::Array[::Numeric | ::String]]), ?id: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?number: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?carrier: :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC", ?tracking_shipments: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"], ?tracking_scans: ::Hash[::Symbol | ::String, :asc | :desc | :ASC | :DESC | "asc" | "desc" | "ASC" | "DESC"]) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+  def select: (:id key, *(:id | :number | :carrier) columns) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
+            | (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_selects])) -> untyped
             | () { (::Tracking::Shipment) -> boolish } -> ::Array[::Tracking::Shipment]
-  def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> untyped
+  def group: (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def pluck: [T1, T2] (:id column) -> ::Array[::Integer]
            | [T1, T2, T3, T4] (:number column) -> ::Array[::String]
            | [T1, T2, T3] (:carrier column) -> ::Array[::String?]
            | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
            | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
+           | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> ::Array[untyped]
   def pick: [T1, T2] (:id column) -> ::Integer?
           | [T1, T2, T3] (:number | :carrier column) -> ::String?
           | [T1] (:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[untyped]?
           | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
+          | [T1] (*(:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads | ::Array[:id | :number | :carrier | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Shipment::sigfactory_reads])) -> untyped
   def minimum: [T1, T2] (:id column) -> ::Integer?
              | [T1, T2, T3] (:number | :carrier column) -> ::String?
              | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped
@@ -723,7 +757,7 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
                 | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def left_outer_joins: (*(:scans | ::Hash[::Symbol | ::String, untyped] | ::Array[untyped]), **untyped nested) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
-  def find: (::Integer id) -> ::Tracking::Shipment
+  def find: ((::Integer | ::String) id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
           | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
           | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?

@@ -1,0 +1,1 @@
+- `sigfactory stats --evidence` gives N/A with the reason where the evidence names no app, names the app's commit by a prefix or not at all, reports a failure, or has more verified methods than generated ones, and it prints the commit the evidence was measured at.

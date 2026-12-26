@@ -1,0 +1,2 @@
+- A gem that takes the Binding of its caller's block, as graphlient does with `block.binding`, now takes away only the types of the methods that hold a block. A method with no block keeps the types of its locals.
+- The arguments of jobs keep their types in an app whose bundle holds the `singleton` gem.

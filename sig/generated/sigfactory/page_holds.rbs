@@ -1,0 +1,63 @@
+# Generated from lib/sigfactory/page_holds.rb with RBS::Inline
+
+module Sigfactory
+  # What a template passes to the app's methods, as far as it can be
+  # trusted. It is pure: the Ruby of each template, and the calls and the
+  # writes of locals that the checker found in them, in, the calls out, each
+  # argument untyped where the checker may be wrong about it.
+  #
+  # The same rules hold an argument in a template and in the app's Ruby
+  # files (Reassigned, NextValues, RepeatedReads, FrameWrites, ReplacedCalls,
+  # OverriddenCalls, ClassTests, DurationSums). Two more hold here alone, since no rule follows them
+  # through a page: a collection, which the page may change after a line
+  # that the checker typed it at, and a type that names a class of
+  # sigfactory's own, such as the class of the view.
+  #
+  # It knows Prism through the rules it asks, and nothing of Steep, Rails, or
+  # files.
+  class PageHolds
+    # A mark of the rounds alone (Workspace.current_hidden) names no such
+    # class: what a page passes with one is a value of the class beside it.
+    UNFOLLOWED: Regexp
+
+    @texts: Hash[String, String]
+
+    @pure: Set[String]
+
+    @replaced: ReplacedCalls
+
+    @overridden: OverriddenCalls
+
+    @tests: ClassTests
+
+    @library: ^(String) -> bool
+
+    @held: Set[[ String, Integer ]]
+
+    # texts holds the Ruby of each template by the path that the checker reads
+    # it by, and written the lines there that read a local which code
+    # elsewhere may write (FrameWrites).
+    # @rbs texts: Hash[String, String]
+    # @rbs written: Hash[String, Set[Integer]]
+    # @rbs pure: Set[String]
+    # @rbs replaced: ReplacedCalls
+    # @rbs overridden: OverriddenCalls
+    # @rbs tests: ClassTests
+    # @rbs library: ^(String) -> bool
+    # : (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls, tests: ClassTests, library: ^(String) -> bool) -> void
+    def initialize: (Hash[String, String], Hash[String, Set[Integer]], pure: Set[String], replaced: ReplacedCalls, overridden: OverriddenCalls, tests: ClassTests, library: ^(String) -> bool) -> void
+
+    # The calls with the path of the template itself.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs lengths: Set[String] -- the readers that may give a Duration (DurationSums.given)
+    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
+    def calls: (Array[Parameters::Call], Array[Reassigned::LocalWrite], ?Set[String]) -> Array[Parameters::Call]
+
+    private
+
+    # @rbs type: String
+    # : (String) -> String
+    def followed: (String) -> String
+  end
+end

@@ -1,0 +1,1 @@
+- `sigfactory untyped` no longer lists `@output_buffer` of the views: it is Action View's own variable, which the code of every compiled ERB template reads.

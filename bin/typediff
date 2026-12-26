@@ -155,6 +155,8 @@ module TypeDiff
     end
     settings = File.join(into, "config/sigfactory.rb")
     FileUtils.mkdir_p(File.dirname(settings))
+    # A ref from before infer_types knows the switch by this name only, and
+    # every later one still takes it.
     File.write(settings, [File.exist?(settings) ? File.read(settings) : "", "Sigfactory.types_from_bodies = true", *config].join("\n") + "\n")
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     out, status = Open3.capture2e(env, *command, "rbs", chdir: into)

@@ -10,6 +10,15 @@ What a controller reads from request cookies: `request.cookies["flag"]`, `cookie
 - `each` on a controller's jar yields each name as a `String` with its value as `top`, and gives the jar's hash. `delete` gives the value it removed, or nil for a name the jar lacks, as `top`.
 - A read with `[]` from any jar gives `top`, and a write takes `top`. A jar can hold any Ruby object within one request, and a signed or encrypted jar decodes what the serializer gives. A caller refines the value before it uses it as a string.
 
+## What ships in the gem
+
+- `cookies` in a controller, in a view, in a controller's `HelperMethods`, and in a test that includes `ActionDispatch::TestProcess` gives the `CookieJar`.
+- `permanent`, `signed`, and `encrypted` give the jar class of each.
+- `[]`, `delete`, and `each` stay untyped: a jar holds any object that the same request wrote, and `each` gives the jar's own Hash, which a caller may change.
+- The value of a write (`cookies[:flag] = { value: "on" }`) is the Hash that was given, after the jar put a path and a time into it, so a method that ends with one stays untyped.
+
+A file of the app takes the type of `cookies` away where it defines a `cookies` that may answer first, spells the `action_dispatch.cookies` header, or calls `cookie_jar=`. It takes the type of a chained jar away where it writes the variable that keeps it or spells the constant of its class.
+
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked Action Pack and Rack.

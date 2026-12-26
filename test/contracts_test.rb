@@ -244,6 +244,15 @@ class ContractsTest < Minitest::Test
     assert_match(/names a registry entry is answered by an ancestor/, refusal.(CURRENT.with(registry: "stack")))
   end
 
+  # Array answers compact_blank with Enumerable's def, whose type is not
+  # the same for every class below Enumerable.
+  def test_an_array_may_be_answered_by_its_ancestor_and_name_its_elements
+    list = STACK.with(owner: "Array", type: "() -> ::Array[E]", expands: nil)
+    lists = C::Contract.new(name: "paper/lists", premises: [FOLD], typed: [list], guards: [], assumed: [])
+    assert_equal [lists], C.read(C.dump([lists]))
+    assert_equal [%w[E], %w[K V], []], ["() -> ::Array[E]", "() -> ::Hash[K, V]", "(::Integer) -> ::String"].map { C.variables(_1) }
+  end
+
   def test_the_types_name_the_classes_an_app_has_to_know
 
     members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)]
@@ -273,6 +282,343 @@ class ContractsTest < Minitest::Test
     assert_equal [[piled, stack]], C.withdrawn([piled, other], [piled, stack, other])
     # by reads back as it was written.
     assert_equal [FOLDS.with(typed: members)], C.read(C.dump([FOLDS.with(typed: members)]))
+  end
+
+  # A write of a variable under a name that the code computes takes no type
+  # away (Outline.spelled_names), so each type that reads a variable, and
+  # each guard whose variable a write could change, has to name the premise.
+  def test_what_reads_a_variable_rests_on_the_values_a_library_holds
+    reading = C.shipped.select { |contract| contract.typed.any? { _1.reads || _1.reaches } || contract.guards.any?(&:kept) }
+    assert_operator reading.size, :>, 5
+    assert_empty reading.reject { _1.assumed.include?(C::LIBRARY_VALUES) }.map(&:name)
+  end
+
+  # Every type that rests on the premise on values a library holds. One
+  # sentence stands for all of them, so a contract that starts to lean on it
+  # must show here, and one that no longer does leaves the list.
+  def test_the_types_that_rest_on_the_values_a_library_holds
+    withdrawn = C.withdraw(C.shipped, [C::LIBRARY_VALUES]).first.select(&:withdrawn)
+    assert_equal <<~TYPES, withdrawn.map { "#{_1.name}\n" }.join
+      actionmailbox/mailbox_mail: ActionMailbox::Base#inbound_email
+      actionmailbox/mailbox_mail: ActionMailbox::Base#mail
+      actionmailer/later_deliveries: ActionMailer::MessageDelivery#deliver_later
+      actionmailer/later_deliveries: ActionMailer::MessageDelivery#deliver_later!
+      actionmailer/mailer_mail: ActionMailer::Base#headers
+      actionmailer/mailer_mail: ActionMailer::Base#mail
+      actionmailer/mailer_mail: ActionMailer::Base#message
+      actionmailer/message_delivery: ActionMailer::MessageDelivery#deliver_now
+      actionpack/cookies: ActionController::Base::HelperMethods#cookies
+      actionpack/cookies: ActionController::Cookies#cookies
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#encrypted
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#permanent
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#signed
+      actionpack/cookies: ActionDispatch::TestProcess#cookies
+      actionpack/cookies: ActionView::Helpers::ControllerHelper#cookies
+      actionpack/flash_and_session: ActionController::Base#flash
+      actionpack/flash_and_session: ActionController::Metal#session
+      actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash
+      actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#session
+      actionpack/format_collectors: ActionController::MimeResponds#respond_to
+      actionpack/request_and_response: ActionController::Metal#headers
+      actionpack/request_and_response: ActionController::Metal#request
+      actionpack/request_and_response: ActionController::Metal#response
+      actionpack/request_and_response: ActionDispatch::Response#headers
+      actionpack/sent_files: ActionController::Instrumentation#send_file
+      actiontext/plain_text: ActionText::Content#to_plain_text
+      actiontext/plain_text: ActionText::Fragment#to_plain_text
+      actiontext/rich_text_fragments: ActionText::Content#fragment
+      actiontext/rich_text_fragments: ActionText::Fragment#replace
+      actiontext/rich_text_fragments: ActionText::Fragment#update
+      actiontext/rich_text_fragments: ActionText::Fragment::<<self#from_html
+      actiontext/rich_text_fragments: ActionText::Fragment::<<self#wrap
+      actiontext/rich_text_texts: ActionText::RichText#to_plain_text
+      actionview/captured_html: ActionView::Helpers::CaptureHelper#capture
+      actionview/captured_html: ActionView::Helpers::SanitizeHelper#sanitize
+      actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
+      actionview/html_results: ActionView::Helpers::FormHelper#form_with
+      actionview/html_results: ActionView::Helpers::FormTagHelper#button_tag
+      actionview/html_results: ActionView::Helpers::NavigationHelper#button_to
+      actionview/html_results: ActionView::Helpers::NavigationHelper#link_to
+      actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
+      actionview/html_results: ActionView::Helpers::OutputSafetyHelper#safe_join
+      actionview/html_results: ActionView::Helpers::TagHelper#content_tag
+      actionview/html_results: ActionView::Helpers::TagHelper#tag
+      actionview/html_results: ActionView::Helpers::TagHelper::TagBuilder#%{element}
+      actionview/html_results: ActionView::Helpers::TagHelper::TagBuilder#%{void}
+      actionview/html_results: ActionView::Helpers::UrlHelper#button_to
+      actionview/html_results: ActionView::Helpers::UrlHelper#link_to
+      actionview/html_results: String#html_safe
+      activejob/enqueued_jobs: ActiveJob::ConfiguredJob#perform_later
+      activejob/enqueued_jobs: ActiveJob::Core::ClassMethods#set
+      activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
+      activemodel/error_messages: ActiveModel::Errors#full_messages
+      activemodel/model_errors: ActiveModel::Validations#errors
+      activerecord/record_states: ActiveRecord::AutosaveAssociation#marked_for_destruction?
+      activerecord/record_states: ActiveRecord::Core#readonly?
+      activerecord/record_states: ActiveRecord::Persistence#destroyed?
+      activerecord/record_states: ActiveRecord::Persistence#new_record?
+      activerecord/record_states: ActiveRecord::Persistence#previously_new_record?
+      activerecord/record_states: ActiveRecord::Persistence#previously_persisted?
+      activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
+      activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
+      activestorage/filenames: ActiveStorage::Blob#filename
+      activesupport/durations: ActiveSupport::Duration#%
+      activesupport/durations: ActiveSupport::Duration#*
+      activesupport/durations: ActiveSupport::Duration#+
+      activesupport/durations: ActiveSupport::Duration#-
+      activesupport/durations: ActiveSupport::Duration#-@
+      activesupport/durations: ActiveSupport::Duration#after
+      activesupport/durations: ActiveSupport::Duration#ago
+      activesupport/durations: ActiveSupport::Duration#before
+      activesupport/durations: ActiveSupport::Duration#from_now
+      activesupport/durations: ActiveSupport::Duration#since
+      activesupport/durations: ActiveSupport::Duration#to_i
+      activesupport/durations: ActiveSupport::Duration#until
+      activesupport/durations: Integer#month
+      activesupport/durations: Integer#months
+      activesupport/durations: Integer#year
+      activesupport/durations: Integer#years
+      activesupport/durations: Numeric#day
+      activesupport/durations: Numeric#days
+      activesupport/durations: Numeric#fortnight
+      activesupport/durations: Numeric#fortnights
+      activesupport/durations: Numeric#hour
+      activesupport/durations: Numeric#hours
+      activesupport/durations: Numeric#minute
+      activesupport/durations: Numeric#minutes
+      activesupport/durations: Numeric#second
+      activesupport/durations: Numeric#seconds
+      activesupport/durations: Numeric#week
+      activesupport/durations: Numeric#weeks
+      activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest
+      activesupport/made_texts: ActiveSupport::JSON::<<self#encode
+      activesupport/made_texts: ActiveSupport::MessageVerifier#generate
+      activesupport/made_texts: Array#compact_blank
+      activesupport/made_texts: Array#to_sentence
+      activesupport/made_texts: Hash#compact_blank
+      activesupport/made_texts: String#demodulize
+      activesupport/made_texts: String#parameterize
+      activesupport/made_texts: String#remove
+      activesupport/made_texts: String#singularize
+      activesupport/made_texts: String#squish
+      activesupport/made_texts: String#truncate
+      activesupport/made_texts: String#underscore
+      activesupport/moved_times: ActiveSupport::TimeWithZone#+
+      activesupport/moved_times: ActiveSupport::TimeWithZone#advance
+      activesupport/moved_times: ActiveSupport::TimeWithZone#ago
+      activesupport/moved_times: ActiveSupport::TimeWithZone#in
+      activesupport/moved_times: ActiveSupport::TimeWithZone#in_time_zone
+      activesupport/moved_times: ActiveSupport::TimeWithZone#since
+      activesupport/moved_times: Date#all_day
+      activesupport/moved_times: Date#all_month
+      activesupport/moved_times: Date#all_quarter
+      activesupport/moved_times: Date#all_week
+      activesupport/moved_times: Date#all_year
+      activesupport/moved_times: Date#at_beginning_of_month
+      activesupport/moved_times: Date#at_beginning_of_quarter
+      activesupport/moved_times: Date#at_beginning_of_week
+      activesupport/moved_times: Date#at_beginning_of_year
+      activesupport/moved_times: Date#at_end_of_month
+      activesupport/moved_times: Date#at_end_of_quarter
+      activesupport/moved_times: Date#at_end_of_week
+      activesupport/moved_times: Date#at_end_of_year
+      activesupport/moved_times: Date#beginning_of_month
+      activesupport/moved_times: Date#beginning_of_quarter
+      activesupport/moved_times: Date#beginning_of_week
+      activesupport/moved_times: Date#beginning_of_year
+      activesupport/moved_times: Date#days_ago
+      activesupport/moved_times: Date#days_since
+      activesupport/moved_times: Date#end_of_month
+      activesupport/moved_times: Date#end_of_quarter
+      activesupport/moved_times: Date#end_of_week
+      activesupport/moved_times: Date#end_of_year
+      activesupport/moved_times: Date#last_month
+      activesupport/moved_times: Date#last_quarter
+      activesupport/moved_times: Date#last_week
+      activesupport/moved_times: Date#last_weekday
+      activesupport/moved_times: Date#last_year
+      activesupport/moved_times: Date#monday
+      activesupport/moved_times: Date#months_ago
+      activesupport/moved_times: Date#months_since
+      activesupport/moved_times: Date#next_occurring
+      activesupport/moved_times: Date#next_quarter
+      activesupport/moved_times: Date#next_week
+      activesupport/moved_times: Date#next_weekday
+      activesupport/moved_times: Date#on_weekday?
+      activesupport/moved_times: Date#on_weekend?
+      activesupport/moved_times: Date#prev_occurring
+      activesupport/moved_times: Date#prev_quarter
+      activesupport/moved_times: Date#prev_week
+      activesupport/moved_times: Date#prev_weekday
+      activesupport/moved_times: Date#quarter
+      activesupport/moved_times: Date#sunday
+      activesupport/moved_times: Date#tomorrow
+      activesupport/moved_times: Date#weeks_ago
+      activesupport/moved_times: Date#weeks_since
+      activesupport/moved_times: Date#years_ago
+      activesupport/moved_times: Date#years_since
+      activesupport/moved_times: Date#yesterday
+      activesupport/moved_times: DateAndTime::Zones#in_time_zone
+      activesupport/moved_times: Time#advance
+      activesupport/moved_times: Time#ago
+      activesupport/moved_times: Time#all_day
+      activesupport/moved_times: Time#all_month
+      activesupport/moved_times: Time#all_quarter
+      activesupport/moved_times: Time#all_week
+      activesupport/moved_times: Time#all_year
+      activesupport/moved_times: Time#at_beginning_of_day
+      activesupport/moved_times: Time#at_beginning_of_hour
+      activesupport/moved_times: Time#at_beginning_of_minute
+      activesupport/moved_times: Time#at_beginning_of_month
+      activesupport/moved_times: Time#at_beginning_of_quarter
+      activesupport/moved_times: Time#at_beginning_of_week
+      activesupport/moved_times: Time#at_beginning_of_year
+      activesupport/moved_times: Time#at_end_of_day
+      activesupport/moved_times: Time#at_end_of_hour
+      activesupport/moved_times: Time#at_end_of_minute
+      activesupport/moved_times: Time#at_end_of_month
+      activesupport/moved_times: Time#at_end_of_quarter
+      activesupport/moved_times: Time#at_end_of_week
+      activesupport/moved_times: Time#at_end_of_year
+      activesupport/moved_times: Time#at_midday
+      activesupport/moved_times: Time#at_middle_of_day
+      activesupport/moved_times: Time#at_midnight
+      activesupport/moved_times: Time#at_noon
+      activesupport/moved_times: Time#beginning_of_day
+      activesupport/moved_times: Time#beginning_of_hour
+      activesupport/moved_times: Time#beginning_of_minute
+      activesupport/moved_times: Time#beginning_of_month
+      activesupport/moved_times: Time#beginning_of_quarter
+      activesupport/moved_times: Time#beginning_of_week
+      activesupport/moved_times: Time#beginning_of_year
+      activesupport/moved_times: Time#change
+      activesupport/moved_times: Time#days_ago
+      activesupport/moved_times: Time#days_since
+      activesupport/moved_times: Time#end_of_day
+      activesupport/moved_times: Time#end_of_hour
+      activesupport/moved_times: Time#end_of_minute
+      activesupport/moved_times: Time#end_of_month
+      activesupport/moved_times: Time#end_of_quarter
+      activesupport/moved_times: Time#end_of_week
+      activesupport/moved_times: Time#end_of_year
+      activesupport/moved_times: Time#in
+      activesupport/moved_times: Time#last_month
+      activesupport/moved_times: Time#last_quarter
+      activesupport/moved_times: Time#last_week
+      activesupport/moved_times: Time#last_weekday
+      activesupport/moved_times: Time#last_year
+      activesupport/moved_times: Time#midday
+      activesupport/moved_times: Time#middle_of_day
+      activesupport/moved_times: Time#midnight
+      activesupport/moved_times: Time#monday
+      activesupport/moved_times: Time#months_ago
+      activesupport/moved_times: Time#months_since
+      activesupport/moved_times: Time#next_day
+      activesupport/moved_times: Time#next_month
+      activesupport/moved_times: Time#next_occurring
+      activesupport/moved_times: Time#next_quarter
+      activesupport/moved_times: Time#next_week
+      activesupport/moved_times: Time#next_weekday
+      activesupport/moved_times: Time#next_year
+      activesupport/moved_times: Time#noon
+      activesupport/moved_times: Time#on_weekday?
+      activesupport/moved_times: Time#on_weekend?
+      activesupport/moved_times: Time#prev_day
+      activesupport/moved_times: Time#prev_month
+      activesupport/moved_times: Time#prev_occurring
+      activesupport/moved_times: Time#prev_quarter
+      activesupport/moved_times: Time#prev_week
+      activesupport/moved_times: Time#prev_weekday
+      activesupport/moved_times: Time#prev_year
+      activesupport/moved_times: Time#quarter
+      activesupport/moved_times: Time#seconds_since_midnight
+      activesupport/moved_times: Time#seconds_until_end_of_day
+      activesupport/moved_times: Time#since
+      activesupport/moved_times: Time#sunday
+      activesupport/moved_times: Time#tomorrow
+      activesupport/moved_times: Time#weeks_ago
+      activesupport/moved_times: Time#weeks_since
+      activesupport/moved_times: Time#years_ago
+      activesupport/moved_times: Time#years_since
+      activesupport/moved_times: Time#yesterday
+      activesupport/text_questions: String#inquiry
+      activesupport/zone_times: ActiveSupport::TimeZone#at
+      activesupport/zone_times: ActiveSupport::TimeZone#local
+      activesupport/zone_times: ActiveSupport::TimeZone#now
+      activesupport/zone_times: ActiveSupport::TimeZone#today
+      activesupport/zone_times: ActiveSupport::TimeZone#tomorrow
+      activesupport/zone_times: ActiveSupport::TimeZone#yesterday
+      activesupport/zone_times: Date::<<self#current
+      activesupport/zone_times: Date::<<self#tomorrow
+      activesupport/zone_times: Date::<<self#yesterday
+      activesupport/zone_times: DateTime::<<self#current
+      activesupport/zone_times: Time::<<self#current
+      activesupport/zone_times: Time::<<self#zone
+      activesupport/zone_times: Time::<<self#zone_default
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#-
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#after?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#before?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#between?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#change
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#day
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#future?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#hour
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#httpdate
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#iso8601
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#mday
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#min
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#mon
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#month
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#next_day?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#nsec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#past?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#prev_day?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#rfc2822
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#rfc3339
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#rfc822
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#sec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#strftime
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_date
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_f
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_formatted_s
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_fs
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_i
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_s
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#today?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#tomorrow?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#tv_sec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#usec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#wday
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#xmlschema
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#yday
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#year
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#yesterday?
+      devise/devise: Devise::Controllers::Helpers#current_%{scope}
+      devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!
+      mocha/any_instance: Mocha::ClassMethods#any_instance
+      railties/application_keys: ActiveSupport::CachingKeyGenerator#generate_key
+      railties/application_keys: Rails::Application#key_generator
+      railties/application_keys: Rails::Application#message_verifier
+      railties/application_paths: Rails::<<self#public_path
+      railties/application_paths: Rails::<<self#root
+      railties/application_paths: Rails::Engine::Configuration#root
+      railties/application_routes: %{application}#routes
+      railties/application_surface: Rails::<<self#application
+      railties/application_surface: Rails::<<self#configuration
+      railties/application_surface: Rails::Application#config
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#development?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#local?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#production?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?
+      railties/environment_reader: Rails::<<self#env
+      svg-graph/graph_data: SVG::Graph::Plot#add_data
+      svg-graph/graph_data: SVG::Graph::TimeSeries#add_data
+      turbo-rails/turbo_elements: Turbo::FramesHelper#turbo_frame_tag
+      turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_action_tag
+      turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_refresh_tag
+      turbo-rails/turbo_elements: Turbo::StreamsHelper#turbo_stream_from
+    TYPES
+    assert_empty C.standing(withdrawn, []).select(&:stands?)
   end
 
   def test_the_committed_contracts_are_shipped

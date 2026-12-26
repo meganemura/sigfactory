@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a method that ends with a call with a block takes the type that the block gives, as in `books.map { |book| book.title }` or `transaction do ... end`. Before, the result stayed untyped where only the block decides it. A block that can end early by `next` or `break` still leaves the result untyped.

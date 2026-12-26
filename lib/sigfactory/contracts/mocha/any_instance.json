@@ -45,7 +45,8 @@
       "answered": [],
       "assumed": [
         "only the class method writes the proxy and the checked files leave the variable alone",
-        "the library still builds its own instance proxy and no other gem overwrites the variable"
+        "the library still builds its own instance proxy and no other gem overwrites the variable",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

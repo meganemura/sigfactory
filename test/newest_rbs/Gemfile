@@ -1,0 +1,12 @@
+# frozen_string_literal: true
+
+# What an app gets that runs `bundle update rbs`: sigfactory with the newest
+# rbs its gemspec allows. The Gemfile at the root pins one version, and scarp
+# allows one alone, so neither shows what a new rbs changes. No lock is
+# committed, since the newest version is the point.
+source "https://rubygems.org"
+
+gemspec path: "../.."
+
+gem "minitest", "6.0.6"
+gem "hegeltest", "0.5.8"

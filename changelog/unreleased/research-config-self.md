@@ -1,0 +1,1 @@
+- `config/importmap.rb`, `config/puma.rb`, `config/puma/*.rb`, and `config/sitemap.rb` are checked on the object that importmap-rails, Puma, or SitemapGenerator runs them on, where `check_scripts` is on. `pin`, `threads`, and `add` were each a check line before, and a misspelled one still is. The facts format is 89.

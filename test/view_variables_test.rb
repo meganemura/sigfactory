@@ -13,7 +13,6 @@ class ViewVariablesTest < Minitest::Test
   include Hegel::Syntax::Methods
   VIEW = "::Sigfactory::Views::ParcelsController"
   LEFT = "so sigfactory leaves it untyped"
-  NILABLE = "it can be nil (`::Parcel | nil`), and the checker does not narrow it after a test in a template, #{LEFT}"
 
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
@@ -59,8 +58,8 @@ class ViewVariablesTest < Minitest::Test
   end
 
   def facts(controllers)
-    view = Sigfactory::Facts::View.new(owner: "::ParcelsController", helpers: [], helper_methods: [])
-    Shop.facts.with(controllers: [*Shop.facts.controllers, *controllers], views: [*Shop.facts.views, view])
+    views = ["::ParcelsController", *controllers.map(&:name)].uniq.map { Sigfactory::Facts::View.new(owner: _1, helpers: [], helper_methods: []) }
+    Shop.facts.with(controllers: [*Shop.facts.controllers, *controllers], views: [*Shop.facts.views, *views])
   end
 
   def row(type, owner: "::ParcelsController", name: "@parcel", reason: nil)
@@ -70,13 +69,171 @@ class ViewVariablesTest < Minitest::Test
   def decide(templates, text: PARCELS, actions: %w[show index edit update], rows: [row("::Parcel")], controllers: nil, files: {}, writes: [])
     controllers ||= [controller(text, actions)]
     texts = { "app/controllers/parcels_controller.rb" => text, **files }
-    Sigfactory::ViewVariables.decide(texts, facts(controllers), templates, rows, writes).to_h { [[_1.owner, _1.name], [_1.type, _1.reason]] }
+    decision = Sigfactory::ViewVariables::Decision.new(texts, facts(controllers), templates)
+    decision.variables(rows, writes).to_h do |row|
+      early = decision.early[[row.owner, row.name]]
+      # A render that may come before the write gives nil beside the type.
+      assert_includes row.type, "nil" if early && row.type
+      [[row.owner, row.name], early ? [nil, "#{early}, #{LEFT}"] : [row.type, row.reason]]
+    end
   end
 
   def test_a_template_its_action_writes_before_its_end_reads_the_controllers_type
     found = decide([template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
 
     assert_equal ["::Parcel", nil], found.fetch([VIEW, "@parcel"])
+  end
+
+  # A request runs a page with no action of its name only where a route names
+  # it, or gives no one name, or other code runs actions by name.
+  def test_a_page_with_no_action_has_the_actions_that_render_it_unless_a_request_may_name_it
+    text = PARCELS.sub("render :edit", "render :label")
+    path = "app/views/parcels/label.html.erb"
+    pages = lambda do |action = nil, owner: "::ParcelsController", reason: nil, dispatches: false|
+      routes = action ? [Sigfactory::Facts::Route.new(lines: 1, path: nil, line: nil, controller: owner, action:, reason:)] : []
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text }, facts([controller(text, %w[show index edit update])]).with(routes:), [template(path, "@parcel.weight\n")])
+      decision.pages(VIEW, "@parcel", dispatches:).fetch(path)&.map { [_1.action, _1.ends] }
+    end
+    assert_equal [[:update, false]], pages.()
+    assert_equal [[:update, false]], pages.("show")
+    assert_equal [[:update, false]], pages.("label", owner: "::OrdersController")
+    assert_nil pages.("label")
+    assert_nil pages.("", reason: "the action is not fixed")
+    assert_nil pages.("", owner: "*", reason: "the controller is not fixed")
+    assert_nil pages.(dispatches: true)
+  end
+
+  # An action of another controller renders a page by its full name.
+  def test_a_page_that_another_controller_names_in_full_has_its_actions_too
+    path = "app/views/parcels/edit.html.erb"
+    pages = lambda do |body, actions: %w[lost], more: {}|
+      other = "class LostController < ApplicationController\n  def lost\n    #{body}\n  end\nend\n"
+      guest = Sigfactory::Facts::Controller.new(name: "::LostController", actions:, callbacks: [], defined: { "lost" => Sigfactory::Facts::Place.new(path: "app/controllers/lost_controller.rb", line: 2) })
+      texts = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/lost_controller.rb" => other, **more }
+      Sigfactory::ViewVariables::Decision.new(texts, facts([controller(PARCELS, %w[show index edit update]), guest]), [template(path, "@parcel.weight\n")]).pages(VIEW, "@parcel").fetch(path)&.map { [_1.controller, _1.action, _1.calls.size, _1.ends] }
+    end
+    own = [["::ParcelsController", :edit, 0, true], ["::ParcelsController", :update, 1, false]]
+    assert_equal own, pages.("1")
+    assert_equal own, pages.("render :edit")
+    ["render \"parcels/edit\"", "render template: \"parcels/edit\""].each { |body| assert_equal [*own, ["::LostController", :lost, 1, false]], pages.(body), body }
+    assert_nil pages.("render \"parcels/edit\"", actions: [])
+    assert_nil pages.("render params[:page]")
+    assert_nil pages.("render \"parcels/edit\"", more: { "app/models/label.rb" => "class Label\n  def print = ApplicationController.render(\"parcels/edit\")\nend\n" })
+  end
+
+  # A render of a value may name any partial until its type is known.
+  def test_a_partial_has_no_page_of_a_render_whose_records_name_another
+    base = Sigfactory::Facts::Controller.new(name: "::ApplicationController", actions: [], callbacks: [], defined: {})
+    index = PARCELS.sub("def index\n", "def index\n    @orders = Order.all\n")
+    known = facts([controller(index, %w[show index edit update]), base])
+    known = known.with(namespaces: [*known.namespaces, known.namespaces.first.with(name: "ApplicationController", superclass: "ActionController::Base", includes: [], prepends: [])])
+    pages = lambda do |*rows, more: {}|
+      templates = [template("app/views/parcels/_label.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"]), template("app/views/parcels/show.html.erb", "render \"label\"\n"), template("app/views/parcels/index.html.erb", "render @orders\n")]
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => index, **more }, known, templates)
+      decision.decided(rows)
+      decision.pages(VIEW, "@parcel").fetch("app/views/parcels/_label.html.erb")&.map(&:action)
+    end
+    orders = row("::Order::ActiveRecord_Relation", name: "@orders")
+    assert_equal [:show], pages.(orders)
+    # The class above runs the page too, and what writes there may give any.
+    ["def load = @orders = [1]", "Object.new.instance_eval { @orders = [1] }"].each { |line| assert_equal %i[index show], pages.(orders, more: { "app/controllers/application_controller.rb" => "class ApplicationController < ActionController::Base\n  #{line}\nend\n" })&.sort, line }
+    assert_equal %i[index show], pages.()&.sort
+    assert_equal %i[index show], pages.(row(nil, name: "@orders", reason: "a write by its name may give it"))&.sort
+  end
+
+  def test_what_runs_an_action_by_name
+    ["ParcelsController.action(:label).call(env)", "controller.process(name)", "dispatch(:label, request, response)", "controller.public_send(:process, name)", "ParcelsController.method(:action)",
+     "def method_for_action(name) = \"show\"", "def action_missing(name) = nil", "def process(name, *) = super(\"label\")"].each { |text| assert Sigfactory::ViewVariables.dispatches?(text), text }
+    ["form(action: :label)", "def process = 1", "def process(name) = keep(name)", "queue.process", "request.action", "send(:keep, :action)"].each { |text| refute Sigfactory::ViewVariables.dispatches?(text), text }
+  end
+
+  # A render that may come early gives nil, and the types of the controllers
+  # that may run the page, not of every controller of the app.
+  def test_an_early_render_takes_the_types_of_the_controllers_that_may_run_the_page
+    text = PARCELS.sub("  def show\n", "  def show\n    return unless params[:id]\n")
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    typed = lambda do |crate, *pages|
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crate },
+                                                         facts([controller(text, %w[show index edit update]), other]), pages)
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController")], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+
+    assert_equal "::Parcel | nil", typed.(crates, page)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(\"parcels/show\")"), page)
+    assert_equal "::Integer | ::Parcel | nil", typed.(crates.sub("= @parcel = 1", "= render(params[:page])"), page)
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["::ParcelsController"])
+    assert_equal "::Parcel | nil", typed.(crates, row)
+    assert_equal "::Parcel | nil", typed.(crates, row.with(rendered_by: nil))
+  end
+
+  # A partial that the facts give no caller for takes the types of the
+  # controllers whose code may render it.
+  def test_a_partial_with_an_unknown_caller_takes_the_types_of_the_places_that_may_render_it
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n")
+    typed = lambda do |texts = {}, *pages|
+      code = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/crates_controller.rb" => crates }.merge(texts)
+      decision = Sigfactory::ViewVariables::Decision.new(code, facts([controller(PARCELS, %w[show index edit update]), other]), [row, *pages])
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController")], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    own = "::Parcel | nil"
+    both = "::Integer | ::Parcel | nil"
+    helper = ->(body) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def rows(given = nil) = #{body}\nend\n" } }
+    page = ->(folder, code) { template("app/views/#{folder}/index.html.erb", code).with(owner: "::#{folder.capitalize}Controller", owners: ["::#{folder.capitalize}Controller"]) }
+
+    assert_equal own, typed.()
+    assert_equal both, typed.({ "app/controllers/crates_controller.rb" => crates.sub("= @parcel = 1", "\n    @parcel = 1\n    render partial: \"parcels/row\"\n  end") })
+    assert_equal both, typed.({}, page.("crates", "render(\"parcels/row\")\n"))
+    assert_equal own, typed.({}, page.("parcels", "render(\"parcels/row\")\n"))
+    # A helper renders it where it is called.
+    assert_equal own, typed.(helper.("render(\"parcels/row\")"))
+    assert_equal own, typed.(helper.("render(\"parcels/row\")"), page.("parcels", "rows\n"))
+    assert_equal both, typed.(helper.("render(\"parcels/row\")"), page.("crates", "rows\n"))
+    assert_equal both, typed.(helper.("render(given)"), page.("crates", "rows(@parcel)\n"))
+    assert_equal both, typed.(helper.("render(\"parcels/row\")").merge("lib/kept.rb" => "class Kept\n  RUNS = %i[rows].freeze\nend\n"))
+    assert_equal both, typed.({ "app/models/kept.rb" => "class Kept\n  def show(view) = view.render(\"parcels/row\")\nend\n" })
+  end
+
+  # The facts name the callers that spell the partial. One that gets the name
+  # in a value is beside them.
+  def test_a_render_that_gets_the_name_in_a_value_counts_beside_the_known_ones
+    crates = "class CratesController < ApplicationController\n  def index = @parcel = 1\nend\n"
+    other = Sigfactory::Facts::Controller.new(name: "::CratesController", actions: %w[index], callbacks: [], defined: {})
+    shown = template("app/views/parcels/show.html.erb", "render(\"row\")\n")
+    row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"])
+    typed = lambda do |code, texts: {}, rows: []|
+      page = template("app/views/crates/index.html.erb", code).with(owner: "::CratesController", owners: ["::CratesController"])
+      files = { "app/controllers/parcels_controller.rb" => PARCELS, "app/controllers/crates_controller.rb" => crates }.merge(texts)
+      decision = Sigfactory::ViewVariables::Decision.new(files, facts([controller(PARCELS, %w[show index edit update]), other]), [shown, row, page])
+      decision.variables([row("::Parcel"), row("::Integer", owner: "::CratesController"), *rows], []).to_h { [_1.owner, _1.type] }.fetch(VIEW)
+    end
+    named = ->(value) { { "app/controllers/crates_controller.rb" => crates.sub("@parcel = 1", "(@above = #{value}; @parcel = 1)") } }
+
+    assert_equal "::Parcel", typed.("1\n")
+    assert_equal "::Integer | ::Parcel", typed.("render(params[:row])\n")
+    # A variable that every write gives another name.
+    assert_equal "::Integer | ::Parcel", typed.("render(@above)\n")
+    # A path that the code spells may be rendered right there, before the write.
+    assert_equal "::Integer | ::Parcel | nil", typed.("render(@above)\n", texts: named.('"parcels/row"'))
+    assert_equal "::Integer | ::Parcel | nil", typed.("render(@above)\n", texts: named.("{ partial: \"parcels/row\" }"))
+    assert_equal "::Integer | ::Parcel", typed.("render(@above)\n", texts: named.("params[:row]"))
+    assert_equal "::Parcel", typed.("render(@above)\n", texts: named.('"crates/subnav"'))
+    assert_equal "::Parcel", typed.("render(partial: @above)\n", texts: named.("{ partial: \"subnav\", locals: {} }"))
+    # A helper that hands its argument on.
+    helper = { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def rows(*given) = render(*given)\nend\n" }
+    assert_equal "::Parcel", typed.("rows(\"crates/subnav\")\n", texts: helper)
+    assert_equal "::Integer | ::Parcel | nil", typed.("rows(\"parcels/row\")\n", texts: helper)
+    assert_equal "::Integer | ::Parcel | nil", typed.("rows(@parcel)\n", texts: helper)
+    assert_equal "::Parcel", typed.("1\n", texts: helper)
+    # A helper that spells the partial, which the facts name no caller of.
+    spells = ->(name) { { "app/helpers/rows_helper.rb" => "module RowsHelper\n  def crate_row = render(\"#{name}\")\nend\n" } }
+    assert_equal "::Integer | ::Parcel | nil", typed.("crate_row\n", texts: spells.("parcels/row"))
+    assert_equal "::Integer | ::Parcel | nil", typed.("crate_row\n", texts: spells.("row"))
+    assert_equal "::Parcel", typed.("crate_row\n", texts: spells.("crates/row"))
+    assert_equal "::Parcel | nil", typed.("1\n", texts: spells.("parcels/row"))
   end
 
   def test_a_before_action_and_a_render_after_a_write_both_count
@@ -91,6 +248,72 @@ class ViewVariablesTest < Minitest::Test
     type, reason = decide([page], files:).fetch([VIEW, "@parcel"])
     assert_nil type
     assert_match(/can end before it writes/, reason)
+  end
+
+  def test_a_render_that_no_action_runs_first_keeps_the_page_untyped
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    gate = ->(body) { PARCELS.sub("  before_action :find_parcel, only: [:edit]", "  prepend_before_action :gate").sub("  private\n", "  private\n\n  def gate = #{body}\n") }
+    found = ->(text: PARCELS, files: {}) { decide([page], text:, files:).fetch([VIEW, "@parcel"]).first }
+
+    ["default_render", "render_to_string", "respond_with(1)", "render_to_body", "render_to_string(:show)"].each { |body| assert_nil found.(text: gate.(body)), body }
+    assert_equal "::Parcel", found.(text: gate.("render_to_string(plain: \"a\")"))
+    ["ParcelsController.render(:show)", "ActionController::Base.render(template: \"parcels/show\")", "ParcelsController.renderer.new.then { |one| one.render(name) }",
+     "ParcelsController.public_send(:render, :show)"].each { |body| assert_nil found.(files: { "app/models/more.rb" => "def run(name) = #{body}\n" }), body }
+    ["ParcelsController.render(:index)", "ParcelsController.render(partial: \"parcels/row\")", "markdown.render(name)"].each { |body| assert_equal "::Parcel", found.(files: { "app/models/more.rb" => "def run(name) = #{body}\n" }), body }
+    assert_nil found.(files: { "app/models/more.rb" => "def run(page, name) = page.render(name)\n", "app/models/give.rb" => "More.new.run(ParcelsController, :show)\n" })
+    assert_nil found.(files: { "app/controllers/other_controller.rb" => "class OtherController < ApplicationController\n  def self.local_prefixes = [\"parcels\"]\nend\n" })
+  end
+
+  SMALL = <<~RUBY
+    class SmallParcelsController < ParcelsController
+      def index
+        @parcel = 1
+      end
+    end
+  RUBY
+
+  # The parcels controller with one below it, which runs the actions it is
+  # given and shares what it inherits.
+  def two(actions, text = SMALL)
+    first = controller(PARCELS, %w[show index edit update])
+    own = text.lines.index { _1.include?("def index") }
+    defined = own ? first.defined.merge("index" => Sigfactory::Facts::Place.new(path: "app/controllers/small_parcels_controller.rb", line: own + 1)) : first.defined
+    [first, first.with(name: "::SmallParcelsController", actions:, defined:)]
+  end
+
+  def small(page, listed, actions: %w[show index edit update], rows: [row("::Parcel"), row("::Integer", owner: "::SmallParcelsController")], text: SMALL)
+    decide([page.with(default_render: listed)], controllers: two(actions, text), rows:, files: { "app/controllers/small_parcels_controller.rb" => text })
+  end
+
+  def test_a_controller_below_that_renders_the_page_gives_its_type_too
+    page = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+
+    assert_equal ["::Integer | ::Parcel", nil], small(page, %w[::ParcelsController#show ::SmallParcelsController#show]).fetch([VIEW, "@parcel"])
+    index = template("app/views/parcels/index.html.erb", "@parcel.weight\n")
+    assert_nil small(index, %w[::ParcelsController#index ::SmallParcelsController#index]).fetch([VIEW, "@parcel"]).first
+  end
+
+  def test_a_controller_above_or_with_a_page_of_its_own_renders_none
+    page = template("app/views/small_parcels/index.html.erb", "@parcel.weight\n", owners: ["::SmallParcelsController"])
+    listed = page.with(default_render: %w[::SmallParcelsController#index])
+    row = ->(one) { decide([one], controllers: two(%w[index]), rows: [row("::Integer", owner: "::SmallParcelsController")], files: { "app/controllers/small_parcels_controller.rb" => SMALL }) }
+
+    assert_equal ["::Integer"], row.(listed).values.map(&:first)
+    assert_equal ["ParcelsController runs the action index too, #{LEFT}"], row.(page).values.map(&:last), "a page the booted app lists for no controller"
+    show = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    assert_equal ["::Parcel", nil], small(show, %w[::ParcelsController#show]).fetch([VIEW, "@parcel"])
+  end
+
+  def test_what_the_booted_app_says_of_a_callback_counts_as_a_write
+    page = template("app/views/parcels/index.html.erb", "@parcel.weight\n")
+    texts = { "app/controllers/parcels_controller.rb" => PARCELS }
+    ask = lambda do |action|
+      ahead = Struct.new(:action) { def enters?(owner, one, name) = [owner, one, name] == ["::ParcelsController", action, "@parcel"] }.new(action)
+      Sigfactory::ViewVariables::Decision.new(texts, facts([controller(PARCELS, %w[show index edit update])]), [page], ahead:).variables([row("::Parcel")], []).map(&:type)
+    end
+
+    assert_equal ["::Parcel"], ask.("index")
+    assert_equal ["::Parcel | nil"], ask.("show")
   end
 
   def test_a_return_to_the_action_needs_a_write
@@ -173,6 +396,16 @@ end
     assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
+  # A text hands the controller on, so a render on any object may be its own,
+  # but not one that a class of the app writes.
+  def test_a_render_that_a_class_of_the_app_writes_runs_no_page
+    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
+    files = { "test/kept_test.rb" => "keep(ParcelsController)\n", "app/helpers/labels_helper.rb" => "module LabelsHelper\n  def label = Label.new(self).render\nend\n" }
+
+    assert_equal ["::Parcel", nil], decide(show, files: { **files, "app/helpers/label.rb" => "class Label\n  def render = nil\nend\n" }).fetch([VIEW, "@parcel"])
+    assert_match(/labels_helper.rb:2 renders .* outside an action/, decide(show, files:).fetch([VIEW, "@parcel"]).last)
+  end
+
   def test_a_partial_takes_the_views_of_the_templates_that_render_it
     show = template("app/views/parcels/show.html.erb", "render \"row\"\n")
     row = template("app/views/parcels/_row.html.erb", "@parcel.weight\n", rendered_by: ["app/views/parcels/show.html.erb"])
@@ -194,6 +427,28 @@ end
     assert_equal [nil, "ParcelsController never writes it, #{LEFT}"], decide([show], rows: []).fetch([VIEW, "@parcel"])
   end
 
+  # A page that another controller may run before the write: that one has no
+  # row where only the controllers below it mix the writer in.
+  def test_a_concern_of_the_controllers_below_writes_on_none_of_the_class_above
+    text = PARCELS.sub("  def show\n", "  def show\n    return unless params[:id]\n")
+    kept = "module Kept\n  def keep = @parcel = 1\nend\n"
+    write = Sigfactory::Results::Assignment.new(path: "app/controllers/concerns/kept.rb", line: 2, owner: "::Kept", name: "@parcel", type: "::Integer", within: "keep", singleton: false)
+    crates = "class CratesController < ApplicationController\n  def index = render(\"parcels/show\")\nend\n"
+    known = facts([controller(text, %w[show]), controller(crates, %w[index]).with(name: "::CratesController")])
+    known = known.with(namespaces: [*known.namespaces, known.namespaces.first.with(name: "CratesController", superclass: "ActionController::Base", includes: [], prepends: [])])
+    decided = lambda do |into|
+      decision = Sigfactory::ViewVariables::Decision.new({ "app/controllers/parcels_controller.rb" => text, "app/controllers/crates_controller.rb" => crates, "app/controllers/concerns/kept.rb" => kept },
+                                                         known, [template("app/views/parcels/show.html.erb", "@parcel.weight\n")])
+      found = decision.variables([row("::Parcel")], [write], mixed: into).find { _1.owner == VIEW && _1.name == "@parcel" }
+      [found.type, found.reason.to_s[/the write at \S+ may land|\A\z/]]
+    end
+
+    assert_equal [nil, "the write at app/controllers/concerns/kept.rb:2 may land"], decided.(->(_, _) { true })
+    asked = [] #: Array[[String, String]]
+    assert_equal ["::Parcel | nil", ""], decided.(->(*pair) { (asked << pair) && false })
+    assert_equal [["::Kept"], true], [asked.map(&:last).uniq, asked.map(&:first).include?("::CratesController")]
+  end
+
 def write(type, line: 4)
   Sigfactory::Results::Assignment.new(path: "app/controllers/parcels_controller.rb", line:, owner: "::ParcelsController", name: "@parcel", type:,
                                       within: "show", singleton: false)
@@ -205,13 +460,34 @@ def test_the_view_drops_the_nil_of_a_read_before_any_write
   assert_equal ["::Parcel", nil], decide(show, rows: [row("::Parcel | nil")], writes: [write("::Parcel")]).fetch([VIEW, "@parcel"])
 end
 
-def test_a_value_that_can_be_nil_stays_untyped
+def test_a_value_that_can_be_nil_keeps_its_nil
   show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
   rows = [row("::Parcel | nil")]
 
-  assert_equal [nil, NILABLE], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
-  assert_equal [nil, NILABLE], decide(show, rows:).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:, writes: [write("::Parcel"), write("::Parcel?", line: 9)]).fetch([VIEW, "@parcel"])
+  assert_equal ["::Parcel | nil", nil], decide(show, rows:).fetch([VIEW, "@parcel"])
 end
+
+  CHANGERS = {
+    "itself" => ["@parcel = nil\n", ["change_parcel\n@parcel.weight\n"], nil],
+    "through another method" => ["@parcel = nil\n", ["change_later\n@parcel.weight\n"], nil],
+    "in a partial of the same view" => ["@parcel = nil\n", ["render \"row\"\n@parcel.weight\n", "change_parcel\n"], nil],
+    "and no template calls it" => ["@parcel = nil\n", ["@parcel.weight\n"], "::Parcel | nil"]
+  }.freeze
+
+  # The checker reads the variable through a local, so a helper that writes
+  # it in the middle of the template would go unseen.
+  CHANGERS.each do |shape, (body, (page, partial), type)|
+    define_method("test_a_helper_that_writes_a_variable_that_can_be_nil_#{shape.tr(" ", "_")}") do
+      pages = [template("app/views/parcels/show.html.erb", page)]
+      pages << template("app/views/parcels/_row.html.erb", partial, rendered_by: ["app/views/parcels/show.html.erb"]) if partial
+      files = { "app/helpers/parcel_changes.rb" => "module ParcelChanges\n  def change_parcel\n    #{body}  end\n\n  def change_later = change_parcel\nend\n" }
+
+      found, reason = decide(pages, rows: [row("::Parcel | nil")], files:).fetch([VIEW, "@parcel"])
+      type ? assert_equal(type, found) : assert_nil(found)
+      type ? assert_nil(reason) : assert_match(/ may change it after a test, #{LEFT}\z/, reason)
+    end
+  end
 
   def test_a_mailer_renders_at_mail
     mailer = <<~RUBY
@@ -238,12 +514,18 @@ end
                  decide([receipt, mention], rows:, files:).fetch([view, "@order"])
   end
 
-  def with_render_callers(flag)
-    previous = ENV["SIGFACTORY_RENDER_CALLERS"]
-    ENV["SIGFACTORY_RENDER_CALLERS"] = flag ? "1" : "0"
-    yield
-  ensure
-    previous.nil? ? ENV.delete("SIGFACTORY_RENDER_CALLERS") : ENV["SIGFACTORY_RENDER_CALLERS"] = previous
+  def test_a_mail_in_another_folder_renders_the_page_of_that_folder
+    mailer = ->(lines) { "class NotesMailer < ActionMailer::Base\n#{lines}\nend\n" }
+    show = template("app/views/parcels/show.html.erb", "@parcel.weight\n")
+    read = ->(lines) { decide([show], files: { "app/mailers/notes_mailer.rb" => mailer.(lines) }).fetch([VIEW, "@parcel"]) }
+
+    ["  def show = mail", "  def note = mail(subject: \"a\")", "  def note\n    headers[\"X-#{1}\"] = \"a\"\n    mail\n  end"].each { |lines| assert_equal ["::Parcel", nil], read.(lines), lines }
+    ["  default template_path: \"parcels\"\n  def show = mail", "  def self.mailer_name = \"parcels\"\n  def show = mail", "  self.mailer_name = \"parcels\"\n  def show = mail",
+     "  def self.controller_path = \"parcels\"\n  def show = mail", "  def note = mail(template_path: \"parcels\", template_name: \"show\")"].each do |lines|
+      type, reason = read.(lines)
+      assert_nil type, lines
+      assert_match(/notes_mailer/, reason, lines)
+    end
   end
 
   def outside_respond(arms)
@@ -258,7 +540,7 @@ end
     RUBY
   end
 
-  def test_with_the_switch_off_a_respond_to_that_renders_no_template_still_keeps_the_page_untyped
+  def test_a_respond_to_whose_every_arm_renders_no_template_is_no_render_of_the_page
     text = outside_respond(<<~ARMS.chomp)
             format.html { render plain: "missing" }
             format.json { render json: { error: "missing" } }
@@ -266,52 +548,27 @@ end
     ARMS
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(false) do
-      found = decide(show, text:)
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   found.fetch([VIEW, "@parcel"]).last)
-    end
+    assert_equal ["::Parcel", nil], decide(show, text:).fetch([VIEW, "@parcel"])
   end
 
-  def test_with_the_switch_on_a_respond_to_whose_every_arm_renders_no_template_is_no_render_of_the_page
-    text = outside_respond(<<~ARMS.chomp)
-            format.html { render plain: "missing" }
-            format.json { render json: { error: "missing" } }
-            format.any { head :not_found }
-    ARMS
-    show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
-
-    with_render_callers(true) do
-      assert_equal ["::Parcel", nil], decide(show, text:).fetch([VIEW, "@parcel"])
-    end
-  end
-
-  def test_with_the_switch_on_a_respond_to_that_renders_a_template_stays_untyped
+  def test_a_respond_to_that_renders_a_template_stays_untyped
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
     bare = outside_respond("            format.html\n            format.json { render json: { error: \"missing\" } }")
     named = outside_respond("            format.html { render :show }\n            format.json { render json: { error: \"missing\" } }")
 
-    with_render_callers(true) do
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text: bare).fetch([VIEW, "@parcel"]).last)
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text: named).fetch([VIEW, "@parcel"]).last)
-    end
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 decide(show, text: bare).fetch([VIEW, "@parcel"]).last)
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 decide(show, text: named).fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_switch_on_a_named_render_in_a_private_method_is_typed_when_every_caller_writes_first
+  def test_a_named_render_in_a_private_method_is_typed_when_every_caller_writes_first
     text = PARCELS.sub("    @parcel = Parcel.find(params[:id])\n  end\n\n  def index",
                        "    @parcel = Parcel.find(params[:id])\n    draw_show\n  end\n\n  def index")
                  .sub("  def find_parcel\n", "  def draw_show\n    render :show\n  end\n\n  def find_parcel\n")
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(false) do
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
-    end
-    with_render_callers(true) do
-      assert_equal ["::Parcel", nil], decide(show, text:).fetch([VIEW, "@parcel"])
-    end
+    assert_equal ["::Parcel", nil], decide(show, text:).fetch([VIEW, "@parcel"])
   end
 
   def drawing_show
@@ -320,7 +577,7 @@ end
           .sub("  def find_parcel\n", "  def draw_show\n    render :show\n  end\n\n  def find_parcel\n")
   end
 
-  def test_with_the_switch_on_a_model_send_beside_a_named_render_still_types
+  def test_a_model_send_beside_a_named_render_still_types
     files = {
       "app/models/parcel.rb" => <<~RUBY
         class Parcel
@@ -336,24 +593,20 @@ end
     }
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      assert_equal ["::Parcel", nil], decide(show, text: drawing_show, files:).fetch([VIEW, "@parcel"])
-    end
+    assert_equal ["::Parcel", nil], decide(show, text: drawing_show, files:).fetch([VIEW, "@parcel"])
   end
 
-  def test_with_the_switch_on_a_controller_send_with_no_literal_name_keeps_the_named_render_untyped
+  def test_a_controller_send_with_no_literal_name_keeps_the_named_render_untyped
     text = drawing_show.sub("  def index\n    @parcels = Parcel.all\n  end",
                             "  def index\n    @parcels = Parcel.all\n    send(key)\n  end")
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      found = decide(show, text:)
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(show, text:)
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_switch_on_a_send_on_the_controller_constant_keeps_the_named_render_untyped
+  def test_a_send_on_the_controller_constant_keeps_the_named_render_untyped
     files = {
       "app/models/parcel.rb" => <<~RUBY
         class Parcel
@@ -365,36 +618,30 @@ end
     }
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      found = decide(show, text: drawing_show, files:)
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(show, text: drawing_show, files:)
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_switch_on_a_block_callback_that_calls_the_named_render_stays_untyped
+  def test_a_block_callback_that_calls_the_named_render_stays_untyped
     text = drawing_show.sub("  before_action :find_parcel, only: [:edit]\n",
                             "  before_action :find_parcel, only: [:edit]\n  before_action { draw_show if params[:early] }\n")
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
-    end
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 decide(show, text:).fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_switch_on_a_rescue_from_block_that_calls_the_named_render_stays_untyped
+  def test_a_rescue_from_block_that_calls_the_named_render_stays_untyped
     text = drawing_show.sub("  before_action :find_parcel, only: [:edit]\n",
                             "  before_action :find_parcel, only: [:edit]\n  rescue_from RuntimeError do\n    draw_show\n  end\n")
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
-    end
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 decide(show, text:).fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_switch_on_a_module_def_that_calls_the_named_render_stays_untyped
+  def test_a_module_def_that_calls_the_named_render_stays_untyped
     drawing = drawing_show.sub("class ParcelsController < ApplicationController\n",
                                "class ParcelsController < ApplicationController\n  include Drawing\n")
     text = <<~RUBY + drawing
@@ -404,22 +651,18 @@ end
     RUBY
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
-    end
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 decide(show, text:).fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_switch_on_a_named_render_whose_caller_has_not_written_stays_untyped
+  def test_a_named_render_whose_caller_has_not_written_stays_untyped
     text = PARCELS.sub("  def show\n    @parcel = Parcel.find(params[:id])\n  end",
                        "  def show\n    draw_show\n    @parcel = Parcel.find(params[:id])\n  end")
                  .sub("  def find_parcel\n", "  def draw_show\n    render :show\n  end\n\n  def find_parcel\n")
     show = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
 
-    with_render_callers(true) do
-      assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
-                   decide(show, text:).fetch([VIEW, "@parcel"]).last)
-    end
+    assert_match(/renders app\/views\/parcels\/show.html.erb outside an action of ParcelsController, #{LEFT}\z/,
+                 decide(show, text:).fetch([VIEW, "@parcel"]).last)
   end
 
   CARDS = <<~RUBY
@@ -432,18 +675,6 @@ end
     end
   RUBY
 
-  def with_helper_renders(flag)
-    previous = ENV["SIGFACTORY_HELPER_RENDERS"]
-    if flag
-      ENV["SIGFACTORY_HELPER_RENDERS"] = "1"
-    else
-      ENV["SIGFACTORY_HELPER_RENDERS"] = "0"
-    end
-    yield
-  ensure
-    previous.nil? ? ENV.delete("SIGFACTORY_HELPER_RENDERS") : ENV["SIGFACTORY_HELPER_RENDERS"] = previous
-  end
-
   def helper_pages(index_code)
     [
       template("app/views/parcels/show.html.erb", "@parcel.weight\n"),
@@ -451,54 +682,29 @@ end
     ]
   end
 
-  def test_with_the_helper_switch_off_a_helper_render_the_text_does_not_name_keeps_the_page_untyped
+  def test_every_caller_passing_a_literal_types_the_variable
     pages = helper_pages("draw_card(\"index\")\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
-    with_helper_renders(false) do
-      found = decide(pages, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
   end
 
-def test_the_helper_renders_are_on_unless_the_switch_says_0
-  pages = helper_pages("draw_card(\"index\")\n")
-  files = { "app/helpers/parcel_cards.rb" => CARDS }
-  previous = ENV.delete("SIGFACTORY_HELPER_RENDERS")
-  assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
-ensure
-  previous.nil? ? ENV.delete("SIGFACTORY_HELPER_RENDERS") : ENV["SIGFACTORY_HELPER_RENDERS"] = previous
-end
-
-  def test_with_the_helper_switch_on_every_caller_passing_a_literal_types_the_variable
-    pages = helper_pages("draw_card(\"index\")\n")
-    files = { "app/helpers/parcel_cards.rb" => CARDS }
-
-    with_helper_renders(true) do
-      assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
-    end
-  end
-
-  def test_with_the_helper_switch_on_one_caller_passing_a_variable_stays_untyped
+  def test_one_caller_passing_a_variable_stays_untyped
     pages = helper_pages("draw_card(params[:view])\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
-    with_helper_renders(true) do
-      found = decide(pages, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_a_helper_render_with_no_caller_does_not_block_the_page
+  def test_a_helper_render_with_no_caller_does_not_block_the_page
     pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
-    with_helper_renders(true) do
-      assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
-    end
+    assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
   end
 
-  def test_with_the_helper_switch_on_a_model_send_beside_a_literal_caller_still_types
+  def test_a_model_send_beside_a_literal_caller_still_types
     pages = helper_pages("draw_card(\"index\")\n")
     files = {
       "app/helpers/parcel_cards.rb" => CARDS,
@@ -511,41 +717,33 @@ end
       RUBY
     }
 
-    with_helper_renders(true) do
-      assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
-    end
+    assert_equal ["::Parcel", nil], decide(pages, files:).fetch([VIEW, "@parcel"])
   end
 
-  def test_with_the_helper_switch_on_a_controller_send_with_no_literal_name_stays_untyped
+  def test_a_controller_send_with_no_literal_name_stays_untyped
     pages = helper_pages("draw_card(\"index\")\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
     text = sending_draw_card("send(key)")
 
-    with_helper_renders(true) do
-      found = decide(pages, text:, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, text:, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_no_caller_and_a_reachable_send_stays_untyped
+  def test_no_caller_and_a_reachable_send_stays_untyped
     pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
     files = { "app/helpers/parcel_cards.rb" => CARDS }
     text = sending_draw_card("send(key)")
 
-    with_helper_renders(true) do
-      found = decide(pages, text:, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, text:, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_a_splat_caller_stays_untyped
+  def test_a_splat_caller_stays_untyped
     pages = helper_pages("draw_card(*names)\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
-    with_helper_renders(true) do
-      found = decide(pages, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
   def sending_draw_card(call)
@@ -553,59 +751,57 @@ end
                 "  def index\n    @parcels = Parcel.all\n    #{call}\n  end")
   end
 
-  def test_with_the_helper_switch_on_a_send_of_the_helper_stays_untyped
+  def test_a_send_of_the_helper_stays_untyped
     pages = helper_pages("draw_card(\"index\")\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
     text = sending_draw_card("send(:draw_card, params[:view])")
 
-    with_helper_renders(true) do
-      found = decide(pages, text:, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, text:, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_a_public_send_of_the_helper_stays_untyped
+  # The code of a compiled ERB template ends with a read of the buffer that
+  # Action View writes to, which no controller writes.
+  def test_the_buffer_of_action_view_is_no_variable_of_the_app
+    page = template("app/views/parcels/show.html.erb", "@output_buffer.safe_append=(@parcel.to_s);\n@output_buffer\n")
+
+    assert_equal [[VIEW, "@parcel"]], decide([page]).keys
+  end
+
+  def test_a_public_send_of_the_helper_stays_untyped
     pages = helper_pages("draw_card(\"index\")\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
     text = sending_draw_card("public_send(:draw_card, params[:view])")
 
-    with_helper_renders(true) do
-      found = decide(pages, text:, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, text:, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_a_method_object_of_the_helper_stays_untyped
+  def test_a_method_object_of_the_helper_stays_untyped
     pages = helper_pages("draw_card(\"index\")\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
     text = sending_draw_card("method(:draw_card).call(params[:view])")
 
-    with_helper_renders(true) do
-      found = decide(pages, text:, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, text:, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_a_send_of_the_helper_in_a_template_stays_untyped
+  def test_a_send_of_the_helper_in_a_template_stays_untyped
     pages = helper_pages("draw_card(\"index\")\nsend(:draw_card, params[:view])\n")
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
-    with_helper_renders(true) do
-      found = decide(pages, files:)
-      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, files:)
+    assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
-  def test_with_the_helper_switch_on_a_literal_of_this_template_still_needs_the_write_first
+  def test_a_literal_of_this_template_still_needs_the_write_first
     text = PARCELS.sub("  def show\n    @parcel = Parcel.find(params[:id])\n  end",
                        "  def show\n    draw_card(\"show\")\n    @parcel = Parcel.find(params[:id])\n  end")
     pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n")]
     files = { "app/helpers/parcel_cards.rb" => CARDS }
 
-    with_helper_renders(true) do
-      found = decide(pages, text:, files:)
-      assert_match(/renders before ParcelsController#show writes @parcel, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-    end
+    found = decide(pages, text:, files:)
+    assert_match(/renders before ParcelsController#show writes @parcel, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
   end
 
   # The caller's literal is what render gets only where the helper hands
@@ -624,12 +820,10 @@ end
   }.freeze
 
   HANDED_ON.each do |shape, (body, index)|
-    define_method("test_with_the_helper_switch_on_#{shape.tr(" ", "_")}_stays_untyped") do
+    define_method("test_#{shape.tr(" ", "_")}_stays_untyped") do
       files = { "app/helpers/parcel_cards.rb" => "module ParcelCards\n#{body}end\n" }
-      with_helper_renders(true) do
-        found = decide(helper_pages(index), files:)
-        assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
-      end
+      found = decide(helper_pages(index), files:)
+      assert_match(/renders a template the text does not name, #{LEFT}\z/, found.fetch([VIEW, "@parcel"]).last)
     end
   end
 
@@ -664,229 +858,7 @@ end
     decide(show, text:, controllers: [current], files: { SCOPED_PATH => concern }).fetch([VIEW, "@parcel"])
   end
 
-  def with_early_exit_renders(flag)
-    previous = ENV["SIGFACTORY_EARLY_EXIT_RENDERS"]
-    flag ? ENV["SIGFACTORY_EARLY_EXIT_RENDERS"] = "1" : ENV.delete("SIGFACTORY_EARLY_EXIT_RENDERS")
-    yield
-  ensure
-    previous.nil? ? ENV.delete("SIGFACTORY_EARLY_EXIT_RENDERS") : ENV["SIGFACTORY_EARLY_EXIT_RENDERS"] = previous
-  end
-
-  def test_a_before_action_a_concern_defines_counts_with_the_switch
-    with_early_exit_renders(false) do
-      assert_equal [nil, "ParcelsController#show can end before it writes @parcel, #{LEFT}"], scoped
-    end
-    with_early_exit_renders(true) { assert_equal ["::Parcel", nil], scoped }
-  end
-
-  # The def must write on every path, and must be the one Ruby found: a
-  # conditional write, a place where no def is written, and an earlier def
-  # of the name that a later one replaced all keep the variable untyped.
-  def test_a_concern_callback_that_may_not_write_keeps_it_untyped
-    conditional = SCOPED.sub("Parcel.find(params[:parcel_id])", "Parcel.find(params[:parcel_id]) if params[:parcel_id]")
-    replaced = SCOPED.sub("  private\n", "  def find_parcel\n    @parcel = Parcel.find(params[:parcel_id])\n  end\n\n  private\n")
-                     .sub("  def find_parcel\n    @parcel = Parcel.find(params[:parcel_id])\n  end\nend", "  def find_parcel\n  end\nend")
-    with_early_exit_renders(true) do
-      assert_nil scoped(conditional).first
-      assert_nil scoped(line: 2).first
-      assert_nil scoped(replaced, line: replaced.lines.rindex { _1.include?("def find_parcel") } + 1).first
-    end
-  end
-
-# SIGFACTORY_HELPER_WRITE_CALLS: a helper that writes the variable keeps
-# it untyped on a view only where some call on that view can run the
-# writing method.
-STAMP = <<~HELPER
-  module ParcelStamp
-    def as_clerk(parcel)
-      @parcel = parcel
-      yield
-      @parcel = nil
-    end
-
-    def stamped(parcel, &block) = as_clerk(parcel, &block)
-  end
-HELPER
-
-def with_helper_write_calls(flag)
-  previous = ENV["SIGFACTORY_HELPER_WRITE_CALLS"]
-  flag ? ENV["SIGFACTORY_HELPER_WRITE_CALLS"] = "1" : ENV.delete("SIGFACTORY_HELPER_WRITE_CALLS")
-  yield
-ensure
-  previous.nil? ? ENV.delete("SIGFACTORY_HELPER_WRITE_CALLS") : ENV["SIGFACTORY_HELPER_WRITE_CALLS"] = previous
-end
-
-def stamped(other, helper: STAMP, text: PARCELS, extra: [])
-  views = %w[::ParcelsController ::CratesController].map { Sigfactory::Facts::View.new(owner: _1, helpers: ["::ParcelStamp"], helper_methods: []) }
-  facts = Shop.facts.with(controllers: [*Shop.facts.controllers, controller(text, %w[show index edit update])], views: [*Shop.facts.views, *views])
-  pages = [template("app/views/parcels/show.html.erb", "@parcel.weight\n"), template("app/views/crates/index.html.erb", other, owners: ["::CratesController"]), *extra]
-  texts = { "app/controllers/parcels_controller.rb" => text, "app/helpers/parcel_stamp.rb" => helper }
-  Sigfactory::ViewVariables.decide(texts, facts, pages, [row("::Parcel")], []).to_h { [[_1.owner, _1.name], [_1.type, _1.reason]] }.fetch([VIEW, "@parcel"])
-end
-
-def test_a_helper_write_keeps_the_view_variable_untyped_with_the_switch_off
-  with_helper_write_calls(false) do
-    assert_equal [nil, "the helper ::ParcelStamp writes it on the view, #{LEFT}"], stamped("as_clerk(nil) { }\n")
-  end
-end
-
-def test_with_the_switch_a_helper_write_that_only_another_view_calls_does_not_count
-  with_helper_write_calls(true) do
-    assert_equal ["::Parcel", nil], stamped("as_clerk(nil) { }\n")
-    assert_equal ["::Parcel", nil], stamped("stamped(nil) { }\n")
-    assert_equal ["::Parcel", nil], stamped("1\n")
-  end
-end
-
-def test_with_the_switch_a_helper_write_some_call_on_the_view_can_run_still_counts
-  reason = [nil, "the helper ::ParcelStamp writes it on the view, #{LEFT}"]
-  with_helper_write_calls(true) do
-    # A call in a template of the view, directly or through another helper.
-    assert_equal reason, stamped("1\n", extra: [template("app/views/parcels/edit.html.erb", "as_clerk(nil) { }\n")])
-    assert_equal reason, stamped("1\n", extra: [template("app/views/parcels/edit.html.erb", "stamped(nil) { }\n")])
-    # A template with no owner, a call on another receiver, a send, and
-    # a symbol of the name.
-    assert_equal reason, stamped("1\n", extra: [template("app/views/shared/_x.html.erb", "as_clerk(nil) { }\n", owners: [])])
-    assert_equal reason, stamped("helpers.as_clerk(nil) { }\n")
-    assert_equal reason, stamped("send(params[:m], nil) { }\n")
-    assert_equal reason, stamped("1\n", text: PARCELS.sub("  def show\n", "  def show\n    k = :as_clerk\n"))
-    # A second def of the name, a route helper name, and a name every object answers.
-    assert_equal reason, stamped("1\n", text: PARCELS.sub("  def show\n", "  def as_clerk(x) = x\n\n  def show\n"))
-    assert_equal reason, stamped("1\n", helper: STAMP.gsub("as_clerk", "clerk_url"))
-    assert_equal reason, stamped("1\n", helper: STAMP.gsub("as_clerk", "display"))
-  end
-end
-  def with_view_stores
-    old = ENV["SIGFACTORY_HELPER_VIEW_WRITES"]
-    ENV["SIGFACTORY_HELPER_VIEW_WRITES"] = "1"
-    yield
-  ensure
-    ENV["SIGFACTORY_HELPER_VIEW_WRITES"] = old
-  end
-
-  def helper_source(body)
-    "module ParcelStamp\n  def stamp\n    #{body}\n  end\nend\n"
-  end
-
-  def test_view_stores_require_every_value
-    off = [nil, "the helper ::ParcelStamp writes it on the view, #{LEFT}"]
-    assert_equal off, stamped("stamp", helper: helper_source("@parcel = 1"))
-    with_view_stores do
-      assert_equal ["::Integer | ::Parcel", nil], stamped("stamp", helper: helper_source("@parcel = 1"))
-      [STAMP, helper_source("@parcel = nil"), helper_source("@parcel = value"),
-       helper_source("@parcel = 1; @parcel = []"), helper_source("@parcel ||= 1"),
-       helper_source("@parcel = 1") + "class Clerk; include ParcelStamp; end",
-       helper_source("@parcel = 1") + "module ParcelStamp; end"].each do |source|
-        assert_equal off, stamped("stamp", helper: source)
-      end
-      %w[instance_variable_set(key,1) send(key,1) method(key).call(1) instance_eval(code)].each do |call|
-        assert_equal off, stamped(call, helper: helper_source("@parcel = 1"))
-      end
-    end
-  end
-
-  def test_view_stores_keep_the_union_in_any_order
-    with_view_stores do
-      Hegel.test(test_cases: 20, seed: 71) do |tc|
-        types = { "1" => "::Integer", '"north"' => "::String", ":small" => "::Symbol" }
-        values = tc.draw(arrays(sampled_from(types.keys), min_size: 1, max_size: 4))
-        expected = ["::Parcel", *values.map { types.fetch(_1) }].uniq.sort.join(" | ")
-        [values, values.reverse].each do |order|
-          body = order.map { "@parcel = #{_1}" }.join("\n")
-          assert_equal [expected, nil], stamped("stamp", helper: helper_source(body))
-        end
-      end
-    end
-  end
-  def compiled_page(value = '"West"')
-    template("app/views/parcels/show.html.erb", "@heading = #{value}; @output_buffer.append=( @heading ); @output_buffer")
-  end
-
-  def test_page_store_requires_the_whole_print_sequence
-    Hegel.test(test_cases: 20, seed: 31) do |tc|
-      literals = { '"West"' => "::String", "1" => "::Integer", ":label" => "::Symbol" }
-      literal = tc.draw(sampled_from(literals.keys))
-      page = compiled_page(literal)
-      markup = "@output_buffer.safe_append='abc'.freeze; " * tc.draw(integers(min_value: 0, max_value: 5))
-      code = page.code.sub("@output_buffer.append", "#{markup}@output_buffer.append")
-      assert_equal ["@heading", 1, literals.fetch(literal)], Sigfactory::ViewVariables.page_store(page.with(code: code))
-      assert_nil Sigfactory::ViewVariables.page_store(page.with(code: "@heading; #{code}"))
-    end
-  end
-
-  def test_page_store_exclusions
-    page = compiled_page
-    [page.with(owners: []), page.with(owners: ["::Left", "::Right"]),
-     page.with(path: "app/views/parcels/_show.html.erb"), page.with(path: "app/views/layouts/show.html.erb"),
-     page.with(handler: "slim"), page.with(code: nil), compiled_page("nil"), compiled_page("unknown"),
-     compiled_page("1 if ready"), compiled_page("1; @heading = 2"),
-     page.with(code: page.code.gsub("@heading", "@output_buffer"))].each do |other|
-      assert_nil Sigfactory::ViewVariables.page_store(other)
-    end
-  end
-
-  def test_only_checked_page_writes
-    previous = ENV["SIGFACTORY_TEMPLATE_WRITES"]
-    ENV["SIGFACTORY_TEMPLATE_WRITES"] = "1"
-    page = compiled_page
-    entry = Sigfactory::Results::Assignment.new(path: "#{page.path}.rb", line: 1, owner: VIEW, name: "@heading",
-                                                type: "::String", within: "template", singleton: false, input: nil, built: false)
-    run = lambda do |enabled, pages, stores|
-      info = facts([]).with(templates: pages, check_templates: enabled)
-      Sigfactory::ViewVariables.decide({}, info, pages, [], stores).find { _1.name == "@heading" }.type
-    end
-    assert_equal "::String", run.call(true, [page], [entry])
-    assert_nil run.call(false, [page], [entry])
-    assert_nil run.call(true, [page], [])
-    assert_nil run.call(true, [page], [entry.with(type: "untyped")])
-    assert_nil run.call(true, [page], [entry.with(owner: "::Other")])
-    assert_nil run.call(true, [page, page.with(path: "app/views/parcels/_badge.html.erb")], [entry])
-    assert_nil run.call(true, [page, page.with(path: "other.slim", code: nil, unread: "unknown")], [entry])
-  ensure
-    ENV["SIGFACTORY_TEMPLATE_WRITES"] = previous
-  end
-
-  def shared_page(body, enabled: true, child_type: "::Box", extra: "", parent: "")
-    previous = ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"]
-    ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"] = enabled ? "1" : "0"
-    text = "class ParcelsController < ApplicationController\n def show; @parcel = Parcel.new; end\n #{parent}\nend"
-    child = "class CratesController < ParcelsController\n def show; #{body}; end\n #{extra}\nend"
-    path = "app/controllers/crates_controller.rb"
-    base = controller(text, parent.empty? ? ["show"] : %w[show update], [])
-    places = base.defined.merge("show" => Sigfactory::Facts::Place.new(path: path, line: 2))
-    host = base.with(name: "::CratesController", defined: places)
-    data = facts([base, host])
-    data = data.with(views: data.views + [Sigfactory::Facts::View.new(owner: host.name, helpers: [], helper_methods: [])])
-    page = template("app/views/parcels/show.html.erb", "@parcel")
-    texts = { "app/controllers/parcels_controller.rb" => text, path => child }
-    rows = [row("::Parcel"), row(child_type, owner: host.name)]
-    Sigfactory::ViewVariables.decide(texts, data, [page], rows, []).fetch(0)
-  ensure
-    ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"] = previous
-  end
-
-  def test_shared_page_requires_a_write_on_every_receiver
-    write = "@parcel = Box.new"
-    assert_match(/runs the action show too/, shared_page(write, enabled: false).reason)
-    assert_equal "::Box | ::Parcel", shared_page(write).type
-    assert_nil shared_page(write, child_type: nil).type
-    assert_nil shared_page(write, extra: "private; def preview; render :show; end").type
-    assert_nil shared_page(write, parent: "def update; render :show; end").type
-    assert_equal "::Box | ::Parcel", shared_page(write, parent: "def update; @parcel = Parcel.new; render :show; end").type
-    ["nil", "return if ready; #{write}", "#{write} if ready", "render :show; #{write}", "#{write}; render target"].each do |body|
-      assert_nil shared_page(body).type, body
-    end
-  end
-
-  def test_an_inherited_render_needs_the_store_first_in_both_actions
-    Hegel.test(test_cases: 16, seed: 305) do |tc|
-      early = tc.draw(booleans)
-      skips = tc.draw(booleans)
-      write = "@parcel = Parcel.new"
-      update = early ? "render :show; #{write}" : "#{write}; render :show"
-      child = skips ? "return if closed?; @parcel = Box.new" : "@parcel = Box.new"
-      result = shared_page(child, parent: "def update; #{update}; end")
-      assert_equal !early && !skips, result.type == "::Box | ::Parcel"
-    end
+  def test_a_before_action_a_concern_defines_keeps_it_untyped
+    assert_equal [nil, "ParcelsController#show can end before it writes @parcel, #{LEFT}"], scoped
   end
 end

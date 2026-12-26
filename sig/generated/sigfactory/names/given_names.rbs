@@ -1,0 +1,472 @@
+# Generated from lib/sigfactory/names/given_names.rb with RBS::Inline
+
+module Sigfactory
+  # Which names a parameter can hold, where a method calls by a name one of
+  # its callers gives it, as `def self.load(records, direction)` does with
+  # `records.public_send(direction)`. It is pure: the app's texts in, the
+  # names out, or nil where a caller the texts do not show may give another.
+  #
+  # Two kinds of methods qualify. One is a class method of a class that no
+  # text hands on. Code outside the texts then holds the class only through
+  # one of its objects, by `object.class`, and the calls that the app's
+  # libraries write of the name come with the texts (LibraryCalls). The
+  # other is a private method of an object. The object travels to a library
+  # easily (a test case, a job, a controller), but Ruby lets the library run
+  # the method only by its name, and the texts that spell the name are all
+  # read. A public method of an object does not qualify: a library may call
+  # it for what it is, as it does a job's perform.
+  #
+  # It knows Prism and nothing of Rails or files.
+  class GivenNames
+    # The classes of Ruby's own that run no hook on a class derived from them.
+    CORE: Set[String]
+
+    # The calls that give back their receiver, a method of it, or a value
+    # that holds it, so a constant they are called on is handed on.
+    KEEPERS: Set[Symbol]
+
+    # The calls that find a class by a name or from another class, and the
+    # ones that give many at once.
+    LOOKUPS: Set[Symbol]
+
+    COLLECTIONS: Set[Symbol]
+
+    # The calls that give the classes below their receiver.
+    FAMILIES: Set[Symbol]
+
+    # The methods Ruby defines for a class itself, every hook among them
+    # (method_added, inherited, const_missing), and the names it asks a value
+    # for by itself. Ruby may call a class method of such a name with no text
+    # that says so. load is left out: Kernel's is a function that only a
+    # written call runs.
+    ASKED: Array[Symbol]
+
+    RUBYS: Set[Symbol]
+
+    # What `sent` takes for granted beside the texts: a library may reach the
+    # method by a name that it was handed as an argument or in an object, or
+    # that it puts together, and no one file shows such a call. `sigfactory
+    # assumed` prints the sentence with each send that is read so, and
+    # `Sigfactory.does_not_hold` takes the reading away.
+    PREMISE: String
+
+    # Whether a file is one the app is made of. A test, a task, or a script
+    # stands apart, though a check reads it: what it spells for its own
+    # ends names no method of a class it never mentions.
+    # @rbs path: String
+    # : (String) -> bool
+    def self.own?: (String) -> bool
+
+    # Whether Ruby may call a method of the name by itself.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def self.rubys?: (Symbol) -> bool
+
+    @parents: Hash[String, Array[String?]]
+
+    @looked_up: bool
+
+    @unread: Array[String]
+
+    @partly: Array[Regexp]
+
+    @open: Array[[ Integer?, Holder? ]]
+
+    @settled: Hash[bool, Set[Holder]]
+
+    @blocks: Array[Symbol]
+
+    @method: Prism::DefNode?
+
+    @defined: Set[String]
+
+    @words: Array[String]?
+
+    @supers: Set[Symbol]
+
+    @renamed: Set[String]
+
+    @handed: Set[String]
+
+    @spelled: Set[String]
+
+    @computes: bool
+
+    @apart: Array[[ Set[String], Set[String], bool ]]
+
+    @named: Set[String]
+
+    @above: Set[String]
+
+    @calls: Hash[Symbol, Array[Prism::CallNode]]
+
+    # The class methods of the texts that call by a name a parameter holds,
+    # each as `Box.load`: the ones whose callers in the libraries this class
+    # has to know.
+    # : (Array[String]) -> Array[String]
+    def self.asked: (Array[String]) -> Array[String]
+
+    # For each class of the texts by its last name, the ones that may stand
+    # above it as the texts write them, with a `?` after a class that no text
+    # opens, which a library has to show (ClassesAbove). A module, and a class
+    # where the texts compute a superclass, give one of the names a value, or
+    # open it in a string, has none.
+    # @rbs owners: Array[String]
+    # @rbs texts: Array[String]
+    # : (Array[String], Array[String]) -> Hash[String, Array[String]]
+    def self.lines: (Array[String], Array[String]) -> Hash[String, Array[String]]
+
+    # The calls that run the method they name on their receiver.
+    CARRIERS: Array[Symbol]
+
+    # Every call that takes the name of what it runs.
+    BY_NAME: Array[Symbol]
+
+    # Whether a node writes a name out.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.spelled_out?: (Prism::Node?) -> bool
+
+    # Whether a node names, or may name, a call that takes a method's name:
+    # what holds such a call can run any method, a private one included.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.carrier?: (Prism::Node) -> bool
+
+    # The names that a name written in part can be.
+    # @rbs node: Prism::InterpolatedSymbolNode | Prism::InterpolatedStringNode
+    # : (Prism::InterpolatedSymbolNode | Prism::InterpolatedStringNode) -> Regexp
+    def self.pattern: (Prism::InterpolatedSymbolNode | Prism::InterpolatedStringNode) -> Regexp
+
+    # A method that may qualify, and in it a call by the name a local holds.
+    class Sender < Data
+      attr_reader owner(): String
+
+      attr_reader method(): Prism::DefNode
+
+      attr_reader hidden(): bool
+
+      attr_reader read(): Prism::LocalVariableReadNode
+
+      def self.new: (String owner, Prism::DefNode method, bool hidden, Prism::LocalVariableReadNode read) -> instance
+                  | (owner: String, method: Prism::DefNode, hidden: bool, read: Prism::LocalVariableReadNode) -> instance
+
+      def self.members: () -> [ :owner, :method, :hidden, :read ]
+
+      def members: () -> [ :owner, :method, :hidden, :read ]
+    end
+
+    class Sender
+      # The method as `asked` gives it: `Box.load`, or `Box#load` for a
+      # private one of an object.
+      # : () -> String
+      def key: () -> String
+    end
+
+    # A def of the texts, and the parameter that a send in it calls by.
+    class Holder < Data
+      attr_reader method(): Prism::DefNode
+
+      attr_reader owner(): String
+
+      attr_reader name(): Symbol
+
+      def self.new: (Prism::DefNode method, String owner, Symbol name) -> instance
+                  | (method: Prism::DefNode, owner: String, name: Symbol) -> instance
+
+      def self.members: () -> [ :method, :owner, :name ]
+
+      def members: () -> [ :method, :owner, :name ]
+    end
+
+    # The calls of a text, among the ones with these names, that stand in a
+    # method that may qualify and take a local.
+    # @rbs text: String
+    # @rbs calls: Array[Symbol]
+    # : (String, Array[Symbol]) -> Array[Sender]
+    def self.senders: (String, Array[Symbol]) -> Array[Sender]
+
+    # The words that say who may call the defs after them.
+    LEVELS: Array[Symbol]
+
+    # The defs of a class or module body that a `private` before them, or
+    # around them, hides. One of another level in a statement that is none
+    # of these, as `public if DEBUG`, leaves the ones after it out.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::DefNode]
+    def self.hidden: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::DefNode]
+
+    # Whether a statement of a class body may change who may call the defs
+    # after it: it calls one of LEVELS, by its name or by a send, runs a
+    # string, or calls by a name that it does not show. What it defines runs
+    # later, with levels of its own.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.levels?: (Prism::Node) -> bool
+
+    @callers: Hash[String, Array[Array[String?]?]]
+
+    # Unread are sources that hold Ruby no one parsed, such as a template
+    # with no handler sigfactory reads. Others are the trees of files the
+    # check leaves out: a script that spells `:load` for its own ends names no
+    # method of a class it never mentions. Callers are what the calls that
+    # may reach each method from the app's libraries pass (LibraryCalls), by
+    # the method as `asked` gives it. No method that it lacks is settled.
+    # : (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
+    def initialize: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
+
+    # The names a local of the def can hold where the text reads it, nil
+    # where that is not settled. Owner is the last name of the class whose
+    # body holds the def. With blocks, no text writes a local through a
+    # block's binding.
+    # @rbs method: Prism::DefNode
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs blocks: bool
+    # @rbs assumed: Set[Holder]?
+    # : (Prism::DefNode, String, Symbol, ?blocks: bool, ?assumed: Set[Holder]?) -> Array[Symbol]?
+    def of: (Prism::DefNode, String, Symbol, ?blocks: bool, ?assumed: Set[Holder]?) -> Array[Symbol]?
+
+    # The names the sends of the texts call by, where a method that
+    # qualifies reads them from a parameter that every call of it gives a
+    # symbol: by the path, the text, and in it the names by the offset of
+    # the read. The method runs nothing that could write the parameter by
+    # its name. With blocks, a private one may hold a block: the caller sees
+    # to it that no text writes a local through a block's binding.
+    # @rbs texts: Hash[String, String]
+    # @rbs blocks: bool
+    # : (Hash[String, String], ?blocks: bool) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def sent: (Hash[String, String], ?blocks: bool) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # What the whole app shows to a reader of a part of its texts: the names
+    # its sends call by (sent), the modules a library holds, which a text of
+    # the app only opens again, and the classes whose objects are no modules,
+    # as the booted app holds them. mailed holds the calls by which a record of
+    # Devise sends its mails, each with the classes that one may define a
+    # method on (RecordMails), and beside the modules that the mailer's class or
+    # an object of it may have, by their last names, nil for any. loads holds
+    # the ones that run files of the app that are all among the texts
+    # (ListedLoads). procs says that in the body of a class or a module
+    # `proc { }` is Ruby's own, as `lambda { }` is.
+    class Known < Data
+      attr_reader sent(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+      attr_reader libraries(): Set[String]
+
+      attr_reader plain(): Set[String]
+
+      attr_reader mailed(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+      attr_reader beside(): Array[String]?
+
+      attr_reader loads(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+      attr_reader procs(): bool
+
+      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries, Set[String] plain, Hash[String, [ String, Hash[Integer, Array[String]] ]] mailed, Array[String]? beside, Hash[String, [ String, Hash[Integer, Array[String]] ]] loads, bool procs) -> instance
+                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], plain: Set[String], mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], beside: Array[String]?, loads: Hash[String, [ String, Hash[Integer, Array[String]] ]], procs: bool) -> instance
+
+      def self.members: () -> [ :sent, :libraries, :plain, :mailed, :beside, :loads, :procs ]
+
+      def members: () -> [ :sent, :libraries, :plain, :mailed, :beside, :loads, :procs ]
+    end
+
+    class Known
+      # @rbs sent: Hash[String, [String, Hash[Integer, Array[String]]]]
+      # @rbs libraries: Set[String]
+      # @rbs plain: Set[String]
+      # @rbs mailed: Hash[String, [String, Hash[Integer, Array[String]]]]
+      # @rbs beside: Array[String]?
+      # @rbs loads: Hash[String, [String, Hash[Integer, Array[String]]]]
+      # @rbs procs: bool
+      # : (sent: Hash[String, [String, Hash[Integer, Array[String]]]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [String, Hash[Integer, Array[String]]]], ?beside: Array[String]?, ?loads: Hash[String, [String, Hash[Integer, Array[String]]]], ?procs: bool) -> void
+      def initialize: (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String], ?plain: Set[String], ?mailed: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?beside: Array[String]?, ?loads: Hash[String, [ String, Hash[Integer, Array[String]] ]], ?procs: bool) -> void
+    end
+
+    NONE: Known
+
+    # Runs the block with what the whole app shows.
+    # @rbs [T] (Known) { () -> T } -> T
+    def self.knowing: [T] (Known) { () -> T } -> T
+
+    self.@known: Known?
+
+    # : () -> Known
+    def self.known: () -> Known
+
+    # Whether the block of knowing runs. Outside it no one says which
+    # modules a library holds, so a reader takes a name for no more than the
+    # text around it settles.
+    # : () -> bool
+    def self.whole?: () -> bool
+
+    # : (String) -> bool
+    def self.library?: (String) -> bool
+
+    # The names by the offset of each read, for this text at the path.
+    # : (String, String) -> Hash[Integer, Array[String]]
+    def self.names_in: (String, String) -> Hash[Integer, Array[String]]
+
+    # The offsets of the calls by which a record of Devise sends its mails, for
+    # this text at the path. Each runs a method of the mailer's class with the
+    # record first, so it writes no constant and no instance variable by a
+    # name, mixes no module in, and runs no text as code: Ruby takes a name, a
+    # module, or a text there, and raises for the record.
+    # : (String, String) -> Set[Integer]
+    def self.mails_in: (String, String) -> Set[Integer]
+
+    # The files that each load of a list runs, by the offset of the load, for
+    # this text at the path.
+    # : (String, String) -> Hash[Integer, Array[String]]
+    def self.loads_in: (String, String) -> Hash[Integer, Array[String]]
+
+    # The loads themselves, by their nodes in the text's tree.
+    # : (String, String, Prism::Node) -> Array[Prism::Node]
+    def self.loads: (String, String, Prism::Node) -> Array[Prism::Node]
+
+    # Whether the node reads a local, or calls a method by its bare name as a
+    # read of a `let` does (LetNames).
+    # : (Prism::Node?) -> bool
+    def self.read?: (Prism::Node?) -> bool
+
+    # The same by the read's node in the text's tree.
+    # : (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+    def self.reads: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+
+    # Whether a def may write one of its locals by name: it holds a block,
+    # whose binding reaches them, or asks for its own binding, or runs text.
+    # A default runs before the body and may write any of them. With blocks,
+    # a block passes, and what it holds counts as the def's own.
+    # @rbs method: Prism::DefNode
+    # @rbs blocks: bool
+    # : (Prism::DefNode, ?blocks: bool) -> bool
+    def self.rebinds?: (Prism::DefNode, ?blocks: bool) -> bool
+
+    # How often a tree binds a local of the name: as a parameter, or by any
+    # write or target.
+    # : (Prism::Node, Symbol) -> Integer
+    def self.bindings: (Prism::Node, Symbol) -> Integer
+
+    # The words that a call by a name may be handed for the method it runs,
+    # and that then take a name themselves: `x.public_send(:send, name)`.
+    HANDS: Set[String]
+
+    # The sends that run a private method. The ones of public_send and try
+    # run public methods alone, `send` and `method` among them.
+    HIDDEN_CALLS: Array[Symbol]
+
+    private
+
+    # Whether only a call that a text of the app writes, or one of a library
+    # by the method's name, runs a private method with an argument at the
+    # place. Any word of a string may be a call in it, so a text that spells
+    # the name in one settles nothing, and neither does one that gives
+    # `private` a body, asks a block for its binding, or shows a method by a
+    # name that it computes.
+    # : (Prism::DefNode, Integer, bool, Set[Holder]?) -> bool
+    def hidden?: (Prism::DefNode, Integer, bool, Set[Holder]?) -> bool
+
+    # The sends of the texts by the name that a parameter holds, where the
+    # callers give it only names that take no name themselves. Such a send
+    # runs no private method whose name no text spells. Each answer may rest
+    # on the others: they all stand until one of them falls, and the first
+    # call that broke one would have come from a send that is not in here.
+    # @rbs blocks: bool
+    # : (bool) -> Set[Holder]
+    def settled: (bool) -> Set[Holder]
+
+    # Whether a text may name the method for a call by name on its class. In
+    # a file apart, only where the file mentions the class, or asks a value
+    # for its class. One such file may hand the name to a call of another
+    # that computes the name it calls, so there the other one is asked.
+    # : (String, String) -> bool
+    def spelled?: (String, String) -> bool
+
+    EVALS: Array[String]
+
+    # Whether no text hands the class on: each place that names it calls a
+    # method of it, derives from it, or looks a constant up in it, no string
+    # spells it, its own class methods keep self to themselves, and nothing
+    # above it is a library's, whose inherited hook would hold it.
+    # : (String) -> bool
+    def closed?: (String) -> bool
+
+    # Whether a call from a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes.
+    # : (Prism::DefNode, Array[String?]?) -> bool
+    def fits?: (Prism::DefNode, Array[String?]?) -> bool
+
+    # A call that passes too few arguments to give the parameter one never
+    # runs the method: Ruby raises on it.
+    # : (Prism::CallNode, Integer) -> bool
+    def short?: (Prism::CallNode, Integer) -> bool
+
+    # Only a symbol stays the name the caller wrote: a string can be changed
+    # in place before the call by a name reads it.
+    # : (Prism::CallNode, Integer) -> Symbol?
+    def given: (Prism::CallNode, Integer) -> Symbol?
+
+    # Host is the last name of the enclosing class or module. Place says
+    # what self is there: `:body` that class or module, `:meta` the body of
+    # its singleton class, whose defs are its class methods, and `:instance`
+    # one of its objects.
+    # : (Prism::Node, Prism::Node?, String?, Symbol) -> void
+    def read: (Prism::Node, Prism::Node?, String?, Symbol) -> void
+
+    # The calls of a node that may run or show a private method that no text
+    # names, each as the most arguments that it passes, nil for any number.
+    # `partly` keeps the names that a call by a name computes in part.
+    # : (Prism::CallNode) -> Array[Integer?]
+    def open: (Prism::CallNode) -> Array[Integer?]
+
+    # The parameter that a send may take its name from.
+    # : (Prism::CallNode, String?) -> Holder?
+    def holder: (Prism::CallNode, String?) -> Holder?
+
+    # Whether no part of a name is written.
+    # : (Prism::Node) -> bool
+    def computed?: (Prism::Node) -> bool
+
+    # Whether a value is no name of a method.
+    # : (Prism::Node) -> bool
+    def literal_value?: (Prism::Node) -> bool
+
+    # Whether what a macro is given shows each name in it.
+    # : (Prism::Node) -> bool
+    def names?: (Prism::Node) -> bool
+
+    # Whether a block argument is a callable that its text makes, the block
+    # that the def around it takes, or a symbol that names no send. A symbol
+    # that the run computes may be `send`, which takes the next name.
+    # : (Prism::Node) -> bool
+    def callable?: (Prism::Node) -> bool
+
+    # Whether a call runs or shows a method, public or not, by a name that
+    # the text does not write: a send, a method object, a macro or a fold,
+    # and a value made a block.
+    # : (Prism::CallNode) -> bool
+    def computes?: (Prism::CallNode) -> bool
+
+    # Keeps the names that a call by a partly computed name, such as
+    # `send("#{key}_at", value)`, can have. Assigned lets such a call pass
+    # where none of the names that build an object fits, and the method this
+    # reader answers for is not one it knows.
+    # : (Prism::CallNode) -> void
+    def partly: (Prism::CallNode) -> void
+
+    # Whether a lookup names its constant with a literal, which `spelled`
+    # holds.
+    # : (Prism::CallNode) -> bool
+    def literal?: (Prism::CallNode) -> bool
+
+    # : (Prism::ClassNode | Prism::ModuleNode, String) -> void
+    def read_body: (Prism::ClassNode | Prism::ModuleNode, String) -> void
+
+    # Whether the place that reads a class keeps it from going on as a value.
+    # : (Prism::Node, Prism::Node?) -> bool
+    def kept?: (Prism::Node, Prism::Node?) -> bool
+
+    # : (Prism::Node) -> bool
+    def self.super?: (Prism::Node) -> bool
+  end
+end

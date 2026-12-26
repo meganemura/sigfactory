@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a method of the app named as `before_noon?(order)` keeps the type of its parameter. Its call was taken for one of a macro that `define_model_callbacks` makes, whose names never end in `?`.

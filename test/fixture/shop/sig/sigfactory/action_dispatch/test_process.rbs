@@ -3,7 +3,7 @@ module ::ActionDispatch::TestProcess
   include ::ActionDispatch::TestProcess::FixtureFile
 
   def assigns: (?untyped key) ?{ (untyped) -> untyped } -> untyped
-  def cookies: () ?{ (untyped) -> untyped } -> untyped
+  def cookies: () -> ::ActionDispatch::Cookies::CookieJar
   def flash: () -> ::ActionDispatch::Flash::FlashHash
   def redirect_to_url: () ?{ (untyped) -> untyped } -> untyped
   def session: () -> (::ActionDispatch::Request::Session | ::Rack::Session::Abstract::SessionHash)

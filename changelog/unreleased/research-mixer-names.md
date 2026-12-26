@@ -1,0 +1,1 @@
+- A type of a library's method or value goes away where the app replaces it through another name of `extend`, `include`, `prepend`, a send, or a definer, as `alias attach extend` gives. sigfactory read those calls by Ruby's own names only, so the type stayed and was wrong.

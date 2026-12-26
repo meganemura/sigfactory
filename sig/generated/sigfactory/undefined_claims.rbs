@@ -1,0 +1,152 @@
+# Generated from lib/sigfactory/undefined_claims.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: what a gem's own signature files claim, the gem's texts, and the
+  # classes and modules its files define in, the claims of a method that
+  # nothing in the gem defines out. A line in sig/ outlives its method when
+  # someone renames or removes it, and Steep passes each call of the old
+  # name. A booted app answers for its names (FalseSignatures); nothing
+  # boots a gem, so this reads the texts, and is exact or silent: a claim
+  # stands wherever a method_missing, or a class or module from outside the
+  # gem, may answer it, and one computed name given to a call that defines
+  # keeps every claim of the gem. Which names the texts define, and where,
+  # is Redefined's to say. Its definitions of any name count code that others
+  # hand in, which could replace a method but is no method of the gem, so
+  # this asks for itself which names the gem computes. It knows neither
+  # files nor RBS.
+  class UndefinedClaims
+    # A def of one of these answers names that no text spells.
+    ANSWERERS: Array[String]
+
+    # The calls that define a method of the name, or run the text, they are
+    # given: a name the texts compute could be any.
+    MAKERS: Set[Symbol]
+
+    # The calls that run, or give, the method of a name they are handed.
+    SENDERS: Set[Symbol]
+
+    # The calls that hand a module to the object they are called on.
+    MIXERS: Array[Symbol]
+
+    @families: Hash[String, Set[String]?]
+
+    @every_object: ^(String) -> bool
+
+    @names: Set[String]
+
+    @definitions: Array[Redefined::Definition]
+
+    @spaces: Hash[String, Array[Outline::Namespace]]
+
+    @computed: bool
+
+    # @rbs texts: Hash[String, String] -- the texts a user of the gem may load, so not its tests
+    # @rbs &every_object: (String) -> bool -- whether a library declares the method on every object
+    # : (Hash[String, String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String]) { (String) -> bool } -> void
+
+    # @rbs claims: Array[FalseSignatures::Claims::Method]
+    # : (Array[FalseSignatures::Claims::Method]) -> Array[FalseSignatures::Finding]
+    def of: (Array[FalseSignatures::Claims::Method]) -> Array[FalseSignatures::Finding]
+
+    private
+
+    # A module's instance method may come from whatever includes it, and a
+    # class that no text defines is not the gem's.
+    # @rbs method: FalseSignatures::Claims::Method
+    # : (FalseSignatures::Claims::Method) -> bool
+    def gone?: (FalseSignatures::Claims::Method) -> bool
+
+    # Whether the class or module may take a method from the owner, so a
+    # claim on the owner may speak of what the ones below define.
+    # @rbs name: String
+    # @rbs owner: String
+    # : (String, String) -> bool
+    def related?: (String, String) -> bool
+
+    # The owner with every class and module its methods may come from, or
+    # nil where one of them is neither the gem's nor Ruby's own.
+    # @rbs owner: String
+    # : (String) -> Set[String]?
+    def family_of: (String) -> Set[String]?
+
+    # The class or module a written name means, tried from the innermost
+    # namespace around it out.
+    # @rbs reference: Outline::Reference
+    # : (Outline::Reference) -> String?
+    def resolved: (Outline::Reference) -> String?
+
+    # A class or module that Ruby's own C code defines: Ruby gives no place
+    # for it, and no file of a library stands behind it.
+    # @rbs name: String
+    # : (String) -> Module?
+    def ruby: (String) -> Module?
+
+    # @rbs name: String
+    # @rbs method: String
+    # : (String, String) -> bool
+    def ruby_answers?: (String, String) -> bool
+
+    # A module's definitions count for every class: the texts may mix it in
+    # by a call this does not read.
+    # @rbs definition: Redefined::Definition
+    # @rbs kin: Set[String]
+    # : (Redefined::Definition, Set[String]) -> bool
+    def reaches?: (Redefined::Definition, Set[String]) -> bool
+
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # : (Redefined::Definition, String) -> bool
+    def gives?: (Redefined::Definition, String) -> bool
+
+    # The names a text hands on as symbols or whole strings, which a way of
+    # defining that Redefined does not know may be given, and whether it
+    # gives a call that defines a name it computes.
+    # @rbs root: Prism::Node
+    # @rbs &seen: (Prism::Node) -> void
+    # @rbs own: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) { (Prism::Node) -> void } -> void
+    def read: (Prism::Node, Set[Symbol]) { (Prism::Node) -> void } -> void
+
+    # The names of MAKERS that the text itself defines as methods, as an
+    # interpreter defines eval: a call with no receiver there is its own.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def own_makers: (Prism::Node) -> Set[Symbol]
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def makes?: (Prism::CallNode) -> bool
+
+    # A definer's name as a symbol, which a send of a computed name may
+    # call. Alone it is data, as in a table of names that a checker reads.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def maker?: (Prism::Node) -> bool
+
+    # Whether a call may run the method of a name the text computes. A
+    # block argument that holds a symbol is left out: it hands the method
+    # what the block yields, which no definer of a gem is called with.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def sends?: (Prism::Node) -> bool
+
+    # Whether the text gives every name the argument may be. The place an
+    # eval is given names nothing.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def spelled?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def constant?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def own?: (Prism::Node) -> bool
+
+    # @rbs name: String
+    # : (String) -> String
+    def bare: (String) -> String
+  end
+end

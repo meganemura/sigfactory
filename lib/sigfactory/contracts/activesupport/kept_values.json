@@ -1,0 +1,189 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/kept_values: Object#in?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/inclusion.rb",
+          "key": "Object#in?@0",
+          "bodies": [
+            "dd797c5fe2f73add9812f3feb2a9da0d329c7d876c9287f479cdedc2f7e2c548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Object",
+          "name": "in?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/inclusion.rb",
+          "shape": "(untyped another_object)",
+          "type": "(::Array[untyped] | ::Range[untyped] | ::Hash[untyped, untyped] | ::Set[untyped] | ::String another_object) -> bool | (untyped another_object) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Object#in?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Array#include?",
+            "Range#cover?",
+            "Hash#include?",
+            "Set#include?",
+            "String#include?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines presence, presence_in, or in? again on a class whose value it asks; the gem withholds the type there where a checked file does",
+        "a gem's class below Array, Range, Hash, Set, or String answers include? with true or false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/kept_values: Object#presence",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Object#presence@0",
+          "bodies": [
+            "ee1ae9ebd36dd0048660867f472cb61c42fd7e794670c0ed155f63ac7261f5a6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Object",
+          "name": "presence",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "shape": "()",
+          "type": "() -> self?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Object#presence"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines presence, presence_in, or in? again on a class whose value it asks; the gem withholds the type there where a checked file does",
+        "a gem's class below Array, Range, Hash, Set, or String answers include? with true or false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/kept_values: Object#presence_in",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/inclusion.rb",
+          "key": "Object#presence_in@0",
+          "bodies": [
+            "4591b8d62d28eba86ccbe270a64ac00746cbc42b2efc54c79597a7054be8963c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/inclusion.rb",
+          "key": "Object#in?@0",
+          "bodies": [
+            "dd797c5fe2f73add9812f3feb2a9da0d329c7d876c9287f479cdedc2f7e2c548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Object",
+          "name": "presence_in",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/inclusion.rb",
+          "shape": "(untyped another_object)",
+          "type": "(untyped another_object) -> self?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Object#presence_in",
+            "Object#in?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application defines presence, presence_in, or in? again on a class whose value it asks; the gem withholds the type there where a checked file does",
+        "a gem's class below Array, Range, Hash, Set, or String answers include? with true or false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

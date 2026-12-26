@@ -1,0 +1,123 @@
+# Generated from lib/sigfactory/checker/declared_overloads.rb with RBS::Inline
+
+module Sigfactory
+  # What signature texts say of the overloads of a method that a call
+  # reached, for a checker whose document names the method and not its
+  # overloads. Whether the overloads that a call can reach return one type
+  # decides whether an untyped argument may have picked another result than
+  # the one that comes (Overloads.agree?).
+  #
+  # It answers only where one member of one declaration gives the whole
+  # method: a method that several declarations write, or one that ends in
+  # `| ...`, may hold an overload that stands elsewhere. Return types are
+  # compared as written, so two names of one type count as two, which only
+  # keeps a doubt.
+  #
+  # It reads RBS and knows no checker and no files. The caller gives the
+  # texts under their names, and one whose text did not change is not read
+  # again, since the rounds ask after each time they write.
+  class DeclaredOverloads
+    # A declaration's keyword and the name behind it, which RBS lets a
+    # comment or a line come before. The name is looked at and not taken,
+    # since a comment above a declaration may end with one of the words.
+    DECLARED: Regexp
+
+    # The members that give a method with one type.
+    ATTRIBUTES: Array[untyped]
+
+    @overloads: Hash[String, Array[Overloads::Overload]?]
+
+    @read: Hash[String, [ String, Hash[String, Array[untyped]] ]]
+
+    @files: Hash[String, Array[String]]
+
+    @named: Hash[String, [ String, Set[String] ]]
+
+    @texts: Hash[String, String]
+
+    # : () -> void
+    def initialize: () -> void
+
+    # A run asks about a few classes and the libraries' signatures hold
+    # thousands, so a text is parsed once a call names a class that the text
+    # writes behind a keyword.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> self
+    def read: (Hash[String, String]) -> self
+
+    # Whether every overload of each method that the call can reach returns
+    # the same type. A name that no text settles does not agree.
+    # @rbs names: Array[String]
+    # @rbs shapes: Array[Overloads::Call]
+    # : (Array[String], Array[Overloads::Call]) -> bool
+    def agree?: (Array[String], Array[Overloads::Call]) -> bool
+
+    # What the methods that a call reached give, one type a method, as the
+    # texts write it, and "instance" for a `new` that RBS makes of initialize.
+    # nil where two overloads that the call can reach give two types, where one
+    # has type variables of its own, or where no text settles a method.
+    # @rbs names: Array[String]
+    # @rbs shapes: Array[Overloads::Call]
+    # : (Array[String], Array[Overloads::Call]) -> Array[String]?
+    def returns: (Array[String], Array[Overloads::Call]) -> Array[String]?
+
+    # The texts that write the class or module of a method as a call names
+    # it: the ones whose declarations can hold the method.
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def files_of: (String) -> Array[String]
+
+    # The overloads of a method as a call names it ("::Shop#price",
+    # "::Shop.new"), nil where the texts do not settle them.
+    # @rbs name: String
+    # : (String) -> Array[Overloads::Overload]?
+    def of: (String) -> Array[Overloads::Overload]?
+
+    private
+
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> Array[Overloads::Overload]?
+    def overloads: (String, ?Array[String]) -> Array[Overloads::Overload]?
+
+    # @rbs method_type: untyped
+    # @rbs index: Integer
+    # : (untyped, Integer) -> Overloads::Overload
+    def value: (untyped, Integer) -> Overloads::Overload
+
+    # Every member that the texts give a method, nil for none.
+    # @rbs name: String
+    # : (String) -> Array[untyped]?
+    def members: (String) -> Array[untyped]?
+
+    # @rbs file: String
+    # : (String) -> Hash[String, Array[untyped]]
+    def parsed: (String) -> Hash[String, Array[untyped]]
+
+    # The last part of each name that a keyword of a declaration stands in
+    # front of. One in a comment counts too, and costs a parse alone.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def names_in: (String) -> Set[String]
+
+    # Each method that a text declares, under the name a call gives it.
+    # @rbs name: String
+    # @rbs text: String
+    # : (String, String) -> Hash[String, Array[untyped]]
+    def members_of: (String, String) -> Hash[String, Array[untyped]]
+
+    # @rbs decl: untyped
+    # @rbs namespace: String
+    # @rbs found: Hash[String, Array[untyped]]
+    # : (untyped, String, Hash[String, Array[untyped]]) -> void
+    def walk: (untyped, String, Hash[String, Array[untyped]]) -> void
+
+    # @rbs found: Hash[String, Array[untyped]]
+    # @rbs owner: String
+    # @rbs kind: Symbol
+    # @rbs method: Symbol | String
+    # @rbs member: untyped
+    # : (Hash[String, Array[untyped]], String, Symbol, Symbol | String, untyped) -> void
+    def add: (Hash[String, Array[untyped]], String, Symbol, Symbol | String, untyped) -> void
+  end
+end

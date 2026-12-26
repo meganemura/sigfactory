@@ -18,11 +18,11 @@ class ParametersPropertyTest < Minitest::Test
 
   TYPES = ["::Integer", "::String", "nil", "::String | nil", "::Array[::Integer]", "(::Integer | ::Float)", "bool", "::Symbol"].freeze
 
-  METHOD = P::Method.new(owner: "::Crate", name: "pack", parameters: [Sigfactory::Facts::Parameter.new(kind: "req", name: "item")],
+  METHOD = P::Method.new(owner: "::Crate", name: "stow", parameters: [Sigfactory::Facts::Parameter.new(kind: "req", name: "item")],
                          callers: ["::Crate"], open: nil)
 
-  def call(type, line) = P::Call.new(path: "app/models/crate.rb", line: line, name: "pack", kind: "typed", receiver: nil, receiver_type: nil,
-                                     reached: ["::Crate#pack"], arguments: [["lvar", type]], keywords: {}, spread: nil)
+  def call(type, line) = P::Call.new(path: "app/models/crate.rb", line: line, name: "stow", kind: "typed", receiver: nil, receiver_type: nil,
+                                     reached: ["::Crate#stow"], arguments: [["lvar", type]], keywords: {}, spread: nil)
 
   def decision(calls) = P.decide([METHOD], calls, []).fetch(0)
 

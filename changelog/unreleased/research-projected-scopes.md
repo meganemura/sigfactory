@@ -1,0 +1,1 @@
+- A model's queries are untyped where a file of the app runs one of its class methods or scopes, or makes a record, inside a relation of chosen columns, as in `Order.select(:status).latest` with `def self.latest = first!.id`: a record loaded there holds no value for the other columns.

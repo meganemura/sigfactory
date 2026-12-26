@@ -1,0 +1,117 @@
+# Generated from lib/sigfactory/library_objects.rb with RBS::Inline
+
+module Sigfactory
+  # The calls of `new` written on a class of a library that the checker holds
+  # untyped, as Jbuilder's handler writes `JbuilderTemplate.new(self)` at the
+  # head of each template. Such a call builds an object of the library's class
+  # and runs no initialize of the app, so what it passes says nothing of the
+  # parameters of one. It is pure: the names of such classes, which the booted
+  # app gives, and the app's texts in, the class that each call builds out. It
+  # knows Prism and nothing of the checker or files.
+  #
+  # A name counts only where the texts leave it alone: none writes a constant
+  # of the name, or one by a name that it computes, and none that speaks of the
+  # class defines a `new`. A constant that no text gives, as
+  # `RuboCop::RakeTask`, is a library's too, whether the booted app holds it or
+  # not. `Struct.new(:terms).new(1)` builds an object of a class made there.
+  module LibraryObjects
+    # What writes a constant, or answers for one, by a name that need not
+    # stand in the text as a constant.
+    WRITERS: Regexp
+
+    # Those of them that take the name of the constant as an argument.
+    NAMED: Array[String]
+
+    # The classes of Ruby's own whose `new` gives a new class.
+    MAKERS: Array[String]
+
+    # What a text that is no Ruby, or a string, gives a constant: a class or a
+    # module, or a value. The parse says it of Ruby (given).
+    GIVEN: Regexp
+
+    # @rbs names: Array[String] -- classes of libraries, as the booted app holds them
+    # @rbs texts: Hash[String, String] -- the texts that the checker reads
+    # @rbs others: Hash[String, String] -- the app's other texts
+    # : (Array[String], Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], String]
+    def self.built: (Array[String], Hash[String, String], Hash[String, String]) -> Hash[[ String, Integer ], String]
+
+    # The last parts of the names that the texts give a value and no class, as
+    # `Failure = StandardError` does. nil where one is computed.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.values: (Hash[String, String]) -> Set[String]?
+
+    # The names that a text gives a class or a module, each part of them, and
+    # those that it gives a value, by an assignment of any form: a target may
+    # stand in a list, in a list of one, or in a `for`. A string may be code
+    # that runs, so what it says counts too, with its escapes read.
+    # @rbs text: String
+    # : (String) -> [Set[String], Set[String]]
+    def self.given: (String) -> [ Set[String], Set[String] ]
+
+    # @rbs text: String
+    # @rbs found: [Set[String], Set[String]]
+    # : (String, [Set[String], Set[String]]) -> void
+    def self.scanned: (String, [ Set[String], Set[String] ]) -> void
+
+    # The last part of the constant that a node writes.
+    # @rbs node: Prism::node
+    # : (Prism::node) -> String?
+    def self.written: (Prism::node) -> String?
+
+    # The text of a string, whole where literals stand side by side.
+    # @rbs node: Prism::node
+    # : (Prism::node) -> String?
+    def self.coded: (Prism::node) -> String?
+
+    # The last parts of the names that the texts give to `const_set` and its
+    # like. nil where one is computed.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.computed: (Hash[String, String]) -> Set[String]?
+
+    # The constants that a text writes by a name that it spells. Empty where
+    # one stands in no plain sight.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Set[String]
+    def self.named: (String, String) -> Set[String]
+
+    # The arguments of a call that writes a constant by name, itself or by a
+    # send of its name, nil for another call.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::node]?
+    def self.asked: (Prism::CallNode) -> Array[Prism::node]?
+
+    # @rbs node: Prism::node
+    # : (Prism::node) -> String?
+    def self.spelled: (Prism::node) -> String?
+
+    # Whether a text may give the class another `new`, by a def or by a module
+    # that goes into the class itself.
+    # @rbs text: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def self.changes?: (String, String) -> bool
+
+    # The lines of a text where each `new` on a constant, or on what a `new`
+    # gives, is one on a class of a library.
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs &library: (String) -> bool
+    # : (String, String) { (String) -> bool } -> Hash[[String, Integer], String]
+    def self.calls: (String, String) { (String) -> bool } -> Hash[[ String, Integer ], String]
+
+    # The class that a `new` on the value builds one of, or one below, as far
+    # as the text says: a constant's, or one that `Struct.new` makes there.
+    # @rbs node: Prism::node?
+    # : (Prism::node?) -> String?
+    def self.class_of: (Prism::node?) -> String?
+
+    # The call with the class that it builds, where it is one of those found.
+    # @rbs call: Parameters::Call
+    # @rbs built: Hash[[String, Integer], String]
+    # : (Parameters::Call, Hash[[String, Integer], String]) -> Parameters::Call
+    def self.building: (Parameters::Call, Hash[[ String, Integer ], String]) -> Parameters::Call
+  end
+end

@@ -1,0 +1,1 @@
+- In a Rails app, `sigfactory check` reads the views and the routes by default and reports on the lines of the original files. `Sigfactory.check_templates = false` in `config/sigfactory.rb` leaves them out. A project with no Rails app is read as before.

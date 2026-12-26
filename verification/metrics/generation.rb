@@ -6,13 +6,49 @@ module Dashboard
   APPS = SOURCES.keys.freeze
   COLUMNS = %w[Returns Parameters Ivars Total Calls].freeze
 
-  def self.generation_cell(count)
-    typed, total = count&.values_at("typed", "total")
-    return "Unavailable" unless total.is_a?(Integer) && typed.is_a?(Integer) && typed.between?(0, total)
-    return "No slots" if total.zero?
-
-    "<strong>#{format('%.2f%%', 100.0 * typed / total)}</strong><span>#{typed} / #{total}</span>"
+  # What a count of a sample is made of: every place, the ones known by a
+  # class or a value, the ones known only by the methods they need, and the
+  # results that no caller reads. The sample counts the last among the
+  # typed ones; `unread` is nil in a sample from before it was counted
+  # apart, and those are then still in `known`.
+  Typed = Data.define(:total, :known, :needed, :unread) do
+    # Every share of the page is this one, so all of them rise to 100% and
+    # none reads as a second count of the same places. A class, an interface
+    # and `void` say different things, so each place that shows the share
+    # names its parts.
+    def all = known + needed + unread.to_i
   end
+
+  def self.typed(count)
+    typed, total, needed, unread = count&.values_at("typed", "total", "interface", "void")
+    return unless total.is_a?(Integer) && typed.is_a?(Integer) && (typed + needed.to_i).between?(0, total)
+
+    Typed.new(total:, known: typed - unread.to_i, needed: needed.to_i, unread:)
+  end
+
+  def self.generation_cell(count)
+    found = typed(count) or return "Unavailable"
+    return "No slots" if found.total.zero?
+
+    parts = []
+    parts << "<span>incl. #{found.needed} by interface only</span>" if found.needed.positive?
+    parts << "<span>incl. #{found.unread} <code>void</code></span>" if found.unread.to_i.positive?
+    "<strong>#{format('%.2f%%', 100.0 * found.all / found.total)}</strong><span>#{found.all} / #{found.total}</span>#{parts.join}"
+  end
+
+  # The patch an app is measured with, and why. Said only from the first
+  # sample that has it, since the numbers before it are of the plain app.
+  def self.patch_said(samples)
+    return "" unless samples.dig("lobsters", "patch")
+
+    "<p class=\"note\">Lobsters is measured with <a href=\"#{patch_url('lobsters', samples.dig('lobsters', 'sha'))}\">one line changed</a>. " \
+      "Its task that loads a database dump calls <code>YAML.load_stream</code>, which can build an object of any class with any values inside. " \
+      "Because of that one line, every instance variable of the app would stay <code>untyped</code>. " \
+      "The patch calls <code>YAML.safe_load_stream</code> with the classes the dump needs. " \
+      "sigfactory never assumes what a file holds: <code>sigfactory untyped</code> names such a line, and the types come once the app changes it.</p>"
+  end
+
+  def self.patch_url(app, sha) = "#{REPOSITORY}/blob/#{sha.to_s[/\A\h{40}\z/] || 'main'}/verification/targets/#{app}.patch"
 
   def self.generation_table(samples, setting)
     rows = APPS.map do |app|
@@ -31,6 +67,7 @@ module Dashboard
       end
       pin = sample["pin"].to_s[/\A[0-9a-f]{40}\z/]
       source = pin && %(<a href="https://github.com/#{SOURCES.fetch(app)}/commit/#{pin}"><code>#{pin[0, 8]}</code></a>)
+      source = "#{source} · <a href=\"#{patch_url(app, sample['sha'])}\">one line patched</a>" if sample["patch"]
       stamp = "<br>#{h(sample['at'])} · #{revision(sample['sha'])}"
       "<tr><th scope=\"row\">#{NAMES.fetch(app)} #{source}<br><small>#{status}#{stamp}</small></th>#{cells.join}</tr>"
     end
@@ -38,6 +75,86 @@ module Dashboard
       <div class="wide"><table class="applications generation"><thead><tr><th>App · revision</th>
       #{COLUMNS.map { "<th>#{_1}</th>" }.join}</tr></thead><tbody>#{rows.join}</tbody></table></div>
     HTML
+  end
+
+  # The last whole sample of each app in generation.jsonl. One that was cut
+  # off has no "forms", and with it one slow app would take the sum of the
+  # four off the page. The apps can stand on different commits, so each
+  # place that shows a number names its commit.
+  def self.samples(coverage)
+    whole = coverage.each_line.reject { _1.strip.empty? }.map { JSON.parse(_1) }.select { _1.key?("forms") }
+    whole.to_h { |row| [row["target"], row.except("off", "on").merge("default" => row["off"], "body" => row["on"])] }.slice(*APPS)
+  end
+
+  # The share of places with a type, which comes first: the goal is 100%.
+  # A card per setting, so the two stand beside each other and neither reads
+  # as more rows of the other.
+  TYPED_CARDS = {
+    "body" => ["Inference on", "<code>Sigfactory.infer_types = true</code>, which is off by default."],
+    "forms" => ["Every finished form on", "Inference, and what is finished but still behind a switch, interfaces among them."]
+  }.freeze
+
+  def self.typed_cards(samples)
+    cards = TYPED_CARDS.map do |setting, (title, note)|
+      counts = APPS.to_h { |app| [app, typed(samples.dig(app, setting, "total"))] }
+      # A sum with an app missing would read as a gain.
+      whole = typed_sum(counts.values) unless counts.value?(nil)
+      rows = counts.map { |app, found| "<li>#{typed_row(NAMES.fetch(app), found)}</li>" }
+      %(<article><h4>#{title}</h4><p class="note">#{note}</p>#{typed_whole(whole)}<ul>#{rows.join}</ul></article>)
+    end
+    %(<div class="shares">#{cards.join}</div>#{measured_note(samples)})
+  end
+
+  def self.measured_note(samples)
+    return "" if samples.empty?
+
+    said = samples.map { |app, sample| "#{NAMES.fetch(app)} (#{revision(sample['sha'])})" }
+    %(<p class="note">The numbers of each app are from its last whole measurement: #{said.join(", ")}.</p>)
+  end
+
+  # One app that did not count `void` apart leaves the sum without it too.
+  def self.typed_sum(counts)
+    apart = counts.none? { _1.unread.nil? }
+    Typed.new(total: counts.sum(&:total), needed: counts.sum(&:needed), unread: apart ? counts.sum(&:unread) : nil,
+              known: counts.sum { apart ? _1.known : _1.known + _1.unread.to_i })
+  end
+
+  # The four apps together, with what the share is made of.
+  def self.typed_whole(found)
+    return %(<p class="whole">All four apps <span>Not measured</span></p>) unless found&.total&.positive?
+
+    parts = [["known", "Class or value", found.known], ["needed", "Interface only", found.needed], ["unread", "<code>void</code>", found.unread]]
+    keys = parts.map do |part, label, n|
+      said = n ? "<strong>#{part_share(n, found)}</strong> #{n}" : "Not counted apart"
+      %(<div><dt><i class="#{part}"></i>#{label}</dt><dd>#{said}</dd></div>)
+    end
+    %(<p class="whole">All four apps <strong>#{part_share(found.all, found)}</strong><span>#{found.all} of #{found.total}</span></p>#{typed_bar(found)}<dl>#{keys.join}</dl>)
+  end
+
+  def self.typed_row(name, found)
+    return "<span>#{name}</span><small>Not measured</small>" unless found&.total&.positive?
+
+    "<span>#{name}</span><small>#{found.all} of #{found.total}</small><strong>#{part_share(found.all, found)}</strong>#{typed_bar(found)}"
+  end
+
+  def self.part_share(count, found) = format("%.1f%%", 100.0 * count / found.total)
+
+  # The bar says each part to a reader who sees no color.
+  def self.typed_bar(found)
+    parts = { "known" => found.known, "needed" => found.needed, "unread" => found.unread.to_i }
+    said = "class or value #{found.known}, interface only #{found.needed}#{", void #{found.unread}" if found.unread}, of #{found.total}"
+    %(<div class="track" role="img" aria-label="#{said}" title="#{said}">) +
+      parts.map { |part, n| %(<i class="#{part}" style="width:#{part_share(n, found)}"></i>) }.join + "</div>"
+  end
+
+  # Said only where a table shows such a count.
+  def self.interface_note(samples)
+    shown = samples.values.compact.any? do |sample|
+      %w[default body interfaces forms].any? { |setting| COLUMNS.any? { sample.dig(setting, _1.downcase.sub("returns", "results"), "interface").to_i.positive? } }
+    end
+    return "" unless shown
+
+    "<p><strong>By interface only</strong> counts places where no class is known, and the signature names the methods the value needs. The share includes them, and the count beside it says how many they are.</p>"
   end
 
   def self.generate(samples, preliminary, history = [])
@@ -68,7 +185,7 @@ module Dashboard
       bundle exec sigfactory init</pre></article>
         </div>
         <h3>From a Rails enum to a caught typo</h3>
-        <p>In the sample shop, Order declares three possible states. The generated reader also allows nil. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
+        <p>In the sample shop, Order declares three possible states. The generated reader also allows nil, and <code>%a{pure}</code> says that a call changes nothing, so a nil check holds for the next call. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
         <div class="snippets">
           <article><h3>Ruby · Order</h3><pre>enum :status, {
         pending: "pending",
@@ -86,17 +203,24 @@ module Dashboard
         <h2>How much of my app gets typed?</h2>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
+        <h3 id="typed">Places with a type</h3>
+        <p><strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.</p>
+        #{typed_cards(samples)}
+        #{patch_said(samples)}
+        <p class="note">Class or value also counts a parameter shown to take any value (<code>top</code>). An interface names only the methods a value needs. <code>void</code> says that no caller reads the result.</p>
+        <h3 id="defaults">With the defaults</h3>
         #{generation_table(samples, "default")}
-        <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible.</p>
+        <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible, and under it how many of the typed ones are by interface only or <code>void</code>.</p>
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
         #{%(<details class="trend"><summary>Runtime and gem versions</summary><p>Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.</p><ul>#{environment.join}</ul></details>) unless environment.empty?}
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
-        <p>The same applications with <code>Sigfactory.types_from_bodies = true</code>. These measurements stay separate from the defaults.</p>
+        <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
         #{generation_table(samples, "body")}</details>
+        #{interface_note(samples)}
         #{coverage(history)}
         <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
         <a href="#{REPOSITORY}/blob/main/docs/research/2026-12/21-pages.md">Counting rules and limitations</a> ·
-        <a href="#{REPOSITORY}/actions/workflows/pages.yml">Measurement runs</a>
+        <a href="#{REPOSITORY}/actions/workflows/samples.yml">Measurement runs</a>
       </section>
     HTML
   end

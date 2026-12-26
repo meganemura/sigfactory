@@ -35,10 +35,14 @@ module VerifiedGeneration
   def keys_definition(name, keys) = list_definition(name, "String", keys.map(&:to_json))
 
   class Observed < Sigfactory::Signatures::Writer
-    attr_reader :members, :answers, :rounds, :result
+    attr_reader :members, :rounds, :result
 
-    def initialize(facts, declarations, outlines, contracts, written: {})
+    # The Writer keeps rows of its own under @answers.
+    def answers = @observed_answers
+
+    def initialize(facts, declarations, outlines, contracts, written: {}, calls: nil)
       @writes = written
+      @observed_calls = calls
       @inputs = [facts, declarations, outlines]
       @given = contracts
       super
@@ -50,28 +54,33 @@ module VerifiedGeneration
     # per-method report's attribution (VerifiedMethods.attribute).
     def files_without(removed)
       ids = removed.map(&:object_id)
-      Sigfactory::Signatures.of(*@inputs, @given.reject { ids.include?(_1.object_id) }, written: @writes)
+      Sigfactory::Signatures.of(*@inputs, @given.reject { ids.include?(_1.object_id) }, written: @writes, calls: @observed_calls)
     end
 
     def observed_facts = @inputs.first
     def observed_namespace(owner) = namespace_of(owner)
 
-    def model_for(owner) = @inputs.first.model(owner)
+    # Use the column and association inputs after late changes, before
+    # registry overloads are assembled. Keep @inputs raw for fresh replays.
+    def model_for(owner) = @facts.model(owner)
 
     def made_for_model?(owner, singleton) = model_made?(owner, singleton)
 
-    def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes)
+    def baseline = Sigfactory::Signatures.of(*@inputs, [], written: @writes, calls: @observed_calls)
 
     def contracted(standing, answers)
       @standing_rows = standing
       @contract_of = standing.flat_map { |stood| stood.contract.typed.map { [_1.object_id, stood.contract] } }.to_h
       @decisions = {}
       @members = standing.flat_map { _1.contract.typed }
-      @answers = answers || []
+      @observed_answers = answers || []
       @rounds = []
-      @result = super
+      types = super
       @decisions.freeze
-      @result
+      # The Writer adds the view of a helper spec to what it gets here. No
+      # contract gives that type, so it is no part of what is compared.
+      @result = types.dup
+      types
     end
 
     def withheld(stood, member, method, answer, answers = nil)
@@ -94,7 +103,7 @@ module VerifiedGeneration
         bodies = premise_bodies(contract)
         premises = contract.premises.filter_map do |p|
           body = bodies[[p.gem, p.path, p.key]]
-          next if (p.where_loaded && body&.state == "unloaded") || (p.where_written && body&.state == "unwritten")
+          next if (p.where_loaded && %w[unloaded missing].include?(body&.state)) || (p.where_written && body&.state == "unwritten")
           "⟨#{option(body&.state)}, #{option(body&.digest)}, #{p.bodies.to_json}⟩"
         end
         premises << "⟨none, none, []⟩" if contract.withdrawn
@@ -140,7 +149,15 @@ module VerifiedGeneration
     def option(value) = value.nil? ? "none" : "some #{value.to_json}"
 
     def candidate(member, premises, originals)
-      a = answers.find { _1.owner == member.owner && _1.name == member.name }
+      a = answers.find { _1.owner == member.owner && _1.name == member.name && !Sigfactory::Facts::RUNS.include?(_1.defined_as) }
+      defined_by = member.defined_by
+      # Outside the formal model: what an alias is another name of, and a
+      # def that this version of the gem writes out where another makes it
+      # in a loop. Lean reads each as a def of the member's own file.
+      if a && a.state == "defined" && (member.alias_of || (a.defined_as == "def" && defined_by && member.by.include?(member.method_name)))
+        a = a.with(gem: member.gem, path: member.path, defined_as: "def", defined_by: nil)
+        defined_by = nil
+      end
       answer = if a
                  "some ⟨#{a.state.to_json}, #{[a.gem, a.path, a.reads, a.defined_as, a.defined_by].map { option(_1) }.join(", ")}⟩"
                else
@@ -148,29 +165,46 @@ module VerifiedGeneration
                end
       parameters = if member.answered_by
                      base = member.owner.delete_suffix("::<<self")
-                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (configured_application?(base) || route_parameters?(base) || controller_renders?(base)))
+                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner ? expanded_owner?(base) || inherits_in_core?(base) : controller_helpers?(base))
                    else
                      contracted_method(member.owner, member.name)&.parameters
                    end
       shape = Sigfactory::Signatures.parameters(parameters) if parameters
+      # Outside the formal model: a method with fewer optional keywords gets
+      # the type without them, and Lean reads that member.
+      member = Sigfactory::Signatures.fitted(member, parameters) if parameters
       # Availability includes lookup checks outside the formal model.
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
-      # The association may extend the relation, so the file leaves the
-      # name untyped. That refusal is outside the formal model, the same
-      # way a displaced lookup is: the observed shape is missing, and Lean
-      # then treats the row as ineligible.
+      shape = nil if replaced_core(member, answers, originals) || misnamed(member, answers)
+      # A type parameter of the owner under another name is no class that
+      # Lean is given.
+      shape = nil if undeclared_parameter(member)
+      # Something may extend the relation, or it is of a class the type
+      # does not name, so the file leaves the name untyped. That refusal is
+      # outside the formal model, the same way a displaced lookup is: the
+      # observed shape is missing, and Lean then treats the row as
+      # ineligible.
       shape = nil if extended_relation_member(member)
       # So is the refusal of a read whose scope may group or select.
       shape = nil if scope_refusal(member)
-      if member.closed
-        names = [member.name, *member.calls.map { _1.split("#", 2).last }]
-        shape = nil if names.any? { @written.key?("##{_1}") }
-      end
+      # And of a method another body answers on one object.
+      shape = nil if @written.key?(member.method_name)
+      # Each name that the writer reads for another method ahead of it: a
+      # row can name a method of Ruby's own (core) and not be closed.
+      calls = member.closed || member.answered_by ? member.calls : []
+      names = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)]
+      shape = nil if names.any? { @written.key?(Sigfactory::Signatures.call_key(member, _1)) }
+      # And of a method whose value a row gives on, or that loads its content.
+      shape = nil if member.kept_names.any? { @written.key?("def #{_1}") || late(member.owner, false, _1) }
+      shape = nil if member.calls.include?(Sigfactory::Signatures::CONTENT_READER) && @written.key?(Sigfactory::Signatures::CONTENT_LOADER)
+      # And of a variable that the bodies read beside the one Lean is given.
+      shape = nil if member.variables.any? { @written.key?(_1) }
+      shape = nil if member.makes.any? { made_elsewhere(_1, answers) }
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
-                member.writers.to_json, option(member.generator), option(member.defined_by),
-                member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
+                member.writers.to_json, option(member.generator), option(defined_by),
+                member.compiled.any?.to_json, member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
       "⟨#{fields.join(", ")}⟩"
     end
 
@@ -182,10 +216,24 @@ module VerifiedGeneration
       super
     end
 
-    def entry(ahead, method)
+    # What stands ahead of the answer where a checked call can reach it.
+    def reached(answer) = reached_ahead(answer)
+
+    # answer is the method whose type the entry stands ahead of, and
+    # initial the types of the first round, which never change.
+    def entry(ahead, answer, initial)
       name = ahead.name
+      method = answer.name
       return ".other" unless name
 
+      # The object of a class below that has a type of its own for the call.
+      if ahead.kind == "singleton" && known?(name) && !own_singleton_method?(name, method) && !answers_class?(name, answer.owner)
+        key = ["#{name}::<<self", method]
+        if initial.key?(key)
+          within = narrower?(name, initial.fetch(key), initial.fetch([answer.owner, method], ""))
+          return ".narrowerClass #{key.join("#").to_json} #{within}"
+        end
+      end
       case ahead.kind
       when "singleton" then ".namedClass #{known?(name)} #{own_singleton_method?(name, method)}"
       when "class" then ".namedClass #{known?(name)} #{instance_method?(name, method)}"
@@ -282,10 +330,13 @@ module VerifiedGeneration
     end)
     setters = public_names.filter_map { _1[/\A([A-Za-z_]\w*)=\z/, 1] }
     # The writers take a request's parameters as Signatures#permitted_parameters
-    # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
-    # declares the class.
-    permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
-    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}⟩"
+    # gives them, where a signature declares the class.
+    permitted = writer.known?(Sigfactory::Signatures::PARAMETERS)
+    # A writer that the booted class answers with a method of another's than
+    # Rails, or that the app's own files define, takes what that method takes.
+    reopened = model.replaced.keys + writer.observed_namespace(model.name).defined_methods.reject(&:singleton).map(&:name)
+    reopened = reopened.filter_map { _1[/\A(\w+)=\z/, 1] }.uniq
+    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}, #{reopened.to_json}⟩"
   end
 
   def registry_kind(writer, model, name)
@@ -297,10 +348,17 @@ module VerifiedGeneration
 
       # Only stored columns supply write types. Lean resolves aliases
       # and the Rails touch override before constructing all arms.
-      types = write_types(model.attributes) or return
+      # This write casts no Date for a column whose reader gives a time with
+      # a zone.
+      stored = model.attributes.map { _1.reads == "::ActiveSupport::TimeWithZone" ? _1.with(writes: (_1.writes.split(" | ") - ["::Date"]).join(" | ")) : _1 }
+      types = write_types(stored) or return
       return "updateColumns #{table(types)} #{touch}"
     end
     write = ASSIGNMENTS[name] or return
+    # Where another method than Rails' own hands the attributes on, the
+    # writer gives one open arm, which this rule does not describe.
+    return if %w[assign_attributes _assign_attributes _assign_attribute].any? { model.takers.key?(_1) }
+
     inputs = assignment_inputs(writer, model) or return
     "assignment .#{write} #{inputs}"
   end
@@ -470,16 +528,23 @@ module VerifiedGeneration
     # The last member that a module answers, by its class and that module.
     answered = {}
     writer.members.each { answered[[_1.owner, "#{_1.answered_by}##{_1.name}"]] = _1.method_name if _1.answered_by }
+    # A member with a thousand methods to read passes Lean's recursion limit
+    # by its own row, so such a list is a definition of its own.
+    lists = []
+    long = ->(list) { list.size <= 256 ? list.to_json : "rowKeys#{(lists << list).size - 1}" }
     rows = keys.map do |key, members|
       owner, name = members.first.owner, members.first.name
       deps = members.flat_map do |member|
-        member.by.map do |dep|
+        # A method that the app answered for on the class it is called on
+        # needs no type of its own (Contracts.withdrawn).
+        member.by.reject { Sigfactory::Contracts.asked_there?(member, _1) }.map do |dep|
           keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end
-      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map(&:ahead)
-      entries = ahead.map { writer.entry(_1, name) }
-      "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
+      entries = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map do |answer|
+        writer.reached(answer).map { writer.entry(_1, answer, initial) }
+      end
+      "(#{key.to_json}, #{long.(deps)}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end
     states = (writer.rounds + [writer.result]).map { |table| table.keys.map { _1.join("#") } }
     checks = states.each_cons(2).with_index.map do |_, index|
@@ -488,6 +553,7 @@ module VerifiedGeneration
     output, report, seen = emission(writer, initial, states, mutations)
     source = <<~LEAN
       open Withdrawal
+      #{lists.each_with_index.map { |list, index| keys_definition("rowKeys#{index}", list) }.join}
       #{list_definition("rows", "(String × Keys × List Ahead × String)", rows)}
       -- What List.lookup gives: the first row of a key.
       def firsts {α : Type} (rows : List (String × α)) : Std.HashMap String α :=

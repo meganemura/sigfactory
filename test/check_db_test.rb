@@ -2,9 +2,11 @@
 
 require "test_helper"
 
-# The check_db switch of config/sigfactory.rb: the checker reads db/ in
-# the target that checks app/, from the Steepfile's text, as check_tests
-# does for the tests, and the Steepfile on disk stays as the app wrote it.
+# The check_db switch of config/sigfactory.rb, on by default where
+# sigfactory declares the statements of a migration: the checker
+# reads db/ in the target that checks app/, from the Steepfile's text, as
+# check_tests does for the tests, and the Steepfile on disk stays as the
+# app wrote it.
 class CheckDbTest < Minitest::Test
   STEEPFILE = <<~RUBY
     # frozen_string_literal: true
@@ -15,22 +17,23 @@ class CheckDbTest < Minitest::Test
     end
   RUBY
 
-  def test_the_switch_checks_db_in_the_target_that_checks_app
+  def test_db_is_checked_in_the_target_that_checks_app_unless_the_switch_is_off
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "Steepfile"), STEEPFILE)
       File.write(File.join(dir, "db/seeds.rb"), "Order.where(statsu: \"pending\")\n")
 
-      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_empty off.lines.grep(%r{\Adb/}), off
-
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["db/seeds.rb:1:"], on.lines.grep(%r{\Adb/seeds}).map { _1[/\A[^:]+:\d+:/] }, on
       assert_includes on, "statsu"
       assert_empty on.lines.grep(%r{\Atest/}), "check_db reads no tests"
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_db
+      assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_db
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = false\n", mode: "a")
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Adb/}), off
+      refute Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_db
     end
   end
 
@@ -55,13 +58,51 @@ class CheckDbTest < Minitest::Test
         end
       RUBY
       File.write(File.join(dir, "db/migrate/20240101000000_add_paid.rb"), "class AddPaid < ActiveRecord::Migration[ 5.2 ]\nend\n")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
 
       assert_equal ["db/migrate/20250101000000_add_notes.rb:6:36: [error] Type `::Order` does not have method `statsu`"],
                    out.lines.grep(%r{\Adb/migrate/}).map { _1.chomp.sub(/(`statsu`).*/, '\1') }
       assert_includes File.read(File.join(dir, "sig/sigfactory/add_notes.rbs")), "class ::AddNotes < ::ActiveRecord::Migration::Current\n"
       assert_includes File.read(File.join(dir, "sig/sigfactory/add_paid.rbs")), "class ::AddPaid < ::ActiveRecord::Migration::Compatibility::V5_2\n"
+    end
+  end
+
+  # A migration runs before the columns that a later one removes are gone,
+  # so a use of one there is no finding; a misspelled name, a use after the
+  # removal, the same name in the app's own code, and a writer that a model
+  # made of the older columns lacks are.
+  def test_a_migration_finds_the_columns_a_later_one_removes
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      FileUtils.mkdir_p(File.join(dir, "db/migrate"))
+      File.write(File.join(dir, "db/migrate/20250101000000_add_tracker.rb"), <<~RUBY)
+        class AddTracker < ActiveRecord::Migration[8.1]
+          def up
+            add_column :orders, :tracker, :string
+            Order.where(tracker: nil).find_each { |order| order.update_column(:tracker, "none") }
+            Order.where(trackr: nil).count
+            Order.find_each { |order| order.tracker = order.trackr }
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "db/migrate/20250201000000_remove_tracker.rb"), <<~RUBY)
+        class RemoveTracker < ActiveRecord::Migration[8.1]
+          def up
+            Order.where(tracker: nil).delete_all
+            remove_column :orders, :tracker
+            Order.where(tracker: nil).count
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "app/models/order_cleanup.rb"), "class OrderCleanup\n  def run = Order.where(tracker: nil)\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+
+      assert_equal ["app/models/order_cleanup.rb:2 tracker", "db/migrate/20250101000000_add_tracker.rb:5 trackr",
+                    "db/migrate/20250101000000_add_tracker.rb:6 tracker", "db/migrate/20250101000000_add_tracker.rb:6 trackr",
+                    "db/migrate/20250201000000_remove_tracker.rb:5 tracker"],
+                   out.lines.grep(/order_cleanup|db\/migrate/).map { |line| "#{line[/\A[^:]+:\d+/]} #{line[/(?:column |`)(tracke?r)/, 1]}" }, out
     end
   end
 
@@ -128,6 +169,10 @@ class CheckDbTest < Minitest::Test
             adapter: postgresql
             database: queue
       YAML
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Adb/}), "db/ is read only where the app asks for it"
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = out.lines.grep(%r{\Adb/migrate/}).map { _1[/does not have method `\w+`/] }
       assert_equal ["does not have method `add_colum`", "does not have method `add_column`"], lines.compact.sort, out
@@ -192,6 +237,10 @@ class CheckDbTest < Minitest::Test
           def self.migration_strategy = ActiveRecord::Migration::ExecutionStrategy
         end
       RUBY
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\Adb/}), "db/ is read only where the app asks for it"
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       lines = out.lines.grep(%r{\Adb/migrate/}).map { _1[/does not have method `\w+`/] }
       assert_equal ["does not have method `add_colum`", "does not have method `add_column`"], lines.compact.sort, out
@@ -207,7 +256,6 @@ class CheckDbTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "Steepfile"), STEEPFILE.sub('check "app"', 'check "lib"'))
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
       _, out, = Shop.sigfactory(dir, "untyped")
       assert_includes out, "no target of the Steepfile checks app/, so the checker does not read db/ although check_db is on"
       refute_includes out, "does not read the tests"
@@ -222,6 +270,5 @@ class CheckDbTest < Minitest::Test
     FileUtils.mkdir_p(File.join(dir, "db/migrate"))
     File.write(File.join(dir, "db/migrate/20250101000000_add_notes.rb"), MIGRATION)
     File.write(File.join(dir, "db/schema.rb"), SCHEMA)
-    File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_db = true\n", mode: "a")
   end
 end

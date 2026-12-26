@@ -1,9 +1,10 @@
 # A model's def that replaces a method Rails generates for a column or an
-# association reaches it with super. With SIGFACTORY_SUPER_RESULT the def
+# association reaches it with super. The def
 # takes the column's or the association's type, only where the booted
 # class says super reaches Rails' own method: a module the class includes
 # later that defines the name comes first, and its value is what super
-# gives.
+# gives. A column's writer gives back the value it was handed, so its super
+# has no type.
 # [name, nil, run-time value, target]
 SHOP = {
   "write" => {

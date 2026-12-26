@@ -1,0 +1,50 @@
+# Generated from lib/sigfactory/super_reads.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, how each def that reads `super` with no argument
+  # reads it out. A model's def that replaces a reader Rails generates gets
+  # the type of that reader for its super, and two things about the def's
+  # result do not show in the type. It knows Prism and nothing of Steep,
+  # Rails, or files.
+  module SuperReads
+    # The calls that give the same class of value each time for the same
+    # receiver, and change nothing.
+    KEEPS: Array[Symbol]
+
+    # guarded: some `super&.name`, for which the checker adds a nil also
+    # where super never gives one. steady: the def is super alone, or calls
+    # of KEEPS on it, so a second read gives what the first one gave.
+    class Found < Data
+      attr_reader line(): Integer
+
+      attr_reader method(): String
+
+      attr_reader guarded(): bool
+
+      attr_reader steady(): bool
+
+      def self.new: (Integer line, String method, bool guarded, bool steady) -> instance
+                  | (line: Integer, method: String, guarded: bool, steady: bool) -> instance
+
+      def self.members: () -> [ :line, :method, :guarded, :steady ]
+
+      def members: () -> [ :line, :method, :guarded, :steady ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.above?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.steady?: (Prism::DefNode) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.handed_on?: (Prism::Node?) -> bool
+  end
+end

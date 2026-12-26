@@ -1,0 +1,3 @@
+- Fixed a type without nil for an instance variable that a public method of a controller reads, where the method runs before the write as well:
+  - `before_action :copy` ahead of the callback that writes the variable
+  - `after_action`, `around_action`, `rescue_from`, `helper_method`, `if:`, or another macro of the class that names the method

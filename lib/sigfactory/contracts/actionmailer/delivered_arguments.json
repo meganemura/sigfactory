@@ -31,7 +31,8 @@
           "path": "lib/active_job/arguments.rb",
           "key": "ActiveJob::Arguments#serialize_argument@0",
           "bodies": [
-            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219"
+            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219",
+            "7a40aa82ec5f5c1a153ca2faa4ba6de28e83c5c295a39de205a92c421624898b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -83,6 +84,7 @@
           "path": "lib/global_id/locator.rb",
           "key": "GlobalID::Locator::<<self#locate@0",
           "bodies": [
+            "69816d690a93af182937dfddb4f7be4ae07c30e90489d9c4eecfec524d74974d",
             "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83"
           ],
           "where_loaded": false,
@@ -93,6 +95,7 @@
           "path": "lib/global_id/locator.rb",
           "key": "GlobalID::Locator::<<self#locator_for@0",
           "bodies": [
+            "25e998aaddf363e6d6ffb944f49636a38ad44ecf9dc5771616fe9eb6b1b0d6ad",
             "9bf207400bd9ce1fc0df8da50aec066d59f26d6b9e402b783f5c8e2965b1ca00"
           ],
           "where_loaded": false,

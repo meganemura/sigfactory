@@ -1,0 +1,147 @@
+# Generated from lib/sigfactory/other_bodies.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of a project and the definitions in them (Redefined) in,
+  # the defs that a method of another body may answer for out, each with the
+  # reason, where the text that brings the two together names neither class:
+  #
+  # - A module that code mixes in while it runs, as `kind.include(Extra)` in
+  #   a def does. Its methods stand ahead of those that the class inherits,
+  #   and any class may be in `kind`. The caller says which modules
+  #   (ReplacedCalls#given). A module that the texts name only where they mix
+  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's. One
+  #   that they mix in at the top of a text alone, as a script does with
+  #   `include Extra`, goes into Object, behind the methods of every other
+  #   class. The class's own methods stand ahead of the module's in turn, so
+  #   a def of the name anywhere else may answer for the module's.
+  # - A class or module opened again under another constant: after
+  #   `Other = M`, a def in `module Other` is one of M. A def there counts
+  #   for the class that the constant was given, and for any where the text
+  #   does not say which one. A const_set under a computed name may give a
+  #   class the name of any header.
+  #
+  # The name of the method decides, on either side of a class. It knows Prism
+  # and nothing of Steep, files, or Rails.
+  module OtherBodies
+    # The calls that make a class of their own, which no other def is on.
+    NEW: Regexp
+
+    ANY: String
+
+    # A text that is the name of a constant.
+    PATH: Regexp
+
+    # The calls that give a module whose name their text may not spell.
+    FOUND: Regexp
+
+    # The calls that mix the modules they are given into their receiver.
+    MIXES: Array[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
+    # @rbs made: (^(String) -> String?)? -- the place of a struct or another made class with a member of the name
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]?, ?made: (^(String) -> String?)?) -> Hash[[String, Integer], String]
+    def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?, ?made: (^(String) -> String?)?) -> Hash[[ String, Integer ], String]
+
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there, or into Object at the top of a text. alone
+    # asks for the ones that go into Object and nowhere else: a class that a
+    # test opens to mix one in finds it ahead of what it inherits, and the
+    # booted app does not show it there.
+    # @rbs texts: Hash[String, String]
+    # @rbs alone: bool
+    # : (Hash[String, String], ?alone: bool) -> Set[String]
+    def self.behind: (Hash[String, String], ?alone: bool) -> Set[String]
+
+    # The name that the text writes for the class or module around each def,
+    # by its path and offset. Redefined gives a def no owner where that name
+    # may stand for another class, and which class is the question here.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Hash[[String, Integer], Array[String]]
+    def self.headers: (Hash[String, Prism::Node]) -> Hash[[ String, Integer ], Array[String]]
+
+    # The full names that the texts open as a class each time, but for Ruby's
+    # own roots, which an include at the top of a text goes into.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Set[String]
+    def self.classes: (Hash[String, Prism::Node]) -> Set[String]
+
+    # Whether code puts a module into a class that the text does not name. The
+    # class methods of a concern go where the concern goes.
+    # @rbs owner: String
+    # @rbs mixed: Set[String]?
+    # @rbs placed: Set[String]
+    # : (String, Set[String]?, Set[String]) -> bool
+    def self.put?: (String, Set[String]?, Set[String]) -> bool
+
+    # Each mixin with the modules that its module holds, which come along:
+    # nil in place of a module stands for any.
+    # @rbs texts: Hash[String, String]
+    # @rbs mixins: Array[[String?, String]]
+    # : (Hash[String, String], Array[[String?, String]]) -> Array[[String?, String?]]
+    def self.carried: (Hash[String, String], Array[[ String?, String ]]) -> Array[[ String?, String? ]]
+
+    # The modules mixed in late with those that they hold, nil for any: a
+    # module takes the ones of its own along.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs mixed: Set[String]
+    # : (Hash[String, Prism::Node], Set[String]) -> Set[String]?
+    def self.held: (Hash[String, Prism::Node], Set[String]) -> Set[String]?
+
+    # The last names of what the texts mix into each class or module, by its
+    # last name, with ANY for what no constant names.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Hash[String, Set[String]]
+    def self.inside: (Hash[String, Prism::Node]) -> Hash[String, Set[String]]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.constant: (Prism::Node?) -> String?
+
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there: one written before the call, by a name that
+    # no text gives another class or a module, or the one whose body holds the call. The
+    # call is a statement of that body, or of the top of a text: one in a def
+    # runs after the signatures are read. root asks for the ones that the top
+    # of a text mixes into Object by an include or an extend with no receiver,
+    # and stand for the ones of a class.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    # @rbs root: bool
+    # @rbs stand: bool
+    # : (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
+    def self.placed: (Hash[String, Prism::Node], Array[String], Set[String]?, ?root: bool, ?stand: bool) -> Set[String]
+
+    # @rbs receiver: Prism::Node?
+    # @rbs place: Symbol?
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    # : (Prism::Node?, Symbol?, Array[String], Set[String]?) -> bool
+    def self.stands?: (Prism::Node?, Symbol?, Array[String], Set[String]?) -> bool
+
+    # The last names of the constants that a text gives a class, each with
+    # the last names of what it may be given, or ANY, and what a const_set under a computed name gives
+    # one: nil where no text holds such a call.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Hash[String, Set[String]], Set[String]?]
+    def self.given: (Hash[String, String]) -> [ Hash[String, Set[String]], Set[String]? ]
+
+    # @rbs found: Hash[String, Set[String]]
+    # @rbs name: String
+    # @rbs value: Prism::Node
+    # : (Hash[String, Set[String]], String, Prism::Node) -> void
+    def self.give: (Hash[String, Set[String]], String, Prism::Node) -> void
+
+    # The last name of the constant that a value names, ANY for a value
+    # that may be any class, and nil for one that is none of the project's.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> Set[String]?
+    def self.named: (Prism::Node) -> Set[String]?
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.last: (String) -> String
+  end
+end

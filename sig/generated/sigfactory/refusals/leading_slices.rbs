@@ -1,0 +1,89 @@
+# Generated from lib/sigfactory/refusals/leading_slices.rb with RBS::Inline
+
+module Sigfactory
+  # The slices that start where the value does:
+  #
+  #     digest[0, 8].upcase
+  #     day = at.to_s[..9]
+  #     File.join(dir, digest[0, 2])
+  #
+  # `String#[]` and `Array#[]` give nil only for a place behind the end, and
+  # the start of a value is never one: an empty string gives an empty one. The
+  # signature has one answer for every place, a value or nil. `edits` writes
+  # `(digest[0, 8]||::Kernel.raise)` in place of such a slice, and the checker
+  # says what is left of its refusals (LiteralShapes). A size may be negative,
+  # and that gives nil, so it has to be a number written out, a constant of
+  # the file with one, the size of something, or a local that the condition
+  # around the slice shows to be more than zero:
+  #
+  #     text = text[0, max].rstrip if max > 0 && text.size > max
+  #
+  # It is pure: a call and the methods the checker found for it in, the places
+  # of its text and what to write there out. It knows Prism and nothing of
+  # Steep or files.
+  module LeadingSlices
+    CALLED: Regexp
+
+    NAMES: Array[Symbol]
+
+    # Whose method the slice has to be. A line may hold others of the name,
+    # and the checker's calls have no column: these two take no two places.
+    OWN: Array[String]
+
+    BESIDE: Array[String]
+
+    SIZES: Array[Symbol]
+
+    # The places, each as FilteredLists gives it.
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node? -- the def, class, or file around the call
+    # @rbs program: Prism::Node? -- the file
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, ?Prism::Node?, ?Prism::Node?) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, ?Prism::Node?, ?Prism::Node?) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # Whether the call takes a slice from the start, by a number that is not
+    # negative.
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node?
+    # @rbs program: Prism::Node?
+    # : (Prism::CallNode, ?Prism::Node?, ?Prism::Node?) -> bool
+    def self.leading?: (Prism::CallNode, ?Prism::Node?, ?Prism::Node?) -> bool
+
+    # Whether the size is no negative number.
+    # @rbs size: Prism::Node
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node?
+    # @rbs program: Prism::Node?
+    # : (Prism::Node, Prism::CallNode, Prism::Node?, Prism::Node?) -> bool
+    def self.counts?: (Prism::Node, Prism::CallNode, Prism::Node?, Prism::Node?) -> bool
+
+    # Whether a condition around the call says that the local is no negative
+    # number, and nothing in there writes it.
+    # @rbs local: Prism::LocalVariableReadNode
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node
+    # : (Prism::LocalVariableReadNode, Prism::CallNode, Prism::Node) -> bool
+    def self.shown?: (Prism::LocalVariableReadNode, Prism::CallNode, Prism::Node) -> bool
+
+    # The tests that all hold where the node does.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.all: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the test asks for a local that is no negative number.
+    # @rbs test: Prism::Node
+    # @rbs local: Prism::LocalVariableReadNode
+    # : (Prism::Node, Prism::LocalVariableReadNode) -> bool
+    def self.more?: (Prism::Node, Prism::LocalVariableReadNode) -> bool
+
+    # The node with all in it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.inside: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.zero?: (Prism::Node?) -> bool
+  end
+end

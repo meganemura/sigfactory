@@ -61,7 +61,9 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             paths=$(git diff --name-only --no-renames HEAD^1 HEAD)
             printf '%s\n' "$paths"
-            if ! grep -qvE '^(docs|verification)/|\.md$' <<< "$paths"; then
+            # No test reads another workflow than this one.
+            unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
+            if ! grep -qvP "$unread" <<< "$paths"; then
               tests=false
             fi
           fi
@@ -84,9 +86,9 @@ jobs:
         # request has no inputs, so it runs scarp alone.
         checker: ${{ fromJSON(inputs.steep && '["scarp", "steep"]' || '["scarp"]') }}
         # Most of the tests' time goes to booting the shop, and a machine
-        # runs four processes, so the tests are split between two machines
-        # (bin/test --shard). Each part runs half of every Ruby's tests.
-        shard: [0, 1]
+        # runs four processes, so the tests are split between six machines
+        # (bin/test --shard). Each part runs a sixth of every Ruby's tests.
+        shard: [0, 1, 2, 3, 4, 5]
     env:
       SIGFACTORY_CHECKER: ${{ matrix.checker }}
       SIGFACTORY_FIXTURE: required
@@ -103,8 +105,18 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      - run: bundle exec bin/test --shard=${{ matrix.shard }}/2
+      - run: bundle exec bin/test --shard=${{ matrix.shard }}/6
       - run: bundle exec ruby verification/contracts/contracts_test.rb
+        if: matrix.shard == 0
+      # The types of a Grape endpoint's params and the names of a Grape
+      # entity, held to real requests on the grape of this bundle.
+      - run: bundle exec ruby verification/grape/params_conformance.rb
+        if: matrix.shard == 0
+      - run: bundle exec ruby verification/grape/entities_conformance.rb
+        if: matrix.shard == 0
+      # The arguments of a GraphQL mutation and an input object, held to real
+      # queries on the graphql of this bundle.
+      - run: bundle exec ruby verification/graphql/arguments_conformance.rb
         if: matrix.shard == 0
 
   # What an installed RBS collection changes for the shop. The collection
@@ -197,17 +209,22 @@ jobs:
   # or an error is new, so a case main still fails does not stop a change
   # that leaves it as it was. Rows are cached by the code that wrote them,
   # so the side that shares the base's lib/, exe/, and lock is read from
-  # the cache main saved, and four machines share the rest.
+  # the cache main saved, and twenty machines share the rest: a machine is
+  # ready in 45 seconds, so more of them cost next to nothing, and a round
+  # stays below the 40 jobs that ran side by side at most. A push to main
+  # runs the same comparison in the Reviews workflow, which saves the rows,
+  # so it does not run here a second time.
   probes:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && !(github.workflow == 'CI' && github.event_name == 'push')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     env:
-      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/../probe-cache
+      # A path with .. in it is one that actions/cache refuses with a warning.
+      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -223,39 +240,73 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      # A pull request keys its cache on the base it compares with, and a
-      # push on its own commit, which is the base of the next pull request.
+      # A pull request keys its cache on the base it compares with. The
+      # Reviews workflow saves each push to main under its own code, which is
+      # the base of the next pull request.
       - id: key
         env:
           EVENT: ${{ github.event_name }}
         run: |
           side=HEAD
           if [ "$EVENT" = pull_request ]; then side=HEAD^1; fi
-          trees=$(for path in lib exe Gemfile.lock; do git rev-parse "$side:$path"; done | sha256sum | cut -c1-16)
-          echo "trees=$trees" >> "$GITHUB_OUTPUT"
+          trees() { for path in lib exe Gemfile.lock; do git rev-parse "$1:$path"; done | sha256sum | cut -c1-16; }
+          echo "trees=$(trees "$side")" >> "$GITHUB_OUTPUT"
+          echo "head=$(trees HEAD)" >> "$GITHUB_OUTPUT"
+      # Every row the Reviews workflow kept, since a new case moves the ones
+      # after it to another shard, and then what this shard kept before, for
+      # a rerun.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}
+          key: probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          restore-keys: |
+            probes-all-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-all-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
           restore-keys: |
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
             probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+      # A row that does not parse stops bin/probe, and a kept cache cannot be
+      # written again. Without the row, the case runs.
+      - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
+      - run: touch "$RUNNER_TEMP/started"
       # scarp alone, as the other jobs of a push or a pull request check.
-      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --shard ${{ matrix.shard }}/4 test/probes
+      # A case that holds here cannot fail the job, so its base does not run
+      # (--new-holes), which halves a run that finds no rows. The Reviews
+      # workflow runs both sides in full after the merge.
+      - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes --shard ${{ matrix.shard }}/20 test/probes
+      # A row this run did not read belongs to other code. Saved again, the
+      # rows of every commit would pile up in each cache.
+      - if: always()
+        run: if [ -d "$SIGFACTORY_PROBE_CACHE" ]; then find "$SIGFACTORY_PROBE_CACHE" -name '*.json' ! -newer "$RUNNER_TEMP/started" -delete; fi
       # The rows are saved also when the job fails, so a rerun reads them.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}-${{ github.run_attempt }}
+      # Main cannot read a pull request's cache, so the rows are kept as an
+      # artifact too, under the code they were run on: the Reviews workflow
+      # finds them there after the merge and runs none of them again.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.head }}-${{ matrix.shard }}
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 3
 
   # The Verified RBS comparison of the shop: Lean checks the candidates,
   # the withdrawal, and the emitted overloads the Writer gives for the
-  # committed facts (verification/lean/selection.rb), and a false guard
+  # shop's facts (verification/lean/selection.rb), and a false guard
   # fails the job. A change to the Writer, the contracts, or the fixture
   # that the Lean models do not take would otherwise merge on green and
-  # show only as a failed coverage measurement after it. It reads the
-  # committed facts, so the shop's bundle is not installed. It runs on
+  # show only as a failed coverage measurement after it. It boots
+  # the shop once for the facts, so the shop's bundle is installed. It runs on
   # every pull request, docs only included, as the Lean side asked: the
   # gate is cheap next to the test job, and a skip would read as a pass.
   verified:
@@ -268,6 +319,11 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      - name: Install the fixture's bundle
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
@@ -286,10 +342,79 @@ jobs:
       - name: Shop Verified RBS
         run: |
           set -euo pipefail
-          unset SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_ACCEPT
+          unset SIGFACTORY_ACCEPT
           bundle exec ruby verification/lean/selection_test.rb -n /^test_shop/ | tee "$RUNNER_TEMP/shop-lean.log"
-          grep -Eq '^2 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
+          grep -Eq '^3 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
       - run: bundle exec ruby verification/metrics/verified_methods_test.rb
+      # The same comparison as the Targets workflow measures it: with the
+      # files the shop's Steepfile and switches check, so with what those
+      # files write and replace, which the tests above leave out.
+      - name: Shop Verified RBS with what the checked files write
+        run: bundle exec ruby verification/metrics/verified_rbs.rb
+      # Seconds: whether verification/ is laid out as its README says, and
+      # whether the contracts the gem ships are what their folders give.
+      # The rest of check.sh runs once a day (verification.yml).
+      - run: bash verification/check.sh --fast
+      # The Lean code that the learning chats show, which a reader also opens
+      # in a browser. It takes a second, and Lean is installed here.
+      - run: lean docs/learn/examples/chats.lean
+      - run: lean docs/learn/examples/proofs.lean
+
+  # Shows which commits of a pull request leave the program as it was
+  # (`tydy safe`; AGENTS.md says how a refactoring names itself). It only
+  # shows them: `CI passed` does not wait for this job, and a commit to read
+  # is no failure. The bundle and scarp come from the base and tydy from a
+  # pinned commit, so the pull request does not bring its own judge. It can
+  # change this file, so the verdict counts only when .github/ did not
+  # change. The job starts after the probes, which need the machines.
+  safe:
+    needs: probes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: judge
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: meganemura/tydy
+          ref: 0c696b4ca7d8a6ca93176ccbaccc097fb277c819
+          path: tydy
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: judge
+      # The lines go into the summary as indented code, so a commit's subject
+      # is no Markdown there. Exit 1 says that a commit is to read, and more
+      # than 1 that tydy could not judge.
+      - name: Judge the commits
+        working-directory: judge
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          SCARP_RBS_DIR="$(bundle info rbs --path)"
+          SCARP_GEM_PATH="$(bundle exec ruby -e 'print Gem.path.join(File::PATH_SEPARATOR)')"
+          export SCARP_RBS_DIR SCARP_GEM_PATH
+          scarp="$(bundle exec ruby -rscarp -e 'print Scarp.executable')"
+          lines="$RUNNER_TEMP/safe.jsonl"
+          status=0
+          bundle exec ruby -I../tydy/lib ../tydy/exe/tydy safe "$BASE" "$HEAD" --root ../change --checker "$scarp" > "$lines" || status=$?
+          cat "$lines"
+          { echo "### Safe commits"; echo; sed 's/^/    /' "$lines"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$status" -le 1 ]
+          tail -n 1 "$lines" | jq -r '.result | "::notice title=Safe commits::\(.safe) of \(.commits) commits are safe, \(.read) to read"'
 
   # The one check that main requires. It reports on every pull request, also
   # when the tests do not run. GitHub takes a skipped check as passed, so

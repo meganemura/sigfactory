@@ -44,7 +44,7 @@ class FactsTest < Minitest::Test
     end
   end
 
-  def committed = JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)))
+  def committed = JSON.parse(Shop.facts.to_json)
 
   def refusal(&change)
     json = committed
@@ -53,9 +53,9 @@ class FactsTest < Minitest::Test
     error.message
   end
 
-  def test_the_committed_facts_round_trip_through_json
+  def test_the_facts_round_trip_through_json
     assert_equal Shop.facts, Sigfactory::Facts.parse(Shop.facts.to_json)
-    assert_equal File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)), Shop.facts.to_json
+    assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts.files.sort.to_h
   end
 
   # Reflect writes each value of an expansion in the form it checks, and
@@ -90,7 +90,7 @@ class FactsTest < Minitest::Test
     assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order Tracking::Scan Tracking::Shipment], Shop.facts.models.map(&:name)
     assert_equal [["id", "::Order::Id", "::Order::Id | ::Integer | ::String"],
                   ["status", %("pending" | "paid" | "shipped"), %("pending" | "paid" | "shipped" | :pending | :paid | :shipped)],
-                  ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time"]],
+                  ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time | ::Date"]],
                  order.attributes.values_at(0, 3, 5).map { [_1.name, _1.reads, _1.writes] }
     assert_equal [false, true], order.attributes.values_at(0, 5).map(&:null)
     assert_equal ["placed", "printable"], order.scopes
@@ -111,6 +111,8 @@ class FactsTest < Minitest::Test
                     Tracking Tracking::Route TypedId TypedId::Type UpcaseString],
                  Shop.facts.namespaces.map(&:name)
     assert_equal ["app/services/overrides/blank_errors_override.rb", "app/services/overrides/error_summary_override.rb", "app/services/overrides/list_sentence_override.rb", "app/services/overrides/receipt_footer_override.rb", "app/services/overrides/support_note_override.rb"], Shop.facts.unloaded
+    # It loads each of them again on a reload, and requires none.
+    assert_equal [], Shop.facts.required
     # A class of Rails that the shop's files change is a class outside
     # the app where no signature declares it, and a patch where the
     # collection's signatures do.
@@ -215,7 +217,7 @@ class FactsTest < Minitest::Test
     entries = Shop.facts.models.flat_map { |model| model.untyped.map { "#{model.name} #{_1.subject}: #{_1.reason}" } }
     assert_equal [
       "Comment association commentable: a polymorphic association can hold a record of any model",
-      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
       "Coupon attribute code: UpcaseString is a type sigfactory does not know",
       "Customer attribute preferences: a JSON column has no declared shape",
       "Customer attribute settings: a serialized column holds whatever its coder loads",
@@ -288,7 +290,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 78", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 145", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[42].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][42]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

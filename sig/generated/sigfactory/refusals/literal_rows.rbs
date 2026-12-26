@@ -1,0 +1,85 @@
+# Generated from lib/sigfactory/refusals/literal_rows.rb with RBS::Inline
+
+module Sigfactory
+  # The names that a block takes apart a row by, where the text writes the
+  # rows out:
+  #
+  #     [["book", 12], ["pen", 3]].each do |name, price|
+  #       puts name.upcase, price.fdiv(100)
+  #     end
+  #
+  # The checker gives each name one type for all that the rows hold, and nil
+  # beside it for a row that is too short. `edits` writes behind the names
+  # what each of them takes, by its place in the rows, as in
+  # `name=[""].fetch(0);`, and the checker says what is left of its refusals
+  # (LiteralShapes).
+  #
+  # The rows are lists in a list, or the pairs of a hash, each long enough for
+  # every name. They stand in front of the call, or in a local that is written
+  # once and that nothing else than such a block reads, so no row changes.
+  #
+  # It is pure: a node, the scope around it, and the methods the checker found
+  # for a call in, the places of the text and what to write there out. It
+  # knows Prism and nothing of Steep or files.
+  module LiteralRows
+    # The methods whose block takes a row as it is, and the ones that hand
+    # another value beside it. FilteredLists reads the test in the block of a
+    # `select`, a `reject`, or a `find` as it is written, so none of them is here.
+    ROWS: Array[Symbol]
+
+    BESIDE: Array[Symbol]
+
+    NAMES: Array[Symbol]
+
+    # Whose method the call has to be.
+    OWNERS: Regexp
+
+    # What stands for a literal of a class, and the nodes that stand for
+    # themselves.
+    PLAIN: Hash[Class, String]
+
+    SELF: Array[Class]
+
+    # What a text may not hold to stand in another place of the file.
+    ONCE: Array[Class]
+
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Prism::Node -- the def, class, or file around the call
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Prism::Node) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, Prism::Node) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # The names that the block of the call takes a row apart by, with the end
+    # of the block's own.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> [Prism::Location, Array[Prism::Node]]?
+    def self.taken_apart: (Prism::CallNode) -> [ Prism::Location, Array[Prism::Node] ]?
+
+    # What each row holds, where the text gives them all.
+    # @rbs node: Prism::Node?
+    # @rbs scope: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> Array[Array[Prism::Node]]?
+    def self.rows: (Prism::Node?, Prism::Node) -> Array[Array[Prism::Node]]?
+
+    # The rows that a local holds which nothing changes.
+    # @rbs name: Symbol
+    # @rbs scope: Prism::Node
+    # : (Symbol, Prism::Node) -> Array[Array[Prism::Node]]?
+    def self.held: (Symbol, Prism::Node) -> Array[Array[Prism::Node]]?
+
+    # What gives a name the values of its place, or each name in it theirs.
+    # @rbs name: Prism::Node
+    # @rbs values: Array[Prism::Node?]
+    # : (Prism::Node, Array[Prism::Node?]) -> String
+    def self.fills: (Prism::Node, Array[Prism::Node?]) -> String
+
+    # A text with the type of the value, nil where there is none for sure.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.text: (Prism::Node) -> String?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.once?: (Prism::Node) -> bool
+  end
+end

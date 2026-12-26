@@ -1,0 +1,472 @@
+# Generated from lib/sigfactory/written_first.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's texts and the booted app's controllers in, whether each
+  # read of an instance variable on a controller comes after a write, out.
+  #
+  #   module BookScoped
+  #     included { before_action :set_book }
+  #     private def set_book = @book = Book.find(params[:book_id])
+  #   end
+  #
+  # Assigned asks the same of a class by the names its text calls. That
+  # leaves out the methods a module brings, and one `record.send(name)`
+  # anywhere makes every action one that may run without its callbacks. Here
+  # the booted controller says which def answers each name and in which order
+  # its callbacks run, and the caller says which places of the app may call a
+  # method on it at all (VoidResults#callers).
+  #
+  # It is an allowlist over every def that a controller holds and every def
+  # above those. A def starts with the variable written where
+  # - it is an action that only Rails' dispatch runs, and a before_action
+  #   with no condition writes the variable for that action and before each
+  #   place where a callback runs the method itself,
+  # - it is private, each before_action that runs it comes after such a one
+  #   for each action it runs for, and each call of it comes after a write.
+  # Every other def starts with it unset, and one read there of an unset
+  # variable leaves the answer at no, as does a read outside a def, such as
+  # in a block of `rescue_from`.
+  #
+  # An action that only a template makes has no name here, so a callback with
+  # `only:` never writes for it, and one without runs for it.
+  #
+  # It knows Prism and nothing of Steep, files, or the order of the rounds.
+  class WrittenFirst
+    # The macros whose symbols name a method that runs where the facts'
+    # callbacks say, and nowhere else.
+    BEFORE: Array[Symbol]
+
+    # The macros that run a method they are given by name at another time.
+    HANDLERS: Array[Symbol]
+
+    # The macros whose names run nothing before a callback has run: what runs
+    # after the action, what a view asks for, and what no longer runs. The
+    # method that names a layout runs as soon as an earlier callback renders.
+    AFTERWARDS: Array[Symbol]
+
+    # What decides which def an action runs, and whether its callbacks run
+    # first, where a controller has a def of its own by the name.
+    DISPATCH: Array[Symbol]
+
+    # The names that change the callbacks of a controller, or run an action
+    # without them, wherever a text calls or spells one.
+    CHANGES: Set[String]
+
+    # The calls whose block a file under config/ runs while the app boots.
+    BOOT: Array[Symbol]
+
+    # The calls in the body of a class or a module whose block runs there and
+    # then, or when a class takes the module, on that same class.
+    THERE: Array[Symbol]
+
+    # The tests, whose own classes no text of the app holds.
+    TESTS: Regexp
+
+    # The files whose top level runs on a mapper of routes, a schema, or an
+    # inflector, so that a name there is one of a path, a table, or a word.
+    APART: Regexp
+
+    # The macros of Active Support that take the name of a chain first.
+    CHAINS: Array[Symbol]
+
+    # The actions of Rails' resources. Ruby's own code calls `update` on what
+    # it is given, as on a digest, and the caller shows that no controller is
+    # given to anything.
+    ACTIONS: Array[Symbol]
+
+    # The calls that run a template.
+    RENDERS: Array[Symbol]
+
+    # A def of the texts, with the class or module around it.
+    class Row < Data
+      attr_reader owner(): String?
+
+      attr_reader name(): Symbol
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader node(): Prism::DefNode
+
+      def self.new: (String? owner, Symbol name, String path, Integer line, Prism::DefNode node) -> instance
+                  | (owner: String?, name: Symbol, path: String, line: Integer, node: Prism::DefNode) -> instance
+
+      def self.members: () -> [ :owner, :name, :path, :line, :node ]
+
+      def members: () -> [ :owner, :name, :path, :line, :node ]
+    end
+
+    # A variable read, or a name called on self, in no instance method.
+    class Loose < Data
+      attr_reader owner(): String?
+
+      attr_reader name(): Symbol
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      def self.new: (String? owner, Symbol name, String path, Integer line) -> instance
+                  | (owner: String?, name: Symbol, path: String, line: Integer) -> instance
+
+      def self.members: () -> [ :owner, :name, :path, :line ]
+
+      def members: () -> [ :owner, :name, :path, :line ]
+    end
+
+    # The classes and modules whose objects hand a call that they do not
+    # define on to another object, by the names that Ruby and Active Support
+    # give such a class, nil for one that the text does not name. A
+    # `method_missing` of the app's sends a name that it computes, which the
+    # callers count wherever it stands.
+    # @rbs text: String
+    # : (String) -> Array[String?]
+    def self.handing: (String) -> Array[String?]
+
+    # What the texts hold.
+    class Texts
+      @loaded: ^(String) -> bool
+
+      # how many blocks and lambdas are around it that may run on another class, or later
+      @apart: Integer
+
+      # how many defs, and blocks that may run after the boot, are around the node
+      @later: Integer
+
+      # the class methods that call a macro of a before_action
+      @macros: Set[String]
+
+      attr_reader rows: Array[Row]
+
+      attr_reader reads: Array[Loose]
+
+      attr_reader calls: Array[Loose]
+
+      attr_reader symbols: Hash[String, Set[String?]]
+
+      attr_reader handled: Hash[String, Set[String?]]
+
+      attr_reader befores: Set[String]
+
+      attr_reader odd: String?
+
+      attr_reader varied: Array[VariedCallbacks::Place]
+
+      # @rbs texts: Hash[String, String]
+      # @rbs loaded: ^(String) -> bool -- whether the boot loads the file, as the autoloaders do
+      # : (Hash[String, String], ^(String) -> bool) -> void
+      def initialize: (Hash[String, String], ^(String) -> bool) -> void
+
+      private
+
+      # Whether the defs in the node are the class's own: Active Support
+      # puts the ones of a `class_methods` block there.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def of_class?: (Prism::Node) -> bool
+
+      # Whether the boot runs the place, so that the booted app's callbacks
+      # hold what it does.
+      # @rbs path: String
+      # : (String) -> bool
+      def at_boot?: (String) -> bool
+
+      # Whether the booted app's callbacks hold what a macro with no receiver
+      # does there: in the body of a class or a module that the boot loads.
+      # A block may run on a class that the boot never saw, as that of
+      # `Class.new(OrdersController) { skip_before_action :set_order }`.
+      # @rbs path: String
+      # @rbs owner: String?
+      # : (String, String?) -> bool
+      def told?: (String, String?) -> bool
+
+      # Finds the class methods that call a macro of a before_action, as a
+      # concern's `allow_everyone` does.
+      # @rbs node: Prism::Node
+      # @rbs name: String?
+      # : (Prism::Node, String?) -> void
+      def macros: (Prism::Node, String?) -> void
+
+      # @rbs node: Prism::Node
+      # @rbs path: String
+      # @rbs owner: String?
+      # @rbs inside: bool -- whether an instance method is around the node
+      # @rbs quiet: bool -- whether the node is an argument of a before_action
+      # @rbs single: bool -- whether a def there is the class's own
+      # : (Prism::Node, String, String?, bool, bool, ?bool) -> void
+      def visit: (Prism::Node, String, String?, bool, bool, ?bool) -> void
+
+      # @rbs node: Prism::CallNode
+      # @rbs path: String
+      # @rbs owner: String?
+      # : (Prism::CallNode, String, String?) -> void
+      def registered: (Prism::CallNode, String, String?) -> void
+
+      # Keeps the names that a macro takes. An action that `only:` names runs
+      # nothing there.
+      # @rbs node: Prism::Node?
+      # @rbs owner: String?
+      # : (Prism::Node?, String?) -> void
+      def handles: (Prism::Node?, String?) -> void
+
+      # @rbs name: Symbol | String
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (Symbol | String, String, Integer) -> void
+      def dispatches: (Symbol | String, String, Integer) -> void
+    end
+
+    # What Flow asks while it reads a def on one controller, where the booted
+    # app says which def answers a name.
+    class Host < Assigned::Verdict
+      attr_reader controller: Facts::Controller
+
+      @held: Hash[Symbol, Row]
+
+      # @rbs code: Assigned::Code
+      # @rbs controller: Facts::Controller
+      # @rbs held: Hash[Symbol, Row]
+      # @rbs name: Symbol
+      # : (Assigned::Code, Facts::Controller, Hash[Symbol, Row], Symbol) -> void
+      def initialize: (Assigned::Code, Facts::Controller, Hash[Symbol, Row], Symbol) -> void
+
+      # Forgets the calls of the flows before.
+      # : () -> void
+      def again: () -> void
+
+      # Whether the variable was written at each call on self of the name.
+      # : (Symbol) -> Array[bool]
+      def sites: (Symbol) -> Array[bool]
+
+      # Every call on self counts, so that one in a def above counts too.
+      # : (String, Symbol) -> [String, Symbol]
+      def target: (String, Symbol) -> [ String, Symbol ]
+
+      # Whether the def that answers the name writes the variable on every
+      # path that returns, or that goes on to the action where halts says so.
+      # : (String, Symbol, bool) -> bool
+      def writes?: (String, Symbol, bool) -> bool
+    end
+
+    # What the texts and the booted app say of one variable on one controller:
+    # the defs it answers with, every def it may run, and whether each of its
+    # callbacks writes the variable whenever the action goes on.
+    class Survey < Data
+      attr_reader host(): Host
+
+      attr_reader held(): Hash[Symbol, Row]
+
+      attr_reader rows(): Array[Row]
+
+      attr_reader writers(): Array[bool]
+
+      def self.new: (Host host, Hash[Symbol, Row] held, Array[Row] rows, Array[bool] writers) -> instance
+                  | (host: Host, held: Hash[Symbol, Row], rows: Array[Row], writers: Array[bool]) -> instance
+
+      def self.members: () -> [ :host, :held, :rows, :writers ]
+
+      def members: () -> [ :host, :held, :rows, :writers ]
+    end
+
+    @known: Hash[[ String, Symbol, String ], bool]
+
+    @surveys: Hash[[ String, Symbol ], Survey | String]
+
+    @reasons: Hash[[ String, Symbol ], String?]
+
+    @asked: Hash[[ String, Symbol ], Array[[ String, Integer? ]]?]
+
+    @callers: ^(Facts::Controller, Row, bool) -> Array[[ String, Integer? ]]?
+
+    @replaced: Set[[ String, Integer ]]
+
+    @library: ^(String, String) -> bool
+
+    @hidden: ^(String, String) -> bool
+
+    @runs: ^(String, String) -> bool
+
+    @hierarchy: Receivers::Hierarchy
+
+    @controllers: Hash[String, Facts::Controller]
+
+    @texts: Texts
+
+    @code: Assigned::Code
+
+    # @rbs code: Assigned::Code
+    # @rbs texts: Hash[String, String] -- every Ruby text that may run in the app
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs runs: ^(String, String) -> bool -- whether objects of a class may run the defs of another class or module
+    # @rbs hidden: ^(String, String) -> bool -- whether the booted app holds the method of a class or module as private
+    # @rbs library: ^(String, String) -> bool -- whether a library may call the method on the class
+    # @rbs replaced: Set[[String, Integer]] -- the defs that other code may give another body
+    # @rbs loaded: ^(String) -> bool -- whether the boot loads the file
+    # @rbs callers: ^(Facts::Controller, Row, bool) -> Array[[String, Integer?]]? -- where the app may call a def on the controller, nil where no text shows it
+    # : (Assigned::Code, Hash[String, String], Array[Facts::Controller], Receivers::Hierarchy, runs: ^(String, String) -> bool, hidden: ^(String, String) -> bool, library: ^(String, String) -> bool, replaced: Set[[String, Integer]], loaded: ^(String) -> bool, callers: ^(Facts::Controller, Row, bool) -> Array[[String, Integer?]]?) -> void
+    def initialize: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Receivers::Hierarchy, runs: ^(String, String) -> bool, hidden: ^(String, String) -> bool, library: ^(String, String) -> bool, replaced: Set[[ String, Integer ]], loaded: ^(String) -> bool, callers: ^(Facts::Controller, Row, bool) -> Array[[ String, Integer? ]]?) -> void
+
+    # Why some read of the variable may come before a write, on the
+    # controller or on one that inherits from it, or nil where none does.
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String) -> String?
+    def reason: (String, String) -> String?
+
+    # The same for a module, whose defs run on the classes that take it: nil
+    # where each of them is a controller and none reads the variable before
+    # a write. A module that some unknown class may take, or that a class or
+    # a module extends, has other objects too.
+    # @rbs source: String
+    # @rbs name: String
+    # @rbs hosted: Receivers::Hierarchy
+    # : (String, String, Receivers::Hierarchy) -> String?
+    def module_reason: (String, String, Receivers::Hierarchy) -> String?
+
+    # Whether a before_action with no condition writes the variable on the
+    # controller before the action starts, or, with none named, before any
+    # action does, one that only a template makes included.
+    # @rbs owner: String
+    # @rbs action: String?
+    # @rbs name: String
+    # : (String, String?, String) -> bool
+    def enters?: (String, String?, String) -> bool
+
+    # Whether nothing runs the def that answers the name on the controller
+    # but what the booted app says: Rails' dispatch and the callbacks for an
+    # action, and the calls that the controller's own defs make for a private
+    # one. Guarded, whose types stand on the callbacks, follows those calls.
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    # : (String, Symbol, String) -> bool
+    def known_ways?: (String, Symbol, String) -> bool
+
+    # Whether the owner is a controller of the booted app.
+    # @rbs owner: String
+    # : (String) -> bool
+    def controller?: (String) -> bool
+
+    private
+
+    # Whether only the controller's own defs call the action and it renders
+    # nothing, as a helper that is public by mistake.
+    # @rbs survey: Survey
+    # @rbs action: String
+    # : (Survey, String) -> bool
+    def silent?: (Survey, String) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def renders?: (Prism::Node) -> bool
+
+    # An action that no text defines has no caller to look for.
+    # @rbs survey: Survey
+    # @rbs action: String
+    # : (Survey, String) -> bool
+    def starts_by_dispatch?: (Survey, String) -> bool
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> String?
+    def on: (String, Symbol) -> String?
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> String?
+    def decide: (String, Symbol) -> String?
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs variable: String
+    # : (String, Symbol, String) -> bool
+    def shown_ways?: (String, Symbol, String) -> bool
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> (Survey | String)
+    def survey: (String, Symbol) -> (Survey | String)
+
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> (Survey | String)
+    def surveyed: (String, Symbol) -> (Survey | String)
+
+    # @rbs owner: String
+    # @rbs other: String?
+    # : (String, String?) -> bool
+    def runs?: (String, String?) -> bool
+
+    # @rbs host: Host
+    # @rbs held: Hash[Symbol, Row]
+    # @rbs callback: Facts::ActionCallback
+    # : (Host, Hash[Symbol, Row], Facts::ActionCallback) -> bool
+    def writer?: (Host, Hash[Symbol, Row], Facts::ActionCallback) -> bool
+
+    # The first read that may find the variable unset, with its place.
+    # @rbs survey: Survey
+    # @rbs name: Symbol
+    # : (Survey, Symbol) -> [String, Integer]?
+    def unsettled: (Survey, Symbol) -> [ String, Integer ]?
+
+    # Whether every way into the def comes after a write.
+    # @rbs survey: Survey
+    # @rbs row: Row
+    # @rbs outside: Set[Symbol]
+    # : (Survey, Row, Set[Symbol]) -> bool
+    def starts?: (Survey, Row, Set[Symbol]) -> bool
+
+    # Whether every way into the def is one that the booted app or a def of
+    # the controller shows.
+    # @rbs survey: Survey
+    # @rbs row: Row
+    # @rbs callback: bool -- whether a callback of the controller runs it
+    # @rbs called: bool -- whether a def of the controller calls it, as far as the caller knows
+    # : (Survey, Row, bool, called: bool) -> bool
+    def ways_known?: (Survey, Row, bool, called: bool) -> bool
+
+    # Whether nothing but Rails' dispatch runs the action, or the action
+    # itself, once it has started.
+    # @rbs controller: Facts::Controller
+    # @rbs row: Row
+    # : (Facts::Controller, Row) -> bool
+    def dispatched?: (Facts::Controller, Row) -> bool
+
+    # Whether the place stands in a def that the controller never runs, as
+    # one of a class below it, which is asked about for itself.
+    # @rbs controller: Facts::Controller
+    # @rbs path: String
+    # @rbs line: Integer
+    # : (Facts::Controller, String, Integer) -> bool
+    def foreign?: (Facts::Controller, String, Integer) -> bool
+
+    # @rbs controller: Facts::Controller
+    # @rbs row: Row
+    # @rbs hidden: bool
+    # : (Facts::Controller, Row, bool) -> Array[[String, Integer?]]?
+    def callers: (Facts::Controller, Row, bool) -> Array[[ String, Integer? ]]?
+
+    # The actions a callback runs for, with nil for one that has only a
+    # template and so no name here.
+    # @rbs controller: Facts::Controller
+    # @rbs callback: Facts::ActionCallback
+    # : (Facts::Controller, Facts::ActionCallback) -> Array[String?]
+    def actions: (Facts::Controller, Facts::ActionCallback) -> Array[String?]
+
+    # @rbs callback: Facts::ActionCallback
+    # @rbs action: String?
+    # : (Facts::ActionCallback, String?) -> bool
+    def covers?: (Facts::ActionCallback, String?) -> bool
+
+    # Whether a callback ahead of the one at the index writes the variable
+    # for the action.
+    # @rbs controller: Facts::Controller
+    # @rbs writers: Array[bool]
+    # @rbs action: String?
+    # @rbs index: Integer
+    # : (Facts::Controller, Array[bool], String?, Integer) -> bool
+    def ready?: (Facts::Controller, Array[bool], String?, Integer) -> bool
+  end
+end

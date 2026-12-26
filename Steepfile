@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 # `sig` holds this gem's own signatures, which the gem ships. `sig-deps`
-# holds stubs for the parts of Steep, Parser, Rails, Bundler, and Open3
-# that lib/ calls and that no library signature gives.
+# holds stubs for the parts of Steep, Parser, Rails, Bundler, Open3, and
+# objspace that lib/ calls and that no library signature gives.
 target :lib do
   signature "sig", "sig-deps"
   check "lib"
-  library "json", "digest", "did_you_mean", "fileutils", "open3", "optparse", "pathname", "prism", "rbs", "logger", "ripper", "tempfile", "yaml"
+  library "json", "digest", "did_you_mean", "fileutils", "open3", "optparse", "pathname", "prism", "rbs", "logger", "ripper", "tempfile", "yaml", "strscan", "shellwords", "tsort"
 
   # Steep reports a node it cannot type as UnexpectedError and skips the
   # rest of that node. The default level is hint, so the check would pass.

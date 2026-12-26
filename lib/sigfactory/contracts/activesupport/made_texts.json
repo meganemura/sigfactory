@@ -1,0 +1,1163 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/digest.rb",
+          "key": "ActiveSupport::Digest::<<self#hexdigest@0",
+          "bodies": [
+            "a40773bbaa0df276c6f15ef3af5b7f5fc7b524fff7cc865236701085ae65053b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Digest::<<self",
+          "name": "hexdigest",
+          "gem": "activesupport",
+          "path": "lib/active_support/digest.rb",
+          "shape": "(untyped arg)",
+          "type": "(untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "library_digests",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Digest::<<self#hexdigest"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#[]"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: ActiveSupport::JSON::<<self#encode",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::<<self#encode@0",
+          "bodies": [
+            "542ad08cbe031438ff75e93d43e9150e1716abc86b4bca51077928942d202772",
+            "e75647ffc36fbaa5482a8ae22a6edca137de4c6926347240b1f8acbe3988ae7d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::Encoding::<<self#encode_without_options@0",
+          "bodies": [
+            "5eeba781101164e9de1d69341e085402acc393eeb07593c1f4061aa0b89eaaa2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::Encoding::<<self#encode_without_escape@0",
+          "bodies": [
+            "7deaecde0db52fd926195adef32df4ba871e2e4bb55ed1f8a2c628d7e72c43ca"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::Encoding::<<self#json_encoder=@0",
+          "bodies": [
+            "351e156da4996840e7e1083893a59aedf2366a484f42843f982637b59f06bc43",
+            "fc0b62b9726660054f4c70e43d38aaae00778aa42ce672a92ca6d2199a85ef33"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::Encoding::JSONGemEncoder#encode@0",
+          "bodies": [
+            "4c3d9072dc8e5127c163ec746e3a23c9312cc855d587cf1e9cbb3788c81aceca",
+            "52f3f3282b3c26e96c6fb48d4bedc9782239d4f90103a57adde2f80d2c446065",
+            "796c6a877867b1a38d1e6fd38d58153cc7cda78e2eb74c9898fdda713fd653b9",
+            "95d60caad645f422b1c1063f45fe9d26042f3fe508c610465f42b9d7440a3def"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify@0",
+          "bodies": [
+            "9f11fcfdee141a98413371bc87cfd6e2fd87f09ced3a36a3e323b5ce51742430",
+            "fe772af7c50c37b735527f92dffc75c19c59ce73a2a54b069a4dbd3752dd7d00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "key": "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder#encode@0",
+          "bodies": [
+            "8ef15b3f52c2f40b0b6d962a5b647b508a323a10fd32200acc32453370eecb5b",
+            "a3ce64bd19845d43ada027aadd9781d4afbee2c680427a993b9b4920434f1a4f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::JSON::<<self",
+          "name": "encode",
+          "gem": "activesupport",
+          "path": "lib/active_support/json/encoding.rb",
+          "shape": "(untyped value, ?untyped options)",
+          "type": "(untyped, ?untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "library_json",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::JSON::<<self#encode",
+            "ActiveSupport::JSON::Encoding::<<self#encode_without_options",
+            "ActiveSupport::JSON::Encoding::<<self#encode_without_escape",
+            "ActiveSupport::JSON::Encoding::<<self#json_encoder=",
+            "ActiveSupport::JSON::Encoding::JSONGemEncoder#encode",
+            "ActiveSupport::JSON::Encoding::JSONGemEncoder#stringify",
+            "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder#encode"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: ActiveSupport::MessageVerifier#generate",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#generate@0",
+          "bodies": [
+            "769993abbec70fcd4f561c7f9310b21590ecefbe8c2f63d04910858beb843f0c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#create_message@0",
+          "bodies": [
+            "5341086a9721e476b8237bb4ebac2ad2ee65b5f8ee14e882c193381638bbbf45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "key": "ActiveSupport::MessageVerifier#sign_encoded@0",
+          "bodies": [
+            "3e3a4206ebc2db9e919ed6b10fc0a2c9a9a5f2a781c842ec655e2dcf6488c97a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/messages/codec.rb",
+          "key": "ActiveSupport::Messages::Codec#encode@0",
+          "bodies": [
+            "94058a656116b5b1fc5f48ea345faa7973fe07ccb2d0b5b41baa83714df754e7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/verifier.rb",
+          "key": "GlobalID::Verifier#encode@0",
+          "bodies": [
+            "3987e9ee29b5a4b2b2380ddd1c0eb7412fcd7d616aed985db402723a0ce5433c"
+          ],
+          "where_loaded": true,
+          "where_written": false
+        },
+        {
+          "gem": "base64",
+          "path": "lib/base64.rb",
+          "key": "Base64#strict_encode64@0",
+          "bodies": [
+            "d9af223feb3e5b15340068a4c92636fd9b940f3d751dfff47febfef92148b49f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "base64",
+          "path": "lib/base64.rb",
+          "key": "Base64#urlsafe_encode64@0",
+          "bodies": [
+            "80885edbd914c32b00fd02d9a6f21a1854d8f81e96d992abc490a63fe05cec20"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::MessageVerifier",
+          "name": "generate",
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifier.rb",
+          "shape": "(untyped value, **untyped options)",
+          "type": "(untyped, **untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "library_base64",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::MessageVerifier#generate",
+            "ActiveSupport::MessageVerifier#create_message",
+            "ActiveSupport::MessageVerifier#sign_encoded",
+            "ActiveSupport::Messages::Codec#encode",
+            "GlobalID::Verifier#encode",
+            "Base64#strict_encode64",
+            "Base64#urlsafe_encode64"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::MessageVerifier#create_message",
+            "ActiveSupport::MessageVerifier#sign_encoded",
+            "ActiveSupport::Messages::Codec#encode"
+          ],
+          "closed": true,
+          "core": [
+            "Array#pack",
+            "String#<<"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: Array#compact_blank",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Enumerable#compact_blank@0",
+          "bodies": [
+            "63c9ef9b3e4a2a66a116b86fbfdcc0562b1b4de1567f6c3df1898acff887899d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Array",
+          "name": "compact_blank",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "shape": "()",
+          "type": "() -> ::Array[untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_lists",
+          "answered_by": "Enumerable",
+          "by": [
+            "Enumerable#compact_blank"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Array#reject"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: Array#to_sentence",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/array/conversions.rb",
+          "key": "Array#to_sentence@0",
+          "bodies": [
+            "e54896ab52e75ef240f89a2a27b1699816eb9d0b22fc999a00922b79e4bbaab1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Array",
+          "name": "to_sentence",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/array/conversions.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Array#to_sentence"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: Hash#compact_blank",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "key": "Hash#compact_blank@0",
+          "bodies": [
+            "55312abc1dbf7290584aae366c4aaa2e6444fa32ff1ccbafe1ab2bb15c2bf84b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#reject@0",
+          "bodies": [
+            "05570a48104c30c05dd71c345e3b6f8aaa73a48dbbe1a11b697950d7d60efb07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/ordered_hash.rb",
+          "key": "ActiveSupport::OrderedHash#reject@0",
+          "bodies": [
+            "15c8ef8b078851c9ef78f7b69b7f0d43cbaab91bac735945b59fbf877f8959e3"
+          ],
+          "where_loaded": true,
+          "where_written": false
+        },
+        {
+          "gem": "rack",
+          "path": "lib/rack/headers.rb",
+          "key": "Rack::Headers#reject@0",
+          "bodies": [
+            "3eb45297e8abfc81da90874f6dad935b7911d7c138e3b4617a8b0475df725414"
+          ],
+          "where_loaded": true,
+          "where_written": false
+        },
+        {
+          "gem": "hashie",
+          "path": "lib/hashie/mash.rb",
+          "key": "Hashie::Mash#reject@0",
+          "bodies": [
+            "60ebd8eef9bd4e9b845a27a18ae5b0fc3bafb42506dfdde3c04be3ca309bf9c9",
+            "e591306fc4f3431b94a7837d3b0b855b3af3fe254c006a8373b650a101a36bcb"
+          ],
+          "where_loaded": true,
+          "where_written": true
+        },
+        {
+          "gem": "sinatra",
+          "path": "lib/sinatra/indifferent_hash.rb",
+          "key": "Sinatra::IndifferentHash#reject@0",
+          "bodies": [
+            "05570a48104c30c05dd71c345e3b6f8aaa73a48dbbe1a11b697950d7d60efb07"
+          ],
+          "where_loaded": true,
+          "where_written": true
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Hash",
+          "name": "compact_blank",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/enumerable.rb",
+          "shape": "()",
+          "type": "() -> ::Hash[K, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_lists",
+          "answered_by": null,
+          "by": [
+            "Hash#compact_blank",
+            "ActiveSupport::HashWithIndifferentAccess#reject",
+            "ActiveSupport::OrderedHash#reject",
+            "Rack::Headers#reject",
+            "Hashie::Mash#reject",
+            "Sinatra::IndifferentHash#reject"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Hash#reject"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#demodulize",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "key": "String#demodulize@0",
+          "bodies": [
+            "4aae9a3d9e5be52a68000fba29f65c8a4b3e4d5c1fc494b542b3d262728f3eaa"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/methods.rb",
+          "key": "ActiveSupport::Inflector#demodulize@0",
+          "bodies": [
+            "7a07c16c64e0cf8bec48459bd0410cbfef62bcb4d292de88b5207c90b462cb9b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "demodulize",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#demodulize",
+            "ActiveSupport::Inflector#demodulize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup",
+            "String#to_s",
+            "String#[]",
+            "ActiveSupport::Inflector::<<self#demodulize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#parameterize",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "key": "String#parameterize@0",
+          "bodies": [
+            "d569150009b74bd2e0e2bf25527b6224668d6eefc6376f24d6dca446a976d459"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/transliterate.rb",
+          "key": "ActiveSupport::Inflector#parameterize@0",
+          "bodies": [
+            "025c7ef0c40e7fb9999397b40bb9a245fdcf62db679ecaa3788ea552c390aa26",
+            "56e686033ce10a5a76f3e9134f11c4ac211474e79f21512d973c8642b020d7af",
+            "5f5a7ab27e55a5179cad57c4a0bf4e7260168e0f2658cf2c16cabf45ad14424d",
+            "d3930836a138ebcc8525f354070f67410083c742add1998669bbaaec612183f5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/transliterate.rb",
+          "key": "ActiveSupport::Inflector#transliterate@0",
+          "bodies": [
+            "1384f7f20ac6371a4205a56bcddad06ebd20bca88f602649a1bf33ea103c144a",
+            "4d247976e22279d67f3f9c0b02c1e2900794f5544b3c60164a50d7039f6b90f2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#transliterate@0",
+          "bodies": [
+            "11e424b0a32dd83ebc4885a357f17bab9e731dd65ff1def93df1e2393b04b7be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#handle_exception@0",
+          "bodies": [
+            "95495d5b8b3df91f869af29682b88059adea2b10acdde1957129d2d52e5885c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#config@0",
+          "bodies": [
+            "56972eaaa7307d6c683f06f95f944be7832d7820aad0e98133d6dca7ee2f02ff",
+            "65a91a414097ee05e2980f5c3babd36ab35f1158724b0cba03c6fc035028ce70",
+            "c05b12165b7d4d8e1ecba156758eda0fed5c813f6b504873c763fed743d19d8f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#enforce_available_locales!@0",
+          "bodies": [
+            "95bfce0448ad502503a23debd70826fad6c999e26f85b72db5a758f6812a0252"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#locale_available?@0",
+          "bodies": [
+            "9a02065f4467761e71302ddcd2a435519a8d275c1d241c9ab18f5eabbfa17e91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n/exceptions.rb",
+          "key": "I18n::ExceptionHandler#call@0",
+          "bodies": [
+            "4543005591fcbfc5396ea035fcf71062ca9b0d4d84647d3c96b48836050c9252"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n/backend/transliterator.rb",
+          "key": "I18n::Backend::Transliterator#transliterate@0",
+          "bodies": [
+            "55af8823d3f93e5b88e7d14f5e2d99423f4b73352b901af412c15e5fea11257b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n/backend/transliterator.rb",
+          "key": "I18n::Backend::Transliterator.get@0",
+          "bodies": [
+            "8dab532fc6196b6d9ed75224ec178168c81a0a2245fa5b67855146a1fec02117"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n/backend/transliterator.rb",
+          "key": "I18n::Backend::Transliterator::HashTransliterator#transliterate@0",
+          "bodies": [
+            "031fc4280eca602ed1b5f281da6728528852b8ee7c1318477db70ae3370d85d6",
+            "b8785e02bf034dd66f56bc74f9098aedb1168680398d09afa6586a6245e02e1f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "parameterize",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "shape": "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped)",
+          "type": "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "transliterated_strings",
+          "answered_by": null,
+          "by": [
+            "String#parameterize",
+            "ActiveSupport::Inflector#parameterize",
+            "ActiveSupport::Inflector#transliterate",
+            "I18n::Base#transliterate",
+            "I18n::Base#handle_exception",
+            "I18n::Base#config",
+            "I18n::Base#enforce_available_locales!",
+            "I18n::Base#locale_available?",
+            "I18n::ExceptionHandler#call",
+            "I18n::Backend::Transliterator#transliterate",
+            "I18n::Backend::Transliterator.get",
+            "I18n::Backend::Transliterator::HashTransliterator#transliterate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup",
+            "String#gsub",
+            "ActiveSupport::Inflector::<<self#parameterize",
+            "ActiveSupport::Inflector::<<self#transliterate",
+            "I18n::<<self#transliterate",
+            "I18n::<<self#handle_exception",
+            "I18n::<<self#config",
+            "I18n::<<self#enforce_available_locales!",
+            "I18n::<<self#locale_available?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#remove",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "key": "String#remove@0",
+          "bodies": [
+            "d58fe5d599f0dab6695949c010539ab8b8da61bc42741fa14b2750d3df445b59"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "key": "String#remove!@0",
+          "bodies": [
+            "90adb90b374f6937a4f4b59f0230574c9eb3a4bade3f53f766cc24ba3373fed0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "remove",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "shape": "(*untyped patterns)",
+          "type": "(*untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#remove",
+            "String#remove!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "String#remove!"
+          ],
+          "closed": true,
+          "core": [
+            "String#dup"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#singularize",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "key": "String#singularize@0",
+          "bodies": [
+            "fccee58e20ecf3ea028627937390227677f87e710b40dd3a32b7e43c4f59bf69"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/methods.rb",
+          "key": "ActiveSupport::Inflector#singularize@0",
+          "bodies": [
+            "8db963c1df36541b6d36ee8199493aca84cdcd1df407b6a168eb52b639856211"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/methods.rb",
+          "key": "ActiveSupport::Inflector#apply_inflections@0",
+          "bodies": [
+            "873e19a19d71d51e558c3eebb07be1b8e13bc71cac6231e909ad36ac47f1f4fb",
+            "8e7e99d396401161e5cb3d61a7d374e7735afa807719efcc30d2baaa09f8da5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "singularize",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "shape": "(?untyped locale)",
+          "type": "(?untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#singularize",
+            "ActiveSupport::Inflector#singularize",
+            "ActiveSupport::Inflector#apply_inflections"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup",
+            "String#to_s",
+            "ActiveSupport::Inflector::<<self#singularize",
+            "ActiveSupport::Inflector::<<self#apply_inflections"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#squish",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "key": "String#squish@0",
+          "bodies": [
+            "d29de4fef0230b842e82a52e31fe4ef80445496b277484ebc3ba23bcb55381b1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "key": "String#squish!@0",
+          "bodies": [
+            "01d7ed8970e3c38653e290207e4cf92ca21673379e8b667d682f40cf7b7cc453",
+            "0c654204bedc8d5efa605753c9ac9b1fb098b6eb5b3b541f871ed9032f77bf77"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "squish",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#squish",
+            "String#squish!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "String#squish!"
+          ],
+          "closed": true,
+          "core": [
+            "String#dup"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#truncate",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "key": "String#truncate@0",
+          "bodies": [
+            "a04f13a40bc0c05e96786912671a007562be81f8d715ab03d01979ae624ef7e0",
+            "ba27296fa1f6721a2a878037ca3258653cd1b61053cfab020ee59329e6788285",
+            "f66e34e151a4c0d8954e670765b6d1addcceb49c3cd2c83d1eb0688c28de0198"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "truncate",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "shape": "(untyped truncate_to, ?untyped options)",
+          "type": "(untyped, untyped) -> untyped | (untyped) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#truncate"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup",
+            "String#to_str",
+            "String#[]",
+            "String#<<"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/made_texts: String#underscore",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "key": "String#underscore@0",
+          "bodies": [
+            "81c74b871a70e273c94fc40fbde9e697c565eb675677969d0b2c29a78b34b855"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/methods.rb",
+          "key": "ActiveSupport::Inflector#underscore@0",
+          "bodies": [
+            "54ba0e8993b1971ad27de0b4617e568348e99e0c7394ef0bbfa3ae0c9524b8cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "underscore",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#underscore",
+            "ActiveSupport::Inflector#underscore"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup",
+            "String#to_s",
+            "String#gsub",
+            "ActiveSupport::Inflector::<<self#underscore"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

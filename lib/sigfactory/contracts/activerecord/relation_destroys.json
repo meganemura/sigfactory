@@ -1,0 +1,360 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/relation_destroys: %{model}::<<self#destroy_all",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/delegation.rb",
+          "key": "Module#delegate@0",
+          "bodies": [
+            "8320c6f6a6f35145c42162f18e00cb81e3ec026d7497167cbdbff0b1d8007c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/delegation.rb",
+          "key": "ActiveSupport::Delegation::<<self#generate@0",
+          "bodies": [
+            "0cb75fc05fb6ec45bc4c85259e62cc39ba61bb2e4e7bd60433b11238d0e4cfed",
+            "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/scoping/named.rb",
+          "key": "ActiveRecord::Scoping::Named::ClassMethods#all@0",
+          "bodies": [
+            "6a53598f1668be4a27d7960ea13c76ac7a37616cf972d2a7bcef51b485d5eadf",
+            "9865cb78abf6addedc5e63df7681e53873f025854974506297b8de75e36edfea",
+            "f448b41604bf060a11794948ae60d1517c1d090475501e42c9a57206645cc388"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#destroy_all@0",
+          "bodies": [
+            "5e98ed4e74f118ed99ff006f324d7107174b3f6fcc9328e967393f15dd2fa2b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343",
+            "cffb321b7ea19be01bff1a2cbae0018e4786b1f732e3c7820c47854f035207b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952",
+            "f93ba3f911d5d1bb8c45ca89258250de97069e9f4cd3de72fd57386ebc78cc2f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "6b7c8b92fbe930ba416d1d3e19b7c891e14f189213c6feca25221670ed6fdec3",
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::<<self",
+          "name": "destroy_all",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+          "statement": "delegate(*QUERYING_METHODS, to: :all)",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Querying",
+          "by": [
+            "Module#delegate",
+            "ActiveSupport::Delegation::<<self#generate",
+            "ActiveRecord::Scoping::Named::ClassMethods#all",
+            "ActiveRecord::Relation#destroy_all",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_destroys: %{model}::ActiveRecord_AssociationRelation#destroy_all",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#destroy_all@0",
+          "bodies": [
+            "5e98ed4e74f118ed99ff006f324d7107174b3f6fcc9328e967393f15dd2fa2b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343",
+            "cffb321b7ea19be01bff1a2cbae0018e4786b1f732e3c7820c47854f035207b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952",
+            "f93ba3f911d5d1bb8c45ca89258250de97069e9f4cd3de72fd57386ebc78cc2f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/association_relation.rb",
+          "key": "ActiveRecord::AssociationRelation#exec_queries@0",
+          "bodies": [
+            "6b7c8b92fbe930ba416d1d3e19b7c891e14f189213c6feca25221670ed6fdec3",
+            "c2d054068a885fd90eb521509024c1759913c0b772cc6dcc5d8fe2a6ad3fa0fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_AssociationRelation",
+          "name": "destroy_all",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#destroy_all",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records",
+            "ActiveRecord::AssociationRelation#exec_queries"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/relation_destroys: %{model}::ActiveRecord_Relation#destroy_all",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#destroy_all@0",
+          "bodies": [
+            "5e98ed4e74f118ed99ff006f324d7107174b3f6fcc9328e967393f15dd2fa2b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#records@0",
+          "bodies": [
+            "217e443b92e4e5aec013596223e5f7f68e71c568402323d8a53c95c5f5e8c12a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#load@0",
+          "bodies": [
+            "8e6f87bd0e75cef139f53e2e398499f9234a4ab6b3b4bc80b9f6e7e37da1eaee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#exec_queries@0",
+          "bodies": [
+            "a4ecbc47d3b7b16a025c8cd4b5ba9989665d47d2e1671f3ba14523011c663343",
+            "cffb321b7ea19be01bff1a2cbae0018e4786b1f732e3c7820c47854f035207b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "key": "ActiveRecord::Relation#instantiate_records@0",
+          "bodies": [
+            "91b444bccbe561cc3754de6d84a3306f20e2e373bc01ed1c86098175c99fa952",
+            "f93ba3f911d5d1bb8c45ca89258250de97069e9f4cd3de72fd57386ebc78cc2f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}::ActiveRecord_Relation",
+          "name": "destroy_all",
+          "gem": "activerecord",
+          "path": "lib/active_record/relation.rb",
+          "shape": "()",
+          "type": "() -> ::Array[::%{model}]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Relation",
+          "by": [
+            "ActiveRecord::Relation#destroy_all",
+            "ActiveRecord::Relation#records",
+            "ActiveRecord::Relation#load",
+            "ActiveRecord::Relation#exec_queries",
+            "ActiveRecord::Relation#instantiate_records"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

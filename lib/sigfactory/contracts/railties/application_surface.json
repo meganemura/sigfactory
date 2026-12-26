@@ -53,7 +53,8 @@
         "Each cached module still provides the helpers for the corresponding route set.",
         "Configuration and application boot run before app code",
         "Rails keeps the configured application and routes",
-        "Literal configuration assignments are not replaced later"
+        "Literal configuration assignments are not replaced later",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -136,7 +137,8 @@
         "Each cached module still provides the helpers for the corresponding route set.",
         "Configuration and application boot run before app code",
         "Rails keeps the configured application and routes",
-        "Literal configuration assignments are not replaced later"
+        "Literal configuration assignments are not replaced later",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -199,7 +201,8 @@
         "Each cached module still provides the helpers for the corresponding route set.",
         "Configuration and application boot run before app code",
         "Rails keeps the configured application and routes",
-        "Literal configuration assignments are not replaced later"
+        "Literal configuration assignments are not replaced later",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

@@ -4,7 +4,7 @@
 # are given, and take no name of a column that a type could check: limit,
 # offset, distinct, readonly, lock, strict_loading, reverse_order,
 # references, having, unscope, except, only, annotate, excluding, and
-# without, with load and reload, on a model's relation, its association
+# without, with and with_recursive, with load and reload, on a model's relation, its association
 # relation, and its collection, and those the model's own object hands on,
 # with all and unscoped.
 # README.md beside this file says what it stands on.
@@ -28,7 +28,7 @@ require_relative "../../../contract"
 
 module Contracts
   class RelationSpawns < Contract
-    about "limit, offset, distinct, readonly, lock, strict_loading, reverse_order, references, having, unscope, except, only, annotate, excluding, and without give a relation of the receiver's class, and on a collection an association relation; all and unscoped give the model's relation."
+    about "limit, offset, distinct, readonly, lock, strict_loading, reverse_order, references, having, unscope, except, only, annotate, excluding, without, with, and with_recursive give a relation of the receiver's class, and on a collection an association relation; all and unscoped give the model's relation."
     after "relation_reads"
 
     QUERY = "ActiveRecord::QueryMethods"
@@ -40,7 +40,8 @@ module Contracts
     SPAWNS = {
       "limit" => "untyped value", "offset" => "untyped value", "distinct" => "?untyped value", "readonly" => "?untyped value", "lock" => "?untyped locks",
       "strict_loading" => "?untyped value", "reverse_order" => "", "references" => "*untyped table_names", "having" => "untyped opts, *untyped rest",
-      "unscope" => "*untyped args", "annotate" => "*untyped args", "excluding" => "*untyped records"
+      "unscope" => "*untyped args", "annotate" => "*untyped args", "excluding" => "*untyped records",
+      "with" => "*untyped args", "with_recursive" => "*untyped args"
     }.freeze
     # Each that spawns and gives the copy other values.
     VALUES = { "except" => "*untyped skips", "only" => "*untyped onlies" }.freeze
@@ -66,14 +67,25 @@ module Contracts
         "ActiveRecord::QueryMethods#having: opts.blank? ? self : spawn.having!(opts, *rest)",
         "ActiveRecord::QueryMethods#having!: self.having_clause += build_having_clause(opts, rest)",
         "ActiveRecord::QueryMethods#unscope: spawn.unscope!(*args)",
-        "ActiveRecord::QueryMethods#unscope!: self.unscope_values |= args",
+        ["ActiveRecord::QueryMethods#unscope!: self.unscope_values |= args",
+         "ActiveRecord::QueryMethods#unscope!: self.unscope_values += args"],
         "ActiveRecord::QueryMethods#annotate: spawn.annotate!(*args)",
-        "ActiveRecord::QueryMethods#annotate!: self.annotate_values |= args",
+        ["ActiveRecord::QueryMethods#annotate!: self.annotate_values |= args",
+         "ActiveRecord::QueryMethods#annotate!: self.annotate_values += args"],
         "ActiveRecord::QueryMethods#excluding: spawn.excluding!(records + relations.flat_map(&:ids))",
-        "ActiveRecord::QueryMethods#excluding!: self.where_clause += build_where_clause(primary_key => ids).invert"
+        ["ActiveRecord::QueryMethods#excluding!: self.where_clause += build_where_clause(primary_key => ids).invert",
+         "ActiveRecord::QueryMethods#excluding!: self.where_clause += Relation::WhereClause.new(predicates)"],
+        [["ActiveRecord::QueryMethods#with: spawn.with!(*args)", "ActiveRecord::QueryMethods#with!: self.with_values |= args",
+          "ActiveRecord::QueryMethods#with_recursive: spawn.with_recursive!(*args)", "ActiveRecord::QueryMethods#with_recursive!: self.with_values |= args"],
+          ["ActiveRecord::QueryMethods#with: spawn.with!(*args)", "ActiveRecord::QueryMethods#with!: self.with_values += args",
+           "ActiveRecord::QueryMethods#with_recursive: spawn.with_recursive!(*args)", "ActiveRecord::QueryMethods#with_recursive!: self.with_values += args"],
+          ["ActiveRecord::QueryMethods#with: spawn._with!(process_with_args(args))", "ActiveRecord::QueryMethods#with!: def with!(*args) = _with!(process_with_args(args)) # :nodoc:",
+            "ActiveRecord::QueryMethods#with_recursive!: def with_recursive!(*args) = _with_recursive!(process_with_args(args)) # :nodoc:",
+            "ActiveRecord::QueryMethods#with_recursive: spawn._with_recursive!(process_with_args(args))"]]
       ],
       "lib/active_record/relation/spawn_methods.rb" => [
-        "ActiveRecord::SpawnMethods#spawn: already_in_scope?(model.scope_registry) ? model.all : clone",
+        ["ActiveRecord::SpawnMethods#spawn: already_in_scope?(model.scope_registry) ? model.all : clone",
+         "ActiveRecord::SpawnMethods#spawn: already_in_scope?(klass.scope_registry) ? klass.all : clone"],
         "ActiveRecord::SpawnMethods#except: relation_with values.except(*skips)",
         "ActiveRecord::SpawnMethods#only: relation_with values.slice(*onlies)",
         "ActiveRecord::SpawnMethods#relation_with: result.instance_variable_set(:@values, values)"
@@ -96,14 +108,16 @@ module Contracts
       ],
       "lib/active_record/scoping/default.rb" => ["ActiveRecord::Scoping::Default::ClassMethods#unscoped: block_given? ? relation.scoping(&block) : relation"],
       "lib/active_record/core.rb" => ["ActiveRecord::Core::ClassMethods#relation: relation = Relation.create(self)"]
-    # Rails 8.2 hands four of them their arguments as one Array, through a
+    # Rails 8.2 hands six of them their arguments as one Array, through a
     # method of the name with an underscore, which no earlier lock has.
     stands_on "activerecord", {
       "lib/active_record/relation/query_methods.rb" => [
         "ActiveRecord::QueryMethods#_annotate!: self.annotate_values |= args",
         "ActiveRecord::QueryMethods#_having!: self.having_clause += build_having_clause(opts, rest)",
         "ActiveRecord::QueryMethods#_references!: self.references_values |= table_names unless table_names.empty?",
-        "ActiveRecord::QueryMethods#_unscope!: self.unscope_values |= args"
+        "ActiveRecord::QueryMethods#_unscope!: self.unscope_values |= args",
+        "ActiveRecord::QueryMethods#_with!: self.with_values |= args",
+        "ActiveRecord::QueryMethods#_with_recursive!: self.with_values |= args"
       ]
     }, part: :underscored
     stands_on "activerecord", "lib/active_record/querying.rb" => []
@@ -131,7 +145,7 @@ module Contracts
     ALL = ["ActiveRecord::Scoping::Named::ClassMethods#all", "ActiveRecord::Scoping::Named::ClassMethods#default_scoped", "ActiveRecord::Core::ClassMethods#relation"].freeze
 
     # The ones Rails 8.2 hands on through a method with an underscore.
-    UNDERSCORED = %w[annotate having references unscope].freeze
+    UNDERSCORED = %w[annotate having references unscope with with_recursive].freeze
 
     METHODS = {
       **SPAWNS.to_h { |name, takes| [name, [takes, QUERY, ["#{QUERY}##{name}", "#{QUERY}##{name}!", *("#{QUERY}#_#{name}!" if UNDERSCORED.include?(name)), "#{SPAWN}#spawn"]]] },
@@ -152,8 +166,8 @@ module Contracts
     [*METHODS, ["without", METHODS.fetch("excluding").then { |takes, module_name, by| [takes, module_name, by] }]].each do |name, (takes, _, by)|
       gives "#{COLLECTION.delete_prefix("::")}##{name}", "(#{takes}) -> #{ASSOCIATED}", defined_by: "delegate(*delegate_methods, to: :scope)", shape: SHAPE,
         by: [*DELEGATE, *SCOPE, *by], expands: "models", answered_by: PROXY
-      # Querying's list holds no reverse_order.
-      next if name == "reverse_order"
+      # Querying's list holds neither reverse_order nor with.
+      next if %w[reverse_order with].include?(name)
 
       gives "%{model}::<<self##{name}", "(#{takes}) -> #{EITHER}", defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: SHAPE,
         by: [*DELEGATE, *ALL, *by], expands: "models", answered_by: "ActiveRecord::Querying"

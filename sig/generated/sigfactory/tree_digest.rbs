@@ -14,10 +14,13 @@ module Sigfactory
   # Prism with a new field does not move the digests: a node type the table
   # does not know gives no digest, with the reason. A new table is a new
   # form, and a record names the form it was written in. Locations do not
-  # count, so whitespace, comments, and moving the def do not; the values
-  # that a location carries do: the line of __LINE__, and the encoding of
-  # the source. The path of __FILE__ does not count: the same source read
-  # from two paths is the same body.
+  # count, so whitespace, comments, and moving the def do not. Two values
+  # that a location carries do: the encoding of the source, and the line of
+  # __LINE__, counted from the first line of what is digested. Rails gives
+  # it to class_eval for the traces of the methods it writes, so with the
+  # line of the file every release that adds a comment above such a method
+  # would hold another body. The path of __FILE__ does not count: the same
+  # source read from two paths is the same body.
   #
   # Knows Prism and Digest. Knows nothing of gems, records, or markers.
   module TreeDigest
@@ -58,7 +61,8 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     # @rbs sha: Digest::SHA256
-    # : (Prism::Node?, Digest::SHA256) -> void
-    def self.walk: (Prism::Node?, Digest::SHA256) -> void
+    # @rbs first: Integer
+    # : (Prism::Node?, Digest::SHA256, Integer) -> void
+    def self.walk: (Prism::Node?, Digest::SHA256, Integer) -> void
   end
 end

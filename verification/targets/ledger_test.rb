@@ -131,7 +131,7 @@ class LedgerTest < Minitest::Test
                    "a union of other members is another place"
       assert_equal 1, count(dir, [diagnostic(3, "Type `(#{members.join(" | ")})` has no `^(T(1)) -> U(1)`")])["ungraded"],
                    "one variable in place of two is another place"
-      assert_equal "`^(::A, ::B | nil) -> [::C, ::A]`", Ledger.shape("`^(::A, ::B | nil) -> [::C, ::A]`"),
+      assert_equal "`^(::A, ::B | nil) -> [::C, ::A]`", Sigfactory::MessageShape.of("`^(::A, ::B | nil) -> [::C, ::A]`"),
                    "a list keeps its order"
     end
   end

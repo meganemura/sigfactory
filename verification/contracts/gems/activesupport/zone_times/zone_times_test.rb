@@ -15,15 +15,16 @@ class ZoneTimesTest < Minitest::Test
   def test_the_types
     zone, time = "::ActiveSupport::TimeZone", "::ActiveSupport::TimeWithZone"
     assert_equal({ "Time::<<self#zone_default" => zone, "Time::<<self#zone" => zone, "Time::<<self#current" => time,
-      "ActiveSupport::TimeZone#now" => time, "ActiveSupport::TimeZone#at" => time },
+      "ActiveSupport::TimeZone#now" => time, "ActiveSupport::TimeZone#at" => time, "ActiveSupport::TimeZone#local" => time,
+      **%w[today tomorrow yesterday].to_h { ["ActiveSupport::TimeZone##{_1}", "::Date"] }, **%w[current tomorrow yesterday].to_h { ["Date::<<self##{_1}", "::Date"] }, "DateTime::<<self#current" => "::DateTime" },
       given.transform_values { _1.fetch(:type).split(" -> ").last })
   end
 
   # An app may set no zone, and Time.zone is nil there.
   def test_what_reads_the_default_stands_where_the_app_has_one
-    gated, free = given.partition { |_, row| row[:expands] == "default_time_zone" }
-    assert(gated.all? { |name, _| name.start_with?("Time::<<self#") })
-    assert_equal %w[ActiveSupport::TimeZone#at ActiveSupport::TimeZone#now], free.map(&:first).sort
+    gates = given.transform_values { _1[:expands] }
+    assert_equal({ "Time::<<self#zone_default" => "default_time_zone", "Time::<<self#zone" => "default_time_zone", "Time::<<self#current" => "current_time",
+      "ActiveSupport::TimeZone#now" => nil }, gates.reject { |method, gate| gate.nil? && method != "ActiveSupport::TimeZone#now" })
   end
 
   def test_it_writes_nothing_on_the_sheets

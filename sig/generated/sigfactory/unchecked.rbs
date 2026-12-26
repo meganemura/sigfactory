@@ -141,9 +141,15 @@ module Sigfactory
       def members: () -> [ :root, :kind, :reason, :fix, :count ]
     end
 
+    # held gives the place that holds a variable back, by its class and
+    # name (Workspace.held_by): the calls on every such variable count at
+    # that place, since no variable of its own is the cause.
+    # safer gives what to write at a place that loads YAML (Loaders.safer).
     # @rbs queries: Array[Query]
-    # : (Array[Query]) -> Array[Root]
-    def self.roots: (Array[Query]) -> Array[Root]
+    # @rbs held: Hash[[String, String], String]
+    # @rbs safer: Hash[String, String]
+    # : (Array[Query], ?Hash[[String, String], String], ?Hash[String, String]) -> Array[Root]
+    def self.roots: (Array[Query], ?Hash[[ String, String ], String], ?Hash[String, String]) -> Array[Root]
 
     # checked counts the calls sigfactory checks; entries are the ones it
     # could not, in the order of the queries.

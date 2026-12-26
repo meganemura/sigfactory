@@ -1,0 +1,1 @@
+- `sigfactory rbs` no longer leaves a value out of an instance variable's type where a write reads another variable that nothing types: with `@tag = "s"`, `@tag = one ? @other : :plain`, and `@other = @other && @tag` as the only write of `@other`, `@tag` was `String | nil`, and is now `untyped`.

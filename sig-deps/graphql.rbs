@@ -1,0 +1,59 @@
+# The parts of graphql-ruby that lib/sigfactory/booted/graphql_arguments.rb asks
+# inside the app. sigfactory does not depend on the gem.
+module GraphQL
+  class Error < StandardError
+  end
+
+  class Schema
+    class Member
+    end
+
+    class Resolver
+    end
+
+    module HasSingleInputArgument
+    end
+
+    class InputObject
+    end
+
+    class Enum
+    end
+
+    class EnumValue
+    end
+
+    class Scalar
+    end
+
+    class Object
+    end
+
+    class Field
+    end
+
+    class Argument
+    end
+  end
+
+  module Execution
+    class Errors
+      def self.find_handler_for: (untyped schema, Class error) -> untyped
+    end
+  end
+
+  module StaticValidation
+    ALL_RULES: Array[untyped]
+
+    class Validator
+    end
+  end
+
+  class Query
+  end
+
+  module Tracing
+    class Trace
+    end
+  end
+end

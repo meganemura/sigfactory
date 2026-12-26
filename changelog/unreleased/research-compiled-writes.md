@@ -1,0 +1,1 @@
+- A variable that a gem's C or Rust code writes is no longer read as `nil` because no Ruby text writes it, as `@renderer` of `Redcarpet::Markdown`. sigfactory asks the compiled files of the gems for the names of their variables and leaves such a type out.

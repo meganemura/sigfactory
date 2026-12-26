@@ -1,0 +1,102 @@
+# Generated from lib/sigfactory/reading/sources.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # The texts behind the places that the booted app gives: the def at a
+    # place with the names it is written in, or what a line of a macro makes
+    # there. A def whose text does not show that it is the one the app runs,
+    # as one under a condition, is none. It parses each file once, and only
+    # when it is asked of it.
+    class Sources
+      # A def, with the class and module names around it, innermost first.
+      class Def < Data
+        attr_reader node(): Prism::DefNode
+
+        attr_reader nesting(): Array[String]
+
+        def self.new: (Prism::DefNode node, Array[String] nesting) -> instance
+                    | (node: Prism::DefNode, nesting: Array[String]) -> instance
+
+        def self.members: () -> [ :node, :nesting ]
+
+        def members: () -> [ :node, :nesting ]
+      end
+
+      # The reader of a variable that attr_reader makes.
+      class Reads < Data
+        attr_reader variable(): Symbol
+
+        def self.new: (Symbol variable) -> instance
+                    | (variable: Symbol) -> instance
+
+        def self.members: () -> [ :variable ]
+
+        def members: () -> [ :variable ]
+      end
+
+      # What `delegate` makes: the call goes to another object.
+      class Forwards < Data
+        attr_reader to(): String
+
+        attr_reader optional(): bool
+
+        def self.new: (String to, bool optional) -> instance
+                    | (to: String, optional: bool) -> instance
+
+        def self.members: () -> [ :to, :optional ]
+
+        def members: () -> [ :to, :optional ]
+      end
+
+      # The calls that hand a def on as it is.
+      WRAPS: Array[Symbol]
+
+      @trees: Hash[String, Prism::ProgramNode?]
+
+      @defs: Hash[String, Unknown | Hash[[ Integer, Symbol ], Unknown | Def]]
+
+      @found: Hash[[ String, Integer, Symbol ], Unknown | Def | Reads | Forwards]
+
+      # : () -> void
+      def initialize: () -> void
+
+      # @rbs path: String
+      # : (String) -> Prism::ProgramNode?
+      def tree: (String) -> Prism::ProgramNode?
+
+      # @rbs place: [String, Integer, Symbol]
+      # : ([String, Integer, Symbol]) -> (Unknown | Def | Reads | Forwards)
+      def at: ([ String, Integer, Symbol ]) -> (Unknown | Def | Reads | Forwards)
+
+      # @rbs path: String
+      # : (String) -> (Unknown | Hash[[Integer, Symbol], Unknown | Def])
+      def defs: (String) -> (Unknown | Hash[[ Integer, Symbol ], Unknown | Def])
+
+      # What a macro on the line makes under the name.
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: Symbol
+      # : (String, Integer, Symbol) -> (Reads | Forwards)?
+      def made: (String, Integer, Symbol) -> (Reads | Forwards)?
+
+      # @rbs arguments: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> Forwards?
+      def forwards: (Array[Prism::Node]) -> Forwards?
+
+      # The text of a symbol or a string written there.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def self.word: (Prism::Node?) -> String?
+
+      # @rbs node: Prism::Node
+      # @rbs &: (Prism::Node) -> void
+      # : (Prism::Node) { (Prism::Node) -> void } -> void
+      def self.walk: (Prism::Node) { (Prism::Node) -> void } -> void
+
+      # @rbs node: Prism::Node
+      # @rbs &: (Prism::Node) -> boolish
+      # : (Prism::Node) { (Prism::Node) -> boolish } -> bool
+      def self.any?: (Prism::Node) { (Prism::Node) -> boolish } -> bool
+    end
+  end
+end

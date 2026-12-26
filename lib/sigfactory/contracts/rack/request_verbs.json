@@ -1,0 +1,846 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#delete?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#delete?@0",
+          "bodies": [
+            "811982175b51cfb6922a2721ce598b3df550d4591a96c913df2ab446b33aca05"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "delete?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#delete?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#get?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#get?@0",
+          "bodies": [
+            "e61f6f3b9cd41f0f789b24ace8c4dd77266cc4948ca6b39aea02f750013011d5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "get?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#get?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#head?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#head?@0",
+          "bodies": [
+            "6ece211e24f09273d7cf93416db31b14fe0ce6f1df2228b26866ce49c2729a49"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "head?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#head?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#options?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#options?@0",
+          "bodies": [
+            "352bf9cd24560d270c469fc27c352a6555f05573e1c2386f594d431ff1320f3c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "options?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#options?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#patch?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#patch?@0",
+          "bodies": [
+            "0985502b82b12a4f9960f9cacf7109d671b4a82feecd94a0bb86b525a41803a0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "patch?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#patch?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#post?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#post?@0",
+          "bodies": [
+            "771caaf4266e2aa7790bab9ead4527d7fcf75ea6ecf080b1be504f2c3f979985"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "post?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#post?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#put?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#put?@0",
+          "bodies": [
+            "a5e948805175868b865c7d64889740ada28f16851aceca617aa55b8dd7b66a5a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "put?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#put?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rack/request_verbs: Rack::Request::Helpers#trace?",
+      "premises": [
+        {
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "key": "Rack::Request::Helpers#trace?@0",
+          "bodies": [
+            "cc9ea0f9b802a1748a875401f3354effbb4569cabab0a558dac2e1d15264fe9f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#initialize@0",
+          "bodies": [
+            "00a87e3b80fa5611dfa278844acc08e3a8af4fb51516a9461df00f6124caa463",
+            "7051a05618d74c000c63b4bf82ca07f3d5fbf9b97e8f85ba6a182699e842f66b",
+            "b5d04fcf904b38da43897d829ff82868da8939b0533c68dd3204b3d2d21f5bef"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method@0",
+          "bodies": [
+            "f8ff669937dba3cdfafe43c3e45e8aa3f3d4055789067bc697c57f730fa6955b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_method=@0",
+          "bodies": [
+            "64ed08a1a51920cee2f771cd52ed1f771c8998ba7888ee4b99727ed15e2df440"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#check_method@0",
+          "bodies": [
+            "9bcaed53f554daf74e738c3875514e84e24da720ca34ecfcde41f6e60359b87f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rack::Request::Helpers",
+          "name": "trace?",
+          "gem": "rack",
+          "path": "lib/rack/request.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rack::Request::Helpers#trace?",
+            "ActionDispatch::Request#initialize",
+            "ActionDispatch::Request#request_method",
+            "ActionDispatch::Request#request_method=",
+            "ActionDispatch::Request#check_method"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Request#request_method"
+          ],
+          "closed": false,
+          "variables": [
+            "@request_method"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "nothing replaces == of a String, and no class below String that a request gets for its verb has another"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

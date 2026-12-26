@@ -1,0 +1,1 @@
+- Fixed the type of `as_json` on a Symbol, a Range, a Regexp, a Rational, a Complex, and a Set in a Rails app: it was the Hash that the json library's own addition gives, which Active Support replaces. The type comes from Active Support's method now, or is untyped.

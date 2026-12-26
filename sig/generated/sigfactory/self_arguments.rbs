@@ -1,0 +1,166 @@
+# Generated from lib/sigfactory/self_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # The class of the `self` that a method passes on, as `Ledger.note(self)`
+  # does in a method of Order. The checker says `self` there, which names the
+  # caller's own object and is no type for the parameter it goes to. In a def
+  # of a class that object is one of the class, or of a class below it.
+  #
+  # It is pure: the defs of the app's methods in, and for each file, line, and
+  # method name the class that `self` is in every call of the name there, out,
+  # with the iterators whose blocks stand around it. A lambda or a block that
+  # the body of a class hands to a callback macro of Rails, as
+  # `after_create -> { Ledger.note(self) }` does, runs on an object of the
+  # class too. In a module's def it is an object that has the module, unless
+  # a text may carry the def to another one (carried?). In a def or a block
+  # that may run on another object, and elsewhere outside of a def, it says
+  # nothing.
+  #
+  # An iterator's name alone does not show that the block keeps its self: a
+  # builder that answers any name runs `xml.count { ... }` on itself. So the
+  # class holds only where the checker says that each of those calls reached a
+  # method of Ruby or Rails (kept).
+  module SelfArguments
+    # The classes and modules, by the first part of the name, whose methods
+    # of an iterator's name run the block on the self it was written with.
+    # What the app defines of such a name is not among the iterators.
+    KEEPERS: Array[String]
+
+    # The methods of Active Record that yield to their block where it stands.
+    YIELDERS: Array[String]
+
+    # The keywords of a callback macro whose lambda decides whether it runs,
+    # on the same object.
+    CONDITIONS: Array[String]
+
+    # What Active Support runs a callback through. One that the app defines may
+    # hand the lambda to another object.
+    CALLBACK_METHODS: Array[Symbol]
+
+    # The lists that hold the lambdas of a class, `_save_callbacks` and the
+    # methods that give them: code that names one may run a lambda itself.
+    CALLBACK_LISTS: Regexp
+
+    # What gives a method of a module to an object or a class that does not
+    # have the module: Ruby binds a module's method to any object. A method
+    # object of a name that the text computes may be of any def.
+    # `module_function` does so too, and only for the defs that it names or that
+    # follow it in its body (functions).
+    CARRIERS: Regexp
+
+    class Passed < Data
+      attr_reader type(): String
+
+      attr_reader through(): Array[[ Integer, String ]]
+
+      def self.new: (String type, Array[[ Integer, String ]] through) -> instance
+                  | (type: String, through: Array[[ Integer, String ]]) -> instance
+
+      def self.members: () -> [ :type, :through ]
+
+      def members: () -> [ :type, :through ]
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs owners: Hash[[String, Integer], String] -- the type of self in a def of the app, by the def's file and where it starts
+    # @rbs iterators: Array[String] -- the methods that run their block on the self around it
+    # @rbs classes: Set[String] -- the classes of the app by name, the ones with type parameters aside
+    # @rbs macros: Hash[String, bool] -- the callback macros of Rails, each with whether it runs a lambda it is handed by place, and its block, on the object
+    # : (Hash[String, String], Hash[[String, Integer], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[String, Integer, String], Passed?]
+    def self.of: (Hash[String, String], Hash[[ String, Integer ], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[ String, Integer, String ], Passed?]
+
+    # The names that may be carried to an object without their module, nil
+    # for every name: those that a method object of the texts is made of.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # : (Hash[String, String]) -> Set[String]?
+    def self.carried: (Hash[String, String]) -> Set[String]?
+
+    # The names that the calls of `module_function` in a text may give to the
+    # module itself, nil where the text does not settle one. A call with no
+    # argument, as in the `bin/bundle` that Bundler writes, is for the defs
+    # below it in the same body, so each def of such a text counts.
+    # @rbs text: String
+    # : (String) -> Set[String]?
+    def self.functions: (String) -> Set[String]?
+
+    # The names with those of the defs that they are aliases of, in any text,
+    # since `module_function :far` copies the def that `alias far handed` names.
+    # nil where an alias names its def by a value.
+    # @rbs names: Set[String]
+    # @rbs texts: Hash[String, String]
+    # : (Set[String], Hash[String, String]) -> Set[String]?
+    def self.renamed: (Set[String], Hash[String, String]) -> Set[String]?
+
+    # The names that the calls of a text make method objects of, nil where one
+    # may be of any name: a call with anything but one literal, a name of such a
+    # call handed to a send, or a method object of the call itself.
+    # @rbs text: String
+    # : (String) -> Array[String]?
+    def self.objects: (String) -> Array[String]?
+
+    # A text without its comments, where "the method of a line" is no call,
+    # and a template's Ruby without what it prints.
+    # @rbs text: String
+    # : (String) -> String
+    def self.code: (String) -> String
+
+    # Whether Rails alone runs the lambdas that the app hands to a callback
+    # macro.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # @rbs &defined: (Symbol) -> bool -- whether a text may define the name
+    # : (Hash[String, String]) { (Symbol) -> bool } -> bool
+    def self.callbacks_stand?: (Hash[String, String]) { (Symbol) -> bool } -> bool
+
+    # The lambdas and the block that a callback macro runs on the object.
+    # @rbs call: Prism::CallNode
+    # @rbs handed: bool
+    # : (Prism::CallNode, bool) -> Array[Prism::Node]
+    def self.filters: (Prism::CallNode, bool) -> Array[Prism::Node]
+
+    # What two calls of one name on a line both say.
+    # @rbs one: Passed?
+    # @rbs other: Passed?
+    # : (Passed?, Passed?) -> Passed?
+    def self.both: (Passed?, Passed?) -> Passed?
+
+    # The iterators, by file, line, and name, that the checker's calls show to
+    # be methods of Ruby or Rails, whoever else is called so on the line. own
+    # are the app's classes: what one of them answers here is Rails', given to
+    # it.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs iterators: Array[String]
+    # @rbs own: Set[String] -- the first parts of the names of the app's classes
+    # : (Array[Parameters::Call], Array[String], Set[String]) -> Set[[String, Integer, String]]
+    def self.kept: (Array[Parameters::Call], Array[String], Set[String]) -> Set[[ String, Integer, String ]]
+
+    # @rbs reached: String
+    # @rbs own: Set[String]
+    # : (String, Set[String]) -> bool
+    def self.keeper?: (String, Set[String]) -> bool
+
+    # The class of self at a call, where each iterator around it is kept.
+    # @rbs passed: Passed?
+    # @rbs path: String
+    # @rbs kept: Set[[String, Integer, String]]
+    # : (Passed?, String, Set[[String, Integer, String]]) -> String?
+    def self.type: (Passed?, String, Set[[ String, Integer, String ]]) -> String?
+
+    # The call with the class in the place of each `self` that it passes.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    # : (Parameters::Call, String?) -> Parameters::Call
+    def self.named: (Parameters::Call, String?) -> Parameters::Call
+
+    # The call with the class that a new on self builds, where the checker
+    # settled none: it says nothing of the class for a call it refused.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    # : (Parameters::Call, String?) -> Parameters::Call
+    def self.building: (Parameters::Call, String?) -> Parameters::Call
+
+    # @rbs given: String
+    # @rbs type: String
+    # : (String, String) -> String
+    def self.in_place: (String, String) -> String
+  end
+end

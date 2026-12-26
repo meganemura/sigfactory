@@ -19,10 +19,13 @@ module Sigfactory
   # Prism with a new field does not move the digests: a node type the table
   # does not know gives no digest, with the reason. A new table is a new
   # form, and a record names the form it was written in. Locations do not
-  # count, so whitespace, comments, and moving the def do not; the values
-  # that a location carries do: the line of __LINE__, and the encoding of
-  # the source. The path of __FILE__ does not count: the same source read
-  # from two paths is the same body.
+  # count, so whitespace, comments, and moving the def do not. Two values
+  # that a location carries do: the encoding of the source, and the line of
+  # __LINE__, counted from the first line of what is digested. Rails gives
+  # it to class_eval for the traces of the methods it writes, so with the
+  # line of the file every release that adds a comment above such a method
+  # would hold another body. The path of __FILE__ does not count: the same
+  # source read from two paths is the same body.
   #
   # Knows Prism and Digest. Knows nothing of gems, records, or markers.
   module TreeDigest
@@ -60,7 +63,7 @@ module Sigfactory
       sha = Digest::SHA256.new
       put(sha, form_name)
       put(sha, encoding.name)
-      walk(node, sha)
+      walk(node, sha, node.location.start_line)
       sha.hexdigest
     end
 
@@ -76,14 +79,15 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     # @rbs sha: Digest::SHA256
-    #: (Prism::Node?, Digest::SHA256) -> void
-    def self.walk(node, sha)
+    # @rbs first: Integer
+    #: (Prism::Node?, Digest::SHA256, Integer) -> void
+    def self.walk(node, sha, first)
       return put(sha, "\0nil") unless node
 
       fields = self.fields[node.type] or raise Unknown, "syntax the digest form does not know: #{node.class.name.to_s.split('::').last}"
       put(sha, node.type.to_s)
-      # The one node whose value is its place: __LINE__ is the line.
-      put(sha, node.location.start_line.to_s) if node.type == :source_line_node
+      # The one node whose value is its place.
+      put(sha, (node.location.start_line - first).to_s) if node.type == :source_line_node
       fields.each do |field, kind, flags|
         put(sha, field.to_s)
         node.respond_to?(field) || flags or raise Unknown, "a field the digest form names that this parser lacks: #{node.type}.#{field}"
@@ -93,10 +97,10 @@ module Sigfactory
         case kind
         when "float" then put(sha, [value].pack("G"))
         when "constant_list" then put(sha, value.join(","))
-        when "node", "optional_node" then walk(value, sha)
+        when "node", "optional_node" then walk(value, sha, first)
         when "node_list"
           put(sha, "[#{value.size}")
-          value.each { walk(_1, sha) }
+          value.each { walk(_1, sha, first) }
         else put(sha, value.nil? ? "\0nil" : value.to_s)
         end
       end

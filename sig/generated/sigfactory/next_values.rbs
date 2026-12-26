@@ -32,7 +32,8 @@ module Sigfactory
     # argument, or an enumerator, so a `next` in their block changes no
     # type. Active Record's batches return nil with a block, as the shipped
     # contract types them and as the method is untyped where it does not
-    # stand. A method an app defines under one of these names gets an
+    # stand. Rake runs a task's block and drops what it gives.
+    # A method an app defines under one of these names gets an
     # untyped skeleton, whose block the checker does not solve either.
     IGNORED: Set[Symbol]
 
@@ -41,7 +42,7 @@ module Sigfactory
     # in their block changes no type, and a `next` with a value does.
     DROPS_NIL: Set[Symbol]
 
-    # The nodes that carry a value on to a call's argument or an instance
+    # The nodes that carry a value on to a call's argument, a block, or an instance
     # variable: what the checker reports a type for at the node's first line.
     CARRIERS: Array[singleton(Prism::Node)]
 

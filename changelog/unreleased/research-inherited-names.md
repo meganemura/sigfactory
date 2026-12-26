@@ -1,0 +1,1 @@
+- `sigfactory check` reads the superclass and the mixins of a class of a test as Ruby does when it looks for a `method_missing`: a module that a class above holds under the same name counts too. Where two modules could be meant, a misspelled name on the class is reported.

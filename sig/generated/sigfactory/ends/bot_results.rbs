@@ -1,0 +1,68 @@
+# Generated from lib/sigfactory/ends/bot_results.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose every way through the body ends in
+  # a raise out, each with the methods of self that the ways end in instead.
+  # A body may show it in several ways: each is one list of such methods,
+  # empty where every way ends in a raise.
+  # Such a def gives its caller no value, which `-> bot` says.
+  #
+  # It reads what one text decides. Whether `raise` is Kernel's for each object, whether another
+  # def answers the call, and whether the methods named raise too, is the
+  # caller's question (Workspace#with_bot).
+  #
+  # A wrong `bot` tells the checker that a caller stops, so a form this does
+  # not know is left out: a def that rescues, jumps, or returns, and one that
+  # can run a block of its caller, since `stop! { break 5 }` then gives 5.
+  # It knows Prism and nothing of Steep or files.
+  module BotResults
+    # Kernel's two names of one method.
+    RAISES: Array[String]
+
+    # The calls that leave a body by another way, or hand it the caller's
+    # block or place.
+    JUMPS: Array[String]
+
+    STOPS: Array[singleton(Prism::Node)]
+
+    # More lists than a def that a person reads has.
+    MOST: Integer
+
+    # Each such def by the line it opens on, with its lists. Two defs on one line cannot be told apart,
+    # so neither is given.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, Array[Array[String]]]
+    def self.of: (String) -> Hash[Integer, Array[Array[String]]]
+
+    # The first and the last line of each def whose every way through the
+    # body ends in a raise of its own, one that raises to say that a class
+    # below answers included.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, Integer]]
+    def self.raising: (String) -> Array[[ Integer, Integer ]]
+
+    # Whether the def raises to say that a class below answers.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.abstract?: (Prism::DefNode) -> bool
+
+    # Whether the def holds a form that may give its caller a value.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.held?: (Prism::DefNode) -> bool
+
+    # The lists of methods of self that the ways through a node end in, and
+    # none where one may go on.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Array[String]]
+    def self.ends: (Prism::Node?) -> Array[Array[String]]
+
+    # @rbs nodes: Array[Prism::Node?]
+    # : (Array[Prism::Node?]) -> Array[Array[String]]
+    def self.every: (Array[Prism::Node?]) -> Array[Array[String]]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Array[String]]
+    def self.call: (Prism::CallNode) -> Array[Array[String]]
+  end
+end

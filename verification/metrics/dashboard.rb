@@ -3,8 +3,8 @@
 # The dashboard of the KPIs that docs/metrics.md defines: kpi.jsonl from
 # the targets branch in, one static page and the README's badges out.
 #   ruby verification/metrics/dashboard.rb <kpi.jsonl> <folder>
-# The pages workflow also names the open reviews, the samples of its own
-# build, and generation.jsonl, the samples of the builds before.
+# The pages workflow also names the open reviews, and generation.jsonl, the
+# samples that the samples workflow keeps.
 # It reads nothing else and runs nothing, so the page is the same for the
 # same file. The page draws a few charts that say what sigfactory gives an
 # app, one line per target, each with the last value a run gave and its
@@ -20,8 +20,10 @@ require "fileutils"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
+  SITE = "https://meganemura.github.io/sigfactory/"
   require_relative "progress"
   require_relative "coverage_history"
+  require_relative "japanese"
   PROGRESS_STYLE = File.read(File.join(__dir__, "progress.css"))
   # The roadmap is prose the owner edits, kept as HTML beside the docs, so
   # one page shows where the project is going and what it measures now.
@@ -74,7 +76,7 @@ module Dashboard
     "lean" => About.new(
       summary: "Theorems about how sigfactory itself reasons. They hold for every app and every gem, and Lean checks each proof.",
       examples: [
-        "A derived type is a conditional theorem: it records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.",
+        "A derived type records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.",
         "An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.",
         "What a method gives back through a branch, a local variable, an indexed write, or `self`.",
         "A query keeps the model's relation, and reads and writes stay compatible across a schema migration."
@@ -175,9 +177,7 @@ module Dashboard
     ]],
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
-            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true),
-      chart("types-untyped-calls", "Calls on an untyped receiver", "Calls in the checked code that the checker cannot check, because the receiver has no type. Lower is better.",
-            value: at("types", "untyped_calls"))
+            format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true)
     ]],
     ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.", [
       chart("check-false", "False findings", "Places where the check reports a fault that the code does not have. The goal is 0.",
@@ -200,9 +200,9 @@ module Dashboard
     ]]
   ].freeze
 
-  # The rename goal (goal 2 of docs/goals.md). Its numbers stay on the page,
+  # The safe renames of docs/goals.md. Their numbers stay on the page,
   # folded under the charts above.
-  KEPT = ["Rename (goal 2)", "The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.", [
+  KEPT = ["Safe renames", "The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.", [
     chart("goal-rename", "Renamable share of free names", "With the app's code only.",
           format: :share, goal: 0.9, value: at("rename", "share_of_free")),
     chart("goal-rename-all-on", "Renamable share of free names, everything on", "With types from bodies, templates, and tests.",
@@ -327,8 +327,25 @@ module Dashboard
     runs, history = [runs, history].map { standing(_1, pending, ancestor:) } if pending
     FileUtils.mkdir_p(folder)
     FileUtils.cp(File.expand_path("../../docs/sigfactory.svg", __dir__), folder)
-    File.write(File.join(folder, "index.html"), page(runs, samples:, history:, preliminary: !Array(pending).empty?))
+    english = page(runs, samples:, history:, preliminary: !Array(pending).empty?)
+    File.write(File.join(folder, "index.html"), english)
+    japanese, missing = Japanese.page(english)
+    warn "no Japanese yet: #{missing.join(' | ')}" unless missing.empty?
+    FileUtils.mkdir_p(File.join(folder, "ja"))
+    File.write(File.join(folder, "ja", "index.html"), japanese)
     badges(runs).each { |name, badge| File.write(File.join(folder, name), "#{JSON.generate(badge)}\n") }
+  end
+
+  # On an element whose text is data and no sentence, such as a gem's name.
+  # The Japanese page keeps it, and so does a browser that translates.
+  AS_IS = ' translate="no"'
+
+  # The two languages of the page, the one the reader is in first said as
+  # such. The Japanese page is in ja/, as the learning pages are.
+  def self.switch(language)
+    english = %(<a href="#{language == 'en' ? './' : '../'}" lang="en" hreflang="en" title="English"#{' aria-current="true"' if language == 'en'}>EN</a>)
+    japanese = %(<a href="#{language == 'ja' ? './' : './ja/'}" lang="ja" hreflang="ja" title="日本語"#{' aria-current="true"' if language == 'ja'}>JA</a>)
+    %(<span class="language">#{english}<span>/</span>#{japanese}</span>)
   end
 
   def self.page(runs, samples: {}, history: [], preliminary: false)
@@ -337,7 +354,7 @@ module Dashboard
     body = if last.nil?
              "<p>No run has written KPIs yet.</p>"
            else
-             [summary(last, targets), legend(targets), hero(runs, targets),
+             [summary(last, targets), repatched_note(runs, targets), legend(targets), hero(runs, targets),
               SECTIONS.map { section(runs, targets, *_1) }.join, kept(runs, targets), health(runs, targets)].join
            end
     <<~HTML
@@ -348,6 +365,8 @@ module Dashboard
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="icon" type="image/svg+xml" href="./sigfactory.svg">
       <title>sigfactory · Verified Ruby Development</title>
+      <link rel="alternate" hreflang="en" href="#{SITE}">
+      <link rel="alternate" hreflang="ja" href="#{SITE}ja/">
       <style>#{STYLE}#{PROGRESS_STYLE}</style>
       </head>
       <body>
@@ -464,11 +483,29 @@ module Dashboard
       "<div class=\"charts\">#{charts.map { figure(runs, targets, _1) }.join}</div></details>"
   end
 
+  # The runs from which a target is measured with another patch, each with
+  # its target. The numbers step there with no change of sigfactory.
+  def self.repatched(runs, targets)
+    targets.flat_map do |target|
+      runs.select { _1.targets[target] }.each_cons(2).filter_map { |a, b| [target, b] if patch(a, target) != patch(b, target) }
+    end
+  end
+
+  def self.patch(run, target) = run.targets.dig(target, "patch")
+
+  def self.repatched_note(runs, targets)
+    repatched(runs, targets).map do |target, run|
+      what = patch(run, target) ? "with one line changed" : "with no line changed"
+      "<p class=\"note\">From #{h(day(run.at))}, at the vertical line, #{h(NAMES.fetch(target, target))} is measured #{what}, which moves its numbers by itself. " \
+        "Compare them on one side of the line.</p>"
+    end.join
+  end
+
   def self.figure(runs, targets, chart)
     lines = lines(runs, targets, chart)
     "<figure id=\"#{chart.id}\"><figcaption><strong>#{h(chart.title)}</strong>" \
       "<span class=\"what\">#{h(chart.note)}</span></figcaption>" \
-      "#{svg(runs, targets, chart, lines)}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
+      "#{svg(runs, targets, chart, lines, marks: repatched(runs, targets).map(&:last))}#{latest(targets, chart, lines)}#{parts(runs, targets, chart)}#{stands_on(runs, targets, chart)}#{slot_split(runs, targets, chart)}</figure>"
   end
 
   WIDTH = 480
@@ -482,7 +519,7 @@ module Dashboard
   # after do not compare.
   def self.svg(runs, targets, chart, lines, marks: [])
     values = lines.values.flatten.filter_map(&:value)
-    return "<p class=\"empty\">#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
+    return "<p class=\"empty\"#{AS_IS if reason_of(lines)}>#{h(reason_of(lines) || 'No value yet.')}</p>" if values.empty?
 
     top = chart.format == :share ? 1.0 : nice([values.max, *goals(chart).map(&:first)].max)
     drawn = lines.values.flatten.reject(&:failed).map(&:run).uniq.sort_by(&:at)
@@ -590,6 +627,8 @@ module Dashboard
                "<td colspan=\"#{counted ? 3 : 2}\" class=\"why\">not measured: #{h(point.reason)}</td>"
              else
                day = points.reverse.find { !_1.failed && _1.run.at <= point.run.at - DAY && _1.value }
+               # A change of the target's patch is no change of sigfactory.
+               day = nil if day && patch(day.run, target) != patch(point.run, target)
                old = point.run.at == newest ? "" : " <span class=\"dim\">(#{h(day(point.run.at))})</span>"
                count = counted ? "<td class=\"num\">#{h(point.counts&.join(' of '))}</td>" : ""
                "<td class=\"num\">#{link(point, target, say(point.value, chart.format))}#{old}#{early(points, target, chart)}</td>#{count}" \
@@ -618,7 +657,8 @@ module Dashboard
     bodies = kinds.sort_by { |kind, _| KINDS.index(kind) || KINDS.size }.map do |kind, members|
       rows = members.sort_by { |part, count| [-count, part] }.map do |part, count|
         name = chart.parts.name.call(part)
-        "<tr title=\"#{h("#{name}: #{count}")}\"><th scope=\"row\">#{named(name, chart.parts.about&.[](part), part)}</th>" \
+        fixed = kind == "Gems" || kind.nil? ? AS_IS : ""
+        "<tr title=\"#{h("#{name}: #{count}")}\"#{fixed}><th scope=\"row\"#{fixed}>#{named(name, chart.parts.about&.[](part), part)}</th>" \
           "<td class=\"bar\"><span style=\"width: #{(count / top * 100).round(1)}%\"></span></td><td class=\"num\">#{count}</td></tr>"
       end
       head = kind ? "<tr class=\"kind\"><th scope=\"rowgroup\" colspan=\"2\">#{h(kind)} <span class=\"dim\">(#{members.size})</span></th>" \
@@ -651,8 +691,8 @@ module Dashboard
     return "" if rows.empty?
 
     "<details class=\"parts\" open><summary>What the gem's types stand on</summary>" \
-      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
-      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
+      "<p class=\"what\"><span class=\"key sure\"></span>derived from the booted app's facts and the core and standard library signatures alone " \
+      "<span class=\"key assumed\"></span>derived also from a hypothesis about a library that a shipped contract assumes. " \
       "It counts what the gem's own rounds type, so its total can differ from the chart above.</p>" \
       "<table><tbody>#{rows.join}</tbody></table></details>"
   end
@@ -668,7 +708,7 @@ module Dashboard
   SLOT_NAMES = { "results" => "Method results", "parameters" => "Parameters", "ivars" => "Instance variables" }.freeze
 
   # Under the slots chart: each kind's count, and a bar per target of what
-  # the typed slots stand on, with the untyped rest after it.
+  # the typed slots stand on, on the full width of every slot.
   def self.slot_split(runs, targets, chart)
     return "" unless chart.slots
 
@@ -678,8 +718,9 @@ module Dashboard
     head = SLOT_NAMES.values.map { "<th class=\"num\">#{h(_1)}</th>" }.join
     kinds = found.map do |target, run, slots|
       cells = SLOT_NAMES.keys.map do |kind|
-        typed, total = slots.dig("by_kind", kind).values_at("typed", "total")
-        "<td class=\"num\" title=\"#{h("#{SLOT_NAMES[kind]}: #{typed} of #{total}, #{day(run.at)}")}\">#{typed} of #{total}</td>"
+        typed, total, needed = slots.dig("by_kind", kind).values_at("typed", "total", "interface")
+        more = needed.to_i.positive? ? ", + #{needed} by interface only" : ""
+        "<td class=\"num\" title=\"#{h("#{SLOT_NAMES[kind]}: #{typed} of #{total}, #{day(run.at)}")}\">#{typed} of #{total}#{more}</td>"
       end
       "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cells.join}</tr>"
     end
@@ -708,9 +749,9 @@ module Dashboard
     "<details class=\"parts\" open><summary>By kind</summary>" \
       "<table><thead><tr><th></th>#{head}</tr></thead><tbody>#{kinds.join}</tbody></table></details>" \
       "<details class=\"parts\" open><summary>What the typed slots stand on</summary>" \
-      "<p class=\"what\"><span class=\"key sure\"></span>the booted app's facts and the core and standard library signatures alone (a theorem) " \
-      "<span class=\"key assumed\"></span>also a hypothesis about a library that a shipped contract assumes (a conditional theorem). " \
-      "The bar's full width is every slot, so the space after it is what stays untyped.</p>" \
+      "<p class=\"what\"><span class=\"key sure\"></span>derived from the booted app's facts and the core and standard library signatures alone " \
+      "<span class=\"key assumed\"></span>derived also from a hypothesis about a library that a shipped contract assumes. " \
+      "The bar's full width is every slot, which is the goal of 100%.</p>" \
       "#{footing}</details>#{causes(found, targets)}"
   end
 
@@ -732,10 +773,10 @@ module Dashboard
     head = shown.map { "<th class=\"num\">#{swatch(targets, _1)}#{h(NAMES.fetch(_1, _1))}</th>" }.join
     rows = alone.sort_by { |cause, by| [-by.values.sum, -held[cause], cause] }.map do |cause, by|
       cells = shown.map { |target| by[target] ? "<td class=\"num\">+#{by[target]}</td>" : "<td class=\"num dim\">–</td>" }
-      "<tr><th scope=\"row\" class=\"cause\">#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
+      "<tr><th scope=\"row\" class=\"cause\"#{AS_IS}>#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
     end
     "<details class=\"parts\" open><summary>What would raise it</summary>" \
-      "<p class=\"what\">Each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
+      "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
       "which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
       "The last column is every slot the cause holds, in all the apps.</p>" \
       "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead>" \
@@ -778,7 +819,7 @@ module Dashboard
 
         row["status"].to_i.zero? ? "<td>ok</td>" : "<td class=\"bad\">failed #{h(row["status"])}</td>"
       end
-      "<tr><th scope=\"row\" title=\"#{h(run.name)}\">#{h(run.at.utc.strftime("%m-%d %H:%M"))} #{h(run.name[-7, 7])}</th>#{cells.join}</tr>"
+      "<tr><th scope=\"row\" title=\"#{h(run.name)}\"#{AS_IS}>#{h(run.at.utc.strftime("%m-%d %H:%M"))} #{h(run.name[-7, 7])}</th>#{cells.join}</tr>"
     end
     "<details class=\"fold\"><summary><h2>Health</h2></summary><p class=\"note\">Each run, newest first. Times are UTC, and a failed run shows its exit status.</p>" \
       "<div class=\"wide\"><table><thead><tr><th>run</th>#{head}</tr></thead><tbody>#{rows.join}</tbody></table></div></details>"
@@ -952,21 +993,12 @@ module Dashboard
 end
 
 if $PROGRAM_NAME == __FILE__
-  history, folder, reviews, directory, coverage = ARGV
-  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<samples> [<generation.jsonl>]]]" unless history && folder
+  history, folder, reviews, coverage = ARGV
+  abort "usage: dashboard.rb <kpi.jsonl> <folder> [<bin/review-pending --json --all> [<generation.jsonl>]]" unless history && folder
   # The pages workflow always names the list, and a list it names but
   # cannot read stops the build, so no run awaiting review shows as
   # official. Run by hand without it, every run is official.
   pending = reviews && JSON.parse(File.read(reviews)).fetch("pending")
-  samples = {}
-  if directory
-    Dashboard::APPS.each do |app|
-      file = File.join(directory, "#{app}.json")
-      # A missing artifact is unmeasured. An empty hash would read as a
-      # failed measurement, which is a different claim.
-      samples[app] = JSON.parse(File.read(file)) if File.file?(file)
-    end
-  end
   coverage = coverage && File.file?(coverage) ? File.read(coverage) : ""
-  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples:, coverage:)
+  Dashboard.build(File.read(history, encoding: "UTF-8"), folder, pending:, samples: Dashboard.samples(coverage), coverage:)
 end

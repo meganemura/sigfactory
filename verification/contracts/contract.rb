@@ -44,7 +44,7 @@ module Contracts
     INSTANCE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/
     # The same for a method a library makes on a class of the app, whose
     # owner is the value the app fills in, as `%{model}#%{singular}?`.
-    MADE_METHOD = /\A(?:[A-Z]\w*(?:::[A-Z]\w*)*|%\{\w+\})#[^\s#.]+\z/
+    MADE_METHOD = /\A(?:[A-Z]\w*(?:::[A-Z]\w*)*|%\{\w+\}(?:::<<self)?)#[^\s#.]+\z/
     # A method a type is given for: an instance method, or a method of the
     # module or class object itself as `Owner::<<self#name`, which is an
     # instance method of its singleton class, as the reviewed list keys a
@@ -56,8 +56,9 @@ module Contracts
     PREMISE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*(?:(?:::<<self)?#|\.)[^\s#.]+\z/
     # A method of a class the library makes for each value the app holds,
     # as `%{model}::ActiveRecord_Relation#find_each`, or of the value's own
-    # object, as `%{model}::<<self#find_each`.
-    ANSWERED_METHOD = /\A%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?#[^\s#.%]+\z/
+    # object, as `%{model}::<<self#find_each`. A class of Ruby's own that
+    # inherits the def (Sigfactory::Contracts::HEIRS) is named as it is.
+    ANSWERED_METHOD = /\A(?:%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?|Array|Time|Date)#[^\s#.%]+\z/
 
     class << self
       def inherited(contract)
@@ -83,7 +84,10 @@ module Contracts
         contract.instance_variable_set(:@writes, [])
         contract.instance_variable_set(:@helper_tests, [])
         contract.instance_variable_set(:@routed_tests, [])
+        contract.instance_variable_set(:@tested_views, [])
         contract.instance_variable_set(:@keeps_self, [])
+        contract.instance_variable_set(:@raises, [])
+        contract.instance_variable_set(:@places, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -138,8 +142,8 @@ module Contracts
       # `where_loaded: true` says that each of these files is one of
       # several, as the schema statements of each database adapter, of
       # which an app runs the one it loads. The gem holds a type that
-      # stands on them where the app cannot load a method's owner, and
-      # holds the app to the body of each one it loads.
+      # stands on them where the app cannot load a method's owner or has
+      # no such gem, and holds the app to the body of each one it loads.
       def stands_on(gem, files = {}, part: nil, partial: false, loaded: true, where_loaded: false, **more, &evidence)
         # The files may come with no braces around them, which Ruby hands
         # over beside `part:`.
@@ -229,17 +233,64 @@ module Contracts
       # answers the name ahead of that method's owner changes what the
       # body gives, and the signatures, which declare the method on the
 # owner, do not show it, so the gem withholds the type there.
+# With keeps:, it may name a reader of the same owner too, which has no
+# body to review: a copy of the object reads the variable through it.
 # `closed: true` says that the type holds only where nothing may
 # answer the name, or a name of calls:, ahead of the bodies after the
 # app booted, which the booted app cannot show: the gem then asks the
 # checked code on each run (ClosedWorld.may_answer_ahead?) and
 # withholds the type where it may, in place of an `assumes` line.
+# `library_value: true`, with closed: or variables:, is for a member that reads no
+# variable and rests on the premise of a library's values all the same
+# (Contracts::LIBRARY_VALUES): a name that a text computes takes the type
+# away only where the text spells it as well.
+# `core:` names each method of Ruby's own classes that the bodies call, as
+# TimeWithZone#hour calls `Time#hour`: the app must answer each with Ruby's
+# own method or with a def of by: that has the name, and its texts are
+# read for each as closed: reads them for calls:, with closed: or not.
+# `core_as:` names, by such a call, the def of by: that answers it under
+# another name, as `Time#plus_with_duration` does `Time#+`.
+# `variables:` names the instance variables of the object that the bodies
+# read the value from, where no reader or accessor makes them: by: holds
+# each def of the contract's gems that writes one, and a write of the
+# app's on such an object takes the type away, as with keeps:.
+# `alias_of:` is the name of the method that this one is an alias of, a def
+# of by: or, with shape: and the text of the statement in defined_by:, one
+# of Ruby's own.
+# `compiled:` names the methods, on self, that the compiled code of
+# each method may call, for methods the library makes from text in a
+# batch, as Action View's tag builder makes one for each element: no
+# line of a file shows such a method's body, so the booted app reads
+# its compiled code, and the type stands where every way out returns
+# what one of these calls gives. They are in `by:`, `expands:` names
+# where the booted app reads the names, which the method holds as
+# `%{element}`, and `shape:` is the parameters.
+      # `kept_names:` names the methods whose value the bodies give and that
+      # calls: cannot name, since no def of by: is theirs, as
+      # `_run_destroy_callbacks` or `is_a?`: a text of the app that defines
+      # one, on any class, takes the type away. What a gem defines there is
+      # for `assumes`. With expands:, a name may hold a value's keys.
+      # `writers_by:` names more methods whose bodies the type stands on, for
+      # what they write and not for what they give, as Persistence#reload
+      # writes the variable that new_record? reads. Their bodies are
+      # premises as those of by: are, but where another contract types the
+      # result of one and an app loses that type, this one stays.
+      # `moved_from:` names the method under the module that defines it in an
+      # earlier version of the gem, where a newer version moved the def to
+      # this one. The shop's lock holds the earlier version, so the member
+      # takes its parameters from there and its file from the reviewed list,
+      # in a `part:` the lock may lack. An app holds one of the two, with a
+      # body and parameters of its own to compare, so a type never stands on
+      # the other module's def.
+      # `makes:` names each class whose `new` gives the value the type
+      # names: the gem asks the booted app and the app's texts who answers
+      # `new` there, and what else may stand under the class's name.
 def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [], calls: [], closed: false)
+                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], kept_names: [], writers_by: [], moved_from: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
-               elsif generator then MADE_METHOD
+               elsif generator || compiled.any? then MADE_METHOD
                else GIVEN_METHOD
                end
         raise ArgumentError, "gives #{method.inspect}: name an instance method as Owner#name, or a method of the object as Owner::<<self#name" unless method.is_a?(String) && method.match?(form)
@@ -253,13 +304,14 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: by: names the methods the type stands on, and is not empty" if by.empty?
         wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
         raise ArgumentError, "gives #{method}: by: names each method as Owner#name, Owner::<<self#name for a method of class << self, or Owner.name for one of def self.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
-        raise ArgumentError, "gives #{method}: defined_by: and shape: go together" unless defined_by.nil? == shape.nil?
+        raise ArgumentError, "gives #{method}: writers_by: names methods as by: does, and none of by:" unless (writers_by & by).empty? && writers_by.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) }
+        raise ArgumentError, "gives #{method}: defined_by: and shape: go together, or shape: goes with compiled:" unless (defined_by.nil? && compiled.empty?) == shape.nil?
         raise ArgumentError, "gives #{method}: defined_by: is the text of one statement" unless defined_by.nil? || (defined_by.is_a?(String) && !defined_by.strip.empty?)
 
         raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
-        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, or through:" if writers.any? && reads.nil? && keeps.nil? && through.nil?
+        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, through:, or generator:, or the writer that the statement of defined_by: makes beside the reader" if writers.any? && [reads, keeps, through, generator].none? && (defined_by.nil? || writers != ["#{method.split("#", 2).last}="])
         accessor = keeps && !keeps.include?("%{") ? "#{keeps.delete_prefix('@')}=" : nil
         # With through:, writers: keeps some of the reader's, which the builder
         # checks against the reader's row (Shipped.through).
@@ -275,18 +327,39 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: generator: names a method of by:" unless generator.nil? || by.include?(generator)
         raise ArgumentError, "gives #{method}: a made method names the def line that makes it with defined_by: and shape:" if generator && defined_by.nil?
         named = [answered_by ? method.split("#", 2).last : method, keeps].compact.any? { _1.include?("%{") }
-        raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method" unless named == !generator.nil?
+        raise ArgumentError, "gives #{method}: the name and keeps: hold %{...} exactly when generator: names the def that makes the method, or compiled: what its code calls" unless named == (!generator.nil? || compiled.any?)
+        if compiled.any?
+          raise ArgumentError, "gives #{method}: compiled: goes with expands:, and without defined_by:, reads:, through:, keeps:, generator:, and partial:" if expands.nil? || defined_by || reads || through || keeps || generator || partial
+          raise ArgumentError, "gives #{method}: compiled: names methods of by: that the code calls on self, by their names" unless compiled.all? { |name| by.include?("#{method.split("#", 2).first}##{name}") }
+        end
         raise ArgumentError, "gives #{method}: the type holds %{...} only with expands:, which names where the app reads the values" if (named || !answered_by.nil? || type.include?("%{")) && expands.nil?
 
         raise ArgumentError, "gives #{method}: a partial type is made by a generator for each value, so partial: goes with generator: and expands:" if partial && (generator.nil? || expands.nil?)
         assumes = Array(assumes)
         raise ArgumentError, "gives #{method}: assumes: is a list of sentences" unless assumes.all? { _1.is_a?(String) && !_1.strip.empty? }
         calls = Array(calls)
-        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name" unless calls.all? { by.include?(_1) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
+        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name, or with keeps: or a gate a reader of its owner" unless calls.all? { |call| (by.any? { |body| body.sub(/@\d+\z/, "") == call } || ((keeps || expands) && call.to_s.start_with?("#{method.split("#").first}#"))) && call.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
+        raise ArgumentError, "gives #{method}: library_value: goes with closed: true or variables:" unless [true, false].include?(library_value) && (closed || Array(variables).any? || !library_value)
+        core = Array(core)
+        raise ArgumentError, "gives #{method}: core: names methods of Ruby's own classes, as Time#hour" unless core.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) }
+        raise ArgumentError, "gives #{method}: core_as: names a def of by: for a method of core:" unless core_as.all? { |call, body| core.include?(call) && by.include?(body) }
+        variables = Array(variables)
+        raise ArgumentError, "gives #{method}: variables: names instance variables, as \"@time\"" unless variables.all? { _1.is_a?(String) && _1.match?(/\A@[a-z_]\w*\z/) }
+        unless alias_of.nil? || (alias_of.is_a?(String) && !alias_of.include?("#") && (by.include?("#{answered_by || method.split("#", 2).first}##{alias_of}") || defined_by) && [reads, keeps, generator].none?)
+          raise ArgumentError, "gives #{method}: alias_of: is the name of a def of by: on the same owner, or goes with defined_by: and shape:"
+        end
+        unless moved_from.nil? || (moved_from.is_a?(String) && moved_from.match?(GIVEN_METHOD) && moved_from != method && moved_from.split("#", 2).last == method.split("#", 2).last && by.include?(method) &&
+                                   [defined_by, reads, through, keeps, generator, expands, answered_by, alias_of].none? && writers.empty? && compiled.empty?)
+          raise ArgumentError, "gives #{method}: moved_from: names the same method where an earlier version of the gem defines it, as Owner#name, and by: names the method itself, a plain def"
+        end
+        kept_names = Array(kept_names)
+        raise ArgumentError, "gives #{method}: kept_names: names methods, as _run_destroy_callbacks" unless kept_names.all? { _1.is_a?(String) && _1.match?(expands ? /\A[a-z_%][\w%{}]*[?!=]?\z/ : /\A[a-z_]\w*[?!=]?\z/) }
+        makes = Array(makes)
+        raise ArgumentError, "gives #{method}: makes: names classes, as Arel::Table" unless makes.all? { _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of:, compiled:, kept_names:, writers_by:, moved_from: }
 
       end
 
@@ -306,7 +379,10 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
       # instance of the library's own class answers, as FactoryBot's
       # definition proxy answers any name it does not define, so the gem
       # declares the name wherever the facts describe the class.
-      def answers(method = nil, type = nil, by: nil, answered_by: nil, reads: nil, forwards_to: nil, on_include: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [])
+      # `where_typed:` names a method that this contract gives a type, on the
+      # same bodies and calls of Ruby's own: where the app leaves that one
+      # untyped, the answer is untyped too.
+      def answers(method = nil, type = nil, by: nil, answered_by: nil, reads: nil, forwards_to: nil, on_include: nil, enabled_by: nil, required: nil, expands: nil, untyped: nil, overridden_by: [], where_typed: nil)
         return @answers if method.nil?
 
         raise ArgumentError, "answers #{method.inspect}: name an instance method as Owner#name" unless method.is_a?(String) && method.match?(MADE_METHOD)
@@ -334,7 +410,9 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         end
         raise ArgumentError, "answers #{method}: the name or type holds %{...} exactly when expands: names where the app reads the values" unless (method + type).include?("%{") == !expands.nil?
 
-        @answers << { method:, type:, by:, answered_by:, reads:, forwards_to:, on_include:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by) }
+        raise ArgumentError, "answers #{method}: where_typed: names a method that this contract gives a type, as String#inquiry" unless where_typed.nil? || (@gives || []).any? { _1.fetch(:method) == where_typed }
+
+        @answers << { method:, type:, by:, answered_by:, reads:, forwards_to:, on_include:, enabled_by:, required:, expands:, untyped:, overridden_by: Array(overridden_by), where_typed: }
       end
 
       # A before callback of a library that stops the request unless a
@@ -429,6 +507,53 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         @writes << { method:, by: }
       end
 
+      # A method of a library that raises for a value of another class than
+      # the one it asks for, as Active Record's association writers do. The
+      # gem then says the class of a parameter that every run of a method
+      # of the app hands there, where the app holds the reviewed bodies of
+      # `by:`, which names the method and every method between a call that
+      # the gem reads and the one that raises.
+      def raises(method = nil, by: nil)
+        return @raises if method.nil?
+
+        raise ArgumentError, "raises #{method.inspect}: name the method as Owner#name" unless method.is_a?(String) && method.match?(INSTANCE_METHOD)
+        by = Array(by)
+        raise ArgumentError, "raises #{method}: by: names the method and every method between a call and it, so it holds #{method}" unless by.include?(method)
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "raises #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @raises << { method:, by: }
+      end
+
+      # What a method of a library asks of the value that it is handed at a
+      # place: `place:` is the index of a positional argument, or the name
+      # of a keyword as a String. `asks:` holds the methods that every call
+      # which comes back has called on the value, and `passes:` which of
+      # nil and false it takes beside them ("nil", "false"). `any: true`
+      # says that no way through the method asks for a method that some
+      # object lacks, keeps the value, gives it back, or hands it to code
+      # that may. `asks:` then holds what some way calls that every object
+      # answers, as to_s, and `calls:` the methods it runs on an object of the
+      # app's own. `Owner#*` is every method of the owner that Interfaces
+      # shows to be one of its elements, and the place "**" each value of a
+      # keyword rest. `by:` names the method and every method that the value
+      # goes through. The method is named as the checker names it, with no
+      # `::` in front.
+      def place(method = nil, place: nil, asks: [], passes: [], any: false, calls: [], by: nil)
+        return @places if method.nil?
+
+        by = Array(by)
+        raise ArgumentError, "place #{method.inspect}: name the method as Owner#name or Owner.name" unless method.is_a?(String) && method.match?(PREMISE_METHOD)
+        raise ArgumentError, "place #{method}: place: is an index or the name of a keyword" unless (place.is_a?(Integer) && !place.negative?) || place.is_a?(String)
+        raise ArgumentError, "place #{method}: say what it asks for, or any: true" unless any ? passes.empty? : !asks.empty?
+        raise ArgumentError, "place #{method}: passes: holds nil and false by their names" unless (passes - %w[nil false]).empty?
+        raise ArgumentError, "place #{method}: by: names every method that the value goes through" if by.empty?
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "place #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @places << { method:, place:, asks:, passes:, any:, calls:, by: }
+      end
+
       # A method of a library that keeps the block it is given, and the
       # blocks given to the calls on the object it yields to that block,
       # and runs the one it picks with `call`, as Action Controller's
@@ -464,6 +589,13 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
       # helpers to the tests of its subclasses, where the app holds the
       # reviewed bodies of `by:`, which names every method on the way.
       def routed_tests(klass = nil, by: nil) = test_rule(:routed_tests, @routed_tests, klass, by)
+
+      # A module of a library for spec groups whose `helper` gives the view
+      # that Action View makes for a test, with the helpers that a direct
+      # subclass of Action Controller's base gets, as RSpec's helper specs
+      # do. The gem then types `helper` with that view, where the app holds
+      # the reviewed bodies of `by:`, which names every method on the way.
+      def tested_views(klass = nil, by: nil) = test_rule(:tested_views, @tested_views, klass, by)
 
       def test_rule(word, rows, klass, by)
         return rows if klass.nil?

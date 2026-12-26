@@ -1,0 +1,106 @@
+# Generated from lib/sigfactory/refusals/built_values.rb with RBS::Inline
+
+module Sigfactory
+  # The reads of a value that `initialize` wrote:
+  #
+  #     def initialize(text)
+  #       @text = text
+  #       @errors = []
+  #     end
+  #
+  #     def errors = @errors
+  #     def valid? = errors.empty?
+  #
+  # A program that loads objects from data, or calls methods by names it
+  # computes, may make one that never ran `initialize`, so the type of
+  # `@errors` holds a nil: a type is true of every object. The line asks for
+  # nothing, though, since each object that `new` made has the list.
+  #
+  # A read of the variable itself gets a note where the def has room for one
+  # (Guarded). A def of one line has none, and neither has a call of a reader.
+  # `edits` writes `(@started||::Kernel.raise)` in place of each such read, and
+  # `reader_edits` `(errors||::Kernel.raise)` in place of a call that reaches
+  # such readers alone, and the checker says what is left of its refusals
+  # (LiteralShapes), an argument's too: `Time.now - @started`. Where another
+  # nil of the same call shows only then, as the block of `@items.each(&)`,
+  # `given?` says that this one asks for nothing (CLI#without_ruled_nils).
+  #
+  # It is pure: the variables (Assigned.built), the readers, the checker's
+  # calls, and a text or a diagnostic in, the places of the text and what to
+  # write there, or whether the refused nil is one of these, out.
+  # It knows Prism and nothing of Steep or files.
+  class BuiltValues
+    @built: Set[[ String, String ]]
+
+    @readers: Hash[String, [ String, String ]]
+
+    @text: ^(String) -> String?
+
+    @trees: Hash[String, Prism::ProgramNode]
+
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+    # The variable that a def with no parameter gives, where its body is
+    # that read alone.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> String?
+    def self.read_in: (Prism::DefNode) -> String?
+
+    # The reads of such variables in the defs that hold no note on them, by
+    # path, each place as FilteredLists gives it. variables are the owner, the
+    # name, and the type of each, and noted the lines of the notes by path and
+    # name. One that may hold false is left as it is.
+    # @rbs files: Hash[String, String]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs noted: Hash[[String, String], Array[Integer]]
+    # : (Hash[String, String], Array[[String, String, String]], Hash[[String, String], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits: (Hash[String, String], Array[[ String, String, String ]], Hash[[ String, String ], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> Array[Prism::Location]
+    def self.reads: (Prism::Node, String) -> Array[Prism::Location]
+
+    # built holds the variables, by owner and name, and readers the methods
+    # that give a variable, by the name the checker gives each.
+    # @rbs built: Set[[String, String]]
+    # @rbs readers: Hash[String, [String, String]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &text: (String) -> String?
+    # : (Set[[String, String]], Hash[String, [String, String]], Array[Parameters::Call]) { (String) -> String? } -> void
+    def initialize: (Set[[ String, String ]], Hash[String, [ String, String ]], Array[Parameters::Call]) { (String) -> String? } -> void
+
+    # Whether the diagnostic refuses a call for a nil on such a value.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def given?: (Diagnostic) -> bool
+
+    # The calls of a reader of such a variable. Each place is as FilteredLists
+    # gives it.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[FilteredLists::place]
+    def reader_edits: (String, String) -> Array[FilteredLists::place]
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs &block: (Prism::Location) -> void
+    # : (Prism::Node, String) { (Prism::Location) -> void } -> void
+    def calls_in: (Prism::Node, String) { (Prism::Location) -> void } -> void
+
+    # Whether the call reaches readers of such variables alone.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def reader?: (Prism::CallNode, String) -> bool
+
+    # The refused call, and the class that its def is written in.
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Diagnostic, Array[String]) -> [Prism::CallNode, String]?
+    def refused: (Prism::Node, Diagnostic, Array[String]) -> [ Prism::CallNode, String ]?
+  end
+end

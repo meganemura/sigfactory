@@ -1,0 +1,209 @@
+# Generated from lib/sigfactory/doubts/handed_modules.rb with RBS::Inline
+
+module Sigfactory
+  # Which modules the texts may put on an object of a library's class. It
+  # reads where the name of a module stands as a value, since any code that
+  # gets the module may mix it in, and lists the places that hand it to
+  # nothing: the direct body of an own class that includes it, a question
+  # about it, a receiver, and the front of a longer name. It is pure: the
+  # texts in, the last names of the modules out. It knows Prism and nothing
+  # of files, Rails, or what the booted app holds.
+  class HandedModules
+    # The methods of libraries that mix their arguments in, besides Ruby's
+    # own mixers: a relation takes modules, and so does a refinement.
+    LIBRARY_MIXERS: Array[Symbol]
+
+    # The keyword that hands a module to a macro, as in
+    # `has_many :lines, extend: Totals`.
+    KEYWORD: String
+
+    # The calls that take a module, or its name, and give it to no code: they
+    # ask about it, say how it is loaded or seen, or name what a group of
+    # examples is about. A group that mixes in `described_class` hands on a
+    # value that is no constant.
+    ASKING: Array[Symbol]
+
+    # The calls on a module that give it back, or give it to a block as the
+    # argument or as self.
+    KEEPING: Array[Symbol]
+
+    # The nodes whose code runs on another self, or later.
+    APART: Array[singleton(Prism::Node)]
+
+    # Where a text may give the words of an expectation to every object, a
+    # class too.
+    EXPECTS_ANYWHERE: Regexp
+
+    # A text that is the name of a constant.
+    NAME: Regexp
+
+    # The modules that may land on any object, nil where any module may.
+    attr_reader names: Set[String]?
+
+    type home = :own | :singleton | :object | :any
+
+    @locals: Hash[Symbol, Array[Prism::Node?]]
+
+    @mirrors: Set[String]
+
+    @held: Hash[String, Set[String?]]
+
+    @modules: Set[String]
+
+    @boot: ClosedWorld::Boot
+
+    @constants: HeldConstants
+
+    @own: Set[String]
+
+    @opened: Set[String]
+
+    @library: ^(String) -> bool
+
+    @any: bool
+
+    @found: Set[String]
+
+    @matchers: Set[Prism::Node]
+
+    # Whether `expect` and `is_expected` are RSpec's alone, and given to
+    # examples alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs boot: ClosedWorld::Boot
+    # : (Hash[String, String], ClosedWorld::Boot) -> bool
+    def self.expects?: (Hash[String, String], ClosedWorld::Boot) -> bool
+
+    # The calls of `include` that are RSpec's matcher: those in what an
+    # expectation is given, as `expect(page).to include(card.title)`. Ruby
+    # runs `expect` first, and on a class, where `include` would mix a module
+    # in, that raises.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.matchers: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether a call on the node runs an expectation's first word before all
+    # else.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.expectation?: (Prism::Node?) -> bool
+
+    # spaces are the classes and modules that the texts open, library says
+    # of a name whether the signatures of a library declare it, and boot is
+    # what the texts make modules with.
+    # @rbs texts: Hash[String, String]
+    # @rbs spaces: Array[Outline::Namespace]
+    # @rbs library: ^(String) -> bool
+    # @rbs boot: ClosedWorld::Boot
+    # : (Hash[String, String], Array[Outline::Namespace], ^(String) -> bool, ClosedWorld::Boot) -> void
+    def initialize: (Hash[String, String], Array[Outline::Namespace], ^(String) -> bool, ClosedWorld::Boot) -> void
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # The modules with those that their bodies mix in, nil for one that the
+    # text does not settle.
+    # @rbs found: Set[String]
+    # : (Set[String]) -> Set[String?]
+    def closed: (Set[String]) -> Set[String?]
+
+    # Home says what self is where a node runs: :own is the class or module
+    # that the last of the bodies around it opens, one of the texts' own, or
+    # a class that this module lands on. :singleton is its singleton class,
+    # and :object an object of it, in an instance method. :any is any object.
+    # @rbs node: Prism::Node
+    # @rbs home: home
+    # @rbs around: Array[String]
+    # : (Prism::Node, home, Array[String]) -> void
+    def walk: (Prism::Node, home, Array[String]) -> void
+
+    # What a node compares a value with.
+    # @rbs node: Prism::WhenNode | Prism::RescueNode | Prism::InNode | Prism::MatchPredicateNode | Prism::MatchRequiredNode
+    # : (Prism::WhenNode | Prism::RescueNode | Prism::InNode | Prism::MatchPredicateNode | Prism::MatchRequiredNode) -> Array[Prism::Node]
+    def asked: (Prism::WhenNode | Prism::RescueNode | Prism::InNode | Prism::MatchPredicateNode | Prism::MatchRequiredNode) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs home: home
+    # @rbs around: Array[String]
+    # : (Prism::Node, home, Array[String]) -> void
+    def inside: (Prism::Node, home, Array[String]) -> void
+
+    # @rbs name: String
+    # : (String) -> void
+    def value: (String) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs home: home
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, home, Array[String]) -> void
+    def call: (Prism::CallNode, home, Array[String]) -> void
+
+    # The block of a concern runs on the classes that the concern lands on.
+    # @rbs node: Prism::CallNode
+    # @rbs home: home
+    # : (Prism::CallNode, home) -> home
+    def block_home: (Prism::CallNode, home) -> home
+
+    # A method of a module is one of the module's own objects too where the
+    # module extends itself.
+    # @rbs node: Prism::DefNode
+    # @rbs home: home
+    # @rbs around: Array[String]
+    # : (Prism::DefNode, home, Array[String]) -> home
+    def self_of: (Prism::DefNode, home, Array[String]) -> home
+
+    # The last names of the modules that hold their own methods.
+    # @rbs node: Prism::Node
+    # @rbs around: String?
+    # : (Prism::Node, String?) -> Array[String]
+    def mirrors: (Prism::Node, String?) -> Array[String]
+
+    # @rbs node: Prism::CallNode
+    # @rbs mixed: Array[Prism::Node?]
+    # @rbs home: home
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, Array[Prism::Node?], home, Array[String]) -> void
+    def mix: (Prism::CallNode, Array[Prism::Node?], home, Array[String]) -> void
+
+    # Whether a receiver is a class or a module of the texts' own.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def own?: (Prism::Node?) -> bool
+
+    # What a call hands to a library that is known to mix it in. A module
+    # that any other call takes is a value, which the walk counts.
+    # @rbs node: Prism::CallNode
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, Array[String]) -> void
+    def hand_on: (Prism::CallNode, Array[String]) -> void
+
+    # @rbs node: Prism::Node?
+    # @rbs home: home
+    # @rbs around: Array[String]
+    # : (Prism::Node?, home, Array[String]) -> void
+    def hand: (Prism::Node?, home, Array[String]) -> void
+
+    # The names of the bodies that the defs of a module with no name count
+    # for, where the text shows that the value is such a module: a
+    # Module.new, a local that holds one, what a method that ends with one
+    # gives, or the module of an app's routes. Else nil.
+    # @rbs node: Prism::Node?
+    # @rbs around: Array[String]
+    # : (Prism::Node?, Array[String]) -> Array[String]?
+    def made: (Prism::Node?, Array[String]) -> Array[String]?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def plain?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def word?: (Prism::Node) -> bool
+  end
+end

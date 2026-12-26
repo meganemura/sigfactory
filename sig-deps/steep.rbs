@@ -1,6 +1,6 @@
 # The parts of Steep that lib/ names. Steep ships no signatures, and lib/
 # treats every value it gets from Steep as untyped, so these declare names
-# only. Project is the one file that calls them.
+# only. Project and OtherOverloads are the files that call them.
 module Steep
   def self.logger: () -> untyped
 
@@ -29,7 +29,7 @@ module Steep
       def self.type_check: (source: untyped, subtyping: untyped, constant_resolver: untyped, cursor: Integer?) -> untyped
       def initialize: (project: Project) -> void
       def update: (changes: Hash[Pathname, Array[untyped]]) -> untyped
-      def typecheck_source: (path: Pathname, target: untyped) -> Array[untyped]?
+      def typecheck_source: (path: Pathname, target: untyped) -> untyped
       def validate_signature: (path: Pathname, target: untyped) -> untyped
       def signature_validation_diagnostics: () -> Hash[Symbol, Hash[Pathname, Array[untyped]]]
       def source_files: () -> Hash[Pathname, untyped]
@@ -60,12 +60,24 @@ module Steep
     def method_name: () -> Symbol
   end
 
+  # Its own methods that sigfactory wraps (SteepJoins).
+  class TypeConstruction
+    def union_type: (*untyped) -> untyped
+    def union_type_unify: (*untyped) -> untyped
+    def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
+    def type_hash: (untyped, hint: untyped) -> untyped
+  end
+
   class Typing
     class UnknownNodeError < StandardError
     end
   end
 
   module TypeInference
+    # What a test says of the value it asks (SteepJoins::Tests).
+    class LogicTypeInterpreter
+    end
+
     module MethodCall
       # A call Steep found a method for, and whose arguments fit it.
       class Typed
@@ -77,23 +89,109 @@ module Steep
       class Untyped
       end
     end
+
+    class SendArgs
+      def initialize: (node: untyped, arguments: Array[untyped], type: untyped) -> void
+      def each: () { (untyped) -> void } -> [untyped, Array[untyped]]
+
+      class PositionalArgs
+        class NodeParamPair
+          def node: () -> untyped
+          def param: () -> untyped
+        end
+      end
+
+      class KeywordArgs
+        class ArgTypePairs
+          def pairs: () -> Array[[untyped, untyped]]
+        end
+      end
+    end
+  end
+
+  module Interface
+    class Substitution
+      def self.build: (Array[Symbol] vars, Array[untyped] types) -> untyped
+    end
+
+    class Builder
+      class Config
+        def initialize: (self_type: untyped, variable_bounds: untyped, ?class_type: untyped, ?instance_type: untyped) -> void
+      end
+    end
+  end
+
+  module Subtyping
+    class Relation
+      def initialize: (sub_type: untyped, super_type: untyped) -> void
+    end
+
+    class Constraints
+      def self.empty: () -> untyped
+    end
   end
 
   module AST
+    module Builtin
+      def self.any_type: () -> untyped
+      def self.nil_type: () -> untyped
+
+      # Values that answer instance_type, as the modules below do.
+      String: untyped
+      Integer: untyped
+
+      module Hash
+        def self.instance_type: (untyped key, untyped value) -> untyped
+        def self.instance_type?: (untyped) -> boolish
+      end
+
+      module Symbol
+        def self.instance_type: () -> untyped
+      end
+    end
+
     module Types
+      class Self
+        def self.instance: () -> untyped
+      end
+
       class Any
+        def self.instance: () -> untyped
+      end
+
+      class Top
+        def self.instance: () -> untyped
+      end
+
+      class Bot
       end
 
       class Tuple
       end
 
       class Record
+        def elements: () -> Hash[untyped, untyped]
+        def required_keys: () -> Set[untyped]
+      end
+
+      class Literal
+        def initialize: (value: untyped) -> void
+      end
+
+      class Proc
+        def initialize: (type: untyped, block: untyped, self_type: untyped) -> void
       end
 
       class Nil
+        def self.instance: () -> untyped
+      end
+
+      class Boolean
+        def self.instance: () -> untyped
       end
 
       class Union
+        def self.build: (types: Array[untyped]) -> untyped
         def types: () -> Array[untyped]
       end
 

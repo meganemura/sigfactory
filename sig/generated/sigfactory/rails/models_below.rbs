@@ -1,0 +1,96 @@
+# Generated from lib/sigfactory/rails/models_below.rb with RBS::Inline
+
+module Sigfactory
+  # The methods Rails makes for a model that a model below it answers another
+  # way: `class CentPrice < Price` may declare an attribute or an association
+  # of Price again, or define a method with a reader's name. A record of
+  # CentPrice goes wherever the code takes a Price, and no checker compares the
+  # two, so what Price#fee gives is what neither class alone says. Pure: the
+  # models and the namespaces of the facts in, the names with the reason out,
+  # by the upper model. The app's own methods are not asked about here: their
+  # family (Signatures::Writer#own_methods) compares its bodies.
+  class ModelsBelow
+    @models: Hash[String, Facts::Model]
+
+    @namespaces: Hash[String, Facts::Namespace]
+
+    @patterns: Hash[Symbol, Array[String]]
+
+    # patterns are the names Rails makes for an attribute, an alias, and an
+    # association, as Signatures writes them.
+    # @rbs models: Array[Facts::Model]
+    # @rbs namespaces: Array[Facts::Namespace]
+    # @rbs patterns: Hash[Symbol, Array[String]]
+    # : (Array[Facts::Model], Array[Facts::Namespace], Hash[Symbol, Array[String]]) -> void
+    def initialize: (Array[Facts::Model], Array[Facts::Namespace], Hash[Symbol, Array[String]]) -> void
+
+    # By the upper model and the side of the method, each name with the
+    # model below that answers it another way. A nil name stands for every
+    # name: the lower one mixes in a module whose methods no fact gives.
+    # : () -> Hash[[String, bool], Hash[String?, String]]
+    def answers: () -> Hash[[ String, bool ], Hash[String?, String]]
+
+    private
+
+    # The classes above a class, nearest first.
+    # @rbs name: String
+    # : (String) -> Array[String]
+    def above: (String) -> Array[String]
+
+    # The methods the lower class defines itself, on the one side or the
+    # other, or takes from a module that the upper one does not have.
+    # @rbs below: String
+    # @rbs upper: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> Array[String?]
+    def defined: (String, String, bool) -> Array[String?]
+
+    # The modules whose methods a class's objects have, or the class itself,
+    # by its own statements or through another module.
+    # @rbs namespace: Facts::Namespace?
+    # @rbs singleton: bool
+    # : (Facts::Namespace?, bool) -> Array[String]
+    def mixed: (Facts::Namespace?, bool) -> Array[String]
+
+    # @rbs mod: String
+    # : (String) -> Array[String?]
+    def names: (String) -> Array[String?]
+
+    # The names that Rails makes for both models, or for the lower one over
+    # a method of the upper one, where the two differ.
+    # @rbs upper: Facts::Model
+    # @rbs below: Facts::Model
+    # : (Facts::Model, Facts::Model) -> Array[String]
+    def made: (Facts::Model, Facts::Model) -> Array[String]
+
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def attributes: (Facts::Model) -> Array[String]
+
+    # @rbs model: Facts::Model
+    # @rbs name: String
+    # : (Facts::Model, String) -> Facts::Attribute?
+    def attribute: (Facts::Model, String) -> Facts::Attribute?
+
+    # Whether a read of the lower model's attribute gives nothing that a read
+    # of the upper one's does not.
+    # @rbs upper: Facts::Attribute?
+    # @rbs below: Facts::Attribute?
+    # : (Facts::Attribute?, Facts::Attribute?) -> bool
+    def alike?: (Facts::Attribute?, Facts::Attribute?) -> bool
+
+    # The names of each association the two declare another way. A foreign
+    # key alone changes no type, and neither does an optional record that the
+    # upper reader may miss too. Where only the lower one may miss it, the
+    # writers take the same class still.
+    # @rbs upper: Facts::Model
+    # @rbs below: Facts::Model
+    # : (Facts::Model, Facts::Model) -> Array[String]
+    def associations: (Facts::Model, Facts::Model) -> Array[String]
+
+    # @rbs kind: Symbol
+    # @rbs name: String
+    # : (Symbol, String) -> Array[String]
+    def spelled: (Symbol, String) -> Array[String]
+  end
+end

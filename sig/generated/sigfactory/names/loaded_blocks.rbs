@@ -1,0 +1,80 @@
+# Generated from lib/sigfactory/names/loaded_blocks.rb with RBS::Inline
+
+module Sigfactory
+  # The blocks that Zeitwerk runs with a class it has loaded, as in
+  # `Rails.autoloaders.main.on_load("Shelf") { |shelf| shelf.include Loud }`.
+  # The string names the class, so the block's parameter holds that constant.
+  # Every reader that asks what a call mixes in looks for a constant, so the
+  # texts are given to them with the constant in place of the parameter: one
+  # place here, in place of a rule in each reader. It is pure: texts in,
+  # texts out, each line where it was. It knows Prism and nothing of Steep,
+  # files, or which classes the app has.
+  module LoadedBlocks
+    # The loaders that Rails sets up. Any other object may have an on_load of
+    # its own.
+    LOADERS: Array[String]
+
+    # A text that may give a loader another on_load, or Rails other loaders.
+    REPLACES: Regexp
+
+    # The path of a constant, which is all that on_load takes for one class.
+    PATH: Regexp
+
+    # What may write the parameter where no node of the block says so: the
+    # block of another call, which that call may ask for its binding.
+    HIDING: Array[Class]
+
+    # Whether the loaders of the app are Rails' own, as far as all of its
+    # texts say.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.plain?: (Hash[String, String]) -> bool
+
+    # The texts with the constant in place of the parameter. The same object
+    # where no text has such a block.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.named: (Hash[String, String]) -> Hash[String, String]
+
+    # The paths of the constants whose blocks a text gives to a loader.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.paths: (String) -> Array[String]
+
+    # The path that a call gives a loader's on_load, nil for any other node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.path: (Prism::Node) -> String?
+
+    # The text with its blocks changed, nil where it has none.
+    # @rbs text: String
+    # : (String) -> String?
+    def self.in_text: (String) -> String?
+
+    # The reads of the parameter of a block that such a call takes, each with
+    # the constant.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[[Prism::Location, String]]
+    def self.edits_of: (Prism::CallNode) -> Array[[ Prism::Location, String ]]
+
+    # The name of the first parameter, :it where the block has none.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Symbol?
+    def self.parameter: (Prism::BlockNode) -> Symbol?
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.writes?: (Prism::Node, Symbol) -> bool
+
+    # A call that may write a local by its name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.hidden?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.read?: (Prism::Node, Symbol) -> bool
+  end
+end

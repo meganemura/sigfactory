@@ -1,0 +1,64 @@
+# Generated from lib/sigfactory/doubts/written_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts and the calls the checker found in them in,
+  # the defs that read the value of an attribute's write (`jar[:a] = value`,
+  # `form.tags = value`) where that value is a collection out. Ruby gives
+  # the collection itself after the writer ran, and the writer may have
+  # filled it: a cookie jar puts a path and a time into the options it is
+  # given. The checker takes the collection's type from the text, so Results
+  # leaves those defs' results untyped. It knows Prism and nothing of Steep,
+  # Rails, or files.
+  #
+  # It asks no writer what it does, since the one that runs may be another
+  # than the text shows. A value that nothing reads is no matter here.
+  module WrittenValues
+    # The writes with a target among several values, whose value holds what
+    # each target was given.
+    TARGETS: Array[singleton(Prism::Node)]
+
+    # The literals that a writer can fill.
+    LITERALS: Array[singleton(Prism::Node)]
+
+    # The nodes that give the value of one of their parts.
+    WAYS: Array[singleton(Prism::Node)]
+
+    # A text that may give the name Hash, or its writer, another body.
+    OWN_HASH: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Hash[String, String], Array[Parameters::Call]) -> Hash[[String, Integer], RepeatedReads::Found]
+    def self.of: (Hash[String, String], Array[Parameters::Call]) -> Hash[[ String, Integer ], RepeatedReads::Found]
+
+    # What stands in front of `<<`, out of its parentheses.
+    # : (Prism::Node) -> Prism::Node?
+    def self.added_to: (Prism::Node) -> Prism::Node?
+
+    # : (Prism::Node?) -> Prism::Node?
+    def self.unwrapped: (Prism::Node?) -> Prism::Node?
+
+    # Whether the node writes a collection through a method. The block says
+    # it of a call by the type the checker gave its value.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) { (Prism::CallNode) -> boolish } -> boolish
+    def self.fills?: (Prism::Node) { (Prism::CallNode) -> boolish } -> boolish
+
+    # The write of `Hash.new { |hash, key| hash[key] = [] }`, where it is the
+    # one statement of the block. Ruby hands the block the Hash it makes.
+    # : (Prism::Node) -> Prism::Node?
+    def self.default: (Prism::Node) -> Prism::Node?
+
+    # Whether one of the ways through the value is such a literal.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
+
+    # What a def's body ends with, on each way that the text shows as a
+    # branch: a write there gives its value to the result and to nothing
+    # else in the def.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?) -> Array[Prism::Node]
+  end
+end

@@ -4,33 +4,33 @@ class ::Numeric
   def blank?: () -> false
   def byte: () ?{ (untyped) -> untyped } -> untyped
   def bytes: () ?{ (untyped) -> untyped } -> untyped
-  def day: () ?{ (untyped) -> untyped } -> untyped
-  def days: () ?{ (untyped) -> untyped } -> untyped
+  def day: () -> ::ActiveSupport::Duration
+  def days: () -> ::ActiveSupport::Duration
   def exabyte: () ?{ (untyped) -> untyped } -> untyped
   def exabytes: () ?{ (untyped) -> untyped } -> untyped
-  def fortnight: () ?{ (untyped) -> untyped } -> untyped
-  def fortnights: () ?{ (untyped) -> untyped } -> untyped
+  def fortnight: () -> ::ActiveSupport::Duration
+  def fortnights: () -> ::ActiveSupport::Duration
   def gigabyte: () ?{ (untyped) -> untyped } -> untyped
   def gigabytes: () ?{ (untyped) -> untyped } -> untyped
-  def hour: () ?{ (untyped) -> untyped } -> untyped
-  def hours: () ?{ (untyped) -> untyped } -> untyped
+  def hour: () -> ::ActiveSupport::Duration
+  def hours: () -> ::ActiveSupport::Duration
   def html_safe?: () ?{ (untyped) -> untyped } -> untyped
   def in_milliseconds: () ?{ (untyped) -> untyped } -> untyped
   def kilobyte: () ?{ (untyped) -> untyped } -> untyped
   def kilobytes: () ?{ (untyped) -> untyped } -> untyped
   def megabyte: () ?{ (untyped) -> untyped } -> untyped
   def megabytes: () ?{ (untyped) -> untyped } -> untyped
-  def minute: () ?{ (untyped) -> untyped } -> untyped
-  def minutes: () ?{ (untyped) -> untyped } -> untyped
+  def minute: () -> ::ActiveSupport::Duration
+  def minutes: () -> ::ActiveSupport::Duration
   def petabyte: () ?{ (untyped) -> untyped } -> untyped
   def petabytes: () ?{ (untyped) -> untyped } -> untyped
   def present?: () -> true
-  def second: () ?{ (untyped) -> untyped } -> untyped
-  def seconds: () ?{ (untyped) -> untyped } -> untyped
+  def second: () -> ::ActiveSupport::Duration
+  def seconds: () -> ::ActiveSupport::Duration
   def terabyte: () ?{ (untyped) -> untyped } -> untyped
   def terabytes: () ?{ (untyped) -> untyped } -> untyped
-  def week: () ?{ (untyped) -> untyped } -> untyped
-  def weeks: () ?{ (untyped) -> untyped } -> untyped
+  def week: () -> ::ActiveSupport::Duration
+  def weeks: () -> ::ActiveSupport::Duration
   def zettabyte: () ?{ (untyped) -> untyped } -> untyped
   def zettabytes: () ?{ (untyped) -> untyped } -> untyped
 end

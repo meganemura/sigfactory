@@ -1,0 +1,139 @@
+# Generated from lib/sigfactory/library_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of the libraries and the names of class methods of the
+  # app in, the constants, globals, and class variables that may hold one of
+  # the names out, each by its last name, since only the run says which one
+  # a path reaches. A library may set a constant to a name and send it from
+  # another file, `x.send(Actions::DEFAULT, rows)`, and neither text shows
+  # both. LibraryCalls asks this where a call takes its name from one.
+  #
+  # A name that goes from text to text in any other way, as an argument or
+  # in an object, is not seen.
+  #
+  # It knows Prism and nothing of gems, files, or the booted app.
+  class LibraryValues < Data
+    attr_reader names(): Array[String]
+
+    attr_reader held(): Hash[Symbol, Set[String]]
+
+    attr_reader any(): Set[String]
+
+    def self.new: (Array[String] names, Hash[Symbol, Set[String]] held, Set[String] any) -> instance
+                | (names: Array[String], held: Hash[Symbol, Set[String]], any: Set[String]) -> instance
+
+    def self.members: () -> [ :names, :held, :any ]
+
+    def members: () -> [ :names, :held, :any ]
+  end
+
+  class LibraryValues
+    # The nodes that read a name which other texts may write.
+    WIDE: Array[Class]
+
+    # The same for a name that one text alone writes.
+    NEAR: Array[Class]
+
+    # The calls that put what they get into their receiver.
+    PUTS: Array[Symbol]
+
+    # The calls that write what WIDE reads by a name they take.
+    SETS: Array[Symbol]
+
+    # @rbs names: Array[String]
+    # : (Array[String]) -> LibraryValues
+    def self.none: (Array[String]) -> LibraryValues
+
+    # Each pass reads the texts with what the passes before it found, so the
+    # answer hangs neither on their order nor on how many are read at once,
+    # and the next pass reads the ones that name something new.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    # : (Array[String], Array[String]) -> LibraryValues
+    def self.of: (Array[String], Array[String]) -> LibraryValues
+
+    # A text that reads one of these, as a pattern.
+    # @rbs held: Enumerable[Symbol]
+    # : (Enumerable[Symbol]) -> Regexp
+    def self.reading: (Enumerable[Symbol]) -> Regexp
+
+    # A text that reads one of what may hold a name, as a pattern.
+    # : () -> Regexp
+    def read: () -> Regexp
+
+    # What one text gives to the constants and the variables that others
+    # read, with "" for one whose name it computes.
+    # @rbs text: String
+    # : (String) -> Hash[Symbol, Set[String]]
+    def given: (String) -> Hash[Symbol, Set[String]]
+
+    # Takes what a text gives, and says what holds a name now and did not.
+    # @rbs given: Hash[Symbol, Set[String]]
+    # : (Hash[Symbol, Set[String]]) -> Set[Symbol]
+    def take: (Hash[Symbol, Set[String]]) -> Set[Symbol]
+
+    # Where the names go in one text: from a literal, or from what holds one
+    # already, up to each node whose value may be it or a part of it, and
+    # from there to what the text writes with that value.
+    class Flow
+      # What the constants and the variables that this text writes may hold,
+      # with "" for one whose name it computes.
+      attr_reader given: Hash[Symbol, Set[String]]
+
+      @parents: Hash[Prism::Node, Prism::Node]
+
+      @gives: Hash[Prism::Node, Array[Symbol]]
+
+      @reads: Hash[Symbol, Array[Prism::Node]]
+
+      @holding: Hash[Prism::Node, Set[String]]
+
+      @setters: Set[Symbol]
+
+      @spells: bool
+
+      # @rbs tree: Prism::Node
+      # @rbs values: LibraryValues
+      # : (Prism::Node, LibraryValues) -> void
+      def initialize: (Prism::Node, LibraryValues) -> void
+
+      # The names that a node's value may be, or hold.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Set[String]
+      def names_in: (Prism::Node) -> Set[String]
+
+      private
+
+      # @rbs lists: Hash[untyped, Array[untyped]]
+      # @rbs key: untyped
+      # : (Hash[untyped, Array[untyped]], untyped) -> Array[untyped]
+      def listed: (Hash[untyped, Array[untyped]], untyped) -> Array[untyped]
+
+      # @rbs node: Prism::Node
+      # @rbs values: LibraryValues
+      # : (Prism::Node, LibraryValues) -> Array[String]
+      def begun: (Prism::Node, LibraryValues) -> Array[String]
+
+      # @rbs start: Prism::Node
+      # @rbs name: String
+      # : (Prism::Node, String) -> void
+      def rise: (Prism::Node, String) -> void
+
+      # The names that a node gives a value, each with what the value comes
+      # from.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[[Symbol, Array[Prism::Node]]]
+      def gives: (Prism::Node) -> Array[[ Symbol, Array[Prism::Node] ]]
+
+      # The locals that a pattern, or a branch of a `case`, binds.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Symbol]
+      def bound: (Prism::Node) -> Array[Symbol]
+
+      # The names that a list of targets or of parameters binds.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Array[Symbol]
+      def targets: (Prism::Node?) -> Array[Symbol]
+    end
+  end
+end

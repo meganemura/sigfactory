@@ -29,7 +29,7 @@ module ::ActiveRecord::Core
   def present?: () -> true
   def pretty_print: (untyped pp) ?{ (untyped) -> untyped } -> untyped
   def readonly!: () ?{ (untyped) -> untyped } -> untyped
-  def readonly?: () ?{ (untyped) -> untyped } -> untyped
+  def readonly?: () -> bool
   def strict_loading!: (?untyped value, ?mode: untyped) ?{ (untyped) -> untyped } -> untyped
   def strict_loading?: () ?{ (untyped) -> untyped } -> untyped
   def strict_loading_all?: () ?{ (untyped) -> untyped } -> untyped

@@ -13,7 +13,9 @@
    record it freezes, true while the record's own destroy callbacks run,
    or false or nil for a halted or rolled back callback. The counters
    and `toggle` end in `self`, and `update_columns` in
-   `affected_rows == 1`.
+   `affected_rows == 1`. `touch` gives nil inside `no_touching`, two
+   nils in a list where `touch_later` put a touch off before, and else
+   whether one row was written, or nil for a rollback.
 
    So `save`, `update`, and `toggle!` give a bool or nil and never raise
    for these outcomes (`save_is_bool_or_nil`), `save!` and `update!` give
@@ -83,9 +85,32 @@ theorem destroy_bang_is_record_or_true (destroyed : Destroyed) (isTrue : Bool) (
     (isTrue = false ∧ destroyed = .frozen) ∨ (isTrue = true ∧ destroyed = .again) := by
   cases destroyed <;> simp [destroyBang] at h <;> subst h <;> simp
 
+/-- How a touch goes: `no_touching` names the class, a touch was put off
+    before, and whether a callback raises ActiveRecord::Rollback. -/
+structure Touching where
+  off : Bool
+  deferred : Bool
+  rolledBack : Bool
+  oneRow : Bool
+
+/-- What `touch` gives. -/
+inductive Touched where
+  | bool (value : Bool) | nils | nil
+  deriving DecidableEq
+
+def touch (t : Touching) : Touched :=
+  if t.off then .nil else
+  if t.deferred then .nils else
+  if t.rolledBack then .nil else .bool t.oneRow
+
+/-- Every member of the shipped union is needed: some touch gives it. -/
+theorem touch_needs_each_member :
+    touch ⟨true, false, false, true⟩ = .nil ∧ touch ⟨false, true, false, true⟩ = .nils ∧
+      touch ⟨false, false, false, true⟩ = .bool true ∧ touch ⟨false, false, false, false⟩ = .bool false := ⟨rfl, rfl, rfl, rfl⟩
+
 /-- The result a shipped type writes. -/
 inductive Result where
-  | boolOrNil | trueOrNil | bool | record | recordOrTrue | void | other
+  | boolOrNil | trueOrNil | bool | record | recordOrTrue | recordOrBoolOrNil | boolOrNilsOrNil | void | other
   deriving DecidableEq
 
 /-- The result the model gives each method, by its name. -/
@@ -95,13 +120,15 @@ def modelled : String → Result
   | "update_columns" | "update_column" => .bool
   | "increment" | "decrement" | "toggle" | "increment!" | "decrement!" => .record
   | "destroy!" => .recordOrTrue
+  | "destroy" => .recordOrBoolOrNil
+  | "touch" => .boolOrNilsOrNil
   | "assign_attributes" => .void
   | _ => .other
 
 /-- What the shipped types say, for each method: its result is the one
     the model gives, and every method of the contract is there. -/
 def agrees (rows : List (String × Result)) : Bool :=
-  rows.length = 14 && rows.all (fun (name, written) => decide (written = modelled name) && written != .other)
+  rows.length = 16 && rows.all (fun (name, written) => decide (written = modelled name) && written != .other)
 
 theorem agrees_sound (rows : List (String × Result)) (h : agrees rows = true) :
     ∀ row ∈ rows, row.2 = modelled row.1 := by

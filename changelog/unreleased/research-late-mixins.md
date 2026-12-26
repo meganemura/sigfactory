@@ -1,0 +1,1 @@
+- A type of a library's method stays untyped in more places where a file that the app loads again may replace the method: a mixer after a `return` in the middle of a list, one in the block of an object's own `tap`, one that gets a constant written as a condition, and a module whose body skips the definition.

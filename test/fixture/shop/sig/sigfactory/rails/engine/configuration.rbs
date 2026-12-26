@@ -18,7 +18,7 @@ class ::Rails::Engine::Configuration < ::Rails::Railtie::Configuration
   def middleware: () ?{ (untyped) -> untyped } -> untyped
   def middleware=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def paths: () ?{ (untyped) -> untyped } -> untyped
-  def root: () ?{ (untyped) -> untyped } -> untyped
+  def root: () -> ::Pathname
   def root=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def route_set_class: () ?{ (untyped) -> untyped } -> untyped
   def route_set_class=: (untyped) ?{ (untyped) -> untyped } -> untyped

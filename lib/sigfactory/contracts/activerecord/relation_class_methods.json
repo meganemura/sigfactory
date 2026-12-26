@@ -10,7 +10,8 @@
           "path": "lib/active_record/relation/delegation.rb",
           "key": "ActiveRecord::Delegation::ClassSpecificRelation#method_missing@0",
           "bodies": [
-            "2141fddce086e37ee2235b9ba5eb7f3cb431cdc036ed6aa948dfae32eb8664a6"
+            "2141fddce086e37ee2235b9ba5eb7f3cb431cdc036ed6aa948dfae32eb8664a6",
+            "fb8aa23654d626007c75a719b37f16b3aec03171dc40b80ec4f18903a8200ab8"
           ],
           "where_loaded": false,
           "where_written": false
@@ -20,8 +21,9 @@
           "path": "lib/active_record/relation/delegation.rb",
           "key": "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method@0",
           "bodies": [
-            "c2bff0f7f5fe880b44ea2d6793462e57bc94495e0821bc27214cea0e9794194d",
-            "ef4ecdbbecbb6dbaa73c9d08df4ce998de72c4d2e2c1c1585575ec69719db125"
+            "263d8dc74ff2eb3bde3f25d92d0cd051b488bcbacc20a68cabc0f745c5fee28a",
+            "3ba987e57ded0b366cb187e620b44d1e7820c620a7f07f6ba179ef82c982bd71",
+            "561f1cf6e717bf933e1e359fa422500f2ecce5fa381d0861fd2836e29238941b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -31,6 +33,7 @@
           "path": "lib/active_record/relation.rb",
           "key": "ActiveRecord::Relation#scoping@0",
           "bodies": [
+            "86d67bb858a2936faf451355105fca95991b29acf8d275da61760b7245c9814f",
             "8b5f7a7521c22cf920a17660d65a68daac48b44bcfab0e9e4bac15db7ac098ac"
           ],
           "where_loaded": false,
@@ -41,7 +44,8 @@
           "path": "lib/active_record/relation.rb",
           "key": "ActiveRecord::Relation#_scoping@0",
           "bodies": [
-            "76b111725a3dca83414ebb404fc08fee39ae86ff8fca2fbd939bea8cf559b19b"
+            "76b111725a3dca83414ebb404fc08fee39ae86ff8fca2fbd939bea8cf559b19b",
+            "dabf7f493dbbc716f43ef77dcd415921ee99174cf23830ac7117d36a6d841171"
           ],
           "where_loaded": false,
           "where_written": false

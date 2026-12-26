@@ -1,0 +1,60 @@
+# Generated from lib/sigfactory/refusals/module_self.rb with RBS::Inline
+
+module Sigfactory
+  # What self is in the defs of a module that classes with nothing in common
+  # hold, or that a class extends itself with:
+  #
+  #     module FoundByNumber
+  #       def numbered(number) = where(number: number)
+  #     end
+  #
+  #     class Order < ApplicationRecord
+  #       extend FoundByNumber
+  #     end
+  #
+  # RBS gives a module a class as its self and no class's own object, and a
+  # channel and a controller share no class but Object. So the checker reads
+  # the module alone and refuses `where`.
+  #
+  # The note says that self is one of the holders. The checker answers a call
+  # on a union only where each of them answers it, so a name that one holder
+  # does not answer stays refused. It stands on the line of the module, where
+  # it holds for each def in it, also one written with `=`.
+  #
+  # It is pure: a text and the type for each module in, the notes out. It
+  # knows Prism and nothing of Steep, files, or Rails.
+  module ModuleSelf
+    REFUSED: Regexp
+
+    # The module whose own self a refusal names, nil for any other.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> String?
+    def self.refused: (Diagnostic) -> String?
+
+    # The refusals that the checker takes back once it reads the module on
+    # each class that holds it.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    # The method that a refusal names, whatever type it names with it.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> String
+    def self.name: (Diagnostic) -> String
+
+    # The lines of the text that open one of the modules, each with the type
+    # of an instance of it.
+    # @rbs text: String
+    # @rbs types: Hash[String, String]
+    # : (String, Hash[String, String]) -> Hash[Integer, String]
+    def self.notes: (String, Hash[String, String]) -> Hash[Integer, String]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs types: Hash[String, String]
+    # @rbs found: Hash[Integer, String]
+    # : (Prism::Node, Array[String], Hash[String, String], Hash[Integer, String]) -> void
+    def self.walk: (Prism::Node, Array[String], Hash[String, String], Hash[Integer, String]) -> void
+  end
+end

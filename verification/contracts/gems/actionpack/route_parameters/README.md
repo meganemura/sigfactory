@@ -8,7 +8,7 @@ A read of a path segment: `params[:id]` in `ParcelsController#show`, where every
 - A read holds where every route that reaches its method gives the key as a required segment of its path, and nothing on the way writes the key.
 - A controller's `params` is its own where it has typed keys, and its nearest ancestor's otherwise. So a key is typed on a class only where every read of it in each descendant that keeps that `params` holds too.
 - A controller that defines `params` itself, a key that is no plain name, and a key read with no literal stay as they were.
-- The gem ships none of this. A request is an object that any code may write once it runs: a constraint of a route, a subscriber of a notification, a resolver, or a template or a class of a folder that the running application adds. No reading of the application's files finds them all, and `test/probes/route-parameters` holds the cases.
+- The gem ships the same keys: for each controller whose params holds a typed key, `params` returns a class Signatures declares in RBS alone, a subclass of `ActionController::Parameters` whose `[]` gives `::String` for those keys and untyped for any other. A request is an object that any code may write, so the gem asks every text of the application for the names that a write needs (`RequestWrites`), and gives no key where a constraint of a route takes two arguments. `test/probes/route-parameters` holds the forms that an earlier rule missed.
 
 ## What reaches a read
 

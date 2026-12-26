@@ -1,0 +1,7 @@
+- `params.key?`, with `include?`, `has_key?`, and `member?`, gives `true` or `false`, and `params.to_h` gives a hash with indifferent access.
+- `changes`, `previous_changes`, and `saved_changes` of a record give a `Hash`, and `count_by_sql` of a model gives an `Integer`.
+- `recognize_path` of a route set gives a `Hash`: a path that no route takes raises.
+- `filename` of a stored blob gives an `ActiveStorage::Filename`, whose `to_s`, `sanitized`, `base`, and `extension_with_delimiter` give a `String`.
+- `button_tag` gives an `ActiveSupport::SafeBuffer`.
+- `reject_unauthorized_connection` of an Action Cable connection never returns, so `find_session || reject_unauthorized_connection` has no `nil`.
+- `sigfactory facts` no longer stops in an app that loads Active Storage and has no `config/storage.yml`, or where another hook of a library raises while a class loads. The types that stand on that class are left out.

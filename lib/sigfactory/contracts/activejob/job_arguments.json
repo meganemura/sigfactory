@@ -1,0 +1,442 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activejob/job_arguments: forwards ActiveJob::Execution#perform_now",
+      "premises": [
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/execution.rb",
+          "key": "ActiveJob::Execution#perform_now@0",
+          "bodies": [
+            "0d4f03413c3215e0c5be0e285dcd607fc9fc403635d8623c33fa759364e1050a",
+            "6d28034e6136769d938a1564fa86f79f11a50db1a5ad614f0c5e00f3a0bfddf5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core::ClassMethods#deserialize@0",
+          "bodies": [
+            "081b8f30fcfb6129e0a2a9e0834c636fdaefa25a4ec2f65970f0ff6bf3519571",
+            "84d5be96294960180254c9641219bdd7ac1bb7da606d4833aac5a18876e56846"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core::ClassMethods#set@0",
+          "bodies": [
+            "21bbbed7f0eaeff2ec3de52e2c6e77c09f76cd0255026d20df97daa73ef34f51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#initialize@0",
+          "bodies": [
+            "a123e3946a8382b9f08f6dfe24691bcd7edddd776fb8aadff2956d46832635c2",
+            "daa60964cf1577bd5e8cdea51add98d68e2da8529813fd243f17ffaac4ebfa1a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#serialize@0",
+          "bodies": [
+            "2cfb56a165d8f49b4956f223fac782f513a29b48cc4e80629f07c5d460e7f32b",
+            "33b412c6130bf1631e5befe976c5f114e2de50dea3d3677064d73a1333560053",
+            "d5f1424cb13d44c5f719800d284abf0f5d1993fe1805b9933bcc7eed3fb506ff"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#deserialize@0",
+          "bodies": [
+            "19d75bf8b0335298043ed2b30a0b239b7cd71c5dc6fced4e6307673834577fc6",
+            "447c3678b7e553a2fb093f5daac81a078b7c04ddb1ec6c681e42f1fe627ce0e4",
+            "fc14399ee21aa7c3e8b7da697cbd2eabf3f0a7e31e27af09115da71e86b3d71f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#serialize_arguments_if_needed@0",
+          "bodies": [
+            "6e97c6105391c852114923fdc3415c6de024b14a4c5fa15c3592055e3d414598"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#deserialize_arguments_if_needed@0",
+          "bodies": [
+            "3a76a555f4cab8f5ffb31342f8cbedcbc5085223b05d72fb72d5a5fc2e1a479e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#serialize_arguments@0",
+          "bodies": [
+            "1adb676565a1fe6d60567ea23c0530df534a0ba7d5161c9103f22c7ded2553fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core#deserialize_arguments@0",
+          "bodies": [
+            "11c0c013734efc0eada5763915eafa168f9ab94a3eb9d731894c3e1469bc71c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/execution.rb",
+          "key": "ActiveJob::Execution::ClassMethods#perform_now@0",
+          "bodies": [
+            "4d3acabff39d56d78e6c9b15ce3fac0505a7351f92ff2710176c2f0c621ae6a2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/execution.rb",
+          "key": "ActiveJob::Execution::ClassMethods#execute@0",
+          "bodies": [
+            "b76d8e7f173b11f965ad99ef47b7cb6907945ec77ee2e0b42b0f7325b16f7c1f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/execution.rb",
+          "key": "ActiveJob::Execution#_perform_job@0",
+          "bodies": [
+            "50d97507012132e17f07a23040bd520e47230761a1c2033fc4f9f6302e0496c6",
+            "f7b3d48bf0d1b29e20527880d4186ee9283df27ff99a844baea6953c03c22e6f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/callbacks.rb",
+          "key": "ActiveSupport::Callbacks#run_callbacks@0",
+          "bodies": [
+            "faf7b825cf8bbd76abdcefc170b1dca1abe30f2507965da0ae240d22b60cd12d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing::ClassMethods#perform_later@0",
+          "bodies": [
+            "c32ab15a00a02d5b10ae7a2bbe09001394b6ec636b9fbed363a0c7e521629d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate@0",
+          "bodies": [
+            "2d96107dd0669f68b19408ba338db461efea70d4b24196fe0349b55cf91ecfd3",
+            "994f2aff2dc71cb7860595dd58d009eabda5573717f21c426ec2660b5f3bdf42",
+            "e32e8578a9812a21d200e04d257f4aa361ec67cbad9e2749a0ede9bea1d970d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#perform_now@0",
+          "bodies": [
+            "5b80dc11af81f40cccccfef0ff4fcd266b752d46a841cd4d4f6e59785257b052"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#perform_later@0",
+          "bodies": [
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#serialize@0",
+          "bodies": [
+            "a4094e0e72fc604e136748258ca10238affe76ccda024c2ae687658e389231f1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize@0",
+          "bodies": [
+            "5a3884228408c618a1fabb952c8e4b1aadef746ef310318d47f0c35dd069481e",
+            "dfed46668888ff6f137a0741071fb7132e60eb1efd36dd8979c34f034dfb1504"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#serialize_argument@0",
+          "bodies": [
+            "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219",
+            "7a40aa82ec5f5c1a153ca2faa4ba6de28e83c5c295a39de205a92c421624898b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#serialize_hash@0",
+          "bodies": [
+            "187f9046d3809fb30f1c6135cf76eece222e379e05f497de16fea2bd65e01a94",
+            "995a51e6eaa591bf87f84524713a34bc73002aed1f744344970ae5471b2efca6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize_argument@0",
+          "bodies": [
+            "050541a5d5f79cbabd82a27a27f07f131520ffb785ef0c3c16e1be8100317970",
+            "925547fb323de025c9ca0c47d4cb500ca4b99382b29d395869e3af239ecd3309"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize_hash@0",
+          "bodies": [
+            "5003813767c6e3e3201f976d21b7219f8a1c8231c9ae9a5a12b35babb5ee9b19"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#transform_symbol_keys@0",
+          "bodies": [
+            "8564d31634545d6cdf781be28ff7282649ba62170f270924971dcd796b973623"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#serialized_global_id?@0",
+          "bodies": [
+            "9c0ef974ae02e5afccff4ad736017dc9055253c5b2ea6d88c1f3293fe5558eca",
+            "f5335f59e840e378cc40df9a86df1193959989e6b14855581891ee28c5180123"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize_global_ids@0",
+          "bodies": [
+            "21e3bdd1e0dbd7bc08456e1e6cd2de1f1557e7988f122f9ffc01a885accb94af"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#locate_global_ids@0",
+          "bodies": [
+            "66782fdc7ee1daeefa324476c02c525206c40a3a6ee6dcf9458fc0aa31e184a6"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#deserialize_global_id@0",
+          "bodies": [
+            "258c9d35509851b6fd026d88f886f7335cfb35a976c7fbcac6af41ecb2d855fb",
+            "a13d21cdb396c1306cf4b5aa743b062ba2562959885e36b87adb7b34697e0184"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/arguments.rb",
+          "key": "ActiveJob::Arguments#convert_to_global_id_hash@0",
+          "bodies": [
+            "cb019cb0c3f0f56ca2e7fe1226369b1bf1412678216712302e935c9194c1d634"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/serializers/symbol_serializer.rb",
+          "key": "ActiveJob::Serializers::SymbolSerializer#deserialize@0",
+          "bodies": [
+            "4a412542298dfcec47a66385fb2e271b906a409303f55c4d7ca3702a2ccf2f42"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#locate@0",
+          "bodies": [
+            "69816d690a93af182937dfddb4f7be4ae07c30e90489d9c4eecfec524d74974d",
+            "75ab72d4a005ff0fe6e57c67d280a1b8d891d7049eb67e61133c3dd63fcc5e83"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#locator_for@0",
+          "bodies": [
+            "25e998aaddf363e6d6ffb944f49636a38ad44ecf9dc5771616fe9eb6b1b0d6ad",
+            "9bf207400bd9ce1fc0df8da50aec066d59f26d6b9e402b783f5c8e2965b1ca00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#fetch@0",
+          "bodies": [
+            "f6cd220645cf6d1e87a796df9886429e7bcbfefa95dac0600704916c5ebdc62b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#fetch_record@0",
+          "bodies": [
+            "36d8f1c8a41d293d0750552c131a6b4aa41dccfa3fb37823314d6a9e51d28f66"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::<<self#locate_many@0",
+          "bodies": [
+            "922ce85f3056e9d05c51a9344b603f3417fa0d27937411d63c3ed76c266c995b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::BaseLocator#locate@0",
+          "bodies": [
+            "a8df2027c4d01d4345a36647048e678388aba251b0d3130df582644e7a14ca7d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::BaseLocator#locate_many@0",
+          "bodies": [
+            "5eafa69259e0fffa5820d6cdefc6003a0c47d85cbcfcaa09105f04a028ceef98",
+            "e9d25ec35e8048b76822c0dfc6a618de71cabd0998e7db99bae7cb31e16ede5a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "globalid",
+          "path": "lib/global_id/locator.rb",
+          "key": "GlobalID::Locator::BaseLocator#find_records@0",
+          "bodies": [
+            "07f0e76f43253bbed0e259c445c4d0df4bd4d33fe47298f981f54810d9cdc8e2",
+            "542675203f23f5636856c00c7765f3ab630d7cc1fcb0f3b7ba9ac2af32d73d25"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "A model's find and where, where the app does not define them, give records of the model's class",
+        "A job that waits in the queue was put there by the code as it is now, and not by an earlier version of it or by hand",
+        "A library runs a job of the app, or hands the app the class of one, only through Active Job and with the arguments that the app gave",
+        "A library runs an action of a mailer whose class the app's own code keeps to itself only through Action Mailer, with the arguments that the app gave"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "ActiveJob::Execution#perform_now"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

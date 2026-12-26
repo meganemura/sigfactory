@@ -1,0 +1,1 @@
+- With types from the code of methods on, a key of a `**rest` parameter is untyped. It was written as a Symbol, and `row(**{ "x" => 1 })` passes a String. The result of a method that may give such a key out, and what it passes on or writes to an instance variable, stay untyped; one that reads values (`rest[:size]`) or hands the keywords on (`build(**rest)`) keeps its type.

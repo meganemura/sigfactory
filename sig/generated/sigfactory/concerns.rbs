@@ -1,0 +1,45 @@
+# Generated from lib/sigfactory/concerns.rb with RBS::Inline
+
+module Sigfactory
+  # What ActiveSupport::Concern does to a class or module that includes a
+  # concern, read from the text of a project that nothing boots: the class
+  # is extended with the concern's ClassMethods, and the statements of the
+  # concern's `included` block run on it. A concern that another concern
+  # includes waits for the first class or module that is none.
+  #
+  # Pure: the outlines of the project in (Outline.of with concerns), the
+  # same outlines with what each includer gains out. It reads no file and
+  # no text, and knows neither Steep nor Rails beyond Concern itself.
+  module Concerns
+    CONCERN: String
+
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs known: ^(String) -> bool
+    # @rbs resolve: ^(Outline::Reference, ^(String) -> bool) -> String
+    # : (Array[Outline::Namespace], ^(String) -> bool, ^(Outline::Reference, ^(String) -> bool) -> String) -> Array[Outline::Namespace]
+    def self.applied: (Array[Outline::Namespace], ^(String) -> bool, ^(Outline::Reference, ^(String) -> bool) -> String) -> Array[Outline::Namespace]
+
+    # The concerns that act on what includes the modules, in the order that
+    # they do: those a concern includes itself come before it, and those its
+    # block includes after it.
+    # @rbs modules: Array[String]
+    # @rbs all: Set[String]
+    # @rbs mixed: Hash[String, Array[String]]
+    # @rbs blocks: Hash[String, Array[Outline::Namespace]]
+    # @rbs known: ^(String) -> bool
+    # @rbs resolve: ^(Outline::Reference, ^(String) -> bool) -> String
+    # @rbs seen: Set[String]
+    # : (Array[String], Set[String], Hash[String, Array[String]], Hash[String, Array[Outline::Namespace]], ^(String) -> bool, ^(Outline::Reference, ^(String) -> bool) -> String, ?Set[String]) -> Array[String]
+    def self.concerns: (Array[String], Set[String], Hash[String, Array[String]], Hash[String, Array[Outline::Namespace]], ^(String) -> bool, ^(Outline::Reference, ^(String) -> bool) -> String, ?Set[String]) -> Array[String]
+
+    # One outline with what the concerns give it. A method that its own
+    # text defines stays as it is there.
+    # @rbs outline: Outline::Namespace
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs run: Array[String]
+    # @rbs blocks: Hash[String, Array[Outline::Namespace]]
+    # @rbs names: Set[String]
+    # : (Outline::Namespace, Array[Outline::Namespace], Array[String], Hash[String, Array[Outline::Namespace]], Set[String]) -> Outline::Namespace
+    def self.gained: (Outline::Namespace, Array[Outline::Namespace], Array[String], Hash[String, Array[Outline::Namespace]], Set[String]) -> Outline::Namespace
+  end
+end

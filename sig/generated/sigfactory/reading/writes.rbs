@@ -1,0 +1,228 @@
+# Generated from lib/sigfactory/reading/writes.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # Every place in the texts of the process that may write an instance
+    # variable, by its name, with the class whose object it writes on. A name
+    # that a text computes counts for every variable of the class it stands
+    # in. One that it computes on an object no text shows is taken for
+    # granted not to land on the app's (docs/open-questions/reading-bodies.md).
+    # Compiled says which ones the compiled files of the libraries may write.
+    class Writes
+      # A write in a def or around one.
+      # `on` is the class or module whose object is written on, in angle
+      # brackets where it is that class itself, or nil where no text shows it.
+      class Site < Data
+        attr_reader on(): String?
+
+        attr_reader node(): Prism::Node
+
+        attr_reader kind(): Symbol
+
+        attr_reader definition(): Prism::DefNode?
+
+        attr_reader path(): String
+
+        attr_reader start(): String?
+
+        def self.new: (String? on, Prism::Node node, Symbol kind, Prism::DefNode? definition, String path, String? start) -> instance
+                    | (on: String?, node: Prism::Node, kind: Symbol, definition: Prism::DefNode?, path: String, start: String?) -> instance
+
+        def self.members: () -> [ :on, :node, :kind, :definition, :path, :start ]
+
+        def members: () -> [ :on, :node, :kind, :definition, :path, :start ]
+      end
+
+      # Where the walk stands: `on` as for a site, `opened` where the body is
+      # one of `class << self`.
+      class Stand < Data
+        attr_reader nesting(): Array[String]
+
+        attr_reader on(): String?
+
+        attr_reader opened(): bool
+
+        attr_reader definition(): Prism::DefNode?
+
+        attr_reader block(): bool
+
+        def self.new: (Array[String] nesting, String? on, bool opened, Prism::DefNode? definition, bool block) -> instance
+                    | (nesting: Array[String], on: String?, opened: bool, definition: Prism::DefNode?, block: bool) -> instance
+
+        def self.members: () -> [ :nesting, :on, :opened, :definition, :block ]
+
+        def members: () -> [ :nesting, :on, :opened, :definition, :block ]
+      end
+
+      # Names whose methods run a block with the self that it was written
+      # with, where every method of the process that has the name does so.
+      ITERATES: Array[Symbol]
+
+      WRITES: Array[singleton(Prism::Node)]
+
+      SETS: Array[Symbol]
+
+      MAKES: Array[Symbol]
+
+      SENDS: Array[Symbol]
+
+      HANDED: Array[String]
+
+      # A text with none of these holds no write.
+      MAY_WRITE: Regexp
+
+      # A string that may be code that writes a variable.
+      CODE: Regexp
+
+      @classes: Classes
+
+      @compiled: Compiled
+
+      @sources: Sources
+
+      @paths: Array[String]
+
+      @own: Set[String]
+
+      @pages: Array[String]
+
+      @quiet: Set[Symbol]?
+
+      @revived: bool?
+
+      @quiet_blocks: Set[Prism::Node]
+
+      @allocated: Set[String]?
+
+      @anything_allocated: bool
+
+      @withdrawn: Set[Symbol]
+
+      @named: Hash[Symbol, Array[Site]]
+
+      @computed: Array[Site]
+
+      @code: Array[[ Site, String ]]
+
+      # the classes whose text writes a computed name on self in a block
+      @handed: Set[String]
+
+      @indexed: bool
+
+      # @rbs classes: Classes
+      # @rbs sources: Sources
+      # @rbs paths: Array[String] -- every text of the process
+      # @rbs own: Set[String] -- those of the app
+      # @rbs pages: Array[String] -- the code of the templates, which no path holds
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold (Premises)
+      # : (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> void
+      def initialize: (Classes, Sources, paths: Array[String], own: Set[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> void
+
+      # The places that may write a variable of the name.
+      # @rbs name: Symbol
+      # : (Symbol) -> Array[Site]
+      def of: (Symbol) -> Array[Site]
+
+      # Whether a class of the line writes on its objects by names that come
+      # from elsewhere, as a view does with what a controller assigns, and the
+      # app spells this one.
+      # @rbs name: Symbol
+      # @rbs line: Set[String]
+      # : (Symbol, Set[String]) -> bool
+      def handed?: (Symbol, Set[String]) -> bool
+
+      # Whether a compiled file may write the variable on an object with
+      # these ancestors, which no text shows.
+      # @rbs name: Symbol
+      # @rbs line: Set[String]
+      # : (Symbol, Set[String]) -> bool
+      def compiled?: (Symbol, Set[String]) -> bool
+
+      # Whether a text or a compiled file may build an object of the class
+      # with no initialize.
+      # @rbs name: String
+      # : (String) -> bool
+      def allocated?: (String) -> bool
+
+      # Whether a text of the app lets a loader build objects from data, with
+      # whatever that data says in their variables.
+      # : () -> bool
+      def revived?: () -> bool
+
+      # @rbs node: Prism::Node
+      # @rbs loaders: Loaders
+      # : (Prism::Node, Loaders) -> bool
+      def built?: (Prism::Node, Loaders) -> bool
+
+      # Those of ITERATES that every method so named earns: it yields, calls
+      # the block, or hands it on to such a name.
+      # : () -> Set[Symbol]
+      def quiet: () -> Set[Symbol]
+
+      # Whether the method does nothing with its block but run it, ask
+      # whether there is one, or hand it to a call of these names.
+      # @rbs place: [String, Integer, Symbol]
+      # @rbs names: Set[Symbol]
+      # : ([String, Integer, Symbol], Set[Symbol]) -> bool
+      def hands_on?: ([ String, Integer, Symbol ], Set[Symbol]) -> bool
+
+      # : () -> void
+      def index: () -> void
+
+      # @rbs path: String
+      # : (String) -> String
+      def text: (String) -> String
+
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs stand: Stand
+      # : (String, Prism::Node, Stand) -> void
+      def read: (String, Prism::Node, Stand) -> void
+
+      # The class on whose objects a def in the place runs.
+      # @rbs node: Prism::DefNode
+      # @rbs stand: Stand
+      # : (Prism::DefNode, Stand) -> String?
+      def written_on: (Prism::DefNode, Stand) -> String?
+
+      # The object that code in the place runs on: in a class body the class.
+      # @rbs stand: Stand
+      # : (Stand) -> String?
+      def here: (Stand) -> String?
+
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs kind: Symbol
+      # @rbs stand: Stand
+      # @rbs on: String?
+      # @rbs start: String?
+      # : (String, Prism::Node, Symbol, Stand, String?, ?start: String?) -> Site
+      def site: (String, Prism::Node, Symbol, Stand, String?, ?start: String?) -> Site
+
+      # @rbs path: String
+      # @rbs node: Prism::CallNode
+      # @rbs stand: Stand
+      # : (String, Prism::CallNode, Stand) -> void
+      def called: (String, Prism::CallNode, Stand) -> void
+
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs stand: Stand
+      # @rbs on: String?
+      # @rbs start: String?
+      # : (String, Prism::Node, Stand, String?, String?) -> void
+      def computed: (String, Prism::Node, Stand, String?, String?) -> void
+
+      # What a name that is computed surely starts with.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def spelled: (Prism::Node?) -> String?
+
+      # The classes whose text calls `allocate` on them, those of a class
+      # method in angle brackets. One that the app calls on what no text shows
+      # may be of any class.
+      # : () -> Set[String]
+      def allocated: () -> Set[String]
+    end
+  end
+end

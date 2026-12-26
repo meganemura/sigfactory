@@ -42,6 +42,29 @@ Contracts::Conformance.run("strong_parameters") do |check|
     one.permitted? && one.to_h == { "note" => "gift" } && two.map(&:to_h) == [one.to_h, { "sku" => "hat" }]
   end
 
+  check.holds("to_s gives a String whatever the values") do
+    [{}, { note: "gift", order: { count: 2 }, list: [nil, 7] }].all? { |given| check.observing { ActionController::Parameters.new(given).to_s }.instance_of?(String) }
+  end
+
+  check.holds("include? and its second names give true or false, by a Symbol and by a String") do
+    params = ActionController::Parameters.new(note: "gift", gone: nil)
+    names = %i[include? key? has_key? member?]
+    names.all? { |name| [:note, "note", :gone, :missing, nil].map { |key| check.observing { params.public_send(name, key) } } == [true, true, true, false, false] }
+  end
+
+  check.holds("to_h gives a hash with indifferent access, with a block too, and raises where nothing was permitted") do
+    params = ActionController::Parameters.new(order: { note: "gift" }, list: [{ sku: "hat" }]).permit!
+    plain = check.observing { params.to_h }
+    mapped = check.observing { params.to_h { |key, value| [key.upcase, value] } }
+    empty = check.observing { ActionController::Parameters.new.permit!.to_h }
+    refused = begin
+      check.observing { ActionController::Parameters.new(note: "gift").to_h }
+    rescue ActionController::UnfilteredParameters
+      :raised
+    end
+    [plain, mapped, empty].all?(ActiveSupport::HashWithIndifferentAccess) && mapped.key?("ORDER") && refused == :raised
+  end
+
   check.holds("permit gives Parameters whatever the values, and so does require with one key before it") do
     params = ActionController::Parameters.new(note: "gift", order: { note: "gift", count: 2 }, list: [{ note: "a" }], text: "plain")
     permitted = check.observing { params.permit(:note, :missing) }
@@ -60,6 +83,17 @@ Contracts::Conformance.run("strong_parameters") do |check|
       scalar == :raised && listed == :raised
   end
 
+  check.holds("permit after fetch gives Parameters, from the request and from the default hash") do
+    params = ActionController::Parameters.new(order: { note: "gift" }, list: [{ note: "a" }], text: "plain")
+    given = check.observing { [params.fetch(:order).permit(:note), params.fetch(:order, {}).permit(:note), params.fetch(:missing, {}).permit(:note)] }
+    others = %i[list text].map do |key|
+      check.observing { params.fetch(key, {}).permit(:note) }
+    rescue NoMethodError
+      :raised
+    end
+    given.all? { _1.instance_of?(ActionController::Parameters) } && given.first.to_h == { "note" => "gift" } && others.all?(:raised)
+  end
+
   check.holds("expect with one key and a flat list gives Parameters, and any other value there raises") do
     given = { order: { note: "gift" }, list: [{ note: "a" }], text: "plain", empty: {} }
     params = ActionController::Parameters.new(given)
@@ -73,6 +107,11 @@ Contracts::Conformance.run("strong_parameters") do |check|
     one.instance_of?(ActionController::Parameters) && others.all?(:raised)
   end
 
+  check.holds("compact, slice, and except give Parameters, permitted where the receiver was") do
+    permitted = ActionController::Parameters.new(note: "gift", edit: nil).permit(:note, :edit)
+    parts = check.observing { [permitted.compact, permitted.slice(:note), permitted.except(:note), permitted.slice] }
+    parts.all? { _1.instance_of?(ActionController::Parameters) && _1.permitted? } && parts.first.keys == %w[note]
+  end
   check.holds("merge and reverse_merge give Parameters, permitted where the receiver was") do
     permitted = ActionController::Parameters.new(order: { note: "gift" }).require(:order).permit(:note)
     merged = check.observing { permitted.merge(edit: 1) }

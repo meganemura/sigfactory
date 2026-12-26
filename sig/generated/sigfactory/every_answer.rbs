@@ -1,0 +1,597 @@
+# Generated from lib/sigfactory/every_answer.rb with RBS::Inline
+
+module Sigfactory
+  # Says, inside a booted app, what `x.nil?` and its like give for any x at
+  # all: every body that answers the name in the process is read, and the
+  # answer is the union of what they give. A name with one body that is not
+  # read to its end is held, with the place of that body.
+  #
+  # A body answers a name in two ways: a class or a module defines it, or a
+  # class has no public method of the name and answers it by method_missing.
+  # The second is asked of each class and not of its ancestors, since a proxy
+  # may keep Kernel and undefine its methods.
+  #
+  # The reader knows Prism and nothing of Rails. It lists the forms that show
+  # what a body gives, never the ones that are strange, so another form holds
+  # the name. EveryValue asks the app's texts what the boot does not show.
+  class EveryAnswer
+    # The names, each with how many arguments a call passes.
+    NAMES: Hash[String, Integer]
+
+    MISSING: String
+
+    # What Ruby's own methods, and those of a compiled library, give. No text
+    # of theirs is there to read. Array#empty? is what Array#blank? is an
+    # alias of. Active Record's promise takes Kernel's `is_a?` for itself,
+    # and the two classes of the AWS SDK are a Hash and an Array.
+    COMPILED: Set[String]
+
+    # The methods that only raise.
+    RAISING: Regexp
+
+    # The bodies that someone read and that the reader does not follow, by
+    # the digest of the def, each with why it gives true or false.
+    REVIEWED: Hash[String, Array[String]]
+
+    # The compiled bodies that may give nil too: a converter gives it for an
+    # object that is no converter.
+    COMPILED_OR_NIL: Array[String]
+
+    # The names whose reviewed bodies ask one another.
+    EQUALITIES: Set[String]
+
+    # The methods that a library makes from a string, with the digest of the
+    # file that makes them or of the one that opens the class. Concurrent
+    # Ruby calls `super` under a lock, and the page number of will_paginate
+    # hands the call on to its Integer.
+    MADE: Hash[String, Array[String]]
+
+    # The methods of Ruby's that the reviewed bodies end with, each with the
+    # classes of what they are called on: a class below one may answer with
+    # something else. "File." is the class itself. And the bodies of them that
+    # a person read, which give true or false too, or for `send` what the
+    # method gives. RubyGems holds a copy of Resolv under Gem, which its own
+    # installer loads.
+    LEANED: Hash[String, Array[String]]
+
+    KNOWN: Array[String]
+
+    # The calls that a body of REVIEWED ends with only where what it handed the
+    # name on to gave an object: a matcher, a template, or a list of them.
+    ENDS_OF_OBJECTS: Hash[String, Array[String]]
+
+    # The bodies whose last `==` is asked of a class for sure, since what
+    # stands before it raises for any other object.
+    OF_A_CLASS: Array[String]
+
+    SENDS: Array[String]
+
+    # Libraries whose objects answer with something else, and that hand them
+    # out in ways a text shows. The app's texts say whether one can be a
+    # value there (EveryValue).
+    APART: Hash[String, Regexp]
+
+    # A body the reader does not follow.
+    class Unread < StandardError
+    end
+
+    # What one name gives: "bool", "bool?" (a bool or nil), or nil where a
+    # body is held, with the place of it, and the libraries of APART whose
+    # bodies are left out of it. leans are the methods with other names that a
+    # body ends with, as `blank?` of a String does with `empty?`, and bare the
+    # last names of the classes that answer the name by method_missing alone.
+    class Answer < Data
+      attr_reader gives(): String?
+
+      attr_reader held(): String?
+
+      attr_reader apart(): Array[String]
+
+      attr_reader leans(): Array[String]
+
+      attr_reader bare(): Array[String]
+
+      def self.new: (String? gives, String? held, Array[String] apart, Array[String] leans, Array[String] bare) -> instance
+                  | (gives: String?, held: String?, apart: Array[String], leans: Array[String], bare: Array[String]) -> instance
+
+      def self.members: () -> [ :gives, :held, :apart, :leans, :bare ]
+
+      def members: () -> [ :gives, :held, :apart, :leans, :bare ]
+    end
+
+    # A body in a file that the process has not loaded: its key and place,
+    # whether it is a method_missing, and what it gives for each name it may
+    # answer: the fields of a Read, "unread", or nil for one that takes no
+    # plain call. above is the superclass as written, for a method_missing of
+    # a class that has Ruby's own methods by its own text.
+    class Later < Data
+      attr_reader key(): String
+
+      attr_reader place(): [ String, Integer ]
+
+      attr_reader missing(): bool
+
+      attr_reader above(): String?
+
+      attr_reader reads(): Hash[String, untyped]
+
+      def self.new: (String key, [ String, Integer ] place, bool missing, String? above, Hash[String, untyped] reads) -> instance
+                  | (key: String, place: [ String, Integer ], missing: bool, above: String?, reads: Hash[String, untyped]) -> instance
+
+      def self.members: () -> [ :key, :place, :missing, :above, :reads ]
+
+      def members: () -> [ :key, :place, :missing, :above, :reads ]
+    end
+
+    # The same body as its text shows it: its def, or nil where the text shows
+    # none. hands is the name whose bodies answer in its place, for a
+    # `delegate` line or an alias of another of the names.
+    class Written < Data
+      attr_reader key(): String
+
+      attr_reader place(): [ String, Integer ]
+
+      attr_reader node(): Prism::DefNode?
+
+      attr_reader result(): Prism::ParseResult
+
+      attr_reader missing(): bool
+
+      attr_reader above(): String?
+
+      attr_reader hands(): String?
+
+      def self.new: (String key, [ String, Integer ] place, Prism::DefNode? node, Prism::ParseResult result, bool missing, String? above, String? hands) -> instance
+                  | (key: String, place: [ String, Integer ], node: Prism::DefNode?, result: Prism::ParseResult, missing: bool, above: String?, hands: String?) -> instance
+
+      def self.members: () -> [ :key, :place, :node, :result, :missing, :above, :hands ]
+
+      def members: () -> [ :key, :place, :node, :result, :missing, :above, :hands ]
+    end
+
+    # What a body gives by itself (:bool, :nil), and the names it asks of
+    # another object, whose bodies are all read too. truths are the ones of
+    # which only a true value is given on, as by `klass == Time || super`, and
+    # leans the methods with other names that it ends with (LEANED).
+    class Read < Data
+      attr_reader kinds(): Set[Symbol]
+
+      attr_reader asks(): Set[String]
+
+      attr_reader truths(): Set[String]
+
+      attr_reader leans(): Set[String]
+
+      def self.new: (Set[Symbol] kinds, Set[String] asks, Set[String] truths, Set[String] leans) -> instance
+                  | (kinds: Set[Symbol], asks: Set[String], truths: Set[String], leans: Set[String]) -> instance
+
+      def self.members: () -> [ :kinds, :asks, :truths, :leans ]
+
+      def members: () -> [ :kinds, :asks, :truths, :leans ]
+    end
+
+    @reads: Hash[[ String, Integer, String ], Read]
+
+    @questions: Hash[Symbol, UnboundMethod]
+
+    @own: ^(String) -> bool
+
+    @prepended: Hash[Module, bool]
+
+    @leaning: Hash[String, String?]
+
+    @bare: Hash[String, Set[String]]
+
+    @texts: Hash[String, Prism::ParseResult]
+
+    @columns: Hash[String, String]
+
+    @shown: ^(String) -> String
+
+    @later: Hash[String, Array[Later]]?
+
+    @files: Array[String]
+
+    @modules: Array[Module]
+
+    @cache: LibraryCache
+
+    # Every class and module of the process. shown gives a path as the facts
+    # may hold it. columns are the attributes of the models, each with one
+    # that has it: Active Record writes `present?` for a column named present
+    # at its first use. files are the Ruby files of the libraries that the
+    # process has not loaded and may load later. own says whether a file is
+    # the app's.
+    # @rbs modules: Array[Module]
+    # @rbs columns: Hash[String, String]
+    # @rbs &shown: (String) -> String
+    # @rbs files: Array[String]
+    # @rbs own: (^(String) -> bool)?
+    # @rbs cache: LibraryCache
+    # : (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?, ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?, ?cache: LibraryCache) { (String) -> String } -> void
+
+    # The names as a text writes them, and the forms by which a file may give
+    # a value another body of one. Nearly every file calls some of them.
+    WRITTEN: String
+
+    CHANGES: Regexp
+
+    # The calls that make a method by a name they are handed, and the ones
+    # that make none: def_callback names the ways of a walk (RuboCop).
+    MAKERS: Regexp
+
+    KEEPERS: Array[Symbol]
+
+    # What each name gives. A name that another one asks is held with it.
+    # : () -> Hash[String, Answer]
+    def answers: () -> Hash[String, Answer]
+
+    # @rbs kinds: Set[Symbol]
+    # @rbs asks: Set[String]
+    # @rbs truths: Set[String]
+    # @rbs leans: Set[String]
+    # : (?kinds: Set[Symbol], ?asks: Set[String], ?truths: Set[String], ?leans: Set[String]) -> Read
+    def self.given: (?kinds: Set[Symbol], ?asks: Set[String], ?truths: Set[String], ?leans: Set[String]) -> Read
+
+    # What the body of a method gives. name is the name it answers, and
+    # missing says that it is a method_missing asked for it.
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # @rbs missing: bool
+    # : (Prism::DefNode, String, ?missing: bool) -> Read
+    def self.read: (Prism::DefNode, String, ?missing: bool) -> Read
+
+    private
+
+    # The bodies of one name, joined, with the first place that is held and
+    # the libraries that were left out.
+    # @rbs name: String
+    # : (String) -> [Read, String?, Array[String]]
+    def of: (String) -> [ Read, String?, Array[String] ]
+
+    # What a body of a file that is not loaded gives, nil for one that takes
+    # no plain call.
+    # @rbs body: Later
+    # @rbs name: String
+    # : (Later, String) -> Read?
+    def later_body: (Later, String) -> Read?
+
+    # The same from its text.
+    # @rbs body: Written
+    # @rbs name: String
+    # : (Written, String) -> Read?
+    def written_later: (Written, String) -> Read?
+
+    # What a body of REVIEWED gives.
+    # @rbs key: String
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    # @rbs missing: bool
+    # : (String, Prism::DefNode, String, bool) -> Read
+    def by_hand: (String, Prism::DefNode, String, bool) -> Read
+
+    # Whether a def takes a call with so many arguments and no block.
+    # @rbs node: Prism::DefNode
+    # @rbs count: Integer
+    # : (Prism::DefNode, Integer) -> bool
+    def takes?: (Prism::DefNode, Integer) -> bool
+
+    # The bodies of each name in the files that are not loaded. A class below
+    # one without Ruby's own methods, whose text may stand in another file,
+    # answers the names by its method_missing too.
+    #
+    # What a file gives hangs on its text alone, but for whose `delegate` the
+    # process has, so a text of the last boot is not parsed again.
+    # : () -> Hash[String, Array[Later]]
+    def later: () -> Hash[String, Array[Later]]
+
+    # The bodies that a text gives, as the cache keeps them: the name, the
+    # fields of Later, and what the body gives for each name it may answer.
+    # @rbs text: String
+    # @rbs file: String
+    # : (String, String) -> Array[Array[untyped]]
+    def rows: (String, String) -> Array[Array[untyped]]
+
+    # The last names of the classes that do not have the method, so a class
+    # below one answers the name by its method_missing. The ones of the files
+    # that are not loaded are added as those are read.
+    # @rbs name: String
+    # : (String) -> Set[String]
+    def bare_names: (String) -> Set[String]
+
+    # The last part of a constant's name.
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # Gives each body with its name, and under the name "" a method_missing
+    # of a class whose superclass may be one without Ruby's own methods.
+    # @rbs node: Prism::Node
+    # @rbs owner: String
+    # @rbs file: String
+    # @rbs result: Prism::ParseResult
+    # @rbs &give: (String, Written) -> void
+    # @rbs inside: bool
+    # : (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Written) -> void } -> void
+    def gather: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Written) -> void } -> void
+
+    # The bodies that a call makes by a name written in it: an alias of a def
+    # of the same text, a `delegate`, else one that the text does not show.
+    # Outside a def any call with no receiver may make one, since a library
+    # has macros of its own.
+    # @rbs node: Prism::CallNode
+    # @rbs owner: String
+    # @rbs place: [String, Integer]
+    # @rbs result: Prism::ParseResult
+    # @rbs inside: bool
+    # @rbs &give: (String, Written) -> void
+    # : (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Written) -> void } -> void
+    def made: (Prism::CallNode, String, [ String, Integer ], Prism::ParseResult, bool) { (String, Written) -> void } -> void
+
+    # The names that a loop over a list written in place hands to what makes a
+    # method, as `[:==, :<].each { |name| define_method(name) { ... } }`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def listed: (Prism::CallNode) -> Array[String]
+
+    # @rbs made: Prism::Node?
+    # @rbs from: Prism::Node?
+    # @rbs owner: String
+    # @rbs place: [String, Integer]
+    # @rbs result: Prism::ParseResult
+    # @rbs &give: (String, Written) -> void
+    # : (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Written) -> void } -> void
+    def aliased: (Prism::Node?, Prism::Node?, String, [ String, Integer ], Prism::ParseResult) { (String, Written) -> void } -> void
+
+    # The name that a chain of aliases in a text starts from.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs name: String?
+    # : (Array[Prism::Node], String?) -> String?
+    def first_name: (Array[Prism::Node], String?) -> String?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def spelled: (Prism::Node?) -> String?
+
+    # The names that a class answers by method_missing, since its text takes
+    # Ruby's own methods away, each with its method_missing where the text
+    # shows one: with none, the call raises or runs the one of a class or a
+    # module above, which is read where it stands. "" is given for a
+    # method_missing alone.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[[String, Prism::DefNode?]]
+    def bare: (Prism::ClassNode | Prism::ModuleNode) -> Array[[ String, Prism::DefNode? ]]
+
+    # Whether the node runs a block for each symbol of a list written there,
+    # and the list holds none of the names, as `[:gem].each { undef_method _1 }`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def others?: (Prism::Node) -> bool
+
+    # The definitions of a method that stand in the module itself. One that is
+    # prepended to it hides the module's own, and calls it by super.
+    # @rbs mod: Module
+    # @rbs method: UnboundMethod?
+    # : (Module, UnboundMethod?) -> Array[UnboundMethod]
+    def own: (Module, UnboundMethod?) -> Array[UnboundMethod]
+
+    # Whether a module stands in front of the module itself. Each is asked
+    # once and not once a name, since the list of ancestors is long.
+    # @rbs mod: Module
+    # : (Module) -> bool
+    def prepended?: (Module) -> bool
+
+    # The place of a body, other than Ruby's own, that may run where a body
+    # ends with a call of the name, nil for none. For a name of LEANED every
+    # class below the ones named there counts, and for any other name, which
+    # a library calls on what it made itself, the bodies that the app wrote.
+    # @rbs name: String
+    # : (String) -> String?
+    def leaning: (String) -> String?
+
+    # Each method that may run for a call of the name, with the class or the
+    # module it was found on, and whether it is a method_missing. A
+    # method_missing hands on to the next one above by super.
+    # @rbs name: String
+    # : (String) -> Array[[Module, UnboundMethod, bool]]
+    def bodies: (String) -> Array[[ Module, UnboundMethod, bool ]]
+
+    # What a method gives, nil for one that gives nothing, since it raises
+    # or takes no such call.
+    # @rbs method: UnboundMethod
+    # @rbs name: String
+    # @rbs missing: bool
+    # : (UnboundMethod, String, bool) -> Read?
+    def body: (UnboundMethod, String, bool) -> Read?
+
+    # What a reviewed body may ask: the same name of what it holds, and the
+    # bodies of `==` and `eql?` ask one another.
+    # @rbs name: String
+    # : (String) -> Set[String]
+    def asked: (String) -> Set[String]
+
+    # Whether the method is one of MADE, by the file that it names or by the
+    # one that opens its class.
+    # @rbs key: String
+    # @rbs path: String
+    # @rbs owner: Module
+    # : (String, String, Module) -> bool
+    def made?: (String, String, Module) -> bool
+
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs original: String
+    # @rbs key: String
+    # @rbs name: String
+    # @rbs missing: bool
+    # @rbs owner: Module
+    # : (String, Integer, String, String, String, bool, Module) -> Read
+    def written: (String, Integer, String, String, String, bool, Module) -> Read
+
+    # A `delegate` line of Active Support's that gives the method of the same
+    # name of another object, and nothing where that object is nil.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def delegate?: (Prism::Node, String) -> bool
+
+    # Whether `delegate` is Active Support's in this process.
+    # : () -> bool
+    def delegates?: () -> bool
+
+    # Whether a call makes methods by a name in hand that each call the one of
+    # the same name on another object, as
+    # `define_method(name) { |*a, &b| @proc.__send__(name, *a, &b) }`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def forwards?: (Prism::Node) -> bool
+
+    # Whether the call made the class, as Active Support's own DelegateClass
+    # does with a method for each of the class it is handed, which calls the
+    # method of the same name on the object that it holds.
+    # @rbs node: Prism::Node
+    # @rbs owner: Module
+    # : (Prism::Node, Module) -> bool
+    def proxy?: (Prism::Node, Module) -> bool
+
+    # @rbs node: Prism::DefNode
+    # @rbs result: Prism::ParseResult
+    # : (Prism::DefNode, Prism::ParseResult) -> String?
+    def digest: (Prism::DefNode, Prism::ParseResult) -> String?
+
+    # Whether the method is Kernel's, in the copy of it with no name that
+    # Delegator holds.
+    # @rbs method: UnboundMethod
+    # : (UnboundMethod) -> bool
+    def copied?: (UnboundMethod) -> bool
+
+    # @rbs path: String
+    # : (String) -> bool
+    def delegator?: (String) -> bool
+
+    # @rbs mod: Module
+    # @rbs question: Symbol
+    # @rbs *given: untyped
+    # : (Module, Symbol, *untyped) -> untyped
+    def ask: (Module, Symbol, *untyped) -> untyped
+
+    # @rbs mod: Module
+    # @rbs name: String
+    # : (Module, String) -> UnboundMethod?
+    def method_of: (Module, String) -> UnboundMethod?
+
+    # The name of a class with the mark before a method: `.` for a method of
+    # the class itself.
+    # @rbs mod: Module
+    # : (Module) -> String
+    def called: (Module) -> String
+
+    # @rbs mod: Module
+    # : (Module) -> String?
+    def named: (Module) -> String?
+
+    # @rbs method: UnboundMethod
+    # : (UnboundMethod) -> String
+    def place: (UnboundMethod) -> String
+
+    # What the body of one def gives.
+    class Body
+      @leans: Set[String]
+
+      @truths: Set[String]
+
+      @asks: Set[String]
+
+      @missing: bool
+
+      @name: String
+
+      @node: Prism::DefNode
+
+      # The ways to call a method by a name in hand.
+      SENDS: Array[Symbol]
+
+      # @rbs node: Prism::DefNode
+      # @rbs name: String
+      # @rbs missing: bool
+      # : (Prism::DefNode, String, bool) -> void
+      def initialize: (Prism::DefNode, String, bool) -> void
+
+      # : () -> Read
+      def read: () -> Read
+
+      # What a body that a person read gives: true or false, by the methods
+      # it ends with, which another class may answer in its own way. classes
+      # says that its `==` is asked of a class.
+      # @rbs asked: Set[String]
+      # @rbs classes: bool
+      # : (Set[String], bool) -> Read
+      def reviewed: (Set[String], bool) -> Read
+
+      private
+
+      # Notes the methods that a body gives the values of. truth says that
+      # only a true value is given on.
+      # @rbs node: Prism::Node?
+      # @rbs truth: bool
+      # : (Prism::Node?, bool) -> void
+      def ends: (Prism::Node?, bool) -> void
+
+      # The calls that give what their block does.
+      HANDING: Array[Symbol]
+
+      # @rbs name: Symbol
+      # @rbs truth: bool
+      # : (Symbol, bool) -> void
+      def written: (Symbol, bool) -> void
+
+      # What a node gives: true or false, nil, or nothing where it asks
+      # another body or raises.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Set[Symbol]
+      def value: (Prism::Node?) -> Set[Symbol]
+
+      # The end of the body or of its else, and of each rescue. What an
+      # ensure gives is dropped.
+      # @rbs node: Prism::BeginNode
+      # : (Prism::BeginNode) -> Set[Symbol]
+      def begun: (Prism::BeginNode) -> Set[Symbol]
+
+      # What the left of an `&&` gives where the right does not run: nil or
+      # false, whatever it is.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Set[Symbol]
+      def failing: (Prism::Node) -> Set[Symbol]
+
+      # What the left of an `||` gives where the right does not run.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Set[Symbol]
+      def truthy: (Prism::Node) -> Set[Symbol]
+
+      # The next body above: another definition of the name, or the next
+      # method_missing, and each of those is read.
+      # : () -> Set[Symbol]
+      def above: () -> Set[Symbol]
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> Set[Symbol]
+      def called: (Prism::CallNode) -> Set[Symbol]
+
+      # : () -> Set[Symbol]
+      def handed: () -> Set[Symbol]
+
+      # Whether a method_missing calls the method it was asked for on another
+      # object: by its first parameter, which nothing in it writes, or by all
+      # of its arguments (`...`).
+      # @rbs node: Prism::CallNode
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::CallNode, Array[Prism::Node]) -> bool
+      def handed?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
+      # @rbs name: Symbol
+      # : (Symbol) -> bool
+      def written?: (Symbol) -> bool
+    end
+  end
+end

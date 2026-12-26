@@ -1,0 +1,385 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/record_reloads: ActiveRecord::Aggregations#reload",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/aggregations.rb",
+          "key": "ActiveRecord::Aggregations#reload@0",
+          "bodies": [
+            "02b42cc760d59c034148061d479020ab72628dfd771aeae6113042fa326704ec"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#reload@0",
+          "bodies": [
+            "71a811afd226fc7cb80f792a7fdf0a21a6f175f65dd04271f6c835ebd50fb68d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Aggregations",
+          "name": "reload",
+          "gem": "activerecord",
+          "path": "lib/active_record/aggregations.rb",
+          "shape": "(*untyped)",
+          "type": "(?untyped) -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Aggregations#reload",
+            "ActiveRecord::AutosaveAssociation#reload",
+            "ActiveRecord::AttributeMethods::Dirty#reload",
+            "ActiveRecord::Persistence#reload"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "tap"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_reloads: ActiveRecord::AttributeMethods::Dirty#reload",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::AttributeMethods::Dirty",
+          "name": "reload",
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "shape": "(*untyped)",
+          "type": "(?untyped) -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::AttributeMethods::Dirty#reload",
+            "ActiveRecord::Persistence#reload"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "tap"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_reloads: ActiveRecord::AutosaveAssociation#reload",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#reload@0",
+          "bodies": [
+            "71a811afd226fc7cb80f792a7fdf0a21a6f175f65dd04271f6c835ebd50fb68d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::AutosaveAssociation",
+          "name": "reload",
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped) -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::AutosaveAssociation#reload",
+            "ActiveRecord::AttributeMethods::Dirty#reload",
+            "ActiveRecord::Persistence#reload"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "tap"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_reloads: ActiveRecord::Persistence#reload",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Persistence",
+          "name": "reload",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped) -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Persistence#reload"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "tap"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_reloads: ActiveStorage::Attached::Model#reload",
+      "premises": [
+        {
+          "gem": "activestorage",
+          "path": "lib/active_storage/attached/model.rb",
+          "key": "ActiveStorage::Attached::Model#reload@0",
+          "bodies": [
+            "f13e2b3306d5aada1cde5d032e486d6d961f05730517b9d9e5adfa7f129c295e"
+          ],
+          "where_loaded": true,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#reload@0",
+          "bodies": [
+            "71a811afd226fc7cb80f792a7fdf0a21a6f175f65dd04271f6c835ebd50fb68d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveStorage::Attached::Model",
+          "name": "reload",
+          "gem": "activestorage",
+          "path": "lib/active_storage/attached/model.rb",
+          "shape": "(*untyped)",
+          "type": "(?untyped) -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveStorage::Attached::Model#reload",
+            "ActiveRecord::AutosaveAssociation#reload",
+            "ActiveRecord::AttributeMethods::Dirty#reload",
+            "ActiveRecord::Persistence#reload"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "tap"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

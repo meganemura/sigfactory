@@ -1,0 +1,1 @@
+{"form":{"name":"tree-1","prism":"1.9.0"},"i18n lib/i18n.rb I18n::Base#locale_available?@0":{"markers":["I18n::Base#locale_available?: I18n.config.available_locales_set.include?(locale)"],"claim":"locale_available? says whether the configuration's list of locales names the locale.","reviewed":{"9a02065f4467761e71302ddcd2a435519a8d275c1d241c9ab18f5eabbfa17e91":"i18n-1.15.2"}}}

@@ -1,0 +1,181 @@
+# Generated from lib/sigfactory/reading/signed.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What signatures say, as the values of a reading. A signature of Ruby's
+    # own stands for a method that has no text, and only where it is written
+    # for the very class that answers. One that sigfactory wrote for the app
+    # stands for a value that the texts do not settle. It reads RBS and no
+    # Ruby.
+    class Signed
+      NUMBERS: Array[String]
+
+      # The methods of numbers that ask an operand they do not know to
+      # convert them (`coerce`), so its class settles what comes back.
+      COERCING: Array[Symbol]
+
+      # Kernel's methods that never come back. `sleep` with no argument does
+      # when another thread wakes it, though RBS gives it `bot`.
+      ENDS: Array[Symbol]
+
+      # What RBS writes at a method that can give nil where its type has none,
+      # as Module#name and Array#first can.
+      GIVES_NIL: String
+
+      # Two of these answer alike: RBS writes a method of all objects at one.
+      EVERY: Array[String]
+
+      # The folder of the signatures of Ruby's own classes.
+      CORE: String
+
+      # What the signatures of a model add to one that has no row, whose
+      # readers may give nil.
+      UNSAVED: Symbol
+
+      # How many aliases of aliases are read.
+      DEEP: Integer
+
+      @methods: Hash[[ String, bool, Symbol ], Array[RBS::MethodType]?]
+
+      @definitions: Hash[[ String, bool ], RBS::Definition?]
+
+      @own: String
+
+      @builder: RBS::DefinitionBuilder
+
+      @env: RBS::Environment
+
+      @classes: Classes
+
+      # @rbs classes: Classes
+      # @rbs env: RBS::Environment
+      # @rbs own: String -- the folder of the app's signatures
+      # : (Classes, RBS::Environment, own: String) -> void
+      def initialize: (Classes, RBS::Environment, own: String) -> void
+
+      # What a method with no text gives, over every overload that the call
+      # may take.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs given: Given?
+      # @rbs block: Block | :any | nil
+      # : (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+      def result: (Entry, Set[Atom], Given?, (Block | :any)?) -> (Unknown | Set[Atom])
+
+      # @rbs function: RBS::Types::Function
+      # @rbs given: Given?
+      # : (RBS::Types::Function, Given?) -> bool
+      def takes?: (RBS::Types::Function, Given?) -> bool
+
+      # @rbs value: Unknown | Set[Atom]
+      # : (Unknown | Set[Atom]) -> bool
+      def number?: (Unknown | Set[Atom]) -> bool
+
+      # Whether the operands may be ones that the overload is for.
+      # @rbs function: RBS::Types::Function
+      # @rbs values: Array[Unknown | Set[Atom]]
+      # : (RBS::Types::Function, Array[Unknown | Set[Atom]]) -> bool
+      def operands?: (RBS::Types::Function, Array[Unknown | Set[Atom]]) -> bool
+
+      # Whether a method with no text runs its block with the self that the
+      # block was written with, as far as its signature says.
+      # @rbs entry: Entry
+      # : (Entry) -> bool
+      def keeps_self?: (Entry) -> bool
+
+      # What the app's signatures give for the name on every class of the
+      # value, nil where one of them says nothing.
+      # @rbs on: Set[Atom]
+      # @rbs name: Symbol
+      # : (Set[Atom], Symbol) -> Set[Atom]?
+      def said: (Set[Atom], Symbol) -> Set[Atom]?
+
+      # What the app's signatures say of a variable of every class, nil where
+      # one of them says nothing.
+      # @rbs classes: Array[[String, bool]]
+      # @rbs name: Symbol
+      # : (Array[[String, bool]], Symbol) -> Set[Atom]?
+      def variable: (Array[[ String, bool ]], Symbol) -> Set[Atom]?
+
+      # What the app's signature of a method says that a parameter holds, nil
+      # where it says nothing.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs kind: Symbol
+      # @rbs at: Integer | Symbol
+      # : (Entry, Set[Atom], Symbol, Integer | Symbol) -> Set[Atom]?
+      def parameter: (Entry, Set[Atom], Symbol, Integer | Symbol) -> Set[Atom]?
+
+      # What the app's signatures say of a constant of its own.
+      # @rbs path: String
+      # : (String) -> Set[Atom]?
+      def constant: (String) -> Set[Atom]?
+
+      # The type of a value as RBS writes it, nil where no signature says it:
+      # a class that no signature declares is written as the nearest one above
+      # it that one does.
+      # @rbs value: Set[Atom]
+      # : (Set[Atom]) -> String?
+      def written: (Set[Atom]) -> String?
+
+      # The classes above the one that a type names, with no type argument, as
+      # the signatures say.
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def above: (String) -> Array[String]
+
+      # @rbs atom: Atom
+      # : (Atom) -> String?
+      def written_atom: (Atom) -> String?
+
+      # @rbs entry: Entry
+      # : (Entry) -> Array[RBS::MethodType]?
+      def overloads: (Entry) -> Array[RBS::MethodType]?
+
+      # Whether the class or module is Ruby's own. Its signature leaves out a
+      # method of C that it writes over and that keeps what the signature of
+      # Object says, as String#dup and Set#eql? do.
+      # @rbs owner: String
+      # : (String) -> bool
+      def core?: (String) -> bool
+
+      # @rbs type: RBS::MethodType
+      # : (RBS::MethodType) -> RBS::MethodType
+      def or_nil: (RBS::MethodType) -> RBS::MethodType
+
+      # @rbs name: String
+      # @rbs itself: bool
+      # : (String, bool) -> RBS::Definition?
+      def definition: (String, bool) -> RBS::Definition?
+
+      # @rbs member: untyped
+      # : (untyped) -> bool
+      def own?: (untyped) -> bool
+
+      # @rbs name: RBS::TypeName
+      # : (RBS::TypeName) -> String
+      def plain: (RBS::TypeName) -> String
+
+      # @rbs type: untyped
+      # @rbs on: Set[Atom]
+      # @rbs depth: Integer
+      # : (untyped, Set[Atom], ?Integer) -> (Unknown | Set[Atom])
+      def value: (untyped, Set[Atom], ?Integer) -> (Unknown | Set[Atom])
+
+      # @rbs values: Array[Unknown | Set[Atom]]
+      # : (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+      def joined: (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+
+      # A value of an intersection is of each part, so one part that names
+      # classes says enough: an interface beside it only adds methods.
+      # @rbs values: Array[Unknown | Set[Atom]]
+      # : (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+      def met: (Array[Unknown | Set[Atom]]) -> (Unknown | Set[Atom])
+
+      # @rbs name: String
+      # @rbs itself: bool
+      # : (String, bool) -> (Unknown | Set[Atom])
+      def named: (String, bool) -> (Unknown | Set[Atom])
+    end
+  end
+end

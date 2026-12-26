@@ -1,0 +1,64 @@
+# Generated from lib/sigfactory/doubts/rest_keys.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs that may give out a key of a `**rest`
+  # parameter out, with the lines of the calls and instance variable writes
+  # in each. The checkers read each key as a Symbol, and Ruby takes any
+  # object there: `row(**{ "x" => 1 })` gives a String, and so does a
+  # method that changes the keys of the Hash it is handed. Results leaves
+  # such a def untyped, and Workspace leaves untyped a value written to an
+  # instance variable or passed to a method on one of those lines. It knows
+  # Prism and nothing of Steep, files, or Rails.
+  #
+  # What gives no key is listed, and every other use of the parameter
+  # counts, since a list of what gives one is never whole. The callers are
+  # not asked: that each passes symbols settles nothing while the method
+  # itself may hand the Hash to code that changes it.
+  module RestKeys
+    # The reads of a Hash that give a value, a number, or true and false.
+    # One with a block or with `&` counts, since the block may take a key.
+    READS: Set[Symbol]
+
+    # The calls that give a Hash with the same keys, or some of them.
+    HASHES: Set[Symbol]
+
+    # The nodes whose parameters may take the rest of the keywords.
+    TAKERS: Array[singleton(Prism::Node)]
+
+    # @rbs text: String
+    # : (String) -> NextValues::Found
+    def self.scan: (String) -> NextValues::Found
+
+    # Records each scope that holds such a use, keyed by the scope's
+    # identity, with the parameter and the line of the use. A block's own
+    # parameter counts for the def around it.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # @rbs found: Hash[Integer, [Prism::Node, Symbol, Integer]]
+    # : (Prism::Node, Prism::Node, Hash[Integer, [Prism::Node, Symbol, Integer]]) -> void
+    def self.walk: (Prism::Node, Prism::Node, Hash[Integer, [ Prism::Node, Symbol, Integer ]]) -> void
+
+    # The name of a `**rest` parameter that code can read.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.rest_name: (Prism::Node) -> Symbol?
+
+    # The line of the first use of the local that may give a key out, nil
+    # where none does. A local of the same name that a block declares counts
+    # as this one.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs around: Array[Prism::Node]
+    # : (Prism::Node, Symbol, ?Array[Prism::Node]) -> Integer?
+    def self.given: (Prism::Node, Symbol, ?Array[Prism::Node]) -> Integer?
+
+    # Whether the Hash that a node gives goes only where no key comes out:
+    # to a listed read, into the keywords of a call, where Project weighs
+    # what the call may return, or to the parameter itself.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # @rbs name: Symbol
+    # : (Prism::Node, Array[Prism::Node], Symbol) -> bool
+    def self.keyless?: (Prism::Node, Array[Prism::Node], Symbol) -> bool
+  end
+end

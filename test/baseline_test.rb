@@ -36,6 +36,26 @@ class BaselineTest < Minitest::Test
     assert_equal [[rewritten, other], 1, 0], [result.printed, result.hidden, result.stale]
   end
 
+  # The checker numbers a fresh type variable by all the code it checked
+  # before, and gives the members of a union in no fixed order.
+  def test_the_shelf_holds_a_message_whose_types_the_next_run_prints_another_way
+    before = [diagnostic("a.rb", 2, "Cannot pass `^(::Order) -> T(11)` as `(::String | nil)`"),
+              diagnostic("a.rb", 5, "Cannot pass `^(::Order) -> T(12)` as `(nil | ::String)`")]
+    after = [diagnostic("a.rb", 2, "Cannot pass `^(::Order) -> T(31)` as `(nil | ::String)`"),
+             diagnostic("a.rb", 5, "Cannot pass `^(::Order) -> T(32)` as `(nil | ::String)`")]
+    other = diagnostic("a.rb", 7, "Cannot pass `^(::Order) -> T(33)` as `(nil | ::Integer)`")
+    shelf = Sigfactory::Baseline.of(before)
+    assert_equal [2], shelf.entries.map(&:count)
+    assert_equal shelf.to_json, Sigfactory::Baseline.of(after).to_json
+    result = shelf.apply([*after, other])
+    assert_equal [[other], 2, 0], [result.printed, result.hidden, result.stale]
+  end
+
+  def test_a_shelf_written_with_the_messages_as_printed_holds_the_same
+    written = JSON.generate({ sigfactory: 2, diagnostics: [11, 12].map { { path: "a.rb", id: "Ruby::NoMethod", message: "`T(#{_1})`", count: 1 } } })
+    assert_equal [entry("a.rb", "`T(1)`", 2)], Sigfactory::Baseline.parse(written).entries
+  end
+
   # A read that can be nil before the record is saved is in the model's
   # words and is still the checker's finding, so the shelf holds it.
   def test_the_shelf_holds_a_read_that_can_be_nil_before_the_record_is_saved

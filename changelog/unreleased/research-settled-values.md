@@ -1,0 +1,9 @@
+- A definition on a class counts under each name of the class: `Object::Box.define_method(:size)`, and `Large::Lid` for a `Lid` that `Large` inherits, take the type of the method away. So does a method put on one list, hash, or other literal (`def list.first`), for a method that the app gives Ruby's own class.
+- With types from bodies on, a hash or a list that only a block names has no type where the block gives it another default or changes it by a call on `self` or by `send` (`{ a: 1 }.tap { |h| h.default = "s" }[:c]`), and a text in backticks has none where the project defines a method of that name.
+- With types from bodies on, more places have a type:
+  - `x.is_a?(Card)`, `x == y`, `x.blank?`, and the like on a value with no type give true or false in an app that loads RubyGems' own copy of Resolv too, as the installer does, and in one that writes `ENV[name]` beside an `OpenStruct`.
+  - A private method's parameter in a gem has the class of its literal default where a call leaves it out.
+  - A parameter that gets the `self` of a helper or another module (`Card.new(context: self)`) has the module as its type.
+  - A def in a `class_methods` block no longer takes the types of methods of the same name on other classes away, and neither does a method that a test puts on one `Object.new` or `OpenStruct.new`.
+- A variable that a file of the tests writes in a class of a library that it opens again (`class ActiveSupport::TestCase`), or in a module that the project puts there, counts for each class of the project below it. The type of the variable takes such a write in or is gone.
+- With scarp as the checker, a call that hands on a keyword rest with no name, as `k.new(**)`, counts as one that may pass any keyword, so the parameters it may reach stay untyped. Before, it counted as a call with no argument.

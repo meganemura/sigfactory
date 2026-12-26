@@ -4,9 +4,9 @@
 # the slots group of the KPIs reads them (docs/metrics.md). A slot is a
 # method's result, a parameter, or an instance variable of the app's own
 # classes, as `.sigfactory/results.json` holds them after a run with
-# types_from_bodies on.
+# infer_types on.
 #
-#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]
+#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--app DIR]
 #
 # It writes slots.json (the shape of the KPI group) and slots.tsv (one row
 # a cause). --roles names a tab-separated file of cause and owner, which
@@ -30,13 +30,13 @@
 # unsplit, and the three add up to typed. Without the file gamma is null
 # with the reason, and never zero.
 #
-# A switch can type a method in the signatures with no decision of the
-# rounds, as SIGFACTORY_ATTRIBUTE_WRITER does for Ruby's own writer
-# (`[Value] (Value) -> Value`); results.json then holds no row for it, and
-# the slot would leave the total instead of counting as typed. With
-# --signatures (the app's sig/sigfactory), each such writer that
-# results.json does not hold counts as a typed result.
+# A Rails app has db/ checked by default, so results.json holds a row for
+# each method of a migration. With --app (the app's folder) the slots of a
+# class or module that only files under db/ define are left out, so the
+# total covers the code it covered before that default.
 require "json"
+require "prism"
+require_relative "../../lib/sigfactory/interface_only"
 require "fileutils"
 require "optparse"
 require "set"
@@ -51,6 +51,8 @@ module Slots
   RULES = [
     [/checker read no def of it/, "def the checker does not read (define_method, unread file)"],
     [/instance_variable_set at /, "instance_variable_set on an object the checker does not follow"],
+    [/its `super` at \S+ may run a body the checker does not read/, "`super` whose method the checker does not read"],
+    [/a statement above the def at \S+ may call it before Ruby reads the def/, "method its class body calls before the def"],
     [/a local it reads is written again/, "local written again in a block, loop, or rescue"],
     [/a local it reads holds a value the checker typed while a part of it is untyped/, "local holding a partly untyped value"],
     [/attribute reader of @\w+, for which sigfactory decides no type/, "attribute reader with no decided variable type"],
@@ -72,7 +74,8 @@ module Slots
 [/a call of send at .* names its method at run time/, "send of a computed name"],
 [/may write any instance variable by a name/, "instance variable written by a computed name"],
 [/a template writes it too/, "instance variable a template writes too"],
-[/overrides \S+, whose result a signature/, "override of a method a signature types"],
+[/may answer in its place and stays untyped/, "override that has no type"],
+[/its `super` at .* runs the method of the class/, "super of a module over a library method"],
 [/attribute writer on \S+ can store other values/, "attribute writer that may store other values"],
   ].freeze
 
@@ -94,43 +97,41 @@ module Slots
     [/is untyped \(the def at/, "body value the checker typed untyped"],
   ].freeze
 
-  Slot = Struct.new(:kind, :owner, :name, :method, :typed, :reason, :singleton, keyword_init: true)
+  Slot = Struct.new(:kind, :owner, :name, :method, :typed, :interface, :reason, :singleton, :void, keyword_init: true)
 
   def self.slots(results)
-    methods = results.fetch("methods", []).map { Slot.new(kind: "results", owner: _1["owner"], name: _1["name"], singleton: _1["singleton"] == true, typed: typed?(_1), reason: _1["reason"]) }
-    params = results.fetch("parameters", []).map { Slot.new(kind: "parameters", owner: _1["owner"], name: _1["parameter"], method: _1["method"], typed: typed?(_1), reason: _1["reason"]) }
-    ivars = results.fetch("variables", []).map { Slot.new(kind: "ivars", owner: _1["owner"], name: _1["name"], typed: typed?(_1), reason: _1["reason"]) }
+    methods = results.fetch("methods", []).map { Slot.new(kind: "results", owner: _1["owner"], name: _1["name"], singleton: _1["singleton"] == true, void: _1["type"] == "void", typed: typed?(_1), interface: interface?(_1), reason: _1["reason"]) }
+    params = results.fetch("parameters", []).map { Slot.new(kind: "parameters", owner: _1["owner"], name: _1["parameter"], method: _1["method"], typed: typed?(_1), interface: interface?(_1), reason: _1["reason"]) }
+    ivars = results.fetch("variables", []).map { Slot.new(kind: "ivars", owner: _1["owner"], name: _1["name"], typed: typed?(_1), interface: interface?(_1), reason: _1["reason"]) }
     methods + params + ivars
   end
 
-  def self.typed?(row) = !row["type"].nil? && row["type"] != "untyped"
+  def self.typed?(row) = !row["type"].nil? && row["type"] != "untyped" && !interface?(row)
 
-  WRITER = /\A\s*(?:%a\{[^}]*\}\s*)*def ([a-z_]\w*=): \[Value\] \(Value\) (?:\?\{[^}]*\}\s*)?-> Value\s*\z/
-  OWNER = /\A\s*(?:class|module) (::[\w:]+)/
+  # Whether all that is known of a slot is the methods it needs: the row
+  # names the interface beside its reason, since the rounds decide no type
+  # there, or has it as its type. Such a slot stays among the untyped ones
+  # with its cause, and is counted apart from the typed ones.
+  def self.interface?(row) = !row["interface"].nil? || Sigfactory::InterfaceOnly.in?(row["type"])
 
-  # The instance writers the written signatures type `[Value] (Value) ->
-  # Value`, each as a typed method row. The writer declares every class
-  # and module by its full name, so a name line sets the owner of the defs
-  # under it.
-  def self.signature_writers(dir)
-    Dir.glob(File.join(dir, "**", "*.rbs")).sort.flat_map do |path|
-      owner = nil
-      File.foreach(path).filter_map do |line|
-        if (found = line.match(OWNER))
-          owner = found[1]
-          next
-        end
-        name = line[WRITER, 1]
-        { "owner" => owner, "name" => name, "singleton" => false, "type" => "[Value] (Value) -> Value" } if owner && name
-      end
+  # The classes and modules that a text defines, by full name.
+  def self.defined(node, nesting = [])
+    case node
+    when Prism::ClassNode, Prism::ModuleNode
+      name = node.constant_path.slice
+      name = [*nesting, name].join("::") unless name.start_with?("::")
+      name = name.delete_prefix("::")
+      ["::#{name}", *(node.body ? defined(node.body, [name]) : [])]
+    else node.compact_child_nodes.flat_map { defined(_1, nesting) }
     end
   end
 
-  # results.json with the typed writers of the signatures it does not hold.
-  def self.with_writers(results, writers)
-    held = results.fetch("methods", []).to_set { [_1["owner"], _1["name"], _1["singleton"] == true] }
-    added = writers.reject { held.include?([_1["owner"], _1["name"], false]) }.uniq { [_1["owner"], _1["name"]] }
-    results.merge("methods" => results.fetch("methods", []) + added)
+  # results.json without the rows of what only files under db/ define.
+  def self.without_db(results, app)
+    names = lambda { |paths| paths.flat_map { defined(Prism.parse_file(File.join(app, _1)).value) }.to_set }
+    database, others = Dir.glob("**/*.rb", base: app).partition { _1.start_with?("db/") }
+    left_out = names.(database) - names.(others.reject { _1.start_with?("vendor/", "node_modules/") })
+    results.merge(%w[methods parameters variables].to_h { |kind| [kind, results.fetch(kind, []).reject { left_out.include?(_1["owner"]) }] })
   end
 
   # The cause a reason names itself, or the name it lost its type to.
@@ -212,12 +213,19 @@ end
     end
     by_kind = %w[results parameters ivars].to_h do |kind|
       of = all.select { _1.kind == kind }
-      [kind, { "total" => of.size, "typed" => of.count(&:typed) }]
+      [kind, { "total" => of.size, "typed" => of.count(&:typed), "interface" => of.count(&:interface) }]
     end
+    # Nobody reads such a result. It is among the typed ones, as in
+    # declaration_coverage.rb, and its own count lets a reader take it out,
+    # since it names no class.
+    nothing = all.count { _1.void }
+    by_kind["results"]["void"] = nothing
     {
       "version" => VERSION,
       "total" => all.size,
       "typed" => all.count(&:typed),
+      "interface" => all.count(&:interface),
+      "void" => nothing,
       "by_kind" => by_kind,
       "gamma" => split && gamma(all, split),
       "causes" => counts.sort_by { |name, c| [-c["freed_alone"], -c["untyped"], name] }.map { |name, c| { "cause" => name, **c } },
@@ -264,18 +272,20 @@ end
 if $PROGRAM_NAME == __FILE__
   roles = {}
   split = nil
-  writers = []
   ledger = nil
+  app = nil
   OptionParser.new do |o|
-    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]"
+    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--app DIR]"
     o.on("--ledger FILE") { |file| ledger = Slots.ledger(File.read(file)) }
     o.on("--gamma FILE") { |file| split = JSON.parse(File.read(file)) }
-    o.on("--signatures DIR") { |dir| writers = Slots.signature_writers(dir) }
+    o.on("--app DIR") { |dir| app = dir }
     o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
   end.parse!(ARGV)
-  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR]" unless ARGV.size == 2
+  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--app DIR]" unless ARGV.size == 2
   results, out = ARGV
-  report = Slots.report(Slots.with_writers(JSON.parse(File.read(results)), writers), split, ledger)
+  rows = JSON.parse(File.read(results))
+  rows = Slots.without_db(rows, app) if app
+  report = Slots.report(rows, split, ledger)
   FileUtils.mkdir_p(out)
   File.write(File.join(out, "slots.json"), "#{JSON.pretty_generate(report)}\n")
   File.write(File.join(out, "slots.tsv"), Slots.tsv(report, roles))

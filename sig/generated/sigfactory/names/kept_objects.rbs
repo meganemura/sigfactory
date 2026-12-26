@@ -1,0 +1,102 @@
+# Generated from lib/sigfactory/names/kept_objects.rb with RBS::Inline
+
+module Sigfactory
+  # Says whether a text keeps an object of a library that it makes, or only
+  # calls it: `Vips::Image.new_from_file(path).width` keeps none. What a call
+  # on such an object gives is taken for another one, unless the caller names
+  # the method as one that gives something plain, and a local that is given
+  # one is followed by its name through the whole text. An object handed to a
+  # call that joins it into another such object, as `image.insert(logo, 0, 0)`,
+  # is kept only where what the call gives is.
+  #
+  # Pure: the nodes of a text and the places that make an object in, an
+  # answer out. It lists the uses that keep nothing, so any other use keeps
+  # the object. It knows Prism and no library.
+  class KeptObjects
+    @derived: Hash[Symbol, bool]
+
+    @writes: Hash[Symbol, Array[Prism::Node]]
+
+    @made: String?
+
+    @joins: Regexp
+
+    @followed: Array[Symbol]
+
+    @plain: Regexp
+
+    @asked: Array[String]
+
+    @reads: Hash[Symbol, Array[Prism::Node]]
+
+    @parents: Hash[Prism::Node, Prism::Node]
+
+    # The calls that drop what their block gives.
+    DROPS: Array[Symbol]
+
+    # The calls whose block has the object for its self.
+    RUNS: Array[Symbol]
+
+    NOTHING: Regexp
+
+    # asked are the names whose very answer the object changes, so a call of
+    # one on it counts as a use that keeps it. joins are the calls that put
+    # an object handed to them into the one they are called on, where that is
+    # made by a call on the constant written as made.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs asked: Array[String]
+    # @rbs plain: Regexp
+    # @rbs joins: Regexp
+    # @rbs made: String?
+    # : (Array[Prism::Node], asked: Array[String], plain: Regexp, ?joins: Regexp, ?made: String?) -> void
+    def initialize: (Array[Prism::Node], asked: Array[String], plain: Regexp, ?joins: Regexp, ?made: String?) -> void
+
+    # Whether the text may keep what the node gives.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def kept?: (Prism::Node) -> bool
+
+    # What holds a node, nil for the root.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def above: (Prism::Node) -> Prism::Node?
+
+    # The local that a node gives a value, nil for another node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.written: (Prism::Node) -> Symbol?
+
+    private
+
+    # Whether the arguments are those of a call that joins them into an
+    # object this text is asked about, whose own uses are then what counts.
+    # @rbs arguments: Prism::ArgumentsNode
+    # : (Prism::ArgumentsNode) -> bool
+    def joined?: (Prism::ArgumentsNode) -> bool
+
+    # Whether a node surely gives an object made from the constant: a call on
+    # one, or a local that every write gives one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def derived?: (Prism::Node) -> bool
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def called?: (Prism::CallNode) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def local?: (Symbol) -> bool
+
+    # Whether the node is the condition.
+    # @rbs above: Prism::Node
+    # @rbs node: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def asks?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether what a list of statements ends with is kept.
+    # @rbs statements: Prism::StatementsNode
+    # : (Prism::StatementsNode) -> bool
+    def last?: (Prism::StatementsNode) -> bool
+  end
+end

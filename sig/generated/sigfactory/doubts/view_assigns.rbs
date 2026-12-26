@@ -1,0 +1,52 @@
+# Generated from lib/sigfactory/doubts/view_assigns.rb with RBS::Inline
+
+module Sigfactory
+  # The variables that code writes on a view by the names it gives. Action
+  # View sets one for each of a view's assigns: `assign(:story, story)` in a
+  # helper or view spec, `view.assign("story" => story)`, and
+  # `render(inline: text, assigns: { story: })` outside a request. No text
+  # there holds `@story`. It is pure: the texts in, the names out. It knows
+  # Prism and nothing of files or the booted app, and it does not say which
+  # views the names are for.
+  module ViewAssigns
+    NAME: Symbol
+
+    KEYWORD: String
+
+    # A controller's own answer for the variables of its view.
+    ANSWER: Symbol
+
+    # What says which variables stay out of that answer.
+    KEPT_BACK: Regexp
+
+    # The calls that take a method by its name, to call it later or to give
+    # it another one. Any other call may take the word for a name of its own,
+    # as `post(:assign)` in the routes does.
+    TAKES: Array[Symbol]
+
+    # Each variable written so, as `@story`, with the first place, and nil
+    # for one whose name the text does not give.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String?, String]
+    def self.written: (Hash[String, String]) -> Hash[String?, String]
+
+    # What a node writes on a view, nil where it writes nothing there.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String?]?
+    def self.names: (Prism::Node) -> Array[String?]?
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]?
+    def self.given: (Prism::CallNode) -> Array[String?]?
+
+    # The variables that a hash of assigns names.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String?]
+    def self.keys: (Prism::Node) -> Array[String?]
+
+    # The text of a symbol or a string that holds no code.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.spelled: (Prism::Node?) -> String?
+  end
+end

@@ -1,0 +1,138 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "set"
+require_relative "nil_readers"
+require_relative "../parameters"
+require_relative "../receivers"
+require_relative "../results"
+
+module Sigfactory
+  # The calls of Ruby's own methods whose signature in RBS says less than what
+  # Ruby gives there: `[].inject { ... }` gives nil, which its signature leaves
+  # out, and `rows.lazy.map { ... }` gives another Lazy, where the signature
+  # says Array. A type that stands on such a call would be wrong, so its def
+  # stays untyped. The checkers go on reading the signature as it is, since a
+  # nil that a list with elements never gives is no news to the code that calls
+  # `inject`. Pure: the checker's calls in, the wrong ones out. It knows
+  # nothing of files, Rails, or Steep.
+  #
+  # The list is what `verification/block_ends` and a run of Ruby's methods by
+  # hand found wrong in rbs 4.2; a signature that RBS corrects leaves it.
+  module RubySignatures
+    # By what the checkers name as reached.
+    LEFT_OUT = {
+      "::String#casecmp" => "nil for a text of another encoding",
+      "::String#casecmp?" => "nil for a text of another encoding",
+      # `to_enum(:each) { size }` says what the size is.
+      "::Enumerator#size" => "what a block says",
+      "::Module#<" => "nil for a class of another line",
+      "::Module#<=" => "nil for a class of another line",
+      "::Module#>" => "nil for a class of another line",
+      "::Module#>=" => "nil for a class of another line",
+      "::PStore#transaction" => "nil where its block aborts or commits",
+      "::Ractor.store_if_absent" => "what the first block to run gave"
+    }.freeze #: Hash[String, String]
+
+    # What a number does with another object that has a `coerce`: Ruby gives
+    # what the operator gives on the two objects of the pair.
+    COERCING = /\A::(?:Integer|Float|Rational|Complex|Numeric)#(?:[-+*\/%&|^]|\*\*|<=>|[<>]=?|div|modulo|divmod|remainder|fdiv|quo|pow)\z/ #: Regexp
+
+    # A number of Ruby's own, by the class or as a literal.
+    NUMBER = /\A(?:-?\d|::(?:Integer|Float|Rational|Complex)\z)/ #: Regexp
+
+    # A fold with a block and no start gives nil on what holds nothing. One
+    # with arguments has a start, or names a method and is untyped.
+    FOLDS = %w[::Enumerable#inject ::Enumerable#reduce].freeze #: Array[String]
+
+    # What Lazy defines again to give another Lazy, and RBS leaves to Enumerable
+    # and Enumerator, which give an Array or what `each` gives.
+    LAZY = %w[collect collect_concat drop drop_while filter filter_map find_all flat_map grep grep_v map reject select take take_while uniq with_index zip].to_set.freeze #: Set[String]
+
+    # What an Enumerator hands on from the `each` it was made of, where the
+    # signature names the enumerator.
+    HANDED = %w[each_with_index enum_for to_enum].to_set.freeze #: Set[String]
+
+    # The class that gives each of them.
+    GIVEN = LAZY.to_h { [_1, "Enumerator::Lazy"] }.merge(HANDED.to_h { [_1, "Enumerator"] }).freeze #: Hash[String, String]
+
+    ENUMERATORS = %w[::Enumerable# ::Enumerator# ::Kernel# ::Object#].freeze #: Array[String]
+
+    # A type that holds an enumerator: the checkers do not list what `&:uniq`
+    # calls on each.
+    HOLDS = /[\[{].*::Enumerator\b/ #: Regexp
+
+    # A type that a signature file gives a name of its own (`type rows =
+    # Enumerator::Lazy[Row]`): the text does not show what it is.
+    NAMED = /(?:\A|::)(?!(?:nil|bool|true|false)\z)[a-z]\w*(?:\[|\z)/ #: Regexp
+
+    # `Array(order)` gives what the value's to_a gives, and [] for nil. The
+    # signature says a list of one where the type of the value does not show
+    # a to_a, as a union does not where one part has none.
+    LISTED = %w[::Kernel#Array ::Kernel.Array].freeze #: Array[String]
+
+    # A type whose to_a the signatures show, so they say a list of any size.
+    LISTS = /\A(?:\[|\{|nil\z|::(?:Array|Hash|Set|Range|Struct|Enumerator)\b|::(?:\w+::)*ActiveRecord_\w+\z)/ #: Regexp
+
+    # A value that has no to_a: a literal, or an object of such a class.
+    SINGLE = /\A(?:"|:[a-z_"]|-?\d|(?:bool|true|false)\z|::(?:String|Symbol|Integer|Float|Rational|Complex|Regexp|TrueClass|FalseClass)\z)/ #: Regexp
+
+    # The calls with the place and the reason. A class of the project below
+    # one of the two answers these names as it does, and the checkers print
+    # its name, or `self`, as the receiver, so every such name is held where
+    # the project has one. lists says that the project gives some object a
+    # to_a or a to_ary, and coerces that it gives some object a coerce.
+    # written holds the names of the writers that NilReaders finds in the texts.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs lists: bool
+    # @rbs coerces: bool
+    # @rbs written: Set[String]
+    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong(calls, hierarchy, lists: false, coerces: false, written: Set.new)
+      own = hierarchy.parents.each_value.filter_map { _1&.delete_prefix("::") }.uniq.select { _1.start_with?("Enumerator") }
+      readers = NilReaders.of(calls, hierarchy, written)
+      found = [] #: Array[[String, Integer, String]]
+      calls.each do |call|
+        why = why(call, own, lists, coerces, readers)
+        found << [call.path, call.line, "`#{call.name}` on line #{call.line} gives #{why}, which Ruby's signature does not say"] if why
+      end
+      found.uniq
+    end
+
+    # @rbs call: Parameters::Call
+    # @rbs own: Array[String]
+    # @rbs lists: bool
+    # @rbs coerces: bool
+    # @rbs readers: Set[String]
+    #: (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
+    def self.why(call, own, lists, coerces, readers)
+      return unless call.kind == "typed"
+
+      left_out = call.reached.filter_map { LEFT_OUT[_1] }.first || NilReaders.why(call, readers)
+      return left_out if left_out
+      if coerces && call.reached.any? { COERCING.match?(_1) } && !Results.arms(call.arguments.first&.last.to_s).all? { NUMBER.match?(_1) }
+        return "what the `coerce` of the other object leads to"
+      end
+      return "nil where there is nothing to fold" if call.arguments.empty? && call.reached.any? { FOLDS.include?(_1) }
+
+      if call.reached.any? { LISTED.include?(_1) }
+        parts = Results.arms(call.arguments.first&.last.to_s)
+        return if parts.all? { _1.match?(LISTS) }
+
+        return ("a list of another size" if (parts.size > 1 || lists) && !parts.all? { _1.match?(SINGLE) })
+      end
+
+      # `nil` has none of these methods, and reads like such a name.
+      arms = Results.arms(call.receiver_type.to_s) - ["nil"]
+      return "what `&:name` calls on an enumerator" if arms.any? { _1.match?(HOLDS) }
+
+      given = GIVEN[call.name] or return
+      return unless call.reached.any? { _1.start_with?(*ENUMERATORS) }
+      return unless own.any? { _1.start_with?(given) } || arms.any? { _1.start_with?("::#{given}") || _1.match?(NAMED) }
+
+      LAZY.include?(call.name) ? "another Lazy" : "what the enumerator was made of gives"
+    end
+    private_class_method :why
+  end
+end

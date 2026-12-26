@@ -1,0 +1,89 @@
+# Generated from lib/sigfactory/duration_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: an expression in, the names its value may come from out, for
+  # DurationSums, which asks where a length of time such as `5.minutes` may
+  # go. A name is that of a method, a variable, or a constant.
+  #
+  # It follows the value and not the mention: the test of an `if`, a
+  # statement in the middle of a body, a comparison, and an interpolation
+  # give nothing of theirs. What it does not know gives all that stands in
+  # it. It knows Prism and nothing of types or files.
+  module DurationValues
+    # What stands for a length that is written there, beside the names.
+    LENGTH: String
+
+    UNIT: Regexp
+
+    # What Active Support or Ruby gives for a Duration, a number, or a time
+    # that is no Duration, whatever it is called on and with. The name counts
+    # still, since the app may define a method of the name.
+    OTHERS: Set[Symbol]
+
+    # What gives the value of its block, and keeps `expires_in: 1.hour` for
+    # the store.
+    CACHED: Array[Symbol]
+
+    # The values that hold no other.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # What leaves a body with a value.
+    EXITS: Array[singleton(Prism::Node)]
+
+    # Each node of a text with the scope of its locals: the def it stands in,
+    # which counts as in its own. Blocks share the scope around them.
+    # @rbs text: String
+    # @rbs file: String -- what tells the text from another
+    # : (String, String) -> Array[[Prism::Node, String]]
+    def self.scoped: (String, String) -> Array[[ Prism::Node, String ]]
+
+    # A local by its name in its scope. The space keeps it from every other
+    # name.
+    # @rbs name: Symbol | String
+    # @rbs scope: String
+    # : (Symbol | String, String) -> String
+    def self.local: (Symbol | String, String) -> String
+
+    # The names that the value of a node may come from.
+    # @rbs node: Prism::Node?
+    # @rbs scope: String
+    # : (Prism::Node?, String) -> Array[String]
+    def self.of: (Prism::Node?, String) -> Array[String]
+
+    # The names that the body of a method or a block may give.
+    # @rbs node: Prism::Node?
+    # @rbs scope: String
+    # : (Prism::Node?, String) -> Array[String]
+    def self.body: (Prism::Node?, String) -> Array[String]
+
+    # Each name that a node gives a value, with the names that the value may
+    # come from: a variable, a constant, a method, and the parameters of a
+    # block, which take what the call it stands on is handed.
+    # @rbs node: Prism::Node
+    # @rbs scope: String
+    # : (Prism::Node, String) -> Array[[String, Array[String]]]
+    def self.given: (Prism::Node, String) -> Array[[ String, Array[String] ]]
+
+    # The names of the parameters of a def or a block.
+    # @rbs node: Prism::Node
+    # @rbs scope: String
+    # : (Prism::Node, String) -> Array[String]
+    def self.parameters: (Prism::Node, String) -> Array[String]
+
+    # @rbs node: Prism::CallNode
+    # @rbs scope: String
+    # : (Prism::CallNode, String) -> Array[String]
+    def self.called: (Prism::CallNode, String) -> Array[String]
+
+    # @rbs name: String
+    # @rbs bare: untyped -- whether it is called on a value and handed none
+    # : (String, ?bare: untyped) -> Array[String]
+    def self.named: (String, ?bare: untyped) -> Array[String]
+
+    # The locals and the other variables among the targets of a node.
+    # @rbs node: Prism::Node
+    # @rbs scope: String
+    # : (Prism::Node, String) -> Array[String]
+    def self.locals: (Prism::Node, String) -> Array[String]
+  end
+end

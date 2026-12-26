@@ -1,0 +1,85 @@
+# Generated from lib/sigfactory/doubts/confined_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls whose value goes nowhere but into their own statement, and
+  # whose statement gives its value to no one, as `sign_in "kay"` in a test
+  # and `require "json"` at the top of a file. Where such a call runs another
+  # body than the checker reads, no type but those on the lines of the
+  # statement stands on it. Pure: one text in, the lines of the statement by
+  # the call out. It knows Prism and nothing of the checkers or of files.
+  #
+  # A statement counts only where it is made of the listed nodes: one that
+  # writes a variable, takes a block, or chooses between two values may tell
+  # the checker something of the lines after it.
+  class ConfinedCalls
+    # What carries a value on inside a statement, and what holds none.
+    NODES: Set[Class]
+
+    # The calls of a test whose block gives its value to no one. `let` and
+    # its kin give it to the method they define.
+    TESTS: Set[Symbol]
+
+    # A statement: its first and its last line, and the calls in it, each by
+    # the lines that a checker may name it by and its name.
+    class Statement < Data
+      attr_reader from(): Integer
+
+      attr_reader to(): Integer
+
+      attr_reader calls(): Array[[ Array[Integer], String ]]
+
+      def self.new: (Integer from, Integer to, Array[[ Array[Integer], String ]] calls) -> instance
+                  | (from: Integer, to: Integer, calls: Array[[ Array[Integer], String ]]) -> instance
+
+      def self.members: () -> [ :from, :to, :calls ]
+
+      def members: () -> [ :from, :to, :calls ]
+    end
+
+    @found: Hash[[ Integer, String ], Array[Statement]]
+
+    @others: Set[[ Integer, String ]]
+
+    @stops: Set[Symbol]
+
+    # stops holds the names that some signature says never return. After a
+    # call of one the checker reads nothing.
+    # @rbs tree: Prism::Node
+    # @rbs stops: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> void
+    def initialize: (Prism::Node, Set[Symbol]) -> void
+
+    # The statements that hold a call of the name on the line, or nil where one
+    # of those calls may say something of the lines around it.
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (Integer, String) -> Array[Statement]?
+    def statements: (Integer, String) -> Array[Statement]?
+
+    private
+
+    # dropped says that nothing reads the value of the node.
+    # @rbs node: Prism::Node
+    # @rbs dropped: bool
+    # : (Prism::Node, bool) -> void
+    def read: (Prism::Node, bool) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def confined?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def plain?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def note: (Prism::Node) -> void
+
+    # A checker names a call by the line it starts on or by the one its name
+    # stands on.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Integer]
+    def lines: (Prism::CallNode) -> Array[Integer]
+  end
+end

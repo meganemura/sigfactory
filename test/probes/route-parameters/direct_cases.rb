@@ -9,8 +9,12 @@ SHOP = {
     "app/controllers/boxes_controller.rb" => <<~RUBY,
       class BoxesController < ActionController::Base
         def show
-          params[:id]
+          @seen = read_id
         end
+
+        private
+
+        def read_id = params[:id]
       end
     RUBY
     "app/models/box_relay.rb" => <<~RUBY,
@@ -29,5 +33,5 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["p3 action called with non-String path_parameters", nil, "1", "BoxesController#show"]
+  ["p3 action called with non-String path_parameters", nil, "1", "BoxesController#read_id"]
 ].freeze

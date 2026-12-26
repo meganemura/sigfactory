@@ -24,7 +24,7 @@ require_relative "../../../contract"
 module Contracts
   class Strategies < Contract
     about "FactoryBot's build, create, and build_stubbed with the name of a factory: a record of the factory's build class, " \
-          "saved by create where the factory keeps FactoryBot's own constructor, to_create, and no callback after the save, for the call with traits only where no trait changes them."
+          "saved by create where the factory keeps FactoryBot's own constructor, to_create, and no callback after the save, for the call with traits only where none of the named ones changes them."
     after "definitions"
 
     REGISTRAR = "FactoryBot::StrategySyntaxMethodRegistrar"
@@ -42,16 +42,26 @@ module Contracts
         "FactoryBot::FactoryRunner#run: factory.run(runner_strategy, @overrides, &block)"
       ],
       "lib/factory_bot/factory.rb" => [
-        "FactoryBot::Factory#run: strategy = Strategy.lookup_strategy(build_strategy).new",
+        ["FactoryBot::Factory#run: strategy = Strategy.lookup_strategy(build_strategy).new", "FactoryBot::Factory#run: strategy = StrategyCalculator.new(build_strategy).strategy.new"],
         "FactoryBot::Factory#run: attribute_assigner = AttributeAssigner.new(evaluator, build_class, &compiled_constructor)",
-        "FactoryBot::Factory#run: evaluation = Evaluation.new(evaluator, attribute_assigner, compiled_to_create, observer)",
-        "FactoryBot::Factory#run: instance = strategy.result(evaluation).tap(&block)",
+        ["FactoryBot::Factory#run: evaluation = Evaluation.new(evaluator, attribute_assigner, compiled_to_create, observer)", "FactoryBot::Factory#run: Evaluation.new(evaluator, attribute_assigner, compiled_to_create, observer)"],
+        ["FactoryBot::Factory#run: instance = strategy.result(evaluation).tap(&block)", "FactoryBot::Factory#run: strategy.result(evaluation).tap(&block)"],
         "FactoryBot::Factory#with_traits: factory_with_traits.append_traits traits",
         "FactoryBot::Factory#compiled_to_create: hierarchy_instance.to_create",
         "FactoryBot::Factory#compiled_constructor: hierarchy_instance.constructor"
       ],
-      "lib/factory_bot/strategy.rb" => [
-        "FactoryBot::Strategy.lookup_strategy: FactoryBot::Internal.strategy_by_name(name_or_object)"
+      "lib/factory_bot/definition.rb" => [
+        "FactoryBot::Definition#to_create: aggregate_from_traits_and_self(:to_create) { @to_create }.last",
+        "FactoryBot::Definition#constructor: aggregate_from_traits_and_self(:constructor) { @constructor }.last",
+        "FactoryBot::Definition#callbacks: aggregate_from_traits_and_self(:callbacks) { @callbacks }",
+        ["FactoryBot::Definition#aggregate_from_traits_and_self: additional_trait_names.map(&method_name)", "FactoryBot::Definition#aggregate_from_traits_and_self: additional_traits.map(&method_name)"],
+        "FactoryBot::Definition#append_traits: @additional_traits += new_traits"
+      ],
+      "lib/factory_bot/definition_hierarchy.rb" => [
+        "FactoryBot::DefinitionHierarchy.build_from_definition: build_to_create(&definition.to_create)",
+        "FactoryBot::DefinitionHierarchy.build_to_create: define_method(:to_create) do",
+        "FactoryBot::DefinitionHierarchy.build_constructor: define_method(:constructor) do",
+        "FactoryBot::DefinitionHierarchy.add_callbacks: super() + callbacks"
       ],
       "lib/factory_bot/evaluation.rb" => [
         "FactoryBot::Evaluation#create: else @to_create[result_instance]"
@@ -77,6 +87,16 @@ module Contracts
         "FactoryBot::Strategy::Create#result: evaluation.create(instance)"
       ],
       "lib/factory_bot/strategy/stub.rb" => ["FactoryBot::Strategy::Stub#result: evaluation.object.tap do |instance|"]
+    # Version 6.5.6 looks a strategy up in a method of the module, and the
+    # ones before it in a class of its own.
+    stands_on "factory_bot", { "lib/factory_bot/strategy.rb" => ["FactoryBot::Strategy.lookup_strategy: FactoryBot::Internal.strategy_by_name(name_or_object)"] }, part: :lookup
+    stands_on "factory_bot", {
+      "lib/factory_bot/strategy_calculator.rb" => [
+        "FactoryBot::StrategyCalculator#strategy: strategy_name_to_object",
+        "FactoryBot::StrategyCalculator#strategy_is_object?: @name_or_object.is_a?(Class)",
+        "FactoryBot::StrategyCalculator#strategy_name_to_object: FactoryBot::Internal.strategy_by_name(@name_or_object)"
+      ]
+    }, part: :calculator
     # Active Record's new gives a record of the class, or of a subclass
     # of it that the inheritance column names.
     stands_on "activerecord",
@@ -92,18 +112,26 @@ module Contracts
     assumes "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, " \
             "or defines a factory outside the definition files"
     assumes "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+    assumes "no callback that runs before the save gives its record a save! of its own"
 
     METHODS = "FactoryBot::Syntax::Methods"
     BLOCK = "?{ (untyped) -> untyped }"
     SAVED = "::%{model}"
     UNSAVED = "(::%{model} & ::%{model}::_Unsaved)"
     RUN = ["FactoryBot::FactoryRunner#initialize", "FactoryBot::FactoryRunner#run", "FactoryBot::Factory#run", "FactoryBot::Factory#compiled_constructor",
-           "FactoryBot::Strategy.lookup_strategy", "FactoryBot::AttributeAssigner#object", "FactoryBot::AttributeAssigner#build_class_instance",
+           "FactoryBot::Strategy.lookup_strategy", "FactoryBot::StrategyCalculator#strategy", "FactoryBot::StrategyCalculator#strategy_is_object?",
+           "FactoryBot::StrategyCalculator#strategy_name_to_object", "FactoryBot::AttributeAssigner#object", "FactoryBot::AttributeAssigner#build_class_instance",
            "FactoryBot::AttributeAssigner#decorated_evaluator", "FactoryBot::Decorator#method_missing", "FactoryBot::Decorator::NewConstructor#initialize",
            "FactoryBot::Configuration#initialize", "FactoryBot::Strategy::Build#result", "FactoryBot::Strategy::Create#result", "FactoryBot::Strategy::Stub#result",
            "ActiveRecord::Inheritance::ClassMethods#new", "ActiveRecord::Inheritance::ClassMethods#find_sti_class"].freeze
     SAVE = ["FactoryBot::Factory#compiled_to_create", "FactoryBot::Evaluation#create"].freeze
-    TRAITS = ["FactoryBot::Factory#with_traits"].freeze
+    # How several traits come together: the last to_create and the last
+    # constructor that a trait set, else the factory's, and the callbacks
+    # of all.
+    TRAITS = ["FactoryBot::Factory#with_traits", "FactoryBot::Definition#append_traits", "FactoryBot::Definition#aggregate_from_traits_and_self",
+              "FactoryBot::Definition#to_create", "FactoryBot::Definition#constructor", "FactoryBot::Definition#callbacks",
+              "FactoryBot::DefinitionHierarchy.build_from_definition", "FactoryBot::DefinitionHierarchy.build_to_create",
+              "FactoryBot::DefinitionHierarchy.build_constructor", "FactoryBot::DefinitionHierarchy.add_callbacks"].freeze
 
     # Each form: its suffix, the generator, the def line in it, the
     # shape, what comes between the name and the overrides, and how the
@@ -122,6 +150,8 @@ module Contracts
     CALLED_BACK = "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
     # Each expansion: the record it gives, whether it is for a call with
     # traits, whether it stands on to_create, and what it alone assumes.
+    # A value for a call with traits says which: any, or a union of the
+    # names of the ones that leave at least that record.
     KINDS = { "factory_saved" => [SAVED, false, true, []], "factory_saved_traited" => [SAVED, true, true, []],
               "factory_called_back" => [SAVED, false, true, [CALLED_BACK]], "factory_called_back_traited" => [SAVED, true, true, [CALLED_BACK]],
               "factory_unsaved" => [UNSAVED, false, false, []], "factory_unsaved_traited" => [UNSAVED, true, false, []] }.freeze
@@ -130,7 +160,7 @@ module Contracts
       KINDS.each do |expands, (record, traited, saves, assumes)|
         # A call with no traits passes the name and the overrides as
         # keywords; one with traits passes them between.
-        lead = traited ? "*untyped, " : ""
+        lead = traited ? "*%{traits}, " : ""
         type = "(%{names}#{between}, #{lead}**untyped) #{BLOCK} -> #{held.(record)}"
         by = ["#{REGISTRAR}##{generator}", "#{REGISTRAR}#define_syntax_method", *RUN, *(SAVE if saves), *(TRAITS if traited)]
         by << "#{REGISTRAR}#define_singular_strategy_method" unless suffix.empty?
@@ -146,30 +176,34 @@ module Contracts
         "build" => "SigfactoryCrate new", "build_stubbed" => "SigfactoryCrate stubbed", "create" => "SigfactoryCrate saved",
         "create_list" => "Array:2 saved", "create_pair" => "Array:2 saved",
         "skip_create" => "SigfactoryCrate new", "after_create" => "SigfactoryCrate destroyed", "traited" => "SigfactoryCrate new",
+        "plain_traits" => "SigfactoryCrate saved",
         "untraited_overrides" => "SigfactoryCrate destroyed", "unregistered_trait" => "KeyError", "initialize_with" => "String"
       },
       "told" => {
         "factory_saved" => ["create sigfactory_crate"],
-        "factory_saved_traited" => [],
+        # The first crate's lazy trait takes the save away, so only the
+        # traits that leave it are named; relabelled leaves it too, but it
+        # names another trait.
+        "factory_saved_traited" => ['create sigfactory_crate (:labelled | "labelled" | :typed | "typed")'],
         "factory_called_back" => ["create sigfactory_late_crate"],
-        "factory_called_back_traited" => ["create sigfactory_late_crate"],
+        "factory_called_back_traited" => ["create sigfactory_late_crate untyped"],
         "factory_unsaved" => ["build sigfactory_crate", "build sigfactory_late_crate", "build sigfactory_lazy_crate",
                               "build_stubbed sigfactory_crate", "build_stubbed sigfactory_late_crate", "build_stubbed sigfactory_lazy_crate",
                               "create sigfactory_lazy_crate"],
-        "factory_unsaved_traited" => ["build sigfactory_crate", "build sigfactory_late_crate", "build sigfactory_lazy_crate",
-                                      "build_stubbed sigfactory_crate", "build_stubbed sigfactory_late_crate", "build_stubbed sigfactory_lazy_crate",
-                                      "create sigfactory_crate", "create sigfactory_lazy_crate"]
+        "factory_unsaved_traited" => ["build sigfactory_crate untyped", "build sigfactory_late_crate untyped", "build sigfactory_lazy_crate untyped",
+                                      "build_stubbed sigfactory_crate untyped", "build_stubbed sigfactory_late_crate untyped",
+                                      "build_stubbed sigfactory_lazy_crate untyped", "create sigfactory_crate untyped", "create sigfactory_lazy_crate untyped"]
       }
     }.freeze
 
     def self.write(page)
       page.observed(**SEEN.transform_keys(&:to_sym))
-      page.note(factories: KINDS.keys.to_h { [_1, page.app_facts(_1).map { |value| "#{value.fetch("strategy")} #{value.fetch("names")}" }.sort] })
+      page.note(factories: KINDS.keys.to_h { [_1, page.app_facts(_1).map { |value| [value.fetch("strategy"), value.fetch("names"), value["traits"]].compact.join(" ") }.sort] })
     end
 
     # The cases and the states as Lean names them.
     CASES = { "build" => ".build", "build_stubbed" => ".buildStubbed", "create" => ".create", "create_list" => ".createList",
-              "create_pair" => ".createPair", "skip_create" => ".skipCreate", "after_create" => ".afterCreate", "traited" => ".traited",
+              "create_pair" => ".createPair", "skip_create" => ".skipCreate", "after_create" => ".afterCreate", "traited" => ".traited", "plain_traits" => ".plainTraits",
               "untraited_overrides" => ".untraitedOverrides", "unregistered_trait" => ".unregisteredTrait", "initialize_with" => ".initializeWith" }.freeze
     STATES = { "new" => ".fresh", "stubbed" => ".stubbed", "saved" => ".saved", "destroyed" => ".destroyed" }.freeze
 
@@ -187,14 +221,17 @@ module Contracts
     end
 
     def self.examples(probe, _report)
-      rbs = "class Crate\nend\nmodule FactoryBot\n  module Syntax\n    module Methods\n" \
-            "      def create: (:crate | \"crate\", **untyped) #{BLOCK} -> ::Crate | (untyped name, *untyped traits_and_overrides) #{BLOCK} -> untyped\n" \
+      rbs = "class Crate\nend\nclass Draft\nend\nmodule FactoryBot\n  module Syntax\n    module Methods\n" \
+            "      def create: (:crate | \"crate\", *(:tall | \"tall\"), **untyped) #{BLOCK} -> ::Crate | (:crate | \"crate\", *untyped, **untyped) #{BLOCK} -> ::Draft | (untyped name, *untyped traits_and_overrides) #{BLOCK} -> untyped\n" \
             "    end\n  end\nend\nclass Spec\n  include FactoryBot::Syntax::Methods\nend\n"
       probe.with(ruby: "", rbs:)
       probe.accepts "spec.create(:crate)", spec: "::Spec", as: "::Crate"
       probe.accepts "spec.create(:crate, size: 1)", spec: "::Spec", as: "::Crate"
       probe.accepts "spec.create(:other)", spec: "::Spec", as: "untyped"
-      probe.accepts "spec.create(:crate, :big)", spec: "::Spec", as: "untyped"
+      probe.accepts "spec.create(:crate, :tall)", spec: "::Spec", as: "::Crate"
+      probe.accepts "spec.create(:crate, :tall, \"tall\", size: 1)", spec: "::Spec", as: "::Crate"
+      probe.accepts "spec.create(:crate, :big)", spec: "::Spec", as: "::Draft"
+      probe.accepts "spec.create(:crate, :tall, :big)", spec: "::Spec", as: "::Draft"
       probe.refuses "spec.create(:crate).volume", spec: "::Spec", because: "Ruby::NoMethod"
     end
   end

@@ -1,0 +1,243 @@
+# Generated from lib/sigfactory/names/settled_sends.rb with RBS::Inline
+
+module Sigfactory
+  # The names that a call by a computed name can take, and the code that a
+  # string with an interpolation can hold, where a parameter gives them and
+  # every call of the method writes a symbol there:
+  # `def self.within(parent) = define_method(:up) { send(parent) }` with
+  # `within :book` sends book alone. It is pure: every text of the app in,
+  # checked or not, and the methods that a library may call; the names and
+  # the code out. It knows Prism and no checker, no file, and no Rails.
+  #
+  # GivenNames settles the sends of a class method and of a private method by
+  # a rule of its own, and its names stand here as they are.
+  #
+  # The methods are settled together. The first call that hands one of them
+  # a value no text writes would come from a call by a name, or from code in
+  # a string, that these texts do not settle, or that an earlier such call
+  # gave its name. So where every way to call by a value is settled as long
+  # as all of the methods are, no such call comes first, and none comes.
+  module SettledSends
+    # names holds the names each line's computed sends can take, and code
+    # what each line's interpolated strings can hold, by path and line. A
+    # line with one that is not settled is left out. reads holds the same
+    # names by path and the offset of the read that a send takes. ends holds,
+    # for the lines of names, what the names begin and end with that the
+    # text gives in part (Elsewhere.ends), and how many arguments follow.
+    class Found < Data
+      attr_reader names(): Hash[[ String, Integer ], Array[String]]
+
+      attr_reader code(): Hash[[ String, Integer ], Array[String]]
+
+      attr_reader reads(): Hash[String, Hash[Integer, Array[String]]]
+
+      attr_reader ends(): Hash[[ String, Integer ], Array[[ String, String, Integer? ]]]
+
+      def self.new: (Hash[[ String, Integer ], Array[String]] names, Hash[[ String, Integer ], Array[String]] code, Hash[String, Hash[Integer, Array[String]]] reads, Hash[[ String, Integer ], Array[[ String, String, Integer? ]]] ends) -> instance
+                  | (names: Hash[[ String, Integer ], Array[String]], code: Hash[[ String, Integer ], Array[String]], reads: Hash[String, Hash[Integer, Array[String]]], ends: Hash[[ String, Integer ], Array[[ String, String, Integer? ]]]) -> instance
+
+      def self.members: () -> [ :names, :code, :reads, :ends ]
+
+      def members: () -> [ :names, :code, :reads, :ends ]
+    end
+
+    NONE: Found
+
+    # One use of a parameter: the def, the last name of the class or module
+    # around it, the call, and the reads that its name or its code takes.
+    class Use < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String
+
+      attr_reader method(): Prism::DefNode
+
+      attr_reader level(): Integer
+
+      attr_reader call(): Prism::CallNode
+
+      attr_reader reads(): Array[Prism::LocalVariableReadNode]
+
+      def self.new: (String path, String owner, Prism::DefNode method, Integer level, Prism::CallNode call, Array[Prism::LocalVariableReadNode] reads) -> instance
+                  | (path: String, owner: String, method: Prism::DefNode, level: Integer, call: Prism::CallNode, reads: Array[Prism::LocalVariableReadNode]) -> instance
+
+      def self.members: () -> [ :path, :owner, :method, :level, :call, :reads ]
+
+      def members: () -> [ :path, :owner, :method, :level, :call, :reads ]
+    end
+
+    class Use
+      # The method as Reflect takes it: a library may reach it on any
+      # receiver, as a class's own, and on its own self, as an object's.
+      # : () -> String
+      def key: () -> String
+    end
+
+    # The calls by a name, which run it at once.
+    SENDS: Array[Symbol]
+
+    # The calls that take a name and run it, or run code, when something
+    # hands them on by their own name (`x.method(:send).call(name)`).
+    HANDED: Set[Symbol]
+
+    # The other calls that take the name of a method.
+    NAMED: Set[Symbol]
+
+    # The methods whose callers in the libraries `of` has to know.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.asked: (Array[String]) -> Array[String]
+
+    MAY: Regexp
+
+    # callers holds what the calls of the libraries pass each method, by the
+    # keys `asked` gives. A method it lacks is not settled. With by_name, code
+    # may write a local by its name, so only the reads that call a method, as
+    # that of a `let` (LetNames), keep their names.
+    # @rbs texts: Hash[String, String]
+    # @rbs callers: Hash[String, Array[Array[String?]?]]
+    # @rbs by_name: bool
+    # : (Hash[String, String], Hash[String, Array[Array[String?]?]], ?by_name: bool) -> Found
+    def self.of: (Hash[String, String], Hash[String, Array[Array[String?]?]], ?by_name: bool) -> Found
+
+    # The names of each read, and the code of each call, that are settled as
+    # long as all of them are; nil where none is.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs strings: Array[[String, Prism::CallNode]]
+    # @rbs uses: Array[Use]
+    # @rbs words: Set[String]
+    # @rbs callers: Hash[String, Array[Array[String?]?]]
+    # @rbs given: Hash[Prism::Node, Array[String]]
+    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
+    def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
+
+    # How often the texts are read again before nothing counts as settled.
+    ROUNDS: Integer
+
+    # The nodes that write a local.
+    WRITES: Array[Class]
+
+    # What each call of a name passes.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.passed: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # Whether one of the names takes the name of what it runs, or runs more
+    # than a call of it says.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> bool
+    def self.takes?: (Array[String]) -> bool
+
+    # Whether a call of a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes. nil may be any number.
+    # @rbs method: Prism::DefNode
+    # @rbs passed: Array[String?]?
+    # : (Prism::DefNode, Array[String?]?) -> bool
+    def self.fits?: (Prism::DefNode, Array[String?]?) -> bool
+
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs strings: Array[[String, Prism::CallNode]]
+    # @rbs known: Hash[Prism::Node, Array[String]]
+    # @rbs filled: Hash[Prism::Node, Array[String]]
+    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]) -> Found
+    def self.found: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]) -> Found
+
+    # Whether a library may run the method by a name that it joins.
+    # @rbs use: Use
+    # @rbs affixed: bool -- whether a text calls one of Elsewhere::AFFIXES
+    # : (Use, bool) -> bool
+    def self.joined?: (Use, bool) -> bool
+
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.called?: (Prism::Node, Symbol) -> bool
+
+    # Adds what one call of a line can take. nil, for one that is not
+    # settled, stays.
+    # @rbs table: Hash[[String, Integer], Array[String]?]
+    # @rbs place: [String, Integer]
+    # @rbs more: Array[String]?
+    # : (Hash[[String, Integer], Array[String]?], [String, Integer], Array[String]?) -> void
+    def self.join: (Hash[[ String, Integer ], Array[String]?], [ String, Integer ], Array[String]?) -> void
+
+    # For each call of the method, the symbols it writes for the parameters
+    # that the use reads, by name; nil where one writes another value.
+    # @rbs use: Use
+    # @rbs shown: Hash[Symbol, Array[Array[Prism::Node]]]
+    # : (Use, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[Hash[Symbol, String]]?
+    def self.rows: (Use, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[Hash[Symbol, String]]?
+
+    # @rbs use: Use
+    # : (Use) -> bool
+    def self.code?: (Use) -> bool
+
+    # @rbs row: Hash[Symbol, String]
+    # @rbs use: Use
+    # : (Hash[Symbol, String], Use) -> String
+    def self.fill: (Hash[Symbol, String], Use) -> String
+
+    # The code of a call that runs a string written in whole.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]?
+    def self.literal: (Prism::CallNode) -> Array[String]?
+
+    # The calls of a tree that run a string.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::CallNode]
+    def self.evals: (Prism::Node) -> Array[Prism::CallNode]
+
+    # The calls that compare a name or ask for it, and run nothing by it.
+    ASKS: Array[Symbol]
+
+    # What a system test calls to press what a page shows (Capybara). Its one
+    # argument is the text of a button or a link, as in `click_on "send"`.
+    # A send needs a name after its own, and nothing here gives it one.
+    FINDERS: Array[Symbol]
+
+    # Whether a text names a method other than by a call, so that the app may
+    # have one of its own.
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.spells?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.literal?: (Prism::Node) -> bool
+
+    # Whether a text hands on, as a value, the name of a method that calls
+    # by a name or runs code: what is called through it then shows nowhere.
+    # The first name that a call by a name takes is read as that call
+    # (Redefined.sent), and a key names nothing.
+    # finders holds the names of FINDERS that the app has no method of.
+    # @rbs tree: Prism::Node
+    # @rbs finders: Array[Symbol]
+    # : (Prism::Node, ?Array[Symbol]) -> bool
+    def self.handed_on?: (Prism::Node, ?Array[Symbol]) -> bool
+
+    # The calls by a name, and of code in a string, that take required
+    # parameters of the def around them and nothing else that is computed.
+    # @rbs entry: [String, Prism::Node]
+    # : ([String, Prism::Node]) -> Array[Use]
+    def self.uses: ([ String, Prism::Node ]) -> Array[Use]
+
+    # The locals that give a call the name it calls, or the parts of the
+    # code it runs; nil where another value does.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::LocalVariableReadNode]?
+    def self.taken: (Prism::CallNode) -> Array[Prism::LocalVariableReadNode]?
+
+    # Whether the read gives a required parameter of the def, which the def
+    # never writes. Every text is asked for a binding, which could.
+    # @rbs method: Prism::DefNode
+    # @rbs level: Integer
+    # @rbs read: Prism::LocalVariableReadNode
+    # : (Prism::DefNode, Integer, Prism::LocalVariableReadNode) -> bool
+    def self.parameter?: (Prism::DefNode, Integer, Prism::LocalVariableReadNode) -> bool
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def self.within: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

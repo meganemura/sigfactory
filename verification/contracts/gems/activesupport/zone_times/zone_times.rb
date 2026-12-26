@@ -12,7 +12,7 @@ require_relative "../../../contract"
 module Contracts
   class ZoneTimes < Contract
     about "Time.zone gives an ActiveSupport::TimeZone and Time.current an ActiveSupport::TimeWithZone, where the app boots with a default time zone, " \
-      "as do now and at of a time zone."
+      "as do now, at, and local of a time zone. Its today and Date.current give a Date, with the days beside them."
 
     stands_on "activesupport",
       "lib/active_support/core_ext/time/zones.rb" => [
@@ -32,16 +32,26 @@ module Contracts
         "ActiveSupport::TimeZone::<<self#[]: all.find { |z| z.utc_offset == arg.to_i }",
         "ActiveSupport::TimeZone#now: time_now.utc.in_time_zone(self)",
         "ActiveSupport::TimeZone#at: Time.at(*args).utc.in_time_zone(self)",
-        "ActiveSupport::TimeZone#time_now: Time.now"
-      ]
+        "ActiveSupport::TimeZone#time_now: Time.now",
+        "ActiveSupport::TimeZone#local: ActiveSupport::TimeWithZone.new(nil, self, time)",
+        "ActiveSupport::TimeZone#today: tzinfo.now.to_date", "ActiveSupport::TimeZone#tomorrow: today + 1", "ActiveSupport::TimeZone#yesterday: today - 1"
+      ],
+      "lib/active_support/core_ext/date/calculations.rb" => ["Date::<<self#current: ::Time.zone ? ::Time.zone.today : ::Date.today",
+        "Date::<<self#tomorrow: ::Date.current.tomorrow", "Date::<<self#yesterday: ::Date.current.yesterday",
+        "Date#plus_with_duration: plus_without_duration(other)", "Date#minus_with_duration: minus_without_duration(other)", "Date#advance: d = d + options[:days] if options[:days]"],
+      "lib/active_support/core_ext/date_time/calculations.rb" => ["DateTime::<<self#current: ::Time.zone ? ::Time.zone.now.to_datetime : ::Time.now.to_datetime"],
+      "lib/active_support/time_with_zone.rb" => ["ActiveSupport::TimeWithZone#to_datetime: @to_datetime ||= utc.to_datetime.new_offset(Rational(utc_offset, 86_400))",
+        "ActiveSupport::TimeWithZone#utc: @utc ||= incorporate_utc_offset(@time, -utc_offset)"],
+      "lib/active_support/core_ext/date_and_time/calculations.rb" => ["DateAndTime::Calculations#tomorrow: advance(days: 1)", "DateAndTime::Calculations#yesterday: advance(days: -1)"]
+    stands_on "tzinfo", "lib/tzinfo/timezone.rb" => ["TZInfo::Timezone#now: to_local(Time.now)", "TZInfo::Timezone#to_local: Timestamp.for(time) do |ts|"]
     at_run_time "the default time zone", guarded: "the booted app says whether Time.zone_default holds an ActiveSupport::TimeZone (the default_time_zone " \
-      "gate); where it holds none, as with config.time_zone set to nil, each reader keeps the skeleton's type. A call of zone_default= in the checked code " \
-      "takes the types away"
+      "gate, and the current_time gate for Time.current); where it holds none, as with config.time_zone set to nil, each reader keeps the skeleton's type. A call " \
+      "of zone_default= in the checked code takes the types away"
     at_run_time "the zone of a request", free: "Time.zone= writes what find_zone! gives: a time zone, or the nil or the false it was handed, and Time.zone " \
       "then gives the default"
     at_run_time "the zones of ActiveSupport::TimeZone.all", free: "each is made by create, which is new"
-    at_run_time "the writes of the zone", assumed: "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls " \
-      "Time.zone_default= after the boot through a name built at run time"
+    at_run_time "the writes of the zone", guarded: "the booted app gives no type where a text of the app names " \
+      "ActiveSupport::IsolatedExecutionState (both gates), and a call of zone_default= in the checked code takes the types away"
     observed_by "zone_times_conformance"
 
     ZONE = "() -> ::ActiveSupport::TimeZone"
@@ -56,22 +66,46 @@ module Contracts
     DEFAULT = "Time::<<self#zone_default"
     gives DEFAULT, ZONE, by: FOUND, reads: "@zone_default", writers: ["zone_default="], expands: "default_time_zone"
     gives "Time::<<self#zone", ZONE, by: [*READ, *FOUND], through: DEFAULT, expands: "default_time_zone"
-    gives "Time::<<self#current", TIME, by: ["Time::<<self#current", *READ, *NOW], through: DEFAULT, expands: "default_time_zone"
+    # Time.current names ::Time and reads no self, so a class below Time
+    # changes nothing unless it answers the name itself.
+    gives "Time::<<self#current", TIME, by: ["Time::<<self#current", *READ, *NOW], through: DEFAULT, expands: "current_time"
     # Time.zone gives whatever zone the request set, which may be an object
     # of a subclass of TimeZone or hold a method of its own, so the readers
     # of a zone hold only where the checked code can give none of these
     # names another body. Time.current reads through now, and falls with it.
-    gives "ActiveSupport::TimeZone#now", TIME, by: NOW, closed: true,
+    gives "ActiveSupport::TimeZone#now", TIME, by: NOW, closed: true, library_value: true,
       calls: ["ActiveSupport::TimeZone#time_now", "DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"]
-    gives "ActiveSupport::TimeZone#at", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: ["ActiveSupport::TimeZone#at", *MADE], closed: true,
+    gives "ActiveSupport::TimeZone#at", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: ["ActiveSupport::TimeZone#at", *MADE], closed: true, library_value: true,
       calls: ["DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"]
+
+    gives "ActiveSupport::TimeZone#local", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: "ActiveSupport::TimeZone#local", core: ["Time::<<self#utc"], makes: ["ActiveSupport::TimeWithZone"], closed: true, library_value: true
+
+    # The day of a zone is Ruby's own Time#to_date of the time tzinfo gives,
+    # which is a Time. One day more or less is a Date's own sum.
+    SUMS = { core: ["Date#+", "Date#-"], core_as: { "Date#+" => "Date#plus_with_duration", "Date#-" => "Date#minus_with_duration" } }.freeze
+    DAY = ["ActiveSupport::TimeZone#today", "TZInfo::Timezone#now", "TZInfo::Timezone#to_local"].freeze
+    ADDED = ["Date#plus_with_duration", "Date#minus_with_duration"].freeze
+    gives "ActiveSupport::TimeZone#today", "() -> ::Date", by: DAY, core: ["Time#to_date"], closed: true, library_value: true
+    %w[tomorrow yesterday].each do |name|
+      gives "ActiveSupport::TimeZone##{name}", "() -> ::Date", by: ["ActiveSupport::TimeZone##{name}", *DAY, *ADDED], calls: ["ActiveSupport::TimeZone#today"], core: ["Time#to_date", *SUMS.fetch(:core)],
+        core_as: SUMS.fetch(:core_as), closed: true, library_value: true
+      gives "Date::<<self##{name}", "() -> ::Date", by: ["Date::<<self##{name}", "Date::<<self#current", "DateAndTime::Calculations##{name}", "Date#advance", *DAY, *ADDED, *READ],
+        core: ["Date::<<self#current", "Date##{name}", "Date#advance", "Time#to_date", *SUMS.fetch(:core)], core_as: { **SUMS.fetch(:core_as), "Date##{name}" => "DateAndTime::Calculations##{name}" },
+        closed: true, library_value: true
+    end
+    gives "Date::<<self#current", "() -> ::Date", by: ["Date::<<self#current", *DAY, *READ], core: ["Date::<<self#today", "Time#to_date"], closed: true, library_value: true
+    # A DateTime is a Date, and has a def of its own ahead of the one of Date:
+    # with no type there, Date.current could have none either.
+    gives "DateTime::<<self#current", "() -> ::DateTime", by: ["DateTime::<<self#current", "ActiveSupport::TimeWithZone#to_datetime", "ActiveSupport::TimeWithZone#utc", *NOW, *READ].uniq,
+      calls: ["ActiveSupport::TimeWithZone#utc"], core: ["Time#to_datetime", "DateTime#new_offset"], makes: ["ActiveSupport::TimeWithZone"], variables: %w[@to_datetime @utc], closed: true, library_value: true
 
     # The class each call of the conformance gave: with the default alone,
     # with a zone of the request's own, and after that zone was set to nil
     # and to false.
     ROWS = { "default" => "UTC", "own" => "Asia/Tokyo", "nil" => "UTC", "false" => "UTC" }.freeze
     SEEN = { zones: ROWS, classes: {
-      "zone" => "ActiveSupport::TimeZone", "current" => "ActiveSupport::TimeWithZone", "now" => "ActiveSupport::TimeWithZone", "at" => "ActiveSupport::TimeWithZone"
+      "zone" => "ActiveSupport::TimeZone", "current" => "ActiveSupport::TimeWithZone", "now" => "ActiveSupport::TimeWithZone", "at" => "ActiveSupport::TimeWithZone", "local" => "ActiveSupport::TimeWithZone",
+      "today" => "Date", "tomorrow" => "Date", "yesterday" => "Date", "Date.current" => "Date", "Date.tomorrow" => "Date", "Date.yesterday" => "Date", "DateTime.current" => "DateTime"
     } }.freeze
 
     def self.write(page)

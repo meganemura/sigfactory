@@ -1,0 +1,182 @@
+# Generated from lib/sigfactory/data_shapes/shape.rb with RBS::Inline
+
+module Sigfactory
+  module DataShapes
+    # What a schema says of a value, in the few forms that RBS can write.
+    # Each form answers three questions: where a value misses it (misses),
+    # what it is once the data showed its keys (seen), and its RBS (rbs).
+    # misses must refuse every value that rbs does not hold; everything else
+    # here may be too wide.
+    module Shape
+      type t = Any | Plain | Constant | ListOf | MapOf | Fields | OneOf
+
+      # Whether RBS can write the value as the key of a record. A key with an
+      # escape is left out, since Ruby and RBS spell some of them differently.
+      # : (untyped) -> bool
+      def self.key?: (untyped) -> bool
+
+      # A place that the schema says nothing of, or nothing RBS can write.
+      class Any
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+
+      # A value of one of the classes that plain YAML gives.
+      class Plain < Data
+        attr_reader name(): Symbol
+
+        def self.new: (Symbol name) -> instance
+                    | (name: Symbol) -> instance
+
+        def self.members: () -> [ :name ]
+
+        def members: () -> [ :name ]
+      end
+
+      class Plain
+        # Asked with instance_of?, since what plain YAML gives is of the class
+        # itself.
+        CLASSES: Hash[Symbol, Array[Class]]
+
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+
+      # One value written in the schema. A string is typed by its class: the
+      # app holds a string of its own, which it can change in place.
+      class Constant < Data
+        attr_reader value(): untyped
+
+        def self.new: (untyped value) -> instance
+                    | (value: untyped) -> instance
+
+        def self.members: () -> [ :value ]
+
+        def members: () -> [ :value ]
+      end
+
+      class Constant
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+
+      class ListOf < Data
+        attr_reader item(): t
+
+        def self.new: (t item) -> instance
+                    | (item: t) -> instance
+
+        def self.members: () -> [ :item ]
+
+        def members: () -> [ :item ]
+      end
+
+      class ListOf
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+
+      # A mapping whose keys are data, such as a name for each row.
+      class MapOf < Data
+        attr_reader key(): Class
+
+        attr_reader item(): t
+
+        def self.new: (Class key, t item) -> instance
+                    | (key: Class, item: t) -> instance
+
+        def self.members: () -> [ :key, :item ]
+
+        def members: () -> [ :key, :item ]
+      end
+
+      class MapOf
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+
+      # A mapping whose keys the schema names. An RBS record speaks of every
+      # key there is, since `each` gives the union of its values. So one that
+      # may hold other keys (open) is written only once the data showed them.
+      class Fields < Data
+        attr_reader required(): Hash[untyped, t]
+
+        attr_reader optional(): Hash[untyped, t]
+
+        attr_reader open(): bool
+
+        def self.new: (Hash[untyped, t] required, Hash[untyped, t] optional, bool open) -> instance
+                    | (required: Hash[untyped, t], optional: Hash[untyped, t], open: bool) -> instance
+
+        def self.members: () -> [ :required, :optional, :open ]
+
+        def members: () -> [ :required, :optional, :open ]
+      end
+
+      class Fields
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+
+      class OneOf < Data
+        attr_reader shapes(): Array[t]
+
+        def self.new: (Array[t] shapes) -> instance
+                    | (shapes: Array[t]) -> instance
+
+        def self.members: () -> [ :shapes ]
+
+        def members: () -> [ :shapes ]
+      end
+
+      class OneOf
+        # : (untyped, String) -> Array[String]
+        def misses: (untyped, String) -> Array[String]
+
+        # A value shows its keys to each form that holds it, and a form that
+        # held nothing in the data stays, since the schema allows it.
+        # : (Array[untyped]) -> t
+        def seen: (Array[untyped]) -> t
+
+        # : () -> String
+        def rbs: () -> String
+      end
+    end
+  end
+end

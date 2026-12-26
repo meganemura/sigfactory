@@ -21,6 +21,7 @@ class StrategiesCertificateTest < Minitest::Test
     assert_certificate(
       "a create that did not save" => { records: RECORDS.merge("create" => "SigfactoryCrate new") },
       "a list with one record unsaved" => { records: RECORDS.merge("create_list" => "Array:2 saved,new") },
+      "traits that leave the save and a record unsaved" => { records: RECORDS.merge("plain_traits" => "SigfactoryCrate new") },
       "a build that gave another class" => { records: RECORDS.merge("build" => "String") },
       "a trait it cannot name that built a record" => { records: RECORDS.merge("unregistered_trait" => "SigfactoryCrate new") },
       "no build_stubbed seen" => { records: RECORDS.except("build_stubbed") }

@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the calls on a local after `note ||= raise("no note")`, or `fail`, `abort`, `exit`, and `throw` in its place ("Type `bot` does not have method"). The local keeps the type it had, without nil, so a misspelled method after such a line is reported for what it is.

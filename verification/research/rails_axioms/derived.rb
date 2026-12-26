@@ -34,7 +34,7 @@ module Derived
         key = [owner, method.fetch("singleton"), method.fetch("name")]
         decided = returns[key]
         names = method.fetch("parameters").filter_map { _1[1] if _1[0] != "block" }
-        # A class method decision names it `self.name` (SIGFACTORY_CLASS_METHODS).
+        # A class method decision names it `self.name`.
         given = params[[owner, method.fetch("singleton") ? "self.#{method.fetch("name")}" : method.fetch("name")]] || {}
         table[key] = {
           "result" => !decided.nil? && !decided["type"].nil?,

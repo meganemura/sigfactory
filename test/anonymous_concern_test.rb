@@ -51,7 +51,7 @@ class AnonymousConcernTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_empty out.lines.grep(%r{\Aapp/models/concerns/stamped\.rb}), out
 
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [Sigfactory::Facts::AnonymousConcern.new(path: "app/models/concerns/stamped.rb", line: 8, hosts: %w[Coupon Customer])], facts.anonymous_concerns
       assert_includes File.read(File.join(dir, "sig/sigfactory/_concerns.rbs")), "[self: singleton(::Coupon) | singleton(::Customer)]"
 
@@ -73,7 +73,7 @@ class AnonymousConcernTest < Minitest::Test
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       refute_empty out.lines.grep(%r{\Aapp/models/concerns/stamped\.rb:8:}), out
 
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [nil], facts.anonymous_concerns.map(&:hosts)
       refute File.exist?(File.join(dir, "sig/sigfactory/_concerns.rbs"))
       _, listed, = Shop.sigfactory(dir, "untyped")

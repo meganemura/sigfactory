@@ -59,27 +59,14 @@ module Sigfactory
     # stops once the controller has performed or raised.
     HALTS: Set[Symbol]
 
-    # Whether the research allowlist for a before_action whose def a
-    # module holds is on: the def at the place the booted app names for
-    # the callback's method counts, not only one the superclasses hold.
-    # : () -> bool
-    def self.placed_callbacks?: () -> bool
-
-    # Whether the objects of the app's classes are taken to come from new
-    # where a text holds code that could build one behind initialize, such
-    # as a call by a computed name, and names nothing that does. That is an
-    # assumption about the app and never shown: `sigfactory assumed` lists
-    # each place it covers (Code#assumptions). Where such a place does build
-    # one, as `to.prepend("Skip")` does with an app's own prepend that
-    # finds the module by its name, a variable can be nil against its type.
-    # : () -> bool
-    def self.built_with_new?: () -> bool
-
     # What the booted app says of the libraries that run its code: the class
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
-    # them, as it may a plain project's, and the source of each template that
-    # sigfactory reads no Ruby of.
+    # them, as it may a plain project's, the source of each template that
+    # sigfactory reads no Ruby of, the app's files with code that the texts
+    # leave out, by path, whose calls are callers like the texts' own, and
+    # what the calls of its libraries pass to the methods that GivenNames
+    # asks about.
     class Library < Data
       attr_reader hooks(): Hash[String, String]
 
@@ -89,12 +76,16 @@ module Sigfactory
 
       attr_reader unread(): Array[String]
 
-      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread) -> instance
-                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String]) -> instance
+      attr_reader others(): Hash[String, String]
 
-      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread ]
+      attr_reader callers(): Hash[String, Array[Array[String?]?]]
 
-      def members: () -> [ :hooks, :safe_yaml, :plain, :unread ]
+      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread, Hash[String, String] others, Hash[String, Array[Array[String?]?]] callers) -> instance
+                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String], others: Hash[String, String], callers: Hash[String, Array[Array[String?]?]]) -> instance
+
+      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others, :callers ]
+
+      def members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others, :callers ]
     end
 
     UNREAD: Library
@@ -102,8 +93,16 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs lock: String?
     # @rbs unread: Array[String]
-    # : (Facts, String?, Array[String]) -> Library
-    def self.library: (Facts, String?, Array[String]) -> Library
+    # @rbs others: Hash[String, String]
+    # : (Facts, String?, Array[String], ?Hash[String, String]) -> Library
+    def self.library: (Facts, String?, Array[String], ?Hash[String, String]) -> Library
+
+    # The texts of the files the check leaves out that can run in the app, or
+    # in a task or a script that loads it. A test runs in neither, and a
+    # template with no Ruby read of it is no Ruby text.
+    # @rbs others: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.run: (Hash[String, String]) -> Hash[String, String]
 
     # Whether YAML.load is a safe load in the app: Psych 4 made it one. Ruby
     # 3.1 and later come with it, and the lock can name an older one. With
@@ -111,30 +110,41 @@ module Sigfactory
     # : (String?, String?) -> bool
     def self.safe_yaml?: (String?, String?) -> bool
 
-    # A place the assumption covers, and what the code there does.
-    class Taken < Data
-      attr_reader path(): String
-
-      attr_reader line(): Integer
-
-      attr_reader what(): String
-
-      def self.new: (String path, Integer line, String what) -> instance
-                  | (path: String, line: Integer, what: String) -> instance
-
-      def self.members: () -> [ :path, :line, :what ]
-
-      def members: () -> [ :path, :line, :what ]
-    end
-
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs plain: bool
     # @rbs models: Array[String]
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
+    # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+
+    # The variables that initialize writes before any read, for every object
+    # that `new` makes, by owner and name, each with the places that write
+    # one of its name in the class, its subclasses, or a module: whether one
+    # of them writes a nil is the caller's to say. An object that a loader
+    # or `allocate` makes is left out of the question here, and settled?
+    # never leaves it out: a type has to hold for that object too, but a
+    # finding that speaks of it alone tells a person nothing. A class that
+    # the texts allocate by name is not here, nor a variable whose name a
+    # call may write or remove. writers holds the variables that a writer
+    # such as `attr_writer` makes sets, by owner and name.
+    # @rbs files: Hash[String, String]
+    # @rbs writers: Array[[String, String]]
+    # @rbs models: Array[String]
+    # @rbs templates: Array[Facts::Template]
+    # @rbs library: Library
+    # : (Hash[String, String], ?writers: Array[[String, String]], ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Hash[[String, String], Array[[String, Integer]]]
+    def self.built: (Hash[String, String], ?writers: Array[[ String, String ]], ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Hash[[ String, String ], Array[[ String, Integer ]]]
+
+    # Each write of an instance variable that stands in no class, such as one
+    # in a def of a module, which any class may mix in.
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # @rbs &block: (Symbol, Integer) -> void
+    # : (Prism::Node, ?bool) { (Symbol, Integer) -> void } -> void
+    def self.outside_classes: (Prism::Node, ?bool) { (Symbol, Integer) -> void } -> void
 
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
@@ -161,6 +171,15 @@ module Sigfactory
       def self.members: () -> [ :owner, :name, :source, :method_name, :path, :line, :reason ]
 
       def members: () -> [ :owner, :name, :source, :method_name, :path, :line, :reason ]
+    end
+
+    class Concern
+      # Whether a write that the checker typed is the callback's own. The one
+      # that comes first has a line of its own; where none does, any write of
+      # the method may be the one that ran.
+      # @rbs write: Results::Assignment
+      # : (Results::Assignment) -> bool
+      def wrote?: (Results::Assignment) -> bool
     end
 
     # @rbs code: Code
@@ -191,6 +210,10 @@ module Sigfactory
 
       attr_reader named: Set[Symbol]
 
+      attr_reader run: Set[Symbol]
+
+      attr_reader asked: Set[Symbol]
+
       attr_reader loose: Array[[ String, Prism::InstanceVariableReadNode ]]
 
       attr_accessor superclass: String?
@@ -202,49 +225,55 @@ module Sigfactory
     # The classes the texts define, by absolute name, and the variables
     # that modules read.
     class Code
+      # The calls in a class body that name what runs before an action, and
+      # the ones that name what runs after the callbacks or what no longer runs.
+      BEFORE: Set[Symbol]
+
+      AFTERWARDS: Set[Symbol]
+
       attr_reader classes: Hash[String, Body]
 
       attr_reader modules: Hash[String, Body]
 
       attr_reader module_reads: Set[Symbol]
 
-      @written: Hash[String, Set[Symbol]]
-
-      @defined: Set[Symbol]
-
-      @allocations: Set[String?]
-
-      @readers: Hash[String?, Set[Symbol]]
-
-      @fetched: Set[Symbol]
-
-      @fetches_any: bool
-
-      @files: Hash[String, String]
-
-      @definitions: Array[Redefined::Definition]?
-
-      @action_calls: Set[Symbol]
-
-      @any_action: bool
-
-      @loud: bool
-
-      @builds: bool
-
-      @taken: Array[Taken]
-
-      @at: String
-
-      @safe: Set[Prism::Node]
-
-      @opened: Set[String]
+      @library: Library
 
       @hooked: Set[String]
 
-      @library: Library
+      @opened: Set[String]
+
+      @asked: Set[Prism::Node]
+
+      @loaders: Loaders
+
+      @loud: bool
+
+      @any_action: bool
+
+      @action_calls: Set[Symbol]
+
+      @definitions: Array[Redefined::Definition]?
+
+      @files: Hash[String, String]
+
+      @fetches_any: bool
+
+      @fetched: Set[Symbol]
+
+      @readers: Hash[String?, Set[Symbol]]
+
+      @allocations: Set[String?]
+
+      @defined: Set[Symbol]
+
+      @written: Hash[String, Set[Symbol]]
 
       @given: GivenNames
+
+      @at: String
+
+      @sends: Hash[String, Hash[Integer, Array[String]]]
 
       @timed: Hash[Prism::Node, Symbol]
 
@@ -254,19 +283,80 @@ module Sigfactory
 
       @reopened: Set[String]
 
+      @followed: Set[String]
+
+      @values: Hash[String?, Array[Prism::Node?]]
+
+      @receives: bool
+
+      @foreign: Set[Symbol]
+
+      @replaced: Set[Symbol]?
+
       @mixes: Hash[String, Array[Prism::Node]]
+
+      @kernel_covered: bool
+
+      @objects_listed: bool
+
+      @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
-      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
-      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library) -> void
+      # @rbs replaced: Set[Symbol]?
+      # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+
+      # Ruby's ways to find an object that nothing names.
+      LISTS_OBJECTS: Regexp
+
+      # Whether a text asks Ruby for the objects of a class. Code far from
+      # the constructor then finds one that it has not filled yet.
+      # : () -> bool
+      def objects_listed?: () -> bool
+
+      # The classes and modules that every object of the texts has above it.
+      ROOTS: Array[String]
+
+      # Ruby's modules with none of Kernel's methods.
+      APART_FROM_KERNEL: Array[String]
+
+      # Whether a call on self with no receiver may run something else than
+      # Kernel's method, though no text defines the name: in a class below
+      # BasicObject, where Ruby hands it to method_missing, and where a text
+      # mixes a module of a library into Object, which stands ahead of Kernel
+      # there, as `include Random::Formatter` at the top of a text does with
+      # its `rand`.
+      # : (String) -> bool
+      def kernel_covered?: (String) -> bool
+
+      # around is the constant of the class or module whose body holds the
+      # node, "" for another body with a self of its own, nil at the top.
+      # : (Prism::Node, String?) -> bool
+      def covers_kernel?: (Prism::Node, String?) -> bool
+
+      BODIES_OF_SELF: Array[Symbol]
+
+      # Whether the call mixes a module that no text gives into one of ROOTS,
+      # or into what the text does not name.
+      # : (Prism::CallNode, String?) -> bool
+      def into_roots?: (Prism::CallNode, String?) -> bool
+
+      # Whether a module holds no method of Kernel's name but those that the
+      # texts define: one of the texts, whose own mixins are such, or one of
+      # APART_FROM_KERNEL.
+      # : (Prism::Node, ?Set[String]) -> bool
+      def apart_from_kernel?: (Prism::Node, ?Set[String]) -> bool
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
       # only as the library defines them: a definition of the name anywhere in
       # the app's texts, by any way ClosedWorld reads, may be the one the
-      # call reaches, and it may return.
+      # call reaches, and it may return. A caller that read the files the
+      # check leaves out too says which of the names one may replace
+      # (Workspace#replaced_halts).
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
 
@@ -277,9 +367,11 @@ module Sigfactory
 
       # Whether any definition of the texts, on any owner, by any way
       # ClosedWorld reads (a def, an alias, a definer, a send of one, a
-      # string of code), may give a method the name.
-      # : (Symbol) -> bool
-      def may_define?: (Symbol) -> bool
+      # string of code), may give a method the name. With in_sight, one whose
+      # name the text does not say counts for none, such as the code of a
+      # template that ERB runs.
+      # : (Symbol, ?in_sight: bool) -> bool
+      def may_define?: (Symbol, ?in_sight: bool) -> bool
 
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
@@ -363,45 +455,9 @@ module Sigfactory
       # : (String) -> bool
       def built_by_new?: (String) -> bool
 
-      # Whether the assumption that Assigned.built_with_new? turns on gives
-      # what built_by_new? cannot show. It stands only where no text names a
-      # way to build or empty an object behind initialize, and nothing opens
-      # the class itself: what the text does say is never assumed away.
-      # : (String) -> bool
-      def taken_built_by_new?: (String) -> bool
-
-      # The places taken_built_by_new? passes over, none where it never
-      # stands.
-      # : () -> Array[Taken]
-      def assumptions: () -> Array[Taken]
-
-      # Marks the program loud. What is the words for code that only may
-      # build an object behind initialize, nil for code that names a way.
-      # : (Prism::Node, ?String?) -> void
-      def loud: (Prism::Node, ?String?) -> void
-
-      # Calls of a string or a method the text does not give whole.
-      COMPUTED: Set[Symbol]
-
-      # Psych's loaders that build no class but its own plain ones. Psych 4
-      # and later, which every supported Ruby has, reads `load` so too.
-      SAFE_LOADS: Set[Symbol]
-
-      # A safe load of YAML or Psych, with no class it is told to permit: a
-      # second positional argument was that list before Psych 4, and a
-      # keyword splat can hold it.
-      # : (Prism::CallNode) -> bool
-      def safe_load?: (Prism::CallNode) -> bool
-
       # The names that mark a program loud wherever the text spells them,
       # as a call, a symbol, or a string.
       LOUD: Set[Symbol]
-
-      # A def of one of these says that a loader builds the class.
-      HOOKS: Set[Symbol]
-
-      # The libraries that build objects from data without initialize.
-      LOADERS: Set[String]
 
       # The calls that reach a method by a name given as an argument.
       BY_NAME: Set[Symbol]
@@ -410,14 +466,25 @@ module Sigfactory
       # define, remove, or rename a method of it.
       REOPENS: Set[Symbol]
 
-      # The calls that mix a module into their receiver.
-      MIXERS: Set[Symbol]
-
       # Every call that can change how a class builds its objects.
       CHANGES: Set[Symbol]
 
+      # The same calls in a template that no one parsed, where a word may be
+      # text: a call on a receiver, and of a call by a name, one whose name is
+      # no literal.
+      UNREAD_BUILDS: Regexp
+
       # Modules of Ruby's own that define no initialize and no hook.
       PLAIN_MIXINS: Set[String]
+
+      # The classes outside the texts whose objects only `new` builds, or a
+      # copy of one that `new` built, which keeps its variables. Ruby's other
+      # classes have calls of their own that build an object of the class
+      # they are called on and never run initialize, such as Time.at, Hash[],
+      # and Date.today, and a library's class may have such a call too. Of
+      # Rails, these are the classes an app inherits from, as read in 8.1: no
+      # line of its gems but one of Action Cable's test case allocates one.
+      PLAIN_BASES: Set[String]
 
       # What self and the locals are where a node stands. A class body gives
       # its class as host; a module body gives the module's last name as mod,
@@ -428,6 +495,7 @@ module Sigfactory
       # the texts, and inst that it is an instance of a class of the texts,
       # as in the body of its instance method, where a send by a name the
       # text does not spell reaches no class method such as allocate.
+      # top says that the node stands at the top of a text, in no body.
       # method is the def around, with the last name of the class whose body
       # holds it. locals has the block parameters whose value a library
       # decides: a class by its name, or nil for an object that is no class.
@@ -440,39 +508,70 @@ module Sigfactory
 
         attr_reader inst(): bool
 
+        attr_reader top(): bool
+
         attr_reader method(): [ Prism::DefNode, String ]?
 
         attr_reader locals(): Hash[Symbol, String?]
 
-        def self.new: (String? host, String? mod, bool meta, bool inst, [ Prism::DefNode, String ]? method, Hash[Symbol, String?] locals) -> instance
-                    | (host: String?, mod: String?, meta: bool, inst: bool, method: [ Prism::DefNode, String ]?, locals: Hash[Symbol, String?]) -> instance
+        def self.new: (String? host, String? mod, bool meta, bool inst, bool top, [ Prism::DefNode, String ]? method, Hash[Symbol, String?] locals) -> instance
+                    | (host: String?, mod: String?, meta: bool, inst: bool, top: bool, method: [ Prism::DefNode, String ]?, locals: Hash[Symbol, String?]) -> instance
 
-        def self.members: () -> [ :host, :mod, :meta, :inst, :method, :locals ]
+        def self.members: () -> [ :host, :mod, :meta, :inst, :top, :method, :locals ]
 
-        def members: () -> [ :host, :mod, :meta, :inst, :method, :locals ]
+        def members: () -> [ :host, :mod, :meta, :inst, :top, :method, :locals ]
       end
 
       NO_LOCALS: Hash[Symbol, String?]
 
       NOWHERE: Around
 
+      TOP: Around
+
       # : (Prism::Node, Around) -> void
       def opens: (Prism::Node, Around) -> void
+
+      # The calls that ask which class a value is of, and hand no class on.
+      ASKS: Set[Symbol]
+
+      # Whether self in an instance method of the class may be a class: every
+      # class is an Object too, and one derived from Module is a module.
+      # : (String) -> bool
+      def of_classes?: (String) -> bool
+
+      # Class is read here only to be asked about, or to build a class where
+      # subclass reads it. Anywhere else, as in `Maker = Class` or
+      # `Class.send(:new, Box)`, it may derive a class the text does not show.
+      # : (Prism::Node?) -> void
+      def asked: (Prism::Node?) -> void
+
+      # Whether an expression may name Ruby's own Class.
+      # : (Prism::Node?) -> bool
+      def names_class?: (Prism::Node?) -> bool
 
       # The ways a call can build an object behind initialize, or change how
       # a class builds one.
       # : (Prism::CallNode, Around) -> void
       def called: (Prism::CallNode, Around) -> void
 
+      # Whether a bind takes a string, as the address in Puma's
+      # `bind "tcp://0.0.0.0:3000"`. A method bound to a string runs on that
+      # string, and builds nothing.
+      # : (Prism::CallNode, Array[Prism::Node]) -> bool
+      def binds_text?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
       # A call by a name given as an argument. A name the text spells is the
       # call it makes; so is each name a parameter can hold, where every
       # caller spells one. Any other name may be allocate, or a change of a
-      # class, unless the receiver is an object that is no class.
+      # class, unless the receiver is an object that is no class. With no
+      # argument there is no name: `try { }` runs its block, `request.method`
+      # is another method, and Ruby raises on the rest.
       # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def sent: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 
       # The names a parameter of the def around can hold, nil where the
-      # texts do not show each caller. Code outside a plain project calls
+      # texts do not show each caller. SettledSends has them for the methods
+      # of an object, by the place of the read, and GivenNames for a class's. Code outside a plain project calls
       # its methods too.
       # : (Prism::Node?, Around) -> Array[Symbol]?
       def given: (Prism::Node?, Around) -> Array[Symbol]?
@@ -490,18 +589,29 @@ module Sigfactory
       # code on it, or make a call by another name.
       FILLS: Array[String]
 
-      # Whether a computed name keeps a text around it that none of those
+      # Those, and the methods of a class that build an object or change how
+      # one is built: every name a call by a computed name is held back for.
+      REACHES: Array[String]
+
+      # Whether a computed name keeps a text around it that none of the names
       # has, as in `send("#{key}=", value)`.
-      # : (Prism::Node?) -> bool
-      def self.affixed?: (Prism::Node?) -> bool
+      # : (Prism::Node?, ?Array[String]) -> bool
+      def self.affixed?: (Prism::Node?, ?Array[String]) -> bool
 
       # Whether what a send with no argument gives can only be a number or a
       # duration: `length.public_send(unit).ago`. allocate would give an
       # object with no `ago`, and Ruby would raise before anything reads it.
       # Active Support defines the four names on nothing else, and no text
-      # may define one, or answer it through method_missing.
+      # may define one, or answer it through method_missing. The error holds
+      # the object, so no text may ask an error, or anything, for a receiver.
       # : (Prism::CallNode) -> bool
       def duration?: (Prism::CallNode) -> bool
+
+      # Whether a text calls or names `receiver`, or walks every object: the
+      # two ways to reach an object that only an error holds.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def self.receives?: (Prism::Node) -> bool
 
       # A call that runs a block or a string with a class as self, defines,
       # removes, or renames a method of it, or mixes a module into it.
@@ -510,7 +620,8 @@ module Sigfactory
 
       # A module mixed into a class. A module's own mixins are read when the
       # module is mixed in, and extend changes no instance, as a mixin of a
-      # singleton class changes none.
+      # singleton class changes none. `Skip.prepend_features(Box)` changes
+      # its argument.
       # : (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
       def mixed: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 
@@ -525,15 +636,24 @@ module Sigfactory
 
       # A class made by `Class.new(Box)` whose block, or whose name, gives it
       # an initialize of its own runs that in place of Box's.
-      # : (Prism::Node, Prism::Node) -> void
-      def subclass: (Prism::Node, Prism::Node) -> void
+      # : (Prism::Node) -> void
+      def subclass: (Prism::Node) -> void
+
+      # A new with a block that may give a class an initialize. Class is also
+      # what `Box.class` gives, and a value the text does not name may be it.
+      # : (Prism::CallNode, Prism::Node) -> void
+      def derived: (Prism::CallNode, Prism::Node) -> void
 
       # A constant the texts give a class by hand, and then open with
       # `class Kid`, holds that class: its initialize may be another class's.
       # Name is nil where the text does not spell it, and value where it does
       # not say which value the constant takes.
-      # : (Prism::Node, String?, Prism::Node?) -> void
-      def assigned: (Prism::Node, String?, Prism::Node?) -> void
+      # : (String?, Prism::Node?) -> void
+      def assigned: (String?, Prism::Node?) -> void
+
+      # Opens the class that a value a constant takes may be.
+      # : (Prism::Node?) -> void
+      def held: (Prism::Node?) -> void
 
       # Whether a block of a new class may change how its objects are built.
       # : (Prism::Node) -> bool
@@ -597,6 +717,11 @@ module Sigfactory
       # : (Prism::Node) -> void
       def surveyed: (Prism::Node) -> void
 
+      # Whether the body of `class << list` only defines methods, none of them
+      # one that runs a block for each element.
+      # : (Prism::Node?) -> bool
+      def self.leaves_iterators?: (Prism::Node?) -> bool
+
       # : (Prism::Node?) -> bool
       def self.array?: (Prism::Node?) -> bool
 
@@ -604,9 +729,13 @@ module Sigfactory
       # in a class body is that class, in a module body it makes the
       # module not plain, a constant names the classes of the texts it may
       # be, `X.singleton_class` is X's, and anything else may be any class.
-      # what is loud's, for that last case.
-      # : (Prism::Node, Prism::Node?, Around, String?) -> void
-      def touch: (Prism::Node, Prism::Node?, Around, String?) -> void
+      # : (Prism::Node?, Around) -> void
+      def touch: (Prism::Node?, Around) -> void
+
+      # The values the texts give a constant of the name, and each one they
+      # give a constant whose name they do not spell.
+      # : (String) -> Array[Prism::Node?]
+      def held_by: (String) -> Array[Prism::Node?]
 
       # Opens the classes of the texts that a written name may be.
       # : (String) -> void
@@ -622,11 +751,6 @@ module Sigfactory
       # : (Prism::CallNode, Array[Prism::Node]) -> bool
       def string_prepend?: (Prism::CallNode, Array[Prism::Node]) -> bool
 
-      # Whether a literal argument names a method that decides how an object
-      # is built, as in `define_method(:initialize)`.
-      # : (Array[Prism::Node]) -> bool
-      def names_builder?: (Array[Prism::Node]) -> bool
-
       # The calls that remove or rename a method by literal names. A
       # define_method stays open: the writes in its block are not a def's.
       BY_LITERAL: Set[Symbol]
@@ -639,6 +763,12 @@ module Sigfactory
       # allocate.
       # : (Symbol, Array[Prism::Node]) -> bool
       def builds_nothing?: (Symbol, Array[Prism::Node]) -> bool
+
+      # Whether a call gives one object a method of its own that has nothing to
+      # do with how an object is built, as a stub does: the name is a literal,
+      # and the block writes no variable. The object is built by then.
+      # : (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
+      def answers?: (Prism::CallNode, Symbol, Array[Prism::Node]) -> bool
 
       # Whether a tree names allocate, which the allocations of the texts
       # read only outside strings.
@@ -659,6 +789,21 @@ module Sigfactory
       # Ruby's own listed above.
       # : (Prism::Node, ?Set[String]) -> bool
       def plain_mixin?: (Prism::Node, ?Set[String]) -> bool
+
+      # Whether the class inherits from one that may build its objects behind
+      # initialize: a class the texts do not define and PLAIN_BASES does not
+      # hold. A class body with no superclass can open one too: a constant
+      # that holds such a class, or a class of Ruby's own.
+      # : (String) -> bool
+      def foreign_base?: (String) -> bool
+
+      # : (String) -> bool
+      def plain_base?: (String) -> bool
+
+      # Whether what a constant is set to is a class made here, from a base
+      # that builds its objects with `new` alone.
+      # : (Prism::Node?) -> bool
+      def made_plain?: (Prism::Node?) -> bool
 
       # A call to allocate can hand an instance to a reader without ever
       # entering initialize. A factory inherited from a superclass can
@@ -705,13 +850,16 @@ module Sigfactory
       # : (String, Symbol) -> [String, Def]?
       def find: (String, Symbol) -> [ String, Def ]?
 
-      # The def written at a place, in a class body or a module body, with
-      # the class or module whose body holds it.
-      # : (String, Integer) -> [String, Def]?
-      def placed: (String, Integer) -> [ String, Def ]?
-
       # : (Prism::Node) -> Array[Symbol]
       def self.writes: (Prism::Node) -> Array[Symbol]
+
+      # The nodes in the node that write an instance variable.
+      # : (Prism::Node) -> Array[Prism::Node]
+      def self.write_nodes: (Prism::Node) -> Array[Prism::Node]
+
+      # The instance variable that each of the nodes itself writes.
+      # : (Array[Prism::Node]) -> Array[Symbol]
+      def self.written_names: (Array[Prism::Node]) -> Array[Symbol]
 
       # : (Prism::Node) -> void
       def fetches: (Prism::Node) -> void
@@ -732,11 +880,29 @@ module Sigfactory
       # : (Prism::Node, Array[String], String, (String | :singleton)?) -> void
       def visit: (Prism::Node, Array[String], String, (String | :singleton)?) -> void
 
-      # The statements of a class body: its defs with their visibility,
+      # Whether a def of a file may be public in spite of a `private` above
+      # it. A test runs in no app, so one that sends a computed name counts
+      # for the classes of the tests alone.
+      # : (Hash[String, String], Hash[String, String]) -> ^(String) -> bool
+      def published: (Hash[String, String], Hash[String, String]) -> ^(String) -> bool
+
+      # The statements of a class body: its defs with their visibility
+      # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
       # no write before them that the text shows.
       # : (Prism::Node?, Array[String], String, String, Body) -> void
       def statements: (Prism::Node?, Array[String], String, String, Body) -> void
+
+      # The symbols of a class body's statement that may have Rails run a
+      # method of the name: the callbacks that it lists, and every other one,
+      # as in `if: :ready` or in a macro that the text does not explain. An
+      # action that `only:` names runs nothing here, and a view's helper comes
+      # after the callbacks. The method that names a layout does not: an earlier
+      # callback may render.
+      # @rbs node: Prism::Node
+      # @rbs body: Body
+      # : (Prism::Node, Body) -> void
+      def runs: (Prism::Node, Body) -> void
 
       # : (Prism::Node) -> Array[Symbol]
       def symbols: (Prism::Node) -> Array[Symbol]
@@ -753,6 +919,8 @@ module Sigfactory
     # The reads of one variable of one class and its subclasses, and
     # whether each is settled.
     class Verdict
+      @in_sight: bool
+
       @calls: Hash[[ String, Symbol ], Array[bool]]
 
       @memo: Hash[[ String, Symbol, bool ], bool]
@@ -765,8 +933,11 @@ module Sigfactory
 
       @code: Code
 
-      # : (Code, Array[Facts::Controller], String, Symbol) -> void
-      def initialize: (Code, Array[Facts::Controller], String, Symbol) -> void
+      # With in_sight, only a text that spells the name gives a method of
+      # Kernel's another body. The check asks so, since a finding has to be
+      # true, while a type may not be wrong.
+      # : (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
+      def initialize: (Code, Array[Facts::Controller], String, Symbol, ?in_sight: bool) -> void
 
       # A plain gem can have callers outside the checked files. Only its
       # constructor can establish a value for all those callers.
@@ -774,6 +945,26 @@ module Sigfactory
       # allocate and init_with, so initialize does not run for that record.
       # : (bool, ?Set[String]) -> Variable
       def variable: (bool, ?Set[String]) -> Variable
+
+      # Whether an object that `new` made holds the variable before anything
+      # reads it.
+      # : (Set[String]) -> bool
+      def built?: (Set[String]) -> bool
+
+      # A descendant whose own initialize runs instead of this one may never
+      # write the variable, yet every method of the class reads it on that
+      # object, a generated reader or not. Its initialize stands only where
+      # it calls this one through super on every path before anything can
+      # read the variable. walked asks of what this one runs only what a read
+      # finds there, as writes_first? does, and not whether a generated
+      # reader might be called.
+      # : (Def, ?walked: bool) -> bool
+      def passed_down?: (Def, ?walked: bool) -> bool
+
+      # Whether initialize writes the variable on every path, ahead of each
+      # read that it can reach.
+      # : (Def) -> bool
+      def writes_first?: (Def) -> bool
 
       # Whether the def that a call on self reaches from the class writes
       # the variable on every path that returns. With halts, a path that
@@ -799,8 +990,8 @@ module Sigfactory
       # the one that writes it: its super must reach that def directly, and
       # the flow, which counts that super as the write, must see no read
       # first and the variable written at every end.
-      # : (String, Def, Def) -> bool
-      def through_super?: (String, Def, Def) -> bool
+      # : (String, Def, Def, ?walked: bool) -> bool
+      def through_super?: (String, Def, Def, ?walked: bool) -> bool
 
       # Whether a def of the class's family or ancestors, a module, a
       # generated reader, or a fetch by name may read the variable.
@@ -812,6 +1003,13 @@ module Sigfactory
 
       # : (Symbol) -> bool
       def may_define?: (Symbol) -> bool
+
+      # : (String) -> bool
+      def kernel_covered?: (String) -> bool
+
+      # Whether an object of the class may answer a name that nothing defines.
+      # : (String) -> bool
+      def takes_missing?: (String) -> bool
 
       # Each def a call on self of the name may reach from an object of the
       # class or of a class the texts derive from it.
@@ -848,7 +1046,8 @@ module Sigfactory
       # protected def when every call of it in the class sits after a
       # write. The calls are read again until nothing changes; each round
       # can only add a def, since a written start never makes a call less
-      # written.
+      # written. An action that a def also calls before a write is no longer
+      # one, and all is read again without it.
       # : (Array[[String, Symbol, Def]]) -> Hash[[String, Symbol], bool]
       def settle: (Array[[ String, Symbol, Def ]]) -> Hash[[ String, Symbol ], bool]
 
@@ -858,9 +1057,31 @@ module Sigfactory
       # : (String, Symbol, Def) -> bool
       def action?: (String, Symbol, Def) -> bool
 
-      # : (Facts::Controller, String) -> bool
-      def before?: (Facts::Controller, String) -> bool
+      # Whether Rails may run a public def before the variable is written,
+      # as a callback that no writing one comes before, as an around_action,
+      # whose place among them the facts do not say, or for a name that a
+      # class body gives a macro.
+      # @rbs name: Symbol
+      # @rbs found: Def
+      # : (Symbol, Def) -> bool
+      def first?: (Symbol, Def) -> bool
 
+      # Whether a callback has run in each action that a later one runs in.
+      # : (Facts::ActionCallback, Facts::ActionCallback) -> bool
+      def covers?: (Facts::ActionCallback, Facts::ActionCallback) -> bool
+
+      # : (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+      def before?: (Facts::Controller, String, ?Array[Facts::ActionCallback]) -> bool
+
+      # Whether a public def runs only after the write in its other lives too:
+      # as a before_action, each time after an earlier one that writes the
+      # variable, and at no time that the facts do not order (`named`), as by
+      # after_action, rescue_from, or helper_method.
+      # : (Symbol, Def) -> bool
+      def called_late?: (Symbol, Def) -> bool
+
+      # Whether something may run the method with no call of it in the text:
+      # a symbol names it, or Ruby calls a method of that name itself.
       # : (Symbol) -> bool
       def named?: (Symbol) -> bool
 
@@ -876,6 +1097,10 @@ module Sigfactory
     class Flow
       type state = bool | :gone
 
+      # The nodes, beside the ones that step names, whose every part runs
+      # once. Any other, as `one ||= value` or a `for`, may leave a part out.
+      RUNS: Array[singleton(Prism::Node)]
+
       # Where the variable is read while it may be unset.
       attr_reader early_return: bool
 
@@ -886,6 +1111,8 @@ module Sigfactory
       attr_reader returns: Array[[ Prism::ReturnNode, bool ]]
 
       attr_reader probed: Hash[Integer, state]
+
+      @walked: bool
 
       @super_writes: Prism::DefNode?
 
@@ -910,8 +1137,10 @@ module Sigfactory
       # class whose body holds the def the flow reads, where super starts.
       # super_writes is the def that writes the variable on every path; a
       # super that reaches it from the def the flow reads counts as the write.
-      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
-      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?) -> void
+      # With walked, that super reads nothing first where the flow through that
+      # def finds no read.
+      # : (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
+      def initialize: (Verdict, String, Symbol, halts: bool, ?probes: Set[Integer], ?inline: Set[Prism::DefNode]?, ?at: String?, ?super_writes: Prism::DefNode?, ?walked: bool) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state
@@ -921,8 +1150,18 @@ module Sigfactory
       # : (state, state) -> state
       def meet: (state, state) -> state
 
+      # The state after a part that may not run: a write there says nothing of
+      # what comes next, and neither does a return.
+      # : (Prism::Node?, state) -> state
+      def maybe: (Prism::Node?, state) -> state
+
       # : (Prism::Node?, state) -> state
       def step: (Prism::Node?, state) -> state
+
+      # Whether a break or a next may leave the part of a loop. One of a loop
+      # in it counts too, and one of a block or a def does not.
+      # : (Prism::Node?) -> bool
+      def left?: (Prism::Node?) -> bool
 
       # : (Prism::RescueNode?, state) -> state
       def rescues: (Prism::RescueNode?, state) -> state
@@ -941,17 +1180,31 @@ module Sigfactory
       # : (Prism::CallNode) -> void
       def inline_call: (Prism::CallNode) -> void
 
+      # Whether the call runs a method of Kernel known neither to hand self to
+      # a block nor to return it, so nothing reads the object through it. No
+      # text may give the name a method of its own. One that a library adds
+      # to Kernel goes through a method_missing of the class where the library
+      # is not there.
+      # : (Prism::CallNode) -> bool
+      def still?: (Prism::CallNode) -> bool
+
       # Kernel's methods that hand self to no block and do not return it.
+      # select is not here: a class that includes Enumerable has one that runs
+      # its each.
       NEITHER_YIELD_NOR_RETURN_SELF: Set[Symbol]
+
+      # The methods of the kind that Ruby's own libraries add to Kernel.
+      ADDED_TO_KERNEL: Set[Symbol]
 
       # super in the constructor, or in a def the constructor runs, reaches
       # the def of the same name above the class that holds it.
       # : (Prism::Node, state) -> void
       def inline_super: (Prism::Node, state) -> void
 
-      # Whether the super reaches the def that writes the variable.
-      # : (Prism::Node) -> bool
-      def writes_through?: (Prism::Node) -> bool
+      # Whether the super reaches the def that writes the variable, and that
+      # def runs to its end: a break in the block it is given leaves it before.
+      # : (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
+      def writes_through?: (Prism::SuperNode | Prism::ForwardingSuperNode) -> bool
 
       # : (String, Prism::DefNode, Set[Prism::DefNode]) -> void
       def inline_def: (String, Prism::DefNode, Set[Prism::DefNode]) -> void

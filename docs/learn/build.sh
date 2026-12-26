@@ -7,7 +7,7 @@
 # usage: docs/learn/build.sh FOLDER
 set -euo pipefail
 
-PIN=e741a128d15e36ec7125bd290288915b6cba5698
+PIN=c75cea297a19e937d7f6b8fa422299865ed93872
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:?usage: docs/learn/build.sh FOLDER}
 
@@ -25,3 +25,18 @@ diff <(cd "$here/en" && ls) <(cd "$here/ja" && ls)
 mkdir -p "$out"
 node "$DIALOGUE/bin/dialogue.js" build "$here/en" --out "$out"
 node "$DIALOGUE/bin/dialogue.js" build "$here/ja" --out "$out/ja"
+
+# The chats once had their number in the file name, and people may hold a
+# link to one. Each old address leads to the chat that took its place.
+moved=(
+  01-the-typo:the-typo 02-your-app:your-app 03-unknowns:unknowns
+  04-the-running-app:the-running-app 05-rails-methods:rails-methods
+  06-your-own-code:your-own-code 07-lean:what-is-proved 08-how-far:how-far
+)
+for pair in "${moved[@]}"; do
+  for folder in "$out" "$out/ja"; do
+    [ -f "$folder/${pair#*:}.html" ]
+    printf '<!doctype html><meta charset="utf-8"><title>Moved</title><meta http-equiv="refresh" content="0; url=%s.html"><a href="%s.html">%s</a>\n' \
+      "${pair#*:}" "${pair#*:}" "${pair#*:}" > "$folder/${pair%%:*}.html"
+  done
+done

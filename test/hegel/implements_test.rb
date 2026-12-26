@@ -2,11 +2,12 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 
 # A text drawn from the blocks Implements notes and the ones it leaves:
 # whatever it adds is comments, so every token but a line end keeps its kind,
-# its text, its line, and its column, and every line keeps what it had.
+# its text, its line, and its column, and every line keeps what it had. Only a
+# def with `=` in a class_methods block is written another way first.
 class ImplementsPropertyTest < Minitest::Test
   include Hegel::Syntax::Methods
 
@@ -33,11 +34,27 @@ class ImplementsPropertyTest < Minitest::Test
 
   def tokens(text) = Prism.lex(text).value.map(&:first).reject { %i[COMMENT NEWLINE IGNORED_NEWLINE].include?(_1.type) }.map { [_1.type, _1.value, _1.location.start_line, _1.location.start_column] }
 
+  def with_ends(text) = Sigfactory::Implements.with_ends(Prism.parse(text).value, text)
+
+  # The `=` of such a def becomes a `;`, and its `end` goes on the next line.
+  def test_a_def_written_with_an_end_moves_nothing_else
+    Hegel.test(**SETTINGS) do |tc|
+      text = draw_text(tc, self)
+      ended = with_ends(text)
+      assert Prism.parse(ended).success?, ended
+      before, after = tokens(text), tokens(ended)
+      assert_empty (before - after).map(&:first) - %i[EQUAL KEYWORD_END], ended
+      assert_empty (after - before).map(&:first) - %i[SEMICOLON KEYWORD_END], ended
+      assert_equal text.scan("def short = 1").size, ended.scan("def short ; 1").size, ended
+    end
+  end
+
   def test_what_implements_adds_moves_nothing
     Hegel.test(**SETTINGS) do |tc|
       text = draw_text(tc, self)
       known = tc.draw(booleans)
       noted = Sigfactory::Implements.annotate(text, ->(_) { known }, ->(_) { "Order" }, ->(_) { "::Order" }, "app/models/order.rb")
+      text = with_ends(text) if noted.include?("def short ;")
       assert_equal text.lines.size, noted.lines.size, text
       text.lines.zip(noted.lines).each { |before, after| assert after.start_with?(before.chomp), text }
       assert Prism.parse(noted).success?, noted
@@ -54,7 +71,8 @@ class ImplementsPropertyTest < Minitest::Test
       lines = tc.draw(arrays(integers(min_value: 1, max_value: text.lines.size + 2), max_size: 4, unique: true))
       noted = Sigfactory::Implements.noted(text, lines.to_h { [_1, "::Order & ::Order::_Unsaved"] })
       both = Sigfactory::Implements.annotate(noted, ->(_) { true }, ->(_) { "Order" })
-      [noted, both].each do |after_text|
+      ended = both.include?("def short ;") ? with_ends(noted) : noted
+      [[text, noted], [ended, both]].each do |text, after_text|
         assert_equal text.lines.size, after_text.lines.size, text
         text.lines.zip(after_text.lines).each { |before, after| assert after.start_with?(before.chomp), text }
         # The end of the text is past a note on the last line.

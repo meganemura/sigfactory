@@ -56,6 +56,7 @@ module Contracts
 
       given = {}
       throughs = {}
+      values = Set.new
       contracts = Contracts.all(root).flat_map do |folder|
         rows = folder.implementation.gives
         next [] if rows.empty? && folder.implementation.guards.empty?
@@ -72,22 +73,34 @@ module Contracts
 
           given[label] = folder.name
           throughs[method] = [row[:through], row.fetch(:writers)] if row[:through]
+          values << method if row.fetch(:library_value, false)
           type(folder, row)
           # Ruby's own reader has no body to read. Its row says which variable it
           # reads, and the method that names it falls with it in an app.
           readers = rows.select { _1[:reads] }.map { _1.fetch(:method) } - [method]
-          premises = (row.fetch(:by) - readers).map { premise(folder, _1, reviewed) }
+          premises = (row.fetch(:by) - readers + row.fetch(:writers_by, [])).map { premise(folder, _1, reviewed) }
           # The type and what it stands on are the contract's own, also where the rest of the
           # member stands in.
           typed = members&.fetch(label) do
             raise Refused, "the committed file has no member of #{label}: run `#{COMMAND}`"
           end&.with(type: row.fetch(:type), by: row.fetch(:by))
+          unless members
+            row.fetch(:variables, []).each do |variable|
+              missing = assigning(folder, row.fetch(:method).split("#", 2).first, variable, lock, cache).keys - row.fetch(:by) - row.fetch(:writers_by, [])
+              raise Refused, "#{folder.name} gives #{label}, which reads #{variable}, and by: leaves out #{missing.join(", ")}, which writes it" unless missing.empty?
+            end
+          end
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
+                    elsif row.fetch(:compiled, []).any?
+                      compiled(folder, row, reviewed)
+                    elsif row[:moved_from]
+                      moved(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache, reviewed)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
-          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false))
+          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []),
+                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of], kept_names: row.fetch(:kept_names, []))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -165,6 +178,29 @@ module Contracts
                                               writes: [method])
         end
       end
+      # Nor does a method that raises for a value of another class.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.raises.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so nothing of one raises" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: raises #{method}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              raises: [method])
+        end
+      end
+      # Nor does what a method asks of a value it is handed.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.place.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any, :calls))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              places: [place])
+        end
+      end
       # Nor does a method that runs its blocks on the caller's self.
       contracts += Contracts.all(root).flat_map do |folder|
         folder.implementation.keeps_self.map do |row|
@@ -177,7 +213,7 @@ module Contracts
         end
       end
       # A rule of a library's test classes gives no type either.
-      %i[helper_tests routed_tests].each do |word|
+      %i[helper_tests routed_tests tested_views].each do |word|
         contracts += Contracts.all(root).flat_map do |folder|
           folder.implementation.public_send(word).map do |row|
             klass = row.fetch(:class)
@@ -200,11 +236,11 @@ module Contracts
           owner, name = method.split("#", 2)
           answered = Sigfactory::Contracts::Answered.new(owner:, name:, type: row.fetch(:type), answered_by: row.fetch(:answered_by), enabled_by: row[:enabled_by], reads: row.fetch(:reads), forwards_to: row.fetch(:forwards_to), on_include: row.fetch(:on_include),
                                                          required: row[:required], expands: row[:expands], by: row.fetch(:by), untyped: row[:untyped],
-                                                         overridden_by: row.fetch(:overridden_by))
+                                                         overridden_by: row.fetch(:overridden_by), where_typed: row[:where_typed])
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: answers #{method}", premises:, typed: [], guards: [], assumed: assumed(folder), answered: [answered])
         end
       end
-      Sigfactory::Contracts.dump(through(contracts, throughs))
+      Sigfactory::Contracts.dump(resting(through(contracts, throughs), values))
     end
 
     # A member that reads its variable through a reader gets the reader's
@@ -231,6 +267,22 @@ module Contracts
       end
     end
 
+    # The contracts, each that rests on a value a library holds with the
+    # premise such types share. One rests on it where it reads the variable,
+    # where a class that a library's constant holds makes its value (makes),
+    # where its row says so (values, the methods with library_value:),
+    # where its guard keeps the value in one, and where its type or its guard
+    # reads through a method that does, however far.
+    def self.resting(contracts, values = Set.new)
+      members = contracts.flat_map(&:typed)
+      held = members.select { _1.reads || _1.reaches || _1.makes.any? || values.include?(_1.method_name) }.to_set(&:method_name)
+      nil while members.any? { |member| member.by.any? { held.include?(_1) } && held.add?(member.method_name) }
+      contracts.map do |contract|
+        rests = contract.typed.any? { held.include?(_1.method_name) } || contract.guards.any? { _1.kept || held.include?("#{_1.owner}##{_1.reader}") }
+        rests ? contract.with(assumed: contract.assumed | [Sigfactory::Contracts::LIBRARY_VALUES]) : contract
+      end
+    end
+
     # Each file the contract stands on, its parts' too, as [gem, path, markers].
     def self.stood(folder)
       contract = folder.implementation
@@ -254,7 +306,10 @@ module Contracts
         raise Refused, "#{folder.name} gives #{row.fetch(:method)} for the values of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
       end
 
-      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
+      # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
+      # Any other bare name stays a relative class name, for the walk below.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type)) & VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
+      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
       relative = []
@@ -272,11 +327,14 @@ module Contracts
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type (#{e.message.lines.first.chomp})"
     end
 
+    # The type parameters of Ruby's own classes, as RBS names them.
+    VARIABLES = { "Array" => %w[E], "Hash" => %w[K V] }.freeze
+
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", attribute: "attribute", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
-                  controller: "Controller", parameters: "Parameters", templates: ":name", partials: ":name" }.freeze
+                  controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:
@@ -305,8 +363,23 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: premise.key, expands:, by: row.fetch(:by),
                                         partial: row.fetch(:partial, false))
+    end
+
+    # The member of the methods that a library makes from text in a batch.
+    # The booted app reads the compiled code of each, so the text that
+    # makes them is no premise; what the code calls is, and the method is
+    # made in that file.
+    def self.compiled(folder, row, reviewed)
+      owner, name = row.fetch(:method).split("#", 2)
+      calls = row.fetch(:compiled)
+      places = calls.map { premise(folder, "#{owner}##{_1}", reviewed) }.map { [_1.gem, _1.path] }.uniq
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)}, whose code calls #{calls.join(" and ")} of more than one file" unless places.one?
+
+      gem, path = places.first
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type), defined_by: nil, statement: nil, reads: nil, reaches: nil,
+                                        writers: [], generator: nil, expands: row.fetch(:expands), by: row.fetch(:by), compiled: calls)
     end
 
     # The premise of the generator and, from each archive in the cache at
@@ -397,9 +470,10 @@ module Contracts
     end
 
     # The premise of one `by:` method: its reviewed bodies, in a file the
-    # contract stands on.
+    # contract stands on. "@1" after the name is the second def of it.
     def self.premise(folder, method, reviewed)
-      found = stood(folder).map { |gem, path, _| [gem, path, "#{gem} #{path} #{method}@0"] }.uniq.select { reviewed.key?(_3) }
+      place = method.match?(/@\d+\z/) ? method : "#{method}@0"
+      found = stood(folder).map { |gem, path, _| [gem, path, "#{gem} #{path} #{place}"] }.uniq.select { reviewed.key?(_3) }
       if found.empty?
         files = stood(folder).map { "#{_1} #{_2}" }.uniq.join(", ")
         raise Refused, "#{folder.name} stands by #{method}, and the reviewed list holds no body of it in a file the contract stands on (#{files}). " \
@@ -415,7 +489,7 @@ module Contracts
       bodies = (entry["reviewed"] || {}).keys.sort
       raise Refused, "#{folder.name} stands by #{method}, and nobody read a body of it" if bodies.empty?
 
-      Sigfactory::Contracts::Premise.new(gem:, path:, key: "#{method}@0", bodies:, where_loaded: folder.implementation.where_loaded.include?(path),
+      Sigfactory::Contracts::Premise.new(gem:, path:, key: place, bodies:, where_loaded: folder.implementation.where_loaded.include?(path),
                                          where_written: sometimes(folder).include?("#{path} #{method}"))
     end
 
@@ -434,6 +508,9 @@ module Contracts
         files.each do |path, markers|
           markers.each do |marker|
             paths = marker.is_a?(Array) && marker.first.is_a?(Array) ? marker.map { named.(_1) } : [named.(Array(marker))]
+            # A line of no method, such as a loop that makes the methods,
+            # stands for a lock that lacks the def.
+            paths << [] if Array(marker).any? { _1.is_a?(String) && named.([_1]).empty? }
             paths.reduce(:&).each { always << "#{path} #{_1}" }
             paths.flatten.each { some << "#{path} #{_1}" }
           end
@@ -461,12 +538,10 @@ module Contracts
       end
       locked = Inventory.packages(lock, cache).map { _1[:name] }
       absent = files.keys - locked
-      unless absent.empty?
-        raise Refused, "#{folder.name} stands on #{absent.join(', ')}, which the shop's lock lacks, and on #{(files.keys & locked).join(', ')}, which it holds: stand on one or the other" unless absent == files.keys
+      read = absent.empty? ? {} : archived_files(folder, files.slice(*absent), reviewed, cache)
+      files = files.except(*absent)
+      return read if files.empty?
 
-        return archived_files(folder, files, reviewed, cache)
-      end
-      read = {}
       by_path = stood(folder).to_h { |gem, path, _| [path, gem] }
       evidence = LockedFiles.evidence(lock, cache, files:) do |path, source|
         read[[by_path.fetch(path), path]] = source
@@ -481,8 +556,8 @@ module Contracts
     # lock lacks, such as a parser library no Rails app needs: read from
     # the archive of each version the reviewed list names for a def of the
     # file, as a generator's body is. Every version must hold every
-    # marker, and give the one text, so the member's shape is not a pick
-    # among versions.
+    # marker, and write each def that the contract gives a type with the same
+    # parameters, so the member's shape is not a pick among versions.
     def self.archived_files(folder, files, reviewed, cache)
       files.each_with_object({}) do |(gem, paths), read|
         paths.each do |path, markers|
@@ -496,9 +571,18 @@ module Contracts
 
             source
           end
-          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose text differs among #{ids.join(', ')}: the member is read from one text" unless texts.uniq.size == 1
+          given = folder.implementation.gives.map { _1.fetch(:method) }
+          shapes = texts.uniq.map do |text|
+            Sigfactory::Outline.of(text).flat_map do |namespace|
+              namespace.defined_methods.filter_map do |method|
+                name = "#{namespace.name}#{"::<<self" if method.singleton}##{method.name}"
+                [name, Sigfactory::Signatures.parameters(method.parameters)] if given.include?(name)
+              end
+            end
+          end
+          raise Refused, "#{folder.name} stands on #{gem} #{path}, whose defs differ among #{ids.join(', ')}: the member is read from one shape" unless shapes.uniq.size == 1
 
-          read[[gem, path]] = texts.first
+          read[[gem, path]] = texts.last
         end
       end
     end
@@ -518,16 +602,23 @@ module Contracts
       answered_by = row[:answered_by]
       written_in = answered_by || owner.delete_suffix("::<<self")
       singleton = !answered_by && written_in != owner
-      held = "#{answered_by ? "#{answered_by}##{name}" : method}@0"
+      # An alias runs the def it names, whose parameters it takes.
+      name = row[:alias_of] || name
+      held = "#{answered_by || owner}##{name}@0"
       # `def self.name` keys its body `Owner.name`, and a def in
       # `class << self` keys it `Owner::<<self#name`: both are the method.
       bodies = [held, *("#{written_in}.#{name}@0" if singleton)]
       found = sources.filter_map do |(gem, path), source|
-        written = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods&.find { _1.singleton == singleton && _1.name == name }
+        methods = Sigfactory::Outline.of(source).find { _1.name == written_in }&.defined_methods.to_a.select { _1.name == name }
+        written = methods.find { _1.singleton == singleton }
         next unless written
 
-        [gem, path, written, Sigfactory::Bodies.of(source).any? { bodies.include?(_1.key) }]
+        # `module_function :name` gives the module's object the instance def
+        # of the name, whose body is keyed `Owner#name`.
+        keys = singleton && methods.any? { !_1.singleton } ? [*bodies, "#{written_in}##{name}@0"] : bodies
+        [gem, path, written, Sigfactory::Bodies.of(source).any? { keys.include?(_1.key) }]
       end
+      found = compact(sources, written_in, held) if found.empty?
       raise Refused, "#{folder.name} gives #{method}, and no file it stands on in the shop's lock defines it" if found.empty?
       raise Refused, "#{folder.name} gives #{method}, which #{found.map { _2 }.join(' and ')} define: stand on one" if found.size > 1
 
@@ -550,9 +641,36 @@ module Contracts
         made = sources.fetch([gem, path]).match?(/^\s*attr_(?:writer|accessor)\b[^\n]*:#{Regexp.escape(writer.delete_suffix('='))}\b/)
         raise Refused, "#{folder.name} gives #{method} with the writer #{writer}, and #{path} has no attr_writer or attr_accessor that makes it" unless made
       end
-      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
+      Sigfactory::Contracts::Member.new(owner:, name: method.split("#", 2).last, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
                                         defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands],
                                         answered_by:, by: row.fetch(:by), registry: row[:registry])
+    end
+
+    # The def in each file that writes its module's name in one with the name
+    # of another, as `module Attached::Model` in `module ActiveStorage` does.
+    # The outline leaves such a module out, since Ruby alone knows which
+    # Attached it means. The reviewed body's key names the module already.
+    def self.compact(sources, owner, key)
+      sources.filter_map do |(gem, path), source|
+        body = Sigfactory::Bodies.of(source).find { _1.key == key } or next
+        text = "module #{owner}\n#{source.lines[body.first - 1..body.last - 1].join}\nend\n"
+        written = Sigfactory::Outline.of(text).find { _1.name == owner }&.defined_methods&.first
+        [gem, path, written, true] if written
+      end
+    end
+
+    # The member of a method that a newer version of the gem defines in
+    # another module: the shop's lock holds the earlier def alone, whose
+    # parameters it takes, and the reviewed list names the file of its own.
+    # An app that holds the newer version is asked for the def in that
+    # file, and other parameters there leave the method untyped.
+    def self.moved(folder, row, sources, lock, cache, reviewed)
+      method = row.fetch(:method)
+      own = premise(folder, method, reviewed)
+      earlier = member(folder, row.merge(method: row.fetch(:moved_from)), sources, lock, cache)
+      raise Refused, "#{folder.name} gives #{method}, which moved from #{row.fetch(:moved_from)} within #{own.path}: name it with no moved_from:" if own.path == earlier.path
+
+      earlier.with(owner: method.split("#", 2).first, path: own.path)
     end
 
     # The calls whose methods Ruby says are defined on one shared line of
@@ -593,7 +711,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil,
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: row.fetch(:writers), generator: nil,
                                         expands: row[:expands], answered_by: row[:answered_by], by: row.fetch(:by))
 
     end
@@ -656,15 +774,7 @@ module Contracts
     # reader gives. A write outside a def is refused, since no body of it
     # can be read.
     def self.writers(folder, reader, variable, lock, cache)
-      hierarchy = nil
-      found = defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
-        written_lines(tree, variable) do |owner|
-          next true unless owner && owner != reader
-
-          hierarchy ||= writer_hierarchy(folder, lock, cache)
-          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
-        end
-      end
+      found = assigning(folder, reader, variable, lock, cache)
       loop do
         reached = found.keys.flat_map do |key|
           owner, method = key.split("#", 2)
@@ -676,6 +786,23 @@ module Contracts
         found.merge!(added)
       end
     end
+
+    # The defs whose own body writes the variable of an object of reader.
+    def self.assigning(folder, reader, variable, lock, cache)
+      hierarchy = nil
+      defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
+        written_lines(tree, variable) do |owner|
+          next true unless owner && owner != reader
+
+          hierarchy ||= writer_hierarchy(folder, lock, cache)
+          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
+        end
+      end
+    end
+
+    # The two classes of Ruby's own that a library's errors stand on, with
+    # the superclass of each: no file of a gem says it.
+    RUBY_ERRORS = { "StandardError" => "Exception", "Exception" => nil }.freeze
 
     # A class can be reopened in a file that never names the variable.
     # A parent can come from a dependency of the gem that defines the
@@ -699,7 +826,7 @@ module Contracts
           Sigfactory::Signatures.resolve(reference, known)
         end.uniq
         [name, parents.first] if parents.size <= 1
-      end.to_h
+      end.to_h.merge(RUBY_ERRORS)
       resolved = mixins.to_h do |host, references|
         [host, references.map { Sigfactory::Signatures.resolve(_1, known) }]
       end
@@ -806,18 +933,23 @@ module Contracts
       end
     end
 
-    # The Ruby files of a gem of the shop's lock that name the variable,
-    # by path.
+    # The Ruby files of a gem that name the variable, by path. A gem that
+    # the shop's lock lacks is read in every version the cache holds: a
+    # version nobody reviewed can only add a writer, and archived_files
+    # refuses a cache that lacks a reviewed one.
     def self.mentioning(lock, cache, name, variable)
-      gem = Inventory.packages(lock, cache).find { _1[:name] == name } or raise Refused, "the shop's lock holds no #{name}"
-      found = {}
-      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
-        next unless path.end_with?(".rb")
+      gem = Inventory.packages(lock, cache).find { _1[:name] == name }
+      ids = gem ? [gem.fetch(:id)] : Dir.glob("#{name}-[0-9]*.gem", base: cache).map { _1.delete_suffix(".gem") }.sort
+      raise Refused, "neither the shop's lock nor the cache holds #{name}: run `#{ARCHIVES}`" if ids.empty?
 
-        source = entry.read
-        found[path] = source if source.include?(variable)
+      ids.each_with_object({}) do |id, found|
+        Inventory.sources(File.join(cache, "#{id}.gem")) do |path, entry|
+          next unless path.end_with?(".rb")
+
+          source = entry.read
+          found[gem ? path : "#{path} of #{id}"] = source if source.include?(variable)
+        end
       end
-      found
     end
 
     # The lines of the tree that write the variable.

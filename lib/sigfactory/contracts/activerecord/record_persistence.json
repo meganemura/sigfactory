@@ -44,7 +44,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -109,7 +109,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -149,7 +149,9 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#increment!@0",
           "bodies": [
-            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080"
+            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080",
+            "92a7197b9400a52427eb59d5ef9741bf4a5a799f0337a603acc3c007d3e52e69",
+            "f56468fddae08af5b5330fb1980b37c9b9b5f66cd25ad3cf34ca0998c99bfa57"
           ],
           "where_loaded": false,
           "where_written": false
@@ -196,7 +198,116 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_persistence: %{model}#destroy",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#destroy@0",
+          "bodies": [
+            "eb42eae4301a897c2be5b14b18e3178eae2861f435c8cb906f9c4d5dac70e64b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/callbacks.rb",
+          "key": "ActiveRecord::Callbacks#destroy@0",
+          "bodies": [
+            "ad71c77653abc9da7035a0c5f5c2011573c2af6a5da8bec49593337e6fa7cc30"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroy@0",
+          "bodies": [
+            "6c843d46b6c9c65e9640486bf0674aa51404bc35e1348496a6a73d8fd1891b22"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#freeze@0",
+          "bodies": [
+            "151be76717c9ff6a5bba7dd1d358b39ebb211d336193ebe7153e04a37f4f18d6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+          "bodies": [
+            "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
+            "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "destroy",
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "shape": "()",
+          "type": "() -> (::%{model} | bool)?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Transactions",
+          "by": [
+            "ActiveRecord::Transactions#destroy",
+            "ActiveRecord::Callbacks#destroy",
+            "ActiveRecord::Persistence#destroy",
+            "ActiveRecord::Core#freeze",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#freeze",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_destroy_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -267,6 +378,8 @@
           "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
           "bodies": [
             "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
             "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
           ],
           "where_loaded": false,
@@ -299,14 +412,23 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#freeze",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_destroy_callbacks",
+            "_raise_record_not_destroyed",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -360,7 +482,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -390,7 +512,9 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#increment!@0",
           "bodies": [
-            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080"
+            "3ba7e69d5332730989246fb9cc4714eb7451c5150c29cd6c55234b8eb0304080",
+            "92a7197b9400a52427eb59d5ef9741bf4a5a799f0337a603acc3c007d3e52e69",
+            "f56468fddae08af5b5330fb1980b37c9b9b5f66cd25ad3cf34ca0998c99bfa57"
           ],
           "where_loaded": false,
           "where_written": false
@@ -430,13 +554,18 @@
           "registry": "increment!",
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "kept_names": [
+            "_run_touch_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -493,6 +622,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -517,6 +656,8 @@
           "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
           "bodies": [
             "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
             "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
           ],
           "where_loaded": false,
@@ -544,20 +685,31 @@
             "ActiveRecord::Transactions#save",
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update",
             "ActiveRecord::Transactions#with_transaction_returning_status"
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Transactions#with_transaction_returning_status",
+            "ActiveRecord::Timestamp#create_or_update",
+            "ActiveRecord::Callbacks#create_or_update",
+            "ActiveRecord::Persistence#create_or_update"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_save_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -614,6 +766,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -638,6 +800,8 @@
           "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
           "bodies": [
             "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
             "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
           ],
           "where_loaded": false,
@@ -665,20 +829,32 @@
             "ActiveRecord::Transactions#save!",
             "ActiveRecord::Validations#save!",
             "ActiveRecord::Persistence#save!",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update",
             "ActiveRecord::Transactions#with_transaction_returning_status"
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Transactions#with_transaction_returning_status",
+            "ActiveRecord::Timestamp#create_or_update",
+            "ActiveRecord::Callbacks#create_or_update",
+            "ActiveRecord::Persistence#create_or_update"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_save_callbacks",
+            "raise_validation_error",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -732,7 +908,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -772,6 +948,7 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_attribute@0",
           "bodies": [
+            "5450e2d7bf34aaefe192edd837fd8ad9dc0a74bb8bdf58a05ac4a085b85051c7",
             "c316c96a8b7a86e94efa4015da31a64acb0a80b4dd3c1d146abda24d51cc21e3"
           ],
           "where_loaded": false,
@@ -813,6 +990,16 @@
           "key": "ActiveRecord::Persistence#save@0",
           "bodies": [
             "cb16f8590662895bfca5bfd8c4abdf5a17398550c8ba9b17103a4d30c57176ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
           ],
           "where_loaded": false,
           "where_written": false
@@ -862,19 +1049,142 @@
             "ActiveRecord::Transactions#save",
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
           "registry": "toggle!",
           "partial": false,
-          "calls": [],
+          "calls": [
+            "ActiveRecord::Persistence#update_attribute"
+          ],
           "closed": false
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_persistence: %{model}#touch",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/no_touching.rb",
+          "key": "ActiveRecord::NoTouching#touch@0",
+          "bodies": [
+            "f4cae6d5d1a24ca9624dd50f52a2b354731876d026ae50eae647b5c768bd5d8b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/touch_later.rb",
+          "key": "ActiveRecord::TouchLater#touch@0",
+          "bodies": [
+            "69cbbd91ce6ec22647f7a1b063007b596b13398ee8603b7c1bbf603b2cf32911"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#touch@0",
+          "bodies": [
+            "57157491642f7444fa3b1cc8372aa2bceb38eb2e85f22316b68017966ec32092"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/callbacks.rb",
+          "key": "ActiveRecord::Callbacks#touch@0",
+          "bodies": [
+            "e85c515eca07e4a77e820eec63e6b2a4864f15949472e5b4c9c079434f2d7b96"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#touch@0",
+          "bodies": [
+            "1e9217c1d4a5738b77e16591c425a47692a56ec992fdb9ed5026f9f0e6cf7ec0",
+            "32621ed3c8e08f74a58793d55b703759d07a368d73d8c1b8999ec4fe5b221431"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+          "bodies": [
+            "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
+            "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "touch",
+          "gem": "activerecord",
+          "path": "lib/active_record/no_touching.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::NoTouching",
+          "by": [
+            "ActiveRecord::NoTouching#touch",
+            "ActiveRecord::TouchLater#touch",
+            "ActiveRecord::Transactions#touch",
+            "ActiveRecord::Callbacks#touch",
+            "ActiveRecord::Persistence#touch",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_touch_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -915,6 +1225,8 @@
           "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
           "bodies": [
             "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
             "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
           ],
           "where_loaded": false,
@@ -956,6 +1268,16 @@
           "key": "ActiveRecord::Persistence#save@0",
           "bodies": [
             "cb16f8590662895bfca5bfd8c4abdf5a17398550c8ba9b17103a4d30c57176ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1005,6 +1327,7 @@
             "ActiveRecord::Transactions#save",
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
@@ -1017,7 +1340,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1058,6 +1381,8 @@
           "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
           "bodies": [
             "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
             "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
           ],
           "where_loaded": false,
@@ -1099,6 +1424,16 @@
           "key": "ActiveRecord::Persistence#save!@0",
           "bodies": [
             "33b2030ac759dac1c9510bf0a1435696003cbc2deb6bdaf460957afc6d9d4a0b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1148,6 +1483,7 @@
             "ActiveRecord::Transactions#save!",
             "ActiveRecord::Validations#save!",
             "ActiveRecord::Persistence#save!",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
@@ -1160,7 +1496,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1180,7 +1516,8 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_column@0",
           "bodies": [
-            "43e01fd610d00627f9afe459e36558b6530091b1597bd55fc76236352927fb45"
+            "43e01fd610d00627f9afe459e36558b6530091b1597bd55fc76236352927fb45",
+            "566fdb7f21d397c655a79d99715ff875fdf1cad3bfe91d30b1703057e7767b4d"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1190,6 +1527,8 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_columns@0",
           "bodies": [
+            "204e45cbcc5fa5466e7b23a616164d930599afec146e6ce8eaacf1e8a173d44d",
+            "5746b3ac1c57bcff581bdb61681b74bfc74e996690bde0d991cb8f4e586ad05a",
             "8d32b9da8649dae5a62831847284ffda7d607e42ffc486ebdf0e84cfb07d4d34"
           ],
           "where_loaded": false,
@@ -1225,7 +1564,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1245,6 +1584,8 @@
           "path": "lib/active_record/persistence.rb",
           "key": "ActiveRecord::Persistence#update_columns@0",
           "bodies": [
+            "204e45cbcc5fa5466e7b23a616164d930599afec146e6ce8eaacf1e8a173d44d",
+            "5746b3ac1c57bcff581bdb61681b74bfc74e996690bde0d991cb8f4e586ad05a",
             "8d32b9da8649dae5a62831847284ffda7d607e42ffc486ebdf0e84cfb07d4d34"
           ],
           "where_loaded": false,
@@ -1279,7 +1620,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],

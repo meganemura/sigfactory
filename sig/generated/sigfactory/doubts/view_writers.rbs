@@ -1,0 +1,107 @@
+# Generated from lib/sigfactory/doubts/view_writers.rb with RBS::Inline
+
+module Sigfactory
+  # The methods of a view that write one of its variables while it renders.
+  # A template tests `@story` and reads it again below, and the checker takes
+  # the second read as not nil. That is true only where nothing between the
+  # two can write the variable, so the caller asks here which names of a
+  # template may. It is pure: the texts in, the names out. It knows Prism and
+  # nothing of files or the booted app. A write by the variable's name
+  # (`instance_variable_set`) is another rule's question.
+  class ViewWriters
+    # One method that a view may answer: its name, its def, and the module it
+    # stands in, none for a block given to `helper`.
+    class Entry < Data
+      attr_reader owner(): String?
+
+      attr_reader name(): String
+
+      attr_reader node(): Prism::DefNode
+
+      attr_reader words(): Set[String]
+
+      attr_reader computed(): bool
+
+      def self.new: (String? owner, String name, Prism::DefNode node, Set[String] words, bool computed) -> instance
+                  | (owner: String?, name: String, node: Prism::DefNode, words: Set[String], computed: bool) -> instance
+
+      def self.members: () -> [ :owner, :name, :node, :words, :computed ]
+
+      def members: () -> [ :owner, :name, :node, :words, :computed ]
+    end
+
+    # The calls that run a method by a name they are given.
+    BY_NAME: Set[Symbol]
+
+    # The calls that run code no name stands for.
+    ANY_CODE: Set[Symbol]
+
+    # The words without which no text holds one of either.
+    COMPUTING: Regexp
+
+    # The calls that define a writer.
+    WRITERS: Set[Symbol]
+
+    # The classes whose objects pass a call on self to another object.
+    PASSES_ON: Regexp
+
+    WORD: Regexp
+
+    @found: Hash[String, Array[String]?]
+
+    @named: Set[String]
+
+    @called: Set[String]
+
+    @on_view: ^(String) -> bool
+
+    # a variable written outside a def, with the modules that do
+    @loose: Hash[String, Set[String?]]
+
+    @entries: Array[Entry]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs &on_view: (String) -> bool -- whether a view may have the module in it
+    # : (Hash[String, String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String]) { (String) -> bool } -> void
+
+    # The names of the methods that may write the variable, however far, none
+    # where nothing does, and nil where a write has no name to look for.
+    # @rbs variable: String
+    # : (String) -> Array[String]?
+    def names: (String) -> Array[String]?
+
+    # Whether the code of a template may run one of the methods.
+    # @rbs code: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> bool
+    def self.run_by?: (String, Array[String]) -> bool
+
+    # Whether the code runs a method whose name it does not spell out.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.computed?: (Prism::Node) -> bool
+
+    # A call with no argument is a method of the app's own by that name, or
+    # `try { }`, whose block the text holds.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.spelled?: (Prism::CallNode) -> bool
+
+    private
+
+    # @rbs variable: String
+    # : (String) -> Array[String]?
+    def names_of: (String) -> Array[String]?
+
+    # Reads the defs that a view may answer, those of a module and of a block
+    # given to `helper`, and what else could run one or write a variable.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[String] -- the classes and modules around the node, or none inside a module with no name
+    # @rbs module_of: bool
+    # @rbs passes: bool -- whether a call on self may go to another object
+    # @rbs told: bool -- whether the node is in a def whose words count
+    # : (Prism::Node, around: Array[String], module_of: bool, passes: bool, told: bool) -> void
+    def read: (Prism::Node, around: Array[String], module_of: bool, passes: bool, told: bool) -> void
+  end
+end

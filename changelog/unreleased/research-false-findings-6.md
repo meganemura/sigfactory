@@ -1,0 +1,3 @@
+- `sigfactory check` no longer reports a nil on an instance variable that `initialize` sets in every object, as `@errors = []`, or on what its reader gives. The type still holds the nil where some call of the app may build an object without `initialize`.
+- `sigfactory check` no longer reports a Pathname that Ruby takes as a path, as in `Rails.root.glob("spec/support/**/*.rb").each { |file| require file }`, `JSON.load_file(Rails.root.join("a.json"))`, or `system("ls", chdir: Rails.root)`.
+- `sigfactory check` no longer says that a value a `before_action` sets may be nil in the action where a callback written as a block runs ahead of it, as the one of `allow_browser` does in a new Rails application.

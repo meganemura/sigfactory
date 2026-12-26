@@ -1,0 +1,49 @@
+# Generated from lib/sigfactory/reading.rb with RBS::Inline
+
+module Sigfactory
+  # Types read from the bodies that the booted app runs, its own and its
+  # libraries', where no signature and no contract says what they give.
+  # Reading::Reader is the way in; Workspace asks it once the rounds are done,
+  # for what they left untyped. What the boot did not run is Redefined's and
+  # ClosedWorld's to find, and Late says which methods it may replace.
+  module Reading
+    # Where Lookup's answers of the booted app lie. The number is their form's:
+    # answers of another form are answers that are not there.
+    LOOKUP: String
+
+    # The texts of one booted app, which readers with other signatures share.
+    class Program
+      @classes: Classes
+
+      @sources: Sources
+
+      @writes: Writes
+
+      @constants: Constants
+
+      @withdrawn: Set[Symbol]
+
+      # @rbs classes: Classes
+      # @rbs own: Array[String] -- the app's texts, by their full paths
+      # @rbs pages: Array[String] -- the code of its templates
+      # @rbs withdrawn: Set[Symbol] -- the premises that do not hold in the app (Premises)
+      # : (Classes, Array[String], Array[String], ?withdrawn: Set[Symbol]) -> void
+      def initialize: (Classes, Array[String], Array[String], ?withdrawn: Set[Symbol]) -> void
+
+      # @rbs env: RBS::Environment
+      # @rbs signatures: String -- the folder of the app's signatures
+      # @rbs held: Set[[String, bool, Symbol]]
+      # @rbs held_variables: Set[[String, Symbol]]
+      # @rbs &replaced: (Entry, Set[Atom]) -> (:late | :signed)?
+      # : (RBS::Environment, signatures: String, ?held: Set[[String, bool, Symbol]], ?held_variables: Set[[String, Symbol]]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> Reader
+      def reader: (RBS::Environment, signatures: String, ?held: Set[[ String, bool, Symbol ]], ?held_variables: Set[[ String, Symbol ]]) { (Entry, Set[Atom]) -> (:late | :signed)? } -> Reader
+    end
+
+    # @rbs path: String -- the answers of the booted app (Lookup)
+    # @rbs own: Array[String]
+    # @rbs pages: Array[String]
+    # @rbs withdrawn: Set[Symbol]
+    # : (String, own: Array[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> Program?
+    def self.open: (String, own: Array[String], ?pages: Array[String], ?withdrawn: Set[Symbol]) -> Program?
+  end
+end

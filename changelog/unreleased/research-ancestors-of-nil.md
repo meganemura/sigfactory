@@ -1,0 +1,1 @@
+- `sigfactory facts` and `sigfactory rbs` no longer stop where a class or module of the process has a `self.nil?` of its own that takes an argument, as one of sigfactory's own does in an app whose Gemfile loads the gem.

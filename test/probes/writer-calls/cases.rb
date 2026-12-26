@@ -1,7 +1,6 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# An attribute writer of a plain class that no checked code calls stores
-# nothing; the cases also run with SIGFACTORY_CLOSED_WORLD=1 and
-# SIGFACTORY_WRITER_CALLS=1.
+# A gem has callers that no text of it shows, so each attribute writer of a
+# plain project may store any value.
 BOX = "class Box\n  attr_accessor :size\n  def initialize = @size = 1\nend\n"
 CASES = [
   ["WC1 no call", "#{BOX}", "Box.new.size", "Box#size"],

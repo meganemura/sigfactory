@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "sigfactory/implements"
+require "sigfactory/checker/implements"
 
 # The example groups of an RSpec file. RSpec makes a class for each
 # `describe` or `context` block, a subclass of the group around it, and
@@ -10,6 +10,34 @@ require "sigfactory/implements"
 # defs and the memoized helpers of its block, and Implements says on the
 # block's line that the block is that class's.
 class SpecsTest < Minitest::Test
+  # A def is read for what it does with its block, where these say nothing.
+  def test_a_call_that_opens_a_group_and_that_a_text_may_make_again
+    apart = ->(text) { Sigfactory::Specs.opened_apart?(Sigfactory::Redefined.definitions({ "a.rb" => text })) }
+    ["RSpec::Core::ExampleGroup.define_singleton_method(:context) { 1 }", "module Turned\n  define_method(:describe) { 1 }\nend", "module Turned\n  alias context turned\nend",
+     "class Base\n  class << self\n    alias_method :feature, :turned\n  end\nend"].each { |text| assert apart.(text), text }
+    ["def context = 1", "class Page\n  attr_reader :context\n  delegate :feature, to: :page\nend", "let(:context) { 1 }", "define_method(:around) { 1 }"].each { |text| refute apart.(text), text }
+  end
+
+  def test_a_let_or_a_step_of_it_that_a_text_writes_again
+    again = lambda do |text|
+      classes = Sigfactory::Outline.of(text).select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }
+      Sigfactory::Specs.written_again?(Sigfactory::Redefined.definitions({ "a.rb" => text }), { "a.rb" => text }, classes)
+    end
+    ["module RSpec::Core::MemoizedHelpers::ClassMethods\n  def let(name, &) = 1\nend", "RSpec::Core::MemoizedHelpers::ThreadsafeMemoized.prepend(Module.new { def fetch_or_store(*) = 1 })",
+     "module Loud\n  def let(name, &) = super(name) { 1 }\nend", "Extra = Module.new { def subject(*) = 1 }", "class RSpec::Core::ExampleGroup\n  def self.before(*) = 1\nend",
+     "class RSpec::Core::ExampleGroup\n  def instance_exec(*) = 1\nend", "RSpec::Core::ExampleGroup.define_singleton_method(:let) { |name| name }", "class Module\n  def it(*) = 1\nend",
+     "module Loud\n  [:let, :given].each { |name| define_method(name) { 1 } }\nend", "module Loud\n  attr_reader :subject\nend"].each { |text| assert again.(text), text }
+    ["class Page\n  attr_reader :subject\n  scope :pending, -> { 1 }\n  def before = 1\n  def self.example = 1\nend", "module Loud\n  def letter = 1\nend",
+     "RSpec.describe Page do\n  let(:before) { 1 }\n  subject { 2 }\nend"].each { |text| refute again.(text), text }
+  end
+
+  # The files a new RSpec app has: .rspec names the helper, and the helper
+  # loads each file of the support folder.
+  def loads_support(dir)
+    File.write(File.join(dir, ".rspec"), "--require spec_helper\n")
+    File.write(File.join(dir, "spec/spec_helper.rb"), "Dir[\"spec/support/**/*.rb\"].sort.each { |file| require file }\n")
+  end
+
   PATH = "spec/models/order_spec.rb"
 
   SPEC = <<~RUBY
@@ -45,6 +73,14 @@ class SpecsTest < Minitest::Test
     names = paths.map { |path| Sigfactory::Outline.of(SPEC, path: path).last.name }
     assert_equal 2, names.uniq.size
     assert_equal paths.map { Sigfactory::Specs.name(_1, 14) }, names
+  end
+
+  # A comment for a linter speaks to nobody else, so the note takes its
+  # place, and the group is no reason to open every group's helpers.
+  def test_a_group_whose_line_speaks_to_a_linter_gets_a_class
+    text = "describe Order do # rubocop:disable Metrics/BlockLength\n  let(:price) { 3 }\nend\n"
+    assert_equal group(1), Sigfactory::Outline.of(text, path: PATH).last.name
+    assert_equal text.sub("rubocop:disable Metrics/BlockLength", "@implements ::#{group(1)}"), Sigfactory::Implements.annotate(text, ->(_) { true }, ->(_) {}, ->(_) {}, PATH)
   end
 
   # A group gets a class named by the file and its line, a subclass of the
@@ -107,6 +143,7 @@ class SpecsTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
       FileUtils.mkdir_p(File.join(dir, "spec/models"))
       FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      loads_support(dir)
       File.write(File.join(dir, "spec/support/helpers.rb"), <<~RUBY)
         module OrderHelpers
           def placed_order = Order.new
@@ -187,6 +224,7 @@ class SpecsTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
       FileUtils.mkdir_p(File.join(dir, "spec/models"))
       FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      loads_support(dir)
       File.write(File.join(dir, "spec/support/helpers.rb"), <<~RUBY)
         module SessionHelpers
           def sign_in_as(name) = name
@@ -409,7 +447,47 @@ class SpecsTest < Minitest::Test
     assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.after { Cache.instance_variable_set(:@value, nil) }\nend\n", path: helper)
     # self as the receiver of a call reads the example and hands it nowhere.
     assert_nil Sigfactory::Outline.adds_lets("RSpec.configure do |config|\n  config.before { self.class.name; send(:reset) }\nend\n", path: helper)
+    # What changes the example's own methods, in a hook of the
+    # configuration or in a method of a module the groups include.
+    changes = ->(source) { Sigfactory::Outline.adds_lets(source, path: helper)&.delete_prefix("#{helper} ") }
+    hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
+    may = "at line 2, which may change what an example answers"
+    {
+      "extend Loud" => "calls extend on the example #{may}",
+      "define_singleton_method(:x) { 1 }" => "calls define_singleton_method on the example #{may}",
+      "[1].each { singleton_class.define_method(:x) { 2 } }" => "calls define_method on the example #{may}",
+      "def x = 1" => "defines x in a block or a def #{may}",
+      "ex.instance_exec { extend Loud }" => "calls instance_exec #{may}",
+      "allow(ex.example_group_instance).to receive(:x)" => "calls example_group_instance #{may}",
+      "ex.example_group.prepend(Loud)" => "calls example_group #{may}",
+      "ex.public_send(:example_group).prepend(Loud)" => "names example_group #{may}",
+      "RSpec.world.example_groups.each { |group| group.prepend(Loud) }" => "calls example_groups #{may}",
+      "allow(ex.instance_variable_get(:@example_group_instance)).to receive(:x)" => "names example_group_instance #{may}",
+      "allow_any_instance_of(self.class).to receive(:x)" => "calls allow_any_instance_of #{may}",
+      "reset; Cache.extend(Loud); expect([1]).to include(1); self.class.name; puts self.class.name" => nil
+    }.each { |body, reason| reason ? assert_equal(reason, hook.(body), body) : assert_nil(hook.(body), body) }
+    assert_equal "calls extend on the example at line 2, which may change what an example answers", changes.("module Help\n  def swap = extend(Loud)\nend\n")
+    assert_equal "calls extend on the example at line 1, which may change what an example answers", changes.("HOOK = -> { extend Loud }\n")
+    # Self is a module, a matcher, or a shared group there, and a group
+    # changes the examples of its own file alone.
+    assert_nil changes.("module Help\n  extend ActiveSupport::Concern\n  included do\n    extend Loud\n  end\n  def build(on) = on.extend(Loud)\n  def label = 1\nend\n")
+    assert_nil changes.("RSpec::Matchers.define :weigh do |grams|\n  match { |parcel| parcel == grams }\n  def failure_message = \"no\"\nend\n")
+    assert_nil changes.("RSpec.shared_context \"desk\" do\n  def desk = 1\nend\nRSpec.describe \"a\" do\n  before { extend Loud }\nend\n")
+    # In the file of the let, by any name.
+    own = ->(body) { Sigfactory::Outline.lets("RSpec.describe \"a\" do\n  let(:x) { 1 }\n  before { |ex| #{body} }\nend\n", path: "spec/a_spec.rb").first&.last }
+    assert_match(/gives the example or its class as a value/, own.("allow(ex.example_group_instance).to receive(:x)").to_s)
+    assert_match(/gives the example or its class as a value/, own.("spoil(ex.example_group)").to_s)
+    assert_match(/gives the example or its class as a value/, own.("allow(ex.instance_variable_get(\"@example_group_instance\")).to receive(:x)").to_s)
+    assert_match(/hands the class of the example/, own.("allow_any_instance_of(self.class).to receive(:x)").to_s)
+    assert_nil own.("puts self.class.name")
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")
     assert Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.prepend Helpers }")
+  end
+
+  def test_the_names_that_a_let_gives
+    named, unnamed = Sigfactory::Specs.let_names({ "spec/a_spec.rb" => "RSpec.describe Order do\n  let(:total) { 1 }\n  let! \"tax\" do\n    2\n  end\n  subject(:order) { Order.new }\nend\n", "lib/a.rb" => "let(:other) { 1 }\n" })
+    assert_equal %w[order tax total], named.keys.sort
+    assert_nil unnamed
+    assert_equal "spec/b_spec.rb", Sigfactory::Specs.let_names({ "spec/b_spec.rb" => "describe Order do\n  NAMES.each { |name| let(name) { 1 } }\nend\n" }).last
   end
 end

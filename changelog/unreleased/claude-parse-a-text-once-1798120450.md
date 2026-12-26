@@ -1,0 +1,1 @@
+- `sigfactory rbs` with `Sigfactory.infer_types = true` takes less time before its first round on a large app: it parses each text of the app once, and looks up the ancestors of a class once. The types it writes are the same.

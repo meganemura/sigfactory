@@ -1,0 +1,128 @@
+# Generated from lib/sigfactory/loaders.rb with RBS::Inline
+
+module Sigfactory
+  # Where a text lets a loader build an object of the app's from data: with no
+  # initialize, and with whatever the data says in its variables. It is pure:
+  # the nodes of a tree in, parents first, whether each is such a place out.
+  # Outline (a variable may then hold anything) and Assigned (an object may
+  # lack what initialize writes) both ask it, so the two agree on what counts.
+  #
+  # A loader is reached through its constant, so every use of the constant
+  # counts but the calls listed here. What is left is what the app tells a
+  # loader of a library, by an option or by a hook of the class. It knows Prism
+  # and nothing of files or of which Psych the app loads.
+  class Loaders
+    # Build any class from their data.
+    REVIVERS: Set[String]
+
+    YAMLS: Set[String]
+
+    # The calls of YAML that build plain classes and those a keyword permits.
+    # From Psych 4 on, which every supported Ruby has, `load` is one. parse is
+    # not here, since `to_ruby` of what it gives builds any class.
+    LOADS: Set[Symbol]
+
+    DUMPS: Set[Symbol]
+
+    # The options that list the classes YAML may build, of a load and of
+    # Active Record's columns, and the ones that let it build any.
+    PERMITS: Set[Symbol]
+
+    UNSAFE: Set[Symbol]
+
+    # A class that defines one of these is built by a loader somewhere,
+    # possibly outside the texts. JSON builds only a class with json_create.
+    HOOKS: Set[Symbol]
+
+    # The names that count wherever a text spells them.
+    WORDS: Set[Symbol]
+
+    # The loads of YAML that build any class, each with the one of LOADS that
+    # takes the same text and builds no class it is not given.
+    SAFER: Hash[Symbol, Symbol]
+
+    # safe_load_stream is newer than the other two: Ruby 3.4 comes without it.
+    SINCE: Hash[Symbol, String]
+
+    # A tag of a YAML text that names a class. Rails reads the configuration
+    # files of the app with a loader that builds any class.
+    TAG: Regexp
+
+    @quiet: Set[Prism::Node]
+
+    @owned: Set[String?]
+
+    # The last segment of each constant a tree defines or writes, with nil for
+    # one it does not spell: a permitted class of such a name may be the app's.
+    # : (Prism::Node) -> Set[String?]
+    def self.owned: (Prism::Node) -> Set[String?]
+
+    # : (Prism::CallNode) -> String?
+    def self.constant_set: (Prism::CallNode) -> String?
+
+    # What to write where a load of YAML may build any class, by its place,
+    # "lib/box.rb:3": the texts by path in. Only a line with nothing else on
+    # it that lets a loader build one is here, and only a call that load?
+    # would take under the other name. Marshal has no such load: its data has
+    # to be written in another form first.
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.safer: (Hash[String, String]) -> Hash[String, String]
+
+    # : (Prism::CallNode) -> String?
+    def self.instead_of: (Prism::CallNode) -> String?
+
+    # Whether the call is a load of YAML whose arguments the text spells. A
+    # second positional argument was the list of permitted classes before
+    # Psych 4, and a splat can hold the keyword that is the list now.
+    # : (Prism::CallNode) -> bool
+    def self.load?: (Prism::CallNode) -> bool
+
+    # Whether the text spells what a load of YAML is told.
+    # : (Prism::CallNode) -> bool
+    def self.plain?: (Prism::CallNode) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.yaml?: (Prism::Node?) -> bool
+
+    # The first line of a tree where an object of a class of the app may come
+    # to hold variables that no text names: a load of data that builds any
+    # class, or an instance_variable_set of a computed name.
+    # @rbs tree: Prism::Node
+    # @rbs owned: Set[String?]
+    # : (Prism::Node, Set[String?]) -> Integer?
+    def self.unnamed: (Prism::Node, Set[String?]) -> Integer?
+
+    SETTER: String
+
+    # A text with none of these words fills no object so.
+    MENTION: Regexp
+
+    # A name that the text spells is read where it stands, and the setter as
+    # a value may be sent with any name.
+    # : (Prism::Node) -> bool
+    def self.computed?: (Prism::Node) -> bool
+
+    # Whether the call writes data with Marshal, which builds no object. The
+    # load that reads the data is another call.
+    # : (Prism::CallNode) -> bool
+    def self.dump?: (Prism::CallNode) -> bool
+
+    # owned holds what Loaders.owned gives for all of the app's texts.
+    # : (Set[String?]) -> void
+    def initialize: (Set[String?]) -> void
+
+    # Whether the node lets a loader build an object of a class of the app. A
+    # parent is asked before its children, since it says which of them are read.
+    # : (Prism::Node) -> bool
+    def builds?: (Prism::Node) -> bool
+
+    private
+
+    # : (Prism::CallNode) -> bool
+    def called?: (Prism::CallNode) -> bool
+
+    # Whether an option set to the value lets YAML build a class of the app.
+    # : (Symbol, Prism::Node?) -> bool
+    def told?: (Symbol, Prism::Node?) -> bool
+  end
+end

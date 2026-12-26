@@ -1,0 +1,194 @@
+# Generated from lib/sigfactory/request_values.rb with RBS::Inline
+
+module Sigfactory
+  # The arguments that a text reads from the parameters of a request, as
+  # `find_presented!(params[:refresh_token])` does. The checker has no type
+  # for `params[:refresh_token]`, but Rails builds a request's parameters from
+  # a query, a form, a JSON body, and the path, so a value under a key is of
+  # one of a few classes (TYPE). The parameter that is handed one takes them.
+  # The read itself stays untyped: a controller asks its value for a String's
+  # methods all the time, and the type would refuse each such line.
+  #
+  # Pure: a text in, and for each line and method name the arguments that
+  # every call of the name on that line reads so, out; and the texts in, the
+  # first places that may put another value into a request out. RequestWrites
+  # says which text writes the parameters themselves; this adds what a key of
+  # the path is safe from: the query and the body. It knows Prism and nothing
+  # of files, Rails, or Steep.
+  module RequestValues
+    # What a request can hold under a key. An array holds any of them, and a
+    # Hash is given as Parameters.
+    TYPES: Array[String]
+
+    TYPE: String
+
+    # The method that the contract on what a request holds is about.
+    METHOD: String
+
+    # The class of an uploaded file, which an app seldom names.
+    UPLOAD: String
+
+    REFUSED: String
+
+    # The hashes that the parameters are built from, beside the path.
+    SOURCES: Set[Symbol]
+
+    # What a text can spell to change how a request is read.
+    WORDS: Set[String]
+
+    # What makes a text worth a parse.
+    HINT: Regexp
+
+    # The calls on one of those hashes that change nothing in it. What some of
+    # them give may be a hash under a key, which stays a hash whatever is done
+    # to it.
+    READS: Set[Symbol]
+
+    # A value of the parameters: the key it is under, and the line of the read
+    # of `params`, whose receiver the checker must type as Parameters: a
+    # mailer's and a channel's `params` hold whatever they were given.
+    class Value < Data
+      attr_reader key(): String
+
+      attr_reader line(): Integer
+
+      def self.new: (String key, Integer line) -> instance
+                  | (key: String, line: Integer) -> instance
+
+      def self.members: () -> [ :key, :line ]
+
+      def members: () -> [ :key, :line ]
+    end
+
+    # What the calls of one name on one line hand on, by place and by keyword.
+    class Handed < Data
+      attr_reader places(): Hash[Integer, Value]
+
+      attr_reader keywords(): Hash[String, Value]
+
+      def self.new: (Hash[Integer, Value] places, Hash[String, Value] keywords) -> instance
+                  | (places: Hash[Integer, Value], keywords: Hash[String, Value]) -> instance
+
+      def self.members: () -> [ :places, :keywords ]
+
+      def members: () -> [ :places, :keywords ]
+    end
+
+    class Handed
+      # : () -> Array[Value]
+      def values: () -> Array[Value]
+    end
+
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, String], Handed]
+    def self.of: (String) -> Hash[[ Integer, String ], Handed]
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Handed
+    def self.handed: (Prism::CallNode) -> Handed
+
+    # The value of the parameters that an expression reads, or nil where it is
+    # no such read: `params[:token]`, and that with `.presence`, which gives
+    # the value or nil. `params[:repo][:name]` is none: what stands under repo
+    # is an object that any code which holds it may write.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Value?
+    def self.value_of: (Prism::Node) -> Value?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.params?: (Prism::Node) -> bool
+
+    # The call with the type of what it hands on from the parameters, where
+    # the checker has none and the block says that the value stands.
+    # @rbs call: Parameters::Call
+    # @rbs row: Handed
+    # @rbs &stands: (Value) -> boolish
+    # : (Parameters::Call, Handed) { (Value) -> boolish } -> Parameters::Call
+    def self.typed: (Parameters::Call, Handed) { (Value) -> boolish } -> Parameters::Call
+
+    # Whether a type holds each class that a value of a request can be of, so
+    # it came from one.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.holds?: (String?) -> bool
+
+    # The parameters with the type of a request's value that the body passes
+    # to a call that the checker refuses. Workspace#fitting_requests finds the other
+    # refusals after the rounds, but the result of such a call is untyped, and
+    # so is all that the rounds make of it.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs parameters: Array[Parameters::Decision]
+    # @rbs texts: Hash[String, String]
+    # : (Array[Parameters::Call], Array[Parameters::Decision], Hash[String, String]) -> Array[[String, String, String]]
+    def self.refused: (Array[Parameters::Call], Array[Parameters::Decision], Hash[String, String]) -> Array[[ String, String, String ]]
+
+    # The first place that may put another value into the query or the body of
+    # a request, or read them another way.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.opened: (Hash[String, String]) -> String?
+
+    # The methods of a controller that run before Rails has joined the query,
+    # the body, and the path, which its instrumentation does ahead of every
+    # callback. What a later line does to the query itself changes no key of
+    # the parameters.
+    RUNS: Set[Symbol]
+
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> bool
+    def self.controller?: (Prism::ClassNode) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.name_of: (Prism::Node?) -> Symbol?
+
+    # What a word may name for a send, a method object, or a macro: a hash
+    # that the parameters are built from, or the call that a read of a value
+    # may end with, which another class may answer.
+    NAMED: Set[String]
+
+    # The calls that ask whether a word is in a list, compare it, or take it
+    # out of one.
+    COMPARED: Set[Symbol]
+
+    # The words GET and POST that name the method of a request and no method
+    # of an object: under a key (`via: %i[GET]`), in a comparison, and in a
+    # case.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.verbs: (Prism::Node) -> Array[Prism::Node]
+
+    # What draws a route, beside a file of config/routes.
+    DRAWING: Regexp
+
+    # The calls that take the options of a route.
+    DRAWS: Set[Symbol]
+
+    # The keys that a route may give a value of a class that no request holds,
+    # as `get "all", to: "crates#show", size: :big` does, each with the place.
+    # The booted app shows the routes of its own environment, so this asks the
+    # text, where another one may be drawn. An option that the text does not
+    # spell counts for every key.
+    # @rbs texts: Hash[String, String]
+    # @rbs keys: Set[String]
+    # : (Hash[String, String], Set[String]) -> Hash[String, String]
+    def self.routed: (Hash[String, String], Set[String]) -> Hash[String, String]
+
+    # Whether a call of a route takes its options from a value: the last of
+    # its arguments, where that is no path and no name.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.options?: (Prism::CallNode) -> bool
+
+    # Whether a value is written out and is of a class that a request holds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.held?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # : (Prism::Node, Set[Prism::Node]) -> bool
+    def self.opens?: (Prism::Node, Set[Prism::Node]) -> bool
+  end
+end

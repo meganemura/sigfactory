@@ -6,17 +6,47 @@ module Sigfactory
   class CLI
     USAGE: String
 
-    @unanswered: Hash[String, String]
-
-    @pure_results: Array[String]?
-
-    @guards: Array[Guards::Guard]?
-
-    @workspace: Workspace
+    @out: IO
 
     @err: IO
 
-    @out: IO
+    @workspace: Workspace
+
+    @project: Project?
+
+    @guards: Array[Guards::Guard]?
+
+    @queried: Set[String]?
+
+    @pure_results: Array[String]?
+
+    @steady_results: Hash[String, bool]?
+
+    @decisions: Results::Decisions?
+
+    @test_classes: TestHelperSelf::Known?
+
+    @built: Set[[ String, String ]]?
+
+    @unanswered: Hash[String, String]
+
+    @left_to_tests: Array[Diagnostic]
+
+    @said: Array[[ Diagnostic, (Call | Read)? ]]
+
+    @said_anew: Hash[String, String]
+
+    @read_as: Hash[String, String]
+
+    @held: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @own_reads: Hash[String, Array[FilteredLists::place]]?
+
+    @own_texts: Hash[String, String]?
+
+    @publics: [ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Array[Parameters::Method] ]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String
@@ -33,12 +63,24 @@ module Sigfactory
 
     private
 
+    # Says what to write where the config sets a switch by an old name. It
+    # goes to stderr: the old name still works, and the output stays as is.
+    # : () -> void
+    def renamed: () -> void
+
     # : () -> Integer
     def usage: () -> Integer
 
     # @rbs json: bool
     # : (json: bool) -> Integer
     def facts: (json: bool) -> Integer
+
+    # Reads the app, whatever the facts on disk say.
+    # @rbs project: Project
+    # @rbs declared: Declarations
+    # @rbs brief: bool
+    # : (Project, Declarations, ?brief: bool) -> Facts
+    def read_app: (Project, Declarations, ?brief: bool) -> Facts
 
     # : () -> Integer
     def rbs: () -> Integer
@@ -57,9 +99,15 @@ module Sigfactory
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
-    # installed.
-    # : () -> [Project, Declarations]?
-    def library_declarations: () -> [ Project, Declarations ]?
+    # installed. The project is read as the facts say.
+    # @rbs facts: Facts?
+    # : (Facts?) -> [Project, Declarations]?
+    def library_declarations: (Facts?) -> [ Project, Declarations ]?
+
+    # The project, with a note of the libraries it leaves out. A command
+    # that opens it again, as init does, says so once.
+    # : () -> Project
+    def open_project: () -> Project
 
     # What the project's signatures declare and the app's facts, each read
     # with what the other says of the standard libraries: the facts name
@@ -72,12 +120,31 @@ module Sigfactory
     def declared_facts: (Project) -> [ Declarations, Facts ]
 
     # Reads the project as the facts say: with the standard libraries the
-    # app can call, and with its tests where check_tests is on. Whether that
+    # app can call, and with its tests and scripts where the facts read
+    # them. Where only the rounds need those, the check does not report on
+    # them. Whether that
     # changed what the project reads, so facts read before it may not hold.
     # @rbs project: Project
     # @rbs facts: Facts?
     # : (Project, Facts?) -> bool
     def read_as: (Project, Facts?) -> bool
+
+    # The project as the checker reads it with nothing of sigfactory's but
+    # the signatures: the Steepfile's own files, with no note in them, and
+    # the standard libraries that `sigfactory init` says to name there.
+    # @rbs facts: Facts
+    # : (Facts) -> Project
+    def by_itself: (Facts) -> Project
+
+    # The standard libraries the app can call that the signatures need.
+    # @rbs facts: Facts?
+    # : (Facts?) -> Array[String]
+    def loaded_libraries: (Facts?) -> Array[String]
+
+    # What the workspace asks the app about, by the project as it is read now.
+    # @rbs project: Project
+    # : (Project) -> { libraries: bool, checked: Array[String], reading: Array[String] }
+    def asked_of: (Project) -> { libraries: bool, checked: Array[String], reading: Array[String] }
 
     # @rbs project: Project
     # @rbs declared: Declarations
@@ -95,6 +162,11 @@ module Sigfactory
     # : (Project) -> Declarations
     def declarations: (Project) -> Declarations
 
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> AnsweringClasses
+    def answering_classes: (Project, Facts) -> AnsweringClasses
+
     # The classes and modules of the code the Steepfile checks and the
     # autoloaders do not load.
     # @rbs project: Project
@@ -104,11 +176,27 @@ module Sigfactory
 
     # The variables that a contract's reader reads and the checked code
     # writes, each with a file that writes it. The facts name the
-    # variables of a method a library made for one of the app's values.
+    # variables of a method a library made for one of the app's values. A
+    # file that is read for the types of the app's code alone counts as one
+    # that the check leaves out: what the boot ran of it is in the facts.
     # @rbs project: Project
     # @rbs facts: Facts
-    # : (Project, Facts) -> Hash[String, String]
-    def written: (Project, Facts) -> Hash[String, String]
+    # @rbs declared: Declarations
+    # : (Project, Facts, Declarations) -> Hash[String, String]
+    def written: (Project, Facts, Declarations) -> Hash[String, String]
+
+    # The files that the paths a command was given name, from the root: a
+    # file as it is, and a folder as every file in it that the check reads,
+    # so a folder asks what each of its files would. A path where nothing is
+    # stops the command: no diagnostics there would read as a clean file. A
+    # path that the check does not read stays, as a hook hands over every
+    # file of a commit, and is said on stderr. It keeps the list from
+    # turning empty, which asks for the whole app.
+    # @rbs paths: Array[String]
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Array[String], Project, Facts) -> Array[String]?
+    def scope: (Array[String], Project, Facts) -> Array[String]?
 
     # Type checks the app and prints what the shelf does not hold. With
     # paths, the shelf is judged for those files only: the run cannot know
@@ -172,7 +260,9 @@ module Sigfactory
     # : (String) { () -> String } -> bool
     def write_once: (String) { () -> String } -> bool
 
-    # The text of a file of the app's, nil when there is none.
+    # The text of a file of the app's, nil when there is none, or the one the
+    # checker reads in its place (in_other_forms), so what is asked of the text
+    # and what the checker says of it speak of one text.
     # @rbs path: String
     # : (String) -> String?
     def text_of: (String) -> String?
@@ -193,19 +283,65 @@ module Sigfactory
     # each with a method whose type the app gets from one, such as that a
     # controller runs inside a request. Then each read in a method of a
     # model that the check took to run on a saved record, as the check
-    # would print it without that. Between them, where Assigned.built_with_new?
-    # is on, each place that could build an object behind initialize. Nothing fails on these: any method can
-    # be called on a record from `new`, and most never are.
+    # would print it without that. Nothing fails on these: any method can be called on a record
+    # from `new`, and most never are. Last, each call in a test on a value
+    # that may be nil: the test raises there when it runs (TestNils).
     # @rbs paths: Array[String]
     # @rbs json: bool
+    # Before those stand the types written by hand that meet a value with no
+    # type (HandLines): there the writer alone says what it is.
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
 
-    # @rbs texts: Hash[String, String]
-    # @rbs facts: Facts
+    # A written type belongs to no checked file, so only a run over the whole
+    # project lists it.
+    # @rbs project: Project
+    # @rbs wanted: Array[String]
+    # : (Project, Array[String]) -> Array[HandLines::Line]
+    def hand_lines: (Project, Array[String]) -> Array[HandLines::Line]
+
+    # What the types read from the bodies of methods take for granted
+    # (Reading::Premises), with how many types and how many typed calls may
+    # stand on each. As JSON a row names the types; which of them stand on one
+    # premise shows once it is withdrawn.
+    # @rbs project: Project
+    # @rbs decisions: Results::Decisions
     # @rbs json: bool
-    # : (Hash[String, String], Facts, json: bool) -> void
-    def built_with_new: (Hash[String, String], Facts, json: bool) -> void
+    # : (Project, Results::Decisions, json: bool) -> void
+    def read_from_bodies: (Project, Results::Decisions, json: bool) -> void
+
+    # Each send that counts for the names of the app's own callers. One that
+    # may run any name could define any method, so each type from the code of
+    # methods may stand on it: how many do shows once the premise is
+    # withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    # : (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+    def named_sends: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+
+    # How many places of the app's code have which kind of type, in the
+    # signatures as they are on disk. With no files given it counts the
+    # folders that the public page counts, so the two cannot say different
+    # numbers of one app; what a setting has the check read beside them, such
+    # as db/, is left out there. A file that is no whole Ruby is left out,
+    # since the check names it.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    # : (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
+    def types: (Project, Facts, Array[String]) -> Hash[Symbol, untyped]
+
+    # Ends a run with what is known of the app's values, since a count of
+    # diagnostics alone says nothing of the places nobody checks. It goes to
+    # stderr, as the count does.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Array[String]
+    # : (Project, Facts, ?Array[String]) -> void
+    def say_types: (Project, Facts, ?Array[String]) -> void
 
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
@@ -215,10 +351,19 @@ module Sigfactory
     # : (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
     def stats: (Array[String], json: bool, frozen: bool, evidence: String?) -> Integer
 
-    # The git HEAD commit SHA of a directory, or nil when not a git checkout.
+    # The commit of a sigfactory checkout, or nil for an installed gem. One
+    # that sits inside another repository, as in an app's vendor/, would give
+    # that repository's commit, which says nothing of the gem.
     # @rbs dir: String
     # : (String) -> String?
-    def git_head: (String) -> String?
+    def own_revision: (String) -> String?
+
+    # What a git command prints in a directory, or nil when it fails, as it
+    # does outside a git checkout.
+    # @rbs dir: String
+    # @rbs *command: String
+    # : (String, *String) -> String?
+    def git: (String, *String) -> String?
 
     # Writes the texts the checker reads in place of the app's files into
     # the folder, as a rename tool reads them: templates.json lists each
@@ -229,8 +374,11 @@ module Sigfactory
     # under `noted` each Ruby file of the app that the checker reads with
     # notes (Implements and the notes of the check), with a digest of the
     # file and of the text, which keeps every line and column of the file
-    # and adds only comments; calls.json is the checker's calls over those
-    # texts, read with the signatures check reads. A tool that runs the
+    # and adds comments, and an `end` to a def with `=` that takes one;
+    # calls.json is the checker's calls over those
+    # texts, read with the signatures check reads; and under `apart` the
+    # calls that reach no controller, whatever they stand on
+    # (Workspace#apart_calls). A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
     # The templates command writes the compiled templates whatever
@@ -255,20 +403,35 @@ module Sigfactory
     # : (Project) -> Hash[String, [String, String]]
     def noted_texts: (Project) -> Hash[String, [ String, String ]]
 
-    # The list of a folder of compiled templates, which marks a folder the
-    # templates command wrote.
-    COMPILED: String
+    # Hands the checker the app's templates and routes, each compiled to
+    # Ruby, unless config/sigfactory.rb turns them off.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> void
+    def read_templates: (Project, Facts) -> void
 
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
-    # the project then reads as such. The facts are the committed ones when frozen,
-    # which must match what they were written from, and otherwise the
-    # app's, with the signatures brought up to date. nil when frozen and
-    # the committed files are stale.
+    # the project then reads as such, with what the rounds decided. The
+    # facts are a cache: the ones on disk where they are fresh, and
+    # otherwise the app's, read again. The signatures are brought up to
+    # date, or, when frozen, only held to what the run would write. nil when
+    # frozen and they differ.
     # @rbs frozen: bool
-    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace]]?
-    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace] ]?
+    # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
+    def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions ]?
+
+    # Gives the project what sigfactory writes into the code for the
+    # checker, and returns the lines of the code that runs before a row is
+    # written.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def note_code: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
 
     # Give the checker a narrower type only where it holds for every
     # read in the def. Other annotations keep their lines.
@@ -282,6 +445,47 @@ module Sigfactory
     # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
 
+    # The lines that hold another note.
+    # @rbs unsaved: Array[Unsaved::Note]
+    # @rbs guarded: Array[Guards::Note]
+    # : (Array[Unsaved::Note], Array[Guards::Note]) -> Hash[String, Set[Integer]]
+    def taken_lines: (Array[Unsaved::Note], Array[Guards::Note]) -> Hash[String, Set[Integer]]
+
+    # @rbs decisions: Results::Decisions
+    # : (Results::Decisions) -> Array[[String, String, String]]
+    def typed_variables: (Results::Decisions) -> Array[[ String, String, String ]]
+
+    # The notes of Guarded under the types of the decisions, by path and
+    # line, the variables whose nil no `new` leaves, and what gives the notes
+    # of other texts. The project has the signatures of the decisions.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # @rbs taken: Hash[String, Set[Integer]]
+    # @rbs typing: bool -- whether types will stand on the notes
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
+    def held_lines: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [ Hash[String, Hash[Integer, [ String, String ]]], Set[[ String, String ]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [ String, String ]]])? ]
+
+    # How often the writes that stand under a note are asked for again.
+    NOTE_PASSES: Integer
+
+    # The writes whose every value the checker typed as one that is there.
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Array[Results::Assignment]) -> Set[[String, Integer, String]]
+    def valued: (Array[Results::Assignment]) -> Set[[ String, Integer, String ]]
+
+    # The variables whose type holds a nil only for an object that no `new`
+    # made: initialize writes each before any read, and the checker typed
+    # every value written to it without nil.
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs written: Set[[String, Integer, String]]
+    # : (Facts, Hash[String, String], Array[[String, String, String]], Set[[String, Integer, String]]) -> Set[[String, String]]
+    def built: (Facts, Hash[String, String], Array[[ String, String, String ]], Set[[ String, Integer, String ]]) -> Set[[ String, String ]]
+
     # What lets a def start guarded beside what the text says: the public
     # methods that only calls on self the checker resolved can reach, and
     # the writes of an instance variable whose value the checker typed
@@ -292,8 +496,17 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs sources: Array[Outline::Namespace]
     # @rbs files: Hash[String, String]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment]]
-    def guard_starts: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [ Set[[ String, Symbol ]], Set[[ String, Integer, String ]], Array[Results::Assignment] ]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [Set[[String, Symbol]], Set[[String, Integer, String]], Array[Results::Assignment], Set[[String, Integer, Integer, String]]]
+    def guard_starts: (Project, Facts, Declarations, Array[Outline::Namespace], Hash[String, String]) -> [ Set[[ String, Symbol ]], Set[[ String, Integer, String ]], Array[Results::Assignment], Set[[ String, Integer, Integer, String ]] ]
+
+    # The public methods of the app's own that guard_starts asks about. A
+    # run asks for them at each check of the interfaces with the same
+    # facts, and a writer reads all of these to say it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
+    def own_publics: (Facts, Declarations, Array[Outline::Namespace]) -> Array[Parameters::Method]
 
     # What sigfactory could not take from a file Steep raised on.
     # @rbs path: String
@@ -305,14 +518,9 @@ module Sigfactory
     # of it.
     HOLLOW: Array[String]
 
-    # The files of the app that may call one of its methods and that the
-    # check does not read: templates, tests, scripts, and tasks. Each name
-    # such a file holds, with the first file that holds it.
-    UNREAD: Array[String]
-
-    # The folders that hold no code of the app.
-    NOT_CODE: Array[String]
-
+    # The names in the app's files that may call one of its methods and that
+    # the check does not read: templates, tests, scripts, and tasks. Each
+    # with the first file that holds it.
     # @rbs checked: Set[String]
     # : (Set[String]) -> Hash[String, String]
     def unread_names: (Set[String]) -> Hash[String, String]
@@ -330,6 +538,42 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+
+    # The notes of the library's guards and what does not guard, with nothing
+    # told to the project.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs unsaved: Array[Unsaved::Note]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
+    def guard_notes: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [ Array[Guards::Note], Array[Guards::Refusal] ]
+
+    # The defs of a view helper that a class includes too, as a controller
+    # that includes ApplicationHelper. The project gets a note there: self
+    # is the view where only views reach the def, else a union of the view
+    # and those classes.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
+    def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
+
+    # The defs of a module that the tests define and mix into their classes,
+    # each with what the classes of its callers have in common.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs tests: Hash[String, String]
+    # @rbs checked: Hash[String, String]
+    # : (Facts, Declarations, Array[Outline::Namespace], Hash[String, String], Hash[String, String]) -> Array[TestHelperSelf::Note]
+    def test_helper_code: (Facts, Declarations, Array[Outline::Namespace], Hash[String, String], Hash[String, String]) -> Array[TestHelperSelf::Note]
+
+    # The types of self that the notes give, by path and line.
+    # @rbs notes: Array[HelperSelf::Note | TestHelperSelf::Note]
+    # : (Array[HelperSelf::Note | TestHelperSelf::Note]) -> Hash[String, Hash[Integer, String]]
+    def by_line: (Array[HelperSelf::Note | TestHelperSelf::Note]) -> Hash[String, Hash[Integer, String]]
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project
@@ -358,10 +602,14 @@ module Sigfactory
     # : (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
     def taken_as_saved: (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
 
-    # The app's checked Ruby files by path, each with its text.
+    # The app's checked Ruby files by path, each with its text. A file that
+    # only the rounds read, such as a test, is no part of what a check says
+    # of the app's code: what it defines, it defines in no app. every takes
+    # those in too.
     # @rbs project: Project
-    # : (Project) -> Hash[String, String]
-    def ruby_texts: (Project) -> Hash[String, String]
+    # @rbs every: bool
+    # : (Project, ?every: bool) -> Hash[String, String]
+    def ruby_texts: (Project, ?every: bool) -> Hash[String, String]
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.
@@ -380,6 +628,15 @@ module Sigfactory
     # : (Declarations, Facts, Array[Outline::Namespace]) -> Array[Diagnostic]
     def denied_claims: (Declarations, Facts, Array[Outline::Namespace]) -> Array[Diagnostic]
 
+    # The claims of a gem's own signature files that nothing in the gem
+    # defines. A method that only a test or a tool of the repository
+    # defines is none that the gem has, and an extension's methods are in
+    # no Ruby text.
+    # @rbs declared: Declarations
+    # @rbs claims: FalseSignatures::Claims
+    # : (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+    def undefined_claims: (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+
     # Every diagnostic of the files, each rewritten in the model's words
     # when the facts explain it, and what the app denies of the signature
     # files among them. With untyped, each call Steep could not check for
@@ -396,6 +653,310 @@ module Sigfactory
     # : (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
 
+    # What the checker says of the files, without the refusals of a call on an
+    # element of `Array(value)` with an untyped value (WrappedLists), of a
+    # call that hands on a list or hash of unknown size (OpenSplats), of a call on
+    # a value whose type the checker never found (UnsolvedValues), and of a
+    # nil that a test of the app rules out where the checker does not follow
+    # the test: it reads the files again with what the test says of the reader
+    # written out in front of it (ReaderTests). Nor a nil that a parameter
+    # holds by its type alone, where each caller's test rules it out
+    # (HandedNils).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # @rbs untyped: bool
+    # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The app's own signature files by path, each with its text.
+    # : () -> Hash[String, String]
+    def signature_texts: () -> Hash[String, String]
+
+    # The same, but for a nil that a caller hands on. The hints that MissedNils
+    # asks for go into a list of their own, from the first reading alone: a
+    # pass that reads a file again in other words would take a hint there for a
+    # new refusal, and give up what it settles in that def.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # @rbs untyped: bool
+    # @rbs hints: Array[[Diagnostic, (Call | Read)?]]?
+    # : (Project, Facts, Array[String], untyped: bool, ?hints: Array[[Diagnostic, (Call | Read)?]]?) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone: (Project, Facts, Array[String], untyped: bool, ?hints: Array[[ Diagnostic, (Call | Read)? ]]?) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a nil that a parameter holds by
+    # its type alone (HandedNils). The refused call is written at each caller
+    # on what the caller hands on, and the whole check reads that text. The
+    # next round takes the parameters it settled for no nil, so a value that
+    # goes through two methods is followed too.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_handed_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The parameters among the ones waiting that no caller hands a nil the
+    # check would name there, once the settled ones hold none.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs waiting: Array[HandedNils::Taken]
+    # @rbs settled: Array[HandedNils::Taken]
+    # : (Project, Facts, Hash[String, String], Array[HandedNils::Taken], Array[HandedNils::Taken]) -> Array[HandedNils::Taken]
+    def settled_at_callers: (Project, Facts, Hash[String, String], Array[HandedNils::Taken], Array[HandedNils::Taken]) -> Array[HandedNils::Taken]
+
+    # The text with the places written in it, nil where that is no Ruby. Two
+    # places that hold each other, as a call in the arguments of another
+    # does, are more than one text can take.
+    # @rbs text: String
+    # @rbs places: Array[FilteredLists::place]
+    # : (String, Array[FilteredLists::place]) -> String?
+    def written_in: (String, Array[FilteredLists::place]) -> String?
+
+    # What the checker says of the files once the texts stand in their place,
+    # without what an earlier pass settled: the texts do not hold that pass's
+    # edits, so the checker says it again, and the pass that reads them would
+    # take it for a new refusal and give up what it settles in the same def.
+    # Gives the texts that the checker could read too: a file it fails on has
+    # no refusal left, and shows none gone.
+    # @rbs project: Project
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Hash[String, String], Array[[Diagnostic, (Call | Read)?]]) -> [Hash[String, String], Array[Diagnostic]]
+    def read_again: (Project, Hash[String, String], Array[[ Diagnostic, (Call | Read)? ]]) -> [ Hash[String, String], Array[Diagnostic] ]
+
+    # What the passes so far took out of the checker's own refusals. One that
+    # stands beside a kept one with the same words on its line is left out,
+    # since nothing tells the two apart in another text.
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Set[[String, Integer, String?, String]]
+    def settled_before: (Array[[ Diagnostic, (Call | Read)? ]]) -> Set[[ String, Integer, String?, String ]]
+
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> [String, Integer, String?, String]
+    def told_as: (Diagnostic) -> [ String, Integer, String?, String ]
+
+    # The diagnostics of the files, where one that holds a form the checker
+    # does not follow is read as a text that says the same in another form:
+    # `note ||= raise("no note")` where it refused a `bot` (OrRaise), and a
+    # block that takes the first of two values (YieldedValues). Each later
+    # pass reads that text too, for what the checker says of the file's own
+    # tells it nothing: the local is a `bot` there, or the value a pair.
+    # @rbs project: Project
+    # @rbs untyped: bool
+    # @rbs paths: Array[String]
+    # : (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def in_other_forms: (Project, bool, Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The files that hold such a form, each with the text in the other one.
+    # @rbs project: Project
+    # @rbs rows: Array[Diagnostic]
+    # @rbs paths: Array[String]
+    # : (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
+    def other_forms: (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
+
+    # The diagnostics without the refusals of a nil that `rand` of a range
+    # written with two numbers cannot give (RangedRand). The checker reads the
+    # files that may hold one again, with a number in place of each range.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs paths: Array[String]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ranged_rand: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a call on an element of an
+    # `Array(value)` with an untyped value (WrappedLists). The checker reads
+    # the files that hold one again, with the list written another way.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_wrapped_lists: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a Pathname that Ruby takes
+    # (GivenPaths). The checker reads the files that hold one again, with a
+    # String in its place, to say which method each call reaches.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_given_paths: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of what `scan` and `each_cons`
+    # give where the literal they are called with says more than their
+    # signature (LiteralShapes). The checker reads the files that hold one
+    # again, with a call of the exact type in its place.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs reads: Hash[String, Array[FilteredLists::place]]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
+    def literal_shapes: (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
+
+    # What FilteredReaders asks of the models. A class method that a module or
+    # a class of the app defines may stand in front of Active Record's own of
+    # the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs defines: ^(String) -> bool
+    # : (Hash[String, String], Facts, ^(String) -> bool) -> FilteredReaders::Queries
+    def queries: (Hash[String, String], Facts, ^(String) -> bool) -> FilteredReaders::Queries
+
+    # What is left of the refusals that a text with a nil ruled out has once
+    # its literals are read for what they say too. The checker says nothing of
+    # them ahead of the nil: `@text.scan(/\d+/).map(&:to_i)`, or
+    # `@rows.each_value(&)`, on a variable that may be nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs texts: Hash[String, String]
+    # @rbs after: Array[Diagnostic]
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[Diagnostic, (Call | Read)?]]) -> Array[Diagnostic]
+    def behind_nils: (Project, Facts, Hash[String, String], Array[Diagnostic], Array[[ Diagnostic, (Call | Read)? ]]) -> Array[Diagnostic]
+
+    # The models whose `save` is that of Active Record, where one that raises
+    # nothing has written the row, with every column that holds no nil read
+    # back (SavedRecords), and whose `first!` has the type of its record.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[String]
+    def saved_models: (Hash[String, String], Facts) -> Set[String]
+
+    # The diagnostics without the refusals that hold a local to the value
+    # it was first given (FirstValues). The checker reads the files that may
+    # hold one again, with a note on each such local.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_first_values: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a nil that a test cannot read,
+    # since its class's `setup` or the test itself writes the variable first
+    # (SetUp). The checker
+    # reads the files that may hold one again, with a local that has no nil in
+    # place of each such read.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_set_up: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the refusals of a nil that a test writes out for
+    # a column of `Model.new` (NilGiven). The checker reads the files that may
+    # hold one again, with a value of any type in place of each such nil.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_nil_given: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the calls of Rake's own methods in a `.rb` file
+    # that defines tasks (RakeFiles.tasks?), where the app's Rake files show
+    # what Rake gives main.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_rake_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the calls of a condition that a controller
+    # hands to a macro, which runs it on the controller and not on the class
+    # (ConditionSelf). The checker reads those files again so.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_condition_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the calls that a class with no name, or a value
+    # with a method of its own, answers (UnnamedClass). The checker reads the
+    # files again where such a class has one above it.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_unnamed_class: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the calls in a module that each class holding
+    # it answers, while the class they have in common does not (ModuleSelf).
+    # The checker reads those files again with the classes as self.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_module_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # How often the tests are read again for a nil that shows only once the
+    # one in front of it is ruled out, as in `Order.first.customer.name`. A
+    # nil that is left keeps its finding.
+    NILS_BEHIND: Integer
+
+    # The diagnostics without the calls that are refused for a nil alone, in
+    # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
+    # LibraryGaps, TestedValues). The checker reads the files
+    # that hold one again, with the nil ruled out of each such receiver, so a
+    # misspelled call stays. What goes only because a test makes the call is
+    # kept in @left_to_tests, since nothing shows that the value is there.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What says which reads are of a value that initialize wrote.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> BuiltValues
+    def built_values: (Project, Facts) -> BuiltValues
+
+    # What says whether a test in front of a call rules its nil out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs &text: (String) -> String?
+    # : (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
+    def tested_values: (Project, Facts, Array[Parameters::Call]) { (String) -> String? } -> TestedValues
+
+    # The declarations of the `placed_at?` that Rails gives each column, where
+    # the app defines none of its own.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def column_queries: (Facts) -> Set[String]
+
+    # Whether each definition the app has of the writer is a def that takes a
+    # nil as Rails' own writer does.
+    # @rbs code: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: String
+    # : (Hash[String, String], Array[Redefined::Definition], String) -> bool
+    def writers_take_nil?: (Hash[String, String], Array[Redefined::Definition], String) -> bool
+
+    # Whether a text opens one of the classes and modules above a test class
+    # and names the variable: the types of the class's own writes do not say
+    # what that code writes.
+    # @rbs code: Hash[String, String]
+    # @rbs above: Array[String]
+    # @rbs name: String
+    # : (Hash[String, String], Array[String], String) -> bool
+    def written_above?: (Hash[String, String], Array[String], String) -> bool
+
+    # Whether a written value of the type is one: never nil, and none that
+    # the checker does not know.
+    # @rbs type: String
+    # : (String) -> bool
+    def holds_value?: (String) -> bool
+
+    # The def of a method that no other def of the app, and nothing that
+    # runs, may stand in for, by its declaration.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
+    def single_defs: (Hash[String, String], Facts) -> ^(String) -> Prism::DefNode?
+
     # The reads the checker took as not nil after a test of a reader that
     # Signatures marks pure, where a change of the record can come between
     # the test and the read, as diagnostics the shelf can hold. It reuses
@@ -406,15 +967,79 @@ module Sigfactory
     # : (Project, Facts, Array[String]) -> Array[Diagnostic]
     def changed_reads: (Project, Facts, Array[String]) -> Array[Diagnostic]
 
+    # The checker's calls, where a method of a model's record that a file of
+    # the app defines goes by the class or module that defines it. The
+    # checker names the record's interface, which says nothing of whose
+    # body runs.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[String]) -> Array[Parameters::Call]
+    def calls_named: (Project, Facts, Array[String]) -> Array[Parameters::Call]
+
+    # The app's classes and modules that Ruby asks for a method of the
+    # class, in its order.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # : (Facts, String) -> Array[Facts::Namespace]
+    def lines_of: (Facts, String) -> Array[Facts::Namespace]
+
+    # The declarations of the pure readers, of the methods that change
+    # nothing, and for each writer that changes some readers alone the names
+    # of those (ChangedReads).
+    # @rbs facts: Facts
+    # : (Facts) -> [Set[String], Set[String], Hash[String, Set[String]]]
+    def readers: (Facts) -> [ Set[String], Set[String], Hash[String, Set[String]] ]
+
+    # The diagnostics without the refusals of Grape's present that say
+    # nothing for sure (Presented).
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs facts: Facts
+    # : (Array[[Diagnostic, (Call | Read)?]], Facts) -> Array[[Diagnostic, (Call | Read)?]]
+    def presented: (Array[[ Diagnostic, (Call | Read)? ]], Facts) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
+    # A migration's refusal that stands on past columns alone is left out,
+    # and so is a constant that the file's own require brings or that the file
+    # writes at its top, a keyword that OpenStruct takes, and a view helper
+    # that sigfactory's own signature mixes into a test. A nil that the lines
+    # above rule out of a type with other classes went before, where the checker
+    # said of the call without it (without_ruled_nils).
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
-    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
-    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String]) -> Array[Diagnostic]
+    # @rbs past: PastColumns
+    # @rbs answering: AnsweringClasses
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+    def explained: (Project, Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+
+    # The hand-written types that leave out a nil which the code gives, each
+    # at the line that says the type (MissedNils).
+    # @rbs project: Project
+    # @rbs hints: Array[Diagnostic]
+    # @rbs facts: Facts
+    # : (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
+    def missed_nils: (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
+
+    # Whether the app may define a method of a name, on an object of the
+    # class where that is given. A def in the body of another model is none of
+    # a model that does not descend from it.
+    # @rbs facts: Facts
+    # : (Facts) -> ^(String, String?) -> bool
+    def writers: (Facts) -> ^(String, String?) -> bool
+
+    # Whether the diagnostic says that a class which mixes in a view helper
+    # is no view, in a signature sigfactory wrote. The app does mix it in, as
+    # a test of the helper may, and the self type of the helper is
+    # sigfactory's: no code of the app is wrong, and the file is not the
+    # app's to change. The helper's methods stay on the class.
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    # : (Diagnostic, Facts) -> bool
+    def own_mixin?: (Diagnostic, Facts) -> bool
 
     # The denied claims put among Steep's diagnostics, which come file by
     # file in the order Project reads the files: each goes in its file
@@ -435,27 +1060,57 @@ module Sigfactory
     # : (Integer, String) -> String
     def count: (Integer, String) -> String
 
-    # The facts as committed, for CI: a missing or stale file is a failure,
-    # never a reason to boot the app. Facts that do not answer a name the
-    # app's own signature files claim are stale, and the claim says where
-    # it is written.
-    # @rbs claims: FalseSignatures::Claims
-    # : (FalseSignatures::Claims) -> Facts?
-    def frozen_facts: (FalseSignatures::Claims) -> Facts?
+    # The decisions of the run, and the first signature file that is not as
+    # the run would write it, nil when each is. The rounds write each
+    # step's signatures for the checker to read, so where the kept
+    # decisions do not hold for this code, they run on the app's own files,
+    # which are put back when they come out otherwise.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Results::Decisions, String?]
+    def held_signatures: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [ Results::Decisions, String? ]
 
     # Only this report needs the origins of non-query calls.
     # @rbs json: bool
     # : (json: bool) -> Integer
     def roots: (json: bool) -> Integer
 
+    # The methods where one line of RBS would settle the most calls, with
+    # the line to start from. The tests count as callers and get no line.
+    # A parameter that has a type is not where a call lost its own.
+    # passed is a file that `sigtap report --json` wrote: what the tests gave
+    # each parameter then stands beside the question.
+    # @rbs json: bool
+    # @rbs passed: String?
+    # : (json: bool, ?passed: String?) -> Integer
+    def lines: (json: bool, ?passed: String?) -> Integer
+
+    # @rbs claim: FalseSignatures::Claims::Method
+    # : (FalseSignatures::Claims::Method) -> String
+    def claimed: (FalseSignatures::Claims::Method) -> String
+
     # What the facts leave untyped and what the signatures leave out, by
     # the class or module each belongs to. A library's class or module that
     # no signature the app reads declares is counted by its library, after
     # the rest, unless all asks for each: an app with no RBS collection has
     # hundreds, and they would hide what the app can do something about.
+    # A reason that holds many entries is printed once, at the first, for
+    # the same cause: one line of code can hold every method of a gem. A
+    # parameter with an interface alone is not untyped, so those stand apart,
+    # after the rest of the app's own.
     # @rbs json: bool
     # @rbs all: bool
     # : (json: bool, ?all: bool) -> Integer
     def untyped: (json: bool, ?all: bool) -> Integer
+
+    # How many entries a reason that holds more names.
+    HELD_SHOWN: Integer
+
+    # The entries one reason holds, as one subject.
+    # @rbs held: Array[[String, Facts::Untyped]]
+    # : (Array[[String, Facts::Untyped]]) -> String
+    def holds: (Array[[ String, Facts::Untyped ]]) -> String
   end
 end

@@ -1,0 +1,2 @@
+- `sigfactory check` follows a test for nil in other words: `return if note.to_s.strip.empty?`, `note.to_s == ""`, `[note, city].any?(&:nil?)`, and `[note, city].all?`.
+- `sigfactory check` follows a guard of the app's own through its reader: behind `before_action :require_customer`, whose body is `redirect_to login_path unless current_customer`, the action's `current_customer.orders` is not reported, where `current_customer` gives `@current_customer`.

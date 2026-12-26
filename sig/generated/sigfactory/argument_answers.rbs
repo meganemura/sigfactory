@@ -1,0 +1,178 @@
+# Generated from lib/sigfactory/argument_answers.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose whole body is a chain of calls on
+  # one of their own parameters out, as `def tidy(text) = text.gsub("a", "b")`.
+  # What such a method returns is what the caller's own object answers, so its
+  # type takes that from the caller:
+  #
+  #     def tidy: [Answer] (::Sigfactory::_Answers_Desk_tidy[Answer]) -> Answer
+  #
+  # with an interface that holds each call of the chain (declarations). A
+  # caller whose value has no type gets none back, as before.
+  #
+  # The interface gives each argument the type of the one literal it is: a
+  # signature may have an overload for `:name` alone, and a caller must get
+  # the overload that runs. A name that a signature declares with type
+  # parameters of its own, or with a result that may be nil unsaid, is left
+  # out by the caller (Declarations.unsaid): the checkers let such a type
+  # through as it stands. So is one that the app may answer in place of a
+  # library's method. `new` is left out here, since the class's own type
+  # parameters come through it.
+  #
+  # A union or an intersection fits an interface by any one of its members,
+  # and the checkers take the answer of those that say one alone: a String or
+  # nil would answer `present?` with nil's false. So a def that any caller
+  # hands a value of more than one class stays untyped, and a call after the
+  # first is taken only on what is a String alone, since what the one before
+  # it gives is the caller's to say (one?, unsaid?).
+  #
+  # Which callers such a type refuses though they run is the checker's
+  # question (NewLines). It knows Prism and nothing of Steep or files.
+  module ArgumentAnswers
+    # What a decision holds for the result, the parameter's own type variable.
+    TYPE: String
+
+    # The module that holds the interfaces in RBS alone, and how each starts.
+    NAMESPACE: String
+
+    PREFIX: String
+
+    # The calls whose block's value does not enter the result.
+    BLOCKS: Array[String]
+
+    # A call that may run any method, or that gives a class's own parameters.
+    LEFT_OUT: Array[String]
+
+    # The calls that give a String on a String.
+    TEXTS: Array[String]
+
+    # What a class or module itself is an object of.
+    CLASSES: Array[String]
+
+    # A class with its arguments, a class itself, and a value that has no type.
+    ONE: Regexp
+
+    NAME: Regexp
+
+    # A string that RBS writes as Ruby does.
+    PLAIN: Regexp
+
+    # A def of the rule: the line it opens on, its name, the parameter, and
+    # each call of the chain, the first one first: its name, the types of its
+    # arguments, and "block" where it takes one.
+    class Found < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader parameter(): String
+
+      attr_reader chain(): Array[Array[String]]
+
+      def self.new: (Integer line, String name, String parameter, Array[Array[String]] chain) -> instance
+                  | (line: Integer, name: String, parameter: String, chain: Array[Array[String]]) -> instance
+
+      def self.members: () -> [ :line, :name, :parameter, :chain ]
+
+      def members: () -> [ :line, :name, :parameter, :chain ]
+    end
+
+    # What was decided for a method: the parameter and the chain it needs.
+    class Row < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader parameter(): String
+
+      attr_reader chain(): Array[Array[String]]
+
+      def self.new: (String owner, String name, bool singleton, String parameter, Array[Array[String]] chain) -> instance
+                  | (owner: String, name: String, singleton: bool, parameter: String, chain: Array[Array[String]]) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :parameter, :chain ]
+
+      def members: () -> [ :owner, :name, :singleton, :parameter, :chain ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Found?
+    def self.of: (Prism::DefNode) -> Found?
+
+    # Whether a default may end the def before its body.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.returns?: (Prism::Node) -> bool
+
+    # Whether a type, as a caller hands it, is that of objects of one class,
+    # or no type at all, which answers nothing.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.one?: (String) -> bool
+
+    # The names of the locals a def reads or writes, a parameter's among
+    # them, but for the places where the parameters stand.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]
+    def self.reads: (Prism::DefNode) -> Array[Symbol]
+
+    # A call as the chain holds it, nil for one that the rule leaves out.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]?
+    def self.step: (Prism::CallNode) -> Array[String]?
+
+    # Whether a block only ever goes back to the call that runs it: a break
+    # or a return in it would give the def another value.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> bool
+    def self.stays?: (Prism::BlockNode) -> bool
+
+    # The type of the one literal an argument is.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.literal: (Prism::Node) -> String?
+
+    # Whether a call of the chain may reach a method that does not say in its
+    # type what it gives, or stand on more than one class. unsaid holds the classes with such a method, by
+    # name. What stands after `to_s`, where each one gives a String, is
+    # asked of String's own ancestors alone, and the first call of a value
+    # that is no class of no class's own methods.
+    # @rbs chain: Array[Array[String]]
+    # @rbs unsaid: Hash[String, Set[String]]
+    # @rbs above: Array[String] -- String and its ancestors
+    # @rbs text: bool -- whether each `to_s` gives a String
+    # @rbs object: bool -- whether no caller hands the method a class
+    # @rbs string: bool -- whether each caller hands it a String
+    # : (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool, ?string: bool) -> bool
+    def self.unsaid?: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool, ?string: bool) -> bool
+
+    # The names of the interfaces, by the method each is for. Two methods
+    # whose names RBS would spell alike are told apart by a number.
+    # @rbs rows: Array[Row]
+    # : (Array[Row]) -> Hash[[String, String, bool], String]
+    def self.names: (Array[Row]) -> Hash[[ String, String, bool ], String]
+
+    # The type of the parameter of the method whose interface has the name.
+    # @rbs name: String
+    # : (String) -> String
+    def self.type: (String) -> String
+
+    # Whether a parameter's type is one of these.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.type?: (String?) -> bool
+
+    # The text of every interface, one for each call of each chain, each
+    # giving the next one and the last the caller's answer.
+    # @rbs rows: Array[Row]
+    # : (Array[Row]) -> String?
+    def self.declarations: (Array[Row]) -> String?
+  end
+end

@@ -30,7 +30,8 @@
           "path": "lib/active_model/validations.rb",
           "key": "ActiveModel::Validations#init_internals@0",
           "bodies": [
-            "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9"
+            "7279d689d8cb7f982dc53f403cd507031c0502b939d377cfc4db7650410397e9",
+            "936b221eccf8e951c361669181b207d680783be0d233e4298efe97b3d54f3652"
           ],
           "where_loaded": false,
           "where_written": false
@@ -67,7 +68,8 @@
       "answered": [],
       "assumed": [
         "only the library writes a record's @errors: errors builds an ActiveModel::Errors there, and initialize_dup and init_internals put nil there, which the next read replaces",
-        "no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain"
+        "no gem writes a record's @errors; the gem withholds the type where a checked file of the application writes it on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

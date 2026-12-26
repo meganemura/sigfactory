@@ -1,0 +1,49 @@
+# Generated from lib/sigfactory/held_lines.rb with RBS::Inline
+
+module Sigfactory
+  # Where the doubt about a value on one line ends. It is pure: texts in. It
+  # knows Prism.
+  #
+  # The value may go on in a local, so the doubt ends at the def around the
+  # line. Outside every def it ends at a statement of a body that has no
+  # locals of its own, since nothing there carries a value from one statement
+  # to the next:
+  #
+  #     namespace :shop do            # no locals: go in
+  #       task(:pack) { pick([x]) }   # held
+  #       task(:send) { deliver(1) }  # not held
+  #     end
+  #
+  # Else all lines of the file that are in no def are held.
+  class HeldLines
+    @spans: Hash[String, Array[[ Integer, Integer ]]]
+
+    @roots: Hash[String, Prism::Node]
+
+    # @rbs roots: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> void
+    def initialize: (Hash[String, Prism::Node]) -> void
+
+    # Holds the lines around one, and gives the lines on which the defs
+    # around it open.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs lines: Set[[String, Integer]]
+    # : (String, Integer, Set[[String, Integer]]) -> Array[Integer]
+    def hold: (String, Integer, Set[[ String, Integer ]]) -> Array[Integer]
+
+    private
+
+    # The lines of the smallest statement around the line that shares no
+    # local with another one.
+    # @rbs scope: Prism::Node
+    # @rbs line: Integer
+    # : (Prism::Node, Integer) -> Range[Integer]
+    def statement: (Prism::Node, Integer) -> Range[Integer]
+
+    # The statements of a body that has no local and takes no parameter.
+    # @rbs scope: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def statements: (Prism::Node) -> Array[Prism::Node]
+  end
+end

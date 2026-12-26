@@ -1,0 +1,1 @@
+- Two kinds of a wrong type go away, with `infer_types` on: a local that `||=` or `&&=` writes after another write holds the type of what it may keep too, where it had the type of the last write alone (`name = found; name ||= "none"`), and a method that hands a value on by the shorthand `{ paid: }` where `paid.nil?` said yes is `untyped`.

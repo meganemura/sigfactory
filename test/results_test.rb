@@ -12,8 +12,8 @@ class ResultsTest < Minitest::Test
   OWNER = "::Parcel"
 
   # @rbs name: String
-  def method_of(name, singleton: false, overloaded: false, declared: false, family: [], library: nil, owner: OWNER, bounds: nil)
-    R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library, bounds: bounds)
+  def method_of(name, singleton: false, overloaded: false, declared: false, family: [], library: nil, owner: OWNER, ahead: family)
+    R::Method.new(owner: owner, name: name, singleton: singleton, overloaded: overloaded, declared: declared, family: family, library: library, ahead: ahead)
   end
 
   def result(name, body, returns = [], line: 3, singleton: false, owner: OWNER, body_text: nil, built: false)
@@ -44,24 +44,24 @@ class ResultsTest < Minitest::Test
     assert_nil R.decide([method], [memo.with(returns: ["::String"])], variables: [variable]).first.type
   end
 
-  # SIGFACTORY_IVAR_MEMO=1: `@x ||= value` gives the truthy old value or the
+  # `@x ||= value` gives the truthy old value or the
   # value, so the body takes the variable's decided type without nil and
   # false, joined with the type of the value written there.
   def test_a_memo_takes_the_truthy_part_of_its_variable
     method = method_of("label")
     memo = result("label", "untyped", body_text: "@label ||= name")
-    memos = { "app/models/parcel.rb:3" => ["@label", "::String"] }
+    memos = { ["app/models/parcel.rb:3", "label"] => ["@label", "::String"] }
     variable = R::Variable.new(owner: OWNER, name: "@label", type: "::String | nil", reason: nil)
     assert_nil R.decide([method], [memo], variables: [variable]).first.type, "off without the memos"
     assert_equal "::String", R.decide([method], [memo], memos:, variables: [variable]).first.type
     assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "::Integer | ::String | nil")]).first.type
     assert_equal "::String | true", R.decide([method], [memo], memos:, variables: [variable.with(type: "::String | bool")]).first.type
     assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "(::Integer | ::String)?")]).first.type
-    assert_equal "::String | nil", R.decide([method], [memo], memos: { "app/models/parcel.rb:3" => ["@label", "::String?"] }, variables: [variable]).first.type
+    assert_equal "::String | nil", R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => ["@label", "::String?"] }, variables: [variable]).first.type
     # No decided type, an untyped value, a return, or a singleton def keep it untyped.
     assert_nil R.decide([method], [memo], memos:).first.type
     assert_nil R.decide([method], [memo], memos:, variables: [variable.with(type: nil, reason: "written elsewhere")]).first.type
-    assert_nil R.decide([method], [memo], memos: { "app/models/parcel.rb:3" => ["@label", "untyped"] }, variables: [variable]).first.type
+    assert_nil R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => ["@label", "untyped"] }, variables: [variable]).first.type
     assert_nil R.decide([method], [memo.with(returns: ["::Integer"])], memos:, variables: [variable]).first.type
     single = method_of("label", singleton: true)
     assert_nil R.decide([single], [memo.with(singleton: true)], memos:, variables: [variable]).first.type
@@ -123,7 +123,7 @@ class ResultsTest < Minitest::Test
   end
 
   def test_a_type_that_means_another_in_each_class_is_not_written
-    %w[self instance class top void].each do |word|
+    %w[instance class top void].each do |word|
       assert_equal [["it", nil, "the value its body ends with is #{word}, which sigfactory does not write as a type (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
                    decide([method_of("it")], [result("it", word)])
     end
@@ -185,6 +185,27 @@ class ResultsTest < Minitest::Test
                   ["made", nil, "it returns what ::Parcel#made returns, for which sigfactory decides no type, so sigfactory leaves its result untyped"],
                   ["code", "::Integer", nil]],
                  decide(methods, results, forwards: forwards)
+  end
+
+  def test_a_method_that_gives_its_own_object_is_typed_as_self
+    methods = [method_of("me"), method_of("maybe"), method_of("all")]
+    results = [result("me", "self"), result("maybe", "self | nil"), result("all", "::Array[self]")]
+    assert_equal ["self", "self | nil", "::Array[self]"], decide(methods, results).map { _1[1] }
+  end
+
+  def test_a_return_in_a_block_keeps_a_type_that_says_self_away
+    methods = [method_of("all"), method_of("weight")]
+    results = [result("all", "::Array[self]", ["::Array[self]"]), result("weight", "::Integer", ["::Integer"], line: 8)]
+    assert_equal [["all", nil, "its result would be `::Array[self]`, and a `return` in a block may give another self (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"],
+                  ["weight", "::Integer", nil]],
+                 decide(methods, results, away: ["app/models/parcel.rb:3", "app/models/parcel.rb:8"])
+  end
+
+  def test_a_forward_names_the_class_in_place_of_self
+    helpers = "::Parcel::HelperMethods"
+    methods = [method_of("all"), method_of("all", owner: helpers)]
+    assert_equal [["all", "::Array[self]", nil], ["all", "::Array[::Parcel]", nil]],
+                 decide(methods, [result("all", "::Array[self]")], forwards: { [helpers, "all"] => [OWNER, "all"] })
   end
 
   def test_a_forward_that_is_not_followed_stays_untyped_with_why
@@ -252,6 +273,33 @@ class ResultsTest < Minitest::Test
                  decided
   end
 
+  # A view that the code hands on as one of its helper modules answers more than
+  # the module's own methods. One whose result depends on the arguments keeps
+  # the shapes of the library's.
+  def test_a_delegate_reads_what_a_view_answers
+    delegate = ->(name, allow_nil = false, to: "context") { R::Delegation.new(owner: OWNER, name:, method: name, to:, allow_nil:) }
+    delegations = [delegate.("price"), delegate.("tag"), delegate.("link"), delegate.("away"), delegate.("price", to: "maybe").with(name: "raw"), delegate.("tag", true, to: "maybe").with(name: "late")]
+    answers = { "price" => R::ViewAnswer.new(type: "::String", takes: nil), "tag" => R::ViewAnswer.new(type: nil, takes: "::Tags#tag"), "link" => R::ViewAnswer.new(type: nil, takes: nil) }
+    methods = [method_of("context"), method_of("maybe"), *delegations.map { method_of(_1.name) }]
+    results = [result("context", "::PagesHelper"), result("maybe", "::PagesHelper | nil")]
+    decided = R.decide(methods, results, delegations:, viewed: ->(klass, name, _) { answers[name] if klass == "::PagesHelper" }).drop(2).to_h { [_1.name, [_1.type, _1.pure, _1.takes, _1.reason&.delete_prefix("it calls ")]] }
+    nothing = ->(name, to = "context") { "#{name} on #{to}, and sigfactory decides no type for ::PagesHelper##{name}, so sigfactory leaves its result untyped" }
+    assert_equal({ "price" => ["::String", false, nil, nil],
+                   "tag" => [nil, false, "::Tags#tag", "tag on context, and what ::PagesHelper#tag gives depends on its arguments, so sigfactory leaves its result untyped"],
+                   "link" => [nil, false, nil, nothing.("link")], "away" => [nil, false, nil, nothing.("away")],
+                   "raw" => ["::String", false, nil, nil], "late" => [nil, false, nil, nothing.("tag", "maybe")] }, decided)
+  end
+
+  def test_a_call_that_several_methods_may_answer_gives_what_one_of_them_gives
+    decided = ->(types) { types.to_h { |owner, type| [["::#{owner}", "price", false], R::Decision.new(owner: "::#{owner}", name: "price", singleton: false, type:, reason: nil, pure: false)] } }
+    answer = ->(types) { R.answered_by(types.keys, "price", decided.(types)) }
+    assert_equal "::String", answer.({ "A" => "::String", "B" => "::String" })
+    assert_equal "::Integer | ::String?", answer.({ "A" => "::String?", "B" => "::Integer" })
+    assert_equal "::A", answer.({ "A" => "self" })
+    assert_equal [nil, nil, nil, nil], ["void", "Value", "Given?", nil].map { answer.({ "A" => "::String", "B" => _1 }) }
+    assert_nil R.answered_by(%w[A], "price", {})
+  end
+
   def test_a_delegate_through_readers_that_change_nothing_is_pure
     delegations = [R::Delegation.new(owner: OWNER, name: "account_email", method: "email", to: "account", allow_nil: false),
                    R::Delegation.new(owner: OWNER, name: "box_label", method: "label", to: "@box", allow_nil: false),
@@ -269,41 +317,6 @@ class ResultsTest < Minitest::Test
                  decided)
   end
 
-  def test_an_override_of_a_library_method_stays_untyped
-    assert_equal [["to_s", nil, "it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"]],
-                 decide([method_of("to_s", library: "Object")], [result("to_s", "::String")])
-  end
-
-  def test_an_override_takes_its_body_where_the_declared_result_holds_it
-    decided = decide([method_of("to_s", library: "Object", bounds: [["::String"]]),
-                      method_of("==", library: "BasicObject", bounds: [["bool"]]),
-                      method_of("to_param", library: "ActiveModel::Conversion", bounds: [["::String", "nil"]]),
-                      method_of("perform", library: "ActiveJob::Execution", bounds: [["untyped"]]),
-                      method_of("as_json", library: "ActiveModel::Serializers::JSON", bounds: [["::Hash[::String, untyped]"]])],
-                     [result("to_s", "\"parcel\""), result("==", "false"), result("to_param", "::String"),
-                      result("perform", "::Parcel | nil"), result("as_json", "::Hash[::String, ::Integer]")])
-    assert_equal [["to_s", "\"parcel\"", nil], ["==", "false", nil], ["to_param", "::String", nil], ["perform", "::Parcel | nil", nil],
-                  ["as_json", "::Hash[::String, ::Integer]", nil]], decided
-  end
-
-  def test_an_override_stays_untyped_where_a_declared_result_does_not_hold_its_body
-    left = "so sigfactory leaves its result untyped"
-    decided = decide([method_of("to_s", library: "Object", bounds: [["::String"]]),
-                      method_of("count", library: "Enumerable", bounds: [["::Integer"], ["::Float"]]),
-                      method_of("hash", library: "Object", bounds: [["::Numeric"]]),
-                      method_of("first", library: "Enumerable")],
-                     [result("to_s", "::String | nil"), result("count", "::Integer"), result("hash", "::Integer"), result("first", "::Parcel")])
-    assert_equal [["to_s", nil, "its result would be `::String | nil`, which the result of Object#to_s does not hold for every overload, #{left}"],
-                  ["count", nil, "its result would be `::Integer`, which the result of Enumerable#count does not hold for every overload, #{left}"],
-                  ["hash", nil, "its result would be `::Integer`, which the result of Object#hash does not hold for every overload, #{left}"],
-                  ["first", nil, "it overrides Enumerable#first, whose result a signature or a shipped contract gives, #{left}"]], decided
-  end
-
-  def test_an_override_keeps_the_reason_its_body_gives
-    decided = decide([method_of("to_s", library: "Object", bounds: [["::String"]])], [result("to_s", "untyped")])
-    assert_equal [["to_s", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]], decided
-  end
-
   def test_an_alias_returns_what_the_def_it_copies_returns
     methods = [method_of("weight"), method_of("mass"), method_of("label"), method_of("tag"), method_of("make", singleton: true), method_of("build", singleton: true)]
     results = [result("weight", "::Integer"), result("label", "untyped"), result("make", "::Parcel", singleton: true)]
@@ -315,27 +328,47 @@ class ResultsTest < Minitest::Test
     assert_equal ["build", "::Parcel", nil], decided[5]
   end
 
-  def test_an_alias_that_overrides_a_declared_method_keeps_its_reason
-    decided = decide([method_of("name"), method_of("to_s", library: "Object")], [result("name", "::String | nil")], aliases: { [OWNER, "to_s", false] => "name" })
-    assert_equal ["to_s", nil, "it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"], decided[1]
-  end
-
   def test_an_alias_answers_for_its_family
-    methods = [method_of("weight"), method_of("mass", family: ["::Letter"]), method_of("mass", owner: "::Letter", family: [OWNER])]
+    methods = [method_of("weight"), method_of("mass", family: ["::Letter"]), method_of("mass", owner: "::Letter", family: [OWNER], ahead: [])]
     results = [result("weight", "::Integer"), result("mass", "::String", owner: "::Letter")]
     decided = decide(methods, results, aliases: { [OWNER, "mass", false] => "weight" })
-    assert_nil decided[1][1]
-    assert_includes decided[1][2], "do not all get one result type"
+    assert_equal [["mass", "::Integer | ::String", nil], ["mass", "::String", nil]], decided.last(2)
   end
 
-  def test_a_family_of_the_apps_gets_one_type_or_none
-    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
-    agreed = [result("label", "::String"), result("label", "::String", owner: "::Letter")]
-    assert_equal [["label", "::String", nil], ["label", "::String", nil]], decide(methods, agreed)
-    split = "the methods of its family (::Letter, ::Parcel) do not all get one result type, so sigfactory leaves its result untyped"
-    assert_equal [["label", nil, split], ["label", nil, split]], decide(methods, [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")])
-    assert_equal [["label", nil, split], ["label", nil, "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
-                 decide(methods, [result("label", "::String"), result("label", "untyped", owner: "::Letter")])
+  # A call that the checker reads as Parcel#label gives what Letter's gives
+  # on a letter, and never the other way round.
+  def test_a_method_takes_the_types_of_the_ones_that_may_answer_ahead_of_it
+    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER], ahead: [])]
+    both = ->(above, below) { decide(methods, [result("label", above), result("label", below, owner: "::Letter")]) }
+    assert_equal [["label", "::String", nil], ["label", "::String", nil]], both.("::String", "::String")
+    assert_equal [["label", "::String | ::Symbol", nil], ["label", "::Symbol", nil]], both.("::String", "::Symbol")
+    assert_equal [["label", "bool | nil", nil], ["label", "true | nil", nil]], both.("bool", "true | nil")
+    unsaid = "the value its body ends with is untyped (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"
+    assert_equal [["label", nil, "::Letter may answer in its place and stays untyped, so sigfactory leaves its result untyped"], ["label", nil, unsaid]], both.("::String", "untyped")
+    assert_equal [["label", nil, unsaid], ["label", "::String", nil]], both.("untyped", "::String")
+    # With no word on which one is behind, each counts for the other.
+    either = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER])]
+    assert_equal ["::String | ::Symbol"] * 2, decide(either, [result("label", "::String"), result("label", "::Symbol", owner: "::Letter")]).map { _1[1] }
+  end
+
+  # `def label = raise NotImplementedError` gives no value, so its callers
+  # get what the classes below give.
+  def test_a_body_that_always_raises_adds_no_type_to_its_family
+    methods = [method_of("label", family: ["::Letter"]), method_of("label", owner: "::Letter", family: [OWNER], ahead: [])]
+    results = [result("label", "bot"), result("label", "::String", owner: "::Letter", line: 9)]
+    raising = ["app/models/parcel.rb:3"]
+    assert_equal [["label", "::String", nil]] * 2, decide(methods, results, raising:)
+    assert_nil decide(methods, results)[0][1]
+    # One with no class below stays as it was.
+    assert_nil decide([method_of("label")], [result("label", "bot")], raising:)[0][1]
+  end
+
+  def test_an_override_of_a_librarys_method_takes_its_bodys_type
+    assert_equal [["to_s", "::Symbol", nil]], decide([method_of("to_s", library: "Object")], [result("to_s", "::Symbol")])
+    held = "its `super` at app/models/parcel.rb:3 runs the method of the class that includes the module, which the checker reads as Object#to_s, so sigfactory leaves its result untyped"
+    supers = ["app/models/parcel.rb:3"]
+    assert_equal [["to_s", nil, held]], decide([method_of("to_s", library: "Object")], [result("to_s", "::String")], supers:)
+    assert_equal [["label", "::String", nil]], decide([method_of("label")], [result("label", "::String")], supers:)
   end
 
   def test_a_variable_another_class_of_its_lineage_writes_stays_untyped
@@ -390,7 +423,7 @@ class ResultsTest < Minitest::Test
 # declares the variable.
 def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   hierarchy = Sigfactory::Receivers::Hierarchy.new(parents: { "Parcel" => nil, "Letter" => "Parcel" }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] },
-                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, views: Set.new)
+                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, below: { "Parcel" => ["Letter"] }, views: Set.new, lineages: {})
   concerns = [OWNER, "::Letter"].map do |owner|
     Sigfactory::Assigned::Concern.new(owner:, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 5, reason: nil)
   end
@@ -400,6 +433,16 @@ def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   rows = R.with_concerns([], writes, concerns, hierarchy, [])
   assert_equal [OWNER, "::Letter"].sort, rows.map(&:owner).sort
 end
+
+  # `@signer = user if user` in a callback leaves nil for a later read.
+  def test_a_read_that_can_come_before_the_callbacks_write_gives_nil
+    hierarchy = Sigfactory::Receivers.hierarchy(parents: { "Parcel" => nil }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] })
+    early = Sigfactory::Assigned::Concern.new(owner: OWNER, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 2, reason: "a read of @signer can come before")
+    decided = ->(*writes) { R.with_concerns([], writes, [early], hierarchy, []).map { [_1.type, _1.reason] } }
+
+    assert_equal [["::String | nil", nil]], decided.(write("@signer", "::String", within: "sign", owner: "::Signed"))
+    assert_equal [[nil, "the checker gave no write at app/models/parcel.rb:2, so sigfactory leaves it untyped"]], decided.(write("@signer", "::String", within: "stamp", owner: "::Signed"))
+  end
 
   def test_a_callback_explains_only_its_own_receivers_write
     wrong = write("@signer", "untyped", owner: "::Box").with(path: "app/models/box.rb", input: "@label")
@@ -445,15 +488,6 @@ end
       assert_nil label.type
       assert_includes label.reason, "an attribute writer on #{owner}"
     end
-  end
-
-  def test_a_counted_writer_call_decides_the_variable
-    writes = [write("@label", "::String", within: "ship")]
-    label = R.variables(writes, attributes: [[OWNER, "@label"]], counted: [[OWNER, "@label"]]).fetch(0)
-    assert_equal "::String | nil", label.type
-    kept = R.variables(writes, attributes: [[OWNER, "@label"]]).fetch(0)
-    assert_nil kept.type
-    assert_includes kept.reason, "an attribute writer on #{OWNER}"
   end
 
   def test_a_variable_gets_the_union_of_its_writes_and_nil_unless_settled
@@ -537,6 +571,130 @@ end
     assert_equal loop, R.variables([write("@x", "untyped", line: 9)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]], before: loop)
   end
 
+  # Of a cycle, the rows to look at again are the untyped ones that a typed
+  # write could start; one with none has nothing to start from.
+  def test_a_cycle_that_lost_its_type_to_a_late_value_is_stuck
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"], ["app/models/parcel.rb", 9, "@x", "@x"]]
+    writes = [write("@user", "::User", line: 5), write("@copy", "untyped", line: 6), write("@user", "untyped", line: 7), write("@x", "untyped", line: 9), write("@name", "untyped", line: 10)]
+    lost = %w[@copy @user @x @name].map { R::Variable.new(owner: OWNER, name: _1, type: nil, reason: "why") }
+    assert_equal %w[@copy @user], R.stuck(writes, reads, lost).map(&:name)
+    assert_empty R.stuck(writes, reads, lost.map { _1.with(type: "::User") })
+    assert_empty R.stuck(writes, reads, lost.map { _1.with(reason: R::NO_WRITE_TYPED) })
+    assert_empty R.stuck(writes.map { _1.with(type: "untyped") }, reads, lost)
+  end
+
+  def test_a_round_that_only_adds_types_has_grown
+    typed = R::Decision.new(owner: "::Order", name: "total", singleton: false, type: "::Integer", reason: nil, pure: false)
+    open = typed.with(name: "label", type: nil, reason: "not yet")
+    round = ->(*methods) { R::Decisions.new(methods:, variables: [], parameters: []) }
+
+    assert R.grown?(round.(typed, open), round.(typed, open.with(type: "::String", reason: nil)))
+    refute R.grown?(round.(typed, open), round.(typed, open)), "nothing new"
+    refute R.grown?(round.(typed, open), round.(typed, open.with(reason: "another"))), "a reason is no type"
+    refute R.grown?(round.(typed, open), round.(typed.with(type: "::Float"), open.with(type: "::String", reason: nil))), "a type that changed"
+    refute R.grown?(round.(typed, open), round.(open.with(type: "::String", reason: nil))), "a type that went"
+    assert R.grown?(round.(typed), round.(typed.with(type: "::Float | ::Integer"))), "a type that holds more"
+    refute R.grown?(round.(typed.with(type: "::Float | ::Integer")), round.(typed)), "a type that holds less"
+    refute R.grown?(round.(typed.with(type: "::Float | ::Integer")), round.(typed.with(type: "::Integer | ::Float"))), "the same type"
+  end
+
+  # `@copy = Parcel.find(@user.id)` may get its type a round late, when the
+  # method it calls had none yet. `@user = @copy` is then untyped a round
+  # later still, though @copy has its type by now, and may not take the type
+  # of @user, which would take the one of @copy along next, and so on.
+  def test_a_type_that_comes_a_round_late_does_not_take_the_cycle_along
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"]]
+    round = lambda do |user, copy, back, before|
+      writes = [write("@user", user, line: 5), write("@copy", copy, line: 6), write("@user", back, line: 7)]
+      R.variables(writes, reads: reads, before: R.waiting_rows(before, writes, reads, {}))
+    end
+    types = ->(rows) { rows.map(&:type) }
+    first = round.("::User", "untyped", "untyped", [])
+    late = round.("::User", "untyped", "untyped", first)
+    assert_equal [nil, "::User | nil"], types.(late)
+    assert_includes late.fetch(0).reason, "app/models/parcel.rb:6"
+    typed = round.("::User", "::User", "untyped", late)
+    assert_equal ["::User | nil", "::User | nil"], types.(typed)
+    settled = round.("::User", "::User", "::User | nil", typed)
+    assert_equal ["::User | nil", "::User | nil"], types.(settled)
+
+    # A write that stays untyped by itself takes both types, and they stay
+    # away: @user has a type again in no later round.
+    kept = round.("::User", "untyped", "untyped", late)
+    assert_equal [nil, nil], types.(kept)
+    assert_equal kept, round.("::User", "untyped", "untyped", kept)
+    assert_equal [nil, nil], types.(round.("untyped", "::User", "::User", kept))
+  end
+
+  # The reason of a row names a line. Another write of the name there, or a
+  # write that has a type and lost its keys, is no type that came late.
+  def test_a_row_waits_only_where_each_write_of_its_line_does
+    reads = [["app/models/parcel.rb", 6, "@copy", "@user"], ["app/models/parcel.rb", 7, "@user", "@copy"]]
+    writes = [write("@copy", "::Customer", line: 5), write("@copy", "::Customer", line: 6), write("@user", "::Customer", line: 7), write("@user", "untyped", line: 7)]
+    rows = [] #: Array[R::Variable]
+    6.times { rows = R.variables(writes, reads:, before: R.waiting_rows(rows, writes, reads, {})) }
+    assert_equal [["@copy", "::Customer | nil"], ["@user", nil]], rows.map { [_1.name, _1.type] }
+
+    lost = R::Variable.new(owner: OWNER, name: "@user", type: nil, reason: "the value written at app/models/parcel.rb:7 is `::Hash[::Symbol, untyped]`: #{R::KEYS_LOST}, so sigfactory leaves it untyped")
+    typed = [write("@copy", "::Customer", line: 6), write("@user", "::Hash[::Symbol, untyped]", line: 7, built: true)]
+    assert_equal [lost], R.waiting_rows([lost], typed, reads, {})
+  end
+
+  # The rounds end where they would without waiting_rows: whatever a cycle
+  # of random writes settles at, a round without it changes nothing.
+  def test_waiting_rows_ends_where_the_plain_rounds_do
+    random = Random.new(7)
+    names = %w[@a @b @c]
+    ended = Array.new(400) do
+      writes = Array.new(random.rand(2..6)) { |line| [names.sample(random:), line + 1, names.sample(random:), random.rand(5)] }
+      reads = writes.filter_map { |name, line, read, kind| ["app/models/parcel.rb", line, name, read] if kind != 2 && kind != 3 }
+      # What the checker gives each write after a round: a type from outside,
+      # no type ever, or a type where what it reads has one
+      # (4: not even then).
+      check = lambda do |rows|
+        held = rows.to_h { [_1.name, _1.type] }
+        writes.map { |name, line, read, kind| write(name, { 0 => held[read] || "untyped", 1 => held[read] ? "::Integer" : "untyped", 2 => "::Integer", 3 => "::String", 4 => "untyped" }.fetch(kind), line:) }
+      end
+      rows = [] #: Array[R::Variable]
+      20.times do
+        given = check.(rows)
+        found = R.variables(given, reads:, before: R.waiting_rows(rows, given, reads, {}))
+        break if found.map { [_1.name, _1.type, _1.reason] } == rows.map { [_1.name, _1.type, _1.reason] }
+
+        rows = found
+      end
+      given = check.(rows)
+      next false unless R.variables(given, reads:, before: R.waiting_rows(rows, given, reads, {})) == rows
+
+      assert_equal rows.map(&:type), R.variables(given, reads:, before: rows).map(&:type), writes.inspect
+      # No write that waits for good hides a value that no type holds.
+      given.each { |one| next unless one.type != "untyped" && (type = rows.find { |row| row.name == one.name }.type); assert(one.type.split(" | ").all? { |part| type.split(" | ").include?(part) }, writes.inspect) }
+      true
+    end
+    assert_operator ended.count(true), :>, 390
+  end
+
+  # `@tag = one ? @other : :plain` waits for @other, which only `@other =
+  # @other && @tag` writes. No round types that one, so once they settle the
+  # symbol is in no type, and @tag may not keep the one of its other write.
+  def test_a_type_does_not_stand_on_a_write_that_waits_for_good
+    reads = [["app/models/parcel.rb", 6, "@tag", "@other"], ["app/models/parcel.rb", 7, "@other", "@other"], ["app/models/parcel.rb", 7, "@other", "@tag"]]
+    writes = [write("@tag", "::String", line: 5), write("@tag", "untyped", line: 6), write("@other", "untyped", line: 7)]
+    first = R.variables(writes, reads:)
+    assert_equal [["@other", nil], ["@tag", "::String | nil"]], first.map { [_1.name, _1.type] }
+    assert_equal first, R.variables(writes, reads:, before: R.waiting_rows(first, writes, reads, {})), "the rounds have settled"
+
+    never = R.never_typed(writes, reads, first, {})
+    assert_equal ["@other"], never.map(&:name)
+    left = R.variables(writes, reads:, before: first.map { never.include?(_1) ? _1.with(reason: R::NEVER_TYPED) : _1 })
+    assert_equal [nil, nil], left.map(&:type)
+    assert_empty R.never_typed(writes, reads, left, {})
+
+    # A variable that only reads itself takes nothing from another one.
+    alone = R.variables([write("@x", "untyped", line: 9), write("@tag", "::String", line: 5)], reads: [["app/models/parcel.rb", 9, "@x", "@x"]])
+    assert_empty R.never_typed([write("@x", "untyped", line: 9)], [["app/models/parcel.rb", 9, "@x", "@x"]], alone, {})
+  end
+
   def test_a_round_that_changes_nothing_is_settled
     one = R::Decision.new(owner: OWNER, name: "weight", singleton: false, type: "::Integer", reason: nil, pure: false)
     two = R::Decision.new(owner: OWNER, name: "label", singleton: false, type: nil, reason: "why", pure: false)
@@ -564,11 +722,12 @@ end
         def current_customer: () ?{ (?) -> untyped } -> untyped
       end
     RBS
-    # A module holds no variable of its own: the class that includes it does.
+    # The variable of a module is declared on it, for the objects that mix it in.
     # An intersection is one result only in parentheses.
     assert_equal <<~RBS, writer.files.fetch("order_listing.rbs")
       # Generated by sigfactory from .sigfactory/facts.json. Do not edit: run `sigfactory rbs`.
       module ::OrderListing
+        @rows: ::Array[::Order]
         def heading: () ?{ (?) -> untyped } -> (::String & ::Comparable)
       end
     RBS
@@ -588,6 +747,27 @@ end
     files = writer.files_for(decisions)
     assert_equal ["def badge: () ?{ (?) -> untyped } -> ::Integer"], badge.(files.fetch("labelled.rbs"))
     assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, outlines, [], decisions), files
+
+    # The writer keeps the last texts, so decisions that come back give what
+    # they gave, and what a run takes for granted counts with them.
+    others = decisions.with(methods: typed.map { _1.with(type: "::String") })
+    assert_equal ["def badge: () ?{ (?) -> untyped } -> ::String"], badge.(writer.files_for(others).fetch("labelled.rbs"))
+    assert_equal files, writer.files_for(decisions.with(methods: typed.map(&:dup)))
+    assert_includes writer.files_for(decisions, hypotheses: ["H1"]).values.join, "%a{hypothesis: H1}"
+    assert_equal files, writer.files_for(decisions)
+  end
+
+  # The interface that stands for a model's own methods is how a module of
+  # the model's reaches another's, so its copy of a module's method has the
+  # module's type, also when only the module's decision moved.
+  def test_the_models_interface_gives_a_modules_method_the_modules_type
+    copies = ->(files) { files.fetch("order.rbs")[/^interface ::Order::_Record\n.*?^end\n/m].to_s.lines.grep(/ def heading:/).map(&:strip) }
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [])
+    assert_equal ["def heading: () ?{ (?) -> untyped } -> untyped"], copies.(writer.files)
+    decisions = R::Decisions.new(methods: [R::Decision.new(owner: "::Order::Printable", name: "heading", singleton: false, type: "::String", reason: nil, pure: false)], variables: [], parameters: [])
+    files = writer.files_for(decisions)
+    assert_equal ["def heading: () ?{ (?) -> untyped } -> ::String"], copies.(files)
+    assert_equal Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, [], decisions), files
   end
 
   def test_a_variable_a_file_the_checker_gave_no_answer_for_names_stays_untyped

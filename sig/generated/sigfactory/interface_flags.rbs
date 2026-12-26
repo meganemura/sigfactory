@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/interface_flags.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters whose needs hang on another parameter of the method, the
+  # flag, as the title does on detail in `book.title if detail`. It is pure:
+  # the def, its rows, and what the bodies ask by the truth of a flag in, the
+  # rows with a Given for each truth out. It knows Prism and nothing of the
+  # checker, files, or Rails.
+  #
+  # Neither checker follows a flag into the type of another parameter, so
+  # what it says is written as overloads: one for a flag that is false or
+  # nil, one for true, and one for any other value, which asks for both,
+  # since such a call does not show which way the body goes.
+  module InterfaceFlags
+    TRUTHS: Hash[String, bool]
+
+    # The rows of one method, with the flag that says the most, or as they
+    # were where none says more. silent holds a row for each parameter that
+    # not every way through the body asks for something. A parameter with an
+    # interface of its own is no flag, since its type is taken. The block
+    # gives what the bodies ask of the first place, and what they take beside
+    # it, with the second one so; nil where one of them may read it in
+    # another way.
+    # @rbs definition: Prism::DefNode
+    # @rbs rows: Array[Interfaces::Row]
+    # @rbs silent: Array[Interfaces::Row]
+    # @rbs &given: (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]?
+    # @rbs hangs: ^(Interfaces::Row) -> bool -- whether a flag may say more of the parameter
+    # : (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row], ?hangs: ^(Interfaces::Row) -> bool) { (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]? } -> [Array[Interfaces::Row], Array[Interfaces::Row]]
+    def self.told: (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row], ?hangs: ^(Interfaces::Row) -> bool) { (Needs::place, Needs::place, bool) -> [ Hash[String, bool], Array[String] ]? } -> [ Array[Interfaces::Row], Array[Interfaces::Row] ]
+
+    # The row with what each truth of the flag asks, nil where that is no
+    # more than every way does.
+    # @rbs row: Interfaces::Row
+    # @rbs flag: Needs::place
+    # @rbs name: String
+    # @rbs omitted: String
+    # @rbs &given: (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]?
+    # : (Interfaces::Row, Needs::place, String, String) { (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]? } -> Interfaces::Row?
+    def self.with: (Interfaces::Row, Needs::place, String, String) { (Needs::place, Needs::place, bool) -> [ Hash[String, bool], Array[String] ]? } -> Interfaces::Row?
+
+    # The truth of the parameter in a call that leaves it out: "false" or
+    # "true" by a literal default, "" where the default does not say, and
+    # "never" where a call has to pass it. nil for a parameter that is no
+    # flag: an overload may have to require it, which cannot be written
+    # behind another optional one.
+    # @rbs definition: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> String?
+    def self.omitted: (Prism::DefNode, Symbol) -> String?
+
+    # The truth of a literal, nil for anything else.
+    # @rbs node: Prism::node?
+    # : (Prism::node?) -> String?
+    def self.truth: (Prism::node?) -> String?
+  end
+end

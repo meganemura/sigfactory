@@ -1,0 +1,2 @@
+- `sigfactory untyped --lines --passed REPORT` puts what your tests passed beside each question: the classes, how many calls, and the test line of the first. REPORT is what `sigtap report DIR --json` prints after `sigtap run --untyped --dir DIR -- COMMAND`.
+- `sigfactory untyped --lines` lists first the methods where a yes is all it takes, with the line to add, then the ones with a few types to choose from. It listed the line that would settle the most calls first, which was often the hardest to write. `--json` has `answer`, `line_if_yes`, and `passed`.

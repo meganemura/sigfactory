@@ -173,8 +173,10 @@ class BootedContractsTest < Minitest::Test
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
       assert_equal [0, ""], [status, err]
       facts = Sigfactory::Workspace.new(dir).facts
-      assert_equal [Sigfactory::Facts::Ahead.new(name: "ActionController::Instrumentation", kind: "module")],
-                   facts.typed_methods.find { _1.owner == "ActionController::Redirecting" }.ahead
+      ahead = facts.typed_methods.find { _1.owner == "ActionController::Redirecting" }.ahead
+      assert_equal [["ActionController::Instrumentation", "module"]], ahead.map { [_1.name, _1.kind] }
+      # The classes that hold the module, which the shop's own are among.
+      assert_includes ahead.first.within, "OrdersController"
       contracts.each do |contract|
         file = File.join(dir, "sig/sigfactory/action_controller/#{contract.name.downcase}.rbs")
         assert_includes File.read(file), "  def redirect_to: #{type}\n"
@@ -200,12 +202,12 @@ class BootedContractsTest < Minitest::Test
       RUBY
       Probe.write(dir, "app/services/path_probe.rb", PROBE)
       contracts = [mailers(dir)]
-      # The copy holds the committed facts, which no file that sigfactory
+      # The copy holds the shop's facts, which no file that sigfactory
       # watches has changed since: read the app again.
       assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
       assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-      assert_equal [Sigfactory::Facts::Ahead.new(name: "LoudPath", kind: "module")], facts.typed_methods.find { _1.name == "controller_path" }.ahead
+      assert_equal [Sigfactory::Facts::Ahead.new(name: "LoudPath", kind: "module", within: %w[AbstractController::Base ActionMailer::Base ReceiptMailer])], facts.typed_methods.find { _1.name == "controller_path" }.ahead
       assert C.standing(contracts, facts.bodies).first.stands?
       assert_includes File.read(File.join(dir, "sig/sigfactory/abstract_controller/base.rbs")), UNTYPED_PATH
       assert_includes File.read(File.join(dir, "sig/sigfactory/action_mailer/base.rbs")), "-> ::Mail::Message\n"
@@ -322,8 +324,7 @@ class BootedContractsTest < Minitest::Test
 
   # Where one template may end with another value, a controller whose
   # renders reach none of those templates still gets a render of its own
-  # (unless SIGFACTORY_CONTROLLER_RENDERS=0), which takes a template only by
-  # the names under its prefixes; a controller that reaches it, or whose
+  # which takes a template only by the names under its prefixes; a controller that reaches it, or whose
   # subclass does, gets none.
   def test_a_controller_whose_renders_reach_only_plain_templates_gets_a_render_of_its_own
     Shop.require!(self)
@@ -347,13 +348,6 @@ class BootedContractsTest < Minitest::Test
       boxes = File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs"))
       assert_includes boxes, 'def render: (?(:_row | "_row" | :show | "show") template, ?action: (:_row | "_row" | :show | "show"), ?partial: (:row | "row")'
       refute_includes File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs")), "def render:"
-      begin
-        ENV["SIGFACTORY_CONTROLLER_RENDERS"] = "0"
-        assert_equal 0, Shop.sigfactory(dir, "rbs").first
-        refute_includes File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs")), "def render:"
-      ensure
-        ENV.delete("SIGFACTORY_CONTROLLER_RENDERS")
-      end
       # A callback that prepends a view path may hand any file of the name
       # to every render, so no controller is listed.
       Probe.write(dir, "app/controllers/crates_controller.rb", "class CratesController < ActionController::Base\n  before_action { prepend_view_path \"themes\" }\nend\n")
@@ -591,6 +585,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 1, status
       assert_equal ["app/models/app_settings.rb:2:41: [error] Type `::Shop::Application` does not have method `confg`\n"], out.lines.grep(/app_settings/)
       _, out, = Shop.sigfactory(dir, "assumed")
+      assert_match(/^\d+ columns of the app's tables: #{Regexp.escape(Sigfactory::Signatures::COLUMNS_PREMISE)}$/, out)
       assert_includes out, "Rails.application: The application installed at boot stays the instance of the class found in the application file."
 
       # The app can say that a premise does not hold, in the words of
@@ -904,7 +899,7 @@ end
     # A member made for each value of an app is asked about once filled.
     # The shop holds no Devise, no delegated_type, no fixture file, and no
     # factory, so it fills none; its application is the one
-    # Rails.application returns,
+    # Rails.application returns, whose routes give the helpers it draws,
     # and each of its models with a table fills the members Active Record
     # makes for it. Its one database names SQLite, so a migration sends on
     # to that adapter's methods, which do not include the migration's own,
@@ -916,12 +911,34 @@ end
     statements = expansions.fetch("migration_statements").map { _1.fetch("statement") }
     assert_includes statements, "add_column"
     refute_includes statements, "say"
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    # A zoned time answers what Time has and it does not define: Active
+    # Support's calculations and Ruby's own round, and not its own hour.
+    forwarded = expansions.fetch("forwarded_time_methods").map { _1.fetch("statement") }
+    assert_equal 105, forwarded.size
+    assert_empty %w[monday? beginning_of_day all_day next_occurring round] - forwarded
+    assert_empty %w[hour zone advance no_such_thing] & forwarded
+    # A length of time hands its number what it does not define itself.
+    numbers = expansions.fetch("forwarded_number_methods").map { _1.fetch("statement") }
+    assert_empty %w[round floor] - numbers
+    assert_empty %w[ago from_now to_i no_such_thing] & numbers
+    # The tag builder makes a method for each HTML element: one that takes
+    # content, and one for an element that holds none.
+    elements = expansions.fetch("tag_elements").map { _1.fetch("element") }
+    voids = expansions.fetch("void_tag_elements").map { _1.fetch("void") }
+    assert_empty %w[div span table] - elements
+    assert_empty %w[br img] - voids
+    assert_empty %w[public_send content_tag_string attributes method_missing] & (elements + voids)
+    assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
+                   "attachment_names" => [], "configured_application" => [], "content_sanitizer" => [], "controller_helpers" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mailers" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}] }, expansions.except("migration_statements"))
-    assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
-    assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
+                   "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "library_rich_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "rich_texts" => [], "transliterated_strings" => [{}],
+                   "mail_delivery_jobs" => [{}], "password_models" => [], "password_tokens" => [], "text_inquirer" => [{}],
+                   "plain_renders" => [{}], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "route_parameters" => [], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "forwarded_number_methods", "tag_elements", "void_tag_elements"))
+    defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
+    assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined
+    assert_equal C.core(C.shipped), ran
+    assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop.dir, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
 
   # The count of rows update_all and delete_all give is the adapter's, so
@@ -958,8 +975,56 @@ end
       time = File.read(File.join(dir, "sig/sigfactory/time.rbs"))
       %w[zone_default zone current].each { assert_match(/def self\.#{_1}: .* -> untyped$/, time) }
       assert_includes File.read(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs")), "def now: () -> ::ActiveSupport::TimeWithZone" if File.exist?(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs"))
+      # The zoned time of a column is no value of Time.current, so what it
+      # answers does not wait for the default zone.
+      zoned = File.read(File.join(dir, ZONED))
+      assert_includes zoned, "  def monday?: #{FORWARDED}\n"
+      assert_includes zoned, "  def hour: () -> ::Integer\n"
       _, out, = Shop.sigfactory(dir, "untyped", "--all")
-      assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped\n"
+      assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, or a class below Time answers current itself or a text writes the zone past Time.zone=, so it stays untyped\n"
+    end
+  end
+
+  ZONED = "sig/sigfactory/active_support/time_with_zone.rbs"
+  FORWARDED = "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped"
+  # The calls a zoned time answers: Active Support's calculations and
+  # Ruby's own round through method_missing, a method the app adds to Time,
+  # and hour, which the class defines and a contract types.
+  ZONED_CALLS = <<~RUBY
+    class PickupTimes
+      def slots
+        now = Time.current
+        [now.monday?, now.beginning_of_day, now.round(2), now.next_occurring(:monday), now.pickup_slot, now.hour,
+         now.all_day.cover?(now), Order.find(1).placed_at&.end_of_month, Time.zone.now.at_beginning_of_week(:sunday)]
+      end
+
+      def wrong
+        now = Time.current
+        now.no_such_thing
+        now.mnday?
+        Order.find(1).placed_at&.beginning_of_dy
+      end
+    end
+  RUBY
+
+  # A zoned time answers the methods of Time that it does not define in
+  # method_missing, which no def shows, so the gem declares each one, and
+  # a name that neither has is still refused.
+  def test_a_zoned_time_answers_the_methods_of_time
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/initializers/pickup_slot.rb", "class Time\n  def pickup_slot = hour / 4\nend\n")
+      Probe.write(dir, "app/services/pickup_times.rb", ZONED_CALLS)
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/pickup_times.rb")
+      assert_equal 1, status
+      assert_equal <<~TEXT, out
+        app/services/pickup_times.rb:10:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `no_such_thing`
+        app/services/pickup_times.rb:11:8: [error] Type `::ActiveSupport::TimeWithZone` does not have method `mnday?`
+        app/services/pickup_times.rb:12:4: [error] Type `::ActiveSupport::TimeWithZone` does not have method `beginning_of_dy`
+      TEXT
     end
   end
 
@@ -1356,7 +1421,7 @@ end
       RUBY
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_includes facts.route_extensions, "ShopLinks"
       hosts = Sigfactory::Workspace.new(dir).outlines(facts, [])
       assert_equal ["ShopLinks"], hosts.map(&:name)
@@ -1438,7 +1503,7 @@ end
       unchecked = [batch_contract(dir, shapes:, defined_by: object.defined_by, bodies: ["0" * 64])]
       assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: unchecked).first
       refute_includes File.read(File.join(dir, "sig/sigfactory/order.rbs")), "{ (::Order) -> void } -> nil"
-      _, out, = Shop.sigfactory(dir, "untyped", contracts: unchecked)
+      _, out, = Shop.sigfactory(dir, "untyped", "--all", contracts: unchecked)
       assert_match(/method find_each: sigfactory types it only while ActiveRecord::Batches#find_each of activerecord is the method it checked/, out)
     end
   end
@@ -1473,9 +1538,110 @@ end
       refute_includes proxy, "  def nope: "
       status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "test/factories/customers.rb")
       assert_equal 1, status
-      assert_equal ["test/factories/customers.rb:4:4: [error] Cannot find compatible overloading of method `caption` of type `::FactoryBot::DefinitionProxy`\n",
-                    "test/factories/customers.rb:7:14: [error] Type `::FactoryBot::Evaluator` does not have method `name`\n"].sort,
-                   out.lines.grep(/customers\.rb/).sort
+      # The block of label reads name, an attribute of the factory around it,
+      # which its evaluator answers (FactoryNames).
+      assert_equal ["test/factories/customers.rb:4:4: [error] Cannot find compatible overloading of method `caption` of type `::FactoryBot::DefinitionProxy`\n"],
+                   out.lines.grep(/customers\.rb/)
+    end
+  end
+
+  TRAITS = <<~RUBY
+    FactoryBot.define do
+      trait(:named) { name { "Rin" } }
+      factory :customer do
+        name { "Aki" }
+        email { "aki@example.com" }
+        trait(:draft) { to_create { |customer| customer.save(validate: false) } }
+        trait(:quiet) { email { "quiet@example.com" } }
+        trait(:both) { quiet }
+        trait(:told) { after(:create) { |customer| customer.reload } }
+      end
+      factory :passing_customer, class: "Customer" do
+        skip_create
+        trait(:kept) { to_create(&:save!) }
+      end
+    end
+  RUBY
+
+  # Here :kept_on names :late, which only the second factory defines so that
+  # it skips the save: which one it finds depends on who ran first with it.
+  NAMING_TRAITS = <<~RUBY
+    FactoryBot.define do
+      trait(:kept_on) { late }
+      factory :customer do
+        name { "Aki" }
+        email { "aki@example.com" }
+        trait(:late) { name { "Rin" } }
+        trait(:quiet) { email { "quiet@example.com" } }
+      end
+      factory :kept_customer, class: "Customer", traits: [:kept_on] do
+        name { "Aki" }
+        email { "kept@example.com" }
+        trait(:late) { name { "Rin" } }
+      end
+      factory :unsaved_customer, class: "Customer" do
+        trait(:late) { skip_create }
+      end
+    end
+  RUBY
+
+  def test_a_trait_of_no_factory_that_names_another_gives_no_saved_record
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", NAMING_TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+
+          def plain = create(:customer).nme
+          def quiet = create(:customer, :quiet).nme
+          def kept_on = create(:customer, :kept_on).nme
+          def base = create(:kept_customer).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      saved, unsaved = "::Customer", "(::Customer & ::Customer::_Unsaved)"
+      assert_equal({ 4 => saved, 5 => saved, 6 => unsaved, 7 => unsaved },
+                   out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `(.*)` does not have method `nme`/).to_h { |line, type| [line.to_i, type] }, out)
+    end
+  end
+
+  # A trait that changes how a factory saves takes the saved record from the
+  # calls that name it, and from no other. A trait that names another trait
+  # is in no list, so a call with it keeps the farthest type.
+  def test_a_call_that_names_traits_gets_the_record_those_traits_leave
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+
+          def plain = create(:customer).nme
+          def quiet = create(:customer, :quiet, "named", name: "Rin").nme
+          def told = create(:customer, :quiet, :told).nme
+          def draft = create(:customer, :quiet, :draft).nme
+          def both = create(:customer, :both).nme
+          def any(name) = create(:customer, name).nme
+          def list = create_list(:customer, 2, :quiet).nme
+          def passing = create(:passing_customer).nme
+          def kept = create(:passing_customer, :kept).nme
+          def built = build(:customer, :quiet).nme
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/made_customers.rb")
+      saved, unsaved = "::Customer", "(::Customer & ::Customer::_Unsaved)"
+      # The line of `any` is missing: nothing says which trait it names.
+      assert_equal({ 4 => saved, 5 => saved, 6 => saved, 7 => unsaved, 8 => unsaved, 10 => "::Array[::Customer]", 11 => unsaved, 12 => unsaved, 13 => unsaved },
+                   out.scan(/made_customers\.rb:(\d+):\d+: \[error\] Type `(.*)` does not have method `nme`/).to_h { |line, type| [line.to_i, type] }, out)
     end
   end
 end

@@ -15,11 +15,13 @@ module Sigfactory
   module ScopeBodies
     # The methods of a relation that give a new relation whatever they are
     # given, as Active Record's QueryMethods and SpawnMethods spawn one. A
-    # method that also takes a block gives something else with it, as
-    # select does, so a call with a block is not read. group and regroup
+    # method that also takes a block gives something else with it, so a
+    # call with a block is not read. group and regroup
     # are left out: the signature of the model's relation takes it as one
     # that nothing groups, as its minimum and maximum give one value where
-    # a grouped relation gives a Hash. merge is read apart (merged),
+    # a grouped relation gives a Hash. select and reselect are left out
+    # too: a record they give may lack a column or hold another value under
+    # its name, so its id may be nil. merge is read apart (merged),
     # and extending is left out, since what it is given may replace the
     # relation's methods.
     RELATION: Array[String]
@@ -28,8 +30,9 @@ module Sigfactory
     # cannot be named either.
     UNREAD: Array[String]
 
-    # The query methods left out of RELATION that only group. A relation
-    # they give answers every other query method as an ungrouped one does.
+    # The query methods left out of RELATION that only group, or choose the
+    # columns. A relation they give answers every other query method as one
+    # without them does, and holds no module.
     GROUPING: Array[String]
 
     # What Reflect adds to the reason of a scope that is unshown for its
@@ -70,8 +73,12 @@ module Sigfactory
     # With grouping, a body that only groups counts as shown too.
     # @rbs kind: Symbol
     # @rbs grouping: bool
-    # : (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
-    def self.read: (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
+    # With seen, Rails was given the block that starts on the line as the
+    # scope's body, so the call may be on another object than self, as the
+    # one of an enum's scopes is in Rails' own file.
+    # @rbs seen: bool
+    # : (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
+    def self.read: (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
 
     # Where the reading keeps the locals of the body it reads, by name:
     # the value of the one write of each, nil for one written otherwise.
@@ -130,8 +137,9 @@ module Sigfactory
     # @rbs body: Prism::Node
     # @rbs name: String
     # @rbs kind: Symbol
-    # : (Prism::CallNode, Prism::Node, String, Symbol) -> bool
-    def self.body_of?: (Prism::CallNode, Prism::Node, String, Symbol) -> bool
+    # @rbs seen: bool
+    # : (Prism::CallNode, Prism::Node, String, Symbol, ?seen: bool) -> bool
+    def self.body_of?: (Prism::CallNode, Prism::Node, String, Symbol, ?seen: bool) -> bool
 
     # Whether the argument is the body, or a `lambda` or `proc` call whose
     # block it is.

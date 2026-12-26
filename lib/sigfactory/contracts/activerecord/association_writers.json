@@ -1,0 +1,209 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/association_writers: raises ActiveRecord::Associations::Association#raise_on_type_mismatch!",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#raise_on_type_mismatch!@0",
+          "bodies": [
+            "1d0ba3ad55180d2e24ffb9da3f4ca9a227b87933e681c7905b15f30817a39da3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/builder/association.rb",
+          "key": "ActiveRecord::Associations::Builder::Association.define_accessors@0",
+          "bodies": [
+            "0e0d7e6fb30a8d7649a9aab94b8f3717e538e25242b5a6f4cd735c3d658980e8",
+            "b71b26307dec7149183a958132b5f6dcdb1be8e4d2a660f65fd996ecc4d74084"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/builder/association.rb",
+          "key": "ActiveRecord::Associations::Builder::Association.define_writers@0",
+          "bodies": [
+            "0b9f5c5b17741538945670f05017b9180283fae920e977aab64efae8d8c6bb87",
+            "4babacdb3a88269c20f0519fe5966f6bf2e83ffd79fb59f9640ca69143330b13"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/singular_association.rb",
+          "key": "ActiveRecord::Associations::SingularAssociation#writer@0",
+          "bodies": [
+            "aced0b43eda9f5b7d0571a5d865b418805625781b14dd1309b7a53f50719d92c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/belongs_to_association.rb",
+          "key": "ActiveRecord::Associations::BelongsToAssociation#replace@0",
+          "bodies": [
+            "7d6368d6f3f3467bf1eb300f1d35bd4df575333156bd441e30771e9d8f37c68a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_assignment.rb",
+          "key": "ActiveRecord::AttributeAssignment#_assign_attributes@0",
+          "bodies": [
+            "291c578caddd989048cfdaf5154d20bf4ee4dc4e8e1ea3aeda0a297ed324bb63"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence::ClassMethods#create@0",
+          "bodies": [
+            "c471173265c1f5a5040a92ba95c7ffca5c3a7804cced535a18d2d307061c49cd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence::ClassMethods#create!@0",
+          "bodies": [
+            "7d9229a25f4d57a6b116bfe9495e752db713c45eeb0be5fe3fac91ce51e459df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#update@0",
+          "bodies": [
+            "cb6b8455ecd54e2f100a66e60265bbab9f2de2350a57083e8c88a2f90f49225e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#update!@0",
+          "bodies": [
+            "d1a0d6333f9297eb2e41b9d8757757aae62bf66ccf45dad404879a5e1d3afa34"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#with_transaction_returning_status@0",
+          "bodies": [
+            "09c8b93cb09c11f8d5f0af60e2db47ce19dbbb0b9fad0e3beecdef98c7ad0919",
+            "0db026a6ccd8c9cd19eed1fc271142caefa09df186b24db8a28ed5757f84e536",
+            "ecd8973cb3af954d4a7ea77c1e8634d203852c578160993d9fa028180522d271",
+            "f4482a3e1a42de97aa05d0f5dd1ebfd942da670630382825288fbc8cac75c81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/inheritance.rb",
+          "key": "ActiveRecord::Inheritance::ClassMethods#new@0",
+          "bodies": [
+            "31cf904e3230423fdaf3ee8ec132af2c9b2d3f52e8225ca8f953e38df98b430a",
+            "5a98b523bb17fc95cf4e24f736fee1f4a5d805f003b2e04a354d6b0ff24b0172"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/api.rb",
+          "key": "ActiveModel::API#initialize@0",
+          "bodies": [
+            "008f1dc78489b24b8f90788c5430f3a2d3c162f4ce2fded62371fb3956de67ce"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_assignment.rb",
+          "key": "ActiveModel::AttributeAssignment#assign_attributes@0",
+          "bodies": [
+            "3fd789b33d66b845419f26df117b78198463dbc3fc80ec9ff713ef16062cd89a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_assignment.rb",
+          "key": "ActiveModel::AttributeAssignment#_assign_attribute@0",
+          "bodies": [
+            "6d7a30a6dafcc129b4e6a6f367930de0f33abc278f1c76a09b7eb1ef7a2c428a",
+            "f36dea08f9518180c98c9c69579618a004332ae1d649d7cb8471dea03eafb736"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/forbidden_attributes_protection.rb",
+          "key": "ActiveModel::ForbiddenAttributesProtection#sanitize_for_mass_assignment@0",
+          "bodies": [
+            "31f3db36945013db4cf8cf2e30f7804280da7532e000743730f8313c1f0ca609"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the class of a belongs_to is the one the facts name for it",
+        "no module that a gem puts in front of Active Record's changes how new, create, create!, assign_attributes, update, or update! hands a value to the writer of a belongs_to, or what the writer raises for",
+        "no object that a library gives answers is_a? for the class of a belongs_to without being of it, as the stand-in of a test library does: where the app's own code may define an is_a?, or an object with none of Ruby's methods, the gem says no class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "raises": [
+        "ActiveRecord::Associations::Association#raise_on_type_mismatch!"
+      ]
+    }
+  ]
+}

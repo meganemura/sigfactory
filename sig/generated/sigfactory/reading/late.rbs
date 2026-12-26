@@ -1,0 +1,147 @@
+# Generated from lib/sigfactory/reading/late.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What code that runs after the boot may put ahead of a method that the
+    # booted app answered with: a definition, a module mixed in, or a helper
+    # given to the views. The lookup shows none of them. It is pure: the
+    # caller says what the texts hold, and it knows neither texts nor bodies.
+    class Late
+      # The class whose objects are the views.
+      VIEW: String
+
+      RELATION: String
+
+      # What an example group of RSpec's, and an example in one, are objects
+      # of, beside the modules they mix in.
+      GROUPED: Array[String]
+
+      # How Rails names the module that it makes of an association's block.
+      BLOCK: String
+
+      @blocks: Hash[Classes, Array[String]]
+
+      @answered: Hash[Classes, Hash[[ Entry, Set[Atom] ], bool]]
+
+      @lines: Hash[[ Classes, Atom ], Array[Array[String]]]
+
+      @named: Hash[Classes, Hash[String, Array[String]]]
+
+      @beside: ^(String, String) -> bool
+
+      @helpers: Set[String]?
+
+      @extending: Array[String?]
+
+      @joined: Set[String]
+
+      @mixins: Array[[ String?, String? ]]?
+
+      @definitions: Array[Redefined::Definition]
+
+      # @rbs definitions: Array[Redefined::Definition] -- those that the boot did not run
+      # @rbs mixins: Array[[String?, String?]]? -- each module mixed in later, after what it goes into, both by their last names (ClosedWorld.mixins_later), nil where it may be any, and nil for any at all
+      # @rbs joined: Set[String] -- the last names of the classes that a text puts below another or mixes a module into
+      # @rbs extending: Array[String?] -- the last names of the modules that the texts give to relations, nil for any
+      # @rbs helpers: Set[String]? -- the app's helper modules where a view may get another helper later, nil where none does
+      # @rbs beside: ^(String, String) -> bool -- whether a test, a script, or a page that holds the helper module may answer the name itself
+      # : (Array[Redefined::Definition], mixins: Array[[String?, String?]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?, ?beside: ^(String, String) -> bool) -> void
+      def initialize: (Array[Redefined::Definition], mixins: Array[[ String?, String? ]]?, joined: Set[String], extending: Array[String?], helpers: Set[String]?, ?beside: ^(String, String) -> bool) -> void
+
+      # Whether another method may answer in place of the entry on the value.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Entry, Set[Atom], Classes) -> bool
+      def answers?: (Entry, Set[Atom], Classes) -> bool
+
+      private
+
+      # @rbs mixins: Array[[String?, String?]]
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Array[[String?, String?]], Entry, Set[Atom], Classes) -> bool
+      def ahead_later?: (Array[[ String?, String? ]], Entry, Set[Atom], Classes) -> bool
+
+      # Whether a module with a method of the name goes into a class or module
+      # in which Ruby looks on one of the receivers before it is past the
+      # entry: what a script includes at its top goes into Object, behind the
+      # methods of every other class and of the classes themselves. A class that the booted
+      # app lacks may stand below that of a receiver where a text says so,
+      # and a module that it lacks may have any name.
+      # @rbs host: String?
+      # @rbs name: String?
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (String?, String?, Entry, Set[Atom], Classes) -> bool
+      def mixes?: (String?, String?, Entry, Set[Atom], Classes) -> bool
+
+      # Whether the value may be an example group of RSpec's or an example in
+      # one: a group is a class that RSpec makes, below no class of the
+      # booted app but the ones above every object, and it may mix in any
+      # module.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      # : (Atom, Classes) -> bool
+      def group?: (Atom, Classes) -> bool
+
+      # Whether a module that a scope or an association gives its relations
+      # answers the name: it goes on the object, ahead of every class.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Entry, Set[Atom], Classes) -> bool
+      def extends?: (Entry, Set[Atom], Classes) -> bool
+
+      # Whether the module may have a method of the entry's name.
+      # @rbs name: String?
+      # @rbs entry: Entry
+      # @rbs classes: Classes
+      # : (String?, Entry, Classes) -> bool
+      def gives?: (String?, Entry, Classes) -> bool
+
+      # The classes and modules of the booted app by their last names.
+      # @rbs classes: Classes
+      # : (Classes) -> Hash[String, Array[String]]
+      def named: (Classes) -> Hash[String, Array[String]]
+
+      # @rbs name: String
+      # : (String) -> String
+      def last: (String) -> String
+
+      # Whether the value may be a view, as self in a helper is.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      # : (Atom, Classes) -> bool
+      def view?: (Atom, Classes) -> bool
+
+      # Whether the definition may take the place of the method on one of the
+      # receivers: on some object that the value may be, its owner stands in
+      # the line in which Ruby looks, no later than the entry. One that the booted app lacks counts as
+      # in mixes?, and Redefined names no owner that may be another class.
+      # @rbs definition: Redefined::Definition
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Redefined::Definition, Entry, Set[Atom], Classes) -> bool
+      def defines?: (Redefined::Definition, Entry, Set[Atom], Classes) -> bool
+
+      # Whether the block holds for a class or module in which Ruby looks on
+      # one of the receivers up to the entry, that of the entry included.
+      # @rbs entry: Entry
+      # @rbs on: Set[Atom]
+      # @rbs classes: Classes
+      # : (Entry, Set[Atom], Classes) { (String) -> bool } -> bool
+      def ahead?: (Entry, Set[Atom], Classes) { (String) -> bool } -> bool
+
+      # The classes and modules in which Ruby looks, in its order, on each
+      # object that the atom may be, a class's own methods in angle brackets.
+      # @rbs atom: Atom
+      # @rbs classes: Classes
+      # : (Atom, Classes) -> Array[Array[String]]
+      def lines: (Atom, Classes) -> Array[Array[String]]
+    end
+  end
+end

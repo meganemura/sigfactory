@@ -1,0 +1,2 @@
+- `sigfactory untyped --lines` lists the methods where one line of RBS would settle the most calls, most first, with the line to start from and whether making the method private would do.
+- `sigfactory untyped --roots` no longer checks a file again for every variable it asks about, so it ends in seconds where it took minutes on a file with many instance variables.

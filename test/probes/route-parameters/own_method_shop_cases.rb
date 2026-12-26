@@ -1,0 +1,2 @@
+SHOP = {"write"=>{"config/routes.rb"=>"Rails.application.routes.draw do\n  resources :goods, only: :show\nend\n", "app/controllers/goods_controller.rb"=>"class GoodsController < ActionController::Base\n  def show\n    @seen = read_id(params)\n  end\n\n  private\n\n  def read_id(given) = params[:id] || given[:page]\nend\n"}, "insert"=>[["config/application.rb", "require \"action_mailer/railtie\"", "require \"action_controller/railtie\"\n"]]}.freeze
+CASES = [["control: a method of the controller reads what it is handed", nil, "'1'", "GoodsController#read_id"]].freeze

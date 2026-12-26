@@ -1,0 +1,384 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/recognized_paths: ActionDispatch::Routing::RouteSet#recognize_path",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/lazy_route_set.rb",
+          "key": "Rails::Engine::LazyRouteSet#recognize_path@0",
+          "bodies": [
+            "b462c7690bec36ab664f73aed8656f5a66c5c097181450d85b7e233db4e46f6d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/lazy_route_set.rb",
+          "key": "Rails::Engine::LazyRouteSet#recognize_path_with_request@0",
+          "bodies": [
+            "caac8955ecabd17641b1ee6604133eac83d3f5611763fcd413af55ca61612f6c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#recognize_path@0",
+          "bodies": [
+            "5da58a03b86717ad831b708166b3f79c2ad762ffba61e7d4e3ba24b594d05611"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#recognize_path_with_request@0",
+          "bodies": [
+            "7f206400e32fa147bb03ebb34ff1ffc51a29fd660f56fec55d99692a18d3e1ff"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/router.rb",
+          "key": "ActionDispatch::Journey::Router#recognize@0",
+          "bodies": [
+            "cedebd7bef48cc69ec3fa05420970e120a0c144dbb5a0adeda0ee39cda78ea4a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#path_parameters=@0",
+          "bodies": [
+            "8ff67074ad5e081f6949b2029eef862d35462fcd00d84f95a203f3d22ae901ae",
+            "fe3ab3c356c660c488bd6a1f92e33d3f0e78cac9973349032fd54978d87d4499"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#path_parameters@0",
+          "bodies": [
+            "3cce5e979e8f54a4d3da8d1525cf630541d339956b639e9b7d397364723156c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils.set_binary_encoding@0",
+          "bodies": [
+            "916fb1bd313152dfe7f11e3c83567b8b7780f00aca3ed4475c169de3f4c9491b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils::CustomParamEncoder.encode@0",
+          "bodies": [
+            "d1b6e65a2dc9689a46d914b2a82e345102934cb702ccb223770bfeb1834587d6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils::CustomParamEncoder.encode_for_template@0",
+          "bodies": [
+            "5343343316089c3146e26b216c75dcfaed2b0ae4655cbc874a1ba5eca005e094"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils.set_binary_encoding@0",
+          "bodies": [
+            "ea08c5903353731cd37d08c97d469d63859f81b98ef295bad66f6237978cfc37"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils::CustomParamEncoder.encode@0",
+          "bodies": [
+            "939ecd6f8273bc74e260a16b9efebfe5b6b4faeb26da1326de76331594f98408"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils::CustomParamEncoder.encode_for_template@0",
+          "bodies": [
+            "58cd221d8bbb643fb52df1f3fe2ad920501fd09e0e083fff0a6bde31d8aff830"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Routing::RouteSet",
+          "name": "recognize_path",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "shape": "(untyped path, ?untyped environment)",
+          "type": "(untyped path, ?untyped environment) -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::Engine::LazyRouteSet#recognize_path",
+            "Rails::Engine::LazyRouteSet#recognize_path_with_request",
+            "ActionDispatch::Routing::RouteSet#recognize_path",
+            "ActionDispatch::Routing::RouteSet#recognize_path_with_request",
+            "ActionDispatch::Journey::Router#recognize",
+            "ActionDispatch::Http::Parameters#path_parameters=",
+            "ActionDispatch::Http::Parameters#path_parameters",
+            "ActionDispatch::Request::Utils.set_binary_encoding",
+            "ActionDispatch::Request::Utils::CustomParamEncoder.encode",
+            "ActionDispatch::Request::Utils::CustomParamEncoder.encode_for_template",
+            "ActionDispatch::Http::Utils.set_binary_encoding",
+            "ActionDispatch::Http::Utils::CustomParamEncoder.encode",
+            "ActionDispatch::Http::Utils::CustomParamEncoder.encode_for_template"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Routing::RouteSet#recognize_path_with_request"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no constraint of a route writes the path parameters of the request it is asked about"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/recognized_paths: Rails::Engine::LazyRouteSet#recognize_path",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/lazy_route_set.rb",
+          "key": "Rails::Engine::LazyRouteSet#recognize_path@0",
+          "bodies": [
+            "b462c7690bec36ab664f73aed8656f5a66c5c097181450d85b7e233db4e46f6d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/lazy_route_set.rb",
+          "key": "Rails::Engine::LazyRouteSet#recognize_path_with_request@0",
+          "bodies": [
+            "caac8955ecabd17641b1ee6604133eac83d3f5611763fcd413af55ca61612f6c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#recognize_path@0",
+          "bodies": [
+            "5da58a03b86717ad831b708166b3f79c2ad762ffba61e7d4e3ba24b594d05611"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#recognize_path_with_request@0",
+          "bodies": [
+            "7f206400e32fa147bb03ebb34ff1ffc51a29fd660f56fec55d99692a18d3e1ff"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/router.rb",
+          "key": "ActionDispatch::Journey::Router#recognize@0",
+          "bodies": [
+            "cedebd7bef48cc69ec3fa05420970e120a0c144dbb5a0adeda0ee39cda78ea4a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#path_parameters=@0",
+          "bodies": [
+            "8ff67074ad5e081f6949b2029eef862d35462fcd00d84f95a203f3d22ae901ae",
+            "fe3ab3c356c660c488bd6a1f92e33d3f0e78cac9973349032fd54978d87d4499"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#path_parameters@0",
+          "bodies": [
+            "3cce5e979e8f54a4d3da8d1525cf630541d339956b639e9b7d397364723156c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils.set_binary_encoding@0",
+          "bodies": [
+            "916fb1bd313152dfe7f11e3c83567b8b7780f00aca3ed4475c169de3f4c9491b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils::CustomParamEncoder.encode@0",
+          "bodies": [
+            "d1b6e65a2dc9689a46d914b2a82e345102934cb702ccb223770bfeb1834587d6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils::CustomParamEncoder.encode_for_template@0",
+          "bodies": [
+            "5343343316089c3146e26b216c75dcfaed2b0ae4655cbc874a1ba5eca005e094"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils.set_binary_encoding@0",
+          "bodies": [
+            "ea08c5903353731cd37d08c97d469d63859f81b98ef295bad66f6237978cfc37"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils::CustomParamEncoder.encode@0",
+          "bodies": [
+            "939ecd6f8273bc74e260a16b9efebfe5b6b4faeb26da1326de76331594f98408"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils::CustomParamEncoder.encode_for_template@0",
+          "bodies": [
+            "58cd221d8bbb643fb52df1f3fe2ad920501fd09e0e083fff0a6bde31d8aff830"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::Engine::LazyRouteSet",
+          "name": "recognize_path",
+          "gem": "railties",
+          "path": "lib/rails/engine/lazy_route_set.rb",
+          "shape": "(untyped path, ?untyped environment)",
+          "type": "(untyped path, ?untyped environment) -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::Engine::LazyRouteSet#recognize_path",
+            "Rails::Engine::LazyRouteSet#recognize_path_with_request",
+            "ActionDispatch::Routing::RouteSet#recognize_path",
+            "ActionDispatch::Routing::RouteSet#recognize_path_with_request",
+            "ActionDispatch::Journey::Router#recognize",
+            "ActionDispatch::Http::Parameters#path_parameters=",
+            "ActionDispatch::Http::Parameters#path_parameters",
+            "ActionDispatch::Request::Utils.set_binary_encoding",
+            "ActionDispatch::Request::Utils::CustomParamEncoder.encode",
+            "ActionDispatch::Request::Utils::CustomParamEncoder.encode_for_template",
+            "ActionDispatch::Http::Utils.set_binary_encoding",
+            "ActionDispatch::Http::Utils::CustomParamEncoder.encode",
+            "ActionDispatch::Http::Utils::CustomParamEncoder.encode_for_template"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionDispatch::Routing::RouteSet#recognize_path_with_request"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no constraint of a route writes the path parameters of the request it is asked about"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

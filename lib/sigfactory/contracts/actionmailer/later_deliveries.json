@@ -1,0 +1,274 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionmailer/later_deliveries: ActionMailer::MessageDelivery#deliver_later",
+      "premises": [
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "key": "ActionMailer::MessageDelivery#deliver_later@0",
+          "bodies": [
+            "1da6aa2259611347e3811ff1fb665e56424cb9a698abd1d356f5144c874d65be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "key": "ActionMailer::MessageDelivery#enqueue_delivery@0",
+          "bodies": [
+            "3c6f1682e99fb2c7465711c19d594827212525515a49ca2ed956a9c4e7ea4c42",
+            "ea1b8f767731a58a5448529d55f166b8ead20de345afaaeca79e96769b77151a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/parameterized.rb",
+          "key": "ActionMailer::Parameterized::MessageDelivery#enqueue_delivery@0",
+          "bodies": [
+            "147871c41f0f13019c3865363921ab9e277ab683ca60f1227d5dc2d0f36af93b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core::ClassMethods#set@0",
+          "bodies": [
+            "21bbbed7f0eaeff2ec3de52e2c6e77c09f76cd0255026d20df97daa73ef34f51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#perform_later@0",
+          "bodies": [
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing#enqueue@0",
+          "bodies": [
+            "151e65f6718db1aa1f367247d305eda3bfb68fc1beb8ba7287b095b2e9b6ccb7",
+            "845e13e98c785ef6583359b385c7e69888b3168e7a85118890a43b9d71e8ad6e",
+            "c7a2d698bba8cdf155c4b285b0614e24fb1ad334ca91b4b747ec741f20043df8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#initialize@0",
+          "bodies": [
+            "73927156ccda17cf3cd0b7a83d26996426620a9ce38d1d07ef29b409c173254a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionMailer::MessageDelivery",
+          "name": "deliver_later",
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped options) -> (::ActiveJob::Base | false)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "mail_delivery_jobs",
+          "answered_by": null,
+          "by": [
+            "ActionMailer::MessageDelivery#deliver_later",
+            "ActionMailer::MessageDelivery#enqueue_delivery",
+            "ActionMailer::Parameterized::MessageDelivery#enqueue_delivery",
+            "ActiveJob::Core::ClassMethods#set",
+            "ActiveJob::ConfiguredJob#perform_later",
+            "ActiveJob::Enqueuing#enqueue",
+            "ActiveJob::ConfiguredJob#initialize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionMailer::MessageDelivery#enqueue_delivery",
+            "ActionMailer::Parameterized::MessageDelivery#enqueue_delivery",
+            "ActiveJob::Core::ClassMethods#set",
+            "ActiveJob::ConfiguredJob#perform_later",
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveJob::Base",
+            "ActiveJob::ConfiguredJob"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionmailer/later_deliveries: ActionMailer::MessageDelivery#deliver_later!",
+      "premises": [
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "key": "ActionMailer::MessageDelivery#deliver_later!@0",
+          "bodies": [
+            "4afc500580b677f17c687fd6897766e5f48b99cc87649d1ca3ff16a5828fa5f8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "key": "ActionMailer::MessageDelivery#enqueue_delivery@0",
+          "bodies": [
+            "3c6f1682e99fb2c7465711c19d594827212525515a49ca2ed956a9c4e7ea4c42",
+            "ea1b8f767731a58a5448529d55f166b8ead20de345afaaeca79e96769b77151a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/parameterized.rb",
+          "key": "ActionMailer::Parameterized::MessageDelivery#enqueue_delivery@0",
+          "bodies": [
+            "147871c41f0f13019c3865363921ab9e277ab683ca60f1227d5dc2d0f36af93b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core::ClassMethods#set@0",
+          "bodies": [
+            "21bbbed7f0eaeff2ec3de52e2c6e77c09f76cd0255026d20df97daa73ef34f51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#perform_later@0",
+          "bodies": [
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing#enqueue@0",
+          "bodies": [
+            "151e65f6718db1aa1f367247d305eda3bfb68fc1beb8ba7287b095b2e9b6ccb7",
+            "845e13e98c785ef6583359b385c7e69888b3168e7a85118890a43b9d71e8ad6e",
+            "c7a2d698bba8cdf155c4b285b0614e24fb1ad334ca91b4b747ec741f20043df8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#initialize@0",
+          "bodies": [
+            "73927156ccda17cf3cd0b7a83d26996426620a9ce38d1d07ef29b409c173254a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionMailer::MessageDelivery",
+          "name": "deliver_later!",
+          "gem": "actionmailer",
+          "path": "lib/action_mailer/message_delivery.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped options) -> (::ActiveJob::Base | false)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "mail_delivery_jobs",
+          "answered_by": null,
+          "by": [
+            "ActionMailer::MessageDelivery#deliver_later!",
+            "ActionMailer::MessageDelivery#enqueue_delivery",
+            "ActionMailer::Parameterized::MessageDelivery#enqueue_delivery",
+            "ActiveJob::Core::ClassMethods#set",
+            "ActiveJob::ConfiguredJob#perform_later",
+            "ActiveJob::Enqueuing#enqueue",
+            "ActiveJob::ConfiguredJob#initialize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionMailer::MessageDelivery#enqueue_delivery",
+            "ActionMailer::Parameterized::MessageDelivery#enqueue_delivery",
+            "ActiveJob::Core::ClassMethods#set",
+            "ActiveJob::ConfiguredJob#perform_later",
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveJob::Base",
+            "ActiveJob::ConfiguredJob"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

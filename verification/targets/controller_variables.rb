@@ -52,7 +52,7 @@ module ControllerVariables
 
   def self.run(app, run_folder, output)
     facts = Sigfactory::Workspace.new(app).facts
-    abort "Expected facts with types from bodies enabled" unless facts&.types_from_bodies
+    abort "Expected facts with types from bodies enabled" unless facts&.infer_types
     decisions = JSON.parse(File.read(File.join(app, ".sigfactory/results.json"))).fetch("variables")
     check_calls(JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files"))
     methods = JSON.parse(File.read(File.join(output, "methods.json")))

@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/implements"
+require "rbs"
+require "sigfactory/checker/implements"
 
 # What Implements adds to a Ruby text for the checker: `@implements` on
 # the line a block opens on, where Ruby runs the block on a class or module
@@ -18,6 +19,87 @@ class ImplementsTest < Minitest::Test
     assert_nil Sigfactory::Implements.path(node.call("::"))
     assert_equal "Shop::Order", Sigfactory::Implements.path(node.call("::Shop::Order"))
     assert_equal "Shop::Order", Sigfactory::Implements.path(node.call("Shop::Order"))
+  end
+
+  # Steep reads a type in a note only where the type's own text is all of it,
+  # which the parentheses around a whole union are not part of.
+  def test_a_note_holds_no_parentheses_around_the_whole_type
+    { "(::Set[untyped] | nil)" => "::Set[untyped] | nil", "(^(untyped) -> ::Array[untyped])" => "^(untyped) -> ::Array[untyped]", "((::A | nil))" => "::A | nil",
+      "(::A | ::B) | (::C & ::D)" => "(::A | ::B) | (::C & ::D)", "::Array[(::A | nil)]" => "::Array[(::A | nil)]", "untyped" => "untyped" }.each do |type, bare|
+      assert_equal bare, Sigfactory::Implements.bare(type)
+      assert_equal "x = 1 # @type var x: #{bare}\n", Sigfactory::Implements.locals("x = 1\n", { 1 => ["x", type] })
+      assert_equal "def a # @type self: #{bare}\n", Sigfactory::Implements.noted("def a\n", { 1 => type })
+      assert_equal "def a # @type ivar @x: #{bare}\n", Sigfactory::Implements.held("def a\n", { 1 => ["@x", type] })
+      assert_equal bare, RBS::Parser.parse_type(bare).location.source
+    end
+  end
+
+  # What Grape runs on an endpoint has its class as self: the block of a
+  # route, a filter, and a helper method. `params do` runs on the scope of
+  # the params, and `helpers do` defines its methods in the helpers. A
+  # block with code on the line it opens on has no place for a note.
+  def test_the_blocks_of_a_grape_api_take_an_endpoint_as_self
+    text = <<~RUBY
+      class OrdersApi < Grape::API
+        helpers do
+          def shopper
+            Customer.first
+          end
+        end
+
+        before { shopper }
+
+        params do
+          requires :id, type: Integer do
+          end
+        end
+        get ":id" do
+          shopper
+        end
+      end
+    RUBY
+    known = { "<endpoints:app/api/orders_api.rb>" => "::Grape::Endpoint", "<params:OrdersApi>" => "::Scope", "<endpoint:app/api/orders_api.rb:3>" => "::Helpers1", "<endpoint:app/api/orders_api.rb:8>" => "::Helpers1",
+              "<endpoint:app/api/orders_api.rb:14>" => "::Route1" }
+    written = Sigfactory::Implements.annotate(text, ->(_) { false }, ->(_) {}, ->(name) { known[name] }, "app/api/orders_api.rb")
+    assert_equal ["  helpers do # @implements ::Helpers1", "    def shopper # @type self: ::Helpers1", "  params do # @type self: ::Scope", "  get \":id\" do # @type self: ::Route1"],
+      written.lines(chomp: true) - text.lines(chomp: true)
+    assert_equal text, Sigfactory::Implements.annotate(text, ->(_) { false }, ->(_) {}, ->(_) {}, "app/api/orders_api.rb")
+  end
+
+  # A method named params of another class in the file yields to its own
+  # block, and Ruby gives a block's line with no column, so where two blocks
+  # open on a line neither is known to be the endpoint's.
+  def test_a_block_that_grape_does_not_run_takes_no_endpoint
+    text = <<~RUBY
+      class OrdersApi < Grape::API
+        get(:show) { "ok" }; RESULT = wrap do
+          local_label
+        end
+        Other.class_eval do
+          params do
+            local_label
+          end
+        end
+        namespace :open do
+          params do
+            requires :id
+          end
+        end
+      end
+      class Local
+        def observe
+          params do
+            local_label
+          end
+        end
+        params do
+          local_label
+        end
+      end
+    RUBY
+    known = { "<endpoints:app/api/orders_api.rb>" => "::Grape::Endpoint", "<params:OrdersApi>" => "::Scope", "<endpoint:app/api/orders_api.rb:2>" => "::Helpers1" }
+    written = Sigfactory::Implements.annotate(text, ->(_) { false }, ->(_) {}, ->(name) { known[name] }, "app/api/orders_api.rb")
+    assert_equal [[11, "    params do # @type self: ::Scope"]], written.lines(chomp: true).each_with_index.filter_map { |line, at| [at + 1, line] unless line == text.lines(chomp: true)[at] }
   end
 
   # A Module.new block that extends Concern and has an included block is
@@ -86,6 +168,40 @@ class ImplementsTest < Minitest::Test
     RUBY
   end
 
+  # Rails marks its internal methods so. The note takes the comment's place,
+  # as the checker reads one only where the comment starts with it.
+  def test_a_def_marked_for_rdoc_takes_a_note
+    assert_equal <<~RUBY, annotate(<<~RUBY)
+      module Printable
+        extend ActiveSupport::Concern
+
+        module ClassMethods # @type instance: singleton(::Order)
+          def printable_count # @type self: singleton(::Order)
+            printable.count
+          end
+
+          def listed(name = "# :nodoc:") # by name
+            printable
+          end
+        end
+      end
+    RUBY
+      module Printable
+        extend ActiveSupport::Concern
+
+        module ClassMethods
+          def printable_count # :nodoc:
+            printable.count
+          end
+
+          def listed(name = "# :nodoc:") # by name
+            printable
+          end
+        end
+      end
+    RUBY
+  end
+
   # A concern may write its class methods in a module of its own. RBS knows
   # the module, so it needs no @implements, but its defs run on the class.
   # A module that is not a concern is no promise of who extends it.
@@ -99,8 +215,8 @@ class ImplementsTest < Minitest::Test
             printable.count
           end
 
-          def short = printable.first
-        end
+          def short ; printable.first # @type self: singleton(::Order)
+      end;end
       end
 
       module Plain
@@ -161,7 +277,8 @@ class ImplementsTest < Minitest::Test
           def paid_total # @type self: ::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::GiftOrdersAssociationExtension
             sum(:total)
           end
-        end
+          def newest ; last # @type self: ::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::GiftOrdersAssociationExtension
+      end;end
         has_one :order do
           def total
           end
@@ -173,6 +290,7 @@ class ImplementsTest < Minitest::Test
           def paid_total
             sum(:total)
           end
+          def newest = last
         end
         has_one :order do
           def total
@@ -190,6 +308,7 @@ class ImplementsTest < Minitest::Test
       "Empty = Data.define(:a) do\nend\n",
       "Point = Data.define(:x) do # a point\n  def sum = x\nend\n",
       "Point = Data.define(:x) { def sum = x }\n",
+      "Point = Data.define(:x) do # steep:ignore\n  def sum = x\nend\n",
       "module Labelled\n  class_methods do\n    def prefix = name\n  end\nend\n",
       "module Labelled\n  class_methods do\n    def prefix\n    end\n  end\nend\n"
     ]
@@ -203,7 +322,7 @@ class ImplementsTest < Minitest::Test
   def test_the_methods_of_a_module_one_model_includes_run_on_the_model
     self_of = ->(name) { name == "Rankable" ? "::Order" : nil }
     assert_equal <<~RUBY, annotate(<<~RUBY, self_of: self_of)
-      module Rankable
+      module Rankable # @type instance: ::Order
         def rank # @type self: ::Order
           siblings.count
         end

@@ -13,7 +13,7 @@ Each run of [the Targets workflow](../.github/workflows/targets.yml) writes them
 
 ## A. Rename (`rename`)
 
-The share of the application's methods that tydy renames with sigfactory's signatures alone ([the yardstick](goals.md#the-yardstick), number 1).
+The share of the application's methods that tydy renames with sigfactory's signatures alone ([safe renames](goals.md#safe-renames)).
 
 | Key | Meaning |
 | --- | --- |
@@ -25,17 +25,19 @@ The share of the application's methods that tydy renames with sigfactory's signa
 | `share_of_free` | `free_renamable / (methods - fixed_names)` |
 | `goal_share_of_free` | The goal for `share_of_free`: 0.9 |
 
+A method that tydy renames only if no gem hands a controller on ([the question](open-questions/controllers-kept-by-gems.md)) is in neither share and counts as not renamed. `summary.json` of the rename and the table of runs give such methods as `renamable_on_gems`.
+
 ## B. Check lines (`check`)
 
 The goal is that every line `sigfactory check` prints is true: false lines are zero.
 
 | Key | Meaning |
 | --- | --- |
-| `lines` | The lines with every switch on: `types_from_bodies` and `check_templates` (`full_check.rb`, in the daily run) |
+| `lines` | The lines with every switch on: `infer_types` and `check_templates` (`full_check.rb`, in the daily run) |
 | `places` | The places of those lines: a line that one finding repeats at other places counts once in `lines` and at each place here |
 | `real`, `false`, `unsure`, `asks`, `ungraded` | The places by the verdict the ledger of graded check lines gives them. They add up to `places` |
 | `switches_off` | The lines with every switch off, as an app gets them after `sigfactory init` |
-| `types_from_bodies` | The lines with types from bodies on |
+| `types_from_bodies` | The lines with `infer_types` on. The key keeps the switch's old name, so the history stays one line |
 
 The ledger is `ledger/<target>.jsonl` on the targets branch (`verification/targets/ledger.rb`).
 Use `asks` when the checker asks for a type. A graded `Ruby::UnannotatedEmptyCollection` marked `false` also counts as `asks`. The warning stays in the check.
@@ -52,7 +54,7 @@ The ledger keys them as it keys the app's, and `numbers.rb` says how long that c
 
 ### Everything on (`everything_on`)
 
-Goal 2 and goal 1 with everything on that the run turns on at once: `types_from_bodies`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
+The renames and the check lines with everything on that the run turns on at once: `infer_types`, `check_templates`, and `check_tests`, with the rename stage reading the tests and the compiled templates of that check.
 The daily run already makes these numbers: after the check of the tests, it renames again on the files and signatures of that check (`renamable_tests` in the run's document).
 So this group adds no pass of its own.
 
@@ -62,7 +64,6 @@ So this group adds no pass of its own.
 | `switches` | The switches that were on |
 | `check_lines`, `check_places`, `check_real`, `check_false`, `check_unsure`, `check_asks`, `check_ungraded` | `check` and `check_tests` together. A count is the sum where both sides have it, and `null` otherwise |
 | `seconds` | What the second rename adds to the job (the `rename_tests` and `renamable_tests` steps) |
-| `check_db` | `null`: no run turns `check_db` on yet |
 
 `share_of_free` here and in `rename` do not ask about the same names: once the templates are read, a name that a template holds is no longer fixed from outside.
 
@@ -78,6 +79,8 @@ So this group adds no pass of its own.
 With types from bodies on: `methods` and `methods_typed`, `ivars` and `ivars_typed`, and `untyped_calls`, the calls in the checked code whose receiver is still untyped.
 
 ### What the types stand on (`gamma`)
+
+A typed method is derived: sigfactory's rules worked its type out. Neither count below says that Lean proved the rules that gave the type.
 
 [`gamma_split.rb`](../verification/targets/README.md#split-the-typed-methods-by-the-hypotheses-they-stand-on) writes the signatures again in a copy of the app whose config withdraws every hypothesis a shipped contract assumes, and compares the methods the gem's own rounds type in the two copies.
 
@@ -98,9 +101,10 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 
 | Key | Meaning |
 | --- | --- |
-| `total` | Every slot of the app's own code |
+| `total` | Every slot of the app's own code. A class that only files under `db/` define, such as a migration, is left out |
 | `typed` | The slots the gem writes a type for, with types from bodies on |
-| `by_kind` | `total` and `typed` for each kind: `results`, `parameters`, `ivars` |
+| `interface` | The slots with no class whose signature names only the methods the value needs. `typed` leaves them out, and `causes` counts them, since a cause still keeps the class unknown |
+| `by_kind` | `total`, `typed`, and `interface` for each kind: `results`, `parameters`, `ivars` |
 | `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
 | `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), which get a type once it goes away |
 
@@ -209,7 +213,7 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | Field | Meaning |
 |---|---|
 | `format` | 1 |
-| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `app`, `revision`, `app_revision`, `app_root`, `fixture` | The app, the sigfactory commit that measured, the app's commit, the app's folder in its repository (empty at the root), and the shop fixture's tree |
 | `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
 | `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
 | `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
@@ -218,6 +222,17 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | `methods[].unmet` | The obligations left: `argument_shape`, `overload_completeness`, `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `expansion_correspondence` (a definition a contract writes beside its typed rows, such as one per adapter statement, which no Lean check covers yet), `origin`; empty only when verified |
 | `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
 | `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+The assumptions of a row are the ones its contract states. An empty list
+does not mean that nothing is taken on trust: which class answers a call
+in the booted app, the reading of the gem's source into premises, and the
+checker's own rules are inputs of every verified row
+([Verified RBS Generation](verified-rbs-generation.md#current-scope)).
+
+`sigfactory stats --evidence FILE` counts from this report only when it
+names the same app, by name and by folder, at the same full commit, and the same sigfactory commit
+where sigfactory runs from a checkout, with totals that can be true. The
+commit does not cover edits made since, so the output names the commit.
 
 `--attribute SECONDS` finds the contracts that a definition no typed row
 claims stands on: it writes the signatures without a group of contracts,
@@ -236,20 +251,24 @@ two on `app`, `revision`, and `key`.
 
 ## The dashboard
 
-[The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) after each Targets run on main, once a day, and by hand.
+[The pages workflow](../.github/workflows/pages.yml) draws these numbers on [the project page](https://meganemura.github.io/sigfactory/) on each push to main, after each Targets or Samples run on main, once a day, and by hand. It measures nothing itself, so a push is on the site in minutes.
 `verification/metrics/dashboard.rb` reads `kpi.jsonl` on the `targets` branch: one line per main run, written by `keep_runs.rb` and never trimmed, so the charts go back further than the twenty kept runs.
+The page is in English at the root and in [Japanese](https://meganemura.github.io/sigfactory/ja/) under `ja/`, with a switch at the top right of both. `japanese.rb` makes the second from the first with the sentences of `page.ja.txt`, so both show the same numbers.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
 
 - Type slots: the share of the slots with a type, with the roadmap's gates at 70% (phase 2) and 100% (phase 3), and under it the counts by kind, what the typed slots stand on, and each cause with the slots it alone keeps untyped in each target (`slots`).
-- Types: the share of the app's own methods with a type and the calls on an untyped receiver (`types`), with what the gem's types stand on under the first (`gamma`).
+- Types: the share of the app's own methods with a type (`types`), with what the gem's types stand on under the first (`gamma`).
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
-- Rename (goal 2): the two renamable shares of free names, folded under the charts.
+- Safe renames: the two renamable shares of free names, folded under the charts.
 
-Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `types_from_bodies` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
+Above them, "How much of my app gets typed?" shows the samples that [the samples workflow](../.github/workflows/samples.yml) takes on main when the code changes, for each app with `infer_types` off and on: a table each for the newest, and two charts per app over time, for the places with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
-The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
+The lines are named by the setting and not "default", so a change of the default moves no line. The page's tables and shares take each app's last whole sample from this file and name its commit, which can be older than the page.
+A measurement takes over an hour. One that has started always ends, and of the pushes meanwhile only the newest is measured after it. In the charts over time, a commit where the app was not measured is a gap, and a vertical line marks where the app's revision, its patch, or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
+Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. A sample counts `void` results among `typed` and also under `void`.
+The page has one share, the places that are not `untyped`, so every number of that section rises toward the goal of 100%. A class, an interface, and `void` say different things, so the page names each count beside the share.
 
 The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.

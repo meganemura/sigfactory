@@ -1,0 +1,1 @@
+- `reload` of a record gives the record itself, so `order.reload.total` is checked. Where a gem or a module of the app answers `reload` behind Active Record's own definitions, the type is left out.

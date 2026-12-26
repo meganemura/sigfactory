@@ -39,7 +39,7 @@ class ParentLookupTest < Minitest::Test
       File.write(File.join(root, "lib/sample.rb"), SOURCE)
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       text = Dir.glob(File.join(root, "sig/sigfactory/**/*.rbs")).map { File.read(_1) }.join

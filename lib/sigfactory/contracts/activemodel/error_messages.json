@@ -1,0 +1,112 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activemodel/error_messages: ActiveModel::Errors#full_messages",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#full_messages@0",
+          "bodies": [
+            "2f16357a7a160275f1198649cb6a9a8988c88352c596a4163005c1be3223b611"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#initialize@0",
+          "bodies": [
+            "bfb8873646195e21250fe57f3257cf73e09b07788a498f5a7954645a896d6d27"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#initialize_dup@0",
+          "bodies": [
+            "d93c1113ecd89ffd80255a5a97936ed127366eda28453b7ce984042f902b0c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "key": "ActiveModel::Errors#copy!@0",
+          "bodies": [
+            "a5ff53f7bc8b40df2f2633efb2956527bae5458a42684cbfd9653fb1e2f8a930"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/deep_dup.rb",
+          "key": "Array#deep_dup@0",
+          "bodies": [
+            "fa1fd9fbc41955dba1b0223f8d4c652280b48f5bf911123c15871fbcada120a1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Errors",
+          "name": "full_messages",
+          "gem": "activemodel",
+          "path": "lib/active_model/errors.rb",
+          "shape": "()",
+          "type": "() -> ::Array[untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@errors",
+          "writers": [
+            "copy!"
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Errors#full_messages",
+            "ActiveModel::Errors#initialize",
+            "ActiveModel::Errors#initialize_dup",
+            "ActiveModel::Errors#copy!",
+            "Array#deep_dup"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Errors#errors",
+            "Array#deep_dup"
+          ],
+          "closed": true,
+          "core": [
+            "Array#map"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

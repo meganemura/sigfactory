@@ -11,13 +11,15 @@ module Contracts
     stands_on "actionmailer",
       "lib/action_mailer/base.rb" => [
         "ActionMailer::Base::<<self#method_missing: MessageDelivery.new(self, method_name, ...)",
-        "ActionMailer::Base::<<self#respond_to_missing?: action_methods.include?(method.name) || super",
-        "ActionMailer::Base::<<self#action_methods: methods = super"
+        "ActionMailer::Base::<<self#respond_to_missing?: action_methods.include?(method.name) || super"
       ],
       "lib/action_mailer/message_delivery.rb" => [
         "ActionMailer::MessageDelivery#initialize: @mailer_class, @action, @args = mailer_class, action, args",
         "ActionMailer::MessageDelivery#processed_mailer: mailer.process @action, *@args"
       ]
+    # Version 8.1.4 adds `mail` to the names of Action Mailer's own class. The
+    # ones before it have no such method there, and give Action Pack's.
+    stands_on "actionmailer", { "lib/action_mailer/base.rb" => ["ActionMailer::Base::<<self#action_methods: methods = super"] }, part: :own_names
     stands_on "actionpack", "lib/abstract_controller/base.rb" => [
       [["AbstractController::Base::<<self#action_methods: methods = public_instance_methods(true) - internal_methods"],
        ["AbstractController::Base::<<self#action_methods: @action_methods ||= action_method_symbols.map(&:name).to_set.freeze",

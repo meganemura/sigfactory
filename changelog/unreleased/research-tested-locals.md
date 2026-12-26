@@ -1,0 +1,1 @@
+- A method whose result is a local variable that a test of its class has just let through, as in `text.is_a?(String) ? text : ""`, after `return "" unless text.is_a?(String)`, or in `when String`, has that class as its type, also where the value written to the variable has no type.

@@ -1,0 +1,119 @@
+# Generated from lib/sigfactory/checker/overloads.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a call that passes an untyped argument gives one type whatever
+  # overload the checker picks. The checker takes the first overload an
+  # untyped argument fits, so its type holds for that overload alone; the
+  # type is still exact when every overload the call's shape can reach
+  # returns the same type, as `where(id: x)` gives the relation whichever
+  # overload takes the hash, and, where the call has a block or a lambda,
+  # hands it the same types: it may keep what it gets in a local of the method. An overload is reachable when it takes as many
+  # positional arguments as the call passes, takes its keywords, and takes
+  # or leaves out a block as the call does: a parameter at a position takes
+  # some value, so the shape alone decides. Return types are compared as
+  # text, after the caller expands aliases; never by subtyping.
+  #
+  # It knows no checker, no RBS, and no Ruby syntax.
+  module Overloads
+    # One overload: its positional parameters, its keywords, whether it
+    # takes any keywords and any positionals beyond the named ones (`?` and
+    # `...` take everything), its block, and the type it returns.
+    # block: nil when it takes none, "optional", or "required". yields is
+    # what it hands the block and the callables it takes, as text.
+    class Overload < Data
+      attr_reader required(): Integer
+
+      attr_reader optional(): Integer
+
+      attr_reader rest(): bool
+
+      attr_reader required_keywords(): Array[String]
+
+      attr_reader optional_keywords(): Array[String]
+
+      attr_reader rest_keywords(): bool
+
+      attr_reader block(): String?
+
+      attr_reader returns(): String
+
+      attr_reader any(): bool
+
+      attr_reader yields(): String?
+
+      def self.new: (Integer required, Integer optional, bool rest, Array[String] required_keywords, Array[String] optional_keywords, bool rest_keywords, String? block, String returns, bool any, String? yields) -> instance
+                  | (required: Integer, optional: Integer, rest: bool, required_keywords: Array[String], optional_keywords: Array[String], rest_keywords: bool, block: String?, returns: String, any: bool, yields: String?) -> instance
+
+      def self.members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any, :yields ]
+
+      def members: () -> [ :required, :optional, :rest, :required_keywords, :optional_keywords, :rest_keywords, :block, :returns, :any, :yields ]
+    end
+
+    # What a call passes: positional arguments, with whether one is a
+    # splat (so the count is only a floor), the keywords it names, whether
+    # it splats a hash into keywords, and whether it passes a block. loose
+    # counts the positional arguments at the end that may be nil: `max(nil)`
+    # runs as `max` does, so each of them may be no argument at all.
+    class Call < Data
+      attr_reader positionals(): Integer
+
+      attr_reader splat(): bool
+
+      attr_reader keywords(): Array[String]
+
+      attr_reader keyword_splat(): bool
+
+      attr_reader block(): bool
+
+      attr_reader loose(): Integer
+
+      def self.new: (Integer positionals, bool splat, Array[String] keywords, bool keyword_splat, bool block, Integer loose) -> instance
+                  | (positionals: Integer, splat: bool, keywords: Array[String], keyword_splat: bool, block: bool, loose: Integer) -> instance
+
+      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block, :loose ]
+
+      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block, :loose ]
+    end
+
+    # What the return type of an overload with type parameters of its own
+    # starts with. A call makes its type of the arguments, and the checker
+    # reads a `**hash` as one with symbol keys, which Ruby does not ask for.
+    GENERIC: String
+
+    # The methods of Ruby that take a count or none and raise on a nil, so an
+    # argument that may be nil still counts as one: where `[1].first(count)`
+    # gives a value, it is a list. `max` and `min` run a nil as no argument.
+    COUNTED: Array[String]
+
+    # A call as one method takes it.
+    # @rbs name: String -- the method as a call names it ("::Array#first")
+    # @rbs call: Call
+    # : (String, Call) -> Call
+    def self.taken: (String, Call) -> Call
+
+    # What an overload hands its block and the callables it takes, as text, nil
+    # where it takes none. Two names of one type count as two, which only
+    # keeps a doubt.
+    # @rbs method_type: untyped -- a method type of RBS
+    # : (untyped) -> String?
+    def self.yields: (untyped) -> String?
+
+    # Whether every overload the call can reach returns the same type, and
+    # hands the callables of the call the same.
+    # @rbs overloads: Array[Overload]
+    # @rbs call: Call
+    # : (Array[Overload], Call) -> bool
+    def self.agree?: (Array[Overload], Call) -> bool
+
+    # @rbs overload: Overload
+    # @rbs call: Call
+    # : (Overload, Call) -> bool
+    def self.reachable?: (Overload, Call) -> bool
+
+    # @rbs overload: Overload
+    # @rbs count: Integer
+    # @rbs splat: bool
+    # : (Overload, Integer, bool) -> bool
+    def self.positionals_fit?: (Overload, Integer, bool) -> bool
+  end
+end

@@ -40,7 +40,7 @@ module VerifiedMethods
   # contract (name, assumed); seen: compare's detail; report: its counts.
   # origins: the contracts each otherwise unclaimed definition stands on
   # (attribute), and whether that search finished.
-  def build(members:, contract_of:, seen:, report:, app:, revision:, app_revision: nil, fixture: nil, origins: nil)
+  def build(members:, contract_of:, seen:, report:, app:, revision:, app_revision: nil, app_root: nil, fixture: nil, origins: nil)
     by_key = members.group_by(&:method_name)
     all = seen.fetch(:all)
     claimed = {}
@@ -56,7 +56,7 @@ module VerifiedMethods
     end
     rows.each { |row| row["emitted_key"] &&= public_key(row["emitted_key"]) }
     rows.sort_by! { _1["key"] }
-    document = header(app:, revision:, app_revision:, fixture:).merge(
+    document = header(app:, revision:, app_revision:, app_root:, fixture:).merge(
       "measured" => true, "failure" => nil,
       "attribution" => origins && { "complete" => origins.fetch(:complete), "runs" => origins.fetch(:runs) },
       "methods" => rows, "totals" => totals(rows)
@@ -66,12 +66,12 @@ module VerifiedMethods
   end
 
   # A measurement that did not finish: no list and no totals, never zeros.
-  def failed(reason, app:, revision:, app_revision: nil, fixture: nil)
-    header(app:, revision:, app_revision:, fixture:).merge("measured" => false, "failure" => reason.to_s)
+  def failed(reason, app:, revision:, app_revision: nil, app_root: nil, fixture: nil)
+    header(app:, revision:, app_revision:, app_root:, fixture:).merge("measured" => false, "failure" => reason.to_s)
   end
 
-  def header(app:, revision:, app_revision:, fixture:)
-    { "format" => FORMAT, "app" => app, "revision" => revision, "app_revision" => app_revision, "fixture" => fixture }
+  def header(app:, revision:, app_revision:, app_root:, fixture:)
+    { "format" => FORMAT, "app" => app, "revision" => revision, "app_revision" => app_revision, "app_root" => app_root, "fixture" => fixture }
   end
 
   def contract_row(key, rows_of_key, contract_of, seen, revision)

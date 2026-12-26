@@ -69,9 +69,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see",
+        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made",
         "a mailer's mail and message are read inside its action, while process runs it",
-        "no file of the application defines mail or message again on a mailer"
+        "no file of the application defines mail or message again on a mailer",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -139,9 +140,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see",
+        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made",
         "a mailer's mail and message are read inside its action, while process runs it",
-        "no file of the application defines mail or message again on a mailer"
+        "no file of the application defines mail or message again on a mailer",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -221,9 +223,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made; and the app never calls process or message= through a name built at run time, which sigfactory cannot see",
+        "the app reads mail and message of a mailer inside its action, while process runs it: process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new and never processed holds the message it made",
         "a mailer's mail and message are read inside its action, while process runs it",
-        "no file of the application defines mail or message again on a mailer"
+        "no file of the application defines mail or message again on a mailer",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

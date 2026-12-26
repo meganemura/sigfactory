@@ -1,0 +1,410 @@
+# Generated from lib/sigfactory/repeated_reads.rb with RBS::Inline
+
+module Sigfactory
+  # The defs that read a value again where it may not be the one that an
+  # earlier read gave.
+  #
+  # The checker takes some readers to give the same value twice, so a test of
+  # the first read narrows the second: a reader that a signature writes as an
+  # attribute or marks pure, such as URI::Generic#host, and `[]` of a Hash or
+  # an Array. It forgets that after a call on the same receiver, and not
+  # after one that reaches the object by another way: another local that
+  # holds it, or a method it was handed to. During body inference sigfactory
+  # writes its own readers without the mark (Workspace#settle), and cannot do
+  # so for the signatures of others. A result or a written value may stand on
+  # such a read only where the text shows that nothing between the two can
+  # change an object.
+  #
+  # ChangedReads asks for a change it can name, since a finding needs a
+  # reason. Here what cannot be read counts as a change.
+  #
+  # Pure: the text, the checker's calls, and the names of the readers in, the
+  # defs out, with the lines that carry a value out of them. It knows Prism
+  # and nothing of the checker or files.
+  module RepeatedReads
+    # What the checkers take to be pure with no mark in a signature.
+    KNOWN: Set[String]
+
+    # The classes whose methods change no object but their own, which holds
+    # no other: a call of one is no change of what a reader gives.
+    VALUES: Set[String]
+
+    # The methods of a String that change it in place.
+    IN_PLACE: Set[Symbol]
+
+    # Methods of Ruby's library that change nothing a reader gives. Each body
+    # was read in Ruby 3.4 and 4.0: it asks its own variables, and
+    # Net::HTTP#proxy? keeps the proxy it finds, which no other reader gives.
+    STILL: Set[String]
+
+    # Writers of that library that set the one variable their reader gives,
+    # with the reader's name.
+    ONE_READER: Hash[String, String]
+
+    # The calls that say something of their receiver or their argument to
+    # the checker, whatever the receiver's type.
+    ASKS: Set[Symbol]
+
+    # Arguments that hold no object of the app.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # What Ruby's own methods, and Ruby itself, may call on a value they are
+    # given: `"a" + one` asks it for to_str, and `format("%s", one)` for to_s.
+    CONVERSIONS: Array[Symbol]
+
+    # The calls that change nothing but ask their receiver by another name.
+    ANSWERED_BY: Hash[Symbol, Array[Symbol]]
+
+    # A def that reads a value again: why its result has no type, and the
+    # lines that carry a value in it.
+    class Found < Data
+      attr_reader why(): String
+
+      attr_reader lines(): Set[Integer]
+
+      def self.new: (String why, Set[Integer] lines) -> instance
+                  | (why: String, lines: Set[Integer]) -> instance
+
+      def self.members: () -> [ :why, :lines ]
+
+      def members: () -> [ :why, :lines ]
+    end
+
+    # The defs, by path and first line. calls are the checker's, and pure
+    # names the readers as the checker names what a call reached.
+    # @rbs texts: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs pure: Set[String]
+    # @rbs defined: Names -- the names that the texts of the project define
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], ?Names) -> Hash[[String, Integer], Found]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], ?Names) -> Hash[[ String, Integer ], Found]
+
+    # The reads of the steady results (SteadyResults) that the checker took as
+    # not nil after a test, where a node between the two may give another
+    # value: it writes a variable that the reader's body reads, in the text or
+    # through the project's own methods (NamedWrites). Any call that cannot be
+    # read counted before, as it does for a type (of), and then
+    # `return unless note` held for nothing past a `log("sent")`. Of a read
+    # that is passed on, or given back, the checker may have refused nothing,
+    # so there only a node that names the object counts. read_only names the
+    # methods that change nothing.
+    # @rbs texts: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs steady: Set[String]
+    # @rbs read_only: Set[String]
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
+    def self.unsure: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
+
+    # What the rounds of a run withhold. A def without its type can take the
+    # types away that showed its read, and get its own back in the next
+    # round, and so on for ever: one that is withheld a second time stays so.
+    class Rounds
+      @last: Hash[[ String, Integer ], Found]
+
+      @before: Set[[ String, Integer ]]
+
+      @kept: Hash[[ String, Integer ], Found]
+
+      def initialize: () -> void
+
+      # @rbs found: Hash[[String, Integer], Found]
+      # : (Hash[[String, Integer], Found]) -> Hash[[String, Integer], Found]
+      def add: (Hash[[ String, Integer ], Found]) -> Hash[[ String, Integer ], Found]
+    end
+
+    # The names that the texts give a method: one that changes nothing
+    # elsewhere may do so where a text defines a method under it, with a def,
+    # an alias, define_method, a delegate, or in a string of code.
+    class Names
+      @names: Set[Symbol]
+
+      @patterns: Array[Regexp]
+
+      @asked: Hash[Symbol, bool]
+
+      READERS: Array[String]
+
+      # A definition whose name the text computes may give any that its text
+      # spells.
+      # @rbs texts: Hash[String, String]
+      # : (Hash[String, String]) -> Names
+      def self.of: (Hash[String, String]) -> Names
+
+      # @rbs names: Set[Symbol]
+      # @rbs patterns: Array[Regexp]
+      # : (Set[Symbol], Array[Regexp]) -> void
+      def initialize: (Set[Symbol], Array[Regexp]) -> void
+
+      # : (Symbol) -> bool
+      def include?: (Symbol) -> bool
+    end
+
+    # One file's defs.
+    class Code < ChangedReads::Code
+      @raises: bool
+
+      @defined: Names
+
+      # @rbs defined: Names
+      # @rbs raises: bool -- whether a text gives a method the name raise
+      # : (Names, bool) -> Hash[Integer, Found]
+      def found: (Names, bool) -> Hash[Integer, Found]
+
+      private
+
+      # The first read of the def that an earlier one narrows for the
+      # checker, with a node that may change an object between the two.
+      # @rbs definition: Prism::DefNode
+      # : (Prism::DefNode) -> [Prism::Node, Prism::Node]?
+      def changed_read: (Prism::DefNode) -> [ Prism::Node, Prism::Node ]?
+
+      # Whether the read is only handed to a writer that takes nil too
+      # (ONE_READER), in a statement whose value nobody takes, as in
+      # `link.scheme = uri.scheme`. No type of the project comes from what the
+      # read gives there.
+      # @rbs read: Prism::Node
+      # : (Prism::Node) -> bool
+      def dropped?: (Prism::Node) -> bool
+
+      # Whether the checker may learn something of the value from the way the
+      # read stands: in a condition, through what a condition asks. A read
+      # that only passes the value on, or calls a method on it that says
+      # nothing of it, tells the next read nothing: that one has the type the
+      # signature gives, which holds whatever ran between.
+      # @rbs read: Prism::Node
+      # : (Prism::Node) -> bool
+      def narrows?: (Prism::Node) -> bool
+
+      # Whether a call may say something of its receiver: one of ASKS, one
+      # with `&.`, or any call on a union, whose members the checker tells
+      # apart by what each gives.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def says?: (Prism::CallNode) -> bool
+
+      # A read that the checker may narrow by an earlier one, by what it
+      # names: a call of one of the readers, or `a.x ||= y`, after which `a.x`
+      # is not nil.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String?
+      def pure_read: (Prism::Node) -> String?
+
+      # A node whose value the checker takes to stand, by its shape: a name,
+      # a literal of such, or a call with no block on such; nil for another.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def value: (Prism::Node?) -> String?
+
+      # @rbs receiver: Prism::Node?
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # : (Prism::Node?, Symbol, Array[Prism::Node]) -> String?
+      def named: (Prism::Node?, Symbol, Array[Prism::Node]) -> String?
+
+      # A body that may run again, or later, may follow any node of the def but
+      # one that runs once, before the earlier read.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs key: String
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
+      def change_between: (Array[Prism::Node], String, Prism::Node, Prism::Node) -> Prism::Node?
+
+      # Whether a `retry` runs one of the reads again: it goes back to the
+      # `begin` whose rescue it stands in, and to nothing outside.
+      # @rbs node: Prism::RetryNode
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Prism::RetryNode, Prism::Node, Prism::Node) -> bool
+      def again_after?: (Prism::RetryNode, Prism::Node, Prism::Node) -> bool
+
+      # Whether a node that holds one of the reads, or both, runs between
+      # them. A call runs after its receiver and its arguments and before its
+      # block, so it comes after a test in the ones, as in `clear(uri, uri.host
+      # || (return "x"))`, and before a read in the other. An earlier read with
+      # no condition around it in the node tests nothing.
+      # @rbs node: Prism::Node
+      # @rbs earlier: Prism::Node
+      # @rbs read: Prism::Node
+      # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+      def holds_between?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+      # What runs a part of itself by what another part gives.
+      CONDITIONS: Array[singleton(Prism::Node)]
+
+      # The loops, blocks, and lambdas around a node.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Prism::Node]
+      def bodies: (Prism::Node) -> Array[Prism::Node]
+
+      # : () -> bool
+      def own_raise?: () -> bool
+
+      # Whether the node may give the read another value: any call but one
+      # that changes nothing, since the object may be reached from any.
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      # : (Prism::Node, String) -> bool
+      def may_change?: (Prism::Node, String) -> bool
+
+      # Whether Ruby runs a method that the text does not write, on a value
+      # that may be an object of the app or of a library: to_s in `"#{one}"`,
+      # `===` in `when one`, to_ary in `a, b = one`. A list of a library, such
+      # as a relation, may run the app's code once it is read.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def asks?: (Prism::Node) -> bool
+
+      # : (Prism::Node) -> bool
+      def constant?: (Prism::Node) -> bool
+
+      # : (Array[Symbol]) -> bool
+      def gives_any?: (Array[Symbol]) -> bool
+
+      # Whether a value is one of VALUES or a new collection of them, by how
+      # it is written. A node of its own answers for what is in it.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def plain?: (Prism::Node?) -> bool
+
+      # Whether a method that is handed the arguments may ask one of them
+      # something that the app answers.
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
+      # : (Prism::CallNode, Array[Parameters::Call]) -> bool
+      def asks_given?: (Prism::CallNode, Array[Parameters::Call]) -> bool
+
+      # Whether a call writes a variable that the read does not ask.
+      # @rbs node: Prism::CallNode
+      # @rbs key: String
+      # : (Prism::CallNode, String) -> bool
+      def apart?: (Prism::CallNode, String) -> bool
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def changes_nothing?: (Prism::CallNode) -> bool
+
+      # Whether each member of a type is one of VALUES or nil.
+      # @rbs type: String?
+      # : (String?) -> bool
+      def of_values?: (String?) -> bool
+    end
+
+    # One file's reads of the results that are steady by their bodies.
+    class Bodies < Code
+      @locals: Hash[Symbol, Set[String]]
+
+      @reads: Set[String]
+
+      @named: NamedWrites
+
+      @told: bool
+
+      @object: String?
+
+      # @rbs defined: Names
+      # @rbs raises: bool
+      # @rbs named: NamedWrites
+      # : (Names, bool, NamedWrites) -> Array[ChangedReads::Read]
+      def unsure: (Names, bool, NamedWrites) -> Array[ChangedReads::Read]
+
+      private
+
+      # What holds code of its own.
+      SCOPES: Array[singleton(Prism::Node)]
+
+      # @rbs nodes: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> Array[ChangedReads::Read]
+      def reads_of: (Array[Prism::Node]) -> Array[ChangedReads::Read]
+
+      # The last test that a change comes after, with the change. A test that
+      # every way to the read passes answers for the ones before it.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs key: String
+      # @rbs tests: Array[Prism::CallNode]
+      # @rbs read: Prism::Node
+      # : (Array[Prism::Node], String, Array[Prism::CallNode], Prism::Node) -> [Prism::CallNode, Prism::Node]?
+      def change_after: (Array[Prism::Node], String, Array[Prism::CallNode], Prism::Node) -> [ Prism::CallNode, Prism::Node ]?
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def receiver_of: (Prism::CallNode) -> bool
+
+      # Whether the read is part of a test, or what a case asks about.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def test?: (Prism::CallNode) -> bool
+
+      # The variables that a read stands on: those of its reader's body, and of
+      # each reader on the way to it.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Set[String]
+      def read_by: (Prism::Node?) -> Set[String]
+
+      # Whether the node writes what the read stands on, by what the project's
+      # own methods show, or hands the object to a method that no text and no
+      # signature shows.
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      # : (Prism::Node, String) -> bool
+      def may_change?: (Prism::Node, String) -> bool
+
+      # @rbs written: Set[String]
+      # : (Set[String]) -> bool
+      def hit?: (Set[String]) -> bool
+
+      # Whether a def of the project by one of the names writes what the read
+      # stands on.
+      # : (Array[Symbol]) -> bool
+      def asked_hit?: (Array[Symbol]) -> bool
+
+      # Whether the call hands the object of the read to a method that nothing
+      # shows.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def unread?: (Prism::CallNode) -> bool
+
+      # Whether a library's method that the call reached runs one of the
+      # project's: each for map, <=> for `<`, to_proc for `&one`, a method by
+      # its name for `&:drop`, and method_missing for a name with no def.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def behind?: (Prism::CallNode) -> bool
+
+      # What a list asks its elements for, by the list's method.
+      OF_ELEMENTS: Hash[Symbol, Array[Symbol]]
+
+      # What Ruby's own methods ask an argument for, of CONVERSIONS: a name
+      # such as call or each is one that the app calls by itself.
+      GIVEN: Array[Symbol]
+
+      # A refusal that a method's own mark takes away is false but where such
+      # a call changes the object, and most texts hold one: `check` stays
+      # quiet but where the project's def of the asked name writes what the
+      # read stands on, as a to_s that clears the note does in `"#{self}"`.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def asks?: (Prism::Node) -> bool
+
+      # The names Ruby asks for at a node, with the values it asks.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> [Array[Symbol], Array[Prism::Node?]]
+      def asked_of: (Prism::Node) -> [ Array[Symbol], Array[Prism::Node?] ]
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String
+      def describe: (Prism::Node) -> String
+
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
+      # : (Prism::CallNode, Array[Parameters::Call]) -> bool
+      def asks_given?: (Prism::CallNode, Array[Parameters::Call]) -> bool
+
+      # Whether the call is on the object of the read or takes it, where only
+      # such a call counts.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def names?: (Prism::CallNode) -> bool
+    end
+  end
+end

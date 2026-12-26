@@ -27,8 +27,7 @@ module Contracts
       "lib/active_support/delegation.rb" => ["ActiveSupport::Delegation::<<self#generate: owner.module_eval(method_def.join(\";\"), file, line)"]
     at_run_time "the mailbox's inbound email", assumed: "a mailbox is made by Action Mailbox, by its router or its test helper, " \
       "with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; " \
-      "the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email " \
-      "through a name built at run time, which sigfactory cannot see"
+      "and the app never writes @mail of an inbound email"
     at_run_time "the email's source", free: "the source is any text, and Mail.new parses any text into a Mail::Message, " \
       "so what the message holds is the Mail gem's types, not the source's"
     # It parses a made-up email in a made-up Rails application.

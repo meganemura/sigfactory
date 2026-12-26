@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/steepfile"
+require "sigfactory/checker/steepfile"
 
 # A Steepfile's text with more libraries named: each `library` call lands
 # where Steep reads it for the target meant, and no line moves.
@@ -53,6 +53,41 @@ class SteepfileTest < Minitest::Test
     assert_equal TWO.lines.size, text.lines.size
     looped = "%i[app lib].each do |name|\n  target(name) { check name.to_s }\nend\n"
     assert_equal looped, Sigfactory::Steepfile.with_implicit_nil(looped)
+  end
+
+  # A name goes with its version, and the line breaks of a call stay.
+  def test_a_library_left_out_moves_no_line
+    text = <<~RUBY
+      library "date"
+      target :app do
+        library "json", "fcntl", "io-nonblock:0"
+        library(
+          "weakref", # added by init
+          "tmpdir"
+        )
+        library :weakref
+        check "app"
+      end
+    RUBY
+    left = Sigfactory::Steepfile.without_libraries(text, %w[fcntl io-nonblock weakref])
+    assert_equal <<~RUBY, left
+      library "date"
+      target :app do
+        library("json")
+        library(
+
+
+      "tmpdir")
+        library()
+        check "app"
+      end
+    RUBY
+    assert_equal text.lines.size, left.lines.size
+  end
+
+  def test_a_name_the_text_computes_stays
+    text = "library(*%w[fcntl])\nlibrary NAME\n"
+    assert_equal text, Sigfactory::Steepfile.without_libraries(text, %w[fcntl])
   end
 
   def test_text_before_a_block_that_is_not_ascii_moves_nothing

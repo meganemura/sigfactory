@@ -1,0 +1,690 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/changes_and_counts: ActiveModel::Dirty#changes",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#changes@0",
+          "bodies": [
+            "0e7b5fcf56912e58e7756387a8aa79d8dc9366c900e0165d058e0fa1214a9062"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#mutations_from_database@0",
+          "bodies": [
+            "36a2b0278680e2119c0f6b3ffe839f9c0e875a7659e07b86437512a9a0dd05ab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#mutations_before_last_save@0",
+          "bodies": [
+            "b34c29847054a22d1182e67f7824f2103300f6dc97eb4d10b02a9a0107fe1a4e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#changes_applied@0",
+          "bodies": [
+            "53a27cc7795a15a79e9cbecfd25181a714045c5f2b4ddb0a5df9fc429501b329"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#clear_changes_information@0",
+          "bodies": [
+            "0c1a04bb123ac87f9a48cfaabfa21a437bc78d621f0ec7118d8b4be96d45d7c2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#init_internals@0",
+          "bodies": [
+            "febeae0f4de460427b27fd46695c044463c781859912794f13c3a5b1c18f8f4d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#initialize_dup@0",
+          "bodies": [
+            "50d38ede39a3af5255984f2930e7088ab7eb81c3c0ede1654473258a474f2b0c",
+            "636c0a1c2a505d90ddec57772ffdf896800debfe224c51ec49c8d290826fb271",
+            "936b46e2d9aa128227f0a0f42afd32efbcea86ad7efc167e4cd0549d22b86f04"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#init_internals@0",
+          "bodies": [
+            "789adb00f5f09b29549ed67be20a492d6e69ea7950e7234460b0f0c85aae815d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_mutation_tracker.rb",
+          "key": "ActiveModel::AttributeMutationTracker#changes@0",
+          "bodies": [
+            "bc5c64fc1dce767d2720c237ce95256e31a46d5b0a3a45d90789131c2235cbfb",
+            "e40aaec742171a867bdde18edeca30b0760d6805aa46d370e49f13ae728e0dc4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_mutation_tracker.rb",
+          "key": "ActiveModel::NullMutationTracker#changes@0",
+          "bodies": [
+            "635b5cccfedd9644657aafe258638f7e488af1ccb19dd97cd54a1ac7a13b3165"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Dirty",
+          "name": "changes",
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "shape": "()",
+          "type": "() -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Dirty#changes",
+            "ActiveModel::Dirty#mutations_from_database",
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::Dirty#changes_applied",
+            "ActiveModel::Dirty#clear_changes_information",
+            "ActiveModel::Dirty#init_internals",
+            "ActiveModel::Dirty#initialize_dup",
+            "ActiveRecord::AttributeMethods::Dirty#init_internals",
+            "ActiveRecord::Transactions#restore_transaction_record_state",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Dirty#mutations_from_database",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
+          ],
+          "closed": false,
+          "variables": [
+            "@mutations_from_database",
+            "@mutations_before_last_save"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives what an adapter reads from the database a to_i that gives another class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/changes_and_counts: ActiveModel::Dirty#previous_changes",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#previous_changes@0",
+          "bodies": [
+            "ebee6a1a29d31d318d602d8a28568f17437eff0c526981dbbd289b8856879d79"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#mutations_from_database@0",
+          "bodies": [
+            "36a2b0278680e2119c0f6b3ffe839f9c0e875a7659e07b86437512a9a0dd05ab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#mutations_before_last_save@0",
+          "bodies": [
+            "b34c29847054a22d1182e67f7824f2103300f6dc97eb4d10b02a9a0107fe1a4e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#changes_applied@0",
+          "bodies": [
+            "53a27cc7795a15a79e9cbecfd25181a714045c5f2b4ddb0a5df9fc429501b329"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#clear_changes_information@0",
+          "bodies": [
+            "0c1a04bb123ac87f9a48cfaabfa21a437bc78d621f0ec7118d8b4be96d45d7c2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#init_internals@0",
+          "bodies": [
+            "febeae0f4de460427b27fd46695c044463c781859912794f13c3a5b1c18f8f4d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#initialize_dup@0",
+          "bodies": [
+            "50d38ede39a3af5255984f2930e7088ab7eb81c3c0ede1654473258a474f2b0c",
+            "636c0a1c2a505d90ddec57772ffdf896800debfe224c51ec49c8d290826fb271",
+            "936b46e2d9aa128227f0a0f42afd32efbcea86ad7efc167e4cd0549d22b86f04"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#init_internals@0",
+          "bodies": [
+            "789adb00f5f09b29549ed67be20a492d6e69ea7950e7234460b0f0c85aae815d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_mutation_tracker.rb",
+          "key": "ActiveModel::AttributeMutationTracker#changes@0",
+          "bodies": [
+            "bc5c64fc1dce767d2720c237ce95256e31a46d5b0a3a45d90789131c2235cbfb",
+            "e40aaec742171a867bdde18edeca30b0760d6805aa46d370e49f13ae728e0dc4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_mutation_tracker.rb",
+          "key": "ActiveModel::NullMutationTracker#changes@0",
+          "bodies": [
+            "635b5cccfedd9644657aafe258638f7e488af1ccb19dd97cd54a1ac7a13b3165"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveModel::Dirty",
+          "name": "previous_changes",
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "shape": "()",
+          "type": "() -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveModel::Dirty#previous_changes",
+            "ActiveModel::Dirty#mutations_from_database",
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::Dirty#changes_applied",
+            "ActiveModel::Dirty#clear_changes_information",
+            "ActiveModel::Dirty#init_internals",
+            "ActiveModel::Dirty#initialize_dup",
+            "ActiveRecord::AttributeMethods::Dirty#init_internals",
+            "ActiveRecord::Transactions#restore_transaction_record_state",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
+          ],
+          "closed": false,
+          "variables": [
+            "@mutations_from_database",
+            "@mutations_before_last_save"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives what an adapter reads from the database a to_i that gives another class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/changes_and_counts: ActiveRecord::AttributeMethods::Dirty#saved_changes",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#saved_changes@0",
+          "bodies": [
+            "78c3e6e5dc6e8f5a29721dda63dcbc3e55f58e4d381e3ffde0223e6d37f8b316"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#mutations_from_database@0",
+          "bodies": [
+            "36a2b0278680e2119c0f6b3ffe839f9c0e875a7659e07b86437512a9a0dd05ab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#mutations_before_last_save@0",
+          "bodies": [
+            "b34c29847054a22d1182e67f7824f2103300f6dc97eb4d10b02a9a0107fe1a4e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#changes_applied@0",
+          "bodies": [
+            "53a27cc7795a15a79e9cbecfd25181a714045c5f2b4ddb0a5df9fc429501b329"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#clear_changes_information@0",
+          "bodies": [
+            "0c1a04bb123ac87f9a48cfaabfa21a437bc78d621f0ec7118d8b4be96d45d7c2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#init_internals@0",
+          "bodies": [
+            "febeae0f4de460427b27fd46695c044463c781859912794f13c3a5b1c18f8f4d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/dirty.rb",
+          "key": "ActiveModel::Dirty#initialize_dup@0",
+          "bodies": [
+            "50d38ede39a3af5255984f2930e7088ab7eb81c3c0ede1654473258a474f2b0c",
+            "636c0a1c2a505d90ddec57772ffdf896800debfe224c51ec49c8d290826fb271",
+            "936b46e2d9aa128227f0a0f42afd32efbcea86ad7efc167e4cd0549d22b86f04"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#init_internals@0",
+          "bodies": [
+            "789adb00f5f09b29549ed67be20a492d6e69ea7950e7234460b0f0c85aae815d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_mutation_tracker.rb",
+          "key": "ActiveModel::AttributeMutationTracker#changes@0",
+          "bodies": [
+            "bc5c64fc1dce767d2720c237ce95256e31a46d5b0a3a45d90789131c2235cbfb",
+            "e40aaec742171a867bdde18edeca30b0760d6805aa46d370e49f13ae728e0dc4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_mutation_tracker.rb",
+          "key": "ActiveModel::NullMutationTracker#changes@0",
+          "bodies": [
+            "635b5cccfedd9644657aafe258638f7e488af1ccb19dd97cd54a1ac7a13b3165"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "key": "ActiveRecord::AttributeMethods::Dirty#reload@0",
+          "bodies": [
+            "75a6cc28822346a7289262ff51c0ac74c558eec3d43db71ebc02cbf3984364c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::AttributeMethods::Dirty",
+          "name": "saved_changes",
+          "gem": "activerecord",
+          "path": "lib/active_record/attribute_methods/dirty.rb",
+          "shape": "()",
+          "type": "() -> ::Hash[untyped, untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::AttributeMethods::Dirty#saved_changes",
+            "ActiveModel::Dirty#mutations_from_database",
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::Dirty#changes_applied",
+            "ActiveModel::Dirty#clear_changes_information",
+            "ActiveModel::Dirty#init_internals",
+            "ActiveModel::Dirty#initialize_dup",
+            "ActiveRecord::AttributeMethods::Dirty#init_internals",
+            "ActiveRecord::Transactions#restore_transaction_record_state",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveModel::Dirty#mutations_before_last_save",
+            "ActiveModel::AttributeMutationTracker#changes",
+            "ActiveModel::NullMutationTracker#changes"
+          ],
+          "closed": false,
+          "variables": [
+            "@mutations_from_database",
+            "@mutations_before_last_save"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives what an adapter reads from the database a to_i that gives another class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/changes_and_counts: ActiveRecord::Querying#count_by_sql",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "key": "ActiveRecord::Querying#count_by_sql@0",
+          "bodies": [
+            "0bfb14d0d954f7cef770f1752fcc77da61e6620a4bf0a1e78e2d172aeb7d1274",
+            "2b8a47c2323198c990505d93dead6232500088869f7f2c37d33f0b1b180b9501"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_handling.rb",
+          "key": "ActiveRecord::ConnectionHandling#with_connection@0",
+          "bodies": [
+            "2dbca9d5ed6b7348b76043bd58d92f210bc1af9ef920807c5dc91dec95920dab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
+          "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection@0",
+          "bodies": [
+            "16294bf9b231314850e0c6e82b4c8f24466157733cda4481614942f54762514c",
+            "6884e9bed4f0327f628f133f406d66f6275cfd8469f0682cd8b6393681656930",
+            "f66197e43f110893a6b04d29a2e5d9333a072b7cb0e15ec1f8663891aedfdf09"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Querying",
+          "name": "count_by_sql",
+          "gem": "activerecord",
+          "path": "lib/active_record/querying.rb",
+          "shape": "(untyped sql)",
+          "type": "(untyped sql) -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Querying#count_by_sql",
+            "ActiveRecord::ConnectionHandling#with_connection",
+            "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::ConnectionHandling#with_connection"
+          ],
+          "closed": false,
+          "kept_names": [
+            "to_i"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives what an adapter reads from the database a to_i that gives another class"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

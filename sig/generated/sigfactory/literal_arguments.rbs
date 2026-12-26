@@ -1,0 +1,55 @@
+# Generated from lib/sigfactory/literal_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # The types of the arguments that a text writes as a literal. A rule that
+  # doubts what the checker says of a line, since a local there may hold
+  # another value by then, says nothing against `new(max_idle: 1)`: the
+  # argument is what the text spells.
+  #
+  # It is pure: a text in, and for each line and method name the types of the
+  # literals that every call of the name on that line passes, out. A call
+  # keeps its place only where no splat stands in front of it.
+  module LiteralArguments
+    NONE: [ Hash[Integer, String], Hash[String, String] ]
+
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, String], [Hash[Integer, String], Hash[String, String]]]
+    def self.of: (String) -> Hash[[ Integer, String ], [ Hash[Integer, String], Hash[String, String] ]]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Hash[Integer, String], Hash[String, String]]
+    def self.passed: (Prism::CallNode) -> [ Hash[Integer, String], Hash[String, String] ]
+
+    # The calls, by line and name, that write a key the text does not show
+    # beside others: in `stow(label: 1, key => :s)` the key may be label too,
+    # and its value then takes the place of the 1. The checkers type the call
+    # by the keys that are spelled.
+    # @rbs text: String
+    # : (String) -> Set[[Integer, String]]
+    def self.with_computed_keys: (String) -> Set[[ Integer, String ]]
+
+    # @rbs hash: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> bool
+    def self.computed_key?: (Prism::KeywordHashNode) -> bool
+
+    # The keys that a text shows not to be another keyword.
+    KEYS: Array[singleton(Prism::Node)]
+
+    # The call with no type for what it passes by a key.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Parameters::Call
+    def self.keyless: (Parameters::Call) -> Parameters::Call
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.type: (Prism::Node) -> String?
+
+    # The call with nothing left of what the checker said of its arguments
+    # but the literals, and self, whose class the text gives
+    # (SelfArguments) and no local changes.
+    # @rbs call: Parameters::Call
+    # @rbs literals: [Hash[Integer, String], Hash[String, String]]
+    # : (Parameters::Call, [Hash[Integer, String], Hash[String, String]]) -> Parameters::Call
+    def self.kept: (Parameters::Call, [ Hash[Integer, String], Hash[String, String] ]) -> Parameters::Call
+  end
+end

@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a method that a call replaces through a send of a literal name (`Box.send(:define_singleton_method, :title)`), `redefine_method`, or a call of Forwardable stays untyped, as with the direct call.

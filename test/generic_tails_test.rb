@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/generic_tails"
+require "sigfactory/checker/generic_tails"
 
 # Which defs the generic tail rule reads as a write and a read of a local,
 # and that it moves no line and no column.
@@ -74,5 +74,22 @@ class GenericTailsTest < Minitest::Test
     RUBY
     assert_equal [2, 5], found.defs
     assert_equal 2, found.text.scan(";v").size
+  end
+
+  # The checker reads the last call against the skeleton's `-> untyped`
+  # and takes the element from there, unless the text hands it a local.
+  def test_a_result_takes_what_the_block_of_the_last_call_gives
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = %(probe) }")
+      File.write(File.join(root, "lib/probe.rb"), "class Box\n  def names\n    [1, 2].map { |each| each.to_s }\n  end\n\n  def early(done)\n    [1, 2].map { |each| next if done; each.to_s }\n  end\nend\n")
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      types = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").to_h { [_1["name"], _1["type"]] }
+      assert_equal({ "names" => "::Array[::String]", "early" => nil }, types)
+    end
   end
 end

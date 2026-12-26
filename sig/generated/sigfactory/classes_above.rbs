@@ -1,0 +1,126 @@
+# Generated from lib/sigfactory/classes_above.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of the libraries, the classes that the process holds, and
+  # the names of some classes as the app writes them in, the name of every
+  # class that may stand above one of them out. A def in the body of a class
+  # runs on objects of that class and of the ones below it alone, so a call
+  # there on its own self comes to a private method of the app only where the
+  # class stands above the app's, or below it (LibraryCalls).
+  #
+  # No nesting is resolved: a written name stands for each class whose whole
+  # name ends with it, which can only add a class. A name that no text and
+  # no class of the process shows, one that a text gives a value, and a
+  # superclass that a text computes say nothing, and then every class may
+  # stand above.
+  #
+  # It knows no gem, no file, and no Rails.
+  class ClassesAbove
+    # Ruby puts these above each class.
+    TOP: Array[String]
+
+    # A class statement of a text, with the whole names that it may have, and
+    # the superclass as written, nil where the text computes one.
+    class Statement < Data
+      attr_reader names(): Array[String]
+
+      attr_reader superclass(): String?
+
+      attr_reader computed(): bool
+
+      def self.new: (Array[String] names, String? superclass, bool computed) -> instance
+                  | (names: Array[String], superclass: String?, computed: bool) -> instance
+
+      def self.members: () -> [ :names, :superclass, :computed ]
+
+      def members: () -> [ :names, :superclass, :computed ]
+    end
+
+    # The classes of the libraries, by last name, whose objects may be one of
+    # the app's: a class that may stand above the app's own, or below it, as
+    # a gem's controller below ApplicationController does. One whose name a
+    # text gives a value, or whose superclass a text computes, may be any.
+    class Related
+      @above: Set[String]
+
+      @own: Set[String]
+
+      @classes: ClassesAbove
+
+      @found: Hash[String, bool]
+
+      # @rbs above: Set[String]
+      # @rbs own: Set[String]
+      # @rbs classes: ClassesAbove
+      # : (Set[String], Set[String], ClassesAbove) -> void
+      def initialize: (Set[String], Set[String], ClassesAbove) -> void
+
+      # @rbs host: String
+      # : (String) -> bool
+      def include?: (String) -> bool
+    end
+
+    @texts: Enumerable[String]
+
+    @loaded: Hash[String, Array[String]]
+
+    # What the answers took from the loaded classes: for each name that was
+    # looked up, the classes that it may be. The same texts give the same
+    # answers to a process that holds the same ones.
+    attr_reader looked_up: Hash[String, Hash[String, Array[String]]]
+
+    # Loaded gives, for each class that the process holds, the ones above
+    # it: a class that C code or `Class.new` makes stands in no text.
+    # @rbs texts: Enumerable[String]
+    # @rbs loaded: Hash[String, Array[String]]
+    # : (Enumerable[String], Hash[String, Array[String]]) -> void
+    def initialize: (Enumerable[String], Hash[String, Array[String]]) -> void
+
+    # The classes of the process that a written name may be.
+    # @rbs loaded: Hash[String, Array[String]]
+    # @rbs written: String
+    # : (Hash[String, Array[String]], String) -> Hash[String, Array[String]]
+    def self.held: (Hash[String, Array[String]], String) -> Hash[String, Array[String]]
+
+    # The classes that may stand above one of the given names, themselves
+    # among them, or nil for any class. A name that an app's text writes for
+    # its own class says so (own), since no library has to show it.
+    # @rbs names: Array[String]
+    # @rbs own: Array[String]
+    # : (Array[String], Array[String]) -> Set[String]?
+    def of: (Array[String], Array[String]) -> Set[String]?
+
+    # The same by the last name of each.
+    # @rbs names: Array[String]
+    # @rbs own: Array[String]
+    # : (Array[String], Array[String]) -> Set[String]?
+    def lasts: (Array[String], Array[String]) -> Set[String]?
+
+    # What is related to classes of the app, each given as a line of names
+    # that ends with its own, with a `?` after one that no text of the app
+    # opens (GivenNames.asked). A line of one name says that any class may
+    # stand above, and then there is no answer.
+    # @rbs lines: Array[Array[String]]
+    # : (Array[Array[String]]) -> Related?
+    def related: (Array[Array[String]]) -> Related?
+
+    # Whether a class may be what a text writes by a name.
+    # @rbs written: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def self.may_be?: (String, String) -> bool
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # The class statements of these last names in the texts, or nil where a
+    # text gives one of the parts a value, which may be any class or module.
+    # @rbs names: Array[String]
+    # @rbs parts: Array[String]
+    # : (Array[String], Array[String]) -> Array[Statement]?
+    def statements: (Array[String], Array[String]) -> Array[Statement]?
+  end
+end

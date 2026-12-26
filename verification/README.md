@@ -11,6 +11,7 @@ A file goes in the directory of the Ruby or Rails behavior its contract describe
 A generator, its conformance, its certificate writer, and its test sit together. Every Lean model of these directories sits in `lean/`, and generated certificates import it by its bare module name.
 A new contract does not go into an area directory: it gets a folder of its own under [contracts/](contracts/README.md), with its Lean model in it, and the pipeline finds it there. The contracts of the area directories move there one at a time.
 `check.sh` fails when a `.rb` or `.lean` file sits directly in `verification/`, and when a file of `readers/` loads a file of another folder.
+Shared code here calls `lib/` through the entries that [metrics/lib_entries.rb](metrics/lib_entries.rb) names. A test, a conformance, and a contract may name the one file of `lib/` they are about. `check.sh` fails on any other use that [the list](metrics/lib_entries.txt) does not hold.
 
 | Directory | What its contracts describe |
 | --- | --- |
@@ -27,10 +28,28 @@ A new contract does not go into an area directory: it gets a folder of its own u
 | [metrics/](metrics) | The daily counts of the Lean models and of what a target calls and types, and the Rails features they are counted by |
 | [targets/](targets) | The target applications, as submodules at their pinned commits: CodeTriage, Lobsters, Writebook, and Campfire. `run.sh` prepares CodeTriage or Lobsters and runs the static portable check on it |
 | [semantics/](semantics) | Core Ruby semantics, total Prism translation with havoc, and soundness experiments |
+| [library_places/](library_places/README.md) | What Ruby's own methods ask of a value, from calls of them. It writes `lib/sigfactory/ruby_places.json` |
+| [grape/](grape) | The types of a Grape endpoint's params and the names of a Grape entity, held to real requests. CI runs both |
+| [graphql/](graphql) | The arguments of a GraphQL mutation and an input object, held to real queries. CI runs it |
+| [interface_parameters/](interface_parameters/README.md) | The paper, the trial, and the Lean model behind a parameter typed by an interface of what its body calls |
+| [interface_stored/](interface_stored/README.md) | The paper behind the same for a parameter that an instance variable keeps |
+| [promises/](promises/README.md) | When a type that a person or an agent wrote is true: the places where it can leak, with a Lean proof that the list is complete in its model |
+
+The folders below hold research that no stage of the pipeline loads. What one of them found and the gem uses is in `lib/` or in a contract. `check.sh` still runs their tests, so a new experiment that has a test may go here, and one that a run needs may not.
+
+| Directory | What it studied |
+| --- | --- |
+| [experiments/](experiments) | Lean models and Ruby checks of single method forms, which [verified_changes/](verified_changes/README.md) loads |
+| [verified_changes/](verified_changes/README.md) | Edits of Rails source that carry a Lean certificate local to one method |
+| [inference/](inference/FLOW.md) | Conditional propagation of types through blocks, locks, and memos |
+| [dispatch/](dispatch/actions) | Which paths reach a controller action of Writebook |
+| [research/](research) | The scripts behind two journal entries: [which Rails axiom moves a type](research/rails_axioms/README.md) and [the projection of slots under premises](research/slot_projection/README.md) |
+
+`check.sh` fails when a folder of `verification/` has no row here.
 
 `check.sh` is the one entry point here: it checks what a plain checkout can. `pipeline/lean_smoke.sh` runs the shop smoke plan.
 `check.sh` finds what it runs: every `*_test.rb` and every `.lean` file under `verification/`, several at a time. So a new test or model adds no line to it, and a test that nothing runs cannot exist. It goes on after a failure and names each failed step at the end.
-A Lean file imports a file of its own folder by its bare name, and `check.sh` compiles that file first.
+A Lean file imports a file by its bare name, and `check.sh` compiles that file first: the one of its own folder, or else the one of another folder.
 `pipeline/run.sh`, which `pipeline/lean_smoke.sh` and `targets/run.sh` call, runs the conformances, the validation of each contract's signatures, and the certificates several at a time, up to `SIGFACTORY_JOBS` (the processors by default); `SIGFACTORY_JOBS=1` runs them one at a time. The output is the one a run of one at a time writes, with one exception: the seconds in `stages.tsv` of steps that ran at the same time overlap.
 The smoke plan ends with [`pipeline/call_verdicts.rb`](pipeline/call_verdicts.rb), which holds calls on the shop to the verdict each should get from the signatures the pipeline wrote: accepted or refused. It writes calls on the shop's models, associations, concerns, and tests into a copy of the checked folder of the pipeline's output, and checks each against those signatures.
 A verdict the pipeline does not give yet is a known hole in [`pipeline/call_holes.txt`](pipeline/call_holes.txt), and that list may only shrink: the run fails when a held verdict is lost, when a hole closes and stays on the list, or when the number of holes changes. Remove a hole from the list when a change closes it.

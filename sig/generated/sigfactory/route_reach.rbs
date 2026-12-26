@@ -11,6 +11,9 @@ module Sigfactory
     # A call that runs a method whose name the text does not give.
     SENDS: Array[Symbol]
 
+    # The others that take the name of a method that they run, or give.
+    ASKS: Array[Symbol]
+
     DISPATCH: Array[Symbol]
 
     FILTER: Regexp
@@ -55,6 +58,12 @@ module Sigfactory
     # : (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
     def self.walk: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
 
+    # The methods a statement of a module gives an object that includes it,
+    # and the reads in it. A read outside such a method may run anywhere, so
+    # it names no method and never holds.
+    # : (Prism::Node, Hash[String, untyped]) -> void
+    def self.read_module: (Prism::Node, Hash[String, untyped]) -> void
+
     # : (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
     def self.inner: (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
 
@@ -62,6 +71,12 @@ module Sigfactory
     # none, so its class reads as one with no methods.
     # : (Prism::Node?) -> Array[Prism::Node]
     def self.statements: (Prism::Node?) -> Array[Prism::Node]
+
+    # The names of the methods that a body has Rails call for the name of the
+    # layout, which every render of a view asks, a render with no request
+    # included.
+    # : (Prism::Node?) -> Array[String]
+    def self.layouts_in: (Prism::Node?) -> Array[String]
 
     # : (Prism::ClassNode, Hash[String, untyped]) -> void
     def self.read_class: (Prism::ClassNode, Hash[String, untyped]) -> void
@@ -273,6 +288,101 @@ module Sigfactory
     # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
     def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
 
+    # The reads in the modules that controllers include, as `held` gives
+    # those of the classes. Any action of a controller that includes the
+    # module may run its methods, so a read holds only where every route of
+    # every such controller gives the key. A method that nothing but callbacks
+    # runs (`observed["by_callback"]`) asks only the routes of the actions
+    # that they run for. `observed` names the modules that
+    # nothing but controllers holds ("shared"), with the methods that a
+    # library may call by name; a read in any other module is left out.
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held_in_modules: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
+
+    # Whether a callback of the dispatched class runs the method for the action.
+    # : (Hash[String, untyped], String, String) -> bool
+    def self.ran?: (Hash[String, untyped], String, String) -> bool
+
+    # The macros that give a callback the name of the method it runs.
+    CALLBACKS: Array[Symbol]
+
+    # The macros above and the two of Active Support that they stand on.
+    MACROS: Array[Symbol]
+
+    # Which of the names nothing but a callback runs: over all the texts, the
+    # word stands in the one def of the name and as a symbol straight among
+    # the arguments of a macro of callbacks, and nowhere else, a comment or a
+    # page included. The actions come from the booted app, which runs in one
+    # environment, so each of those calls stands straight in the body of a
+    # class or a module, or in an `included` block, and writes its actions
+    # out: no condition around it and no name in it says another thing in
+    # production. A macro of the app that takes a computed name may name any
+    # method. `others` are the texts of libraries and views, where the word is
+    # asked for alone. A method that no callback names is not one of them: it
+    # asks the routes of every action, as any other method does.
+    # : (Array[String], Array[String], ?Array[String]) -> Array[String]
+    def self.by_callback: (Array[String], Array[String], ?Array[String]) -> Array[String]
+
+    # Whether what stands straight in the node runs once wherever the file is
+    # loaded: the body of a class or a module, or an `included` block.
+    # : (Prism::Node) -> bool
+    def self.bare_body?: (Prism::Node) -> bool
+
+    # Whether the call of a macro writes its actions out. `if:` and `unless:`
+    # only take runs away, so their values may be any.
+    # : (Prism::CallNode) -> bool
+    def self.written_out?: (Prism::CallNode) -> bool
+
+    # Whether a macro of callbacks takes a value whose name the text does not
+    # show, or its own name is handed on, as `send(:before_action, name)` does.
+    # : (Prism::Node) -> bool
+    def self.computed_macro?: (Prism::Node) -> bool
+
+    # The methods of modules that a view may run, as `unrouted` gives those
+    # of the classes: by a name that a view, a helper, a layout, or a hook
+    # calls, or through a method that one of them reaches.
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[String, String]]
+    def self.viewed_in_modules: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[ String, String ]]
+
+    # Whether a text names the module in another place than its own
+    # definition and an `include` that stands straight in the body of a class or
+    # a module which holds the module in the booted app too, so an object
+    # that no route reached may hold its methods. An `include` in a block, as
+    # that of RSpec's anonymous controller, or of a class that only a test
+    # loads may be on any object. The last name of a path stands for the
+    # whole of it.
+    # @rbs text: String
+    # @rbs name: String
+    # : (String, String) { (String) -> bool } -> bool
+    def self.handed_module?: (String, String) { (String) -> bool } -> bool
+
+    # What each `include` straight in the body of a class or a module takes,
+    # with the path of the class or module.
+    # @rbs tree: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[[String, Array[Prism::Node]]]
+    def self.included_in: (Prism::Node, Array[String]) -> Array[[ String, Array[Prism::Node] ]]
+
+    # The methods of the controllers that a view may run, each with its
+    # class: `GoodsController.render(:show)` and a broadcast render a view
+    # with a controller that no route reached, whose parameters are empty.
+    # The view runs what `helper_method` names and what it calls on its
+    # controller, and the render itself asks for the layout and runs the
+    # methods that a library calls by name.
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[String, String]]
+    def self.unrouted: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[ String, String ]]
+
+    # What Rails calls by name only for the action of a request.
+    RUN_BY_REQUEST: Array[String]
+
+    # Whether the def on the line of the text hands the action on as it came:
+    # it calls `super` with what it was given alone, and writes no argument.
+    # : (String, Integer) -> bool
+    def self.hands_action_on?: (String, Integer) -> bool
+
+    # : (Prism::DefNode) -> bool
+    def self.passes_on?: (Prism::DefNode) -> bool
+
     # The reason no read holds in this application, or nil.
     # : (Hash[String, untyped], Hash[String, untyped]) -> String?
     def self.everywhere: (Hash[String, untyped], Hash[String, untyped]) -> String?
@@ -288,8 +398,11 @@ module Sigfactory
     # params of a class is its own where it has typed keys, and the nearest
     # ancestor's otherwise, so a key of a class must hold in each
     # descendant that keeps its params.
-    # : (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String]) -> Hash[String, Array[String]]
-    def self.typed: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String]) -> Hash[String, Array[String]]
+    # Where the caller gives `above`, it says for each class and module where
+    # Ruby looks for a method after it, modules included, so a module's params
+    # may stand before the superclass's.
+    # : (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
+    def self.typed: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
 
     # The class whose params a read in this class's methods reaches.
     # : (String?, Hash[String, Array[String]], Hash[String, String?]) -> String?

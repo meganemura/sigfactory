@@ -36,7 +36,7 @@ class ContractsKeyTest < Minitest::Test
 
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       FileUtils.mkdir_p(File.join(dir, "app/controllers"))
       File.write(File.join(dir, "app/controllers/request_notes_controller.rb"), READER)
 

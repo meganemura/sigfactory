@@ -1,0 +1,137 @@
+# Generated from lib/sigfactory/checker/self_notes.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the text the checker reads out, with a note that
+  # gives a local that holds `self` its class, where a block reads the local:
+  #
+  #     def answer(klass)
+  #       me = self # @type var me: ::Order
+  #       klass.define_method(:number) { me.number }
+  #     end
+  #
+  # The checker keeps the word `self` as the type of `me` and reads that word
+  # again in the block, where self is another object, so it refuses
+  # `me.number` there, or gives it the type of another class's method.
+  #
+  # A note never says more than the code. The type is the class the def is
+  # written in, or the one a note on the def's line gives, and the local is
+  # written once in the def, by that `me = self`. The class is wider than
+  # `self` (a def whose signature returns `self` cannot return it), so a note
+  # for the whole def stands only where each read outside the blocks that run
+  # on another object calls a method, and where no signature of the app's own
+  # declares the def: `done = me.itself` gives the class there too, and the
+  # value may leave the def through any local. Else the note goes on the
+  # line such a block opens on, and holds in the block. Where neither can
+  # stand, the text stays as it is. A note goes only at the end of a line with
+  # no comment, so no line and no column moves.
+  #
+  # It knows Prism and nothing of Steep, Rails, or files.
+  module SelfNotes
+    # The calls whose block runs on another object, on any receiver, and the
+    # ones that make a class, by the constant they are called on.
+    ELSEWHERE: Array[Symbol]
+
+    MAKERS: Hash[Symbol, Symbol]
+
+    # The nodes with locals of their own.
+    CLOSED: Array[singleton(Prism::Node)]
+
+    TOLD: Regexp
+
+    # A def with the type of self in it, and whether its own signature may ask
+    # it for `self`.
+    class Owned < Data
+      attr_reader node(): Prism::DefNode
+
+      attr_reader type(): String
+
+      attr_reader signed(): bool
+
+      def self.new: (Prism::DefNode node, String type, bool signed) -> instance
+                  | (node: Prism::DefNode, type: String, signed: bool) -> instance
+
+      def self.members: () -> [ :node, :type, :signed ]
+
+      def members: () -> [ :node, :type, :signed ]
+    end
+
+    # A read of a local: the nodes around it, from the def down.
+    class Read < Data
+      attr_reader node(): Prism::LocalVariableReadNode
+
+      attr_reader around(): Array[Prism::Node]
+
+      def self.new: (Prism::LocalVariableReadNode node, Array[Prism::Node] around) -> instance
+                  | (node: Prism::LocalVariableReadNode, around: Array[Prism::Node]) -> instance
+
+      def self.members: () -> [ :node, :around ]
+
+      def members: () -> [ :node, :around ]
+    end
+
+    # @rbs text: String
+    # @rbs instance_of: ^(String) -> String?
+    # : (String, ^(String) -> String?) -> String
+    def self.noted: (String, ^(String) -> String?) -> String
+
+    # The defs in the bodies of named classes, and in `class << self` there,
+    # and each def anywhere with a note of its own on its line, with the type
+    # of self in it. A def in a block belongs to whoever runs the block.
+    # @rbs node: Prism::Node
+    # @rbs name: String?
+    # @rbs singleton: bool
+    # @rbs instance_of: ^(String) -> String?
+    # @rbs comments: Hash[Integer, String]
+    # : (Prism::Node, String?, bool, ^(String) -> String?, Hash[Integer, String]) -> Array[Owned]
+    def self.owned: (Prism::Node, String?, bool, ^(String) -> String?, Hash[Integer, String]) -> Array[Owned]
+
+    # The name of a body whose class the text does not say, and the names of
+    # classes.
+    UNNAMED: String
+
+    CLASS: Regexp
+
+    # @rbs each: Owned
+    # @rbs comments: Hash[Integer, String]
+    # @rbs lines: Array[String]
+    # : (Owned, Hash[Integer, String], Array[String]) -> Hash[Integer, String]
+    def self.notes_of: (Owned, Hash[Integer, String], Array[String]) -> Hash[Integer, String]
+
+    # Every read of a local in the def, and the name of every local it binds,
+    # each time it does.
+    # @rbs node: Prism::Node
+    # @rbs around: Array[Prism::Node]
+    # @rbs reads: Array[Read]
+    # @rbs bound: Array[Symbol]
+    # : (Prism::Node, Array[Prism::Node], Array[Read], Array[Symbol]) -> void
+    def self.gather: (Prism::Node, Array[Prism::Node], Array[Read], Array[Symbol]) -> void
+
+    # The outermost block around the read, nil where none is.
+    # @rbs read: Read
+    # : (Read) -> Prism::Node?
+    def self.inside: (Read) -> Prism::Node?
+
+    # The outermost block around the read that runs on another object, nil
+    # where none does.
+    # @rbs read: Read
+    # : (Read) -> Prism::BlockNode?
+    def self.elsewhere: (Read) -> Prism::BlockNode?
+
+    # Whether the read is only the receiver of a call.
+    # @rbs read: Read
+    # : (Read) -> bool
+    def self.called?: (Read) -> bool
+
+    # Whether the read stands in a `return`, which leaves the def.
+    # @rbs read: Read
+    # : (Read) -> bool
+    def self.returned?: (Read) -> bool
+
+    # The line a block opens on, where the block goes on to a later line and
+    # nothing but its parameters follows its opening.
+    # @rbs block: Prism::BlockNode
+    # @rbs lines: Array[String]
+    # : (Prism::BlockNode, Array[String]) -> Integer?
+    def self.open_line: (Prism::BlockNode, Array[String]) -> Integer?
+  end
+end

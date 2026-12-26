@@ -9,7 +9,7 @@ class ClosedWorldContractsTest < Minitest::Test
   def test_a_mixin_in_a_def_takes_the_closed_types_away
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       config = File.join(dir, "config/application.rb")
       File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
       FileUtils.mkdir_p(File.join(dir, "app/controllers"))
@@ -33,9 +33,9 @@ class ClosedWorldContractsTest < Minitest::Test
       # The shop prepends a module to Active Model's errors, a class that
       # holds none of the controller modules, so a def there answers behind
       # them; a def on Action Controller's base, which includes them,
-      # answers ahead.
+      # answers ahead, and what this one gives is not known.
       typed = File.read(controller)
-      File.write(controller, "#{typed}\nclass ActionController::Base\n  def head(...) = super\nend\n")
+      File.write(controller, "#{typed}\nclass ActionController::Base\n  def head(...) = params[:head]\nend\n")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
       text = File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs"))

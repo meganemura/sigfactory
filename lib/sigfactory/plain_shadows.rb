@@ -5,6 +5,7 @@ require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # A text-only skeleton cannot rule out a dynamic implementation between
@@ -12,11 +13,13 @@ module Sigfactory
   class PlainShadows
     # @rbs @known: Set[String]
     # @rbs @assigned: Set[String]
-    # @rbs @names: Hash[[String, String?], String]
+    # @rbs @names: Hash[[String, String?], Array[String]]
     # @rbs @patterns: Hash[String, Array[[String, String, String]]]
     # @rbs @ends: Hash[[String, Integer], Integer]
     # @rbs @passed: Set[Integer]
     # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
+    # @rbs @any_call: String?
+    # @rbs @told: Hash[[String, String?], String]
 
     # The calls that change which body answers a name of their receiver,
     # under the name of their first argument.
@@ -58,7 +61,7 @@ module Sigfactory
         texts.each_value do |source|
           next unless source.include?("=")
 
-          nodes = [Prism.parse(source).value] #: Array[Prism::Node]
+          nodes = [Trees.parse(source).value] #: Array[Prism::Node]
           nodes.each do |node|
             nodes.concat(node.compact_child_nodes)
             case node
@@ -70,20 +73,22 @@ module Sigfactory
           end
         end
       end
-      @names = {} #: Hash[[String, String?], String]
+      @names = {} #: Hash[[String, String?], Array[String]]
       @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
+      @told = {} #: Hash[[String, String?], String]
       @passed = Set.new #: Set[Integer]
       # A name the texts make an alias of a runner is that runner, as
       # Redefined reads it (`class << self; alias zz_def define_method;
       # end`), and a text that calls it defines what the runner would.
       @aliases = texts.values.any? { _1.match?(ALIASING) } ? Redefined.runner_aliases(texts) : {}
+      @any_call = @aliases.key?(Redefined::WILD) ? Redefined.any_call(texts) : nil #: String?
       mentions = @aliases.empty? ? MENTIONS : aliased_mentions
       texts.each do |path, text|
         next unless text.match?(mentions)
 
         bounded = {} #: Hash[Integer, Array[String]]
-        queue = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        queue = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node, String]]
         queue.each do |node, outer|
           owner = outer
           case node
@@ -108,9 +113,9 @@ module Sigfactory
             if REFLECTS.include?(called) && ClosedWorld.method_object?(args)
               name = args.first
               literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? Literal.symbol(name.unescaped) : nil
-              if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
+              if literal.nil? || (DEFINERS + Redefined::NAMED_DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
                 wildcard = ["*", nil] #: [String, String?]
-                @names[wildcard] = [@names.fetch(wildcard, nil), "#{called} at #{path}:#{node.location.start_line}"].compact.join(", ")
+                (@names[wildcard] ||= []) << "#{called} at #{path}:#{node.location.start_line}"
               end
             end
             if EVALS.include?(called) && node.block
@@ -156,7 +161,7 @@ module Sigfactory
                 end
                 keys.each do |selector|
                   index = [host, selector] #: [String, String?]
-                  @names[index] = [@names.fetch(index, nil), label].compact.join(", ")
+                  (@names[index] ||= []) << label
                 end
               end
             end
@@ -168,7 +173,7 @@ module Sigfactory
       return if @names.empty? && @patterns.empty?
 
       texts.each do |path, text|
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes = [Trees.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           next unless node.is_a?(Prism::DefNode)
@@ -231,7 +236,8 @@ module Sigfactory
       # With no argument but the name and no block, the call passes the
       # method it reaches nothing: every name PlainShadows reads (BARE_INERT)
       # then raises or defines nothing, so the call reaches none of them.
-      return [node.name, args] if first && rest.empty? && node.block.nil?
+      # A splat may hold the arguments as well.
+      return [node.name, args] if first && rest.empty? && node.block.nil? && !first.is_a?(Prism::SplatNode) && !first.is_a?(Prism::ForwardingArgumentsNode)
       # A name built with a literal start or end that no runner has, as
       # `"#{name}="`, reaches a method the texts define or a library's,
       # never one that defines, evaluates, mixes in, or sends on.
@@ -303,8 +309,10 @@ module Sigfactory
 
     #: (String, String) -> String?
     def matching(host, name)
-      exact = @names.fetch([host, name], nil) || @names.fetch([host, nil], nil)
-      return exact if exact
+      key = [[host, name], [host, nil]].find { @names.key?(_1) } #: [String, String?]?
+      # A large project has very many labels for any name on any owner, and
+      # every call asks for them.
+      return @told[key] ||= Redefined.shown(@names.fetch(key).uniq) if key
 
       @patterns.fetch(host, []).each do |prefix, suffix, reason|
         return reason if name.start_with?(prefix) && name.end_with?(suffix)
@@ -463,7 +471,11 @@ module Sigfactory
             why = matching(host, call.name) || matching("*", call.name)
             next unless why
 
-            reasons[key] = "#{why} may replace #{host}##{call.name} at #{row.path}:#{call.line}, so its ancestor's result is not evidence"
+            # Where any call may define any name, the calls that may are
+            # all of them, so the reason names what makes them so.
+            reasons[key] = if @any_call then "#{@any_call}, so any call may replace it or a method it calls"
+                           else "#{why} may replace #{host}##{call.name} at #{row.path}:#{call.line}, so its ancestor's result is not evidence"
+                           end
             (row.line..last).each { lines << [row.path, _1] }
           end
         end

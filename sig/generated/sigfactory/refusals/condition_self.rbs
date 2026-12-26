@@ -1,0 +1,94 @@
+# Generated from lib/sigfactory/refusals/condition_self.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a call in the condition of a controller's macro:
+  #
+  #     class OrdersController < ApplicationController
+  #       caches_page :index, if: -> { params[:page].blank? }
+  #     end
+  #
+  # A library's macro hands its `if:` on to a callback of Rails, which runs it
+  # on the controller. The checker knows that of the callbacks alone, so in
+  # any other macro it reads the lambda on the class, which answers no
+  # `params`.
+  #
+  # The text does not say what the macro does with the lambda. But a class
+  # that does not answer the call raises each time the lambda runs, so where
+  # the class refuses it and a controller answers it, the controller is what
+  # it runs on. `written` gives the text with the lambda's body run on a
+  # controller, and the checker says of that text what is left: a call that
+  # neither answers stays refused.
+  #
+  # Rails itself runs two more on the controller, whose type no signature of a
+  # lambda says: the one `layout` takes, and the one `rescue_from` takes as
+  # `with:`. Either may take a parameter.
+  #
+  # It is pure: a text and the diagnostics in. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  class ConditionSelf
+    REFUSED: Regexp
+
+    CONDITIONS: Array[String]
+
+    # The names that Rails gives a lambda under, by the macro.
+    HANDLERS: Hash[Symbol, Array[String]]
+
+    # A lambda: where its body starts and ends.
+    class Condition < Data
+      attr_reader from(): Integer
+
+      attr_reader to(): Integer
+
+      def self.new: (Integer from, Integer to) -> instance
+                  | (from: Integer, to: Integer) -> instance
+
+      def self.members: () -> [ :from, :to ]
+
+      def members: () -> [ :from, :to ]
+    end
+
+    @text: String
+
+    @found: Array[[ Condition, String, Array[Diagnostic] ]]
+
+    # @rbs diagnostic: Diagnostic
+    # @rbs controllers: Set[String] -- each with `::` in front
+    # : (Diagnostic, Set[String]) -> bool
+    def self.may?: (Diagnostic, Set[String]) -> bool
+
+    # refused holds the diagnostics that may stand on it, all of this text.
+    # @rbs text: String
+    # @rbs refused: Array[Diagnostic]
+    # : (String, Array[Diagnostic]) -> void
+    def initialize: (String, Array[Diagnostic]) -> void
+
+    # The text the checker is to read, or nil where it holds no such call.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals that the checker takes back once it reads that text. All of
+    # a lambda stay where one does, since it runs on one object.
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # The method that a refusal names, whatever type it names with it.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> String
+    def name: (Diagnostic) -> String
+
+    # The lambdas that a call on the class itself takes as `if:` or `unless:`,
+    # in the body of a class or in a method of the class.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Condition]
+    # : (Prism::Node, Array[Condition]) -> void
+    def find: (Prism::Node, Array[Condition]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs given: bool -- whether a lambda with a parameter counts
+    # : (Prism::Node, bool) -> Condition?
+    def condition_of: (Prism::Node, bool) -> Condition?
+  end
+end

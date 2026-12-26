@@ -1,0 +1,245 @@
+# Generated from lib/sigfactory/ends/tuple_ends.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose every exit is a new list of one
+  # fixed length, out, and what the checker gave such a def in, its tuple
+  # out. The checker types `[1, "a"]` as `Array[Integer | String]` where
+  # nothing asks for a tuple, and then refuses `word.upcase` after
+  # `count, word = pair`, which runs. Declared as `[untyped, untyped]`, the
+  # method has the checker read each element at its place.
+  #
+  # The rule is an allowlist. Every value the def ends with or returns is written there as `[a, b]`
+  # or `return a, b`, with no splat and the same number of elements, two or
+  # more, or is nil, or the exit raises. Such a list has no other name when
+  # the caller gets it, so nothing has put another value in it. A list in a
+  # variable (`@pair ||= [a, b]`) or behind a call (`[a, b].freeze`) is not
+  # read. A list whose elements are all literals of one kind, as
+  # `[:id, :name]`, is a list of any length and keeps its Array type.
+  #
+  # A list can change once a caller has it, so the tuple stands only while
+  # every use of a value of that type is a read (changed?), and goes back
+  # to the Array type otherwise. It knows Prism and nothing of Steep or
+  # files.
+  module TupleEnds
+    # A def of the rule: the line it opens on, its name, and how many
+    # elements each list has.
+    class Found < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader size(): Integer
+
+      def self.new: (Integer line, String name, Integer size) -> instance
+                  | (line: Integer, name: String, size: Integer) -> instance
+
+      def self.members: () -> [ :line, :name, :size ]
+
+      def members: () -> [ :line, :name, :size ]
+    end
+
+    RAISES: Array[Symbol]
+
+    LITERALS: Array[Class]
+
+    # The calls on a list that leave it as it was and give no other name of
+    # it. After any other, as `shift` or `reverse!`, a place holds another
+    # element than the type says, and `to_a` gives the list itself as an
+    # Array, on which the next call may do that unseen.
+    READS: Array[Symbol]
+
+    # The reads by a place. The checker takes an untyped place for the
+    # first one.
+    PLACED: Array[String]
+
+    # The reads a tuple answers with no argument alone, where an Array's
+    # take a count: `pair.first(1)` runs, and the checker refuses it.
+    COUNTED: Array[String]
+
+    # The reads that Ruby may answer by handing the list to the argument's
+    # own `==`, where the argument answers to_ary.
+    COMPARED: Array[String]
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # The one length of the lists the def gives, nil where it is none of
+    # the rule's.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Integer?
+    def self.size_of: (Prism::DefNode) -> Integer?
+
+    # Whether the elements are literals of one kind.
+    # @rbs list: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.alike?: (Array[Prism::Node]) -> bool
+
+    # Whether an element is a list that would be a tuple too. It keeps its
+    # Array type, so `(count, word), kind = nested` would be refused.
+    # @rbs element: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.nested?: (Prism::Node) -> bool
+
+    # The values a body ends with: the elements of a list, or the pairs of
+    # a hash where kind asks for hashes, :nil, :none for
+    # an exit that gives no value here, or :other.
+    # @rbs node: Prism::Node?
+    # @rbs kind: singleton(Prism::ArrayNode) | singleton(Prism::HashNode)
+    # : (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+    def self.ends: (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+
+    # The values of each `return` written in the def, those of a block or a
+    # lambda in it included, since the text of a lambda does not say where
+    # its return leads.
+    # @rbs body: Prism::Node?
+    # @rbs kind: singleton(Prism::ArrayNode) | singleton(Prism::HashNode)
+    # : (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+    def self.returned: (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+
+    # What the method is declared as while the checker reads the elements,
+    # nil beside it where the type it has now holds nil.
+    # @rbs size: Integer
+    # @rbs type: String
+    # : (Integer, String) -> String
+    def self.asked: (Integer, String) -> String
+
+    # The one tuple that holds each value, place by place, with nil beside
+    # it where a value is nil. nil where a value is anything else, where a
+    # place has no type, or where some of the values are nil at a place and
+    # others are not: with `[row, nil]` and `[nil, error]` a caller that has
+    # tested one name knows the other, and no type says so.
+    # @rbs values: Array[String]
+    # @rbs size: Integer
+    # : (Array[String], Integer) -> String?
+    def self.joined: (Array[String], Integer) -> String?
+
+    # Whether the tuple says of its elements what the Array type says of
+    # them together. The checker reads an element another way where it is
+    # asked for an untyped one, as a generic call whose block decides its
+    # type, and a tuple that lost a type that way does not replace the
+    # Array.
+    # @rbs tuple: String
+    # @rbs array: String
+    # : (String, String) -> bool
+    def self.same?: (String, String) -> bool
+
+    # The types of a tuple's places, nil for any other type.
+    # @rbs type: String
+    # : (String) -> Array[String]?
+    def self.places: (String) -> Array[String]?
+
+    # The calls of a text that pass a block which may change the list or an
+    # element of it: `&:shift`, or `&` with anything but the name of a read.
+    # Each is the line the call starts on and its name.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, String]]
+    def self.passed: (String) -> Array[[ Integer, String ]]
+
+    # The names of the methods whose value a call of a text may spread, as
+    # `takes(*pair)`. The checker takes the places of such a list for the
+    # arguments of an Array and refuses the call.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.spread: (String) -> Array[String]
+
+    # The locals of a text whose value may get a name the checker does not
+    # hold as the same list: `other = given || pair`, `$kept = pair`, a name
+    # in a pattern, or the value of a block. Code may change the list there
+    # with no word from the checker. Each scope has the lines it spans, the
+    # names, and whether one of them is a parameter of a block or a target of
+    # a multiple write, which no write of a local names.
+    class Scope < Data
+      attr_reader lines(): Range[Integer]
+
+      attr_reader names(): Set[String]
+
+      attr_reader blocks(): bool
+
+      def self.new: (Range[Integer] lines, Set[String] names, bool blocks) -> instance
+                  | (lines: Range[Integer], names: Set[String], blocks: bool) -> instance
+
+      def self.members: () -> [ :lines, :names, :blocks ]
+
+      def members: () -> [ :lines, :names, :blocks ]
+    end
+
+    # @rbs text: String
+    # @rbs reads: Array[Symbol]
+    # : (String, ?Array[Symbol]) -> Array[Scope]
+    def self.scopes: (String, ?Array[Symbol]) -> Array[Scope]
+
+    # The one local that is the node, parentheses aside.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.local: (Prism::Node?) -> String?
+
+    # Adds each local of an ensure clause that is not the receiver of a
+    # read. The checker reads the clause after a `return` with the locals
+    # untyped, so no type there says that the list changes.
+    # @rbs node: Prism::Node
+    # @rbs names: Set[String]
+    # @rbs reads: Array[Symbol]
+    # : (Prism::Node, Set[String], Array[Symbol]) -> void
+    def self.last_uses: (Prism::Node, Set[String], Array[Symbol]) -> void
+
+    # Whether the operand of a `when` only looks at the value it is asked
+    # about: a literal, a range of them, or a class or module by its name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.still?: (Prism::Node?) -> bool
+
+    # Adds the locals read where their value may get another name. gone says
+    # that nothing in the scope holds the node's value afterwards: it is
+    # dropped, tested, or what the def gives back.
+    # @rbs node: Prism::Node?
+    # @rbs gone: bool
+    # @rbs names: Set[String]
+    # @rbs given: Set[String]
+    # @rbs reads: Array[Symbol]
+    # : (Prism::Node?, bool, Set[String], Set[String], Array[Symbol]) -> void
+    def self.renamed: (Prism::Node?, bool, Set[String], Set[String], Array[Symbol]) -> void
+
+    # The writes that keep a value where no type says what the code reads
+    # later, as `$kept = pair` or `LIST[0] ||= pair`.
+    STORES: Array[singleton(Prism::Node)]
+
+    # The names of the methods called in the value of such a write. The
+    # value of the write is the list too, so `def both = $kept = pair` gives
+    # a list that has another name.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.stored: (String) -> Set[String]
+
+    # Whether one of the methods of those names gives a value of the type.
+    # @rbs type: String
+    # @rbs results: Array[Results::Result]
+    # @rbs stored: Set[String]
+    # : (String, Array[Results::Result], Set[String]) -> bool
+    def self.kept?: (String, Array[Results::Result], Set[String]) -> bool
+
+    # Whether a local that holds a value of the tuple may have another name
+    # (scopes). writes are the writes of locals and calls the calls the
+    # checker found, in the texts the scopes are of.
+    # @rbs tuple: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs scopes: Hash[String, Array[Scope]]
+    # : (String, Array[Parameters::Call], Array[Reassigned::LocalWrite], Hash[String, Array[Scope]]) -> bool
+    def self.renamed?: (String, Array[Parameters::Call], Array[Reassigned::LocalWrite], Hash[String, Array[Scope]]) -> bool
+
+    # Whether some use of the tuple is one its places may not stand after,
+    # or one the checker refuses though it runs. The list is new at each
+    # call of the method, so only what is done to a value of this type
+    # counts: the rule asks each call on it to be a read, and that it is
+    # neither passed on nor kept in an instance variable, where code that
+    # does not hold it as this type may change it. A tuple in another type,
+    # as in a list of them, counts as the tuple.
+    # @rbs tuple: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs kept: Array[Results::Assignment]
+    # @rbs passed: Set[[String, Integer, String]]
+    # : (String, Array[Parameters::Call], Array[Results::Assignment], Set[[String, Integer, String]]) -> bool
+    def self.changed?: (String, Array[Parameters::Call], Array[Results::Assignment], Set[[ String, Integer, String ]]) -> bool
+  end
+end

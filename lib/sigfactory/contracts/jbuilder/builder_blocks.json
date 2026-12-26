@@ -1,0 +1,807 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "jbuilder/builder_blocks: Jbuilder#array!",
+      "premises": [
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#array!@0",
+          "bodies": [
+            "a430efe6a6da9c5f844f2ba05b09b226a72073a1750b93515bf82f1a00fa44c5",
+            "cf62e5a5706a54e0b18744d20a8fde0e01c2d02fa9231518a325a69da83b7e38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_array@0",
+          "bodies": [
+            "60ffb2173652274b45d55b70721d5c723ef473928484728fdf730ecab63bea28"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_map_collection@0",
+          "bodies": [
+            "0ee6f5d946b8f0cf9a65672467371f9587013e7be2fbd196d32124147303abd7",
+            "49512d8dc171852012f585774f7515a3a069b4617ee9d934f9b83e20658edeb2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_scope@0",
+          "bodies": [
+            "bfb43238ccd5cc9c18bd2101c535d4442ea8560ff872aeac2fe89c38266a1ce3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Jbuilder",
+          "name": "array!",
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "shape": "(?untyped collection, *untyped attributes)",
+          "type": "(::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Hash[A, B], *untyped) { ([A, B]) -> untyped } -> untyped | [A, B] (::Array[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Jbuilder#array!",
+            "Jbuilder#_array",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_set",
+            "_array",
+            "map",
+            "set!",
+            "array!",
+            "json="
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "jbuilder/builder_blocks: Jbuilder#call",
+      "premises": [
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#call@0",
+          "bodies": [
+            "156b6f68f10b89bcc48b34f5ab33b4b6f6847162fa95b20531bd354e8325e5a0",
+            "31fc4bb0f0486686d2de21e06c605d91f9c7176bf5bb91a628eebfa689868678"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#array!@0",
+          "bodies": [
+            "563863f43a4c1834af2f02f8ea02c6f4113790dd6f840fd0106d3780c77cf873",
+            "eb75ce721a5e44c9498745671d63a12fcb4b396f18b7f3838f0b215584cc25ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#array!@0",
+          "bodies": [
+            "a430efe6a6da9c5f844f2ba05b09b226a72073a1750b93515bf82f1a00fa44c5",
+            "cf62e5a5706a54e0b18744d20a8fde0e01c2d02fa9231518a325a69da83b7e38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_array@0",
+          "bodies": [
+            "60ffb2173652274b45d55b70721d5c723ef473928484728fdf730ecab63bea28"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_map_collection@0",
+          "bodies": [
+            "0ee6f5d946b8f0cf9a65672467371f9587013e7be2fbd196d32124147303abd7",
+            "49512d8dc171852012f585774f7515a3a069b4617ee9d934f9b83e20658edeb2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_scope@0",
+          "bodies": [
+            "bfb43238ccd5cc9c18bd2101c535d4442ea8560ff872aeac2fe89c38266a1ce3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Jbuilder",
+          "name": "call",
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "shape": "(untyped object, *untyped attributes)",
+          "type": "(::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Hash[A, B], *untyped) { ([A, B]) -> untyped } -> untyped | [A, B] (::Array[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Jbuilder#call",
+            "JbuilderTemplate#array!",
+            "Jbuilder#array!",
+            "Jbuilder#_array",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_set",
+            "_array",
+            "map",
+            "set!",
+            "array!",
+            "json="
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "jbuilder/builder_blocks: Jbuilder#set!",
+      "premises": [
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#set!@0",
+          "bodies": [
+            "1552672feea5c7448d42a7d8a66561805d5f5a3e74c565d44f353c287e064899",
+            "1b80da017105c9ff8df430c8d172cb00186e530241fcea7b3cec467f82fd6027"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_set@0",
+          "bodies": [
+            "e002a62cf894ccc4f2e9991095dd980e3a71ca7162f159bf0d41beccc543a125"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_merge_block@0",
+          "bodies": [
+            "068c9b1a784bc69c3ac82e559dddcda2cf8bf2f04e84beaf279aced82f9d47dd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#array!@0",
+          "bodies": [
+            "563863f43a4c1834af2f02f8ea02c6f4113790dd6f840fd0106d3780c77cf873",
+            "eb75ce721a5e44c9498745671d63a12fcb4b396f18b7f3838f0b215584cc25ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#array!@0",
+          "bodies": [
+            "a430efe6a6da9c5f844f2ba05b09b226a72073a1750b93515bf82f1a00fa44c5",
+            "cf62e5a5706a54e0b18744d20a8fde0e01c2d02fa9231518a325a69da83b7e38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_array@0",
+          "bodies": [
+            "60ffb2173652274b45d55b70721d5c723ef473928484728fdf730ecab63bea28"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_map_collection@0",
+          "bodies": [
+            "0ee6f5d946b8f0cf9a65672467371f9587013e7be2fbd196d32124147303abd7",
+            "49512d8dc171852012f585774f7515a3a069b4617ee9d934f9b83e20658edeb2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_scope@0",
+          "bodies": [
+            "bfb43238ccd5cc9c18bd2101c535d4442ea8560ff872aeac2fe89c38266a1ce3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Jbuilder",
+          "name": "set!",
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "shape": "(untyped key, ?untyped value, *untyped args)",
+          "type": "(untyped key) { (self) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (untyped key, ::Hash[A, B], *untyped) { ([A, B]) -> untyped } -> untyped | [A, B] (untyped key, ::Array[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (untyped key, ::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Jbuilder#set!",
+            "Jbuilder#_set",
+            "Jbuilder#_merge_block",
+            "JbuilderTemplate#array!",
+            "Jbuilder#array!",
+            "Jbuilder#_array",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Jbuilder#_merge_block",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_set",
+            "_array",
+            "map",
+            "set!",
+            "array!",
+            "json="
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "jbuilder/builder_blocks: JbuilderTemplate#array!",
+      "premises": [
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#array!@0",
+          "bodies": [
+            "563863f43a4c1834af2f02f8ea02c6f4113790dd6f840fd0106d3780c77cf873",
+            "eb75ce721a5e44c9498745671d63a12fcb4b396f18b7f3838f0b215584cc25ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#array!@0",
+          "bodies": [
+            "a430efe6a6da9c5f844f2ba05b09b226a72073a1750b93515bf82f1a00fa44c5",
+            "cf62e5a5706a54e0b18744d20a8fde0e01c2d02fa9231518a325a69da83b7e38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_array@0",
+          "bodies": [
+            "60ffb2173652274b45d55b70721d5c723ef473928484728fdf730ecab63bea28"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_map_collection@0",
+          "bodies": [
+            "0ee6f5d946b8f0cf9a65672467371f9587013e7be2fbd196d32124147303abd7",
+            "49512d8dc171852012f585774f7515a3a069b4617ee9d934f9b83e20658edeb2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_scope@0",
+          "bodies": [
+            "bfb43238ccd5cc9c18bd2101c535d4442ea8560ff872aeac2fe89c38266a1ce3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "JbuilderTemplate",
+          "name": "array!",
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "shape": "(?untyped collection, *untyped args)",
+          "type": "(::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Hash[A, B], *untyped) { ([A, B]) -> untyped } -> untyped | [A, B] (::Array[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "JbuilderTemplate#array!",
+            "Jbuilder#array!",
+            "Jbuilder#_array",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_set",
+            "_array",
+            "map",
+            "set!",
+            "array!",
+            "json="
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "jbuilder/builder_blocks: JbuilderTemplate#set!",
+      "premises": [
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#set!@0",
+          "bodies": [
+            "19f5931dce2e5fba6ba11c6961d2158e1c3584ee1f785db677a14746bbba67af",
+            "927d9bdcd1913306fe619820ab659d17b7f3b185b305fb6ea34becbd2fe92757"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#set!@0",
+          "bodies": [
+            "1552672feea5c7448d42a7d8a66561805d5f5a3e74c565d44f353c287e064899",
+            "1b80da017105c9ff8df430c8d172cb00186e530241fcea7b3cec467f82fd6027"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_set@0",
+          "bodies": [
+            "e002a62cf894ccc4f2e9991095dd980e3a71ca7162f159bf0d41beccc543a125"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_merge_block@0",
+          "bodies": [
+            "068c9b1a784bc69c3ac82e559dddcda2cf8bf2f04e84beaf279aced82f9d47dd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#array!@0",
+          "bodies": [
+            "563863f43a4c1834af2f02f8ea02c6f4113790dd6f840fd0106d3780c77cf873",
+            "eb75ce721a5e44c9498745671d63a12fcb4b396f18b7f3838f0b215584cc25ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#array!@0",
+          "bodies": [
+            "a430efe6a6da9c5f844f2ba05b09b226a72073a1750b93515bf82f1a00fa44c5",
+            "cf62e5a5706a54e0b18744d20a8fde0e01c2d02fa9231518a325a69da83b7e38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_array@0",
+          "bodies": [
+            "60ffb2173652274b45d55b70721d5c723ef473928484728fdf730ecab63bea28"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_map_collection@0",
+          "bodies": [
+            "0ee6f5d946b8f0cf9a65672467371f9587013e7be2fbd196d32124147303abd7",
+            "49512d8dc171852012f585774f7515a3a069b4617ee9d934f9b83e20658edeb2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_scope@0",
+          "bodies": [
+            "bfb43238ccd5cc9c18bd2101c535d4442ea8560ff872aeac2fe89c38266a1ce3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "JbuilderTemplate",
+          "name": "set!",
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "shape": "(untyped name, ?untyped object, *untyped args)",
+          "type": "(untyped key) { (self) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (untyped key, ::Hash[A, B], *untyped) { ([A, B]) -> untyped } -> untyped | [A, B] (untyped key, ::Array[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (untyped key, ::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (untyped key, ::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (untyped key, *untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "JbuilderTemplate#set!",
+            "Jbuilder#set!",
+            "Jbuilder#_set",
+            "Jbuilder#_merge_block",
+            "JbuilderTemplate#array!",
+            "Jbuilder#array!",
+            "Jbuilder#_array",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Jbuilder#_merge_block",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_set",
+            "_array",
+            "map",
+            "set!",
+            "array!",
+            "json="
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "jbuilder/builder_blocks: answers Jbuilder#%{accessor}",
+      "premises": [
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#method_missing@0",
+          "bodies": [
+            "008a860aceeaa95c1718d983764e1555b3d5c7533e6eeb884019a240e115dc35"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#set!@0",
+          "bodies": [
+            "19f5931dce2e5fba6ba11c6961d2158e1c3584ee1f785db677a14746bbba67af",
+            "927d9bdcd1913306fe619820ab659d17b7f3b185b305fb6ea34becbd2fe92757"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#set!@0",
+          "bodies": [
+            "1552672feea5c7448d42a7d8a66561805d5f5a3e74c565d44f353c287e064899",
+            "1b80da017105c9ff8df430c8d172cb00186e530241fcea7b3cec467f82fd6027"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_set@0",
+          "bodies": [
+            "e002a62cf894ccc4f2e9991095dd980e3a71ca7162f159bf0d41beccc543a125"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_merge_block@0",
+          "bodies": [
+            "068c9b1a784bc69c3ac82e559dddcda2cf8bf2f04e84beaf279aced82f9d47dd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder/jbuilder_template.rb",
+          "key": "JbuilderTemplate#array!@0",
+          "bodies": [
+            "563863f43a4c1834af2f02f8ea02c6f4113790dd6f840fd0106d3780c77cf873",
+            "eb75ce721a5e44c9498745671d63a12fcb4b396f18b7f3838f0b215584cc25ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#array!@0",
+          "bodies": [
+            "a430efe6a6da9c5f844f2ba05b09b226a72073a1750b93515bf82f1a00fa44c5",
+            "cf62e5a5706a54e0b18744d20a8fde0e01c2d02fa9231518a325a69da83b7e38"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_array@0",
+          "bodies": [
+            "60ffb2173652274b45d55b70721d5c723ef473928484728fdf730ecab63bea28"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_map_collection@0",
+          "bodies": [
+            "0ee6f5d946b8f0cf9a65672467371f9587013e7be2fbd196d32124147303abd7",
+            "49512d8dc171852012f585774f7515a3a069b4617ee9d934f9b83e20658edeb2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "jbuilder",
+          "path": "lib/jbuilder.rb",
+          "key": "Jbuilder#_scope@0",
+          "bodies": [
+            "bfb43238ccd5cc9c18bd2101c535d4442ea8560ff872aeac2fe89c38266a1ce3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "Jbuilder",
+          "name": "%{accessor}",
+          "type": "() { (self) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[bot], *untyped) { (untyped) -> untyped } -> untyped | [A, B] (::Hash[A, B], *untyped) { ([A, B]) -> untyped } -> untyped | [A, B] (::Array[[A, B]], *untyped) { ([A, B]) -> untyped } -> untyped | (::Enumerable[untyped] & ::_Each[::Array[untyped]], *untyped) { (untyped) -> untyped } -> untyped | [T] (::Enumerable[untyped] & ::_Each[T], *untyped) { (T) -> untyped } -> untyped | (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "answered_by": "Jbuilder#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": "builder_keys",
+          "by": [
+            "Jbuilder#method_missing",
+            "JbuilderTemplate#set!",
+            "Jbuilder#set!",
+            "Jbuilder#_set",
+            "Jbuilder#_merge_block",
+            "JbuilderTemplate#array!",
+            "Jbuilder#array!",
+            "Jbuilder#_array",
+            "Jbuilder#_map_collection",
+            "Jbuilder#_scope"
+          ],
+          "untyped": null,
+          "overridden_by": [],
+          "where_typed": "Jbuilder#set!"
+        }
+      ],
+      "assumed": [
+        "the map of a value whose type is an Enumerable of T gives its block what each gives, as Ruby's own does, a pair for each entry of a Hash",
+        "no library gives Jbuilder a method with the name of a key or a method_missing of its own, and a render hands a Jbuilder template no json but a builder"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

@@ -1,0 +1,381 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "railties/environment_reader: ActiveSupport::EnvironmentInquirer#development?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "key": "ActiveSupport::EnvironmentInquirer#initialize@0",
+          "bodies": [
+            "5387502e83f5e92ac99ccbedec85457ff09bfab92911c1eea08d8f49ed046663"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::EnvironmentInquirer",
+          "name": "development?",
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": "1ab17faa87fcc50c10bba060330ec2c663caea0fa7aab1ba205e53c5515f73c9",
+          "statement": "DEFAULT_ENVIRONMENTS.each do |env|\n      class_eval <<~RUBY, __FILE__, __LINE__ + 1\n        def #{env}?\n          @#{env}\n        end\n      RUBY\n    end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::EnvironmentInquirer#initialize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#=="
+          ],
+          "variables": [
+            "@development"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/environment_reader: ActiveSupport::EnvironmentInquirer#local?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "key": "ActiveSupport::EnvironmentInquirer#local?@0",
+          "bodies": [
+            "94b32178a9f4132acf524ae670078850ba75a26d1fb4da72eba4b15f1302942f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "key": "ActiveSupport::EnvironmentInquirer#initialize@0",
+          "bodies": [
+            "5387502e83f5e92ac99ccbedec85457ff09bfab92911c1eea08d8f49ed046663"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/inclusion.rb",
+          "key": "Object#in?@0",
+          "bodies": [
+            "dd797c5fe2f73add9812f3feb2a9da0d329c7d876c9287f479cdedc2f7e2c548"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::EnvironmentInquirer",
+          "name": "local?",
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@local",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::EnvironmentInquirer#local?",
+            "ActiveSupport::EnvironmentInquirer#initialize",
+            "Object#in?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Array#include?",
+            "String#==",
+            "String#in?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/environment_reader: ActiveSupport::EnvironmentInquirer#production?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "key": "ActiveSupport::EnvironmentInquirer#initialize@0",
+          "bodies": [
+            "5387502e83f5e92ac99ccbedec85457ff09bfab92911c1eea08d8f49ed046663"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::EnvironmentInquirer",
+          "name": "production?",
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": "1ab17faa87fcc50c10bba060330ec2c663caea0fa7aab1ba205e53c5515f73c9",
+          "statement": "DEFAULT_ENVIRONMENTS.each do |env|\n      class_eval <<~RUBY, __FILE__, __LINE__ + 1\n        def #{env}?\n          @#{env}\n        end\n      RUBY\n    end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::EnvironmentInquirer#initialize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#=="
+          ],
+          "variables": [
+            "@production"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "key": "ActiveSupport::EnvironmentInquirer#initialize@0",
+          "bodies": [
+            "5387502e83f5e92ac99ccbedec85457ff09bfab92911c1eea08d8f49ed046663"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::EnvironmentInquirer",
+          "name": "test?",
+          "gem": "activesupport",
+          "path": "lib/active_support/environment_inquirer.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": "1ab17faa87fcc50c10bba060330ec2c663caea0fa7aab1ba205e53c5515f73c9",
+          "statement": "DEFAULT_ENVIRONMENTS.each do |env|\n      class_eval <<~RUBY, __FILE__, __LINE__ + 1\n        def #{env}?\n          @#{env}\n        end\n      RUBY\n    end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::EnvironmentInquirer#initialize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#=="
+          ],
+          "variables": [
+            "@test"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/environment_reader: Rails::<<self#env",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#env@0",
+          "bodies": [
+            "0e5fb80de06dd86027e593cf29a6364944b46a83824771265b5eb81e1b731e3e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#env=@0",
+          "bodies": [
+            "f4fd669875dc610606429c9bc3638c63d6a47494ccf6969895d671a6f34ec5bf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "env",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::EnvironmentInquirer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@_env",
+          "writers": [],
+          "generator": null,
+          "expands": "rails_environment",
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#env",
+            "Rails::<<self#env="
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "ActiveSupport::EnvironmentInquirer"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/environment_reader: answers ActiveSupport::EnvironmentInquirer#%{accessor}",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/string_inquirer.rb",
+          "key": "ActiveSupport::StringInquirer#method_missing@0",
+          "bodies": [
+            "a908854029547a3dcdbbd6d670ccc820707a45c18f5d87181105aab0adc80db3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActiveSupport::EnvironmentInquirer",
+          "name": "%{accessor}",
+          "type": "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "answered_by": "ActiveSupport::StringInquirer#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": "environment_questions",
+          "by": [
+            "ActiveSupport::StringInquirer#method_missing"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

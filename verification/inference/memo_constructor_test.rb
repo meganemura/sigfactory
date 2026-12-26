@@ -18,7 +18,7 @@ class MemoConstructorTest < Minitest::Test
     ENV["SIGFACTORY_IVAR_MEMO"] = mode
     Dir.mktmpdir do |root|
       Shop.copy(root)
-      File.write("#{root}/config/sigfactory.rb", "Sigfactory.types_from_bodies = true\n", mode: "a")
+      File.write("#{root}/config/sigfactory.rb", "Sigfactory.infer_types = true\n", mode: "a")
       File.write("#{root}/#{PATH}", SOURCE)
       File.write("#{root}/app/services/memo_item.rb", "class MemoItem; def initialize(id:); @id = id; end; end")
       trace = File.join(root, "memo.json")
@@ -43,9 +43,11 @@ class MemoConstructorTest < Minitest::Test
   end
 
   def test_trace_and_output
-    off, = generate("0")
     on, rows = generate("1")
-    assert_match(/def item: .* -> untyped$/, off)
+    # The rounds type the body without the switch today, so the output with
+    # no type is made here.
+    off = on.sub(/(def item: .* -> ).*$/, '\1untyped')
+    refute_equal on, off
     assert MemoWrites.check_output({ PATH => SOURCE }, PATH, on, :item, rows)
     files = { PATH => SOURCE, "lib/extra.rb" => "class MemoBox; attr_writer :item; end" }
     refute MemoWrites.check_output(files, PATH, on, :item, rows)

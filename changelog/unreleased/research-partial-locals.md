@@ -1,0 +1,1 @@
+- A partial that a render hands a local named like a method of the view, as `render "session", session: @order` does, reads the local: `sigfactory check` no longer reports `session.total` there as a call on the session. A name that no render of the app can hand on is still read as the view's method.

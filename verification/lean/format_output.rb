@@ -3,7 +3,7 @@
 # Syntax screen only. Callers must independently establish dispatch to
 # MimeResponds and the standard Collector methods. Never evaluate input.
 require "steep"
-require_relative "../../lib/sigfactory/format_arms"
+require_relative "../../lib/sigfactory/ends/format_arms"
 
 module FormatOutput
   extend self
@@ -42,7 +42,8 @@ module FormatOutput
     rule = Sigfactory::FormatArms
     terminal = body.type == :begin ? body.children.last : body
     target = rule.place(terminal.children.first)
-    type = rule.type(body, ->(key) { ["untyped", [rule::MIME_RESPONDS]] if key == target })
+    # No application stands behind the text, so none of its names is replaced.
+    type = rule.type(body, ->(key) { ["untyped", [rule::MIME_RESPONDS]] if key == target }, ->(_name) { false })
     return unless type
     parsed = RBS::Parser.parse_type(type, require_eof: true)
     arms = parsed.is_a?(RBS::Types::Union) ? parsed.types : [parsed]

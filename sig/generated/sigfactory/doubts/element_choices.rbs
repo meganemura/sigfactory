@@ -1,0 +1,86 @@
+# Generated from lib/sigfactory/doubts/element_choices.rb with RBS::Inline
+
+module Sigfactory
+  # Holds the defs whose types may stand on an overload that the elements of
+  # an argument would choose. The checker takes the first overload whose
+  # parameters the arguments fit, and an untyped element fits any: of
+  # `(Array[Integer]) -> Integer | (Array[String]) -> Symbol` it takes the
+  # first for `[x]`, whatever x is. It marks such a choice only where the
+  # argument itself is untyped, so this asks about each argument whose type
+  # holds an untyped part (Project#choice_by_elements?), and about each block,
+  # since an overload may be chosen by what the block gives.
+  #
+  # A def is held whole, since the value of the call may go on in a local.
+  # It is pure: texts and what the checker said of their calls in, the defs
+  # and lines out. It knows Prism, and nothing of files, Rails, or overloads.
+  class ElementChoices
+    @stores: Set[[ String, Integer, String ]]
+
+    @called: Set[[ String, Integer, String ]]
+
+    @answers: Hash[untyped, bool]
+
+    @spread: Set[[ String, Integer, String ]]
+
+    @blocks: Hash[[ String, Integer, String ], Array[[ bool, Integer? ]]]
+
+    @held: HeldLines
+
+    @choice: ^(Parameters::Call, bool?) -> bool
+
+    # The word a type uses for a part that nothing is known of.
+    OPEN: Regexp
+
+    # choice says whether an argument's elements choose what a call returns,
+    # given whether the call passes a block, nil where the text does not say.
+    # @rbs texts: Hash[String, String]
+    # @rbs choice: ^(Parameters::Call, bool?) -> bool
+    # : (Hash[String, String], ^(Parameters::Call, bool?) -> bool) -> void
+    def initialize: (Hash[String, String], ^(Parameters::Call, bool?) -> bool) -> void
+
+    # The defs that hold such a call, each with the reason, and the lines
+    # whose values may stand on one. Outside every def, the rest of the file
+    # is held.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    private
+
+    # Whether an argument is typed with an untyped part, or is a hash in
+    # braces, whose type leaves an untyped value out, or the call passes a
+    # block, whose result the row does not hold, or spreads a hash whose keys
+    # the call does not spell.
+    # : (Parameters::Call) -> bool
+    def open?: (Parameters::Call) -> bool
+
+    # Whether each call of the line that may be this one passes a block. Two
+    # calls of one name on a line, as in `Array.new(2) { Mutex.new }`, are
+    # told apart by how many arguments they pass.
+    # : (Parameters::Call) -> Array[bool]
+    def blocks: (Parameters::Call) -> Array[bool]
+
+    # How many positional arguments a call passes, nil where its text does
+    # not say.
+    # : (Prism::ArgumentsNode?) -> Integer?
+    def count: (Prism::ArgumentsNode?) -> Integer?
+
+    # : (String) -> bool
+    def part?: (String) -> bool
+
+    # : (Parameters::Call) -> bool
+    def chosen?: (Parameters::Call) -> bool
+
+    # : (String, Prism::Node) -> void
+    def scan: (String, Prism::Node) -> void
+
+    # Whether each `**` of a call spreads a hash of literals written there,
+    # which the checker reads as the keywords they are. Of any other hash its
+    # type names no key, and the keys choose the overload.
+    # : (Prism::ArgumentsNode?) -> bool
+    def spelled?: (Prism::ArgumentsNode?) -> bool
+
+    # : (Prism::Node) -> bool
+    def literal?: (Prism::Node) -> bool
+  end
+end

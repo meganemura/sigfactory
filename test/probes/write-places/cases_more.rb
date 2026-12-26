@@ -1,0 +1,65 @@
+# Superclasses that the text does not settle, and defs on one object.
+SET = "  def store(n, v) = instance_variable_set(\"@\#{n}\", v)\n"
+MO = "module Keeps\n#{SET}end\nclass Tin\n  include Keeps\nend\n"
+CR = "class Crate\n  def initialize = @x = 1\n  def v = @x\n"
+EX = "c = Crate.new; c.store(:x, \"s\"); c.v"
+PX = "c = Crate.new; c.poke; c.v"
+W = ->(call, more = "") { "#{CR}#{more}end\nclass Box\n  def fill(c)\n    #{call}\n  end\nend\n" }
+WX = "c = Crate.new; Box.new.fill(c); c.v"
+YB = "class Box\n  def fill(c)\n    @c = c\n    around { @x = \"s\" }\n  end\n  def around = yield\nend\n"
+YX = "c = Crate.new; Lid.new.fill(c); c.v"
+CASES = [
+  ["A1 module's second name, static include", CR + "end\n" + MO + "Al = Keeps\nclass Crate\n  include Al\nend\n", EX, "Crate@x"],
+  ["A2 module's second name in the nesting", CR + "end\n" + MO + "module Plain\nend\nmodule Yard\n  Plain = ::Keeps\n  class Lid < ::Crate\n    include Plain\n  end\nend\n", "c = Yard::Lid.new; c.store(:x, \"s\"); c.v", "Crate@x"],
+  ["A3 the same, plain write", CR + "end\nmodule Keeps\n  def poke = @x = \"s\"\nend\nclass Tin\n  include Keeps\nend\nAl = Keeps\nclass Crate\n  include Al\nend\n", PX, "Crate#v"],
+  ["A4 second name, transitive include", CR + "end\n" + MO + "Al = Keeps\nmodule Mid\n  include Al\nend\nclass Crate\n  include Mid\nend\n", EX, "Crate@x"],
+  ["A5 second name of the class, plain", CR + "end\nBin = Crate\nclass Bin\n  def poke = @x = \"s\"\nend\n", PX, "Crate@x"],
+  ["A6 second name in the nesting of the class, plain", CR + "end\nmodule Yard\n  Crate = ::Crate\n  class Crate\n    def poke = @x = \"s\"\n  end\nend\n", PX, "Crate@x"],
+  ["A7 include through a constant path to an alias", CR + "end\n" + MO + "module Yard\n  Al = ::Keeps\nend\nclass Crate\n  include Yard::Al\nend\n", EX, "Crate@x"],
+  ["A8 module made by dup", CR + "end\n" + MO + "Al = Keeps.dup\nclass Crate\n  include Al\nend\n", EX, "Crate@x"],
+  ["A9 module cloned in place", CR + "end\n" + MO + "class Crate\n  include Keeps.clone\nend\n", EX, "Crate@x"],
+  ["A10 class dup", CR + "end\nclass Box\n#{SET}end\nLid = Crate.dup\nclass Lid\n  def poke = @x = \"s\"\nend\n", "c = Lid.new; c.poke; c.v", "Crate#v"],
+  ["K0 control tap in proc class", CR + "end\nPR = proc { class Box; def poke = @x = \"s\"; end }\nPR.call\n", "Crate.new.v", "Crate@x"],
+  ["K1 module opened in a proc, included", CR + "end\nPR = proc { module Keeps; def poke = @x = \"s\"; end }\nPR.call\nclass Crate\n  include Keeps\nend\n", PX, "Crate@x"],
+  ["K2 class << obj in a class in a proc", CR + "end\nPR = proc { class Box; def fill(c); class << c; def poke = @x = \"s\"; end; end; end }\nPR.call\n", "c = Crate.new; Box.new.fill(c); c.poke; c.v", "Crate@x"],
+  ["K3 def obj.poke in a class in a proc", CR + "end\nPR = proc { class Box; def fill(c); def c.poke = @x = \"s\"; end; end }\nPR.call\n", "c = Crate.new; Box.new.fill(c); c.poke; c.v", "Crate@x"],
+  ["K4 a second name opened in a proc", CR + "end\nBin = Crate\nPR = proc { class Bin; def poke = @x = \"s\"; end }\nPR.call\n", PX, "Crate@x"],
+  ["K5 a dynamic superclass in a proc", CR + "end\nPR = proc { |b| class Lid < b; def poke = @x = \"s\"; end }\nPR.call(Crate)\n", "c = Lid.new; c.poke; c.v", "Crate@x"],
+  ["K5b a dynamic superclass, no block", CR + "end\nBASES = [Crate]\nclass Lid < BASES.first\n  def poke = @x = \"s\"\nend\n", "c = Lid.new; c.poke; c.v", "Crate@x"],
+  ["K6 a class that a block makes, class in it", CR + "end\nPR = proc { class Lid < Crate; def poke = @x = \"s\"; end }\nPR.call\n", "c = Lid.new; c.poke; c.v", "Crate@x"],
+  ["K7 a class in a block includes a module of the text", CR + "end\nmodule Keeps\n  def poke = @x = \"s\"\nend\nclass Tin\n  include Keeps\nend\nPR = proc { class Crate; include Keeps; end }\nPR.call\n", PX, "Crate@x"],
+  ["K8 the same with instance_variable_set", CR + "end\n" + MO + "PR = proc { class Crate; include Keeps; end }\nPR.call\n", EX, "Crate@x"],
+  ["K9 a class in a block below the class includes it", CR + "end\n" + MO + "PR = proc { class Lid < Crate; include Keeps; end }\nPR.call\n", "c = Lid.new; c.store(:x, \"s\"); c.v", "Crate@x"],
+  ["K10 the writer on a class in a block between", CR + "end\nPR = proc { class Mid < Crate; end }\nPR.call\nclass Lid < Mid\n#{SET}end\n", "c = Lid.new; c.store(:x, \"s\"); c.v", "Crate@x"],
+  ["O1 def c.poke with tap", W.("def c.poke\n      tap { @x = \"s\" }\n    end\n    c.poke"), WX, "Crate@x"],
+  ["O2 class << c with tap", W.("class << c\n      def poke\n        tap { @x = \"s\" }\n      end\n    end\n    c.poke"), WX, "Crate@x"],
+  ["O3 a def at the top with tap", CR + "end\ndef poke\n  tap { @x = \"s\" }\nend\n", "c = Crate.new; c.send(:poke); c.v", "Crate@x"],
+  ["O4 Object def with tap", CR + "end\nclass Object\n  def poke\n    tap { @x = \"s\" }\n  end\nend\n", PX, "Crate@x"],
+  ["O4b Object def, plain", CR + "end\nclass Object\n  def poke = @x = \"s\"\nend\n", PX, "Crate@x"],
+  ["O5 Kernel def with tap", CR + "end\nmodule Kernel\n  def poke\n    tap { @x = \"s\" }\n  end\nend\n", PX, "Crate@x"],
+  ["O6 a refinement's def with tap", CR + "end\nmodule Fine\n  refine Crate do\n    def poke\n      tap { @x = \"s\" }\n    end\n  end\nend\nusing Fine\nclass Box\n  def fill(c) = c.poke\nend\n", WX, "Crate@x"],
+  ["O7 a refinement's def, plain", CR + "end\nmodule Fine\n  refine Crate do\n    def poke = @x = \"s\"\n  end\nend\nusing Fine\nclass Box\n  def fill(c) = c.poke\nend\n", WX, "Crate@x"],
+  ["O8 module def with tap, include hook transitive", CR + "end\nmodule Other\n  def poke\n    tap { @x = \"s\" }\n  end\nend\nmodule Keeps\n  include Other\nend\nclass Tin\n  include Keeps\nend\nCrate.include(Keeps)\n", PX, "Crate@x"],
+  ["O8b the same, plain", CR + "end\nmodule Other\n  def poke = @x = \"s\"\nend\nmodule Keeps\n  include Other\nend\nclass Tin\n  include Keeps\nend\nCrate.include(Keeps)\n", PX, "Crate@x"],
+  ["O9 a def in class << self with tap", CR + "end\nclass Box\n  class << self\n    def fill(c) = c.singleton_class.define_method(:poke, instance_method(:poke)) rescue nil\n    def poke\n      tap { @x = \"s\" }\n    end\n  end\nend\n", "Crate.new.v", "Crate@x"],
+  ["Z0 control yielder with a subclass", CR + "end\n" + YB + "class Lid < Box\nend\n", YX, "Crate@x"],
+  ["Z1 undef below with method_missing", CR + "end\n" + YB + "class Lid < Box\n  undef around\n  def method_missing(n, &b) = @c.instance_exec(&b)\nend\n", YX, "Crate@x"],
+  ["Z1b control method_missing alone", CR + "end\n" + YB + "class Lid < Box\n  def method_missing(n, &b) = b.call\nend\n", YX, "Crate@x"],
+  ["Z1c control undef alone", CR + "end\n" + YB + "class Lid < Box\n  undef around\nend\n", "Crate.new.v", "Crate@x"],
+  ["Z2 undef in the object's class", CR + "end\n" + YB + "class Lid < Box\n  def initialize\n    singleton_class.undef_method(:around)\n  end\n  def respond_to_missing?(*) = true\n  def method_missing(n, &b) = @c.instance_exec(&b)\nend\n", YX, "Crate@x"],
+  ["Z3 class alias of class_exec", CR + "end\nclass Box\n  def self.around = yield\n  def fill(c) = c.class.around { @x = \"s\" }\nend\nclass Lid < Box\n  class << self\n    alias around class_exec\n  end\n  def self.v = @x\nend\n", "Lid.new.fill(Lid.new); Crate.new.v", "Crate@x"],
+  ["Z4 a yielder of a module, one host has a Struct member", CR + "end\nmodule Arounds\n  def fill(c)\n    @c = c\n    around { @x = \"s\" }\n  end\n  def around = yield\nend\nclass Lid\n  include Arounds\nend\n", YX, "Crate@x"],
+  ["Z5 define_method with the core's method", CR + "end\nclass Box\n  def fill(c) = c.around { @x = \"s\" }\nend\nclass Can\n  def around = yield\nend\nclass Crate < Can\nend\nCrate.define_method(:around, BasicObject.instance_method(:instance_exec))\n".sub("class Crate < Can\nend\n", ""), WX, "Crate@x"],
+  ["Z6 new gives a proxy", CR + "end\n" + YB + "class Fwd < BasicObject\n  def initialize(c) = @c = c\n  def method_missing(n, &b) = @c.instance_exec(&b)\nend\nclass Box\n  def self.new(c) = Fwd.new(c)\nend\nclass Lid\n  def fill(c)\n    Box.new(c).around { @x = \"s\" }\n  end\nend\n", YX, "Crate@x"],
+  ["Z7 yield to a block, in a define_method block inside the def", CR + "end\nclass Box\n  def fill(c)\n    around(c) { @x = \"s\" }\n  end\n  def around(c)\n    c.instance_eval { yield }\n  end\nend\n", WX, "Crate@x"],
+  ["Z8 method_missing on a class below, private yielder", CR + "end\nclass Box\n  def fill(c)\n    @c = c\n    self.around { @x = \"s\" }\n  end\n  def around = yield\nend\nclass Lid < Box\n  Box.send(:remove_method, :around)\n  def method_missing(n, &b) = @c.instance_exec(&b)\nend\n", YX, "Crate@x"],
+  ["D1 extend self with a host, singleton def writes", "module Reads\n  extend self\n  def start = @x = 1\n  def v = @x\n  def self.poke = @x = \"s\"\nend\nclass Tin\n  include Reads\nend\n", "Reads.poke; Reads.v", "Reads@x"],
+  ["D1b control", "module Reads\n  extend self\n  def start = @x = 1\n  def v = @x\nend\nclass Tin\n  include Reads\nend\n", "Reads.start; Reads.v", "Reads@x"],
+  ["D2 module instance reader read through Mid's extend", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nmodule Mid\n  include Reads\nend\nclass Tin\n  include Mid\nend\nclass Crate\n  extend Mid\n  @x = \"s\"\nend\n", "Crate.v", "Reads@x"],
+  ["D3 the same by a singleton def", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nmodule Mid\n  include Reads\nend\nclass Tin\n  include Mid\nend\nclass Crate\n  extend Mid\n  def self.poke = @x = \"s\"\nend\n", "Crate.poke; Crate.v", "Reads@x"],
+  ["D4 the same in class << self", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nmodule Mid\n  include Reads\nend\nclass Tin\n  include Mid\nend\nclass Crate\n  class << self\n    include Mid\n    def poke = @x = \"s\"\n  end\nend\n", "Crate.poke; Crate.v", "Reads@x"],
+  ["D5 a module's second name read by a host", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nclass Tin\n  include Reads\nend\nAl = Reads\nclass Crate\n  include Al\n  def poke = @x = \"s\"\nend\n", PX, "Reads@x"],
+  ["D6 a class made by Class.new hosts it", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nclass Tin\n  include Reads\nend\nCrate = Class.new do\n  include Reads\n  def poke = @x = \"s\"\nend\n", PX, "Reads@x"],
+  ["D7 a class below a Class.new'd subclass of the host", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nclass Tin\n  include Reads\nend\nMid = Class.new(Tin)\nclass Crate < Mid\n  def poke = @x = \"s\"\nend\n", PX, "Reads@x"],
+  ["D8 a class statement in a proc hosts it", "module Reads\n  def start = @x = 1\n  def v = @x\nend\nclass Tin\n  include Reads\nend\nPR = proc { class Crate; include Reads; def poke = @x = \"s\"; end }\nPR.call\n", PX, "Reads@x"],
+]

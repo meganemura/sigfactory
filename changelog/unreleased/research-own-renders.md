@@ -1,0 +1,1 @@
+- A call such as `AttachmentPresentation.new(message).render`, where a class of the app writes `render` itself, no longer counts as a controller's render of a page. The instance variables of the templates keep the types that the controllers give them.

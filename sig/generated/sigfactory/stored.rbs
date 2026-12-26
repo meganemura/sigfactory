@@ -1,0 +1,265 @@
+# Generated from lib/sigfactory/stored.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters that a method keeps in an instance variable, as
+  # `@user = user` does, where a read of the variable is a read of the
+  # parameter. It is pure: the methods, the writes that the checker saw, and
+  # what Results decides from them in, the stores to read through out. It
+  # knows Prism and nothing of the checker, files, or Rails.
+  #
+  # Which writes reach a variable is answered in one place, Results and what
+  # stands around it. So this asks there: each store gets a type of its own
+  # (marked), and the variable holds the parameter alone where the type
+  # decided for it is that one. Another write, a write by a name that the
+  # text does not give, an attribute writer, or a class below that writes it
+  # too gives another type or none.
+  class Stored
+    # One store of a parameter: `@name = parameter`, or its part of
+    # `@name, @other = parameter, another`.
+    class Store < Data
+      attr_reader owner(): String
+
+      attr_reader variable(): Symbol
+
+      attr_reader method(): Needs::Method
+
+      attr_reader node(): Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode
+
+      attr_reader mark(): String
+
+      def self.new: (String owner, Symbol variable, Needs::Method method, Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode node, String mark) -> instance
+                  | (owner: String, variable: Symbol, method: Needs::Method, node: Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode, mark: String) -> instance
+
+      def self.members: () -> [ :owner, :variable, :method, :node, :mark ]
+
+      def members: () -> [ :owner, :variable, :method, :node, :mark ]
+    end
+
+    # The type that stands for the value of one store.
+    MARK: String
+
+    # Calls that read a variable of an object by a name, or read them all.
+    BY_NAME: Set[Symbol]
+
+    attr_reader methods: Hash[String, Array[Needs::Method]]
+
+    @stores: Array[Store]
+
+    @readers: Hash[[ String, String ], String]
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    @family: ^(String) -> Set[String]?
+
+    @publics: ^(String) -> Array[String]
+
+    @texts: Array[String]
+
+    @mentions: Mentions
+
+    @called: Hash[String, Set[Symbol]]?
+
+    @told: Hash[String, Set[Symbol]]?
+
+    @passing: Hash[String, Set[Symbol]]?
+
+    @run: Hash[Prism::node, Store]
+
+    @loose: Array[Store]
+
+    @kept: Hash[Prism::node, Store]
+
+    @found: Hash[[ String, Symbol ], Array[Needs::Method]?]?
+
+    @modules: Set[Symbol]?
+
+    @seen: [ Set[Symbol], bool ]?
+
+    # The stores of the methods' parameters, and the writes with the type of
+    # the value of each store replaced by a type of its own. A line that
+    # writes the same variable twice does not say which write is which.
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs assignments: Array[Results::Assignment]
+    # : (Hash[String, Array[Needs::Method]], Array[Results::Assignment]) -> [Array[Store], Array[Results::Assignment]]
+    def self.marked: (Hash[String, Array[Needs::Method]], Array[Results::Assignment]) -> [ Array[Store], Array[Results::Assignment] ]
+
+    # The stores in a def, outside the defs in it.
+    # : (Needs::Method method) -> Array[[Needs::Method, Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode]]
+    def self.stores_in: (Needs::Method method) -> Array[[ Needs::Method, Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode ]]
+
+    # The variables that a node writes, each with the value it takes, where
+    # the text shows which.
+    # : (Prism::node node) -> Array[[Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode, Prism::node]]
+    def self.pairs: (Prism::node node) -> Array[[ Prism::InstanceVariableWriteNode | Prism::InstanceVariableTargetNode, Prism::node ]]
+
+    # The value that a write in a def gives a variable.
+    # : (Prism::node node, Prism::node target) -> Prism::node?
+    def self.values_in: (Prism::node node, Prism::node target) -> Prism::node?
+
+    # Whether a store is written on the def's own self: a block may run on
+    # another object.
+    # : (Store store) -> bool
+    def self.on_self?: (Store store) -> bool
+
+    # The nodes below one, but for those of a def in it.
+    # : (Prism::node node) { (Prism::node) -> void } -> void
+    def self.each_node: (Prism::node node) { (Prism::node) -> void } -> void
+
+    # Every node of a text, those of its defs too.
+    # : (Prism::node node) { (Prism::node) -> void } -> void
+    def self.each_node_of: (Prism::node node) { (Prism::node) -> void } -> void
+
+    # No store at all.
+    # : () -> Stored
+    def self.none: () -> Stored
+
+    # @rbs stores: Array[Store]
+    # @rbs variables: Array[Results::Variable] -- what was decided from the writes that marked gave
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs readers: Hash[[String, String], String] -- the variable that each reader Ruby makes returns
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs family: ^(String) -> Set[String]? -- every class and module whose methods run on the objects of a class, nil where a library's code may read their variables
+    # @rbs texts: Hash[String, String] -- every text of the app, by its path
+    # @rbs publics: ^(String) -> Array[String] -- the public instance methods that a class defines, by their keys
+    # : (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[String, String], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Hash[String, String]) -> void
+    def initialize: (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[ String, String ], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Hash[String, String]) -> void
+
+    # The variables that hold the parameter from a write on, for the rest of
+    # the run of the method, where holds says which values are the
+    # parameter.
+    # : (Prism::node node) -> Array[[Symbol, Prism::node]]
+    def written: (Prism::node node) -> Array[[ Symbol, Prism::node ]]
+
+    # The variables of a class that a method stores in which may run again on
+    # the same object. Who may start it is no list that ends (a library runs
+    # `done=` for `assign_attributes(done: true)`), so a read of one is a
+    # read of the parameter only until some code has run (Needs::Way). An
+    # initialize runs once.
+    # : (String owner) -> Set[Symbol]
+    def passing: (String owner) -> Set[Symbol]
+
+    # The variables of a class that other code writes too, or may. One holds
+    # the parameter only from the store on, until some code has run or the
+    # text writes it again, so nothing outside that run reads the parameter
+    # through it.
+    # : (String owner) -> Set[Symbol]
+    def loose: (String owner) -> Set[Symbol]
+
+    # The variable that a call on self gives back, where every method it may
+    # reach is Ruby's own reader of it.
+    # : (String path, Prism::CallNode call) -> Symbol?
+    def reader: (String path, Prism::CallNode call) -> Symbol?
+
+    # The public methods of each class whose initialize keeps a parameter,
+    # by the key of the initialize, with the variables that it keeps one in.
+    # : () -> Hash[String, [Array[String], Set[Symbol]]]
+    def objects: () -> Hash[String, [ Array[String], Set[Symbol] ]]
+
+    # What a store hands its value to, as a place of the class: whoever
+    # reads the variable (AnyValue). nil where the write is no such store,
+    # or something that no text shows may read the variable.
+    # : (Prism::node node) -> [String, String]?
+    def place: (Prism::node node) -> [ String, String ]?
+
+    # The parameters whose value the object gives back to anyone, by a public
+    # reader, by the method's key and the place.
+    # : () -> Set[[String, Needs::place]]
+    def shown: () -> Set[[ String, Needs::place ]]
+
+    # The methods that run on the objects which hold each such place, with
+    # the variable.
+    # : () -> Hash[[String, String], [Array[Needs::Method], Symbol]]
+    def places: () -> Hash[[ String, String ], [ Array[Needs::Method], Symbol ]]
+
+    # Whoever reads the variables that a def puts one of its parameters in,
+    # with each variable.
+    # : (Needs::Method definition, Symbol name) -> Array[[Array[Needs::Method], Symbol]]
+    def keepers: (Needs::Method definition, Symbol name) -> Array[[ Array[Needs::Method], Symbol ]]
+
+    # Whether a call on self may be a reader of the variable. A name is
+    # enough: what is held to be a read of the value and is none only takes
+    # something away.
+    # : (Prism::CallNode call, Symbol variable) -> bool
+    def reads?: (Prism::CallNode call, Symbol variable) -> bool
+
+    private
+
+    # Whether methods of the class may run on an object that holds the store.
+    # : (Store store, String owner) -> bool
+    def met?: (Store store, String owner) -> bool
+
+    # The public methods that every object of a class has, those below it
+    # too, by their keys in the class.
+    # : (String owner) -> Array[String]
+    def askers: (String owner) -> Array[String]
+
+    # Whether another body than Ruby's own reader may answer a reader's name
+    # on an object of the class: that of a class below, of a module, or of a
+    # def that stands in no body of a class.
+    # : (Symbol name, Array[String] reached) -> bool
+    def replaced?: (Symbol name, Array[String] reached) -> bool
+
+    # The names of the instance methods that the app's modules define.
+    # : () -> Set[Symbol]
+    def modules: () -> Set[Symbol]
+
+    # : (String owner) -> bool
+    def module?: (String owner) -> bool
+
+    # The names of Ruby's own readers of each variable.
+    # : () -> Hash[String, Set[Symbol]]
+    def called: () -> Hash[String, Set[Symbol]]
+
+    # : (Prism::CallNode call) -> bool
+    def bare?: (Prism::CallNode call) -> bool
+
+    # The variable that a method, by its key, reads as Ruby's own reader.
+    # : (String key) -> Symbol?
+    def read_by: (String key) -> Symbol?
+
+    # The methods that run on the objects of a store's class. nil where the
+    # variable is read by a name, in a block that runs on another object, in a
+    # place that is no method, or through a reader that one of the methods
+    # calls on an object, which may be its own, as in `tap { |o| o.x.title }`.
+    # : (Store store) -> Array[Needs::Method]?
+    def readers_of: (Store store) -> Array[Needs::Method]?
+
+    # : (Store store) -> Array[Needs::Method]?
+    def find_readers: (Store store) -> Array[Needs::Method]?
+
+    # Whether a place may read a variable of the objects, and is in none of
+    # the methods that are known to. Another class's own def reads another
+    # object. in_block says what holds of a place in no def and in no class
+    # of these: a block may run on any object.
+    # : (Mentions::Around around, Set[[String, Integer]] known, Set[String] kin, in_block: bool) -> bool
+    def reads_ours?: (Mentions::Around around, Set[[ String, Integer ]] known, Set[String] kin, in_block: bool) -> bool
+
+    # Whether a method runs a block that it is handed on self.
+    # : (Needs::Method method) -> bool
+    def runs_blocks?: (Needs::Method method) -> bool
+
+    # Whether a method calls one of the readers on something else than self.
+    # : (Needs::Method method, Set[Symbol] names) -> bool
+    def read_on_another?: (Needs::Method method, Set[Symbol] names) -> bool
+
+    # Whether a text that opens one of the classes spells the name of the
+    # variable or of its reader for something else than a key of a hash, as
+    # `delegate :title, to: :book` does. What takes the name may read it.
+    # : (Symbol variable, Set[String] family) -> bool
+    def told?: (Symbol variable, Set[String] family) -> bool
+
+    # The symbols and strings in the texts that open each class or module,
+    # by the last part of its name.
+    # : () -> Hash[String, Set[Symbol]]
+    def spelled: () -> Hash[String, Set[Symbol]]
+
+    # The variables that some text reads by name, and whether one reads a
+    # name that the text does not give.
+    # : () -> [Set[Symbol], bool]
+    def by_name: () -> [ Set[Symbol], bool ]
+
+    # Whether some text may run an initialize a second time on an object.
+    # : () -> bool
+    def initialized_again?: () -> bool
+  end
+end

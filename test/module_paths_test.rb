@@ -9,7 +9,7 @@ require "sigfactory/facts"
 require "sigfactory/workspace"
 
 # Results.one_path? decides where a module's variable can be declared on
-# the module (SIGFACTORY_MODULE_VARIABLES=1). RBS refuses the declaration
+# the module. RBS refuses the declaration
 # where a class reaches the module along two paths, so the property test
 # builds the hierarchy as RBS and asks RBS itself.
 class ModulePathsTest < Minitest::Test
@@ -42,7 +42,12 @@ class ModulePathsTest < Minitest::Test
     patched = hierarchy(parents: { "Parcel" => nil }, mixins: { "Parcel" => ["Signed"] })
     patched = patched.with(hosts: patched.hosts.merge("Signed" => [*patched.hosts.fetch("Signed"), "Library::Controller"]))
     refute R.one_path?(patched, "Signed")
-    refute R.one_path?(hierarchy(parents: { "Parcel" => nil }, mixins: { "Parcel" => ["Signed"] }, open: Set["Signed"]), "Signed")
+  end
+
+  def test_a_mixin_that_nobody_knows_is_in_no_signature
+    # `[RedirectController].each { _1.include Signed }` names no class.
+    assert R.one_path?(hierarchy(parents: { "Parcel" => nil }, mixins: { "Parcel" => ["Signed"] }, open: Set["Signed"]), "Signed")
+    refute R.one_path?(hierarchy(parents: { "Parcel" => nil, "Letter" => "Parcel" }, mixins: { "Parcel" => ["Signed"], "Letter" => ["Signed"] }, open: Set["Signed"]), "Signed")
   end
 
   def test_a_module_a_view_mixes_in_keeps_one_host

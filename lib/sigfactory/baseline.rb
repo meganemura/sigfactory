@@ -3,13 +3,17 @@
 
 require "json"
 require_relative "diagnosis"
+require_relative "message_shape"
 
 module Sigfactory
   # The shelf: the diagnostics an app has put aside, as
   # .sigfactory/baseline.json holds them, and what a run prints once they are
   # set aside. An entry is a path, a diagnostic id, a message, and how many
   # times the three occur together, with no line, so an edit above a
-  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote
+  # diagnostic leaves it on the shelf. The message is held in its shape
+  # (MessageShape), since two runs over the same code can print one type in
+  # two ways, and the shelf would then print a diagnostic it holds. A
+  # diagnostic sigfactory rewrote
   # names what a model does not have, so it never goes on the shelf and is
   # always printed. A read that can be nil before the record is saved is
   # the checker's own finding in the model's words, and code that an app
@@ -53,8 +57,7 @@ module Sigfactory
     # @rbs diagnostics: Array[Diagnostic]
     #: (Array[Diagnostic]) -> Baseline
     def self.of(diagnostics)
-      counts = diagnostics.select { holds?(_1) }.map { key(_1) }.tally
-      sorted(counts.map { |(path, id, message), count| Entry.new(path: path, id: id, message: message, count: count) })
+      counted(diagnostics.select { holds?(_1) }.map { [key(_1), 1] })
     end
 
     # @rbs text: String
@@ -67,7 +70,12 @@ module Sigfactory
       list = data["diagnostics"]
       raise Invalid, "diagnostics: expected an array" unless list.is_a?(Array)
 
-      sorted(list.each_with_index.map { |entry, index| entry_of(entry, "diagnostics[#{index}]") })
+      # A shelf written before the shapes holds each message as it was
+      # printed, so two of its entries can be one here.
+      counted(list.each_with_index.map do |value, index|
+        entry = entry_of(value, "diagnostics[#{index}]")
+        [[entry.path, entry.id, MessageShape.of(entry.message)], entry.count]
+      end)
     rescue JSON::ParserError => e
       raise Invalid, "not JSON (#{e.message.lines.first&.strip})"
     end
@@ -89,14 +97,18 @@ module Sigfactory
       Entry.new(path: strings.fetch("path"), id: strings.fetch("id"), message: strings.fetch("message"), count: count)
     end
 
-    # @rbs entries: Array[Entry]
-    #: (Array[Entry]) -> Baseline
-    def self.sorted(entries) = new(entries: entries.sort_by { [_1.path, _1.id, _1.message] })
+    # The shelf of the keys, each held as often as its counts add up to.
+    # @rbs counts: Array[[[String, String, String], Integer]]
+    #: (Array[[[String, String, String], Integer]]) -> Baseline
+    def self.counted(counts)
+      held = counts.group_by(&:first).transform_values { |same| same.sum(&:last) }
+      new(entries: held.sort.map { |(path, id, message), count| Entry.new(path: path, id: id, message: message, count: count) })
+    end
 
     # What a diagnostic is on the shelf by. A line is not part of it.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> [String, String, String]
-    def self.key(diagnostic) = [diagnostic.path, diagnostic.id, diagnostic.message]
+    def self.key(diagnostic) = [diagnostic.path, diagnostic.id, MessageShape.of(diagnostic.message)]
 
     # One entry per line, so a shelf that shrinks is a diff that removes lines.
     #: () -> String
@@ -114,19 +126,21 @@ module Sigfactory
     # them more often below what was there than above it. paths names the
     # files the run checked, or nil for all of them; an entry of a file the
     # run did not check is neither hidden nor stale, because the run cannot
-    # know whether it still occurs.
+    # know whether it still occurs. A finding may stand in such a file all the
+    # same, as one on a signature that a checked file contradicts: its entry
+    # hides it, and says nothing of what else the shelf holds there.
     # @rbs diagnostics: Array[Diagnostic]
     # @rbs paths: Array[String]?
     #: (Array[Diagnostic], ?paths: Array[String]?) -> Result
     def apply(diagnostics, paths: nil)
-      shelf = entries.select { paths.nil? || paths.include?(_1.path) }.to_h { [[_1.path, _1.id, _1.message], _1.count] }
+      shelf = entries.to_h { [[_1.path, _1.id, _1.message], _1.count] }
       found = diagnostics.select { Baseline.holds?(_1) }.group_by { Baseline.key(_1) }
       hidden = {} #: Hash[Diagnostic, true]
       hidden.compare_by_identity
       found.each do |key, occurrences|
         occurrences.sort_by { [_1.line, _1.column] }.first(shelf.fetch(key, 0)).each { hidden[_1] = true }
       end
-      stale = shelf.sum { |key, count| [count - found.fetch(key, []).size, 0].max }
+      stale = shelf.sum { |key, count| paths.nil? || paths.include?(key.first) ? [count - found.fetch(key, []).size, 0].max : 0 }
       Result.new(printed: diagnostics.reject { hidden.key?(_1) }, hidden: hidden.size, stale: stale)
     end
   end

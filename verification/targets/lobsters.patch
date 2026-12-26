@@ -1,0 +1,12 @@
+diff --git a/lib/tasks/migrate.rake b/lib/tasks/migrate.rake
+--- a/lib/tasks/migrate.rake
++++ b/lib/tasks/migrate.rake
+@@ -23,7 +23,7 @@ class Migrate
+     ActiveRecord::Base.connection.execute("PRAGMA foreign_keys = OFF;")
+ 
+     File.open("dump.yml", "r") do |file|
+-      YAML.load_stream(file) do |document|
++      YAML.safe_load_stream(file, permitted_classes: [Time, Date, Symbol, ActiveSupport::TimeWithZone, ActiveSupport::TimeZone, User::SettingsHash], aliases: true) do |document|
+         document["name"].constantize.insert_all!(document["batch"])
+       end
+     end

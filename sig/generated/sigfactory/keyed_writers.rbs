@@ -1,0 +1,917 @@
+# Generated from lib/sigfactory/keyed_writers.rb with RBS::Inline
+
+module Sigfactory
+  # What the texts say of the calls of an attribute writer that no call of it
+  # shows. `Order.new(note: "x")` runs `note=`, and Active Model makes that name
+  # of the hash's key, so a writer of such a class takes what every hash with
+  # that key holds. `order.note += 1` and `order.note, x = pair` run it too, and
+  # a checker may read neither as a call.
+  #
+  # A key stands in a text as a symbol, a string, or a label, which is why any
+  # of them that spells the attribute keeps the writer open. Data has keys that
+  # no text spells: a call that may hand such a hash to a record (FILLS) keeps
+  # the writers of that record open, unless the checker says that the hash is
+  # the parameters of a request, whose keys Action Controller takes only where
+  # the text permits them by name.
+  #
+  # Pure: texts and calls in, reasons out. It knows Prism and nothing of Steep,
+  # Rails, or files.
+  class KeyedWriters
+    # The methods of Active Record and Active Model that write each key of the
+    # hash they are given, on the object or on one that they make.
+    FILLS: Regexp
+
+    # Those of them that fill the object itself, or make one of its own class.
+    # `build_box` and `create_box` make one of the class that an association
+    # names.
+    OWN_FILLS: Regexp
+
+    # The calls by which a relation takes in a hash of its own parts, whose
+    # `create_with` fills what it makes later. A Hash answers them too.
+    MERGES: Array[Symbol]
+
+    # The parts of a relation that such a hash may name, whose value fills it.
+    PARTS: Array[String]
+
+    # The calls that hand each value on to the method whose name they take.
+    FOLDS: Array[Symbol]
+
+    # The calls that may put a key into the parameters of a request that no
+    # `permit` spells, and the ones of them that change their receiver, which
+    # another name may still give as parameters.
+    ADDS: Array[Symbol]
+
+    CHANGES: Array[String]
+
+    REQUEST: String
+
+    # The classes and modules of Active Record and Active Model that a record,
+    # its class, or a relation may be known by. The ones left out are no part
+    # of any.
+    LIBRARY: Regexp
+
+    # What Active Support gives to every call of its block on the object that
+    # it yields, the ones of FILLS included.
+    OPTIONED: Symbol
+
+    # The calls that run a string as code.
+    EVALS: Array[Symbol]
+
+    # The classes above every class, and the types that may stand for any.
+    ABOVE_ALL: Array[String]
+
+    LOOSE_TYPE: Regexp
+
+    # A record of a model with an interface that sigfactory writes for that
+    # model, which says how the record was made: still an object of the class.
+    MADE: Regexp
+
+    # The calls that run at once the method that they are given the name of.
+    RUNS: Set[Symbol]
+
+    # The calls that take the name of a method for a later call, or give it
+    # another name, so that the text around shows no value.
+    HANDS: Set[Symbol]
+
+    # The types of values that hold no key.
+    PLAIN_TYPE: Regexp
+
+    # What a mock takes: `receive(:call).with(**row)` runs no Object#with.
+    MOCKS: Regexp
+
+    # The ones that take the name of one attribute.
+    NAMED: Array[String]
+
+    # Calls of a class body that name an attribute and write none.
+    DECLARES: Regexp
+
+    # The options of such a call whose names are methods that it asks.
+    ASKED: Array[String]
+
+    # Calls on FactoryBot itself after which a factory still builds only the
+    # classes that the `factory` calls name.
+    MAKES: Regexp
+
+    # The class that Active Record's own start from.
+    RECORD: String
+
+    # The classes of Ruby that a factory's own object stands on, so that a
+    # method written there may run on it.
+    BASES: Array[String]
+
+    # What a chain on the parameters of a request may call after `permit`, which
+    # adds no key that its own arguments do not spell.
+    KEEPS: Array[Symbol]
+
+    # What leaves some pairs of a hash out by a block, and changes no key.
+    SIFTS: Array[Symbol]
+
+    # Those of KEEPS that take no other hash in.
+    LESSENS: Array[Symbol]
+
+    # What the parameters of a request and the hashes made of them are, by the
+    # last names of their classes and of all that stands above them.
+    CARRIERS: Array[String]
+
+    # Libraries that write to an object of any class by the names a text spells.
+    BUILDERS: Regexp
+
+    # The first line of a script that another program than Ruby runs.
+    SHELL: Regexp
+
+    # The builders beside FactoryBot, and what writes a local that no text shows.
+    OTHERS: Regexp
+
+    # Ruby's reader of a command line, which writes each option to the object
+    # that `into:` names, of any class, and to no other one.
+    OPTIONS: Regexp
+
+    # Its methods that take `into:`.
+    PARSES: Array[String]
+
+    # The calls that may run it by another name.
+    SENDS: Array[Symbol]
+
+    # The names that a text gives a method of its own.
+    DEFINES: Regexp
+
+    # A call that gives an object, or its class, the methods of another one,
+    # where a name among its arguments is one that fills a record or is not
+    # written out.
+    LENDS: Regexp
+
+    # The calls of RSpec, Capybara, and Active Support's tests whose text says
+    # what a test is about, and is a key of nothing.
+    DESCRIBES: Array[Symbol]
+
+    # A name that a text gives where it lends every method.
+    LENDS_ALL: Array[String]
+
+    # The classes of Ruby that hand every call to the object they hold.
+    DELEGATORS: Regexp
+
+    # The classes of Ruby and Rails, as a superclass, whose `new` makes an
+    # object of the class below.
+    MAKERS: Regexp
+
+    # What takes the hash itself on the way of Active Record's `new`,
+    # `create`, and `update`: a method of the app's under one of the names may add a key.
+    HANDED: Array[String]
+
+    # Text of a query whose list of columns names what a row holds.
+    LISTS: Regexp
+
+    # Text that takes the Binding of a frame, through which other code reaches
+    # a local by its name.
+    BINDS: Regexp
+
+    # The modules of Ruby and Rails that a class mixes in and that leave its
+    # `new` as it is. What Forwardable defines is read by its calls.
+    PLAIN: Regexp
+
+    # Text that lets a request choose the keys.
+    PERMITS_ANY: Regexp
+
+    # Text that gives a controller other parameters than the request's.
+    GIVES_PARAMS: Regexp
+
+    # What a library class above brings that writes no attribute from a hash.
+    # Ruby, Active Support, pp, json, and debug mix the ones of the second
+    # and third line into every object.
+    QUIET: Set[String]
+
+    # Stands for every constant, where a text assigns one by a value.
+    ANY: String
+
+    # What Arel gives a condition by, for a query to take in place of a hash.
+    CONDITIONS: Array[Symbol]
+
+    # The calls that make objects by the name of a factory: every argument but
+    # the last is a name or a count.
+    FACTORIES: Regexp
+
+    # The iterators of Ruby, which run their block on the self around it.
+    ITERATES: Array[Symbol]
+
+    # Calls that run a block on an object that they are given, so that the class
+    # around the block says nothing of its self.
+    ELSEWHERE: Array[Symbol]
+
+    type place = [ String, Integer, String ]
+
+    # those of them that a method of the class around them calls on self
+    @homes: Set[Prism::Node]
+
+    # a place that hands on the name of a call of FILLS
+    @handed: String?
+
+    # what the keys that a call joins from parts look like, where it has no other unspelled key
+    @shaped: Hash[place, Array[Regexp]]
+
+    # the calls that hand on a key that no text spells, whatever the checker says of the types
+    @sure: Set[place]
+
+    # the last names of the classes, each with those of the classes written above it
+    @supers: Hash[String, Set[String]]
+
+    # the last names of the classes whose hash writes to another record too, nil where a text does not show them
+    @nested: Set[String]?
+
+    # a factory takes a record that an association gives
+    @records: bool
+
+    @assigned: Set[String]
+
+    # in a method of a class of the app, outside every block
+    @inside: bool
+
+    # the names that the factories build by, nil where a text does not show them all
+    @built: Array[String]?
+
+    @defined: Set[String]
+
+    @builds: bool
+
+    @answers: Hash[String, Set[String]]
+
+    # how often the texts define each name
+    @defines: Hash[String, Integer]
+
+    # the calls in those
+    @loose_requests: Set[place]
+
+    # the defs in a block, which may stand in a class that a call makes
+    @adrift: Set[Prism::Node]
+
+    @given_params: String?
+
+    @permits: String?
+
+    @mixed: Set[String]
+
+    @modules: Set[String]
+
+    @around: String?
+
+    @nesting: Array[String]
+
+    # with the class the call stands in, nil where the text does not say one
+    @fills: Hash[place, String?]
+
+    @counts: Hash[place, Integer]
+
+    @written: Hash[String, Array[place]]
+
+    @swapped: Hash[String, String]
+
+    @words: Hash[String, String]
+
+    # those calls, each with the class and the method around it
+    @open: Array[[ place, String?, Prism::CallNode, Prism::Node? ]]
+
+    # the classes, each with a module that it mixes in
+    @mixes: Array[[ String, String ]]
+
+    # the last names of the classes that mix in a module of a library's
+    @lent: Set[String]
+
+    # the classes and modules that the texts open, by their last names
+    @stated: Hash[String, Set[String]]
+
+    @framed: bool
+
+    # how often the texts spell a name as a symbol or a string
+    @spells: Hash[String, Integer]
+
+    # the calls on the evaluator of a factory for a name of its own
+    @evaluated: Hash[Prism::Node, bool]
+
+    # the class whose statement a def of an instance stands in
+    @owners: Hash[Prism::Node, String]
+
+    # the last names of the classes with a method of their own that takes the hash (HANDED), nil where a text may give any class one
+    @starts: Set[String]?
+
+    # the arguments of the calls that fill a record, each with the call
+    @given: Hash[Prism::Node, Prism::CallNode]
+
+    # what the texts give each key and each factory's block of the name
+    @pairs: Hash[String, Array[Prism::Node]]
+
+    # the defs that another method may replace while the app runs
+    @fleeting: Hash[Prism::Node, bool]
+
+    # the file whose defs are read
+    @reading: String
+
+    @lasts: ^(String, Integer) -> bool
+
+    @defs: Hash[String, Array[Prism::DefNode]]
+
+    # the block of the last iterator, which runs on the self around it
+    @iterated: Prism::Node?
+
+    @locals: Hash[Prism::Node, Hash[String, bool]]
+
+    @scope: Prism::Node?
+
+    # those of them that are written on self in a method of that class
+    @selves: Set[place]
+
+    # the constant that the call is written on
+    @asked: Hash[place, String]
+
+    # the class of the record that each association of one record gives, by the association's name, "" where the text does not say
+    @ones: Hash[String, Set[String]]
+
+    # the associations that give one record, and that no text defines a method for
+    @linked: Set[String]
+
+    # the scripts of a shell, which Ruby cannot read, so that `set -e` there is no call
+    @shells: Set[String]
+
+    @over: Hash[Array[String], Set[String]]
+
+    @open_requests: String?
+
+    # the calls of ADDS with keys no text spells
+    @added: Array[place]
+
+    # the calls of MERGES with keys no text spells, each with the class it stands in
+    @merged: Array[[ place, String? ]]
+
+    # a call of Object#with whose keys no text spells
+    @swaps: String?
+
+    # mixed names each module that the booted app mixes into something. A
+    # module that is not one of them may still be put into any class. answers
+    # gives, for a controller of the booted app, the methods that a def of the
+    # app answers there. lasting says of a def, by its path and line, that
+    # nothing puts another method in its place while the app runs.
+    # @rbs texts: Hash[String, String]
+    # @rbs mixed: Set[String]
+    # @rbs answers: Hash[String, Set[String]]
+    # @rbs lasting: ^(String, Integer) -> bool
+    # : (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
+    def initialize: (Hash[String, String], ?mixed: Set[String], ?answers: Hash[String, Set[String]], ?lasting: ^(String, Integer) -> bool) -> void
+
+    # The methods with a reason where one is a writer that a call the checker
+    # does not show may run. around gives, for each writer, what
+    # stands above the classes that hold it, outside the app and in it, and
+    # nothing for a writer of a class itself, which no hash reaches.
+    # @rbs methods: Array[Parameters::Method]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs around: Hash[[String, String], [Array[String], Array[String]]]
+    # : (Array[Parameters::Method], Array[Parameters::Call], Hash[[String, String], [Array[String], Array[String]]]) -> Array[Parameters::Method]
+    def opened: (Array[Parameters::Method], Array[Parameters::Call], Hash[[ String, String ], [ Array[String], Array[String] ]]) -> Array[Parameters::Method]
+
+    # Why a call that the checker does not show may run the writer, nil where
+    # none may. above names what the classes that hold the writer inherit from
+    # and mix in outside the app, and family the app's classes whose objects or
+    # whose own methods may stand for them.
+    # @rbs writer: String
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
+    def why: (String, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> String?
+
+    private
+
+    # Whether the call may put a key that no text spells into the parameters of
+    # a request. A call that gives new ones on a value of no known type gives
+    # another such value, which holds its keys in doubt already.
+    # @rbs place: place
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (place, Hash[place, Array[Parameters::Call]]) -> bool
+    def adds?: (place, Hash[place, Array[Parameters::Call]]) -> bool
+
+    # Whether the text may give Ruby's reader of a command line an object to
+    # write to: a call spells the keyword, or one that may run a method of the
+    # reader takes keywords that the text does not spell, or the text gives such
+    # a method a second name or a body that calls the first.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def into?: (Prism::Node) -> bool
+
+    # Whether the call is on the class around it, on an object of it, or on
+    # one of a class below: it stands in a method of the class, and in no block
+    # that another method may run on another object.
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def home?: (Prism::Node?) -> bool
+
+    # @rbs argument: Prism::Node
+    # @rbs runs: bool -- whether the call may run a method of the reader
+    # : (Prism::Node, bool) -> bool
+    def into_keyword?: (Prism::Node, bool) -> bool
+
+    # Whether a builder may make an object of the family. FactoryBot makes the
+    # class that the name of a factory spells, or the one that `class:` names.
+    # @rbs family: Array[String]
+    # : (Array[String]) -> bool
+    def builds?: (Array[String]) -> bool
+
+    # Whether the value is a literal, which is no class.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def data?: (Prism::Node?) -> bool
+
+    # Whether a text assigns a constant that the name may read, or that it reads
+    # on its way, so that the name says nothing of the class.
+    # @rbs name: String
+    # : (String) -> bool
+    def assigned?: (String) -> bool
+
+    # A class's name as FactoryBot's camelize could spell it.
+    # @rbs name: String
+    # : (String) -> String
+    def plain: (String) -> String
+
+    # Whether the call may give a hash of unknown keys to an object of the
+    # family. A call with no answer of the checker may.
+    # @rbs place: place
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def fills?: (place, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+
+    # Whether the call may put a hash of unknown keys into a relation of the
+    # family. A receiver that the checker gives another class is a Hash or the
+    # like, which keeps what it takes to itself.
+    # @rbs place: place
+    # @rbs around: String?
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # @rbs calls: Hash[place, Array[Parameters::Call]]
+    # : (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+    def merges?: (place, String?, Array[String], Array[String], Hash[place, Array[Parameters::Call]]) -> bool
+
+    # Whether the call may make a record of the family for an association, as
+    # `build_box` does: what it is called on is of another class.
+    # @rbs name: String
+    # @rbs family: Array[String]
+    # : (String, Array[String]) -> bool
+    def makes?: (String, Array[String]) -> bool
+
+    # The classes that the associations of one record give, by the names of
+    # those. A name that a text computes stands under "".
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Array[[String, Prism::ProgramNode]]
+    # : (Hash[String, String], Array[[String, Prism::ProgramNode]]) -> Hash[String, Set[String]]
+    def ones: (Hash[String, String], Array[[ String, Prism::ProgramNode ]]) -> Hash[String, Set[String]]
+
+    # The class that the association names, by its own name where its options
+    # are written out and none names another, "" where the text does not say.
+    # @rbs call: Prism::CallNode
+    # @rbs name: String
+    # : (Prism::CallNode, String) -> String
+    def given_class: (Prism::CallNode, String) -> String
+
+    # Whether the receiver may be of the family. A call with no receiver is on
+    # the class around it, or on an object of it.
+    # @rbs call: Parameters::Call
+    # @rbs around: String?
+    # @rbs above: Array[String]
+    # @rbs family: Array[String]
+    # : (Parameters::Call, String?, Array[String], Array[String]) -> bool
+    def on?: (Parameters::Call, String?, Array[String], Array[String]) -> bool
+
+    # The names of the classes above the family, whose own value may be one of
+    # the classes below, as each of `ApplicationRecord.subclasses` is.
+    # @rbs family: Array[String]
+    # : (Array[String]) -> Set[String]
+    def over: (Array[String]) -> Set[String]
+
+    # Whether self in the class may be of the family.
+    # @rbs around: String?
+    # @rbs family: Array[String]
+    # : (String?, Array[String]) -> bool
+    def own?: (String?, Array[String]) -> bool
+
+    # Whether a hash given to an object of the class writes to other records
+    # too, by the attributes that it nests.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def nested?: (String, ?Array[String]) -> bool
+
+    # Whether the texts show that the constant is a class of records: every
+    # statement of a class of the name has a superclass, and each leads to
+    # Active Record's.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def record_class?: (String, ?Array[String]) -> bool
+
+    # Whether a call on the constant makes and fills objects of that class
+    # alone. A class that no text opens is a library's, which knows no record
+    # of the app. One of the app's does where the texts show all that stands
+    # above it, but for Active Record: a library's class or module may hand
+    # `new` on, and what the class itself hands on is nested?.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def own_new?: (String, ?Array[String]) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def hash?: (String) -> bool
+
+    # Whether the type is a list of values that hold no key, or a class that
+    # answers no `each_pair`, which Active Model asks of what it is given.
+    # @rbs type: String
+    # : (String) -> bool
+    def keyless?: (String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> void
+    def read: (Prism::Node, String) -> void
+
+    # Keeps the class whose body or whose method the node's parts stand in. A
+    # path in a nesting, as `class A::B` in a module, may name a class that
+    # stands elsewhere.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def stand: (Prism::Node) -> void
+
+    # : () -> void
+    def state: () -> void
+
+    # Whether the value is a class that Ruby makes of the names of its members.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def struct?: (Prism::Node) -> bool
+
+    # Keeps the class around a call through which a hash given to its object,
+    # or to the class itself, reaches a record of another class: attributes
+    # that it nests, or a method that it has from another object.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def lent: (Prism::CallNode) -> void
+
+    # Keeps the calls that a callback of the factory writes on its evaluator, by
+    # a name that a block of the same factory gives a value.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def evaluators: (Prism::CallNode) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::CallNode]
+    def calls_in: (Prism::Node?) -> Array[Prism::CallNode]
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def writes?: (Prism::Node, String) -> bool
+
+    # Keeps the class around a call that lets its hash write to other records.
+    # A module or a block may lend it to any class.
+    # : () -> void
+    def nests: () -> void
+
+    # @rbs name: Symbol
+    # @rbs path: String
+    # @rbs line: Integer
+    # : (Symbol, String, Integer) -> void
+    def written: (Symbol, String, Integer) -> void
+
+    # Keeps a `super` that may hand on another hash than the call of the method
+    # around it was given.
+    # @rbs path: String
+    # @rbs line: Integer
+    # : (String, Integer) -> void
+    def above: (String, Integer) -> void
+
+    # Whether the value is a parameter of the method around it that nothing but
+    # a `super` reads, so that it is what the call of the method was given.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def passed?: (Prism::Node) -> bool
+
+    # Whether a `super` with no arguments of its own hands on what the method
+    # was given.
+    # : () -> bool
+    def passes?: () -> bool
+
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]
+    def parameters: (Prism::DefNode) -> Array[Symbol]
+
+    # Whether the body names the local anywhere but as an argument of a `super`.
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def touched?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def plain_read?: (Prism::Node?, Symbol) -> bool
+
+    # Whether the node spells the name of a call that fills an object.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def fills_name?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> void
+    def declared: (Prism::CallNode, String) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> void
+    def described: (Prism::CallNode, String) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def name?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def factory_bot?: (Prism::Node?) -> bool
+
+    # Keeps the classes that a `factory` call names, and takes every class for
+    # built where it shows one by a value.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def factory: (Prism::CallNode) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> void
+    def called: (Prism::CallNode, String) -> void
+
+    # Keeps a call of MERGES that may hand a relation a hash of its parts with
+    # a key that no text spells: a hash of no known keys, or one written out
+    # whose part is such a hash.
+    # @rbs place: place
+    # @rbs given: Array[Prism::Node]
+    # : (place, Array[Prism::Node]) -> void
+    def merged: (place, Array[Prism::Node]) -> void
+
+    # Whether a call of ADDS may add a key that no text spells.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> bool
+    def adds_unspelt?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
+    # Whether the node spells the name of a call that hands a hash on to a
+    # relation, or to every call of a block.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def merges_name?: (Prism::Node?) -> bool
+
+    # Keeps the words of a text that a call runs as code, since each may be a
+    # key there. One that is not written out may hold any.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: String
+    # : (Prism::CallNode, Array[Prism::Node], String) -> void
+    def runs_text: (Prism::CallNode, Array[Prism::Node], String) -> void
+
+    # Keeps a send that may run a call of FILLS. A name that the text does not
+    # give may be any of them.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs path: String
+    # : (Prism::CallNode, Array[Prism::Node], String) -> void
+    def sent: (Prism::CallNode, Array[Prism::Node], String) -> void
+
+    # Whether the call sets up a mock, whose `with` names what a call is given.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def mock?: (Prism::Node?) -> bool
+
+    # Active Support's Object#with and CurrentAttributes.set write to an object
+    # of any class, each by the labels that it is given.
+    # @rbs given: Array[Prism::Node]
+    # @rbs place: String
+    # : (Array[Prism::Node], String) -> void
+    def swapping: (Array[Prism::Node], String) -> void
+
+    # @rbs hash: Prism::KeywordHashNode | Prism::HashNode
+    # @rbs place: String
+    # : (Prism::KeywordHashNode | Prism::HashNode, String) -> void
+    def keys: (Prism::KeywordHashNode | Prism::HashNode, String) -> void
+
+    # Keeps the call where it may give a hash that holds a key no text spells.
+    # @rbs place: place
+    # @rbs around: String?
+    # @rbs node: Prism::CallNode
+    # : (place, String?, Prism::CallNode) -> void
+    def filled: (place, String?, Prism::CallNode) -> void
+
+    # What the names that `"#{kind}_id": 1` may give look like, nil where the
+    # call also has keys of which the text shows nothing, or where a name may
+    # be the one of nested records.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Regexp]?
+    def shapes: (Array[Prism::Node]) -> Array[Regexp]?
+
+    # Whether a hash written out holds a pair whose key, or whose nested hash
+    # for another record, no text spells. The checker names no such key.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def nests_unspelt?: (Prism::Node) -> bool
+
+    # Keeps each def by its name, and the class that an instance's stands in
+    # where nothing but class and module statements are around it.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]?
+    # @rbs block: bool
+    # : (Prism::Node, Array[String]?, ?bool) -> void
+    def defs: (Prism::Node, Array[String]?, ?bool) -> void
+
+    # Whether the call takes text and values, and no hash that names attributes:
+    # `where("score > ?", low)`. Object#with takes keywords alone.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> bool
+    def plain?: (Symbol, Array[Prism::Node]) -> bool
+
+    # Whether the value is a database connection, whose `update` and `create`
+    # take a statement.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def connection?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def condition?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def sql?: (Prism::CallNode) -> bool
+
+    # Whether the value is a row that the database gives for a query written
+    # out: its keys are names in that text, which @words then holds.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def row?: (Prism::CallNode) -> bool
+
+    # A string with nothing put into it, as a heredoc of several lines is too.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def written_text: (Prism::Node?) -> String?
+
+    # The one value that the method gives the local, nil where it is written
+    # in any other way.
+    # @rbs name: String
+    # : (String) -> Prism::Node?
+    def only: (String) -> Prism::Node?
+
+    # Whether the call asks a factory's evaluator for a value of its own, and
+    # each text that gives the name one gives a hash with its keys spelled.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def transient?: (Prism::CallNode) -> bool
+
+    # Whether the block of a factory gives what an association of one record
+    # gives, which is a record.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def record?: (Prism::Node?) -> bool
+
+    # Whether every way through the value gives a hash whose keys a text spells.
+    # @rbs node: Prism::Node?
+    # @rbs seen: Array[String]
+    # : (Prism::Node?, Array[String]) -> bool
+    def ends?: (Prism::Node?, Array[String]) -> bool
+
+    # Whether the local holds only such hashes: each write of the name in the
+    # method gives one, and the method only reads it, stores under a key that is
+    # written out, or hands it to a call that fills a record.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, Array[String]) -> bool
+    def local?: (String, Array[String]) -> bool
+
+    # Whether the node gives the local a value in another way than a plain
+    # write, as a parameter does.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def named?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (Prism::Node, Prism::Node?, String, Array[String]) -> bool
+    def held?: (Prism::Node, Prism::Node?, String, Array[String]) -> bool
+
+    # The expressions that the method ends with.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def tails: (Prism::Node?) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # : (Prism::Node, Prism::Node?) -> bool
+    def kept?: (Prism::Node, Prism::Node?) -> bool
+
+    # Whether the call writes the hash to a record and adds no key to it: it
+    # runs Active Record's own `new` or `create` on a class of records, or its
+    # own `update` in a method of such a class.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def reads?: (Prism::CallNode) -> bool
+
+    # Whether the class, or one above it, has such a method of its own.
+    # @rbs name: String
+    # : (String) -> bool
+    def starts?: (String) -> bool
+
+    # Whether the call runs a method of the app's own, written in the class
+    # around it, and each method of that name gives such a hash. A library may
+    # answer the name in a class that has none of its own.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[String]
+    # : (Prism::CallNode, Array[String]) -> bool
+    def answered?: (Prism::CallNode, Array[String]) -> bool
+
+    # Whether the call hands such a hash to a method of the app's own that only
+    # leaves pairs of it out, as `files_only(permitted, :cover)` may. The booted
+    # app says that a def of the app answers the name in each controller that
+    # has the method around the call, every def of the name is read, and
+    # nothing may put another method in the place of one.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[String]
+    # : (Prism::CallNode, Array[String]) -> bool
+    def lessened?: (Prism::CallNode, Array[String]) -> bool
+
+    # Whether all that the method does is to give its first parameter back with
+    # some of its pairs left out.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def lessens?: (Prism::DefNode) -> bool
+
+    # Whether the block may leave its method with another value, or reach what
+    # the name holds.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def leaves?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def returns?: (Prism::Node) -> bool
+
+    # Whether the value holds no key that the text does not spell: a hash with
+    # each key written out, or a value that is no hash.
+    # @rbs node: Prism::Node
+    # @rbs seen: Array[String]
+    # : (Prism::Node, ?Array[String]) -> bool
+    def spelled?: (Prism::Node, ?Array[String]) -> bool
+
+    # Whether the call is a chain on the parameters of the request that permits
+    # keys by name. The names stand in the text, so @words has them, and a chain
+    # whose receiver is no parameters has no `permit`. A method of the app's
+    # own under one of the names may answer in its place.
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[String]
+    # : (Prism::CallNode, Array[String]) -> bool
+    def permitted?: (Prism::CallNode, Array[String]) -> bool
+
+    # Whether a method of the app's own may answer the name on the parameters of
+    # a request or a hash. A def in the body of another class does not, as the
+    # `fetch` of a class that reads a document.
+    # @rbs name: String
+    # : (String) -> bool
+    def carried?: (String) -> bool
+
+    # `params`, or `params.require(:name)`. Another object may stand under the
+    # name in a class that is no controller, as a member of a Struct does.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def request?: (Prism::Node?) -> bool
+
+    # Whether the def around is one of a controller of the booted app that has
+    # no `params` of the app's own.
+    # : () -> bool
+    def controller?: () -> bool
+
+    # Whether what `permit` takes is written out. An empty hash permits any key
+    # under its own, and the attributes of a nested record are keys too. A
+    # condition may choose between names, and nil permits nothing.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def listed?: (Prism::Node) -> bool
+
+    # The values that a condition may give, an absent branch left out.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def chosen: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether what the hash holds for nested records shows each of their keys.
+    # A hash may be one record, or hold records under keys that say nothing, as
+    # `{ "0" => row }` does.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def inner?: (Prism::Node) -> bool
+  end
+end

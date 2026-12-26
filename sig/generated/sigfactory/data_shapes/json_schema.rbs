@@ -1,0 +1,70 @@
+# Generated from lib/sigfactory/data_shapes/json_schema.rb with RBS::Inline
+
+module Sigfactory
+  module DataShapes
+    # A JSON Schema, as JSON.parse or YAML gives it, in, its shape out. It
+    # reads the keywords that say which class a value has and which keys it
+    # holds. It is no validator: a keyword such as `pattern` changes no type
+    # and is passed over. What it cannot read is Any, and notes says why.
+    class JsonSchema
+      TYPES: Hash[String, Array[Symbol]]
+
+      @around: Array[String]
+
+      @notes: Array[String]
+
+      @symbolize_names: bool
+
+      @document: untyped
+
+      attr_reader notes: Array[String]
+
+      # symbolize_names is what the app tells the loader of the data.
+      # : (untyped, ?symbolize_names: bool) -> void
+      def initialize: (untyped, ?symbolize_names: bool) -> void
+
+      # : () -> Shape::t
+      def shape: () -> Shape::t
+
+      private
+
+      # : (untyped) -> Shape::t
+      def read: (untyped) -> Shape::t
+
+      # What the schema says beside the schemas it names.
+      # : (Hash[untyped, untyped]) -> Shape::t
+      def own: (Hash[untyped, untyped]) -> Shape::t
+
+      # : (untyped, Hash[untyped, untyped]) -> Array[Shape::t]
+      def typed: (untyped, Hash[untyped, untyped]) -> Array[Shape::t]
+
+      # : (Hash[untyped, untyped]) -> Shape::t
+      def items: (Hash[untyped, untyped]) -> Shape::t
+
+      # : (Hash[untyped, untyped]) -> Shape::t
+      def object: (Hash[untyped, untyped]) -> Shape::t
+
+      # : (untyped) -> untyped
+      def key: (untyped) -> untyped
+
+      # A schema elsewhere in the same document. One in another file is the
+      # caller's to put in, since this reads no file.
+      # : (untyped) -> Shape::t
+      def referred: (untyped) -> Shape::t
+
+      # : (String) -> untyped
+      def pointed: (String) -> untyped
+
+      # : (Array[Shape::t]) -> Shape::t
+      def one_of: (Array[Shape::t]) -> Shape::t
+
+      # Schemas that hold together. Fields join; of others the first that says
+      # something stands, which is wider than all of them and never wrong.
+      # : (Array[Shape::t]) -> Shape::t
+      def joined: (Array[Shape::t]) -> Shape::t
+
+      # : (Shape::Fields, Shape::Fields) -> Shape::Fields
+      def both: (Shape::Fields, Shape::Fields) -> Shape::Fields
+    end
+  end
+end

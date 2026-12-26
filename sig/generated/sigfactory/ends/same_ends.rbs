@@ -1,0 +1,115 @@
+# Generated from lib/sigfactory/ends/same_ends.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs that give back what they are handed out:
+  # each exit is a read of one and the same parameter, or nil, or a raise.
+  # The type of such a method is `[Value] (Value) -> Value`, or `-> Value?`,
+  # whatever its callers pass.
+  #
+  # Where the body tests the parameter it takes a `Value?`: the checkers take
+  # a type parameter for a value that is never nil, and would call the other
+  # branch unreachable. A def that raises unless it has a value then takes
+  # the nil away, as `(Value?) -> Value`, where the checker accepts its body
+  # so. The branch that has no value must then end by the raise or a return in
+  # each of its paths: RBS says that `loop` and `sleep` never return, and they
+  # do, on a StopIteration and when the thread is woken.
+  #
+  # The body may do nothing else with the parameter but test it alone.
+  # `list << :b` leaves the class of the value and changes what is in it,
+  # so a caller's `Array[Integer]` would come back with a symbol, and a
+  # `Value` has no methods, so a check refuses `x.name`.
+  #
+  # Which callers such a type refuses though they run, as `same(*[1])`, is
+  # the checker's question (NewLines). It knows Prism and nothing of Steep
+  # or files.
+  module SameEnds
+    # A def of the rule: the line it opens on, its name, the parameter it
+    # gives back, whether it may give nil instead, whether one of its exits
+    # is a raise, and whether the body tests the parameter.
+    class Found < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader parameter(): String
+
+      attr_reader nils(): bool
+
+      attr_reader raises(): bool
+
+      attr_reader tested(): bool
+
+      def self.new: (Integer line, String name, String parameter, bool nils, bool raises, bool tested) -> instance
+                  | (line: Integer, name: String, parameter: String, nils: bool, raises: bool, tested: bool) -> instance
+
+      def self.members: () -> [ :line, :name, :parameter, :nils, :raises, :tested ]
+
+      def members: () -> [ :line, :name, :parameter, :nils, :raises, :tested ]
+    end
+
+    # The code that may run later or somewhere else than where it stands.
+    CLOSURES: Array[singleton(Prism::Node)]
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Found?
+    def self.of: (Prism::DefNode) -> Found?
+
+    # Whether the def leaves by a raise anywhere: what it takes away from the
+    # result stands on that call.
+    # @rbs exits: Array[Prism::LocalVariableReadNode | Symbol]
+    # @rbs inside: Array[Prism::Node]
+    # : (Array[Prism::LocalVariableReadNode | Symbol], Array[Prism::Node]) -> bool
+    def self.raises?: (Array[Prism::LocalVariableReadNode | Symbol], Array[Prism::Node]) -> bool
+
+    # Whether the node tests the parameter and has a branch for no value that
+    # may go on after it.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.passes?: (Prism::Node, String) -> bool
+
+    # Whether the node may write the parameter, hand it on, or read it for
+    # anything but an exit or a test. A name in a closure counts whatever it
+    # is, since the closure may run where the text does not show.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # @rbs own: Prism::Node
+    # @rbs allowed: Array[Prism::Node]
+    # : (Prism::Node, String, Prism::Node, Array[Prism::Node]) -> bool
+    def self.touches?: (Prism::Node, String, Prism::Node, Array[Prism::Node]) -> bool
+
+    # The name a node reads or writes, where it is one of a local's or of a
+    # parameter's. A call has a name too, which is no local's.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.named: (Prism::Node) -> String?
+
+    # The nodes of the def, without those of a def in it, whose locals are
+    # its own.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Prism::Node]
+    def self.within: (Prism::DefNode) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.all: (Prism::Node) -> Array[Prism::Node]
+
+    # What a body ends with: the read of a local, :nil, :raise, or :other.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::LocalVariableReadNode | Symbol]
+    def self.ends: (Prism::Node?) -> Array[Prism::LocalVariableReadNode | Symbol]
+
+    # @rbs node: Prism::ReturnNode
+    # : (Prism::ReturnNode) -> Array[Prism::LocalVariableReadNode | Symbol]
+    def self.returned: (Prism::ReturnNode) -> Array[Prism::LocalVariableReadNode | Symbol]
+
+    # The type a decision holds for the result, and for the parameter.
+    # @rbs found: Found
+    # : (Found) -> [String, String]
+    def self.types: (Found) -> [ String, String ]
+  end
+end

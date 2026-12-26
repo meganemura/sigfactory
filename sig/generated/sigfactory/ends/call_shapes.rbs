@@ -1,0 +1,86 @@
+# Generated from lib/sigfactory/ends/call_shapes.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose one exit is a call written in a
+  # shape whose result a shipped contract settles, out. Each comes with the
+  # line of the call the shape starts on, whose receiver the checker must
+  # type as Parameters. It knows Prism and nothing of Steep, files, or Rails.
+  #
+  # Three shapes return Parameters whatever the request holds:
+  # - `require(:key).permit(...)`: among the classes a parameter value can
+  #   be, only Parameters answers permit, and permit builds a new one.
+  # - `fetch(:key, {}).permit(...)`, with or without the default: fetch gives
+  #   a value of the parameters as require does, and the hash as Parameters.
+  # - `expect(key: [:a, :b])`: with one key and a flat list of names,
+  #   permit_hash keeps the key only when its value is Parameters, and expect
+  #   returns the one value it required.
+  # Either may be followed by merge, reverse_merge, compact, slice, or
+  # except, which build a new Parameters as permit does.
+  # require with an array, expect with several keys, and expect with an
+  # array of hashes or a nested hash return other things, and stay untyped.
+  module CallShapes
+    MERGES: Array[Symbol]
+
+    # The calls that keep some of the pairs.
+    PARTS: Array[Symbol]
+
+    # @rbs line: Integer -- the line of the def
+    # @rbs call: Integer -- the line of the require, fetch, or expect call
+    # @rbs name: String -- require, fetch, or expect
+    # @rbs through: Array[String] -- the calls after the shape, each of which gives a new Parameters
+    class Found < Data
+      attr_reader line(): untyped
+
+      attr_reader call(): untyped
+
+      attr_reader name(): untyped
+
+      attr_reader through(): untyped
+
+      def self.new: (untyped line, untyped call, untyped name, untyped through) -> instance
+                  | (line: untyped, call: untyped, name: untyped, through: untyped) -> instance
+
+      def self.members: () -> [ :line, :call, :name, :through ]
+
+      def members: () -> [ :line, :call, :name, :through ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # The one value a def ends with, through statements alone: nil when a
+    # return, a rescue, or an ensure gives it another way out.
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> Prism::Node?
+    def self.exit_of: (Prism::DefNode) -> Prism::Node?
+
+    # What a value is before the calls that follow a shape, with their names.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> [Prism::Node?, Array[String]]
+    def self.before: (Prism::Node?) -> [ Prism::Node?, Array[String] ]
+
+    # Whether the call builds a new Parameters from the one it is called on.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.follows?: (Prism::CallNode) -> bool
+
+    # The names of the calls that give one value of the parameters.
+    VALUES: Array[Symbol]
+
+    # The require, fetch, or expect call that starts a shape, or nil.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::CallNode?
+    def self.shaped: (Prism::Node?) -> Prism::CallNode?
+
+    # The one key a call reads, nil where it takes anything else but the
+    # hash that fetch gives for a key that is not there.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.key_of: (Prism::CallNode) -> Prism::Node?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.one_argument: (Prism::CallNode) -> Prism::Node?
+  end
+end

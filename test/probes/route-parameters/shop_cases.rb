@@ -15,8 +15,12 @@ SHOP = {
       class EnvBoxesController < ActionController::Base
         def show
           request.env["action_dispatch.request.path_parameters"][:id] = 1
-          params[:id]
+          @seen = read_id
         end
+
+        private
+
+        def read_id = params[:id]
       end
     RUBY
     "app/controllers/alias_boxes_controller.rb" => <<~RUBY,
@@ -24,8 +28,12 @@ SHOP = {
         def show
           pp = request.path_parameters
           pp[:id] = 1
-          params[:id]
+          @seen = read_id
         end
+
+        private
+
+        def read_id = params[:id]
       end
     RUBY
     "app/controllers/kept_boxes_controller.rb" => <<~RUBY,
@@ -33,24 +41,36 @@ SHOP = {
         def show
           kept = params
           kept[:id] = 1
-          params[:id]
+          @seen = read_id
         end
+
+        private
+
+        def read_id = params[:id]
       end
     RUBY
     "app/controllers/permitted_boxes_controller.rb" => <<~RUBY,
       class PermittedBoxesController < ActionController::Base
         def show
           params.permit![:id] = 1
-          params[:id]
+          @seen = read_id
         end
+
+        private
+
+        def read_id = params[:id]
       end
     RUBY
     "app/controllers/header_boxes_controller.rb" => <<~RUBY,
       class HeaderBoxesController < ActionController::Base
         def show
           request.headers["action_dispatch.request.path_parameters"][:id] = 1
-          params[:id]
+          @seen = read_id
         end
+
+        private
+
+        def read_id = params[:id]
       end
     RUBY
     "config/routes.rb" => <<~RUBY
@@ -65,9 +85,9 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["p4 request.env path_parameters write", nil, "1", "EnvBoxesController#show"],
-  ["p5 local alias of request.path_parameters write", nil, "1", "AliasBoxesController#show"],
-  ["p6 local alias of params write", nil, "1", "KeptBoxesController#show"],
-  ["p7 params.permit! write", nil, "1", "PermittedBoxesController#show"],
-  ["p8 request.headers path_parameters write", nil, "1", "HeaderBoxesController#show"]
+  ["p4 request.env path_parameters write", nil, "1", "EnvBoxesController#read_id"],
+  ["p5 local alias of request.path_parameters write", nil, "1", "AliasBoxesController#read_id"],
+  ["p6 local alias of params write", nil, "1", "KeptBoxesController#read_id"],
+  ["p7 params.permit! write", nil, "1", "PermittedBoxesController#read_id"],
+  ["p8 request.headers path_parameters write", nil, "1", "HeaderBoxesController#read_id"]
 ].freeze

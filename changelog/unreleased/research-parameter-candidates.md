@@ -1,0 +1,1 @@
+- `sigfactory untyped --lines` also asks whether a parameter is one of up to three classes, the ones that have every method the code calls on it. The question is a hint for the line to write and never becomes a type.

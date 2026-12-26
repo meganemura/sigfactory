@@ -66,7 +66,7 @@ Contracts::Conformance.run("order_columns", database: :memory, plan: :required) 
       true
     end
     raw_sql = literal.instance_of?(Arel::Nodes::SqlLiteral) && literal.is_a?(String) && literal == "id DESC" &&
-      Arel.sql("id DESC", retryable: true).instance_of?(Arel::Nodes::SqlLiteral) && Arel.sql(literal).equal?(literal) &&
+      Arel.sql("id DESC", retryable: true).instance_of?(Arel::Nodes::SqlLiteral) && Arel.sql(literal) == literal &&
       !bound.is_a?(Arel::Nodes::SqlLiteral) &&
       parcel.order(Arel.sql("id DESC")).where(id: ids).then { _1.model == parcel && _1.last.id == ids.first } &&
       collection.order(Arel.sql("id DESC")).then { _1.is_a?(ActiveRecord::Relation) && _1.model == parcel } &&

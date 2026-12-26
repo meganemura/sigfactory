@@ -1,0 +1,122 @@
+# Generated from lib/sigfactory/doubts/partial_places.rb with RBS::Inline
+
+module Sigfactory
+  # Where the code of an app may render a partial of a name. The booted app
+  # says which templates and controllers name a partial, and says nothing of
+  # a render that gets the name in a value, or of the views that the caller
+  # in a helper stands for. The places themselves still say which code can
+  # bring it about. It is pure: the texts in, the places out. It knows Prism
+  # and nothing of files or Rails' answers.
+  class PartialPlaces
+    # A place in the code, with the class or module and the def around it.
+    class Place < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String?
+
+      attr_reader def_node(): Prism::DefNode?
+
+      attr_reader module(): bool
+
+      attr_reader given(): Prism::Node?
+
+      def self.new: (String path, String? owner, Prism::DefNode? def_node, bool module, Prism::Node? given) -> instance
+                  | (path: String, owner: String?, def_node: Prism::DefNode?, module: bool, given: Prism::Node?) -> instance
+
+      def self.members: () -> [ :path, :owner, :def_node, :module, :given ]
+
+      def members: () -> [ :path, :owner, :def_node, :module, :given ]
+    end
+
+    # The calls that render what their arguments name.
+    RENDERS: Set[Symbol]
+
+    # The options that name a partial.
+    NAMES: Set[String]
+
+    # The files whose paths are addresses.
+    ROUTES: Regexp
+
+    # The methods that give a view as a value.
+    VIEWS: Set[Symbol]
+
+    # The methods that give their receiver to a block.
+    GIVES_SELF: Set[Symbol]
+
+    # The renders that do not say what they render.
+    attr_reader open: Array[Place]
+
+    # the classes and modules that give self on, and nil for other code that may give a view on
+    @handed: Set[String?]
+
+    # the views given to one that keeps them nowhere
+    @lent: Array[Prism::Node?]
+
+    # the classes of form builders
+    @builders: Set[String?]
+
+    # the ones that something other than self runs
+    @asked: Array[Place]
+
+    @named: Hash[String, Array[Place]]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs &on_view: (String) -> bool -- whether a view or a controller may have the class or module in it
+    # : (Hash[String, String]) { (String) -> bool } -> void
+    def initialize: (Hash[String, String]) { (String) -> bool } -> void
+
+    # The places that spell the partial's name: each that renders by it, and
+    # each path that ends in it, with what they spell as given.
+    # @rbs name: String -- with no folder, underscore, or ending
+    # : (String) -> Array[Place]
+    def named: (String) -> Array[Place]
+
+    # The names of the partials that the arguments of a render spell, nil
+    # where one of them does not say its name.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]?
+    def self.names: (Prism::CallNode) -> Array[String]?
+
+    # The nodes that say what a render renders, or what `partial:` gives any
+    # other call, nil where an argument may hold more of them.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]?
+    def self.values: (Prism::CallNode) -> Array[Prism::Node]?
+
+    # What a literal names, "" where that is nothing, and nil for any other
+    # node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.literal: (Prism::Node) -> String?
+
+    # The bare name of a partial's path.
+    # @rbs path: String
+    # : (String) -> String
+    def self.name: (String) -> String
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs place: Place
+    # : (Prism::Node, Array[String], Place) -> void
+    def read: (Prism::Node, Array[String], Place) -> void
+
+    # The nodes below one that stand for a value of their own.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def below: (Prism::Node) -> Array[Prism::Node]
+
+    # The view that a call gives to a library alone: importmap asks
+    # `to_json(resolver: helpers)` for the paths of assets, and Jbuilder's
+    # handler writes `JbuilderTemplate.new(self)` at the top of a template.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def lent: (Prism::CallNode) -> Prism::Node?
+
+    # @rbs call: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> void
+    def read_call: (Prism::CallNode, Place) -> void
+  end
+end

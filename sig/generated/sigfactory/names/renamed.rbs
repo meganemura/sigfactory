@@ -1,0 +1,214 @@
+# Generated from lib/sigfactory/names/renamed.rb with RBS::Inline
+
+module Sigfactory
+  # The app's other names for the methods of Ruby that change a class or
+  # call a method by its name, as `alias attach extend` gives `attach`.
+  # Every reader that asks what the app's code may replace looks for Ruby's
+  # own names, so the app's texts are given to them with those names put
+  # back: one place here, in place of a list of aliases in each reader. It
+  # is pure: texts in, texts out, each line where it was. It knows Prism and
+  # nothing of Steep or files.
+  #
+  # A name counts wherever a text gives it, for calls in every text on any
+  # receiver, since which class holds it says nothing sure about the
+  # receiver of a call. Where a text gives one that it does not spell, or
+  # keeps a mixer as an object that may be called anywhere, a method that
+  # mixes any module into anything stands at the head of that text. The same
+  # holds where a text hands a mixer's name to a call that runs it on values
+  # it holds, as `[Coupon, Loud].reduce(:extend)` does: every symbol of a
+  # mixer that a call takes counts, since the app's own methods may run it
+  # too, and a fold by a name that the text does not give counts as one.
+  #
+  # One of Ruby's names that a literal gives in parts or by an escape, as
+  # `:"ex\x74end"` does, is written out first, since each reader looks for
+  # the word before it parses a text. And a `prepend` that adds to a list or
+  # a string goes by another word (ListPrepends), and a string that a class
+  # body ran as code is the block that does the same (StringBodies).
+  class Renamed
+    # The methods of Ruby that the readers look for by name. GivenNames gives
+    # its own list, since a name missing here hides a caller from it.
+    WATCHED: Set[Symbol]
+
+    # Those whose other names are put back. The readers of a class_eval find
+    # its other names themselves, and trust a call under one less than the
+    # same call by Ruby's name.
+    PUT_BACK: Set[Symbol]
+
+    # The calls that give a method another name, or make a method of a
+    # method object.
+    NAMERS: Set[Symbol]
+
+    # Any text that may hold one, so an app with none is not parsed.
+    HINT: Regexp
+
+    WORDS: Regexp
+
+    # A literal that may give a name that the text does not show: an escape,
+    # or a name in parts.
+    HIDDEN: Regexp
+
+    # The calls that hand two values to the block they take, so that the
+    # name of a mixer in its place mixes one into the other.
+    PAIRED: Array[Symbol]
+
+    # The calls above and Symbol#to_proc, which run a method on values they
+    # hold. A text that spells the name of one apart from a call of it, as
+    # `method(:reduce)` does, may run it anywhere with any name.
+    RUNS: Array[Symbol]
+
+    # The calls that ask about a name and run nothing by it.
+    ASKS: Array[Symbol]
+
+    # Any text that may hand a name to a call that runs it.
+    HANDS: Regexp
+
+    ANY_MIXIN: String
+
+    @bodies: StringBodies
+
+    @lists: ListPrepends
+
+    @shown: Hash[String, String]
+
+    @open: Set[String]
+
+    @names: Hash[Symbol, Symbol]
+
+    # evaluations is what the booted app says of the strings (Facts).
+    # @rbs texts: Hash[String, String]
+    # @rbs evaluations: Hash[String, Array[String]]
+    # : (Hash[String, String], ?Hash[String, Array[String]]) -> void
+    def initialize: (Hash[String, String], ?Hash[String, Array[String]]) -> void
+
+    # The texts with Ruby's names in place of the app's. The same object
+    # where the app gives none and hides none. lists is false for a reader
+    # that hands the texts on to a checker, for which String has no unshift
+    # (ListPrepends).
+    # @rbs texts: Hash[String, String]
+    # @rbs lists: bool
+    # : (Hash[String, String], ?lists: bool) -> Hash[String, String]
+    def plain: (Hash[String, String], ?lists: bool) -> Hash[String, String]
+
+    # The checker's calls with the names that the texts of #plain have.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def called: (Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    private
+
+    # The texts with each of Ruby's names written out.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def shown: (Hash[String, String]) -> Hash[String, String]
+
+    # The lines stay where they were: a literal over several lines keeps
+    # its line ends after the name, in parentheses.
+    # @rbs text: String
+    # : (String) -> String
+    def written_out: (String) -> String
+
+    # @rbs text: String
+    # @rbs edits: Array[[Prism::Location, String]]
+    # : (String, Array[[Prism::Location, String]]) -> String
+    def edited: (String, Array[[ Prism::Location, String ]]) -> String
+
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> String
+    def plain_text: (String, String) -> String
+
+    # The arguments that name the methods a call comes to, as both of
+    # `relay(:relay, :attach, Shelf)` do where relay is another name of send.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def sent_names: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Whether a call runs a string that holds one of the names.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def runs_a_name?: (Prism::CallNode) -> bool
+
+    # Whether a text may call by one of the app's names.
+    # @rbs text: String
+    # : (String) -> bool
+    def gives?: (String) -> bool
+
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # : (String, Prism::Node) -> void
+    def read: (String, Prism::Node) -> void
+
+    # Reads a call of NAMERS, by its name or through a send. An alias of a
+    # computed method counts where the text spells a mixer (in_sight).
+    # @rbs path: String
+    # @rbs node: Prism::CallNode
+    # @rbs in_sight: bool
+    # : (String, Prism::CallNode, bool) -> bool
+    def names_method?: (String, Prism::CallNode, bool) -> bool
+
+    # `delegate :extend, to: :shelf, prefix: true` makes shelf_extend.
+    # @rbs path: String
+    # @rbs arguments: Array[Prism::Node]
+    # : (String, Array[Prism::Node]) -> bool
+    def delegated: (String, Array[Prism::Node]) -> bool
+
+    # A mixer kept as an object, as `HOW = Shelf.method(:extend)`, may be
+    # called with any module, from anywhere, and a send with any name.
+    # @rbs path: String
+    # @rbs node: Prism::CallNode
+    # : (String, Prism::CallNode) -> void
+    def kept: (String, Prism::CallNode) -> void
+
+    # Opens a text that hands the name of a mixer to a call that may run it.
+    # The other names of a mixer count wherever a text holds them already
+    # (plain_text).
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # : (String, Prism::Node) -> void
+    def handed: (String, Prism::Node) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs within: Prism::Node
+    # @rbs callables: ComputedNames
+    # : (Prism::CallNode, Prism::Node, ComputedNames) -> bool
+    def hands?: (Prism::CallNode, Prism::Node, ComputedNames) -> bool
+
+    # Code in a string that Ruby runs, whose aliases are the app's too.
+    # @rbs path: String
+    # @rbs node: Prism::CallNode
+    # : (String, Prism::CallNode) -> void
+    def ran: (String, Prism::CallNode) -> void
+
+    # @rbs path: String
+    # @rbs new: Symbol?
+    # @rbs olds: Array[Symbol?]
+    # : (String, Symbol?, Array[Symbol?]) -> void
+    def give: (String, Symbol?, Array[Symbol?]) -> void
+
+    # The method of Ruby that a name means, where it is one to put back.
+    # @rbs name: Symbol
+    # : (Symbol) -> Symbol?
+    def original: (Symbol) -> Symbol?
+
+    # The names an argument spells, in an array or in a call that gives a
+    # method object too.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def spelled: (Prism::Node) -> Array[Symbol]
+
+    # Whether the text holds the name of a mixer as a value, as
+    # `%i[extend include].each { alias_method "my_#{_1}", _1 }` does. A key
+    # of a hash, such as the `include:` of as_json, is no such value.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> bool
+    def mixer_spelled?: (Prism::Node) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def by_name?: (Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def literal: (Prism::Node) -> Symbol?
+  end
+end

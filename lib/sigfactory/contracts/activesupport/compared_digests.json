@@ -1,0 +1,79 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/compared_digests: ActiveSupport::SecurityUtils::<<self#secure_compare",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/security_utils.rb",
+          "key": "ActiveSupport::SecurityUtils#secure_compare@0",
+          "bodies": [
+            "9006e8df68509d55f1eb1123b7382a316000486789f97bba620841ad32fbefa9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/security_utils.rb",
+          "key": "ActiveSupport::SecurityUtils#fixed_length_secure_compare@0",
+          "bodies": [
+            "098d0e2b08ba178251e84ad1b1454127def6334ee4f501f515ac1ab3504b14af"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::SecurityUtils::<<self",
+          "name": "secure_compare",
+          "gem": "activesupport",
+          "path": "lib/active_support/security_utils.rb",
+          "shape": "(untyped a, untyped b)",
+          "type": "(::String a, ::String b) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::SecurityUtils#secure_compare",
+            "ActiveSupport::SecurityUtils#fixed_length_secure_compare"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::SecurityUtils#fixed_length_secure_compare"
+          ],
+          "closed": false,
+          "core": [
+            "String#bytesize"
+          ],
+          "kept_names": [
+            "fixed_length_secure_compare"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "OpenSSL.fixed_length_secure_compare is the one of Ruby's openssl, which gives true or false"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

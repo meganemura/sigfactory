@@ -1,0 +1,326 @@
+# Generated from lib/sigfactory/any_value.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters that take any value: no read of the parameter asks for a
+  # method that some object lacks, keeps the value, or hands it to code that
+  # is not read here. Nothing is missing in the signature of such a one, and
+  # no class could be written there without refusing a call that runs. It is
+  # pure: the methods and what each call surely reaches in, the parameters
+  # out. It knows Prism and nothing of the checker, files, or Rails.
+  #
+  # Needs says what every way through a body asks; this says that no way
+  # asks. So each read has to be of a form listed here, and any other form
+  # settles nothing. A parameter that another method of the app takes counts
+  # when that method takes any value there. Methods that only hand a value to
+  # each other ask nothing of it, so a parameter is held to take any value
+  # until a read says no.
+  class AnyValue
+    # Methods whose answer needs nothing of the value but to be an object,
+    # and does not hold it, each called with what every object takes there
+    # (fits?): `to_s(16)` asks for a number.
+    ANSWERS: Set[Symbol]
+
+    # More whose answer holds nothing of the object, for `list.map(&:to_json)`.
+    SHOWN: Set[Symbol]
+
+    # Methods that give the value back, so what is done with their answer is
+    # done with the value. `try` asks first whether the value has the method,
+    # and what it answers is what a method of the value gives.
+    KEEPS: Set[Symbol]
+
+    # Tests of the value's class.
+    KINDS: Set[Symbol]
+
+    # Calls that end the run. A body with one may refuse a value for its
+    # class, as `raise ArgumentError unless x.is_a?(String)` does, and then a
+    # type could be written there. One that ends for another reason, as
+    # `raise Denied unless code == secret` does, refuses values and no class.
+    ENDS: Set[Symbol]
+
+    # What tells a class of values, or nil and false, from the others, where
+    # the value is asked.
+    TELLS: Set[Symbol]
+
+    # What finds a value among others, whose class it then has: a body that
+    # ends for one that is not among them takes that class.
+    FINDS: Set[Symbol]
+
+    # Comparisons, which take any object on the right where the receiver's
+    # are Ruby's or Active Record's.
+    COMPARES: Set[Symbol]
+
+    # Classes and modules of Ruby whose `===` asks nothing of any object.
+    CLASSES: Set[String]
+
+    # Calls that may read a local by its name.
+    FRAMES: Set[Symbol]
+
+    # Nodes that give the value of a part of them, or hold it in a value that
+    # goes where they go.
+    PARTS: Array[Class]
+
+    LITERALS: Array[Class]
+
+    @held: Hash[[ String, Needs::place ], bool]
+
+    @uses: ^(Needs::Method, Needs::place) -> Rests::Uses?
+
+    @listed: ^(Symbol) -> bool
+
+    @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
+
+    @library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
+
+    @looks: ^(PlainHashes::keyed) -> bool
+
+    @kinds: ^(String) -> bool
+
+    @classes: ^(String) -> bool
+
+    @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
+
+    @equals: ^(String, Prism::CallNode) -> bool
+
+    @everyone: ^(String) -> bool
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    @methods: Hash[String, Array[Needs::Method]]
+
+    @back: Set[[ String, Needs::place ]]
+
+    @names: Set[Symbol]
+
+    @flags: Hash[Symbol, bool]
+
+    @alone: Symbol?
+
+    @handed: Set[[ String, Needs::place ]]
+
+    @path: String
+
+    @ending: Set[String]
+
+    @closing: Set[String]
+
+    @refusing: Set[[ String, Needs::place ]]
+
+    @stored: Stored?
+
+    @shown: Set[[ String, Needs::place ]]
+
+    @told: Set[[ String, Needs::place ]]
+
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs everyone: ^(String) -> bool -- whether every object answers a name in public
+    # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
+    # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
+    # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
+    # @rbs kinds: ^(String) -> bool -- whether a name is a class or a module of a library
+    # @rbs looks: ^(PlainHashes::keyed) -> bool -- whether a call or a write only looks for its first argument in a hash, or keeps it there as a key that nothing gives back (PlainHashes)
+    # @rbs library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place of a call that has one of the shapes
+    # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
+    # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
+    # @rbs uses: ^(Needs::Method, Needs::place) -> Rests::Uses? -- what a def does with each value of a rest (Needs#uses)
+    # @rbs stored: Stored? -- the variables that keep a parameter
+    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?looks: ^(PlainHashes::keyed) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?kinds: ^(String) -> bool, ?looks: ^(PlainHashes::keyed) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+
+    # Whether every def of the method takes any value at a place.
+    # : (String key, Needs::place place) -> bool
+    def takes?: (String key, Needs::place place) -> bool
+
+    # Whether they do where another parameter, by its place, is known to be
+    # true or false in a test.
+    # : (String key, Needs::place place, Needs::place flag, bool truth) -> bool
+    def takes_where?: (String key, Needs::place place, Needs::place flag, bool truth) -> bool
+
+    private
+
+    # What each parameter is handed on to, nil where a read asks something of
+    # it.
+    # : () -> Hash[[String, Needs::place], Set[[String, Needs::place]]?]
+    def read_all: () -> Hash[[ String, Needs::place ], Set[[ String, Needs::place ]]?]
+
+    # The methods that may end the run themselves, by a call of ENDS in them
+    # or in a method of the app that they surely call.
+    # : () -> Set[String]
+    def ending: () -> Set[String]
+
+    # The methods that end every run that gets to their last line: a def with
+    # a call of ENDS, or of such a method, among the statements of its body
+    # that no condition holds.
+    # : () -> Set[String]
+    def closing: () -> Set[String]
+
+    # The calls that stand by themselves in a body, ahead of its rescues.
+    # : (Prism::node? node) -> Array[Prism::CallNode]
+    def plain: (Prism::node? node) -> Array[Prism::CallNode]
+
+    # : (Prism::DefNode node) -> Array[Prism::CallNode]
+    def calls_in: (Prism::DefNode node) -> Array[Prism::CallNode]
+
+    # The parameters of other methods that a def hands one of its own to, nil
+    # where a read asks something of it.
+    # : (Needs::Method definition, Symbol name, Needs::place place) -> Set[[String, Needs::place]]?
+    def read: (Needs::Method definition, Symbol name, Needs::place place) -> Set[[ String, Needs::place ]]?
+
+    # The method's own place, and each one that it hands the value on to.
+    # : ([String, Needs::place] spot, Hash[[String, Needs::place], Set[[String, Needs::place]]?] reads) -> Set[[String, Needs::place]]
+    def reached: ([ String, Needs::place ] spot, Hash[[ String, Needs::place ], Set[[ String, Needs::place ]]?] reads) -> Set[[ String, Needs::place ]]
+
+    # Whether what a def finds out of the names may end the run: by a call of
+    # ENDS in it, by a method that always ends the run, or by one that may and
+    # that gets what was found, as `check(name.nil?)` does. A method that may
+    # end the run for a reason of its own refuses no value of this def.
+    # : (Needs::Method definition, Set[Symbol] names) -> bool
+    def refuses?: (Needs::Method definition, Set[Symbol] names) -> bool
+
+    # A part of a call that only hands the value on, which the method that
+    # takes it is read for: a splat or a keyword of it.
+    # : (Prism::node node, Set[Symbol] names) -> bool
+    def handed_plain?: (Prism::node node, Set[Symbol] names) -> bool
+
+    # The names, with the locals that hold what was found out of them, and
+    # whether a variable that outlives the call holds it.
+    # : (Prism::DefNode node, Set[Symbol] names) -> [Set[Symbol], bool]
+    def found_out: (Prism::DefNode node, Set[Symbol] names) -> [ Set[Symbol], bool ]
+
+    # Whether a part of the code reads one of the names.
+    # : (Prism::node node, Set[Symbol] names) -> bool
+    def shows?: (Prism::node node, Set[Symbol] names) -> bool
+
+    # Whether a part of a body tells the class of what the names hold.
+    # : (Prism::node? node, Set[Symbol] names) -> bool
+    def tells?: (Prism::node? node, Set[Symbol] names) -> bool
+
+    # Whether a node is a read of one of the names, in parentheses or not.
+    # : (Prism::node node, Set[Symbol] names) -> bool
+    def reads?: (Prism::node node, Set[Symbol] names) -> bool
+
+    # The locals that hold a value of a rest, each the parameter of a loop,
+    # and the parameters of other methods that a splat hands the values to.
+    # nil where a value goes elsewhere, or is asked for a method that some
+    # object lacks. The last part says of each splat whether the def gives its
+    # caller what the method it calls gives back of the values.
+    # : (Rests::Uses uses, Prism::DefNode node, Symbol name, String place) -> [Set[Symbol], Set[[String, Needs::place]], Array[bool]]?
+    def values: (Rests::Uses uses, Prism::DefNode node, Symbol name, String place) -> [ Set[Symbol], Set[[ String, Needs::place ]], Array[bool] ]?
+
+    # Whether what a body gives may hold the value: its last statement, on
+    # Whether what a body gives may hold the value: its last statement, on
+    # each way.
+    # : (Prism::node? node) -> bool
+    def given?: (Prism::node? node) -> bool
+
+    # Whether a `return` may give the value. The name may hold another value
+    # by the end of the body, so all of the names count.
+    # : (Prism::node? node, Set[Symbol] names) -> bool
+    def returned?: (Prism::node? node, Set[Symbol] names) -> bool
+
+    # Whether the answer of a call may hold the value that it is handed: a
+    # method of the app may give it back. `new` gives the object, whatever
+    # initialize ends with, and an assignment (`self.name = x`, `self[1] = x`)
+    # gives what is assigned, whatever the method gives.
+    # : (Prism::CallNode node) -> bool
+    def back?: (Prism::CallNode node) -> bool
+
+    # Whether the def may read its locals by their names, or hands all of its
+    # parameters on without naming them.
+    # : (Prism::node node) -> bool
+    def frames?: (Prism::node node) -> bool
+
+    # A default may hold a parameter before it.
+    # : (Prism::DefNode node) -> bool
+    def parameters?: (Prism::DefNode node) -> bool
+
+    # A body, statement by statement. After a write at the top of it, the
+    # name holds another value.
+    # : (Prism::node? node) -> bool
+    def body?: (Prism::node? node) -> bool
+
+    # Whether the run ends with a statement for the known truth of a flag.
+    # : (Prism::node? node) -> bool
+    def leaves?: (Prism::node? node) -> bool
+
+    # Whether a test of a flag holds, nil where nothing is known of it.
+    # : (Prism::node? node) -> bool?
+    def truth: (Prism::node? node) -> bool?
+
+    # The part of a condition that runs for a truth of its test.
+    # : (Prism::IfNode | Prism::UnlessNode node, bool truth) -> Prism::node?
+    def way: (Prism::IfNode | Prism::UnlessNode node, bool truth) -> Prism::node?
+
+    # Whether the value of a node may be the parameter's: that of any part of
+    # it may be, but for a text or a test, which hold nothing of theirs. A
+    # write gives the value it writes, as in `y = @x = x`.
+    # : (Prism::node node) -> bool
+    def holds?: (Prism::node node) -> bool
+
+    # A value that a local takes: the local may hold the parameter from then.
+    # : (Prism::node value, Symbol name) -> bool
+    def kept?: (Prism::node value, Symbol name) -> bool
+
+    # Whether no read in a node asks something of the value. free says that
+    # nothing is done with the node's own value but to test it, drop it, or
+    # give it back to the caller.
+    # : (Prism::node? node, bool free) -> bool
+    def fine?: (Prism::node? node, bool free) -> bool
+
+    # A write of an element, as `@users[id] ||= find(id)` is, whose key may
+    # be the value.
+    # : (Prism::IndexOrWriteNode | Prism::IndexAndWriteNode | Prism::IndexOperatorWriteNode node) -> bool
+    def element?: (Prism::IndexOrWriteNode | Prism::IndexAndWriteNode | Prism::IndexOperatorWriteNode node) -> bool
+
+    # A call on self that gives back a variable which holds the value.
+    # : (Prism::CallNode node) -> bool
+    def reader?: (Prism::CallNode node) -> bool
+
+    # A write of instance variables: one that keeps the value hands it to
+    # whoever reads the variable.
+    # : (Prism::InstanceVariableWriteNode | Prism::MultiWriteNode node) -> bool
+    def stored?: (Prism::InstanceVariableWriteNode | Prism::MultiWriteNode node) -> bool
+
+    # The value of a block goes to whoever yields to it.
+    # : (Prism::BlockNode | Prism::LambdaNode node) -> bool
+    def block?: (Prism::BlockNode | Prism::LambdaNode node) -> bool
+
+    # A literal, or a class with Ruby's own `===`, compares itself to any
+    # object. A value that the code computes may ask it for more.
+    # : (Prism::CaseNode node, bool free) -> bool
+    def case?: (Prism::CaseNode node, bool free) -> bool
+
+    # : (Prism::node node) -> bool
+    def class?: (Prism::node node) -> bool
+
+    # A parameter that no call settles is untyped to the checker, so where it
+    # knows a class for one, a test before the call, such as `is_a?`, has
+    # told the class, and the body asks nothing of any other value there. A
+    # write may give the name a class with no test, as `x ||= []` does.
+    # : (Prism::CallNode node, Needs::place? place, Prism::node? read) -> bool
+    def told?: (Prism::CallNode node, Needs::place? place, Prism::node? read) -> bool
+
+    # : (Prism::CallNode node, bool free) -> bool
+    def call?: (Prism::CallNode node, bool free) -> bool
+
+    # Whether every object takes the arguments of a method of ANSWERS or
+    # KEEPS.
+    # : (Symbol name, Array[Prism::node] arguments) -> bool
+    def fits?: (Symbol name, Array[Prism::node] arguments) -> bool
+
+    # Whether a node is a read of the value, or one of two of which the
+    # other asks nothing: in `x || other` the left one is only tested.
+    # : (Prism::node node) -> bool
+    def named?: (Prism::node node) -> bool
+
+    # The arguments of a call: one that holds the value itself goes to a
+    # comparison that takes any object, or to a parameter of the app's.
+    # : (Prism::CallNode node, Array[Prism::node] arguments) -> bool
+    def arguments?: (Prism::CallNode node, Array[Prism::node] arguments) -> bool
+
+    # Whether a method of Ruby or a library takes every object there: it
+    # asks for nothing, or for methods that every object answers.
+    # : (String key, Needs::place place, Prism::CallNode node) -> bool
+    def library_takes?: (String key, Needs::place place, Prism::CallNode node) -> bool
+  end
+end

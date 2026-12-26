@@ -117,6 +117,7 @@ class GuardsTest < Minitest::Test
       "store_location\n    redirect_to root_path unless member_signed_in?" =>
         "authenticate_member! has 2 statements, and only a body of one statement",
       "redirect_to root_path if member_signed_in?" => "authenticate_member! does not test current_member",
+      "redirect_to root_path if current_member&.nil?" => "authenticate_member! does not test current_member",
       "flash[:alert] = 'no' unless member_signed_in?" => "authenticate_member! does not stop the request",
       "redirect_to root_path unless member_signed_in? && admin?" => "authenticate_member! does not test current_member",
       "if member_signed_in?\n    else\n      redirect_to root_path\n    end" => "authenticate_member! is no `if` or `unless` with no other branch"
@@ -177,6 +178,32 @@ end
     assert_equal [[], []], notes(controllers: controllers.(later))
     assert_equal [[], []], notes(controllers: controllers.(block))
     assert_equal 2, notes(controllers: controllers.(later.with(method: "receipt"))).first.size
+  end
+
+  def test_an_around_callback_that_can_sign_out_takes_the_note_away
+    around = Sigfactory::Facts::ActionCallback.new(method: "forget", only: nil, except: [], conditional: true)
+    controllers = ->(callback) { [ORDERS_CONTROLLER.with(arounds: [callback])] }
+
+    assert_equal [[], []], notes(controllers: controllers.(around))
+    assert_equal [[], []], notes(controllers: controllers.(around.with(method: nil)))
+    assert_equal 2, notes(controllers: controllers.(around.with(method: "receipt"))).first.size
+    files = { "application.rb" => APPLICATION, "orders.rb" => ORDERS, "leaving.rb" => "module Leaving\n  def leaving\n    sign_out current_member\n    yield\n  end\nend\n" }
+    assert_equal [[], []], notes(files:, controllers: controllers.(around.with(method: "leaving")))
+  end
+
+  # A call on self runs an action with no callback before it.
+  def test_an_action_a_call_on_self_runs_with_no_member_takes_no_note
+    lines = ->(from, to, others = {}) { notes(files: { "application.rb" => APPLICATION, "orders.rb" => ORDERS.sub(from, to) }, others:).first.map { _1[1] } }
+    assert_includes lines.("", ""), 4
+    ["show", "forget\n    show", "send(:show)", "send(params[:name])"].each { |body| refute_includes lines.("  def index\n    current_member", "  def index\n    #{body}"), 4, body }
+    refute_includes lines.("    forget\n", "    forget\n    show\n"), 4
+    refute_includes lines.("", "", { "config/initializers/a.rb" => "class OrdersController\n  def index = show\nend\n" }), 4
+  end
+
+  # The callback stops the request only as the library's redirect_to does.
+  def test_a_callback_whose_halt_the_app_may_define_again_guards_nothing
+    assert_includes notes(replaced: Set[]).first.map { _1[1] }, 4
+    refute_includes notes(replaced: Set[:redirect_to]).first.map { _1[1] }, 4
   end
 
 def test_a_def_that_hands_self_to_other_code_takes_no_note

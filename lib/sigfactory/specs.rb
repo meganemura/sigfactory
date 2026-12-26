@@ -21,6 +21,13 @@ module Sigfactory
     # The module the classes of the groups are written in.
     NAMESPACE = "Sigfactory::Specs" #: String
 
+    # A comment at the end of a line that speaks to RDoc or to a linter alone,
+    # as in `def quote(value) # :nodoc:`, which Rails writes on most of its
+    # internal methods, and `describe Order do # rubocop:disable Metrics/BlockLength`.
+    # A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE = /[ \t]*#[ \t]*(?::(?:nodoc|doc|yields?|args?|notnew)|rubocop|standard):[^#"'`\r\n]*(?=\r?\n?\z)/ #: Regexp
+
     MATCHER = "Sigfactory::Matcher" #: String
     DECLARATION = "RSpec::Matchers::DSL::Matcher#initialize" #: String
 
@@ -81,6 +88,28 @@ module Sigfactory
     # too.
     LETS = %w[let let! given given! subject subject!].freeze #: Array[String]
 
+    # A `let` or one of its kind with the name written out, and one with
+    # another argument.
+    LET_NAMED = /\b(?:let|given|subject)\w*!?[\s(]*(?::["']?|["'])([A-Za-z_]\w*[?!]?)/ #: Regexp
+    LET_COMPUTED = /\b(?:let|given)\w*!?\(\s*[^\s:"')]/ #: Regexp
+
+    # The place of a `let` for each name that the texts give one, and of one
+    # whose name no text shows. A group answers the name before the modules
+    # that it includes.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Hash[String, String], String?]
+    def self.let_names(texts)
+      named = {} #: Hash[String, String]
+      computed = nil #: String?
+      texts.each do |path, text|
+        next unless text.match?(/\bdescribe\b|\bRSpec\b|\bshared_/)
+
+        text.scan(LET_NAMED) { |(name)| named[name.to_s] ||= path }
+        computed ||= path if text.match?(LET_COMPUTED)
+      end
+      [named, computed]
+    end
+
     # rspec-core's let, whose forwarding contract says what the method it
     # defines returns: what its block gives.
     LET = "RSpec::Core::MemoizedHelpers::ClassMethods#let" #: String
@@ -94,6 +123,10 @@ module Sigfactory
       :type, #: String?
       :infer #: bool
     )
+
+    # A line that may require a file by a literal name, with the name: most
+    # specs require only their helper, so most need no parse.
+    REQUIRES = /^\s*require[ (]\s*["']([^"'#]+)["']/ #: Regexp
 
     # A module that `config.include` mixes into example groups: into every
     # group when type is nil, else into each group whose metadata has that
@@ -126,14 +159,15 @@ module Sigfactory
     end
 
     # The line a block opens on, when it opens with `do` on a line that
-    # ends with its parameters, where a comment can say its self.
+    # ends with its parameters, where a comment can say its self. One for a
+    # linter gives its place to that note (DIRECTIVE).
     # @rbs block: Prism::Node?
     #: (Prism::Node?) -> Integer?
     def self.do_line(block)
       return unless block.is_a?(Prism::BlockNode) && block.opening == "do"
 
       opening = block.opening_loc
-      rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s
+      rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s.sub(DIRECTIVE, "")
       rest.match?(/\A[ \t]*(\|[^|#\n]*\|)?[ \t]*\r?\n?\z/) ? opening.start_line : nil
     end
 
@@ -147,25 +181,72 @@ module Sigfactory
       do_line(node.block)
     end
 
+    # Whether a text may give one of the calls that open a group a body with
+    # no def, as `define_singleton_method(:context)` and `alias_method` do.
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Array[Redefined::Definition]) -> bool
+    def self.opened_apart?(definitions) = definitions.any? { |each| each.label.match?(/\A(?:define_|alias)/) && GROUPS.any? { ClosedWorld.gives?(each, _1) } }
+
+    # What a group and its `let` run on the way to the block they were given.
+    STEPS = %w[fetch_or_store __memoized instance_exec class_exec module_exec define_method subclass].freeze #: Array[String]
+
+    # The classes whose methods the class of a group has too.
+    ABOVE_GROUPS = %w[ExampleGroup Class Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # Whether a text may answer, in place of RSpec, a call that hands a block
+    # to a group's example, or a step of it: then `let(:x) { "a" }` may give
+    # another value. A method of a class that no group descends from never
+    # does, as `scope :pending` of a model. A definition whose name no text
+    # shows counts where its own text spells such a name.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Set[String] -- the names of the texts' classes, as no module is
+    #: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> bool
+    def self.written_again?(definitions, texts, classes)
+      return true if texts.each_value.any? { _1.include?("MemoizedHelpers") }
+
+      names = INSTANCE_BLOCKS.keys + STEPS
+      definitions.any? do |each|
+        next false if each.owners&.all? { |owner| classes.include?(owner.delete_prefix("::")) && !ABOVE_GROUPS.include?(owner[/\w+\z/]) }
+        next names.any? { ClosedWorld.gives?(each, _1) } if each.names
+
+        text = texts[each.path] or next true
+        Outline.spelled_names(Trees.of(text).value, names).any?
+      end
+    end
+
     # The groups of a parsed file that get a class, outermost first, in
     # the order they open: the ones at the top of the file, and the ones
     # directly in the block of such a group.
     # @rbs program: Prism::ProgramNode
     # @rbs path: String
     #: (Prism::ProgramNode, String) -> Array[Group]
-    def self.groups(program, path)
-      found = [] #: Array[Group]
+    def self.groups(program, path) = blocks(program, path).map(&:first)
+
+    # The same groups, each by its name with the first and the last line of
+    # what runs on its class: the lines after the one its block opens on.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    #: (Prism::ProgramNode, String) -> Array[[String, Integer, Integer]]
+    def self.spans(program, path) = blocks(program, path).map { |group, last| [group.name, group.line + 1, last] }
+
+    # The groups, each with the line its block ends on.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    #: (Prism::ProgramNode, String) -> Array[[Group, Integer]]
+    def self.blocks(program, path)
+      found = [] #: Array[[Group, Integer]]
       queue = program.statements.body.dup
       until queue.empty?
         node = queue.shift
         line = opening(node) or next
         arguments = node.is_a?(Prism::CallNode) ? node.arguments : nil
-        found << Group.new(line: line, name: name(path, line), type: type(arguments), infer: missing_type?(arguments))
+        found << [Group.new(line: line, name: name(path, line), type: type(arguments), infer: missing_type?(arguments)), node.location.end_line]
         block = node.is_a?(Prism::CallNode) ? node.block : nil
         body = block.is_a?(Prism::BlockNode) ? block.body : nil
         queue.concat(body.body) if body.is_a?(Prism::StatementsNode)
       end
-      found.sort_by(&:line)
+      found.sort_by { |group, _| group.line }
     end
 
     # The modules a file mixes into example groups: each constant that
@@ -376,13 +457,19 @@ module Sigfactory
     # @rbs program: Prism::ProgramNode
     #: (Prism::ProgramNode) -> Array[[Symbol, String]]
     def self.requires(program)
-      program.statements.body.filter_map do |node|
-        next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[require require_relative].include?(node.name) && node.block.nil?
+      program.statements.body.filter_map { |node| required(node) if node.is_a?(Prism::CallNode) }
+    end
 
-        arguments = node.arguments&.arguments || []
-        only = arguments.first
-        [node.name, only.unescaped] if arguments.size == 1 && only.is_a?(Prism::StringNode)
-      end
+    # What a call of `require` or `require_relative` names with a literal
+    # string, nil for any other call.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> [Symbol, String]?
+    def self.required(node)
+      return unless node.receiver.nil? && %i[require require_relative].include?(node.name) && node.block.nil?
+
+      arguments = node.arguments&.arguments || []
+      only = arguments.first
+      [node.name, only.unescaped] if arguments.size == 1 && only.is_a?(Prism::StringNode)
     end
 
     # Whether the call is `RSpec.configure` with a block.

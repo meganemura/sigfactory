@@ -5,9 +5,8 @@
 # class method again with them, and Active Job gives back nil, true,
 # false, an Integer, a Float, and a Symbol as they were, a String as a
 # String, and a record as the record of its class that the default
-# Global ID locator finds. Signatures then counts a class call of an
-# action as a call of the action (SIGFACTORY_MAILER_PARAMETERS), with
-# every other class of argument untyped. This contract reads no app code.
+# Global ID locator finds. The types of an action's parameters stand on
+# it (lib/sigfactory/performed.rb). This contract reads no app code.
 require_relative "../../../contract"
 
 module Contracts
@@ -37,11 +36,11 @@ module Contracts
       ]
     stands_on "globalid", "lib/global_id/locator.rb" => [
       "GlobalID::Locator::<<self#locate: locator = locator_for(gid)",
-      "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }",
+      ["GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { default_locator }", "GlobalID::Locator::<<self#locator_for: @locators.fetch(normalize_app(gid.app)) { DEFAULT_LOCATOR }"],
       "GlobalID::Locator::BaseLocator#locate: model_class.find gid.model_id"
     ]
     at_run_time "each mailer's delivery job, the Global ID locators, and the Active Job serializers",
-      free: "Reflect reads them from the booted app for each mailer (delivered_later)"
+      free: "Reflect reads them from the booted app for each mailer (delivered_later), and an action keeps a type only where they are Rails' own"
     observed_by "delivered_arguments_conformance"
     assumes "A model's find, where the app does not define it, gives a record of the model's class",
       "The record's primary key has the shape it had when deliver_later was called"

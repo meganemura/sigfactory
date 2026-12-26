@@ -1,0 +1,1 @@
+- An `attr_accessor` of a model keeps the type that its writes give where the app hands the model only hashes whose keys the text shows: the permitted parameters of a request, a literal, or the row of a query written out. A factory of another class, a reader called in a method, and a hash given to another class take no type away.

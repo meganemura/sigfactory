@@ -1,0 +1,306 @@
+# Generated from lib/sigfactory/every_value.rb with RBS::Inline
+
+module Sigfactory
+  # The names that every value of the app answers alike, as `x.nil?` gives
+  # true or false whatever x is. The checkers leave a call on an untyped value
+  # untyped, so in the rounds of body inference, and nowhere else, they are
+  # told what such a call gives (Project#untyped_answers). `sigfactory check`
+  # reports what it did before.
+  #
+  # The booted app says what every body in the process gives (EveryAnswer).
+  # Here the app's texts say what the boot does not show: a definition that
+  # runs later, a stub that spells the name, and an object of a library that
+  # answers any name with what it builds (EveryAnswer::APART). Any doubt takes
+  # the name away, and the call stays untyped.
+  #
+  # Pure: what the booted app says, the texts, the definitions in them, and
+  # the templates in, names out. It knows Prism and nothing of Steep, files,
+  # or the database.
+  #
+  # EveryAnswer reads the libraries' files that the process has not loaded
+  # too, so what is left out of sight is a body that a library makes after the
+  # boot under a name that no text spells: by a computed name, from a string,
+  # or in a compiled file.
+  class EveryValue
+    @reasons: Hash[String, String?]?
+
+    @opened: bool
+
+    @definers: Array[NameDefiners::Definer]
+
+    @handed: HandedNames?
+
+    @open: String?
+
+    @literal: LiteralNames
+
+    @code: Hash[String, String]
+
+    @trees: Hash[String, Array[Prism::Node]]
+
+    @templates: Array[Facts::Template]
+
+    @ran: Set[String]
+
+    @texts: Hash[String, String]
+
+    @definitions: Array[Redefined::Definition]
+
+    @answers: Hash[String, Facts::EveryAnswer]
+
+    # The names that EveryAnswer reads the bodies of.
+    NAMES: Array[String]
+
+    # The label of a definition that only mixes a module in. The booted app
+    # says what every module of the process gives, mixed in or not, and the
+    # defs of a module that a text makes later are definitions of their own.
+    MIXED: Regexp
+
+    # The calls that take a name and only call the method, each with the
+    # place of the name among its arguments.
+    CALLERS: Hash[Symbol, Integer]
+
+    # What makes a class of the app answer a name by method_missing.
+    BARE: Regexp
+
+    # How many arguments a plain call of each name passes.
+    ARGUMENTS: Hash[String, Integer]
+
+    # The constants and the calls by which a text may hold an object of the
+    # library itself.
+    HELD: Hash[String, Regexp]
+
+    # The local that the compiled templates of each handler keep it in.
+    BUILDERS: Hash[String, [ String, Symbol ]]
+
+    # The blocks that FactoryBot runs on its proxy, which it also yields.
+    FACTORY_BLOCKS: Array[Symbol]
+
+    # definitions are the ones of the texts that the boot did not run for
+    # sure, and ran the paths that it loaded.
+    # @rbs answers: Hash[String, Facts::EveryAnswer]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs templates: Array[Facts::Template]
+    # @rbs definers: Array[NameDefiners::Definer]
+    # : (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template], Array[NameDefiners::Definer]) -> void
+    def initialize: (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template], Array[NameDefiners::Definer]) -> void
+
+    # The type of a call by each name, as Project#untyped_answers takes it.
+    # : () -> Hash[String, String]
+    def names: () -> Hash[String, String]
+
+    # Why each name is left out, nil for one that is not.
+    # : () -> Hash[String, String?]
+    def reasons: () -> Hash[String, String?]
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String?
+    def reason: (String) -> String?
+
+    # Whether a definition may give a value a body of one of the names: by the
+    # name, by one that it computes and no text settles, or by a
+    # method_missing of an object that has none of Ruby's own methods.
+    # @rbs definition: Redefined::Definition
+    # @rbs asked: Array[String]
+    # : (Redefined::Definition, Array[String]) -> bool
+    def defines?: (Redefined::Definition, Array[String]) -> bool
+
+    # : () -> HandedNames
+    def handed_names: () -> HandedNames
+
+    # Whether a call on self runs a method by a name that no text settles with
+    # what defines another, as `send(kind, name) { 3 }` does.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs asked: Array[String]
+    # : (Prism::Node, String, Array[String]) -> bool
+    def gives?: (Prism::Node, String, Array[String]) -> bool
+
+    # The text that may make a class that answers names by method_missing:
+    # one that takes Ruby's own methods away, or a class below one of the
+    # process that has none. What stands outside the defs and the blocks of a
+    # file that the boot loaded is in the process. names are the last parts of
+    # the names of such classes.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> String?
+    def bare: (Array[String]) -> String?
+
+    # The text that may give an OpenStruct a name from data.
+    # : () -> String?
+    def open: () -> String?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def later?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs names: Array[String]
+    # : (Prism::Node, Array[String]) -> bool
+    def bare?: (Prism::Node, Array[String]) -> bool
+
+    # Whether a call that takes the methods away may take one of the asked
+    # names, without which a method_missing answers it.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def takes?: (Array[Prism::Node]) -> bool
+
+    # Whether a text calls the name with another number of arguments, so a
+    # method that only bears the name may answer, or tells a mock to answer
+    # a name that the text does not show.
+    # @rbs path: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def odd?: (String, String) -> bool
+
+    # Whether a text holds the name as a symbol, a string, or a label, other
+    # than for a call of it.
+    # @rbs path: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def spells?: (String, String) -> bool
+
+    # The calls that give an object a method by a name they are handed. The
+    # ones that define it, as `delegate`, are definitions already.
+    GIVERS: Regexp
+
+    # Whether a text hands the name to a call that gives an object a method.
+    # The methods that a body stands on have names that an app writes for
+    # other ends, as `with` in `validates :name, format: { with: /a/ }`.
+    # @rbs path: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def stubs?: (String, String) -> bool
+
+    # @rbs path: String
+    # : (String) -> Array[Prism::Node]
+    def tree: (String) -> Array[Prism::Node]
+
+    # The place where an object of the library may be a value like any other,
+    # nil where the texts show that it never is.
+    # @rbs library: String
+    # : (String) -> String?
+    def apart: (String) -> String?
+
+    # Whether a text may hold a transaction of Active Record's: the block of
+    # `transaction` is given it, `current_transaction` returns it, and an
+    # event's payload holds it. The name as a symbol or a string may call the
+    # method, unless it names a strategy of DatabaseCleaner.
+    # @rbs path: String
+    # : (String) -> bool
+    def transaction?: (String) -> bool
+
+    NOTHING: Regexp
+
+    NOTIFIED: Regexp
+
+    # Whether a text may hold what `allow_any_instance_of(...).to` gives,
+    # which is one of RSpec's own proxies.
+    # @rbs path: String
+    # : (String) -> bool
+    def expected?: (String) -> bool
+
+    # Whether a text may hold RSpec's matcher `be` with no value of its own,
+    # whose `==` gives another matcher. `expect(size).to be > 3` and
+    # `expect(line).to be` hand it to RSpec alone.
+    # @rbs path: String
+    # : (String) -> bool
+    def matcher?: (String) -> bool
+
+    # The ways a text may be given an image with no name of its class, and
+    # what an image gives that is none.
+    PIPELINES: Regexp
+
+    PLAIN: Regexp
+
+    # The calls that put one image into another.
+    JOINS: Regexp
+
+    # Whether a text may hold an image of Vips, which answers `!` and `!=`
+    # with another image: it names the class or a way to one, unless each
+    # image is only called and what a call gives is a number, a string, or
+    # another such image.
+    # @rbs path: String
+    # : (String) -> bool
+    def image?: (String) -> bool
+
+    # A text without the parts that hand no object on: the comments, what a
+    # require or a line of the Gemfile loads, the title of a test, and a
+    # class that gets a module of the app's which does not speak of self,
+    # where self is an object of the class.
+    # @rbs path: String
+    # : (String) -> String
+    def code: (String) -> String
+
+    # Whether every module that the texts open under the name keeps its self
+    # to itself: no `self`, no `super`, and no call that self answers.
+    # @rbs name: String?
+    # : (String?) -> bool
+    def selfless?: (String?) -> bool
+
+    # FactoryBot's proxy is self in the blocks of a factory, and what each of
+    # them yields. The rest of what it holds apart stays in the library unless
+    # code names its parts.
+    # : () -> String?
+    def factories: () -> String?
+
+    # The last part of a constant's name, nil for another node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.constant: (Prism::Node) -> String?
+
+    # Every node of a tree, a parent ahead of its parts.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether a compiled template uses its builder only as the receiver of a
+    # call whose value nothing reads but another such call. A block that such
+    # a call takes may be given the builder, or a new one, as its parameter.
+    # @rbs code: String
+    # @rbs local: Symbol
+    # : (String, Symbol) -> bool
+    def self.only_called?: (String, Symbol) -> bool
+
+    # Whether the node may give the template's Binding, which hands out each
+    # of its locals.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.bound?: (Prism::Node) -> bool
+
+    # Whether something below the node keeps a builder.
+    # @rbs node: Prism::Node
+    # @rbs builders: Set[Symbol]
+    # @rbs local: Symbol
+    # @rbs above: Prism::Node?
+    # : (Prism::Node, Set[Symbol], Symbol, Prism::Node?) -> bool
+    def self.kept?: (Prism::Node, Set[Symbol], Symbol, Prism::Node?) -> bool
+
+    # Whether a node is a builder, or a call on one.
+    # @rbs node: Prism::Node
+    # @rbs builders: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def self.built?: (Prism::Node, Set[Symbol]) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs builders: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def self.builder?: (Prism::Node, Set[Symbol]) -> bool
+
+    # The parameters of a block that may hold a builder. Jbuilder gives the
+    # block of a call with a list each element of it.
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs local: Symbol
+    # : (Prism::CallNode, Prism::BlockNode, Symbol) -> Array[Symbol]
+    def self.given: (Prism::CallNode, Prism::BlockNode, Symbol) -> Array[Symbol]
+
+    # Whether the value is a builder that the handler makes for the template.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.made?: (Prism::Node) -> bool
+  end
+end

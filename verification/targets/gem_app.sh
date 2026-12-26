@@ -16,7 +16,8 @@ root=$(cd "$here/../.." && pwd)
 [[ -e $app ]] && { echo "$app exists; name a new folder" >&2; exit 2; }
 commit=$(git -C "$root" ls-tree HEAD "verification/targets/$target" | awk '{print $3}')
 work=${SIGFACTORY_TARGET_WORK:-/tmp/sigfactory-targets}/$target
-booted=$work/booted-$commit
+patched=$(ruby "$here/target_patch.rb" digest "$here/$target")
+booted=$work/booted-$commit${patched:+-$patched}
 [[ -f $booted/.prepared ]] || { echo "run.sh has not prepared $booted" >&2; exit 2; }
 scarp=$(sed -n 's/^    scarp (\([0-9.]*\))$/\1/p' "$root/Gemfile.lock" | head -1)
 

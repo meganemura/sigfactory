@@ -14,8 +14,8 @@ module Dashboard
 
   Coverage = Data.define(:id, :title, :key, :what)
   COVERAGE = [
-    Coverage.new(id: "slots", title: "Declarations with a type", key: "total",
-                 what: "Method returns, parameters and instance variables with a type, as a share of all of them."),
+    Coverage.new(id: "slots", title: "Places with a type", key: "total",
+                 what: "Method returns, parameters and instance variables with a type, as a share of all of them. Higher is better, and the goal is 100%."),
     Coverage.new(id: "calls", title: "Typed calls", key: "calls",
                  what: "Calls the checker can check, as a share of all calls. Rails models give most of these types, so the share is high with inference off too.")
   ].freeze
@@ -35,18 +35,18 @@ module Dashboard
   def self.coverage_points(runs, app, setting, key)
     first = runs.index { _1.targets.key?(app) } or return []
     runs.drop(first).map do |run|
-      typed, total = run.targets.dig(app, setting, key)&.values_at("typed", "total")
-      next Point.new(run:, value: nil, reason: "no sample at this commit", failed: false) unless typed && total&.positive?
+      found = typed(run.targets.dig(app, setting, key))
+      next Point.new(run:, value: nil, reason: "no sample at this commit", failed: false) unless found&.total&.positive?
 
-      Point.new(run:, value: typed.to_f / total, reason: nil, failed: false, counts: [typed, total])
+      Point.new(run:, value: found.all.to_f / found.total, reason: nil, failed: false, counts: [found.all, found.total])
     end
   end
 
-  # The runs where the app or the files counted are not those of the run
+  # The runs where the app, its patch, or the files counted are not those of the run
   # before. The share can move there with no change in what is typed.
   def self.recounted(runs, app)
     sampled = runs.select { _1.targets.key?(app) }
-    sampled.each_cons(2).select { |a, b| %w[pin files].any? { a.targets[app][_1] != b.targets[app][_1] } }
+    sampled.each_cons(2).select { |a, b| %w[pin patch files].any? { a.targets[app][_1] != b.targets[app][_1] } }
   end
 
   def self.coverage_figure(runs, app, coverage)
@@ -84,10 +84,18 @@ module Dashboard
 
   def self.recount_note(app, before, after)
     old, new = [before, after].map { _1.targets[app] }
-    what = if old["pin"] == new["pin"] then "the count covers #{new['files']} files of the app, and #{old['files']} before"
-           else "the app is at another revision"
+    what = if old["pin"] != new["pin"] then "the app is at another revision"
+           elsif old["patch"] != new["patch"] then patch_note(old["patch"], new["patch"])
+           else "the count covers #{new['files']} files of the app, and #{old['files']} before"
            end
     "<p class=\"what\">From #{day(after.at)}, at the vertical line, #{what}. Compare shares on one side of it.</p>"
+  end
+
+  # The step at the line is the patch's and no gain of sigfactory.
+  def self.patch_note(old, new)
+    return "the app is measured with one line changed, which gives it types by itself" if new && old.nil?
+
+    "the app is measured with #{new ? 'another patch' : 'no patch'}"
   end
 
   def self.coverage(runs)
@@ -99,7 +107,7 @@ module Dashboard
     end
     <<~HTML
       <h3 id="coverage">Over time, with inference off and on</h3>
-      <p>Each app at every measured commit of sigfactory, with <code>Sigfactory.types_from_bodies</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured.</p>
+      <p>Each app at every measured commit of sigfactory, with <code>Sigfactory.infer_types</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured. An interface and <code>void</code> count as typed here, as in the tables above.</p>
       #{groups.join}
     HTML
   end

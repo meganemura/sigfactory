@@ -1,0 +1,312 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "railties/application_paths: Rails::<<self#public_path",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#public_path@0",
+          "bodies": [
+            "063d1a07eada08ad00b971edcc077f9e454c1b83717ac82b08df6c0e0d454546"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "public_path",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::Pathname",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "rails_application",
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#public_path",
+            "Rails::<<self#application"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "Pathname"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only Rails makes a configuration, with the folder that find_root found",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/application_paths: Rails::<<self#root",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#root@0",
+          "bodies": [
+            "d4da31a1f32956cf68c5b50e8e809cf0d0a0904971f67a21a9bddea99c4d2e91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "key": "Rails::<<self#application@0",
+          "bodies": [
+            "f3c9e3b78d9eb3ddce6d3133c8eb79a98edfdbcb54a877659166e2207fa1a9fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#config@0",
+          "bodies": [
+            "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/configuration.rb",
+          "key": "Rails::Engine::Configuration#initialize@0",
+          "bodies": [
+            "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387",
+            "4d5d923a37d0d4583394de95b69c72f176ed2daa7734435bb5e98253e8177332"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/configuration.rb",
+          "key": "Rails::Engine::Configuration#root=@0",
+          "bodies": [
+            "50e4c5b2d58bf3f4002a7d03afb5e6b0bad5c6bc922d231619f2b447c7815089"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "key": "Rails::Engine::<<self#find_root@0",
+          "bodies": [
+            "2a905bdd5aacc69049312bf6f1699c4b5d1bd28c81afb95ee9ad2862698a3721"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application::<<self#find_root@0",
+          "bodies": [
+            "3ad9a4ab53be3b41ec84242f752c20bbcc06ef8a1e23817a24a9f21b6203c7fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "key": "Rails::Engine.find_root_with_flag@0",
+          "bodies": [
+            "b53d2af8c75a345317104e39f071f84678163a64ef19629c6704580a9756a44f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::<<self",
+          "name": "root",
+          "gem": "railties",
+          "path": "lib/rails.rb",
+          "shape": "()",
+          "type": "() -> ::Pathname",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@root",
+          "writers": [
+            "root="
+          ],
+          "generator": null,
+          "expands": "rails_root",
+          "answered_by": null,
+          "by": [
+            "Rails::<<self#root",
+            "Rails::<<self#application",
+            "Rails::Application#config",
+            "Rails::Engine::Configuration#initialize",
+            "Rails::Engine::Configuration#root=",
+            "Rails::Engine::<<self#find_root",
+            "Rails::Application::<<self#find_root",
+            "Rails::Engine.find_root_with_flag"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only Rails makes a configuration, with the folder that find_root found",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/application_paths: Rails::Engine::Configuration#root",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/configuration.rb",
+          "key": "Rails::Engine::Configuration#initialize@0",
+          "bodies": [
+            "1a908dd3d0c2eac3f9592dc2507aa59c21f6e8b6ad472cd8f1e8dc8b3831b387",
+            "4d5d923a37d0d4583394de95b69c72f176ed2daa7734435bb5e98253e8177332"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine/configuration.rb",
+          "key": "Rails::Engine::Configuration#root=@0",
+          "bodies": [
+            "50e4c5b2d58bf3f4002a7d03afb5e6b0bad5c6bc922d231619f2b447c7815089"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "key": "Rails::Engine::<<self#find_root@0",
+          "bodies": [
+            "2a905bdd5aacc69049312bf6f1699c4b5d1bd28c81afb95ee9ad2862698a3721"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application::<<self#find_root@0",
+          "bodies": [
+            "3ad9a4ab53be3b41ec84242f752c20bbcc06ef8a1e23817a24a9f21b6203c7fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "key": "Rails::Engine.find_root_with_flag@0",
+          "bodies": [
+            "b53d2af8c75a345317104e39f071f84678163a64ef19629c6704580a9756a44f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::Engine::Configuration",
+          "name": "root",
+          "gem": "railties",
+          "path": "lib/rails/engine/configuration.rb",
+          "shape": "()",
+          "type": "() -> ::Pathname",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@root",
+          "reaches": null,
+          "writers": [
+            "root="
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::Engine::Configuration#initialize",
+            "Rails::Engine::Configuration#root=",
+            "Rails::Engine::<<self#find_root",
+            "Rails::Application::<<self#find_root",
+            "Rails::Engine.find_root_with_flag"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only Rails makes a configuration, with the folder that find_root found",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

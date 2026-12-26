@@ -4,6 +4,12 @@
 # It finds the tests and the models itself, so a new one adds no line
 # here. It goes on after a failure and names every failed step at the
 # end, so one run shows all that is wrong.
+#
+#   check.sh          everything
+#   check.sh --fast   what takes seconds and needs no Lean: the layout, the
+#                     counts, and the shipped contracts against their folders
+#
+# CI runs --fast on every pull request and everything once a day.
 set -uo pipefail
 cd "$(dirname "$0")"
 
@@ -19,7 +25,7 @@ step() {
 # A reader of readers/ knows no stage, no contract, and no report, so it
 # loads gems and other readers alone, never a file of another folder.
 layout() {
-  local flat reaching status=0
+  local flat reaching unlisted status=0
   flat=$(find . -maxdepth 1 -type f \( -name '*.rb' -o -name '*.lean' -o \( -name '*.sh' ! -name check.sh \) \) | sort)
   if [[ -n $flat ]]; then
     printf 'Move these files into an area directory (see verification/README.md):\n%s\n' "$flat" >&2
@@ -28,6 +34,15 @@ layout() {
   reaching=$(grep -ln 'require_relative "\.\./' readers/*.rb 2> /dev/null | sort)
   if [[ -n $reaching ]]; then
     printf 'A reader loads a file outside readers/ (see verification/contracts/README.md#a-reader):\n%s\n' "$reaching" >&2
+    status=1
+  fi
+  # A folder that the README does not name is one nobody can place: it may
+  # be in use, or an experiment that ended.
+  unlisted=$(git ls-files | sed -n 's|/.*||p' | sort -u | while IFS= read -r folder; do
+    grep -qE "^\| \[$folder/\]" README.md || printf '%s/\n' "$folder"
+  done)
+  if [[ -n $unlisted ]]; then
+    printf 'Add a row for these folders to the table of verification/README.md:\n%s\n' "$unlisted" >&2
     status=1
   fi
   return $status
@@ -61,36 +76,77 @@ together() {
   rm -r "$logs"
 }
 
-# The folder a Lean file reads the compiled files of its own folder from.
+# The folder that a Lean file is compiled into.
 compiled() {
   printf '%s/%s' "$build" "$(dirname "$1")"
 }
 
+# Where a Lean file reads compiled files from: its own folder first, then
+# every other one, since a model may import a contract's.
+modules() {
+  local folder path
+  path=$(compiled "$1")
+  while IFS= read -r folder; do
+    path+=:$folder
+  done < <(find "$build" -name '*.olean' -exec dirname {} + | sort -u)
+  printf '%s' "$path"
+}
+
+# The file that an import in a Lean file names: the one of its own folder,
+# or else the one of another folder. Nothing where the import is Lean's own.
+imported() { # FILE NAME
+  local beside
+  beside=$(dirname "$1")/$2.lean
+  if [[ -e $beside ]]; then
+    printf '%s' "$beside"
+  else
+    grep -E "(^|/)$2\.lean$" <<< "$models" | head -1
+  fi
+}
+
 # Compiles a Lean file that another one imports, after the files it
-# imports itself. An import that names a file of the same folder means
-# that file; any other is Lean's own.
+# imports itself.
 compile() {
-  local needed folder
-  folder=$(dirname "$1")
+  local name needed
   [[ -e $(compiled "$1")/$(basename "$1" .lean).olean ]] && return 0
-  for needed in $(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' "$1"); do
-    if [[ -e $folder/$needed.lean ]]; then
-      compile "$folder/$needed.lean" || return 1
+  for name in $(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' "$1"); do
+    needed=$(imported "$1" "$name")
+    if [[ -n $needed ]]; then
+      compile "$needed" || return 1
     fi
   done
   mkdir -p "$(compiled "$1")"
-  LEAN_PATH="$(compiled "$1")" lean -o "$(compiled "$1")/$(basename "$1" .lean).olean" "$1"
+  LEAN_PATH="$(modules "$1")" lean -o "$(compiled "$1")/$(basename "$1" .lean).olean" "$1"
 }
 
 model() {
-  LEAN_PATH="$(compiled "$1")" lean "$1"
+  LEAN_PATH="$(modules "$1")" lean "$1"
+}
+
+# Prints what failed and ends the run.
+finish() { # MESSAGE
+  if (( ${#failed[@]} )); then
+    printf '\nFailed:\n' >&2
+    printf '  %s\n' "${failed[@]}" >&2
+    exit 1
+  fi
+  printf '%s\n' "$1"
 }
 
 step layout
 # A marker that no reviewed method holds is the weakest premise; their count
 # may only go down, and so may the listed methods that have no claim.
 step ruby metrics/premises.rb --check
+# lib/ is free to change where shared code here names its entries alone.
+step ruby metrics/lib_entries.rb --check
 step ruby dependencies/method_review.rb check
+
+if [[ ${1:-} == --fast ]]; then
+  # What the gem ships is what the contract folders give.
+  step bundle exec ruby contracts/shipped_test.rb
+  finish 'Passed: the layout, the counts, and the shipped contracts'
+  exit
+fi
 
 # The models of the contracts are built first, several at a time, into a
 # folder the tests of the contracts read them from (LeanBuild): a model
@@ -106,8 +162,26 @@ built=$(bundle exec ruby contracts/lean_build.rb --all) || failed+=("contracts/l
 # when its subject is taken away, and such a test runs Lean on made-up
 # output folders. A test that needs what a plain checkout does not have
 # skips by itself: no list of exceptions is kept here.
+#
+# The gem's own bundle has no Rails, which some tests load. One that loads
+# Active Record needs a database adapter that Bundler knows, so it runs in
+# the shop's bundle. One that loads Action Controller also asks Steep, so
+# it runs in the gem's bundle with the shop's gems on the load path.
+export shop=$PWD/../test/fixture/shop/Gemfile
+rails=$(BUNDLE_GEMFILE="$shop" bundle exec ruby -e 'puts Gem.loaded_specs.values.flat_map(&:full_require_paths).uniq.join(":")') || failed+=("the bundle of test/fixture/shop")
+export rails
+tested() { # FILE
+  if grep -q '^require "active_record"' "$1"; then
+    BUNDLE_GEMFILE="$shop" bundle exec ruby "$1"
+  elif grep -q '^require "action_controller"' "$1"; then
+    RUBYLIB="$rails" bundle exec ruby "$1"
+  else
+    bundle exec ruby "$1"
+  fi
+}
+export -f tested
 tests=$(own '*_test.rb')
-together bundle exec ruby <<< "$tests"
+together tested <<< "$tests"
 
 # Every other Lean file under verification/ is checked: the models of
 # lean/ and of the other areas. The ones that others import are
@@ -115,15 +189,18 @@ together bundle exec ruby <<< "$tests"
 build=$(mktemp -d)
 trap 'rm -r "$build" "$lean_kept"' EXIT
 export build
-export -f compiled model
+export -f compiled modules model
 models=$(own '*.lean')
+# LeanBuild compiled what a contract's test imports, for that test. Here a
+# model of a contract is compiled again only where a file left here reads it,
+# since a compile there cannot see what LeanBuild made.
+left=$(grep -vxF "$built" <<< "$models")
+needed=$(sed -n 's/^import \([A-Za-z0-9_]*\) *$/\1/p' $left | sort -u)
 alone=()
 while IFS= read -r file; do
-  grep -qsxF "$file" <<< "$built" && continue
-  folder=$(dirname "$file")
-  if grep -qsx "import $(basename "$file" .lean) *" "$folder"/*.lean; then
+  if grep -qsxF "$(basename "$file" .lean)" <<< "$needed"; then
     step compile "$file"
-  else
+  elif ! grep -qsxF "$file" <<< "$built"; then
     alone+=("$file")
   fi
 done <<< "$models"
@@ -132,13 +209,8 @@ together model < <(printf '%s\n' "${alone[@]}")
 # The conformance model prints its cases, and Ruby answers each as the
 # signatures do.
 conformance() {
-  LEAN_PATH="$(compiled lean/Conformance.lean)" lean --run lean/Conformance.lean | ruby signatures/conformance.rb
+  LEAN_PATH="$(modules lean/Conformance.lean)" lean --run lean/Conformance.lean | ruby signatures/conformance.rb
 }
 step conformance
 
-if (( ${#failed[@]} )); then
-  printf '\nFailed:\n' >&2
-  printf '  %s\n' "${failed[@]}" >&2
-  exit 1
-fi
-printf 'Passed: %s tests, %s Lean files\n' "$(wc -l <<< "$tests")" "$(wc -l <<< "$models")"
+finish "Passed: $(wc -l <<< "$tests") tests, $(wc -l <<< "$models") Lean files"

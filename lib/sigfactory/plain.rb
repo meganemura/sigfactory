@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # What a project with no Rails app says in its text, where sigfactory
@@ -10,8 +11,18 @@ module Sigfactory
   # knows Prism and nothing of Steep, files, or Rails.
   module Plain
     # The switches config/sigfactory.rb can set for such a project, each
-    # off by default as Reflect holds it.
-    SWITCHES = %w[types_from_bodies check_templates check_tests check_db check_tasks check_scripts check_config spec_constants].freeze #: Array[String]
+    # off by default. Reflect turns check_db on for a booted app, which says
+    # what a migration stands on; a text alone does not say it.
+    SWITCHES = %w[infer_types check_templates check_tests check_db check_scripts].freeze #: Array[String]
+
+    # The switches that sigfactory once named otherwise, which still work
+    # under the old name, each with the name it has now.
+    RENAMED = { "types_from_bodies" => "infer_types" }.freeze #: Hash[String, String]
+
+    # The switches a config sets by an old name.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.renamed(text) = RENAMED.keys.select { |name| text.match?(/^\s*Sigfactory\.#{name}\s*=/) }
 
     # The config's text cannot be read without running it.
     class Unreadable < StandardError; end
@@ -27,13 +38,14 @@ module Sigfactory
       found = SWITCHES.to_h { [_1, false] }
       return found unless text
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
 
       result.value.statements.body.each do |node|
         next unless node.is_a?(Prism::CallNode) && node.name.end_with?("=") && Outline.written(node.receiver) == "Sigfactory"
 
         name = node.name.to_s.delete_suffix("=")
+        name = RENAMED.fetch(name, name)
         next unless SWITCHES.include?(name)
 
         value = node.arguments&.arguments&.first
@@ -42,6 +54,27 @@ module Sigfactory
         end
 
         found[name] = value.is_a?(Prism::TrueNode)
+      end
+      found
+    end
+
+    # The switches that the config's own statements set to true or false as
+    # written, for a caller that asks the booted app after: one that is set in
+    # another way is left out.
+    # @rbs text: String?
+    #: (String?) -> Hash[Symbol, bool]
+    def self.written(text)
+      found = {} #: Hash[Symbol, bool]
+      Trees.parse(text || "").value.statements.body.each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.name.end_with?("=") && Outline.written(node.receiver) == "Sigfactory"
+
+        name = node.name.to_s.delete_suffix("=")
+        name = RENAMED.fetch(name, name)
+        value = node.arguments&.arguments&.first
+        next unless SWITCHES.include?(name)
+
+        found.delete(name.to_sym)
+        found[name.to_sym] = value.is_a?(Prism::TrueNode) if value.is_a?(Prism::TrueNode) || value.is_a?(Prism::FalseNode)
       end
       found
     end
@@ -56,10 +89,10 @@ module Sigfactory
     def self.withdrawn(text)
       return [] unless text&.include?("does_not_hold")
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
 
-      result.value.statements.body.flat_map do |node|
+      result.value.statements.body.flat_map do |node| #$ [Integer, String]
         next [] unless node.is_a?(Prism::CallNode) && node.name == :does_not_hold && Outline.written(node.receiver) == "Sigfactory"
 
         given = node.arguments&.arguments || []
@@ -86,7 +119,7 @@ module Sigfactory
       texts.each do |text|
         next unless text.include?("require")
 
-        result = Prism.parse(text)
+        result = Trees.parse(text)
         next unless result.success?
 
         required(result.value).each do |feature|

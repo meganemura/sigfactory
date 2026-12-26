@@ -36,6 +36,9 @@ module Sigfactory
       def members: () -> [ :key, :digest, :first, :last, :range, :reason ]
     end
 
+    # The calls whose block is the body of the class they make.
+    MAKERS: Array[String]
+
     self.@read: Hash[String, Array[Method]]?
 
     self.@placed: Hash[String, Placed]?
@@ -51,12 +54,14 @@ module Sigfactory
 
       attr_reader encoding(): Encoding
 
-      def self.new: (Array[Method] defs, Hash[String, Prism::DefNode] nodes, Encoding encoding) -> instance
-                  | (defs: Array[Method], nodes: Hash[String, Prism::DefNode], encoding: Encoding) -> instance
+      attr_reader root(): Prism::Node
 
-      def self.members: () -> [ :defs, :nodes, :encoding ]
+      def self.new: (Array[Method] defs, Hash[String, Prism::DefNode] nodes, Encoding encoding, Prism::Node root) -> instance
+                  | (defs: Array[Method], nodes: Hash[String, Prism::DefNode], encoding: Encoding, root: Prism::Node) -> instance
 
-      def members: () -> [ :defs, :nodes, :encoding ]
+      def self.members: () -> [ :defs, :nodes, :encoding, :root ]
+
+      def members: () -> [ :defs, :nodes, :encoding, :root ]
     end
 
     # Every def of a source, in the order it is written. A text is read
@@ -95,6 +100,16 @@ module Sigfactory
     # : (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
     def self.gather: (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
 
+    # The constants whose `Name = Struct.new(...) do` blocks hold the def
+    # with the key, outermost first, in the nesting the key gives: Ruby
+    # defines such a def on the class the call makes, and the key, which
+    # follows the class and module statements alone, does not show it.
+    # Empty for any other def.
+    # @rbs source: String
+    # @rbs key: String
+    # : (String, String) -> Array[String]
+    def self.made_in: (String, String) -> Array[String]
+
     # The innermost def around a 1-based line, or nil in a class body.
     # Without digests, the def has neither digest nor reason.
     # @rbs source: String
@@ -116,7 +131,8 @@ module Sigfactory
     # A marker written as "Owner#name: line" is looked up in that method
     # alone, so the same line in another method of the file is not taken for
     # it. Owner is the whole nesting, as in a method's key; "@1" after the
-    # name picks the second def of that name.
+    # name picks the second def of that name, and a sign with no operand ends
+    # in an "@" of its own.
     SCOPED: Regexp
 
     # The 0-based line a marker is on, or nil. A plain marker is the first

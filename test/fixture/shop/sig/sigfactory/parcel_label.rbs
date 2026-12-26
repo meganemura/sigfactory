@@ -2,7 +2,7 @@
 class ::ParcelLabel
   include ::Tracking
 
-  PREFIX: untyped
+  PREFIX: ::String
   def page: () ?{ (?) -> untyped } -> untyped
   def text: () ?{ (?) -> untyped } -> untyped
   def self.limit: () ?{ (?) -> untyped } -> untyped

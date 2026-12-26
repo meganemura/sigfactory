@@ -1,0 +1,1 @@
+- The interface that a view helper asks of the views (`_View` in the helper's signature file) asks for a method of `helper_method` with the arguments that the views take. Where every view takes none, as with `def signed_in?`, it asked for any, so plain `steep check` refused each such helper in each view class with `RBS::ModuleSelfTypeError`: 1,175 times on one app, and none now.

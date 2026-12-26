@@ -1,0 +1,398 @@
+# Generated from lib/sigfactory/name_definers.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the methods of the libraries that define a method by a name they are
+  # handed, as `scope(name, body)` and `store_accessor(store, *keys)` do, and
+  # where in the call that name stands. A name from data may be `nil?`, so
+  # HandedNames asks where the app's texts hand one on.
+  #
+  # Runs inside the app, over the Ruby files of its libraries, loaded or not.
+  # It follows a parameter through locals, blocks, instance variables, strings
+  # and calls, to a definer of Ruby's own. A call goes on to the methods of
+  # that name in the same library and to those of Ruby's own classes, so a
+  # name that one library hands to another by an object is not followed. It
+  # knows Prism and nothing of Rails.
+  class NameDefiners
+    # The definers of Ruby's own, with the arguments that are names.
+    DEFINERS: Hash[String, Array[String]]
+
+    # The ones that a class of Ruby's written in C answers.
+    BUILT_IN: Hash[String, Array[String]]
+
+    EVALS: Array[String]
+
+    # What Active Model gives a block that writes code to run later.
+    WRITTEN: String
+
+    SENDS: Array[String]
+
+    # The classes and modules whose methods every library calls on its own.
+    CORE: Array[String]
+
+    # The gems that share their methods as one library does.
+    RAILS: Regexp
+
+    # What a call gives that is no part of its receiver or of its arguments.
+    APART: Regexp
+
+    KEPT: Array[String]
+
+    # How many methods of one name a call with no known receiver may reach.
+    MANY: Integer
+
+    # A definition in a text of code.
+    MAKES: Regexp
+
+    # A module that a library mixes into a class or an object.
+    EXTENDS: Regexp
+
+    MARK: String
+
+    # A call that hands on what the parameters hold: at is where it stands in
+    # the call, and from the parameters. A name with an owner in it is that of
+    # an instance variable, and whole says that the argument is the keywords as
+    # a whole, which a def with keywords takes one by one.
+    class Flow < Data
+      attr_reader name(): String
+
+      attr_reader at(): String?
+
+      attr_reader from(): Set[String]
+
+      attr_reader receiver(): String?
+
+      attr_reader whole(): bool
+
+      def self.new: (String name, String? at, Set[String] from, String? receiver, bool whole) -> instance
+                  | (name: String, at: String?, from: Set[String], receiver: String?, whole: bool) -> instance
+
+      def self.members: () -> [ :name, :at, :from, :receiver, :whole ]
+
+      def members: () -> [ :name, :at, :from, :receiver, :whole ]
+    end
+
+    # A def of a library, or an alias of one, with what it hands on.
+    class Method < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader library(): String
+
+      attr_reader flows(): Array[Flow]
+
+      attr_reader original(): String?
+
+      attr_reader keywords(): bool
+
+      def self.new: (String owner, String name, bool singleton, String library, Array[Flow] flows, String? original, bool keywords) -> instance
+                  | (owner: String, name: String, singleton: bool, library: String, flows: Array[Flow], original: String?, keywords: bool) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :library, :flows, :original, :keywords ]
+
+      def members: () -> [ :owner, :name, :singleton, :library, :flows, :original, :keywords ]
+    end
+
+    # A method that defines one by a name it is handed, with what says which
+    # calls may reach it: kind is `singleton` for a method of the owner itself,
+    # `class` for one of its objects, and `module` for one of whatever mixes
+    # the owner in. within says whether an object of a class of the app does,
+    # and extended whether some class or module does.
+    class Definer < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader kind(): String
+
+      attr_reader hidden(): bool
+
+      attr_reader keywords(): bool
+
+      attr_reader within(): bool
+
+      attr_reader extended(): bool
+
+      attr_reader places(): Array[String]
+
+      def self.new: (String owner, String name, String kind, bool hidden, bool keywords, bool within, bool extended, Array[String] places) -> instance
+                  | (owner: String, name: String, kind: String, hidden: bool, keywords: bool, within: bool, extended: bool, places: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :kind, :hidden, :keywords, :within, :extended, :places ]
+
+      def members: () -> [ :owner, :name, :kind, :hidden, :keywords, :within, :extended, :places ]
+    end
+
+    # A def that names no such method so far.
+    class Waiting < Data
+      attr_reader node(): Prism::DefNode
+
+      attr_reader owner(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader library(): String
+
+      def self.new: (Prism::DefNode node, String owner, bool singleton, String library) -> instance
+                  | (node: Prism::DefNode, owner: String, singleton: bool, library: String) -> instance
+
+      def self.members: () -> [ :node, :owner, :singleton, :library ]
+
+      def members: () -> [ :node, :owner, :singleton, :library ]
+    end
+
+    # A definer as the texts alone show it, before the process says which
+    # modules it mixes in: mixed says that a text extends something with it.
+    class Shown < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader kind(): String
+
+      attr_reader hidden(): bool
+
+      attr_reader keywords(): bool
+
+      attr_reader mixed(): bool
+
+      attr_reader places(): Array[String]
+
+      def self.new: (String owner, String name, String kind, bool hidden, bool keywords, bool mixed, Array[String] places) -> instance
+                  | (owner: String, name: String, kind: String, hidden: bool, keywords: bool, mixed: bool, places: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :kind, :hidden, :keywords, :mixed, :places ]
+
+      def members: () -> [ :owner, :name, :kind, :hidden, :keywords, :mixed, :places ]
+    end
+
+    @cache: LibraryCache
+
+    @files: Array[String]
+
+    @asked: Array[String]
+
+    @library: ^(String) -> String
+
+    @methods: Array[Method]
+
+    @waiting: Hash[String, Array[Waiting]]
+
+    @above: Hash[[ String, String ], String]
+
+    @owned: Hash[[ String, String ], Array[Method]]
+
+    @lasts: Hash[[ String, String, String ], Array[Method]]
+
+    @inside: Hash[[ String, String ], Array[Method]]
+
+    @classes: Set[String]
+
+    @hidden: Set[[ String, String ]]
+
+    @held: Set[[ String, String ]]
+
+    @functions: Set[[ String, String ]]
+
+    @extended: Set[String]
+
+    # @rbs files: Array[String]
+    # @rbs asked: Array[String]
+    # @rbs cache: LibraryCache
+    # @rbs &library: (String) -> String
+    # : (Array[String], Array[String], ?cache: LibraryCache) { (String) -> String } -> void
+    def initialize: (Array[String], Array[String], ?cache: LibraryCache) { (String) -> String } -> void
+
+    # Each such method with the places of a name in its calls: `0` for the
+    # first argument, `1+` for each from the second on, `key:` for a keyword,
+    # and `**` for the names of the other keywords. within and extended are the
+    # names of the modules that the process mixes into the objects of the
+    # app's classes and into classes and modules.
+    # @rbs within: Set[String]
+    # @rbs extended: Set[String]
+    # : (Set[String], Set[String]) -> Array[Definer]
+    def definers: (Set[String], Set[String]) -> Array[Definer]
+
+    # Whether the argument of a call that stands at given is one of those
+    # that a method takes at taken.
+    # @rbs taken: String
+    # @rbs given: String
+    # : (String, String) -> bool
+    def self.meets?: (String, String) -> bool
+
+    # Whether a string with the parts may be one of the names, where nil
+    # stands for a value that is not known.
+    # @rbs parts: Array[String?]
+    # @rbs names: Array[String]
+    # : (Array[String?], Array[String]) -> bool
+    def self.fits?: (Array[String?], Array[String]) -> bool
+
+    private
+
+    # The definers of the texts, by the library of each: read again only
+    # where a text, its library, or an asked name is another one than the last
+    # boot's. No path is part of the answer.
+    # @rbs texts: Hash[String, Hash[String, String]]
+    # : (Hash[String, Hash[String, String]]) -> Array[Shown]
+    def shown: (Hash[String, Hash[String, String]]) -> Array[Shown]
+
+    # @rbs texts: Hash[String, Hash[String, String]]
+    # : (Hash[String, Hash[String, String]]) -> Array[Shown]
+    def read: (Hash[String, Hash[String, String]]) -> Array[Shown]
+
+    # The last part of a constant's name.
+    # @rbs owner: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # Each method that hands a parameter to a definer, with the parameters.
+    # : () -> Hash[Method, Set[String]]
+    def reached: () -> Hash[Method, Set[String]]
+
+    # Whether a call is one of a definer of Ruby's own that takes a name there.
+    # @rbs method: Method
+    # @rbs flow: Flow
+    # : (Method, Flow) -> bool
+    def defines?: (Method, Flow) -> bool
+
+    # The methods that a call in a method may reach.
+    # @rbs method: Method
+    # @rbs flow: Flow
+    # : (Method, Flow) -> Array[Method]
+    def targets: (Method, Flow) -> Array[Method]
+
+    # Reads what may call one of the names in a library: its files that were
+    # not read yet, and the defs that wait.
+    # @rbs library: String
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # : (String, Hash[String, String], Array[String]) -> void
+    def open: (String, Hash[String, String], Array[String]) -> void
+
+    # @rbs file: String
+    # : (String) -> String
+    def library: (String) -> String
+
+    # @rbs each: Waiting
+    # : (Waiting) -> Array[Method]
+    def hands: (Waiting) -> Array[Method]
+
+    # @rbs node: Prism::Node
+    # @rbs owner: Array[String]
+    # @rbs singleton: bool
+    # @rbs library: String
+    # : (Prism::Node, Array[String], bool, String) -> void
+    def walk: (Prism::Node, Array[String], bool, String) -> void
+
+    # Whether every call of a def takes `key: value` for keywords.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def keywords?: (Prism::DefNode) -> bool
+
+    # Notes the methods of a body that only self can call, and the ones that
+    # a module answers itself.
+    # @rbs body: Prism::Node?
+    # @rbs owner: String
+    # : (Prism::Node?, String) -> void
+    def hide: (Prism::Node?, String) -> void
+
+    # @rbs new_name: Prism::Node
+    # @rbs old_name: Prism::Node
+    # @rbs owner: Array[String]
+    # @rbs singleton: bool
+    # @rbs library: String
+    # : (Prism::Node, Prism::Node, Array[String], bool, String) -> void
+    def aliased: (Prism::Node, Prism::Node, Array[String], bool, String) -> void
+
+    # What one def hands on of its parameters.
+    class Reader
+      # The locals that hold the options of a call.
+      OPTIONS: Regexp
+
+      # What reads one option, and what gives the options again.
+      READS: Array[Symbol]
+
+      AGAIN: Array[Symbol]
+
+      @options: Set[Symbol]
+
+      @codes: Hash[Symbol, Array[Prism::Node]]
+
+      @held: Hash[Symbol, Set[String]]
+
+      @asked: Array[String]
+
+      @owner: String
+
+      @node: Prism::DefNode
+
+      # @rbs node: Prism::DefNode
+      # @rbs owner: String
+      # @rbs asked: Array[String]
+      # : (Prism::DefNode, String, Array[String]) -> void
+      def initialize: (Prism::DefNode, String, Array[String]) -> void
+
+      # : () -> Array[Flow]
+      def flows: () -> Array[Flow]
+
+      private
+
+      # The nodes of a def in the order of its text, without those of a def
+      # in it.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Prism::Node]
+      def inside: (Prism::Node) -> Array[Prism::Node]
+
+      # @rbs parameters: Prism::ParametersNode?
+      # : (Prism::ParametersNode?) -> void
+      def take: (Prism::ParametersNode?) -> void
+
+      # Whether a parameter takes the options of a call as one hash. What one
+      # of them holds is no name because another is.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def option?: (Prism::Node) -> bool
+
+      # Whether a value is the options as a whole.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def options?: (Prism::Node?) -> bool
+
+      # @rbs node: Prism::Node
+      # @rbs from: Set[String]
+      # : (Prism::Node, Set[String]) -> void
+      def hold: (Prism::Node, Set[String]) -> void
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> void
+      def write: (Prism::Node) -> void
+
+      # The parameters that a value may hold a name of.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> Set[String]
+      def from: (Prism::Node?) -> Set[String]
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Set[String]
+      def all: (Prism::Node) -> Set[String]
+
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Flow]
+      def flow: (Prism::Node) -> Array[Flow]
+
+      # @rbs node: Prism::Node
+      # @rbs index: Integer
+      # @rbs name: String
+      # @rbs receiver: String?
+      # : (Prism::Node, Integer, String, String?) -> Array[Flow]
+      def handed: (Prism::Node, Integer, String, String?) -> Array[Flow]
+
+      # What a text of code defines by a name that stands in it.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Flow]
+      def code: (Prism::Node) -> Array[Flow]
+    end
+  end
+end

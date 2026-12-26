@@ -1,0 +1,1 @@
+- A `let` stays untyped where code outside its file may change what the example answers: a hook of the configuration or a method of a helper module that extends the example, defines a method on it, or runs a block on it, a stub on `example.example_group_instance`, and one on `self.class`. The type of the block was written before, though the example gave another value.

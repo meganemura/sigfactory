@@ -34,7 +34,7 @@
             "fbfbe14c38b5dfd12507f609c99f8228f3aad25c9ff352556d8d0d63e6969847"
           ],
           "where_loaded": false,
-          "where_written": false
+          "where_written": true
         },
         {
           "gem": "actionpack",
@@ -42,6 +42,7 @@
           "key": "AbstractController::Base::<<self#action_methods@0",
           "bodies": [
             "857454c843d41007a51d8349b840d0d1f506c77a3339e02c56bbce2c6c4c1323",
+            "97595c372312914082c258ac1b21b09e152edd2afd3bca1026434a7078e4c917",
             "a77df36829a0a70336308c9bd1cccafc383c3881defac503261e38a4a67f5cff"
           ],
           "where_loaded": false,

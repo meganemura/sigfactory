@@ -30,7 +30,8 @@ class RecordPersistenceCertificateTest < Minitest::Test
 
   def test_each_changed_type_is_refused
     [["%{model}#save!", "-> true?", "-> true"], ["%{model}#update", "-> bool?", "-> bool"],
-     ["%{model}#destroy!", "-> (::%{model} | true)", "-> ::%{model}"], ["%{model}#toggle!", "-> bool?", "-> ::%{model}"]].each do |method, from, to|
+     ["%{model}#destroy!", "-> (::%{model} | true)", "-> ::%{model}"], ["%{model}#toggle!", "-> bool?", "-> ::%{model}"],
+     ["%{model}#destroy", "-> (::%{model} | bool)?", "-> (::%{model} | true)"], ["%{model}#touch", "-> (bool | [ nil, nil ])?", "-> bool?"]].each do |method, from, to|
       taken, printed = with_shipped(method, from, to) { certify }
       refute taken, method
       assert_match Contracts::ContractCase::REFUSED, printed

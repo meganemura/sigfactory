@@ -1,0 +1,1 @@
+- `sigfactory facts` reads a booted app once where the facts on disk already name the standard libraries the app can call. It read the app twice every time. The facts it writes are the same.

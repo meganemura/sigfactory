@@ -371,8 +371,9 @@ class OutlineTest < Minitest::Test
 
   def test_an_alias_copies_the_method_with_its_visibility
     assert_equal [
-      "public cost [[\"req\", \"parcel\"]]", "private fee [[\"req\", \"parcel\"]]", "private price [[\"req\", \"parcel\"]]",
-      "private rate [[\"req\", \"parcel\"]]", "public total [[\"req\", \"parcel\"]]"
+      "public cost [[\"req\", \"parcel\"]]", "private fee [[\"req\", \"parcel\"]]", "public name [[\"rest\", \"*\"], [\"keyrest\", \"**\"], [\"block\", \"&\"]]",
+      "private price [[\"req\", \"parcel\"]]",
+      "private rate [[\"req\", \"parcel\"]]", "public to_s [[\"rest\", \"*\"], [\"keyrest\", \"**\"], [\"block\", \"&\"]]", "public total [[\"req\", \"parcel\"]]"
     ], methods_of(<<~RUBY, "Quote")
       class Quote
         def rate(parcel); end
@@ -385,6 +386,62 @@ class OutlineTest < Minitest::Test
         alias_method :name, some_name
       end
     RUBY
+  end
+
+  # The names are the ones Active Support 8.1 defines for the same class.
+  def test_the_attributes_active_support_defines_on_a_class_and_its_instances
+    text = <<~RUBY
+      class Shop
+        private
+        class_attribute :a
+        class_attribute :b, instance_accessor: false
+        class_attribute :c, instance_accessor: false, instance_reader: true
+        class_attribute :d, instance_predicate: false, instance_writer: false
+        class_attribute :e, instance_reader: false
+        class_attribute :f, instance_accessor: nil
+        mattr_accessor :m, default: 1
+        mattr_accessor :n, instance_accessor: false, instance_reader: true
+        cattr_accessor :o, instance_reader: false
+        cattr_reader :q
+        thread_mattr_accessor :t
+        attr_internal :i
+        singleton_class.attr_accessor :s
+      end
+    RUBY
+    defined = Sigfactory::Outline.of(text).fetch(0).defined_methods
+    assert_equal ["public"], defined.map(&:visibility).uniq
+    assert_equal %w[a a= a? c c? d e= i i= m m= o= q t t=], defined.reject(&:singleton).map(&:name)
+    assert_equal %w[a a= a? b b= b? c c= c? d d= e e= e? f f= f? m m= n n= o o= q s s= t t=], defined.select(&:singleton).map(&:name)
+  end
+
+  def test_an_attribute_whose_options_the_text_does_not_settle_is_the_classs_alone
+    text = <<~RUBY
+      class Shop
+        class_attribute :a, instance_writer: writable?
+        cattr_accessor :b, **options
+        class_attribute name_of_it
+        class_attribute :late if late?
+      end
+      module Rates
+        class_attribute :c
+        mattr_reader :d
+      end
+    RUBY
+    names = Sigfactory::Outline.of(text).to_h { |space| [space.name, space.defined_methods.map { "#{"self." if _1.singleton}#{_1.name}" }] }
+    assert_equal({ "Shop" => %w[self.a self.a= self.b self.b=], "Rates" => %w[d self.d] }, names)
+  end
+
+  def test_the_macros_of_active_support_are_the_ones_redefined_reads
+    redefined = Sigfactory::Redefined
+    reader = Sigfactory::Outline::Reader
+    assert_equal redefined::MACROS.slice(*redefined::BOTH_SIDES).except(:config_accessor), reader::SHARED_ATTRIBUTES
+    assert_equal redefined::MACROS.select { |name, _| name.start_with?("attr_internal") }, reader::INTERNAL_ATTRIBUTES
+  end
+
+  # Another definer of the name in the text takes the reader's place.
+  def test_an_attribute_that_a_class_attribute_replaces_is_no_reader_of_a_variable
+    text = "class Shop\n  attr_accessor :a, :b\n  class_attribute :a\n  alias b inspect\nend\n"
+    assert_equal [], Sigfactory::Outline.attribute_readers(text)
   end
 
   def test_undef_and_remove_method_take_a_method_away
@@ -496,6 +553,58 @@ class OutlineTest < Minitest::Test
     assert status.success?, output
     assert_equal output.lines(chomp: true).sort, methods_of(text, "Probe").sort
     assert_equal [], methods_of("class Probe\n  delegate :skipped, to: target\nend\n", "Probe")
+  end
+
+  # Ruby itself says what the macros of Forwardable define.
+  def test_forwardable_defines_what_ruby_defines
+    text = <<~RUBY
+      class Probe
+        extend Forwardable
+        private
+        def_delegators :@log, :info, "warn", :title=, :[], :__send__, *%i[debug error]
+        def_delegator :@log, :level
+        def_instance_delegator :@log, :level, :log_level
+        delegate [:size, "first"] => :@list, last: :@list
+        instance_delegate %i[min max] => :@list
+        protected def_delegators(:@list, :sum, :tally)
+        private def_delegator :@list, :pop, :take_one
+        class << self
+          extend Forwardable
+          def_delegators :new, :info
+        end
+      end
+      module Settings
+        extend SingleForwardable
+        private
+        def_delegators :store, :get, :put
+        def_delegator :store, :clear, :reset
+        def_single_delegators :store, :keys
+        delegate size: :store
+      end
+      class Both
+        extend SingleForwardable, Forwardable
+        def_delegators :store, :get
+        def_single_delegator :store, :put
+      end
+    RUBY
+    report = <<~'RUBY'
+      require "forwardable"
+      eval($stdin.read)
+      [Probe, Settings, Both].flat_map { [_1, _1.singleton_class] }.each do |owner|
+        %i[public protected private].each do |visibility|
+          owner.send(:"#{visibility}_instance_methods", false).sort.each do |name|
+            puts "#{visibility} #{"self." if owner.singleton_class?}#{name} #{owner.instance_method(name).parameters.map { _1.map(&:to_s) }.inspect}"
+          end
+        end
+      end
+    RUBY
+    output, status = Open3.capture2e(RbConfig.ruby, "-e", report, stdin_data: text)
+    assert status.success?, output
+    # Ruby 3.4's own file names the parameters, and a later one does not.
+    kinds = ->(lines) { lines.map { |line| line.gsub(/\["(\w+)", "[^"]*"\]/, '\1') }.sort }
+    assert_equal kinds.call(output.lines(chomp: true)), kinds.call(%w[Probe Settings Both].flat_map { methods_of(text, _1) })
+    # Active Support's delegate is another one, and a name of no literal is skipped.
+    assert_equal [], methods_of("class Probe\n  delegate size: :@list\n  def_delegators :@list, *NAMES\n  def_delegator :@list, name\n  def_delegators\nend\n", "Probe")
   end
 
   def test_a_hook_block_defines_its_classes_and_constants_where_it_is_written
@@ -669,9 +778,11 @@ class OutlineTest < Minitest::Test
     ["attr_reader :_seal", "attr_writer :seal", "attr_internal_reader :seal", "def _seal = 1"].each { |line| assert_empty writes.(line), line }
   end
 
-  def test_escaped_reflective_writer_can_take_the_name_from_another_file
+  # A write under a name that the text computes counts for the variables
+  # that the text spells, and for no other.
+  def test_a_reflective_writer_takes_each_variable_that_its_text_spells
     slots = %w[@_request @cache @routes]
-    possible = ->(text) { Sigfactory::Outline.writes_on(text, slots, possible: true) }
+    possible = ->(text) { Sigfactory::Outline.writes_on(text, slots, possible: true).uniq }
     [
       "obj.method(:instance_variable_set).call(slot, 7)",
       'obj.method("instance_variable_set").call(slot, 7)',
@@ -680,20 +791,37 @@ class OutlineTest < Minitest::Test
       "alias write_slot instance_variable_set",
       'method("instance_" "variable_set").call(slot, 7)',
       'self.method("in" "stance_" "variable_set").call(slot, 7)',
-      'obj.method("instance_" "variable_set").call(slot, 7)',
-      'alias_method(:put, "instance_" "variable_set")',
       'obj.method("instance_variable_\\x73et")',
       "obj.instance_variable_set(slot, 7)",
       "obj.public_send(:instance_variable_set, slot, 7)",
       "obj.send(:instance_variable_set, *args)"
     ].each do |source|
-      assert_equal slots.map { [_1, nil] }, possible.call(source), source
+      assert_empty possible.call(source), source
+      ["%w[cache]", ":cache", "\"@ca\#{rest}\"", "\"@cac\" \"he\""].each { |given| assert_equal [["@cache", nil]], possible.call("slot = #{given}\n#{source}"), "#{given} #{source}" }
+      assert_equal [["@_request", nil]], possible.call("slot = :request\n#{source}"), source
     end
     assert_equal [["@cache", nil]], possible.call("obj.public_send(:instance_variable_set, :@cache, 7)")
+    # The whole name counts wherever it stands, but for a read.
+    assert_equal [["@cache", nil]], possible.call("SLOTS = %w[@cache].freeze")
+    assert_empty possible.call("obj.instance_variable_get(:@cache)")
     assert_empty possible.call("obj.instance_variable_set(:@other, 7)")
     assert_empty possible.call("obj.instance_variable_get(slot)")
     assert_empty possible.call("# instance_variable_set")
-    assert_empty Sigfactory::Outline.writes_on("obj.instance_variable_set(slot, 7)", slots)
+    assert_empty Sigfactory::Outline.writes_on("slot = :cache\nobj.instance_variable_set(slot, 7)", slots)
+  end
+
+  # A string that is run as Ruby writes what its code writes, on any
+  # object, and a block may run on the object that the method called with
+  # it chooses. A core iterator on a literal keeps self.
+  def test_a_string_of_code_and_a_block_may_write_on_another_object
+    possible = ->(line) { Sigfactory::Outline.writes_on("class Desk\n  def go(obj, name) = #{line}\nend\n", %w[@_seal @_ink], possible: true).uniq.sort_by(&:first) }
+    ["obj.instance_eval('@_seal = 7')", "obj.instance_eval(\"@_seal = \#{name}\")", "obj.instance_eval(\"@_\#{name}al = 7\")", "eval('self.then { @_seal = 7 }')",
+     "obj.class.class_eval(\"def \#{name} = @_seal = 7\")", "obj.class.define_method(:go) { @_seal = 7 }", "obj.each { @_seal = 7 }",
+     "on(obj) { @_seal = 7 }"].each { |line| assert_equal [["@_seal", nil]], possible.(line), line }
+    assert_equal [["@_ink", nil]], possible.("%i[_ink].each { |name| obj.instance_eval(\"@\#{name} = 7\") }")
+    assert_empty possible.("obj.instance_eval(\"@\#{name} = 7\")")
+    assert_equal [["@_seal", "Desk"]], possible.("[1].each { @_seal = 7 }")
+    ["'@_seal is dry'", "\"see @_seal\"", "\"\#{name}@example.com\"", "obj.instance_eval(\"@_\#{name}x = 7\")"].each { assert_empty possible.(_1), _1 }
   end
 
   def test_prepended_names_the_classes_a_module_may_be_prepended_to
@@ -761,6 +889,10 @@ end
     RUBY
     assert_equal %w[Base Child Extended Included Maker Opened Outside Reopened Sent], Sigfactory::Outline.mixed(text)
     assert_empty Sigfactory::Outline.mixed("class Plain < Object\nend\n")
+    # One that only names a superclass has nothing mixed in.
+    below = "class Low < High\nend\n\nclass Mixer < High\n  include Loud\nend\n"
+    assert_equal %w[High Low Mixer], Sigfactory::Outline.mixed(below)
+    assert_equal %w[Mixer], Sigfactory::Outline.mixed(below, bases: false, below: false)
     assert_empty Sigfactory::Outline.mixed("class Plain (\n")
   end
 
@@ -777,9 +909,36 @@ end
       "with(key => 7) {}",
       "def pass(...) = target.with(...)",
       "Object.instance_method(:with).bind_call(target, application: 7) {}",
-      "target.public_send(:with, **opts) {}"
+      "target.public_send(:with, **opts) {}",
+      "Rails.try(:with, application: 7) {}",
+      "Rails.try!(\"with\", locale: :en) {}",
+      ":with.to_proc.call(Rails, application: 7) {}",
+      "Rails.then(&:with)",
+      "run(Rails, %i[with], application: 7)",
+      "def_delegator :target, :with",
+      "Rails.instance_eval(\"with(application: 7) { }\")",
+      "code = \"\#{target}.with(application: 7) { }\"",
+      "Rails.instance_eval(\"self.application = 7\")",
+      "Rails.instance_eval <<~CODE\n  send(:with, application: 7) { }\nCODE",
+      "Rails.public_send(name, application: 7) {}",
+      "Rails.try(name, **opts) {}",
+      "Rails.send(\"wi\#{rest}\", *args) {}",
+      "Rails.method(name)",
+      "name = WORDS.first\nname.to_proc.call(Rails, application: 7) { }",
+      "Rails.instance_eval(File.read(path))",
+      "eval(code, binding)",
+      "Rails.send(key + '=', 7)",
+      "NAME = \"\#{KEY}=\"",
+      "name = \"\#{key}=\"\nRails.send(name, 7)",
+      "alias_method :put, name",
+      "delegate(*NAMES, to: :target)",
+      "[Rails].each(&name.to_sym)",
+      "%w[a with].each { |name| Rails.send(name, application: 7) { } }",
+      "Rails.public_send(\"\#{key}=\", 7)",
+      "Rails.with_options(application: 7) { with { } }",
+      "def with(**given) = super(application: 7)"
     ].each { |text| assert Sigfactory::Outline.calls(text, %w[application=]).any?, text }
-    ["mock.with(value)", "target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
+    ["mock.with(value)", "target.with(locale: :en) {}", "rescue_from Odd, with: :odd", "STOPWORDS = %w[was with www]", "values.each(&block)", "arg.split(\"=\")", "Rails.instance_eval { root }", "url + \"?q=\"", "\"\#{url}?q=\"", "delegate :name, to: :target", "validates :name, format: { with: /a/ }", "notice = \"Come with (or without) us\"", "record.send(name)", "record.public_send(\"\#{name}_changed?\", **opts)", "record.try(:name)", "record.send(name, 1)", "target.without(application: 7)", "Rails.application"].each do |text|
       refute Sigfactory::Outline.calls(text, %w[application=]).any?, text
     end
   end
@@ -887,6 +1046,63 @@ end
     assert_equal [4, 5, 6, 10, 15], Sigfactory::Outline.block_defs(text.sub("extend ActiveSupport::Concern", "extend Stamping"), once: ["ActiveSupport::Concern#class_methods"])
   end
 
+  def test_the_defs_of_a_class_that_a_block_opens
+    text = <<~RUBY
+      Later.run do
+        class Desk::Tray
+          def one = 1
+          class << self
+            def two = 2
+          end
+          [1].each { def three = 3 }
+          def four
+            def five = 5
+          end
+          def other.six = 6
+        end
+        def seven = 7
+      end
+      module Office
+        Spot = Data.define(:x) do
+          def eight = 8
+        end
+        Later.run { Late = Struct.new(:x) { def nine = 9 } }
+      end
+      class Plain
+        def ten = 10
+      end
+    RUBY
+    assert_equal [[3, ["Desk::Tray"]], [5, ["Desk::Tray"]], [8, ["Desk::Tray"]], [17, ["Office::Spot", "Spot"]]], Sigfactory::Outline.opened_in_blocks(text)
+    assert_empty Sigfactory::Outline.opened_in_blocks("def (")
+    # A constant beside such a class opens nothing.
+    assert_equal [[2, ["Spot"]]], Sigfactory::Outline.opened_in_blocks("LIMIT = 1; Spot = Struct.new(:x) do\n  def far = x\nend\n")
+  end
+
+  def test_the_names_a_text_opens
+    opened = ->(text) { Sigfactory::Outline.opened(text).compact.sort }
+    assert_equal %w[A B C D E F G], opened.("class X::A; end; module B; end; C = 1; X::D ||= 2; E, X::F = 1, 2; X.const_set(:G, 1)")
+    assert_equal [nil], Sigfactory::Outline.opened("X.const_set(name, 1)")
+    assert_equal [nil], Sigfactory::Outline.opened("X.send(:const_set, name, 1)")
+    assert_empty Sigfactory::Outline.opened("class (")
+  end
+
+  def test_the_defs_of_a_module_that_call_super
+    text = <<~RUBY
+      module Mark
+        def one = super
+        def two = [1].map { super() }
+        def three = 3 # super
+        class Desk
+          def four = super
+        end
+        def self.five = super
+      end
+    RUBY
+    assert_equal [2, 3, 8], Sigfactory::Outline.module_supers(text)
+    assert_empty Sigfactory::Outline.module_supers("def one = super")
+    assert_empty Sigfactory::Outline.module_supers("module A def super (")
+  end
+
   # The statements a class body runs with literal arguments, and the
   # files the text requires at its top, which every class of the text
   # notes as run where it is written.
@@ -898,14 +1114,14 @@ end
   # Active Support's Object#with calls the writer of each keyword.
   def test_calls_reads_the_writers_that_with_runs
     names = ["zone_default=", "zone=", "dispatch"]
-    ["Time.with(zone_default: nil) { read }", "Time.with \"zone_default\": nil do read end", "Time.send(:with, zone_default: nil) { read }", "Time&.with(other: 1, zone_default: nil) { read }"].each do |body|
+    ["Time.with(zone_default: nil) { read }", "Time.with \"zone_default\": nil do read end", "Time&.with(other: 1, zone_default: nil) { read }"].each do |body|
       assert_equal ["zone_default="], Sigfactory::Outline.calls("def a\n#{body}\nend", names), body
     end
-    ["Time.with(**given) { read }", "Time.with(*given) { read }", "Time.with *given do read end", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }",
+    ["Time.with(**given) { read }", "Time.with(*given) { read }", "Time.with *given do read end", "Time.with(name => nil) { read }", "def b(...) = Time.with(...)", "Time.public_send(\"with\", **given) { read }", "Time.send(:with, zone_default: nil) { read }", "render(\"with\")",
      "Time.method(:with).call(**given) { read }", "alias_method :put, :with", "alias put with"].each do |body|
       assert_equal %w[zone_default= zone=], Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
     end
-    ["expects(:open).with { |*args, **| args }", "receive(:a).with(1, name: 2)", "rescue_from Odd, with: :odd", "render(\"with\")"].each do |body|
+    ["expects(:open).with { |*args, **| args }", "receive(:a).with(1, name: 2)", "rescue_from Odd, with: :odd"].each do |body|
       assert_empty Sigfactory::Outline.calls("class Clock\n#{body}\nend", names), body
     end
   end
@@ -926,5 +1142,55 @@ end
     ["def request=(value)\n  log\n  super\nend", "def request=(*)\n  log\n  super\nend", %q(def a = send("req" "uest", 7)), "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
       assert_empty Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
+  end
+
+  def test_the_defs_that_ruby_may_read_late_or_never
+    assert_equal [3], Sigfactory::Outline.after_return("def one = 1\nreturn if big\ndef two = 2\n")
+    assert_empty Sigfactory::Outline.after_return("def one\n  return 1\nend\ndef two = 2\n")
+    assert_equal [3, 4], Sigfactory::Outline.after_return("alias a b\nreturn if big\nalias c d\nCrate.alias_method(:e, :f)\n")
+    early = ->(body) { Sigfactory::Outline.called_early("class Box\n#{body}\ndef title = 1\nend") }
+    ["EMPTY = new", "EMPTY = Box.new(1)", "EMPTY = title", "ALL = [1].map { self.new(_1) }"].each { assert_equal [3], early.(_1), _1 }
+    ["EMPTY = Tag.new", "EMPTY = 1", "def self.make = new"].each { assert_empty early.(_1), _1 }
+  end
+
+  def test_the_defs_of_a_class_that_call_super
+    text = "class Box\n  def a = super\n  def b = 1\n  def self.c = super()\nend\nmodule Loud\n  def d = super\nend\n"
+    assert_equal [2, 4], Sigfactory::Outline.class_supers(text)
+    assert_equal [7], Sigfactory::Outline.module_supers(text)
+  end
+
+  # The booted app says what a mixer on a constant did, and so on the
+  # parameter of a block that runs over constants written out.
+  def test_which_mixers_the_booted_app_can_say_the_hosts_of
+    known = ->(text) { Sigfactory::Outline.boot_mixers(text, Set["One", "Two"]).size }
+    ["One.include(Kept)", "[One, Shop::Two].each { |host| host.include(Kept) }", "[One].each do |host|\n  host.include Kept\n  host.before_action :go\nend",
+     "[One].each { |host| host.include(Kept) if ENV['x'] }"].each { |text| assert_equal 1, known.(text), text }
+    ["host.include(Kept)", "[One, Three].each { |host| host.include(Kept) }", "[One, other].each { |host| host.include(Kept) }", "[].each { |host| host.include(Kept) }", "list.each { |host| host.include(Kept) }",
+     "[One].each { |host| host = other\nhost.include(Kept) }", "[One].each { |host| host, two = both\nhost.include(Kept) }", "[One].each { |host| go { |host| host.include(Kept) } }", "[One].each { |host| binding.local_variable_set(:host, 1)\nhost.include(Kept) }",
+     "[One].each { |host| eval(line)\nhost.include(Kept) }", "[One].each { |host| host.new.extend(Kept) }", "[One].each { |(host, two)| host.include(Kept) }", "[One].each { |host = other| host.include(Kept) }", "[One].each { |*host| host.include(Kept) }",
+     "[One].each { |two, host| host.include(Kept) }", "[One].map { |host| host.include(Kept) }", "[*One].each { |host| host.include(Kept) }"].each { |text| assert_equal 0, known.(text), text }
+  end
+
+  # allocate runs no initialize, so a variable the library sets there is nil.
+  def test_a_text_that_allocates_names_the_class_where_it_shows_one
+    of = ->(text) { Sigfactory::Outline.allocated(text) }
+    assert_equal ["Order"], of.("Order.allocate.new_record?")
+    assert_equal ["Order"], of.("Shop::Order.allocate")
+    assert_equal [nil], of.("def self.bare = allocate")
+    assert_equal [nil], of.("kind.allocate")
+    assert_equal [nil], of.("Order.public_send(:allocate)")
+    assert_empty of.("# allocate a blob\nOrder.new")
+  end
+
+  def test_a_text_spells_the_same_names_one_at_a_time_as_all_at_once
+    text = "%i[size].each { define_method(_1) }\nset(\"@_req\#{rest}\")\nsend(\"open\")\n"
+    names = %w[size open shut @_request @request]
+    tree = Prism.parse(text).value
+    assert_equal %w[size open @_request], Sigfactory::Outline.spelled_names(tree, names)
+    assert_equal %w[size open @_request], names.flat_map { Sigfactory::Outline.spelled_in(text, [_1]) }
+    changed = +"send(:shut)\n"
+    assert_empty Sigfactory::Outline.spelled_in(changed, ["open"])
+    changed << "send(:open)\n"
+    assert_equal ["open"], Sigfactory::Outline.spelled_in(changed, ["open"])
   end
 end

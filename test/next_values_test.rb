@@ -51,6 +51,7 @@ class NextValuesTest < Minitest::Test
   def test_a_next_in_the_block_of_a_method_whose_result_ignores_it_counts_for_nothing
     assert_empty scan("def a(c) = [1].each { |x| next 2 if c; x }\n").defs
     assert_empty scan("def a = Story.find_each { |s| next if s.ok?; s.save }\n").defs
+    assert_empty scan("task pack: :environment do\n  next unless ready?\n  PackJob.perform_later(1)\nend\n").lines
     assert_empty scan("def a(c) = [1].select { |x| next true if c; x }\n").defs
   end
 

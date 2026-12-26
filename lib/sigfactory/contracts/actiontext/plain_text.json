@@ -1,0 +1,219 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actiontext/plain_text: ActionText::Content#to_plain_text",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/content.rb",
+          "key": "ActionText::Content#to_plain_text@0",
+          "bodies": [
+            "5288bc5b584769158802dc0e0c909b5b66afbd70f7e6792e747ce38800f30e13"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/content.rb",
+          "key": "ActionText::Content#render_attachments@0",
+          "bodies": [
+            "7a06feb6e678d6f00d93fe0f3a69d9b877a27e89205a546d566125c818ef86bc",
+            "e076b98eea9c5d231014a2024c9492247d5116c6cd67f33191e86345a72c3c70"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#to_plain_text@0",
+          "bodies": [
+            "7d0423212676e80cf36f30927255fe54b392477fa702f0816d86c3473b6b34c2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#replace@0",
+          "bodies": [
+            "050300dfd9e6a19bf1865131b61d7086a13851df79b4accc91bfc500c80bed7f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#update@0",
+          "bodies": [
+            "a967edd76ae087292eb28d86b8f225edbe90982de54dde8eee9b120b463629a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/plain_text_conversion.rb",
+          "key": "ActionText::PlainTextConversion#node_to_plain_text@0",
+          "bodies": [
+            "36fecffe123023fe1555c3cc697c6c81f4318c0240042036dc77290bbd8359d1",
+            "813299cd0011a4e922f802f7520b893de8412ee9c277d048554fca5360489c47",
+            "da79bd6a309f97ae5b624cea024f27d7ac9f8a048adf3b7ff7e1cf0c128cae41"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/plain_text_conversion.rb",
+          "key": "ActionText::PlainTextConversion#remove_trailing_newlines@0",
+          "bodies": [
+            "d6e7d1c1bf9a374f2f5c1d9e40cf51da638dba8f989ba828bb5045a378f6fc00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Content",
+          "name": "to_plain_text",
+          "gem": "actiontext",
+          "path": "lib/action_text/content.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "library_plain_text",
+          "answered_by": null,
+          "by": [
+            "ActionText::Content#to_plain_text",
+            "ActionText::Content#render_attachments",
+            "ActionText::Fragment#to_plain_text",
+            "ActionText::Fragment#replace",
+            "ActionText::Fragment#update",
+            "ActionText::PlainTextConversion#node_to_plain_text",
+            "ActionText::PlainTextConversion#remove_trailing_newlines"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionText::Content#render_attachments"
+          ],
+          "closed": true,
+          "core": [
+            "String#chomp",
+            "ActionText::PlainTextConversion::<<self#node_to_plain_text",
+            "ActionText::PlainTextConversion::<<self#remove_trailing_newlines"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actiontext/plain_text: ActionText::Fragment#to_plain_text",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#to_plain_text@0",
+          "bodies": [
+            "7d0423212676e80cf36f30927255fe54b392477fa702f0816d86c3473b6b34c2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/plain_text_conversion.rb",
+          "key": "ActionText::PlainTextConversion#node_to_plain_text@0",
+          "bodies": [
+            "36fecffe123023fe1555c3cc697c6c81f4318c0240042036dc77290bbd8359d1",
+            "813299cd0011a4e922f802f7520b893de8412ee9c277d048554fca5360489c47",
+            "da79bd6a309f97ae5b624cea024f27d7ac9f8a048adf3b7ff7e1cf0c128cae41"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/plain_text_conversion.rb",
+          "key": "ActionText::PlainTextConversion#remove_trailing_newlines@0",
+          "bodies": [
+            "d6e7d1c1bf9a374f2f5c1d9e40cf51da638dba8f989ba828bb5045a378f6fc00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Fragment",
+          "name": "to_plain_text",
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "shape": "()",
+          "type": "() -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@plain_text",
+          "writers": [],
+          "generator": null,
+          "expands": "library_plain_text",
+          "answered_by": null,
+          "by": [
+            "ActionText::Fragment#to_plain_text",
+            "ActionText::PlainTextConversion#node_to_plain_text",
+            "ActionText::PlainTextConversion#remove_trailing_newlines"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#chomp",
+            "ActionText::PlainTextConversion::<<self#node_to_plain_text",
+            "ActionText::PlainTextConversion::<<self#remove_trailing_newlines"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

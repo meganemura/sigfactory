@@ -1,0 +1,263 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "../next_values"
+require_relative "../parameters"
+require_relative "../trees"
+
+module Sigfactory
+  # Pure: a Ruby text and the calls the checker found in it in, the defs that hold a form which the checkers read
+  # as something else than Ruby does out, with the lines of the calls and
+  # instance variable writes in each. Results leaves such a def untyped, and
+  # Workspace leaves untyped a value written to an instance variable or
+  # passed to a method on one of those lines. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  #
+  # The forms are rare, so the whole def counts, whatever the value goes to:
+  #
+  # - `pairs.map { |key, value = 2| value }`. Ruby spreads one Array over the
+  #   parameters, and the checkers give the first the Array and the second
+  #   its default.
+  # - `pairs.map { |pair, by: 1| pair }`. Ruby spreads nothing over one
+  #   parameter beside keywords, and the checkers do.
+  # - `pairs.map(&->(pair) { pair })`. A lambda takes the Array as it is, and
+  #   Steep spreads it.
+  # - `pairs.map { |(key)| key }`. Ruby gives the first element of the Array,
+  #   and the checkers the Array, as for `|key|`.
+  # - `Hash[pairs]`. The checkers take the overload for a list of keys and
+  #   values, which makes the Array both a key and a value. `Hash` may stand
+  #   in a local or have a subclass, so the checker's calls say which calls
+  #   are such.
+  # - `c = (a, b = value)`. The value of the assignment is what stands on its
+  #   right, nil too, and the checkers say the Array they made of it.
+  # - `order&.note ||= (kept = 1)`. The checkers read nothing of the value
+  #   there, so a write of a local in it is one that they do not know.
+  # - `@a, @b = value`. Ruby takes an object with no `to_ary` whole, as a
+  #   Hash or a Range, and the checkers call `to_a` on it.
+  module MisreadForms
+    # A text that may hold one.
+    MAY = /\|[^|]*[=:*][^|]*\||\|(?:\s|#[^\n]*\n)*\(|&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
+
+    # A text that may write an attribute by a safe call and an operator.
+    SAFE_WRITE = /&\.\s*\w+\s*[^\w\s=]{1,3}=/ #: Regexp
+
+    # A text that may hold a multiple assignment.
+    TAKES_APART = /[,*)]\s*[^=\n]*=(?![=~>])/ #: Regexp
+
+    # The calls of Ruby's own that take no value from their block.
+    DROPS = %i[each each_with_index each_with_object each_pair each_key each_value each_slice each_cons each_char each_line reverse_each times upto downto step loop tap].freeze #: Array[Symbol]
+
+    LOCAL_WRITES = [Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The calls whose block Ruby reads as it reads a def or a lambda: it
+    # spreads no Array.
+    STRICT = %i[lambda define_method define_singleton_method].freeze #: Array[Symbol]
+
+    # @rbs text: String
+    #: (String) -> NextValues::Found
+    def self.scan(text)
+      written = text.scrub
+      blocks = written.match?(MAY)
+      safe = written.match?(SAFE_WRITE)
+      taken = written.match?(TAKES_APART) ? taken(Trees.parse(text).value) : {} #: Hash[Integer, bool]
+      return NextValues::NONE unless blocks || safe || taken.any?
+
+      reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) }
+      return within unless taken.value?(true)
+
+      # Where the def alone gives the value, no write in it holds it.
+      NextValues::Found.new(defs: found(text) { reason.(_1, true) }.defs.merge(within.defs), lines: within.lines)
+    end
+
+    # The same for `Hash[pairs]`, by the calls the checker found in the text.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> NextValues::Found
+    def self.hashes(text, calls)
+      on = calls.select { |call| call.reached.include?("::Hash.[]") }.to_set(&:line)
+      return NextValues::NONE if on.empty?
+
+      found(text) { |node| "it calls `Hash[]` with one value" if node.is_a?(Prism::CallNode) && node.name == :[] && on.include?(node.location.start_line) && one_value?(node) }
+    end
+
+    # The lines of the targets of a multiple assignment that no text or call
+    # shows to take the elements of an Array. A local among them is held by
+    # Reassigned.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    #: (String, Array[Parameters::Call]) -> NextValues::Found
+    def self.spread(text, calls)
+      return NextValues::NONE unless text.scrub.match?(TAKES_APART)
+
+      result = Trees.of(text)
+      return NextValues::NONE unless result.success?
+
+      rows = calls.group_by { [_1.line, _1.name] } #: Hash[[Integer, String], Array[Parameters::Call]]
+      lines = Set.new #: Set[Integer]
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        whole(node, node.value, rows, lines) if node.is_a?(Prism::MultiWriteNode)
+      end
+      lines.empty? ? NextValues::NONE : NextValues::Found.new(defs: {}, lines:)
+    end
+
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node?
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs lines: Set[Integer]
+    #: (Prism::MultiWriteNode | Prism::MultiTargetNode, Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]], Set[Integer]) -> void
+    def self.whole(node, value, rows, lines)
+      elements = value.elements if value.is_a?(Prism::ArrayNode)
+      shown = elements || (value.is_a?(Prism::CallNode) && list?(value, rows))
+      paired = elements && node.rest.nil? && elements.grep(Prism::SplatNode).empty?
+      [*node.lefts, node.rest, *node.rights].compact.each_with_index do |part, index|
+        target = part.is_a?(Prism::SplatNode) ? part.expression : part
+        if target.is_a?(Prism::MultiTargetNode) then whole(target, paired ? elements&.at(index) : nil, rows, lines)
+        elsif target && !shown && !target.is_a?(Prism::LocalVariableTargetNode) then lines << target.location.start_line
+        end
+      end
+    end
+
+    # Whether the checker says that a call gives an Array, or a nil, which a
+    # target takes as it is.
+    # @rbs call: Prism::CallNode
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    #: (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def self.list?(call, rows)
+      found = [call.location.start_line, (call.message_loc || call.location).start_line].uniq.flat_map { rows.fetch([_1, call.name.to_s], []) }
+      found.any? && found.all? { |row| (given = row.gives) && Results.arms(given).all? { |arm| arm == "nil" || arm.start_with?("::Array[", "[") } }
+    end
+
+    # The defs and lines of the nodes that the block gives a reason for.
+    # @rbs text: String
+    # @rbs &reason: (Prism::Node) -> String?
+    #: (String) { (Prism::Node) -> String? } -> NextValues::Found
+    def self.found(text, &reason)
+      result = Trees.of(text)
+      result.success? ? gather(result.value, &reason) : NextValues::NONE
+    end
+
+    # The same for a tree.
+    # @rbs root: Prism::Node
+    # @rbs &reason: (Prism::Node) -> String?
+    #: (Prism::Node) { (Prism::Node) -> String? } -> NextValues::Found
+    def self.gather(root, &reason)
+      defs = {} #: Hash[Integer, String]
+      lines = Set.new #: Set[Integer]
+      queue = [[root, root]] #: Array[[Prism::Node, Prism::Node]]
+      while (pair = queue.shift)
+        node, scope = pair
+        node.compact_child_nodes.each { |child| queue << [child, NextValues::SCOPES.any? { child.is_a?(_1) } ? child : scope] }
+        why = reason.call(node) or next
+        defs[scope.location.start_line] ||= "#{why} on line #{node.location.start_line}, which the checker reads in another way than Ruby" if scope.is_a?(Prism::DefNode)
+        NextValues.carriers(scope, scope, lines)
+      end
+      NextValues::Found.new(defs: defs, lines: lines)
+    end
+
+    # The write of a local in the value that an operator writes by a safe call.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.unread_write(node)
+      return unless (node.is_a?(Prism::CallOrWriteNode) || node.is_a?(Prism::CallAndWriteNode) || node.is_a?(Prism::CallOperatorWriteNode)) && node.safe_navigation?
+
+      nodes = [node.value] #: Array[Prism::Node]
+      found = nodes.any? do |inner|
+        nodes.concat(inner.compact_child_nodes)
+        LOCAL_WRITES.any? { inner.is_a?(_1) }
+      end
+      "it writes a local in the value of a `#{node.operator_loc.slice}` after `&.`" if found
+    end
+
+    # What a call holds of the forms, for the reason.
+    # @rbs call: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.misread(call)
+      return unless call.is_a?(Prism::CallNode) || call.is_a?(Prism::SuperNode) || call.is_a?(Prism::ForwardingSuperNode)
+
+      block = call.block
+      case block
+      when Prism::BlockNode
+        list = listed(block.parameters) or return
+        count = [list.requireds, list.optionals, list.posts].sum(&:size) + (list.rest ? 1 : 0)
+        return "it holds a block that takes the first of one value" if count == 1 && first_alone?(list.requireds.first)
+        return if call.is_a?(Prism::CallNode) && STRICT.include?(call.name)
+
+        return "it holds a block with a default beside another parameter" if list.optionals.any? && count > 1
+
+        "it holds a block with one parameter beside keywords" if count == 1 && list.rest.nil? && (list.keywords.any? || list.keyword_rest)
+      when Prism::BlockArgumentNode
+        "it passes a lambda as a block" if takes_values?(block.expression)
+      end
+    end
+
+    # Whether a parameter is a name alone in parentheses, `(key)`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.first_alone?(node)
+      return false unless node.is_a?(Prism::MultiTargetNode) && node.rights.empty? && !node.rest.is_a?(Prism::SplatNode)
+
+      node.lefts.one?
+    end
+
+    # The places of the multiple assignments whose value something may take,
+    # but those of an Array written there, which is that value. Each with
+    # whether it is only what a def ends with.
+    # @rbs node: Prism::Node
+    # @rbs used: bool -- whether something may take the node's value
+    # @rbs ends: bool -- whether that is only the end of a def
+    # @rbs found: Hash[Integer, bool]
+    #: (Prism::Node, ?bool, ?bool, ?Hash[Integer, bool]) -> Hash[Integer, bool]
+    def self.taken(node, used = false, ends = false, found = {})
+      node.compact_child_nodes.each do |child|
+        case node
+        when Prism::StatementsNode then taken(child, used && child.equal?(node.body.last), ends, found)
+        when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::WhileNode, Prism::UntilNode
+          asked = child.equal?(node.predicate)
+          taken(child, asked || (used && !node.is_a?(Prism::WhileNode) && !node.is_a?(Prism::UntilNode)), ends && !asked, found)
+        when Prism::ElseNode, Prism::BeginNode, Prism::RescueNode, Prism::WhenNode, Prism::InNode, Prism::ParenthesesNode, Prism::BlockNode then taken(child, used, ends, found)
+        when Prism::ProgramNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::EnsureNode then taken(child, false, false, found)
+        when Prism::DefNode then taken(child, node.name != :initialize && !node.name.end_with?("="), true, found)
+        when Prism::CallNode then taken(child, !child.equal?(node.block) || !DROPS.include?(node.name), false, found)
+        else taken(child, true, false, found)
+        end
+      end
+      found[node.location.start_offset] = ends if used && node.is_a?(Prism::MultiWriteNode) && !node.value.is_a?(Prism::ArrayNode)
+      found
+    end
+
+    # Whether a call passes one value that is no literal Hash. `Hash[*list]`
+    # may pass one too.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.one_value?(call)
+      arguments = call.arguments&.arguments || []
+      only = arguments.first
+      arguments.size == 1 && !(only.is_a?(Prism::HashNode) || only.is_a?(Prism::KeywordHashNode))
+    end
+
+    # Whether an expression is a lambda written there with a parameter.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.takes_values?(node)
+      case node
+      when Prism::ParenthesesNode, Prism::StatementsNode then node.compact_child_nodes.any? { takes_values?(_1) }
+      when Prism::LambdaNode then !node.parameters.nil?
+      when Prism::CallNode
+        made = node.block
+        node.name == :lambda && made.is_a?(Prism::BlockNode) && !made.parameters.nil?
+      else false
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Prism::ParametersNode?
+    def self.listed(node) = node.is_a?(Prism::BlockParametersNode) ? node.parameters : nil
+
+    private_class_method :misread, :first_alone?, :whole, :list?, :taken, :one_value?, :takes_values?, :listed
+  end
+end

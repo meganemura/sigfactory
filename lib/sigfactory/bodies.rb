@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
-require "digest"
 require "prism"
 require_relative "tree_digest"
 
@@ -29,6 +28,9 @@ module Sigfactory
       :reason #: String?
     )
 
+    # The calls whose block is the body of the class they make.
+    MAKERS = ["Struct.new", "::Struct.new", "Data.define", "::Data.define", "Class.new", "::Class.new"].freeze #: Array[String]
+
     # @rbs!
     #   self.@read: Hash[String, Array[Method]]?
     #   self.@placed: Hash[String, Placed]?
@@ -39,7 +41,8 @@ module Sigfactory
     Placed = Data.define(
       :defs, #: Array[Method]
       :nodes, #: Hash[String, Prism::DefNode]
-      :encoding #: Encoding
+      :encoding, #: Encoding
+      :root #: Prism::Node
     )
 
     # Every def of a source, in the order it is written. A text is read
@@ -48,7 +51,7 @@ module Sigfactory
     #: (String) -> Array[Method]
     def self.of(source)
       read = (@read ||= {}) #: Hash[String, Array[Method]]
-      read[Digest::SHA256.hexdigest(source)] ||= begin
+      read[source] ||= begin
         result = Prism.parse(source)
         found = [] #: Array[Method]
         gather(result.value, [], result.source.encoding, found)
@@ -74,7 +77,7 @@ module Sigfactory
       node = found.nodes[key] or return nil
 
       digests = (@digests ||= {}) #: Hash[[String, String], [String?, String?]]
-      digests[[Digest::SHA256.hexdigest(source), key]] ||= begin
+      digests[[source, key]] ||= begin
         [TreeDigest.of(node, found.encoding), nil]
       rescue TreeDigest::Unknown => e
         [nil, e.message]
@@ -85,12 +88,12 @@ module Sigfactory
     #: (String) -> Placed
     def self.placed(source)
       placed = (@placed ||= {}) #: Hash[String, Placed]
-      placed[Digest::SHA256.hexdigest(source)] ||= begin
+      placed[source] ||= begin
         result = Prism.parse(source)
         found = [] #: Array[Method]
         nodes = {} #: Hash[String, Prism::DefNode]
         gather(result.value, [], result.source.encoding, found, {}, nodes)
-        Placed.new(defs: found, nodes:, encoding: result.source.encoding)
+        Placed.new(defs: found, nodes:, encoding: result.source.encoding, root: result.value)
       end
     end
 
@@ -136,6 +139,30 @@ module Sigfactory
       node.compact_child_nodes.each { gather(_1, nesting, encoding, found, counts, nodes) }
     end
 
+    # The constants whose `Name = Struct.new(...) do` blocks hold the def
+    # with the key, outermost first, in the nesting the key gives: Ruby
+    # defines such a def on the class the call makes, and the key, which
+    # follows the class and module statements alone, does not show it.
+    # Empty for any other def.
+    # @rbs source: String
+    # @rbs key: String
+    #: (String, String) -> Array[String]
+    def self.made_in(source, key)
+      found = placed(source)
+      node = found.nodes[key] or return []
+
+      names = [] #: Array[String]
+      pending = [found.root] #: Array[Prism::Node]
+      until pending.empty?
+        around = pending.pop or break
+        if around.is_a?(Prism::ConstantWriteNode) && (made = around.value).is_a?(Prism::CallNode) && MAKERS.include?("#{made.receiver&.slice}.#{made.name}") && made.block
+          names << around.name.to_s
+        end
+        pending.concat(around.compact_child_nodes.select { _1.location.start_offset <= node.location.start_offset && _1.location.end_offset >= node.location.end_offset })
+      end
+      names
+    end
+
     # The innermost def around a 1-based line, or nil in a class body.
     # Without digests, the def has neither digest nor reason.
     # @rbs source: String
@@ -173,8 +200,9 @@ module Sigfactory
     # A marker written as "Owner#name: line" is looked up in that method
     # alone, so the same line in another method of the file is not taken for
     # it. Owner is the whole nesting, as in a method's key; "@1" after the
-    # name picks the second def of that name.
-    SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.][^\s@:]+)(@\d+)?: (.+)\z/m #: Regexp
+    # name picks the second def of that name, and a sign with no operand ends
+    # in an "@" of its own.
+    SCOPED = /\A((?:<<\w+|[A-Z]\w*)(?:::(?:<<\w+|[A-Z]\w*))*[#.](?:[-+!~]@|[^\s@:]+))(@\d+)?: (.+)\z/m #: Regexp
 
     # The 0-based line a marker is on, or nil. A plain marker is the first
     # line that is the text, anywhere in the file. With part, a line that
@@ -190,8 +218,10 @@ module Sigfactory
         method = of(source).find { _1.key == "#{scoped[1]}#{scoped[2] || '@0'}" } or return
         first, last, text = method.first - 1, method.last - 1, scoped[3].to_s
       end
+      # By their bytes, since a file read out of an archive has no encoding.
+      text = text.b
       (first..last).find do |index|
-        line = lines.fetch(index)
+        line = lines.fetch(index).b
         part ? !line.lstrip.start_with?("#") && line.include?(text) : line.strip == text
       end
     end

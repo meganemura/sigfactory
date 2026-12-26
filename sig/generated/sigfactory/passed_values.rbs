@@ -1,0 +1,60 @@
+# Generated from lib/sigfactory/passed_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the JSON lines of a sigtap report (`sigtap run --untyped`) in, what
+  # the calls of that run gave each untyped parameter out. sigtap watches the
+  # project's own tests, so this says what a test passed and where, which a
+  # person reads before writing a type. It is never a type by itself: a run
+  # shows some of the values a method takes. It knows sigtap's rows and
+  # nothing of sigtap, files, or RBS.
+  class PassedValues
+    # One shape the calls gave, as sigtap spells it, how many calls gave it,
+    # and the line of the first. An older sigtap says neither of the last two.
+    class Shape < Data
+      attr_reader type(): String
+
+      attr_reader calls(): Integer?
+
+      attr_reader from(): String?
+
+      def self.new: (String type, Integer? calls, String? from) -> instance
+                  | (type: String, calls: Integer?, from: String?) -> instance
+
+      def self.members: () -> [ :type, :calls, :from ]
+
+      def members: () -> [ :type, :calls, :from ]
+    end
+
+    # What sigtap lists after the shapes when the calls gave more.
+    MORE: ::String
+
+    @given: Hash[[ String, String ], Array[Shape]]
+
+    # A shape as a type of RBS, nil where it names a class that is no type by
+    # its name alone, such as the Hash of `Array[Hash]`, or one no signature
+    # declares. sigtap reads the first few elements of a collection, two
+    # levels deep, so a shape may leave out what comes later.
+    # @rbs shape: String
+    # @rbs plain: Set[String] -- the classes whose name alone is a type
+    # : (String, Set[String]) -> String?
+    def self.type: (String, Set[String]) -> String?
+
+    # The rows of a report. A text that is no such report raises.
+    # : (String) -> PassedValues
+    def self.read: (String) -> PassedValues
+
+    # : (?Hash[[String, String], Array[Shape]]) -> void
+    def initialize: (?Hash[[ String, String ], Array[Shape]]) -> void
+
+    # What the calls gave a parameter, most calls first, nil where no call
+    # of the run reached the method.
+    # @rbs method: String
+    # @rbs parameter: String
+    # : (String, String) -> Array[Shape]?
+    def of: (String, String) -> Array[Shape]?
+
+    # The names of the classes the calls gave.
+    # : () -> Array[String]
+    def names: () -> Array[String]
+  end
+end

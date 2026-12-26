@@ -22,7 +22,11 @@ module Shop
 
     overrides = "#{root}/app/services/overrides"
     Rails.autoloaders.main.ignore(overrides)
+    # A check of a library's own method runs in this shop too, and these
+    # files change such methods, so they stay out while it keeps evidence.
     config.to_prepare do
+      next if ENV.key?("SIGFACTORY_RUN_EVIDENCE")
+
       Dir.glob("#{overrides}/**/*_override.rb").sort.each { load _1 }
     end
   end

@@ -24,7 +24,7 @@ module MemoPaired
     env = { "SIGFACTORY_IVAR_MEMO" => mode.to_s }
     [%w[init], %w[rbs], %w[stats --json]].each do |args|
       if args.first == "rbs"
-        File.write(File.join(out, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(out, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       end
       stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-r#{File.expand_path("memo_trace.rb", __dir__)}", EXE, *args, chdir: out)
       File.write(File.join(out, "#{args.first}.log"), stderr)

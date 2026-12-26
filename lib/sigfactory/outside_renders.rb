@@ -1,0 +1,212 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "trees"
+
+module Sigfactory
+  # Pure: a text of the app in, the renders out that something other than
+  # self runs and that may be a controller's: `HeldController.render(:show)`,
+  # `HeldController.renderer.new.then { |one| one.render(:show) }`, a send of
+  # the name, a delegate of it. Such a render runs a page with no callback
+  # and no action before it, so what they write is nil there. ViewVariables
+  # counts each beside the renders on self.
+  #
+  # `render` is also what a Markdown renderer or a component is asked, and
+  # those run no page of the app. So a receiver counts where its own words,
+  # or those around a local of its def, name a controller, a mailer, or
+  # Action View, and every other receiver counts too as soon as a text hands
+  # a controller's class, renderer, or object on as a value (hands_on?). A
+  # class that a text looks up by a name it computes, and keeps where no word
+  # says controller, is the way this does not see
+  # (docs/open-questions/controllers-looked-up-by-a-name.md).
+  #
+  # It knows Prism and nothing of the facts, the checker, or files.
+  module OutsideRenders
+    RENDERS = %i[render render_to_string render_to_body].freeze #: Array[Symbol]
+    # The calls that run a method by the name they are given.
+    SENDS = %i[send public_send __send__ try try! method public_method].freeze #: Array[Symbol]
+    # The macros that give a method of that name to another object.
+    HANDS = %i[delegate alias_method def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate].freeze #: Array[Symbol]
+    # A receiver whose words say that it may render a page.
+    NAMING = /controller|mailer\b|Mailer|ActionView|\bview_context\b|\bhelpers\b|\bself\.class\b|constantize|const_get/i #: Regexp
+    # A constant that names such a class, or one that they all come from.
+    CLASS = /(?:Controller|Mailer)\z|\A(?:::)?Action(?:Controller|View|Mailer)::(?:Base|API|Metal|Renderer)\z/ #: Regexp
+    # The calls on the class that give the class, an object of it, or its
+    # renderer.
+    GIVES = %i[new renderer allocate then tap itself yield_self dup clone with_defaults send public_send __send__ method].freeze #: Array[Symbol]
+    # The calls that only ask about the class they are given.
+    ASKS = %i[is_a? kind_of? instance_of? describe context feature tests controller == != === < <= assert_equal assert_kind_of assert_instance_of
+              allow expect have_enqueued_mail assert_enqueued_email_with].freeze #: Array[Symbol]
+    # The names that change the folders in which a controller finds a page, or
+    # what a render is given once it is called.
+    FOLDERS = /\b(?:_prefixes|local_prefixes|lookup_context\.prefixes|_parent_prefixes|_normalize_(?:args|options|render|text)|_process_(?:options|variant|render_template_options)|_render_template)\b|\bprefixes:/ #: Regexp
+
+    # A render, with what it stands on.
+    Found = Data.define(
+      :call, #: Prism::CallNode
+      :sent, #: bool -- whether the call runs the render by its name, so its arguments are not the render's
+      :named #: bool -- whether the words around the receiver say controller
+    )
+
+    # @rbs text: String
+    #: (String) -> Array[Found]
+    def self.scan(text)
+      return [] unless text.include?("render")
+
+      walk(Trees.parse(text).value, text)
+    end
+
+    # Whether the text hands a controller's class, or what that class gives,
+    # to anything but a call on it.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.hands_on?(text)
+      return false unless text.match?(/Controller|Mailer|Action(?:View|Mailer)/)
+
+      pending = [[Trees.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      while (pair = pending.pop)
+        node, asked = pair
+        if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+          return true if !asked && node.slice.match?(CLASS)
+
+          next
+        end
+        children(node).each { pending << _1 }
+      end
+      false
+    end
+
+    # Whether the text names what changes the folders of a page.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.moves_pages?(text) = text.scrub.match?(FOLDERS)
+
+    # The nodes below one, each with whether a class of a controller there
+    # goes nowhere from it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[[Prism::Node, bool]]
+    def self.children(node)
+      still = still(node)
+      found = [] #: Array[[Prism::Node, bool]]
+      node.compact_child_nodes.each do |each|
+        if each.is_a?(Prism::ArgumentsNode) && node.is_a?(Prism::CallNode)
+          each.compact_child_nodes.each { |one| found << [one, ASKS.include?(node.name)] }
+        elsif each.is_a?(Prism::ArrayNode) && still.include?(each)
+          each.elements.each { |one| found << [one, true] }
+        else
+          found << [each, still.any? { _1.equal?(each) }]
+        end
+      end
+      found
+    end
+
+    # The nodes right below one whose value goes nowhere from it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node?]
+    def self.still(node)
+      case node
+      when Prism::ClassNode then [node.constant_path, node.superclass]
+      when Prism::ModuleNode then [node.constant_path]
+      when Prism::RescueNode then node.exceptions
+      # The value of a statement that another follows goes nowhere.
+      when Prism::StatementsNode then node.body[0...-1] || []
+      when Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then [node.receiver]
+      when Prism::CallNode
+        return [] if GIVES.include?(node.name)
+        return [node.receiver] unless node.receiver.is_a?(Prism::ArrayNode)
+
+        node.name == :each && asked_in_turn?(node.block) ? [node.receiver] : []
+      else []
+      end
+    end
+
+    # Whether a block only calls methods on its one parameter, none of which
+    # gives the class on.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.asked_in_turn?(block)
+      return false unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+
+      name = block.parameters.slice[/\A\|\s*(\w+)\s*\|\z/, 1] or return false
+      reads = 0
+      asked = 0
+      pending = [block.body].compact #: Array[Prism::Node]
+      while (node = pending.pop)
+        reads += 1 if node.is_a?(Prism::LocalVariableReadNode) && node.name.to_s == name
+        asked += 1 if node.is_a?(Prism::CallNode) && !GIVES.include?(node.name) && !RENDERS.include?(node.name) && node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.slice == name
+        pending.concat(node.compact_child_nodes)
+      end
+      reads == asked
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs around: String -- the def that holds the node, or the whole text
+    #: (Prism::Node, String) -> Array[Found]
+    def self.walk(node, around)
+      around = node.slice if node.is_a?(Prism::DefNode)
+      found = node.compact_child_nodes.flat_map { walk(_1, around) }
+      case node
+      when Prism::AliasMethodNode
+        # No call stands there, and the new name runs on self alone.
+        found
+      when Prism::CallNode
+        one = render(node, around)
+        one ? [one, *found] : found
+      else found
+      end
+    end
+
+    # Whether the words around the receiver of a call say that it may render
+    # a page of the app, and nil for a call on self.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    #: (Prism::CallNode, String) -> bool?
+    def self.on_page?(call, around)
+      receiver = call.receiver
+      named?(receiver, around) unless receiver.nil? || receiver.is_a?(Prism::SelfNode)
+    end
+
+    # The render that a call runs on something other than self, if any.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    #: (Prism::CallNode, String) -> Found?
+    def self.render(call, around)
+      receiver = call.receiver
+      given = call.arguments&.arguments || []
+      return Found.new(call:, sent: true, named: true) if HANDS.include?(call.name) && given.any? { render_name?(_1) }
+
+      block = call.block
+      passed = block.is_a?(Prism::BlockArgumentNode) && block.expression && render_name?(block.expression)
+      sent = passed || (SENDS.include?(call.name) && !given.empty? && render_name?(given.fetch(0)))
+      return nil unless sent || RENDERS.include?(call.name)
+      return (Found.new(call:, sent: true, named: true) if sent) if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+      Found.new(call:, sent: sent ? true : false, named: named?(receiver, around))
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.render_name?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && RENDERS.include?(node.unescaped.scrub.to_sym)
+
+    # A local, or a parameter of a block, holds what its def gave it.
+    # @rbs receiver: Prism::Node
+    # @rbs around: String
+    #: (Prism::Node, String) -> bool
+    def self.named?(receiver, around)
+      return true if receiver.slice.match?(NAMING)
+
+      pending = [receiver] #: Array[Prism::Node]
+      while (node = pending.pop)
+        case node
+        when Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode then return around.match?(NAMING)
+        end
+        pending.concat(node.compact_child_nodes)
+      end
+      false
+    end
+
+    private_class_method :children, :still, :asked_in_turn?, :walk, :render, :render_name?, :named?
+  end
+end

@@ -57,20 +57,21 @@ class RelayOverloadTest < Minitest::Test
       assert_equal 1, reader.fixed
       Probe.write(root, "lib/reader.rb", source)
       assert_equal 0, Shop.sigfactory(root, "init").first
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, out, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, out + err
       text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
       decl = RBS::Parser.parse_signature(text).last.fetch(0)
       methods = decl.members.to_h { |m| [m.name, m.overloads.fetch(0).method_type.type] }
+      # Each gives the value it is handed, so its result is what the call passes.
       %i[sink carried parallel via_spread first_value single_value].each do |name|
-        assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
-        assert_equal "untyped", methods.fetch(name).return_type.to_s
+        assert_equal "Value", methods.fetch(name).required_positionals.first.type.to_s
+        assert_equal "Value", methods.fetch(name).return_type.to_s
       end
-      assert_equal "::Integer", methods.fetch(:fixed_value).return_type.to_s
+      assert_equal "Value", methods.fetch(:fixed_value).return_type.to_s
       assert_equal "untyped", methods.fetch(:direct).return_type.to_s
-      assert_equal "untyped", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
-      assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
+      assert_equal "Value", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
+      assert_equal "Value", methods.fetch(:keyed).return_type.to_s
       assert_equal "::Integer", methods.fetch(:exact).required_positionals.first.type.to_s
       assert_equal "::Integer | nil", methods.fetch(:via_literal).return_type.to_s.delete("()")
       assert_equal "::Integer", methods.fetch(:fixed).return_type.to_s

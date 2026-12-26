@@ -1,0 +1,88 @@
+# Generated from lib/sigfactory/booted/forms.rb with RBS::Inline
+
+module Sigfactory
+  # Reads what each attribute of ActiveModel::Attributes gives in the
+  # booted app, for a class with no table, such as a form object. It runs
+  # inside the app, beside Reflect. It asks the classes and never the text,
+  # and it writes no signature: what code of the app does to a reader after
+  # the boot is for Workspace to find.
+  #
+  # The owner of a generated reader does not say which attribute it reads:
+  # an alias, a suffix, and Dirty's `total_was` stand in the same module.
+  # So the reader is asked, with a stand-in for the method it calls.
+  module Forms
+    MODULE_NAME: UnboundMethod
+
+    INCLUDES: UnboundMethod
+
+    # What a read gives for each type class, by its exact name. A subclass
+    # can cast to anything. Date, DateTime, Time, and Binary are not here:
+    # their cast hands back a value it does not know.
+    READS: Hash[String, String]
+
+    HANDS_BACK: Array[String]
+
+    # Each class with a name that declares attributes and has no table, with
+    # its attributes; nil where the app has none.
+    # @rbs root: String
+    # : (String) -> Array[Hash[Symbol, untyped]]?
+    def self.read: (String) -> Array[Hash[Symbol, untyped]]?
+
+    # Why a class or module of a gem may write the values around the cast:
+    # a file that defines its methods names the variable they are in, or
+    # takes a variable by name. The app's own files are read as text by
+    # Workspace, and Active Model's bodies are what the types stand on.
+    # @rbs mod: Module
+    # @rbs root: String
+    # : (Module, String) -> String?
+    def self.writes_the_set: (Module, String) -> String?
+
+    # The folders whose files write the values as the types say.
+    # : () -> Array[String]
+    def self.own_files: () -> Array[String]
+
+    # Active Record's classes include the module too, and their columns are
+    # the models' facts.
+    # @rbs klass: untyped
+    # : (untyped) -> bool
+    def self.form?: (untyped) -> bool
+
+    # An attribute with what its reader gives, or the reason that is not
+    # known. A class below may answer for the attribute with another reader
+    # or type, and an object of it passes for one of this class.
+    # @rbs klass: untyped
+    # @rbs attribute: String
+    # : (untyped, String) -> Hash[Symbol, untyped]
+    def self.fact: (untyped, String) -> Hash[Symbol, untyped]
+
+    # @rbs klass: untyped
+    # @rbs attribute: String
+    # : (untyped, String) -> [String?, String?]
+    def self.gives: (untyped, String) -> [ String?, String? ]
+
+    # The methods that a generated reader and writer call on self, which a
+    # class or a module of the app can define ahead of Active Model's.
+    BETWEEN: Array[Symbol]
+
+    # @rbs klass: untyped
+    # : (untyped) -> String?
+    def self.methods_between: (untyped) -> String?
+
+    # Why the reader may not read its own attribute, nil where it does. The
+    # object is allocated and never initialized, so no code of the app
+    # runs, and neither does a body that is not in Active Model's files.
+    # @rbs klass: untyped
+    # @rbs attribute: String
+    # : (untyped, String) -> String?
+    def self.reader: (untyped, String) -> String?
+
+    # @rbs klass: untyped
+    # @rbs method: UnboundMethod
+    # : (untyped, UnboundMethod) -> bool
+    def self.generated?: (untyped, UnboundMethod) -> bool
+
+    # @rbs mod: Module
+    # : (Module) -> String?
+    def self.name: (Module) -> String?
+  end
+end

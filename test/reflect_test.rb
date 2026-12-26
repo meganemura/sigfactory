@@ -24,6 +24,53 @@ class ReflectTest < Minitest::Test
 
   SENTINEL = BasicObject.new
 
+  Hook = Struct.new(:name, :kind, :filter, :if, :unless) do
+    def initialize(name, kind, filter, ifs = [], unlesses = [])
+      super
+      @if = ifs
+      @unless = unlesses
+    end
+  end
+
+  # What a booted controller runs by name at a time that the order of its
+  # before_actions does not say. A before_action alone is told in that order.
+  def test_the_actions_that_a_controller_also_runs_by_name
+    klass = Class.new do
+      class << self
+        attr_accessor :__callbacks, :rescue_handlers, :_helper_methods, :action_methods
+      end
+    end
+    klass.action_methods = Set["show", "first", "last", "asked", "refused", "broken", "shown", "framed", "sent"]
+    klass.__callbacks = {
+      process_action: [Hook.new(:process_action, :before, :first, [:asked], [:refused]), Hook.new(:process_action, :after, :last), Hook.new(:process_action, :around, -> {})],
+      deliver: [Hook.new(:deliver, :before, :sent)]
+    }
+    klass.rescue_handlers = [["KeyError", :broken], ["IOError", -> {}]]
+    klass._helper_methods = [:shown, :hidden]
+    klass.instance_variable_set(:@_layout, :framed)
+    assert_equal %w[asked broken framed last refused sent shown], Sigfactory::Reflect.named_methods(klass)
+  end
+
+  # Rails autoloads and loads code from any folder, so every Ruby file of
+  # the app is read. The gems it carries and what tools write are not its.
+  def test_the_texts_of_an_app_are_in_every_folder_of_its_own
+    Dir.mktmpdir do |root|
+      own = { "app/models/order.rb" => "1", "packs/billing/mover.rb" => "1", "script/move.rb" => "1", "bin/move" => "#!/usr/bin/env ruby\n1", "config.ru" => "1", "Rakefile" => "1", "engines/desk/lib/desk.rb" => "1" }
+      left = { "vendor/bundle/ruby/gems/a/lib/a.rb" => "1", "node_modules/a/a.rb" => "1", "engines/desk/node_modules/a/a.rb" => "1", "tmp/a.rb" => "1", ".git/a.rb" => "1", "bin/go" => "#!/bin/sh\n", "README" => "1" }
+      own.merge(left).each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+        File.write(File.join(root, path), text)
+      end
+      File.symlink(root, File.join(root, "app/again"))
+      assert_equal own.keys.sort, Sigfactory::Reflect::Subclasses.ruby_files(root).map { _1.delete_prefix("#{root}/") }.sort
+    end
+  end
+
+  def test_a_comment_is_no_code
+    assert_equal "a = 1 \nb = \"# 2\" \n", Sigfactory::Reflect::Subclasses.code("a = 1 # one é\nb = \"# 2\" # two\n")
+    assert_equal "a = ( # one", Sigfactory::Reflect::Subclasses.code("a = ( # one")
+  end
+
   # A subclass may leave out what the library's class sets when it is made.
   def test_a_text_that_may_make_a_subclass
     names = %w[ActionDispatch::Response ActionController::Live::Response]
@@ -42,6 +89,26 @@ class ReflectTest < Minitest::Test
     end
   end
 
+  class Step
+    def go = 1
+    def other = 2
+  end
+  class LongStep < Step
+    def go = 3
+  end
+  class Walk < Step
+    def other = 4
+  end
+
+  # LongStep is a base of its own, so what it answers counts for none.
+  def test_the_classes_below_that_answer_no_listed_method_themselves
+    below = ->(*methods, bases: [Step, LongStep]) { Sigfactory::Reflect::Subclasses.below(bases, methods) }
+    assert_equal %w[ReflectTest::LongStep ReflectTest::Step ReflectTest::Walk], below.(:go).sort
+    assert_nil below.(:go, :other)
+    assert_nil below.(:go, bases: [Step])
+    assert_nil below.(:to_s, bases: [Object])
+  end
+
   def test_answers_treats_a_basic_object_constant_as_missing
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ "ReflectTest::SENTINEL" => asked, "ReflectTest::SENTINEL::Nested" => asked }).read
@@ -55,6 +122,20 @@ class ReflectTest < Minitest::Test
     reader.define_singleton_method(:namespace) { |mod| { name: Sigfactory::Reflect::Namespaces::MODULE_NAME.bind_call(mod) } }
     assert_equal [{ name: "ReflectTest::Lookup" }], reader.read
     assert_nil reader.send(:library, Module.new)
+  end
+
+  # The boot loads no test, so what stands above the class that a test
+  # inherits from is asked by the names the checked code writes.
+  def test_lineages_of_the_library_classes_that_the_checked_code_names
+    named = ->(path, *nesting) { { "path" => path, "nesting" => nesting } }
+    own = [{ name: "ReflectTest::Item", superclass: "ReflectTest::Product" }]
+    written = [named["::Minitest::Test"], named["Minitest::Test"], named["ReflectTest::Item"], named["ReflectTest::Lookup"], named["Comparable"], named["NoSuchClass"]]
+    lineages = Sigfactory::Reflect.lineages(own, reader, written)
+    assert_equal %w[Minitest::Test ReflectTest::Product], lineages.keys
+    assert_equal %w[Minitest::Runnable Object BasicObject], lineages.fetch("Minitest::Test")
+    # One path that means two classes says nothing of either.
+    assert_empty Sigfactory::Reflect.lineages([], reader, [named["Test"], named["Test", "Minitest"]])
+    assert_empty Sigfactory::Reflect.lineages([], reader, [named["Test", "Minitest"]])
   end
 
   # A module prepended to a class, as Reflect's own recorder is to Module,
@@ -83,6 +164,7 @@ class ReflectTest < Minitest::Test
     reader.instance_variable_set(:@real, {})
     reader.instance_variable_set(:@route_extensions, [])
     reader.instance_variable_set(:@url_helpers, { "paths" => Module.new })
+    reader.instance_variable_set(:@paths, Module.new)
     reader
   end
 
@@ -94,6 +176,27 @@ class ReflectTest < Minitest::Test
   def test_a_method_under_a_prepended_module_and_an_alias_of_a_c_method_are_the_classes_own
     assert_equal %w[kind label weight], reader.send(:library_methods, Parcel).map { _1[:name] }
     assert_empty reader.send(:library_methods, Comparable)
+  end
+
+  # What module_function makes: a private method for code that mixes the
+  # module in, and its copy on the module itself.
+  module Escape
+    def json(text) = text
+    module_function :json
+
+    def self.version = 1
+    def self.inside = 2
+    def itself_only = 3
+
+    private
+
+    def inside = 4
+    def hidden = 5
+  end
+
+  def test_a_private_method_counts_only_where_the_module_answers_it_by_the_same_def
+    assert_equal [["itself_only", false, "public"], ["inside", true, "public"], ["json", true, "public"], ["version", true, "public"], ["json", false, "private"]],
+                 reader.send(:library_methods, Escape).map { _1.values_at(:name, :singleton, :visibility) }
   end
 
   # A class of Ruby's own has no file, a file Ruby ships, or line 0 of
@@ -150,10 +253,13 @@ class ReflectTest < Minitest::Test
   end
 
   def test_an_unknown_type_has_neither_a_declared_nor_a_builtin_mapping
-    model = Struct.new(:attribute_types).new({ "quantity" => CustomType.new })
+    # The model answers what Rails's own does where nothing replaces its read.
+    read = Struct.new(:owner).new(Struct.new(:name).new("ActiveRecord::AttributeMethods::Read"))
+    model = Struct.new(:attribute_types, :attribute_method_patterns, :descendants, :read) { def instance_method(_name) = read }
+                  .new({ "quantity" => CustomType.new }, [], [], read)
     column = Struct.new(:name, :null).new("quantity", false)
     left = []
-    field = Sigfactory::Reflect.attribute(model, column, [], left)
+    field = Sigfactory::Reflect.attribute(model, column, [], left, {})
     assert_nil field[:reads]
     assert_nil field[:writes]
     assert_equal "ReflectTest::CustomType is a type sigfactory does not know", field[:untyped]
@@ -193,6 +299,18 @@ class ReflectTest < Minitest::Test
                 virtual_attributes: [{ reads: "::Array[::Shelf::Label]", writes: "untyped" }] },
               { attributes: [{ reads: "::Time?", writes: "bool" }], virtual_attributes: [] }]
     assert_equal %w[ActiveSupport::TimeWithZone Array Shelf::Label Time], Sigfactory::Reflect.value_classes(models)
+  end
+
+  class Row < Struct; end
+  Pair = Row.new(:left, :right)
+  class Named < Struct.new(:name); end
+
+  # A gem may put a class of its own between Struct and the ones it makes.
+  def test_a_class_below_struct_with_no_fields_is_no_record
+    read = Sigfactory::Reflect::Namespaces.allocate
+    assert_nil read.send(:record, Row)
+    assert_equal %w[left right], read.send(:record, Pair)[:fields]
+    assert_equal %w[name], read.send(:record, Named)[:fields]
   end
 
   # A model in lib/ that extends a library's namespace is the app's; one

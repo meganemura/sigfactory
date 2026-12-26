@@ -42,9 +42,37 @@ class CheckTestsTest < Minitest::Test
       assert_includes on, "statsu"
       status, _, err = Shop.sigfactory(dir, "checked", "--frozen", "tmp/checked")
       assert_equal 0, status, err
-      assert_includes File.read(File.join(dir, "tmp/checked/Steepfile")), 'check("test")'
+      assert_includes File.read(File.join(dir, "tmp/checked/Steepfile")), 'check("test", "db")'
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_tests
+      assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_tests
+    end
+  end
+
+  # With the types from the code on, a call in a test or a Rake task gives a
+  # parameter its type as a call in app/ does, and the check still says
+  # nothing of those files' own lines.
+  def test_the_rounds_read_the_calls_of_the_tests_and_the_tasks
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "app/services/stamp.rb"), <<~RUBY)
+        class Stamp
+          def initialize(size, label)
+            @size = size
+            @label = label
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "test/models/probe_test.rb"), PROBE.sub("Order.where(statsu: \"pending\")", "\\0\n    Stamp.new(3, \"gift\")"))
+      FileUtils.mkdir_p(File.join(dir, "lib/tasks"))
+      File.write(File.join(dir, "lib/tasks/stamps.rake"), "task(:stamps) { Stamp.new(4, :gift) }\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty out.lines.grep(%r{\A(test|lib/tasks)/}), out
+      assert_includes File.read(File.join(dir, "sig/sigfactory/stamp.rbs")), "def initialize: (::Integer size, ::String | ::Symbol label)"
+      _, _, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/models/probe_test.rb")
+      assert_includes err, "test/models/probe_test.rb: the check reads no file here"
     end
   end
 
@@ -79,6 +107,33 @@ class CheckTestsTest < Minitest::Test
   # A test below ActionView::TestCase calls the helper it tests: Action
   # View includes the module the class name gives, or the one `tests`
   # names, and nothing for a name no module answers.
+  # `rails/test_help` mixes the fixtures into the class of the tests, and
+  # the app's boot does not load that file.
+  def test_the_class_of_the_tests_takes_the_fixtures
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "test/fixtures_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class ActiveSupport::TestCase
+          fixtures :all
+          fixtrues :all
+        end
+
+        class FixturesTest < ActiveSupport::TestCase
+          self.use_transactional_tests = false
+          self.use_transactoinal_tests = false
+          set_fixture_class orders: Order
+        end
+
+        Order.fixtures(:all)
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+    end
+  end
+
   def test_a_view_test_calls_the_helper_it_tests
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -111,6 +166,36 @@ class CheckTestsTest < Minitest::Test
 
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["test/helpers/money_helper_test.rb:19:"], out.lines.grep(%r{\Atest/}).map { _1[/\A[^:]+:\d+:/] }, out
+    end
+  end
+
+  # A test that mixes the helper in itself is no view, which the signature
+  # sigfactory writes for the helper asks of it. That names no mistake of the
+  # app; one in a signature of the app's own does.
+  def test_a_test_that_mixes_a_view_helper_in_is_not_refused_for_it
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "test/included_helper_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class IncludedHelperTest < ActionView::TestCase
+          include MoneyHelper
+
+          test "a right call and a misspelled one" do
+            amount(5)
+            amuont(5)
+          end
+        end
+
+        class Totals
+        end
+      RUBY
+      File.write(File.join(dir, "sig/totals.rbs"), "class Totals\n  include MoneyHelper\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      found = out.lines.filter_map { _1[/\A(\S+?:\d+):/, 1] if _1.match?(/included_helper|totals/) }.uniq
+      assert_equal ["sig/totals.rbs:2", "test/included_helper_test.rb:8"], found, out + err
     end
   end
 
@@ -161,19 +246,25 @@ class CheckTestsTest < Minitest::Test
       facts = JSON.parse(File.read(facts_path))
       stubbing = { "name" => "Stubbing", "kind" => "module", "superclass" => nil, "includes" => [], "extends" => [], "self_type" => "BasicObject", "constants" => [],
                    "defined_methods" => [{ "name" => "stubs", "singleton" => false, "visibility" => "public", "parameters" => [%w[req name]] }],
-                   "record" => nil, "url_helpers" => nil, "generated_methods" => [], "mailer_actions" => [], "mailer_prefixes" => [], "prepends" => [], "gem_methods" => [] }
+                   "record" => nil, "url_helpers" => nil, "generated_methods" => [], "mailer_actions" => [], "mailer_prefixes" => [], "prepends" => [], "gem_methods" => [], "runs_around" => [] }
       patch = { "name" => "Object", "kind" => "class", "library" => nil, "includes" => ["Stubbing"], "extends" => [], "prepends" => [], "methods" => [], "library_methods" => [],
                 "ruby" => true, "ancestors" => %w[Object Kernel BasicObject], "superclasses" => %w[Object BasicObject], "extended" => %w[Kernel] }
+      # A module on Array beside the app's own array.rbs, which holds what a
+      # contract types on a method that Array inherits.
+      listing = stubbing.merge("name" => "Listing", "self_type" => nil)
+      lists = patch.merge("name" => "Array", "includes" => ["Listing"], "ancestors" => %w[Array Enumerable Object Kernel BasicObject], "superclasses" => %w[Array Object BasicObject])
       required = facts["test_libraries"].find { _1["feature"] == "stubbing" }
-      required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }], "patches" => [patch])
+      required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }, { "library" => "stubbing", "namespace" => listing, "app_methods" => [] }], "patches" => [patch, lists])
       File.write(facts_path, JSON.generate(facts))
       # An incomplete namespace would make the next check discard the patch.
-      Sigfactory::Facts.parse(File.read(facts_path))
+      Sigfactory::Facts.load(facts_path)
 
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, [out, err].join("\n")
       assert_includes out, "does not have method `stubs`"
       assert_equal "class ::Object\n  include ::Stubbing\nend\n", File.read(File.join(dir, "sig/sigfactory/_tests/object.rbs")).lines.drop(1).join
+      assert_equal "class ::Array[unchecked out E]\n  include ::Listing\nend\n", File.read(File.join(dir, "sig/sigfactory/_tests/array.rbs")).lines.drop(1).join
+      assert_includes File.read(File.join(dir, "sig/sigfactory/array.rbs")), "def compact_blank: () -> ::Array[untyped]\n"
       assert_equal original, File.read(File.join(dir, "Steepfile"))
     end
   end

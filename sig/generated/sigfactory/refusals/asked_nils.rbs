@@ -1,0 +1,66 @@
+# Generated from lib/sigfactory/refusals/asked_nils.rb with RBS::Inline
+
+module Sigfactory
+  # The tests that rule a nil out in words the checker does not follow:
+  #
+  #     return "none" if note.to_s.strip.empty?
+  #     note.upcase
+  #
+  #     return if [note, city].any?(&:nil?)
+  #     note + city
+  #
+  #     return unless note.to_s.match?(/\A\w+\z/)
+  #     note.upcase
+  #
+  # `nil.to_s` is an empty string, which a pattern that asks for a character
+  # does not match, and a list that has no nil has none at the place of
+  # `note`. `edits` writes the plain question beside such a test, as
+  # `(note.nil?||note.to_s.strip.empty?)`, which has the same answer. The
+  # checker follows that one, and says what is left of its refusals.
+  #
+  # It is pure: a call in, the places of its text and what to write there out
+  # (LiteralShapes). It knows Prism and nothing of Steep or files.
+  module AskedNils
+    # What gives an empty string for an empty one.
+    TRIMS: Array[Symbol]
+
+    EMPTY: Array[Symbol]
+
+    MATCHES: Array[Symbol]
+
+    CALLED: Regexp
+
+    # Each place is as FilteredLists gives it.
+    # @rbs call: Prism::CallNode
+    # @rbs program: Prism::Node -- the file
+    # : (Prism::CallNode, Prism::Node) -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, Prism::Node) -> Array[FilteredLists::place]
+
+    # The value whose text the call finds empty.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.text_value: (Prism::CallNode) -> Prism::Node?
+
+    # The value that `value.to_s` is the text of, with what is trimmed of it.
+    # @rbs given: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.of_text: (Prism::Node?) -> Prism::Node?
+
+    # The value whose text the call finds to match a pattern that asks for a
+    # character at the least.
+    # @rbs call: Prism::CallNode
+    # @rbs program: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> Prism::Node?
+    def self.matched_value: (Prism::CallNode, Prism::Node) -> Prism::Node?
+
+    # What to write around a test of a list's elements. Without a block,
+    # `all?` asks that each is there.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> [String, String]?
+    def self.list: (Prism::CallNode) -> [ String, String ]?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.plain?: (Prism::CallNode) -> bool
+  end
+end

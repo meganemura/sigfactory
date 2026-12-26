@@ -17,7 +17,7 @@ require_relative "ledger"
 module Kpi
   VERSION = 1
 
-  # Goal 2 of docs/goals.md: the share of the methods whose name is not
+  # The safe renames of docs/goals.md: the share of the methods whose name is not
   # fixed from outside that the rename tool takes.
   RENAME_GOAL = 0.9
 
@@ -26,13 +26,12 @@ module Kpi
   GEM_FAILED = "the gem's run on the copy failed"
   RENAMABLE_FAILED = "renamable.rb failed on the copy"
   NO_LEDGER = "the run could not read the ledger of graded check lines"
-  BOTH_SWITCHES = "the run did not check the target with both types_from_bodies and check_templates on"
+  BOTH_SWITCHES = "the run did not check the target with both infer_types and check_templates on"
   FULL_FAILED = "the check with both switches on failed"
   TESTS_SWITCH = "the run did not check the target's tests with check_tests on"
   TESTS_FAILED = "the check with check_tests on failed"
   TESTS_RENAME = "the run did not rename again after the check with check_tests on"
   TESTS_RENAME_FAILED = "the rename after the check with check_tests on failed"
-  NO_DB = "no run turns check_db on yet"
   TEMPLATES = "only the templates mode of a compare run compiles the templates"
   ROUTES = "the checker does not read routes compiled yet"
   NOT_TIMED = "the run does not time sigfactory's own commands yet"
@@ -108,7 +107,8 @@ module Kpi
   # of its own. Its check lines are the app's lines and the tests' lines
   # together, with each count summed only where both sides have it. Its
   # seconds are what the second rename adds to the job.
-  ALL_ON = %w[types_from_bodies check_templates check_tests].freeze
+  # check_db is on by default.
+  ALL_ON = %w[infer_types check_templates check_tests check_db].freeze
   ALL_ON_STEPS = ["job: rename_tests", "job: renamable_tests"].freeze
 
   def self.everything_on(document, checked, tests, ran)
@@ -129,8 +129,6 @@ module Kpi
     steps = Array(document["stages"]).select { ALL_ON_STEPS.include?(_1.first) }
     found["seconds"] = steps.size == ALL_ON_STEPS.size ? steps.sum { _2 }.round(1) : nil
     reasons["seconds"] = "the run did not time the rename after the check with check_tests on" if steps.size != ALL_ON_STEPS.size
-    found["check_db"] = nil
-    reasons["check_db"] = NO_DB
     found.merge("reasons" => reasons)
   end
 
@@ -212,8 +210,11 @@ module Kpi
     # The split by hypotheses can be missing while the counts stand; the
     # tool then says why in its reasons.
     gamma = found["gamma"]&.slice("unconditional", "conditional")
-    { "total" => found.fetch("total"), "typed" => found.fetch("typed"),
-      "by_kind" => SLOT_KINDS.to_h { [_1, found.fetch("by_kind").fetch(_1).slice("total", "typed")] },
+    # A slot known only by the methods it needs is no typed slot. A result
+    # that nobody reads (`void`) is one, with a count of its own. Each key is
+    # absent for a run from before they were counted.
+    { "total" => found.fetch("total"), "typed" => found.fetch("typed"), **found.slice("interface", "void"),
+      "by_kind" => SLOT_KINDS.to_h { [_1, found.fetch("by_kind").fetch(_1).slice("total", "typed", "interface", "void")] },
       "gamma" => gamma,
       "causes" => found.fetch("causes").map { _1.slice("cause", "untyped", "freed_alone") } }
       .then { |kept| gamma ? kept : kept.merge("reasons" => { "gamma" => found.dig("reasons", "gamma") || "the run did not split the typed slots by their hypotheses" }) }

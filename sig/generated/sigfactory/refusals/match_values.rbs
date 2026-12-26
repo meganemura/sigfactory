@@ -1,0 +1,285 @@
+# Generated from lib/sigfactory/refusals/match_values.rb with RBS::Inline
+
+module Sigfactory
+  # What a match gave, where the code runs only behind the match:
+  #
+  #     return unless line =~ /\A(\w+): /
+  #     name, rest = $1, $'
+  #     File.exist?(name)
+  #
+  # The checker knows `$1` and `$'` as a String or nil wherever they stand.
+  # Behind a match that held, the text in front of it, the matched one, and
+  # the one behind it are strings, and so is a group that every match goes
+  # through. A group that a match may leave out, as `(b)?` or one side of a
+  # `|`, keeps the finding.
+  #
+  #     title.gsub(/\b(\w)/) { $1.upcase }
+  #
+  # A block of `gsub`, `sub`, or `scan` runs for each match alone, and so does
+  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does, and
+  # `$~` and `Regexp.last_match` give the match itself.
+  #
+  # A later match in the same method gives the variables new values, and many
+  # methods match, so no call may run between the match and the read of the
+  # variable, but for those that match nothing: a few of Ruby's own (STILL),
+  # and a method of the project's, whose variables of a match are its own.
+  #
+  # A match in a local has its groups as long as the local has the match, so
+  # `found[1]` and `found[:name]` behind `found = line.match(/\A(?<name>\w+)/)`
+  # are read by the pattern alone. `year, month = found.captures` is written as
+  # the list of its groups, where every match gives each.
+  #
+  # `edits` writes `($1||::Kernel.raise)` in place of such a read, and the
+  # checker says what is left of its refusals (LiteralShapes).
+  #
+  # It is pure: a tree in, the places of its text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
+  class MatchValues
+    # The variables of a match that hold no group.
+    WHOLE: Array[Symbol]
+
+    # The methods that run a block for each match of their pattern, and those
+    # whose value says whether it matched.
+    EACH: Array[Symbol]
+
+    ASK: Array[Symbol]
+
+    # Methods of Ruby's own that match nothing. One of the app's under such a
+    # name is written in Ruby, and a method written in Ruby has variables of a
+    # match of its own.
+    STILL: Array[Symbol]
+
+    # What a list or a hash is asked with where `[]` matches nothing.
+    KEYS: Array[Class]
+
+    # What may be asked of the match itself, which matches nothing either.
+    ASKED: Array[Symbol]
+
+    # The lists of what the groups hold, with the first one each holds.
+    LISTS: Hash[Symbol, Integer]
+
+    CALLED: Regexp
+
+    LEAVES: Array[Class]
+
+    # What may not stand in a pattern whose groups are counted here: names and
+    # conditions change how groups count, and a comment may hold a bracket.
+    UNREAD: Regexp
+
+    @closures: bool
+
+    @defines: ^(String) -> bool
+
+    # What stands in a source for the value of an `#{}`.
+    FILLED: String
+
+    # Whether a match of the pattern gives the group a value each time. The
+    # source is read without the x flag. What fills an `#{}` in front of the
+    # group may hold a group itself, and one behind the group's start does not
+    # move its number.
+    # @rbs source: String
+    # @rbs number: Integer
+    # : (String, Integer) -> bool
+    def self.always?: (String, Integer) -> bool
+
+    # The pattern with a plain group for each named one, and their names. The
+    # other groups of such a pattern have no number.
+    # @rbs source: String
+    # : (String) -> [String, Array[String]]
+    def self.unnamed: (String) -> [ String, Array[String] ]
+
+    # How many groups a pattern has, or nil where the text does not settle
+    # it. The source is read without the x flag.
+    # @rbs source: String
+    # : (String) -> Integer?
+    def self.groups: (String) -> Integer?
+
+    # Where the `[` at the place ends.
+    # @rbs source: String
+    # @rbs at: Integer
+    # : (String, Integer) -> Integer?
+    def self.class_end: (String, Integer) -> Integer?
+
+    # matches says whether the app may define a method that matches (`=~` or
+    # `match`) itself.
+    # defines says whether a file of the app defines a method of the name.
+    # @rbs defines: ^(String) -> bool
+    # : (^(String) -> bool) -> void
+    def initialize: (^(String) -> bool) -> void
+
+    # Each place is as FilteredLists gives it.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def edits: (Prism::Node) -> Array[FilteredLists::place]
+
+    private
+
+    # The source of each pattern in the def that has the group of the read,
+    # with the group's number, and whether case counts in it. One of the x
+    # flag counts for none.
+    # @rbs read: Prism::Node
+    # @rbs around: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node, Prism::Node) -> Array[[String, Integer, bool]]
+    def sources: (Prism::Node, Prism::Node, Prism::Node) -> Array[[ String, Integer, bool ]]
+
+    # @rbs read: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def there: (Prism::Node) -> Array[FilteredLists::place]
+
+    # The groups read from a match that a def, or the file, keeps in a local.
+    # @rbs around: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[FilteredLists::place]
+    def held: (Prism::Node, Prism::Node) -> Array[FilteredLists::place]
+
+    # The pattern of a `match` call.
+    # @rbs value: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode | nil)
+    def asked: (Prism::Node, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode | nil)
+
+    # Whether the call lists what the groups of a match in a local hold.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def list?: (Prism::CallNode) -> bool
+
+    # `[(found[1]||::Kernel.raise)]` for `found.captures`, with the method that
+    # a `map(&:to_i)` behind it calls on each, where each match that the local
+    # may hold gives as many groups.
+    # @rbs list: Prism::CallNode
+    # @rbs whole: Prism::CallNode
+    # @rbs matches: Hash[Symbol, Array[Prism::Node?]]
+    # : (Prism::CallNode, Prism::CallNode, Hash[Symbol, Array[Prism::Node?]]) -> Array[FilteredLists::place]
+    def listed: (Prism::CallNode, Prism::CallNode, Hash[Symbol, Array[Prism::Node?]]) -> Array[FilteredLists::place]
+
+    # How many groups the pattern has, where each match gives all of them.
+    # @rbs pattern: Prism::Node?
+    # : (Prism::Node?) -> Integer?
+    def every: (Prism::Node?) -> Integer?
+
+    # Whether each match of the pattern gives the group that the call reads.
+    # @rbs pattern: Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode
+    # @rbs read: Prism::CallNode
+    # : (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode, Prism::CallNode) -> bool
+    def group?: (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode, Prism::CallNode) -> bool
+
+    # The reads of what a match gave, each with the nodes around it.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> Array[Array[Prism::Node]]
+    def reads: (Prism::Node, Array[Prism::Node]) -> Array[Array[Prism::Node]]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def variable?: (Prism::Node?) -> bool
+
+    # Whether the node reads the match itself: `$~` or `Regexp.last_match`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def match?: (Prism::Node?) -> bool
+
+    # The group that the node reads: `$1` or `Regexp.last_match(1)`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Integer?
+    def group_of: (Prism::Node?) -> Integer?
+
+    # Whether a match that gives the variable stands right in front of its
+    # read: the condition around it, or a statement above it that leaves
+    # where nothing matched.
+    # @rbs way: Array[Prism::Node]
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Array[Prism::Node], Prism::Node, Prism::Node) -> bool
+    def behind?: (Array[Prism::Node], Prism::Node, Prism::Node) -> bool
+
+    # Whether the call runs its block for each match of such a pattern.
+    # @rbs call: Prism::CallNode
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::CallNode, Prism::Node, Prism::Node) -> bool
+    def each_match?: (Prism::CallNode, Prism::Node, Prism::Node) -> bool
+
+    # Whether a statement leaves where nothing matched.
+    # @rbs statement: Prism::Node
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+    def matched?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def leaves?: (Prism::Node?) -> bool
+
+    # Whether the last match of a condition that holds is such a one.
+    # @rbs test: Prism::Node
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+    def matches?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+    # Whether a condition that does not hold has such a match for its last
+    # one: `line !~ /a/`, `!(line =~ /a/)`, or `line.empty? || line !~ /a/`.
+    # @rbs test: Prism::Node
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node, Prism::Node, Prism::Node) -> bool
+    def misses?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+    # Whether the method around a read holds a block or a lambda beside it
+    # that may match. Such a one shares the variables of the match, and may be
+    # what a method of the project's or a `[]` runs.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def closures?: (Array[Prism::Node]) -> bool
+
+    # What stands in brackets.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node
+    def inner: (Prism::Node) -> Prism::Node
+
+    # Whether the node is a pattern whose every match gives what is read.
+    # @rbs node: Prism::Node?
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node?, Prism::Node, Prism::Node) -> bool
+    def pattern?: (Prism::Node?, Prism::Node, Prism::Node) -> bool
+
+    # The pattern a node is: written out, or a constant that the file writes
+    # once, with one.
+    # @rbs node: Prism::Node?
+    # @rbs program: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode)?
+    def pattern_of: (Prism::Node?, Prism::Node) -> (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode)?
+
+    # @rbs pattern: Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode
+    # : (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode) -> String
+    def source_of: (Prism::RegularExpressionNode | Prism::InterpolatedRegularExpressionNode) -> String
+
+    # Whether the node runs a method, or a `case`, which may match.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def calls?: (Prism::Node) -> bool
+
+    # Whether the call itself leaves the variables of the last match alone.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def still?: (Prism::CallNode) -> bool
+
+    # Ruby's own methods that match on an object of any class.
+    MATCHING: Array[Symbol]
+
+    MATCHERS: Array[Class]
+
+    # The code that runs no method, but for what stands in it.
+    QUIET: Array[Class]
+
+    # The code that runs what stands in it once, from left to right.
+    THROUGH: Array[Class]
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

@@ -1,0 +1,88 @@
+# Generated from lib/sigfactory/names/own_scripts.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts by path in, the paths of the scripts that run
+  # in a process of their own and never with the app's code out, as a
+  # `bin/bench` that starts containers and reads their output. What such a
+  # script does to a constant by a hidden name reaches no read in the app
+  # (LiteralConstants).
+  #
+  # A script is one whose first line names Ruby and whose name has no ending,
+  # so that `require` never finds it. Three questions decide, and each takes
+  # the spelling for an answer, whichever call may read it: does a text of
+  # the app spell the script's name, does the script spell the path of a
+  # Ruby file of the app, and does it name a constant of the app, in its own
+  # code or in code that it hands on in a string. The last one counts since
+  # `rails runner bin/bench` runs any script with the app, and no file says
+  # so. A script that looks into folders, that hands a path it computes to a
+  # call that runs a file, or that takes a constant by a name, is none.
+  #
+  # It knows Prism and nothing of files or Rails.
+  module OwnScripts
+    # A first line with no option, since `-I` and `-r` name code as well.
+    FIRST: Regexp
+
+    # Ruby's load path. With it as it stands, a name with no folder finds a
+    # library.
+    PATHS: Array[Symbol]
+
+    # The calls that run a file, or code, by what they are given.
+    RUNS: Array[Symbol]
+
+    # What looks into folders, and what holds every class that Ruby loaded.
+    FOLDERS: Array[String]
+
+    # What gives a constant by a name, or every class below one.
+    NAMING: Regexp
+
+    # texts and trees are the app's Ruby files, and others the texts of its
+    # other files, templates among them.
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs others: Array[String]
+    # : (Hash[String, String], Hash[String, Prism::Node], Array[String]) -> Set[String]
+    def self.of: (Hash[String, String], Hash[String, Prism::Node], Array[String]) -> Set[String]
+
+    # The ways to end a path with the file's, with and without `.rb`. The
+    # name alone is one with `.rb`: without it, it is any word.
+    # : (String) -> Array[String]
+    def self.ends: (String) -> Array[String]
+
+    # Whether the script names no file of the app and hands no call that
+    # runs one a value that it computes.
+    # @rbs tree: Prism::Node
+    # @rbs ends: Set[String]
+    # : (Prism::Node, Set[String]) -> bool
+    def self.alone?: (Prism::Node, Set[String]) -> bool
+
+    # Whether a word is the path of a file, from any folder above it, with
+    # `.` and `..` on the way.
+    # @rbs word: String
+    # @rbs ends: Set[String]
+    # : (String, Set[String]) -> bool
+    def self.spelled?: (String, Set[String]) -> bool
+
+    # The last names of the classes, modules, and constants a text writes.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.opened: (Prism::Node) -> Array[String]
+
+    # The front of a constant's path, nil for one that begins with `::` or
+    # stands on a value.
+    # @rbs path: Prism::Node?
+    # : (Prism::Node?) -> Prism::ConstantReadNode?
+    def self.top: (Prism::Node?) -> Prism::ConstantReadNode?
+
+    # Whether the script names one of the constants: in its code, but for
+    # one of a library's, as `Net::HTTP`, or in a string that calls it.
+    # @rbs tree: Prism::Node
+    # @rbs names: Set[String]
+    # : (Prism::Node, Set[String]) -> bool
+    def self.names?: (Prism::Node, Set[String]) -> bool
+
+    # What the text spells in strings and symbols.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.strings: (Prism::Node) -> Array[String]
+  end
+end

@@ -1,0 +1,112 @@
+# Generated from lib/sigfactory/steady_results.rb with RBS::Inline
+
+module Sigfactory
+  # Says of a method whose result can be nil whether two calls in a row give
+  # the same value while nothing changes an object in between.
+  #
+  # `note ? note.upcase : ""` is right where `note` is `@note`, and a checker
+  # refuses it unless the signature marks `note` pure: it takes any method to
+  # give another value the second time. Signatures writes the mark from what
+  # this says. The checker then keeps the test past a call that does change
+  # the value, so RepeatedReads names each read where anything between the two
+  # may, and `check` refuses that one. A mark on a body that does more than
+  # read would hide a nil, so a body gets one only where everything in it is
+  # listed here. The rounds of body inference read signatures without the
+  # marks, so no type stands on one.
+  #
+  # The alternative was to leave a result untyped where a caller tests it and
+  # calls it again. That loses a type that is true.
+  #
+  # Pure: the defs' trees, the checker's calls, and the decisions in, the
+  # decisions out. It knows Prism and nothing of the checker or files.
+  class SteadyResults
+    @written: Hash[[ String, Integer, String ], Integer]
+
+    @memo: Hash[String, bool]
+
+    @known: Set[String]
+
+    @defs: Hash[String, [ String, Prism::DefNode ]?]
+
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+    # What a method of a value (RepeatedReads::VALUES) does besides reading
+    # it: it changes a text in place, or runs a name or a block that this does
+    # not follow. A name that ends in `!` or `=` is one too.
+    CHANGES: Array[Symbol]
+
+    # The reads of a collection that give the same answer while no object
+    # changes.
+    COLLECTION_READS: Array[Symbol]
+
+    # A type whose every class is one of Ruby's own collections.
+    COLLECTION: Regexp
+
+    # The class of ENV, as RBS names it, and what reads it.
+    ENVIRONMENT: String
+
+    ENVIRONMENT_READS: Array[Symbol]
+
+    # The decisions with steady on each method that is, and pure on those of
+    # them whose type has nil, where a caller's test needs it.
+    # defs holds each def by the name of its method (`::Desk#note`), nil where
+    # the texts define it twice, and known the readers that give the same
+    # value with no def to read: those Ruby makes from attr_reader, and those
+    # the signatures mark pure already. families holds the methods that
+    # override a method or that it overrides, since one of them may answer.
+    # @rbs decisions: Array[Results::Decision]
+    # @rbs defs: Hash[String, [String, Prism::DefNode]?]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs known: Set[String]
+    # @rbs families: Hash[String, Array[String]]
+    # : (Array[Results::Decision], Hash[String, [String, Prism::DefNode]?], Array[Parameters::Call], Set[String], Hash[String, Array[String]]) -> Array[Results::Decision]
+    def self.mark: (Array[Results::Decision], Hash[String, [ String, Prism::DefNode ]?], Array[Parameters::Call], Set[String], Hash[String, Array[String]]) -> Array[Results::Decision]
+
+    # Whether the type has nil and another class: of nil alone a test says
+    # nothing.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.nilable?: (String?) -> bool
+
+    # @rbs defs: Hash[String, [String, Prism::DefNode]?]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs known: Set[String]
+    # : (Hash[String, [String, Prism::DefNode]?], Array[Parameters::Call], Set[String]) -> void
+    def initialize: (Hash[String, [ String, Prism::DefNode ]?], Array[Parameters::Call], Set[String]) -> void
+
+    # Whether the method takes nothing and its body only reads.
+    # @rbs name: String
+    # : (String) -> bool
+    def steady?: (String) -> bool
+
+    private
+
+    # Counts the calls of each name on each line, since the checker's rows
+    # say no more than that of the place.
+    # @rbs node: Prism::Node?
+    # @rbs path: String
+    # : (Prism::Node?, String) -> void
+    def count: (Prism::Node?, String) -> void
+
+    # Whether the node only reads, and gives the same value again.
+    # @rbs node: Prism::Node?
+    # @rbs path: String
+    # : (Prism::Node?, String) -> bool
+    def reads?: (Prism::Node?, String) -> bool
+
+    # Whether a call only reads, by the methods that the checker reached with
+    # it and the type of its receiver.
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def call?: (Prism::CallNode, String) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def changes?: (Symbol) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def value?: (String) -> bool
+  end
+end

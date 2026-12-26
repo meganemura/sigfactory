@@ -1,0 +1,154 @@
+# Generated from lib/sigfactory/reading/classes.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What the booted app answers of each class and module by name, as
+    # Lookup wrote it: the ancestors of its objects and of itself, the place
+    # of each method, and the constants that hold a class. It asks no Ruby and
+    # reads no text.
+    class Classes
+      # One class or module. A name in angle brackets is a singleton class.
+      # A method that the class takes away has nil for its place. A row of the
+      # kind :single is the class of one object that answers otherwise than
+      # the other objects of its class.
+      class Row < Data
+        attr_reader kind(): Symbol
+
+        attr_reader objects(): Array[String]
+
+        attr_reader itself(): Array[String]
+
+        attr_reader methods(): Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?]
+
+        attr_reader own(): Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?]
+
+        attr_reader writers(): Set[String]
+
+        attr_reader own_writers(): Set[String]
+
+        def self.new: (Symbol kind, Array[String] objects, Array[String] itself, Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?] methods, Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?] own, Set[String] writers, Set[String] own_writers) -> instance
+                    | (kind: Symbol, objects: Array[String], itself: Array[String], methods: Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?], own: Hash[Symbol, ([ String, Integer, Symbol ] | Integer)?], writers: Set[String], own_writers: Set[String]) -> instance
+
+        def self.members: () -> [ :kind, :objects, :itself, :methods, :own, :writers, :own_writers ]
+
+        def members: () -> [ :kind, :objects, :itself, :methods, :own, :writers, :own_writers ]
+      end
+
+      # A value that may be of more classes than this names none that helps.
+      MANY: Integer
+
+      @extended: Hash[String, Array[String]]
+
+      @singles: Hash[String, Array[String]]
+
+      @below: Hash[String, Array[String]]
+
+      @compiled: Array[String]
+
+      @loaded: Array[String]
+
+      @values: Hash[String, [ String, String, bool ]]
+
+      @others: Set[String]
+
+      @later: Set[String]
+
+      @constants: Set[String]
+
+      @rows: Hash[String, Row]
+
+      attr_reader rows: Hash[String, Row]
+
+      # The file that wrote each constant that holds no class of its name, with
+      # the class of its value, or the class or module that it is.
+      attr_reader values: Hash[String, [ String, String, bool ]]
+
+      attr_reader loaded: Array[String]
+
+      attr_reader compiled: Array[String]
+
+      # Nil where the file is not there or is none that this version writes.
+      # @rbs path: String
+      # : (String) -> Classes?
+      def self.load: (String) -> Classes?
+
+      # @rbs rows: Hash[String, Row]
+      # @rbs constants: Set[String]
+      # @rbs later: Set[String] -- the constants that a line loads when it first names them
+      # @rbs others: Set[String] -- the constants that hold no class of their name
+      # @rbs values: Hash[String, [String, String, bool]] -- of those, by the name in full
+      # @rbs loaded: Array[String]
+      # @rbs compiled: Array[String] -- the compiled files of the libraries
+      # : (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [String, String, bool]], loaded: Array[String], compiled: Array[String]) -> void
+      def initialize: (Hash[String, Row], constants: Set[String], later: Set[String], others: Set[String], values: Hash[String, [ String, String, bool ]], loaded: Array[String], compiled: Array[String]) -> void
+
+      # @rbs name: String
+      # : (String) -> bool
+      def known?: (String) -> bool
+
+      # @rbs name: String
+      # : (String) -> bool
+      def class?: (String) -> bool
+
+      # Whether the name stands for one object that answers otherwise than its
+      # class does.
+      # @rbs name: String
+      # : (String) -> bool
+      def single?: (String) -> bool
+
+      # @rbs name: String
+      # @rbs itself: bool
+      # : (String, bool) -> Array[String]
+      def ancestors: (String, bool) -> Array[String]
+
+      # Each class whose object the atom may be, with whether it is the class
+      # itself: those below it too, and for a module each class that has it.
+      # @rbs atom: Atom
+      # : (Atom) -> Array[[String, bool]]
+      def of: (Atom) -> Array[[ String, bool ]]
+
+      # Whether an attribute writer of the class or module writes the
+      # variable. A name in angle brackets is the module itself.
+      # @rbs name: String
+      # @rbs variable: Symbol
+      # : (String, Symbol) -> bool
+      def writer?: (String, Symbol) -> bool
+
+      # What answers the name on the class, past `after` where super asks. Nil
+      # where nothing does.
+      # @rbs name: String
+      # @rbs itself: bool
+      # @rbs method: Symbol
+      # @rbs after: String?
+      # : (String, bool, Symbol, ?after: String?) -> Entry?
+      def answer: (String, bool, Symbol, ?after: String?) -> Entry?
+
+      # Whether nothing but a method of these owners with no text answers the
+      # name on the value.
+      # @rbs value: Unknown | Set[Atom]
+      # @rbs method: Symbol
+      # @rbs owners: Array[String]
+      # : (Unknown | Set[Atom], Symbol, Array[String]) -> bool
+      def plainly?: (Unknown | Set[Atom], Symbol, Array[String]) -> bool
+
+      # The name in full of the constant that a line in the nesting reads, or
+      # why it is not known.
+      # @rbs written: String
+      # @rbs nesting: Array[String] -- innermost first, each as written
+      # : (String, Array[String]) -> (String | Unknown)
+      def constant: (String, Array[String]) -> (String | Unknown)
+
+      # Whether the constant holds the class or module of that very name.
+      # @rbs path: String
+      # : (String) -> bool
+      def holds?: (String) -> bool
+
+      # The class or module that a body opened in the nesting is of, nil where
+      # the app holds none of the name.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> String?
+      def opened: (String, Array[String]) -> String?
+    end
+  end
+end

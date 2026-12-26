@@ -11,11 +11,13 @@ class ::ActiveSupport::TestCase < ::Minitest::Test
   include ::ActiveSupport::Testing::TimeHelpers
   include ::ActiveSupport::Testing::FileFixtures
   include ::ActiveSupport::Executor::TestHelper
+  include ::ActiveRecord::TestFixtures
   prepend ::ActiveSupport::Testing::SetupAndTeardown
   extend ::ActiveSupport::Callbacks::ClassMethods
   extend ::ActiveSupport::DescendantsTracker
   extend ::ActiveSupport::Testing::SetupAndTeardown::ClassMethods
   extend ::ActiveSupport::Testing::Declarative
+  extend ::ActiveRecord::TestFixtures::ClassMethods
 
   Assertion: untyped
   def self.test: (untyped name) ?{ () [self: instance] -> untyped } -> untyped
@@ -41,32 +43,103 @@ class ::ActiveSupport::TestCase < ::Minitest::Test
   def assert_not_predicate: (untyped o1, untyped op, ?untyped msg) ?{ (untyped) -> untyped } -> untyped
   def assert_not_respond_to: (untyped obj, untyped meth, ?untyped msg, ?include_all: untyped) ?{ (untyped) -> untyped } -> untyped
   def assert_not_same: (untyped exp, untyped act, ?untyped msg) ?{ (untyped) -> untyped } -> untyped
+  def database_transactions_config: () ?{ (untyped) -> untyped } -> untyped
+  def database_transactions_config=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def database_transactions_config?: () ?{ (untyped) -> untyped } -> untyped
   def file_fixture_path: () ?{ (untyped) -> untyped } -> untyped
   def file_fixture_path?: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_class_names: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_class_names=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def fixture_class_names?: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_paths: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_paths?: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_sets: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_sets=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def fixture_sets?: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_table_names: () ?{ (untyped) -> untyped } -> untyped
+  def fixture_table_names=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def fixture_table_names?: () ?{ (untyped) -> untyped } -> untyped
   def inspect: () ?{ (untyped) -> untyped } -> untyped
+  def lock_threads: () ?{ (untyped) -> untyped } -> untyped
+  def lock_threads=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def lock_threads?: () ?{ (untyped) -> untyped } -> untyped
   def method_name: () ?{ (untyped) -> untyped } -> untyped
   def parallel_worker_id: () ?{ (untyped) -> untyped } -> untyped
+  def pre_loaded_fixtures: () ?{ (untyped) -> untyped } -> untyped
+  def pre_loaded_fixtures=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def pre_loaded_fixtures?: () ?{ (untyped) -> untyped } -> untyped
   def regular: (?untyped name) ?{ (?) -> untyped } -> untyped
+  def use_instantiated_fixtures: () ?{ (untyped) -> untyped } -> untyped
+  def use_instantiated_fixtures=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def use_instantiated_fixtures?: () ?{ (untyped) -> untyped } -> untyped
+  def use_transactional_tests: () ?{ (untyped) -> untyped } -> untyped
+  def use_transactional_tests=: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def use_transactional_tests?: () ?{ (untyped) -> untyped } -> untyped
   def self.__callbacks: () ?{ (untyped) -> untyped } -> untyped
   def self.__callbacks=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   private def self.__class_attr___callbacks: () ?{ (untyped) -> untyped } -> untyped
   private def self.__class_attr___callbacks=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_database_transactions_config: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_database_transactions_config=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
   private def self.__class_attr_file_fixture_path: () ?{ (untyped) -> untyped } -> untyped
   private def self.__class_attr_file_fixture_path=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_class_names: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_class_names=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_paths: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_paths=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_sets: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_sets=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_table_names: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_fixture_table_names=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_lock_threads: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_lock_threads=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_pre_loaded_fixtures: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_pre_loaded_fixtures=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_use_instantiated_fixtures: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_use_instantiated_fixtures=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_use_transactional_tests: () ?{ (untyped) -> untyped } -> untyped
+  private def self.__class_attr_use_transactional_tests=: (untyped new_value) ?{ (untyped) -> untyped } -> untyped
   def self._setup_callbacks: () ?{ (untyped) -> untyped } -> untyped
   def self._setup_callbacks=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self._teardown_callbacks: () ?{ (untyped) -> untyped } -> untyped
   def self._teardown_callbacks=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.database_transactions_config: () ?{ (untyped) -> untyped } -> untyped
+  def self.database_transactions_config=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.database_transactions_config?: () ?{ (untyped) -> untyped } -> untyped
   def self.file_fixture_path: () ?{ (untyped) -> untyped } -> untyped
   def self.file_fixture_path=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.file_fixture_path?: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_class_names: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_class_names=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_class_names?: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_paths: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_paths=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_paths?: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_sets: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_sets=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_sets?: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_table_names: () ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_table_names=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.fixture_table_names?: () ?{ (untyped) -> untyped } -> untyped
+  def self.lock_threads: () ?{ (untyped) -> untyped } -> untyped
+  def self.lock_threads=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.lock_threads?: () ?{ (untyped) -> untyped } -> untyped
   def self.parallel_worker_id: () ?{ (untyped) -> untyped } -> untyped
   def self.parallel_worker_id=: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def self.parallelize: (?workers: untyped, ?with: untyped, ?threshold: untyped, ?parallelize_databases: untyped) ?{ (untyped) -> untyped } -> untyped
   def self.parallelize_before_fork: () ?{ (untyped) -> untyped } -> untyped
   def self.parallelize_setup: () ?{ (untyped) -> untyped } -> untyped
   def self.parallelize_teardown: () ?{ (untyped) -> untyped } -> untyped
+  def self.pre_loaded_fixtures: () ?{ (untyped) -> untyped } -> untyped
+  def self.pre_loaded_fixtures=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.pre_loaded_fixtures?: () ?{ (untyped) -> untyped } -> untyped
   def self.run_order: () ?{ (untyped) -> untyped } -> untyped
   def self.test_order: () ?{ (untyped) -> untyped } -> untyped
   def self.test_order=: (untyped new_order) ?{ (untyped) -> untyped } -> untyped
+  def self.use_instantiated_fixtures: () ?{ (untyped) -> untyped } -> untyped
+  def self.use_instantiated_fixtures=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.use_instantiated_fixtures?: () ?{ (untyped) -> untyped } -> untyped
+  def self.use_transactional_tests: () ?{ (untyped) -> untyped } -> untyped
+  def self.use_transactional_tests=: (untyped value) ?{ (untyped) -> untyped } -> untyped
+  def self.use_transactional_tests?: () ?{ (untyped) -> untyped } -> untyped
 end

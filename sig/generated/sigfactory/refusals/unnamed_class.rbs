@@ -1,0 +1,174 @@
+# Generated from lib/sigfactory/refusals/unnamed_class.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals in the block of a class that gets no name, and on a value
+  # that gets a method of its own:
+  #
+  #     entry = Struct.new(:terms) do
+  #       def size = terms.size
+  #     end.new([])
+  #
+  #     job = Class.new(ApplicationJob) do
+  #       def perform = logger.info("done")
+  #     end
+  #
+  #     def entry.title = "one"
+  #     entry.title
+  #
+  # The checker reads the defs of such a block on the class around it, so it
+  # refuses `terms` and `logger`, and it says that no signature declares the
+  # defs. No signature can: the class has no name to declare it by.
+  #
+  # The block of a scope is one more: Active Record makes a module of it, which
+  # the scope's relation extends itself with.
+  #
+  # What the text itself gives the class or the value is known here: its defs,
+  # its members, its readers and writers. For a class above it with a name,
+  # `written` gives the text with a note that says so on each def, and the
+  # checker says what is left. A name that neither answers stays refused. Only
+  # where the class above is an expression, as in `Class.new(described_class)`,
+  # does nothing say what an unknown name is, and its refusal goes.
+  #
+  # It is pure: a text and the diagnostics in. It knows Prism and nothing of
+  # Steep, files, or Rails.
+  class UnnamedClass
+    UNDECLARED: String
+
+    REFUSED: Regexp
+
+    # The calls that make a class from a block, with the class above it.
+    ABOVE: Hash[String, String?]
+
+    RELATION: String
+
+    ATTRIBUTES: Hash[Symbol, Array[String]]
+
+    # A block of one, with what its text gives an instance and the class
+    # itself. above is the class it inherits from, nil where that is not
+    # known, and open says that it is an expression.
+    class Made < Data
+      attr_reader block(): Prism::BlockNode
+
+      attr_reader above(): String?
+
+      attr_reader open(): bool
+
+      attr_reader instance(): Array[String]
+
+      attr_reader own(): Array[String]
+
+      def self.new: (Prism::BlockNode block, String? above, bool open, Array[String] instance, Array[String] own) -> instance
+                  | (block: Prism::BlockNode, above: String?, open: bool, instance: Array[String], own: Array[String]) -> instance
+
+      def self.members: () -> [ :block, :above, :open, :instance, :own ]
+
+      def members: () -> [ :block, :above, :open, :instance, :own ]
+    end
+
+    # Whether the text may hold such a block or def at all.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.may?: (String) -> bool
+
+    @noted: Array[[ Diagnostic, Made, Prism::DefNode? ]]
+
+    @gone: Array[Diagnostic]
+
+    @refused: Array[Diagnostic]
+
+    @known: ^(String) -> bool
+
+    @text: String
+
+    # known says whether a signature declares a class of the name.
+    # @rbs text: String
+    # @rbs refused: Array[Diagnostic]
+    # @rbs known: ^(String) -> bool
+    # : (String, Array[Diagnostic], ^(String) -> bool) -> void
+    def initialize: (String, Array[Diagnostic], ^(String) -> bool) -> void
+
+    # The text the checker is to read, or nil where nothing is left to ask.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals that go: the ones the text alone answers, and the ones the
+    # checker takes back once it reads the written text.
+    # @rbs after: Array[Diagnostic]?
+    # : (Array[Diagnostic]?) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic]?) -> Array[Diagnostic]
+
+    private
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> String?
+    def name: (Diagnostic) -> String?
+
+    # The way from the top to the call or def that each place names.
+    # @rbs node: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # @rbs places: Set[[Integer, Integer]]
+    # @rbs found: Hash[[Integer, Integer], Array[Prism::Node]]
+    # : (Prism::Node, Array[Prism::Node], Set[[Integer, Integer]], Hash[[Integer, Integer], Array[Prism::Node]]) -> void
+    def ways_to: (Prism::Node, Array[Prism::Node], Set[[ Integer, Integer ]], Hash[[ Integer, Integer ], Array[Prism::Node]]) -> void
+
+    # @rbs row: Diagnostic
+    # @rbs way: Array[Prism::Node]
+    # : (Diagnostic, Array[Prism::Node]) -> void
+    def judge: (Diagnostic, Array[Prism::Node]) -> void
+
+    # @rbs row: Diagnostic
+    # @rbs called: String
+    # @rbs way: Array[Prism::Node]
+    # : (Diagnostic, String, Array[Prism::Node]) -> void
+    def on_self: (Diagnostic, String, Array[Prism::Node]) -> void
+
+    # The innermost block of a class with no name around a place, nil where
+    # another class or another self stands between.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Made?
+    def made: (Array[Prism::Node]) -> Made?
+
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs maker: String
+    # @rbs nesting: Array[Prism::ClassNode | Prism::ModuleNode]
+    # : (Prism::CallNode, Prism::BlockNode, String, Array[Prism::ClassNode | Prism::ModuleNode]) -> Made
+    def made_by: (Prism::CallNode, Prism::BlockNode, String, Array[Prism::ClassNode | Prism::ModuleNode]) -> Made
+
+    # The names a call is given as symbols.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def symbols: (Prism::CallNode) -> Array[String]
+
+    # The class a constant names, by the nesting it is written in, nil where
+    # no signature declares one.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[Prism::ClassNode | Prism::ModuleNode]
+    # : (Prism::Node, Array[Prism::ClassNode | Prism::ModuleNode]) -> String?
+    def resolved: (Prism::Node, Array[Prism::ClassNode | Prism::ModuleNode]) -> String?
+
+    # @rbs name: String
+    # : (String) -> String?
+    def known: (String) -> String?
+
+    # The methods that the code around a place gives the value of a local
+    # itself: a `def value.name`, or a `define_singleton_method` on it. Only
+    # the blocks and the def around the place count, since a local of the name
+    # elsewhere is another one.
+    # @rbs local: Symbol
+    # @rbs way: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> Array[String]
+    def given: (Symbol, Array[Prism::Node]) -> Array[String]
+
+    # The nodes of a scope, without what is in a block or a def in it.
+    # @rbs scope: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def within: (Prism::Node) { (Prism::Node) -> void } -> void
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end

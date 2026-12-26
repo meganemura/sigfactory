@@ -1,0 +1,37 @@
+# Generated from lib/sigfactory/booted/first_super.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a def hands what it was given to the method it stands in front of
+  # before it does anything to it: it starts with a bare `super`, or with
+  # plain values it keeps in instance variables and then `super`, as in
+  #
+  #     def initialize(attributes = nil)
+  #       @reminded = false
+  #       super
+  #       self.placed_at ||= Time.current
+  #     end
+  #
+  # What the method behind it refuses is then refused here too. A def that
+  # works on its arguments first may turn them into what that method takes.
+  #
+  # Knows Prism and nothing of Rails, files, or Steep: a text and the line a
+  # def starts on in, a yes or no out.
+  module FirstSuper
+    # The values that run nothing.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # @rbs text: String
+    # @rbs name: String
+    # @rbs line: Integer
+    # : (String, String, Integer) -> bool
+    def self.first?: (String, String, Integer) -> bool
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.hands_on?: (Prism::DefNode) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.plain?: (Prism::Node) -> bool
+  end
+end

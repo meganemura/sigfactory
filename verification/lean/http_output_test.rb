@@ -1,9 +1,16 @@
 # frozen_string_literal: true
 
 # Pass the lib directory of the Generate revision under test.
+# main does not hold the rule (YieldInputs), so a run with no revision has
+# nothing to test.
+if ARGV.empty?
+  puts "skipped: name the lib directory of a revision that has Sigfactory::YieldInputs"
+  exit
+end
 require File.join(File.expand_path(ARGV.fetch(0)), "sigfactory")
 require "tmpdir"
 require "fileutils"
+require_relative "../../test/shop_facts"
 
 source = <<~RUBY
   class Checkout
@@ -19,7 +26,7 @@ source = <<~RUBY
     end
   end
 RUBY
-dir = File.expand_path("../../test/fixture/shop", __dir__)
+dir = ShopFacts.dir
 facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
 loader = RBS::EnvironmentLoader.new
 (facts.libraries&.loaded || []).each { loader.add(library: _1, version: nil) }

@@ -1,0 +1,71 @@
+# Generated from lib/sigfactory/same_named.rb with RBS::Inline
+
+module Sigfactory
+  module SameNamed
+    # The names, of these, that a text reads in a place that the booted app
+    # did not show. held names the app's classes and modules there.
+    # @rbs texts: Array[String]
+    # @rbs templates: Array[String]
+    # @rbs names: Set[String]
+    # @rbs held: Set[String]
+    # : (Array[String], Array[String], names: Set[String], held: Set[String]) -> Set[String]
+    def self.unplaced: (Array[String], Array[String], names: Set[String], held: Set[String]) -> Set[String]
+
+    # Walks the trees with the class and module bodies around each read.
+    class Reads
+      @names: Set[String]
+
+      @held: Set[String]
+
+      @loose: Set[String]
+
+      @found: Set[String]
+
+      attr_reader found: Set[String]
+
+      # @rbs names: Set[String]
+      # @rbs held: Set[String]
+      # : (Set[String], Set[String]) -> void
+      def initialize: (Set[String], Set[String]) -> void
+
+      # Collects the last names of the classes and modules that the booted app
+      # did not show, and of the constants a text writes, which may be one.
+      # @rbs node: Prism::Node
+      # @rbs around: Array[String?]
+      # : (Prism::Node, Array[String?]) -> void
+      def bodies: (Prism::Node, Array[String?]) -> void
+
+      # Whether the class a path names may be one that the booted app did not
+      # show.
+      # @rbs path: String
+      # : (String) -> bool
+      def loose?: (String) -> bool
+
+      # @rbs node: Prism::Node
+      # @rbs around: Array[String?]
+      # @rbs moved: bool -- whether self may be no class of these bodies
+      # : (Prism::Node, Array[String?], bool) -> void
+      def visit: (Prism::Node, Array[String?], bool) -> void
+
+      private
+
+      # The full name of the class a body opens, where the booted app shows
+      # that name and the names around it are the bodies around the statement.
+      # `class Net::HTTP` in a module of the app opens a class whose name does
+      # not say so.
+      # @rbs path: Prism::Node
+      # @rbs around: Array[String?]
+      # : (Prism::Node, Array[String?]) -> String?
+      def place: (Prism::Node, Array[String?]) -> String?
+
+      # Whether a path is made of constants alone.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def constant?: (Prism::Node) -> bool
+
+      # @rbs path: String
+      # : (String) -> String
+      def last: (String) -> String
+    end
+  end
+end

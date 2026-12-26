@@ -12,6 +12,15 @@ class SignaturesTest < Minitest::Test
   def collected = @collected ||= Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")
 
+  # Whether a name that a text opens is no controller's, as the rule on what a
+  # controller's action gives asks it.
+  def test_what_kind_a_name_is_of
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, [], [], files: false)
+    { "Order" => "class", "ReceiptMailer" => "controller", "ReceiptMailer::HelperMethods" => "module", "String" => "class", "Comparable" => "space", "Object" => nil, "ActionMailer::Base" => nil, "ActionController::Base" => nil, "Nobody" => nil }.each do |name, kind|
+      assert_equal [name, kind], [name, writer.own_kind(name)]
+    end
+  end
+
   def test_controller_render_requires_a_namespace_to_emit_on
     rows = %w[LocalController EngineController].map do |name|
       { "controller" => name, "templates" => "bot", "partials" => "bot" }
@@ -28,15 +37,116 @@ class SignaturesTest < Minitest::Test
   end
 
   # What the signatures would be if the app's own files were these.
-  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false)
+  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false, written: {})
     Dir.mktmpdir do |dir|
       app.each { Probe.write(dir, _1, _2) }
       shop, library = collection ? [Shop::Collection.facts, Shop::Collection.library] : [Shop.facts, Shop.library]
       declared = Sigfactory::Declarations.read(dir, [library])
-      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts) if untyped
+      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts, written:) if untyped
 
-      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts)
+      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts, written:)
     end
+  end
+
+  # The endpoints of a Grape API, in RBS alone: a class for each set of
+  # helpers, one that answers every helper for the blocks a note has no
+  # place in, and one for each route whose params have types.
+  def test_the_endpoints_of_a_grape_api
+    method = Sigfactory::Facts::Method.new(name: "shopper", singleton: false, visibility: "public", parameters: [], attribute_writer: false)
+    param = ->(name, type, null, reason = nil) { Sigfactory::Facts::EndpointParam.new(name: name, type: type, nil: null, reason: reason) }
+    endpoints = Sigfactory::Facts::Endpoints.new(
+      helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [method]), Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])],
+      places: [["app/api/orders_api.rb", 3, 0], ["app/api/orders_api.rb", 9, 0], ["app/api/health_api.rb", 2, 1]].map { |path, line, set| Sigfactory::Facts::EndpointPlace.new(path: path, line: line, helpers: set) },
+      files: ["app/api/orders_api.rb"],
+      scopes: ["OrdersApi"],
+      inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
+        params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
+        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
+      entities: [], answering: []
+    )
+    facts = Shop.facts.with(endpoints: endpoints)
+    app = Shop.app_signatures.merge("sig/grape.rbs" => <<~RBS)
+      module Grape
+        class Endpoint
+          def params: () -> untyped
+        end
+        module Validations
+          class ParamsScope
+          end
+        end
+      end
+      module ActiveSupport
+        class HashWithIndifferentAccess < Hash[untyped, untyped]
+        end
+      end
+    RBS
+    assert_equal <<~RBS, written_with(app, facts: facts).fetch("_endpoints.rbs").lines.drop(1).join
+      module ::Sigfactory
+      end
+
+      class ::Sigfactory::AnyEndpoint < ::Grape::Endpoint
+        def shopper: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
+      end
+
+      module ::Sigfactory::Endpoints
+      end
+
+      class ::Sigfactory::Endpoints::Helpers1 < ::Grape::Endpoint
+        def self.params: (*untyped, **untyped) ?{ (?) [self: ::Grape::Validations::ParamsScope] -> untyped } -> untyped
+        def shopper: () ?{ (?) -> untyped } -> untyped
+      end
+
+      class ::Sigfactory::Endpoints::Params1 < ::ActiveSupport::HashWithIndifferentAccess
+        %a{pure}
+        def []: (:id | "id") -> ::Integer
+              | (:note | "note") -> ::String?
+              | (untyped key) -> untyped
+      end
+
+      class ::Sigfactory::Endpoints::Route1 < ::Sigfactory::Endpoints::Helpers1
+        %a{pure}
+        def params: () -> ::Sigfactory::Endpoints::Params1
+      end
+    RBS
+    left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
+    assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
+    # What another text of the app writes takes the type of its key, or all.
+    late = { "Grape::Endpoint#params id" => "extras/late.rb:2" }
+    assert_includes written_with(app, facts: facts, written: late).fetch("_endpoints.rbs"), "def []: (:note | \"note\") -> ::String?\n"
+    refute_includes written_with(app, facts: facts, written: { "Grape::Endpoint#params *" => "lib/late.rake:2" }).fetch("_endpoints.rbs"), "Params1"
+    reasons = written_with(app, facts: facts, untyped: true, written: late).map { |_, row| "#{row.subject}: #{row.reason}" }
+    assert_includes reasons, "params[:id]: extras/late.rb:2 writes it"
+    assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
+    assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
+  end
+
+  # The object of `present x, with: Entity` is held to what the entity
+  # reads: an interface for each entity, and an overload of present for
+  # each of them. A name that a class of the app keeps private is left out.
+  def test_the_entities_of_a_grape_api
+    read = ->(name, using: nil, type: nil) { Sigfactory::Facts::EntityRead.new(name: name, using: using, type: type, record: false) }
+    entity = ->(name, reads, superclass: "Grape::Entity") { Sigfactory::Facts::Entity.new(name: name, superclass: superclass, reason: nil, reads: reads) }
+    endpoints = Sigfactory::Facts::Endpoints.new(
+      helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])], places: [Sigfactory::Facts::EndpointPlace.new(path: "app/api/orders_api.rb", line: 3, helpers: 0)],
+      files: ["app/api/orders_api.rb"], scopes: [], inputs: [], answering: [],
+      entities: [entity.call("CustomerEntity", [read.call("email", type: "String")]), entity.call("NoneEntity", []), entity.call("BaseEntity", []),
+        entity.call("OrderEntity", [read.call("customer", using: "CustomerEntity"), read.call("lines", using: "NoneEntity"), read.call("paid", type: "Boolean"), read.call("total", type: "integer")], superclass: "BaseEntity")]
+    )
+    facts = Shop.facts.with(endpoints: endpoints)
+    app = Shop.app_signatures.merge("sig/grape.rbs" => "module Grape\n  class Endpoint\n  end\n  class Entity\n  end\nend\n" + %w[CustomerEntity NoneEntity BaseEntity OrderEntity].map { "class #{_1} < Grape::Entity\nend\n" }.join)
+    text = written_with(app, facts: facts).fetch("_endpoints.rbs")
+    assert_equal <<~RBS, text[/^interface ::Sigfactory::Entities::_OrderEntity.*?^end\n/m].gsub("::Sigfactory::Entities::", "")
+      interface _OrderEntity
+        def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
+        def lines: () -> untyped
+        def paid: () -> (bool | nil)
+        def total: () -> (::Integer | ::ActiveSupport::Duration | nil)
+      end
+    RBS
+    present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
+    assert_equal %w[CustomerEntity CustomerEntity OrderEntity OrderEntity NoneEntity], present.scan(/with: singleton\(::(\w+)\)/).flatten, "BaseEntity would take the calls of OrderEntity"
+    RBS::Parser.parse_signature(text)
+    assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
   end
 
   # What the signatures would be if the shop's test folder held only these
@@ -80,34 +190,28 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
   end
 
-  # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
-  # grouped relation, whose query methods keep it, whose count gives a
-  # Hash, and which declares every other name a relation answers untyped,
-  # with no superclass a type could come from, with or without a
-  # collection. Without the switch, group stays untyped.
-  def test_a_grouped_relation_keeps_its_group_and_counts_by_it
-    refute_includes order, "ActiveRecord_GroupedRelation"
-    ENV["SIGFACTORY_GROUPED_RELATIONS"] = "1"
-    plain = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
-    [plain, Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)].each do |rbs|
-      grouped = rbs.fetch("order.rbs")
-      RBS::Parser.parse_signature(grouped)
-      body = grouped[/^class ::Order::ActiveRecord_Grouped[^\n]*\n.*?^end$/m] || flunk("no grouped class")
-      assert_includes body, "class ::Order::ActiveRecord_GroupedRelation\n  include ::Enumerable[::Order]\n"
-      assert_match(/^  def count: \(\) -> ::Hash\[untyped, ::Integer\]\n +\| \(::Symbol \| ::String column_name\) -> ::Hash\[untyped, ::Integer\]\n +\| \(\) \{ \(::Order\) -> boolish \} -> ::Integer$/, body)
-      assert_match(/^  def where: \(\) -> untyped\n/, body)
-      assert_match(/^  def order: .*-> ::Order::ActiveRecord_GroupedRelation$/, body)
-      assert_match(/^  def first: \(\) -> ::Order\?/, body)
-      # The shop names limit through the booted app; the stand-in for a
-      # collection declares few of a relation's methods.
-      [*%w[size sum minimum maximum or each], *(rbs.equal?(plain) ? %w[limit distinct] : [])].each do |name|
-        assert_match(/^  def #{name}: \(\*untyped, \*\*untyped\) [^\n]*-> untyped$/, body)
-      end
-      # Only column names surely group: a blank String is dropped.
-      assert_match(/^  def (self\.)?group: \(:id \| [^\n]* column, \*\(:id \| [^\n]*\) columns\) -> ::Order::ActiveRecord_GroupedRelation\n +\| \(\*\(:id \| [^\n]*::String[^\n]*\)\) -> untyped$/, grouped)
-    end
-  ensure
-    ENV.delete("SIGFACTORY_GROUPED_RELATIONS")
+  # A select whose first column is the key gives the relation its receiver's
+  # queries give; any other form is untyped, since a record with no id is
+  # not what the relation's type says.
+  def test_a_select_with_the_key_first_gives_the_relation
+    either = "(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)"
+    selects = order.scan(/^  def (?:self\.)?select: \(:id key, \*\((:id \| [^)]*)\) columns\) -> (.*)\n +\| \(\*\(.*\)\) -> untyped$/)
+    assert_equal [either, "::Order::ActiveRecord_Relation", "::Order::ActiveRecord_AssociationRelation", "::Order::ActiveRecord_AssociationRelation"], selects.map(&:last)
+    selects.each { |columns, _| refute_includes columns, "::String" }
+  end
+
+  # One text that reads a value from before a change takes the type of the
+  # model's select away, and leaves the other models alone.
+  def test_a_value_from_before_a_change_keeps_the_select_untyped
+    rbs = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: { "earlier values Order" => "app/models/order.rb:3" })
+    refute_match(/def (self\.)?select: \(:id key/, rbs.fetch("order.rbs"))
+    assert_match(/def self\.select: \(:id key/, rbs.fetch("customer.rbs"))
+  end
+
+  def test_a_list_of_many_models_keeps_the_select_of_each_untyped
+    rbs = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: { "listed Order" => "db/migrate/1_a.rb:3" })
+    refute_match(/def (self\.)?select: \(:id key/, rbs.fetch("order.rbs"))
+    assert_match(/def self\.select: \(:id key/, rbs.fetch("customer.rbs"))
   end
 
   # merge brings the other relation's extending modules into the copy, so
@@ -124,12 +228,24 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation"
   end
 
+  def test_merge_stays_untyped_where_an_association_may_do_more_than_add_names
+    written = lambda do |extended|
+      models = Shop.facts.models.map do |model|
+        model.with(associations: model.associations.map { _1.collection && _1.model == "Comment" ? _1.with(extensions: ["OrderListing"], extended: extended) : _1 })
+      end
+      Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines).fetch("comment.rbs")
+    end
+    assert_includes written.(false), "include ::Sigfactory::Unextended"
+    refute_includes written.(true), "include ::Sigfactory::Unextended"
+  end
+
   def test_the_committed_signatures_are_what_the_facts_give
+    Shop.ruby!(self)
     committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
     # The shop runs the contracts the gem ships, as `sigfactory rbs` does.
-    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, calls: Shop.module_calls)
+    assert_equal committed, Sigfactory::Signatures.of(Shop.run_facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: Shop.written, calls: Shop.module_calls)
   end
 
   # With no collection, the signatures stand on Ruby's own alone: the core
@@ -262,6 +378,19 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "  def self.find: ((::Order::Id | ::Integer | ::String) id) -> ::Order\n"
   end
 
+  # A test of a value of several models holds only where each reader is pure.
+  def test_a_reader_with_no_nil_is_pure_beside_one_of_the_name_that_reads_nil
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Comment"
+
+      model.with(attributes: model.attributes.map { _1.name == "created_at" ? _1.with(null: true) : _1 })
+    end
+    facts = Shop.facts.with(models: models)
+    ruby = "row = [Order.first!, Comment.first!].sample or raise\nrow.created_at && row.created_at.year\n"
+    assert_empty Probe.check(ruby, facts: facts).map(&:to_s)
+    refute_includes order, "%a{pure} def customer_id: () -> ::Customer::Id\n"
+  end
+
   # The database holds a NOT NULL column to a value once the row is
   # written. A record from new has no row yet, so it is the model with an
   # interface where each such reader can be nil. A column that can be
@@ -323,6 +452,44 @@ class SignaturesTest < Minitest::Test
     end
   end
 
+  # An interface has no private member, so a private method on it would say
+  # that any code may call it, which RBS::Test then asks of each new record.
+  # That holds for a private method of an ancestor and for
+  # one of the model's own that hides a public method of an ancestor.
+  def test_the_unsaved_interface_names_no_private_method
+    defs = ->(names) { names.map { |name, visibility| Sigfactory::Facts::Method.new(name:, singleton: false, visibility:, parameters: [], attribute_writer: false) } }
+    owned = { "ApplicationRecord" => defs.({ "reprinted" => "public", "torn" => "private" }), "Order" => defs.({ "tap" => "private" }) }
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 })
+    typed = %w[reprinted torn].map { Sigfactory::Results::Decision.new(owner: "::ApplicationRecord", name: _1, singleton: false, type: "::ApplicationRecord", reason: nil, pure: false) }
+    decisions = Sigfactory::Results::Decisions.new(methods: typed, variables: [], parameters: [])
+    text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+    unsaved = text[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+
+    assert_match(/^  def reprinted: .* -> untyped$/, unsaved)
+    refute_match(/^  def (torn|tap):/, unsaved)
+  end
+
+  # The checker reads a def's body as the code of a saved record, so its
+  # type holds for one. A record from `new` answers the same def with
+  # whatever a nil id gives, any number of calls away. The writer of a def
+  # that gives nothing to read has nothing to leave out.
+  def test_the_unsaved_interface_has_the_typed_defs_of_the_app_untyped
+    defs = ->(rows) { rows.map { |name, parameters| Sigfactory::Facts::Method.new(name:, singleton: false, visibility: "public", parameters:, attribute_writer: false) } }
+    optional = [Sigfactory::Facts::Parameter.new(kind: "opt", name: "more")]
+    owned = { "Order" => defs.({ "own_plain" => optional, "stored" => [] }), "ApplicationRecord" => defs.({ "reprinted" => [], "own_plain" => [] }) }
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 })
+    typed = [%w[Order own_plain ::Integer], %w[Order stored void], %w[ApplicationRecord reprinted ::Integer], %w[ApplicationRecord own_plain ::String]].map do |owner, name, type|
+      Sigfactory::Results::Decision.new(owner: "::#{owner}", name:, singleton: false, type:, reason: nil, pure: false)
+    end
+    decisions = Sigfactory::Results::Decisions.new(methods: typed, variables: [], parameters: [])
+    text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+    unsaved = text[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+
+    assert_includes text, "  def own_plain: (?untyped more) ?{ (?) -> untyped } -> ::Integer\n"
+    assert_equal ["  def own_plain: (?untyped more) ?{ (?) -> untyped } -> untyped", "  def reprinted: () ?{ (?) -> untyped } -> untyped"],
+      unsaved.lines(chomp: true).grep(/def (own_plain|stored|reprinted):/)
+  end
+
   # The database refuses a line item whose order_id is NULL or names no
   # order, so a saved line item reads an order, and the record that may
   # not be saved reads one or nil. Assigning still takes nil. The orders
@@ -333,6 +500,19 @@ class SignaturesTest < Minitest::Test
     assert_match(/^interface ::LineItem::_Unsaved\n(  .*def .*\n)*  %a\{pure\} def order: \(\) -> ::Order\?\n/, item)
     assert_includes order, "  %a{pure} def customer: () -> ::Customer?\n"
     refute_match(/^interface ::Order::_Unsaved\n(  .*def .*\n)*  .*def customer:/, order)
+  end
+
+  # The parent of a record can be of the record's own model, and then the
+  # interface reads it unsaved. It is tested by `parent && parent.sku` all the
+  # same, so the reader stays pure there.
+  def test_an_association_to_the_same_model_stays_pure_on_the_unsaved_record
+    shop = Shop.facts
+    parented = shop.with(models: shop.models.map do |model|
+      model.name == "LineItem" ? model.with(associations: model.associations + [model.associations.find { _1.name == "order" }.with(name: "parent", model: "LineItem", held: false, ids: nil)]) : model
+    end)
+    item = Sigfactory::Signatures.of(parented, Shop.declarations, Shop.outlines).fetch("line_item.rbs")
+    assert_includes item, "  %a{pure} def parent: () -> ::LineItem?\n"
+    assert_match(/^interface ::LineItem::_Unsaved\n(  .*\n)*  %a\{pure\} def parent: \(\) -> \(::LineItem & ::LineItem::_Unsaved\)\?\n/, item)
   end
 
   # create saves, and its block still runs before the row is written. The
@@ -745,35 +925,59 @@ class SignaturesTest < Minitest::Test
   end
   # Rails keeps a column's and an association's methods in modules of the
   # model's own, so the model's def of the name reaches them with super.
-  # With SIGFACTORY_SUPER_RESULT, where the booted class says the super
+  # With infer_types, where the booted class says the super
   # of the def is that method, the module is declared with Rails' type.
   # A model whose record interface holds the name keeps it untyped.
-  def test_a_def_that_replaces_a_generated_method_reaches_it_with_super_behind_the_switch
+  def test_a_def_that_replaces_a_generated_method_reaches_it_with_super_where_types_come_from_bodies
     defs = ->(*names) { names.map { Sigfactory::Facts::Method.new(name: _1, singleton: false, visibility: "public", parameters: [], attribute_writer: false) } }
-    owned = { "LineItem" => defs.("sku", "order", "quantity"), "Order" => defs.("note") }
-    supers = { "LineItem" => { "sku" => "attribute", "order" => "association" }, "Order" => { "note" => "attribute" } }
+    owned = { "LineItem" => defs.("sku", "order", "sku=", "order=", "quantity"), "Order" => defs.("note") }
+    supers = { "LineItem" => { "sku" => "attribute", "sku=" => "attribute", "order" => "association", "order=" => "association" }, "Order" => { "note" => "attribute" } }
     facts = Shop.facts.with(
       models: Shop.facts.models.map { supers.key?(_1.name) ? _1.with(supers: supers.fetch(_1.name)) : _1 },
       namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 }
     )
-    previous = ENV["SIGFACTORY_SUPER_RESULT"]
-    ENV.delete("SIGFACTORY_SUPER_RESULT")
-    off = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines)
-    ENV["SIGFACTORY_SUPER_RESULT"] = "1"
-    on = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines)
+    off = Sigfactory::Signatures.of(facts.with(infer_types: false), Shop.declarations, Shop.outlines)
+    on = Sigfactory::Signatures.of(facts.with(infer_types: true), Shop.declarations, Shop.outlines)
 
     refute_match(/Generated(Attribute|Association)Methods/, off.fetch("line_item.rbs"))
     item = on.fetch("line_item.rbs")
     assert_match(/^class ::LineItem < ::ApplicationRecord\n  include ::LineItem::GeneratedAttributeMethods\n  include ::LineItem::GeneratedAssociationMethods\n/, item)
     assert_match(/^module ::LineItem::GeneratedAttributeMethods\n  (%a\{pure\} )?def sku: \(\) -> ::String\nend\n/, item)
-    assert_match(/^module ::LineItem::GeneratedAssociationMethods\n  (%a\{pure\} )?def order: \(\) -> ::Order\nend\n/, item)
+    # A column's writer gives back the value it was handed, whatever it is,
+    # so it has no type to give. An association's raises for another class.
+    associated = item[/^module ::LineItem::GeneratedAssociationMethods\n.*?^end\n/m]
+    assert_match(/def order: \(\) -> ::Order$/, associated)
+    assert_match(/def order=: \(::Order/, associated)
     unsaved = item[/^interface ::LineItem::_Unsaved\n.*?^end\n/m]
     assert_includes unsaved, "  def sku: () -> untyped\n"
     assert_includes unsaved, "  def order: () -> untyped\n"
     # quantity has no super fact, and Order's record interface holds note.
     refute_match(/^  def quantity: \(\) -> ::Integer/, item)
     refute_match(/Generated(Attribute|Association)Methods/, on.fetch("order.rbs"))
-  ensure
-    previous.nil? ? ENV.delete("SIGFACTORY_SUPER_RESULT") : ENV["SIGFACTORY_SUPER_RESULT"] = previous
+  end
+
+  def test_a_name_every_value_answers_alike_has_its_type_where_a_signature_gives_none
+    written = <<~RBS
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> untyped
+        %a{pure} def blank?: () -> untyped
+        def present?: () -> ::String
+        def self.nil?: () -> untyped
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+
+    assert_equal <<~RBS, Sigfactory::Signatures.answering(written, { "==" => "bool?", "blank?" => "bool", "present?" => "bool", "nil?" => "bool" })
+      class ::Order < ::ApplicationRecord
+        def `==`: (untyped other) ?{ (untyped) -> untyped } -> bool?
+        %a{pure} def blank?: () -> bool
+        def present?: () -> ::String
+        def self.nil?: () -> bool
+        def notblank?: () -> untyped
+        def == : (untyped) -> untyped
+      end
+    RBS
+    assert_equal written, Sigfactory::Signatures.answering(written, {})
   end
 end

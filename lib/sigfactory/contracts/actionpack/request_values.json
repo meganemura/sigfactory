@@ -1,0 +1,258 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/request_values: forwards ActionDispatch::Http::Parameters#parameters",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#parameters@0",
+          "bodies": [
+            "17fc91a040db15fd2159f2622e03b5120b28d1b8ff4de2a55501459b478e28a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#parse_formatted_parameters@0",
+          "bodies": [
+            "b3115915c1bb16c123e770842953970aa08038c27e546f4182bc2ec788149a4d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#params_parsers@0",
+          "bodies": [
+            "2b1808f1e115e64471a389d93e031aca26ca88c77245db7ea49ad2fa3ef36670"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#GET@0",
+          "bodies": [
+            "295df1a1d790e17965799c1e4fd41b99755a0217ceeef5d74bebf5eadf8b4a2a",
+            "bafa5c2e8880fc015b975c0d157b4506e9fa73133e5ece03da491214691931c2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#POST@0",
+          "bodies": [
+            "55b8c8622d2f9678affb3d0bc5f86979e668d5fb5742bc06ae560723dbc39a6a",
+            "a8c3d19d5261817e62e1004b6fe26a4248475b3bbbe0d3eb9c816318efd6be40"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#request_parameters_list@0",
+          "bodies": [
+            "cf54c5ba144131234fdbe5a80aa52804cd7d9d6e5610ba87188fbd7cea84e30a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/request.rb",
+          "key": "ActionDispatch::Request#fallback_request_parameters@0",
+          "bodies": [
+            "f7d6c11f3ca84605cc4f15e26769034452ce7141f04202b353ed014d325a981c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/param_builder.rb",
+          "key": "ActionDispatch::ParamBuilder#from_query_string@0",
+          "bodies": [
+            "1117ad1ae8255c2fb6ca4f2456e520896e160a5e20df94c4db03e58b5eac858f",
+            "79619b8c2e1c07e718490f2ae2d677d693f53c42703f07463e270958534349d8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/param_builder.rb",
+          "key": "ActionDispatch::ParamBuilder#from_pairs@0",
+          "bodies": [
+            "65c0ea75e95c595700164a6de321c8c914e6db5dce5b1e969af0b41b008ee010"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/param_builder.rb",
+          "key": "ActionDispatch::ParamBuilder#store_nested_param@0",
+          "bodies": [
+            "373e5189b7fc85fdd46b59361ff56ad71e00c6867bf196931e9f064f2b91fec1",
+            "aceab60a87e76d19dd2861dc340103155c93ca714d16a7e0ce53e67822c9e6bc",
+            "e4bdaa11498fdfb933f4e9e1a92a7d32ace980483ac514da79377b93815b74e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/param_builder.rb",
+          "key": "ActionDispatch::ParamBuilder#from_hash@0",
+          "bodies": [
+            "04941807dc217f228c69ba8aeda26315fa044c1aa00e79e18470a5320b710e95",
+            "56190c7fc43128adbb2bceda190784341ad1a33a1bad21f3a0b6bf8248082ed4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::StrongParameters#params@0",
+          "bodies": [
+            "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#[]@0",
+          "bodies": [
+            "67c452d445ec81d32c79f3bf5143149cb8798be33fd380e3afb01b3ae7fcc24d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_hashes_to_parameters@0",
+          "bodies": [
+            "dea64ef9af9be2d532be13eaf4874c3d644d5a4f0ebb2d34473de8c12b5d8b44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_value_to_parameters@0",
+          "bodies": [
+            "91dd6c5eae8040f57b358d5f812bb4feb75e6a3c8b01db5e260a2ac6b4282d51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/json/decoding.rb",
+          "key": "ActiveSupport::JSON::<<self#decode@0",
+          "bodies": [
+            "34e2056f419213d9889e02ef09c8a5ca22a7b81f9a81f27293766b195dce669b",
+            "436833f2d2a30827f894f18bebbed360422e70478462a15b895d94ce2b86f94a",
+            "4766c63ad7d3eecc1e2d129843725bc18cb42ed398d1229c2436db90c14e4af4",
+            "4a17509d852375be1a072855e89f0ddd34cd21b7a46228863e7d60985fcb2135",
+            "c69ae7ffe36df32a7befdc9d493427241c1671a36450eb8612da002babb4e064"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#[]@0",
+          "bodies": [
+            "4fd9d6dfa1d88c8fff39c687f0623b4a9e474877f04bdbf9c97a8543c55361b0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Object#presence@0",
+          "bodies": [
+            "ee1ae9ebd36dd0048660867f472cb61c42fd7e794670c0ed155f63ac7261f5a6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils.normalize_encode_params@0",
+          "bodies": [
+            "436918186cf41d063560c0fa70f2124b21c4adb4d1681f1cecd677ad61f5ebec"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/request/utils.rb",
+          "key": "ActionDispatch::Request::Utils::ParamEncoder.normalize_encode_params@0",
+          "bodies": [
+            "b0041a13a39cfa98f0e552be9cb39bd0177179bbc4545b32a80115ba704316a5"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils.normalize_encode_params@0",
+          "bodies": [
+            "436918186cf41d063560c0fa70f2124b21c4adb4d1681f1cecd677ad61f5ebec"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/utils.rb",
+          "key": "ActionDispatch::Http::Utils::ParamEncoder.normalize_encode_params@0",
+          "bodies": [
+            "b0041a13a39cfa98f0e552be9cb39bd0177179bbc4545b32a80115ba704316a5"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem writes a value of another class into the parameters of a request, and none puts a module in front of a method that reads them; the app's own texts are read for a place that may on each run"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "ActionDispatch::Http::Parameters#parameters"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

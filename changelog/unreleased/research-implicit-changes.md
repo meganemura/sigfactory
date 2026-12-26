@@ -1,0 +1,1 @@
+- `sigfactory check` names a read that a method which Ruby calls by itself can turn to nil: after `return unless note`, `"#{self}"` calls `to_s`, `a, b = self` calls `to_ary`, and `self != 1` calls `==`. It names the read only where a method of that name in the project writes a variable, so most texts with a value in them stay quiet.

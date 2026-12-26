@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/ends/format_arms.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the body of a def and the result types of the calls the checker
+  # found in it in, the value of a `respond_to` block that the def ends with
+  # out. Action Controller's MimeResponds#respond_to returns what the block
+  # of the format it chose returns, nil for a format named without a block,
+  # and raises when it chooses none, so the value is the union of the arms.
+  # The caller asks only where the app holds that body (Contracts.unkept).
+  # It knows the parser's nodes and nothing of the checker or of files.
+  # It reads only the plain form: every statement of the block that names
+  # the format variable is `format.<name>`, a name of FORMATS, with no block or with a block
+  # that takes no argument, and each arm ends with a call whose result the
+  # checker typed, an assignment or an if of such values, a string, nil,
+  # raise, or return. Anything else (a variant block, a condition around
+  # an arm, an arm that ends with a local) gives nil, and the result stays
+  # untyped.
+  module FormatArms
+    # The call that the respond_to block hands its arms to.
+    MIME_RESPONDS: ::String
+
+    # The names that register an arm: any, all, and the types Action Pack
+    # and turbo-rails register. The collector answers other names too, and
+    # one of them may run its block at once and on itself
+    # (`format.instance_eval { html { 5 }; "t" }`), so what such a block
+    # gives is no value of an arm.
+    FORMATS: Array[Symbol]
+
+    # An arm that ends with raise or fail adds no type only where the app
+    # defines no method of the name (replaced), since a def of its own may
+    # be what the call reaches, and it may return. A format's name counts the
+    # same way: a def of it may run the block with another end.
+    # @rbs body: untyped
+    # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ^(Symbol) -> bool) -> String?
+    def self.type: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ^(Symbol) -> bool) -> String?
+
+    # The one plain parameter of a block. The parser's modern builder
+    # writes a lone parameter as procarg0, the default one as arg.
+    # @rbs params: untyped
+    # : (untyped) -> Symbol?
+    def self.block_parameter: (untyped) -> Symbol?
+
+    # The types an arm can end with: [] when it raises.
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (untyped, Symbol, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ^(Symbol) -> bool) -> Array[String]?
+    def self.arm: (untyped, Symbol, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ^(Symbol) -> bool) -> Array[String]?
+
+    # Whether a break, next, or redo is written anywhere in the node.
+    # A nested block or loop may be the jump target, which costs only
+    # precision.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def self.jumps?: (untyped) -> bool
+
+    # Whether the block gives the format's name another value, from which on
+    # a call on it registers no arm.
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.rewrites?: (untyped, Symbol) -> bool
+
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.names?: (untyped, Symbol) -> bool
+
+    # @rbs node: untyped
+    # @rbs format: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.format_call?: (untyped, Symbol) -> bool
+
+    # @rbs node: untyped
+    # @rbs results: ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (untyped, ^([Integer, Integer, Integer, Integer]) -> [String, Array[String]]?, ^(Symbol) -> bool) -> Array[String]?
+    def self.value: (untyped, ^([ Integer, Integer, Integer, Integer ]) -> [ String, Array[String] ]?, ^(Symbol) -> bool) -> Array[String]?
+
+    # @rbs node: untyped
+    # : (untyped) -> [Integer, Integer, Integer, Integer]
+    def self.place: (untyped) -> [ Integer, Integer, Integer, Integer ]
+
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String?
+    def self.join: (Array[String]) -> String?
+  end
+end

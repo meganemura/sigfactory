@@ -1,0 +1,65 @@
+# Generated from lib/sigfactory/ends/literal_ends.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs whose every exit is a symbol or an
+  # integer written there out, each with the union of them, as
+  # `:asc | :desc` for `def direction = up? ? :asc : :desc`.
+  #
+  # The union is true of the value by the text alone. Which of them refuse
+  # a caller that runs is the checker's question (NewLines).
+  #
+  # A string is left out: `dup` and `+text` give a new one that can change,
+  # and RBS says that it is the literal still. It knows Prism and nothing of
+  # Steep or files.
+  module LiteralEnds
+    # A def of the rule: the line it opens on, its name, the class of its
+    # values, the values as RBS writes them, and whether nil is one too.
+    class Found < Data
+      attr_reader line(): Integer
+
+      attr_reader name(): String
+
+      attr_reader of(): String
+
+      attr_reader values(): Array[String]
+
+      attr_reader nils(): bool
+
+      def self.new: (Integer line, String name, String of, Array[String] values, bool nils) -> instance
+                  | (line: Integer, name: String, of: String, values: Array[String], nils: bool) -> instance
+
+      def self.members: () -> [ :line, :name, :of, :values, :nils ]
+
+      def members: () -> [ :line, :name, :of, :values, :nils ]
+    end
+
+    # The symbols that each reader of signatures reads back as they are.
+    PLAIN: Regexp
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Found?
+    def self.of: (Prism::DefNode) -> Found?
+
+    # The values a body ends with, each as RBS writes it, and "" for one
+    # that is no such literal. An exit that raises gives none.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[String]
+    def self.ends: (Prism::Node?) -> Array[String]
+
+    # The values of each `return` in the def, those of its blocks included.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[String]
+    def self.returned: (Prism::Node?) -> Array[String]
+
+    # The union, where the type Results gave the method is the class of its
+    # values, with nil beside it where the text has one. nil otherwise.
+    # @rbs found: Found
+    # @rbs type: String?
+    # : (Found, String?) -> String?
+    def self.union: (Found, String?) -> String?
+  end
+end

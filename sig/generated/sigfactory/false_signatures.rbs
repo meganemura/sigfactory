@@ -60,6 +60,9 @@ module Sigfactory
     # What the app's own signature files claim, by kind: each class and
     # module declaration; each superclass and module mixed in, by the
     # absolute name RBS gives it; and each constant and method declared.
+    # unsaid are the methods of a library's class that the checked code calls
+    # and no signature declares (UnsaidMethods): the app is asked about them
+    # too, and nothing is claimed of them.
     class Claims < Data
       attr_reader namespaces(): Array[Claims::Namespace]
 
@@ -69,12 +72,14 @@ module Sigfactory
 
       attr_reader methods(): Array[Claims::Method]
 
-      def self.new: (Array[Claims::Namespace] namespaces, Array[Claims::Relation] relations, Array[Claims::Constant] constants, Array[Claims::Method] methods) -> instance
-                  | (namespaces: Array[Claims::Namespace], relations: Array[Claims::Relation], constants: Array[Claims::Constant], methods: Array[Claims::Method]) -> instance
+      attr_reader unsaid(): Array[Claims::Method]
 
-      def self.members: () -> [ :namespaces, :relations, :constants, :methods ]
+      def self.new: (Array[Claims::Namespace] namespaces, Array[Claims::Relation] relations, Array[Claims::Constant] constants, Array[Claims::Method] methods, Array[Claims::Method] unsaid) -> instance
+                  | (namespaces: Array[Claims::Namespace], relations: Array[Claims::Relation], constants: Array[Claims::Constant], methods: Array[Claims::Method], unsaid: Array[Claims::Method]) -> instance
 
-      def members: () -> [ :namespaces, :relations, :constants, :methods ]
+      def self.members: () -> [ :namespaces, :relations, :constants, :methods, :unsaid ]
+
+      def members: () -> [ :namespaces, :relations, :constants, :methods, :unsaid ]
     end
 
     class Claims
@@ -179,10 +184,9 @@ module Sigfactory
 
       # What sigfactory asks the booted app about, by class or module: every
       # class or module the claims name, the methods and constants claimed
-      # of each, sorted, and its ancestors when it mixes a module in. A
-      # mixin is asked about by its owner's ancestors whatever name it
-      # resolves to, so the request does not depend on what other
-      # signatures declare.
+      # of each, sorted, and its ancestors when it mixes a module in. Each
+      # is asked for the methods of a module the claims mix into it too,
+      # since the app may hold no such module (Comparison#stands?).
       # : () -> Hash[String, Asked]
       def request: () -> Hash[String, Asked]
 
@@ -198,6 +202,26 @@ module Sigfactory
       # @rbs answers: Array[Facts::Answer]
       # : (Array[Facts::Answer]) -> [String, Place]?
       def unanswered: (Array[Facts::Answer]) -> [ String, Place ]?
+
+      # The modules mixed in, by each relation that names one.
+      # : () -> Array[Relation]
+      def mixins: () -> Array[Relation]
+
+      # Each instance method claimed of a module that a claim mixes in, as a
+      # method of the class or module it is mixed into, with the name of the
+      # module that claims it. A module in between hands on what it holds.
+      # : () -> Array[[Method, String]]
+      def mixed_in: () -> Array[[ Method, String ]]
+
+      private
+
+      # Each class or module the one named is mixed into, itself or through
+      # another module, and whether its own object answers the methods.
+      # @rbs name: String
+      # @rbs into: Hash[String, Array[Relation]]
+      # @rbs seen: Array[String]
+      # : (String, Hash[String, Array[Relation]], ?Array[String]) -> Array[[String, bool]]
+      def holders: (String, Hash[String, Array[Relation]], ?Array[String]) -> Array[[ String, bool ]]
     end
 
     # The diagnostic id of every finding, so a shelf counts them apart from
@@ -231,6 +255,14 @@ module Sigfactory
 
     # One comparison of the claims with the answers.
     class Comparison
+      @named_apart: Set[String]
+
+      @mixins: Array[Claims::Relation]
+
+      @given: Hash[String, Array[Claims::Method]]
+
+      @standing: Hash[String, bool]
+
       @gone: Array[String]
 
       @outlined: Array[String]
@@ -243,6 +275,11 @@ module Sigfactory
       # @rbs answers: Array[Facts::Answer]
       # @rbs outlined: Array[String]
       def initialize: (Claims claims, Array[Facts::Answer] answers, Array[String] outlined) -> void
+
+      # The names a name is nested in.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def self.around: (String) -> Array[String]
 
       # : () -> Array[Finding]
       def findings: () -> Array[Finding]
@@ -259,9 +296,55 @@ module Sigfactory
       # signature cannot name an anonymous class such as the one
       # Data.define makes. A mixin is looked for among the ancestors of the
       # side it is mixed into, wherever it sits there, so a module prepended
-      # where the signature says included is not reported.
+      # where the signature says included is not reported. No class of the
+      # app's can mix in a module that the app does not define: where the
+      # app's own signatures declare it, that is said of the module, and
+      # where a library's do, as one does to give every model its class
+      # methods, it is that library's way to write them.
       # : () -> Array[Finding]
       def relations: () -> Array[Finding]
+
+      # What keeps a module that the app does not define from standing for
+      # methods of the class it is mixed into: the first of them that a
+      # class of the app's does not have, and how many more.
+      # @rbs name: String
+      # : (String) -> String
+      def lacking: (String) -> String
+
+      # Whether a module that the app does not define is a name of the
+      # signatures alone, as a tool writes one to hold the methods it gives
+      # a class: every class and module it is mixed into is the app's, and
+      # answers every method it declares. No code can name such a module,
+      # and what it says of the class is true. One mixed into another, or
+      # that mixes another in, stands or falls with it.
+      # @rbs name: String
+      # : (String) -> bool
+      def stands?: (String) -> bool
+
+      # The module and the ones the app does not define that it is mixed
+      # into or mixes in, and theirs.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def together: (String) -> Array[String]
+
+      # Whether the class or module that a signature mixes a module into is
+      # the app's, and mixes in every module of the app's that one does.
+      # @rbs relation: Claims::Relation
+      # @rbs modules: Array[String]
+      # : (Claims::Relation, Array[String]) -> bool
+      def holds?: (Claims::Relation, Array[String]) -> bool
+
+      # The method of the app's that the claim speaks of, nil where the app
+      # shows none.
+      # @rbs method: Claims::Method
+      # : (Claims::Method) -> Facts::Method?
+      def answered: (Claims::Method) -> Facts::Method?
+
+      # What the modules of the signatures alone say of the methods of the
+      # classes they are mixed into, where the class's own declaration does
+      # not say it.
+      # : () -> Array[Finding]
+      def standing_methods: () -> Array[Finding]
 
       # A constant of a class or module that no signature declares, and
       # that the app does not define, is missing with its owner.

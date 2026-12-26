@@ -1,0 +1,103 @@
+# Generated from lib/sigfactory/normalizers.rb with RBS::Inline
+
+module Sigfactory
+  # What the block of `normalizes :email, with: -> { it.strip }` gives for a
+  # String. Rails casts what is assigned to the column, hands it to the block,
+  # and keeps what that gives, of any class: with `-> { it.to_sym }` the column
+  # reads as a Symbol until the record is read again. So a column of text keeps
+  # its type only where the block is a chain of calls on its parameter that
+  # each give a String for a String.
+  #
+  # Knows Prism and nothing of Rails or files: a text and the line the block
+  # starts on in, the answer out. The caller asks whether the methods of the
+  # chain are Ruby's and Active Support's own while the app boots, and replaced
+  # says which columns a text of the app takes that from later. Reflect loads
+  # this file inside the app, so the classes that replaced reads, Redefined and
+  # ClosedWorld, come from its caller.
+  module Normalizers
+    # The methods of a String, or of Active Support on it, that give a String
+    # whatever they are given.
+    TEXT: Array[Symbol]
+
+    # Those that give an Enumerator with a pattern alone.
+    REPLACES: Array[Symbol]
+
+    # What the block gives: whether nil is among it, and the methods it calls.
+    class Reading < Data
+      attr_reader nilable(): bool
+
+      attr_reader calls(): Array[Symbol]
+
+      def self.new: (bool nilable, Array[Symbol] calls) -> instance
+                  | (nilable: bool, calls: Array[Symbol]) -> instance
+
+      def self.members: () -> [ :nilable, :calls ]
+
+      def members: () -> [ :nilable, :calls ]
+    end
+
+    # The nodes that end a block with another value than its last one, or that
+    # run the block of the method around it.
+    LEAVES: Array[singleton(Prism::Node)]
+
+    # What a String's methods come from.
+    LINE: Array[String]
+
+    # What the block that starts on the line gives, nil where the text does not
+    # show a String. The block is what a `normalizes` written there is handed,
+    # and nothing else on the line may be the one that runs.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs handed_nil: bool -- the block is run for nil too
+    # : (String, Integer, handed_nil: bool) -> Reading?
+    def self.read: (String, Integer, handed_nil: bool) -> Reading?
+
+    # The calls of `normalizes`, by path and offset, whose chain has a method
+    # that some text of the app gives a String another body of.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> Set[[String, Integer]]
+    def self.replaced: (Hash[String, String], Array[Redefined::Definition]) -> Set[[ String, Integer ]]
+
+    # The lambda that the call hands over as `with:`.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::LambdaNode?
+    def self.handed: (Prism::CallNode) -> Prism::LambdaNode?
+
+    # @rbs block: Prism::LambdaNode
+    # @rbs handed_nil: bool
+    # : (Prism::LambdaNode, bool) -> Reading?
+    def self.reading: (Prism::LambdaNode, bool) -> Reading?
+
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::CallNode]
+    def self.calls: (Prism::Node, Symbol) -> Array[Prism::CallNode]
+
+    # The blocks that start on the line, but for the ones in another of them.
+    # @rbs tree: Prism::Node
+    # @rbs line: Integer
+    # : (Prism::Node, Integer) -> Array[Prism::Node]
+    def self.blocks: (Prism::Node, Integer) -> Array[Prism::Node]
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.below: (Prism::Node) -> Array[Prism::Node]
+
+    # The name of the block's one parameter, `it` or `_1` where it has none.
+    # @rbs body: Prism::LambdaNode
+    # : (Prism::LambdaNode) -> Symbol?
+    def self.parameter: (Prism::LambdaNode) -> Symbol?
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol?
+    # @rbs nilable: bool -- the parameter may be nil
+    # : (Prism::Node, Symbol?, bool) -> Reading?
+    def self.chain: (Prism::Node, Symbol?, bool) -> Reading?
+
+    # Whether the text gives what a pattern is replaced with.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.replacing?: (Prism::CallNode) -> bool
+  end
+end

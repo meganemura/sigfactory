@@ -5,4 +5,7 @@ module ::ERB::Util
   def self.json_escape: (untyped s) ?{ (untyped) -> untyped } -> untyped
   def self.tokenize: (untyped source) ?{ (untyped) -> untyped } -> untyped
   def self.xml_name_escape: (untyped name) ?{ (untyped) -> untyped } -> untyped
+  private def html_escape_once: (untyped s) ?{ (untyped) -> untyped } -> untyped
+  private def json_escape: (untyped s) ?{ (untyped) -> untyped } -> untyped
+  private def xml_name_escape: (untyped name) ?{ (untyped) -> untyped } -> untyped
 end

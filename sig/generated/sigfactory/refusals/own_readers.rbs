@@ -1,0 +1,87 @@
+# Generated from lib/sigfactory/refusals/own_readers.rb with RBS::Inline
+
+module Sigfactory
+  # The calls of a reader that a class writes for its own variable:
+  #
+  #     before_action :require_customer
+  #
+  #     def show = render(json: current_customer.orders)
+  #
+  #     private
+  #
+  #     def current_customer = @current_customer ||= Customer.find_by(id: session[:customer_id])
+  #     def require_customer
+  #       redirect_to login_path unless current_customer
+  #     end
+  #
+  # Guarded shows where every read of a variable comes behind a test, and it
+  # knows the variable alone: a call may give another value each time. This
+  # one gives what the variable holds, and once that is no nil, it writes
+  # nothing. So `edits` writes `@current_customer` in place of each call on
+  # self in the class and the ones below it. Guarded then reads the test and
+  # the action as one, and the checker says what is left of its refusals.
+  #
+  # `attr_reader :current_customer` is such a reader too. The name has to be
+  # that one's: no other def, `attr_reader`, `delegate`, association, or alias
+  # may answer it. One straight in the body of a class that is neither above
+  # nor below, as `belongs_to :repo` of another model, answers for other
+  # objects and does not count. One in a module, a block, or a file that the
+  # check leaves out does, since the text does not say who gets it.
+  #
+  # It is pure: the app's texts and its classes in, the places of each text
+  # and what to write there out. It knows Prism and nothing of Steep or files.
+  module OwnReaders
+    # What gives a class a method by the name in its arguments.
+    DEFINERS: Regexp
+
+    # A place that gives a method: the names its class may have, none where
+    # the text does not say whose it is, and whether it is an `attr_reader`.
+    class Given < Data
+      attr_reader classes(): Array[String]
+
+      attr_reader attribute(): bool
+
+      def self.new: (Array[String] classes, bool attribute) -> instance
+                  | (classes: Array[String], attribute: bool) -> instance
+
+      def self.members: () -> [ :classes, :attribute ]
+
+      def members: () -> [ :classes, :attribute ]
+    end
+
+    # Each file's places, as FilteredLists gives them. variables are the
+    # owner and the name of each one that may hold nil, and others the texts
+    # that the check leaves out.
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs variables: Array[[String, String]]
+    # : (Hash[String, String], Hash[String, String], Array[[String, String]]) -> Hash[String, Array[FilteredLists::place]]
+    def self.edits: (Hash[String, String], Hash[String, String], Array[[ String, String ]]) -> Hash[String, Array[FilteredLists::place]]
+
+    # Whether the def gives the variable, and writes it only while it is nil.
+    # @rbs node: Prism::DefNode
+    # @rbs variable: String
+    # : (Prism::DefNode, String) -> bool
+    def self.reads?: (Prism::DefNode, String) -> bool
+
+    # Whether one of the places alone gives the method to an object of the
+    # class.
+    # @rbs places: Array[Given]
+    # @rbs code: Assigned::Code
+    # @rbs owner: String
+    # : (Array[Given], Assigned::Code, String) -> bool
+    def self.alone?: (Array[Given], Assigned::Code, String) -> bool
+
+    # Puts each place of a text that gives a method under the method's name.
+    # @rbs text: String
+    # @rbs found: Hash[String, Array[Given]]
+    # : (String, Hash[String, Array[Given]]) -> void
+    def self.gather: (String, Hash[String, Array[Given]]) -> void
+
+    # The calls of the name on self in a def.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Location]
+    def self.calls: (Prism::Node, Symbol) -> Array[Prism::Location]
+  end
+end

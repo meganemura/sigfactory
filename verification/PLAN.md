@@ -37,7 +37,7 @@ with verification of the rules those applications exercise.
    [the independent inventory](lean/ConstructorInventory.lean). See the [restricted forwarding audit](lean/ConstructorPath.lean). The
    [caller model](lean/ConstructorSource.lean) supplies the input bounds.
    The [first complete constructor](lean/ConstructorMethod.lean) passed on
-   CodeTriage with SIGFACTORY_NEW_SHAPE=1. Before
+   CodeTriage with an experimental rule that is no longer in the code. Before
    composing rounds of Workspace#settle, state what holds at the iteration limit.
 
 For each step publish premises, theorem, comparison test, remaining trusted
@@ -46,7 +46,7 @@ Keep the existing target order and contract work below.
 
 ## Current decision
 
-Take the targets in the order of [the research goals](../docs/goals.md#target-applications): CodeTriage at `b1041cb`, then Writebook at `45422f2`, Lobsters, Fizzy, and Campfire at `8a58768`. The current milestone is on CodeTriage; Writebook is paused where [its section](#writebook) ends. Keep the shop smoke run as the regression fixture, and keep every shop conformance passing.
+Take the targets in the order of [the research goals](../docs/goals.md#target-applications): CodeTriage at `b1041cb`, then Writebook at `45422f2`, Lobsters, Fizzy, and Campfire at `8a58768`. The current milestone of the contracts is on CodeTriage; Writebook is paused where [its section](#writebook) ends. Keep the shop smoke run as the regression fixture, and keep every shop conformance passing.
 
 Grow the contracts one method at a time, in the shape of [the status code contract](web/README.md#status-codes-from-rack-symbols): observe the method's outcomes, model the body in `lean/`, certify the emitted RBS against the observation, and run Steep on the same callers with the untyped signature and with the contract. Choose each method from what the current target calls, then check it on the next ones.
 

@@ -25,24 +25,37 @@ class SlotsTest < Minitest::Test
     ],
   }.freeze
 
-  def test_a_writer_the_signatures_type_alone_counts_as_typed
+  def test_a_slot_known_by_its_needs_is_counted_apart_and_keeps_its_cause
+    row = { "owner" => "::A", "method" => "f" }
+    report = Slots.report({ "parameters" => [
+      row.merge("parameter" => "x", "type" => "::Integer"),
+      row.merge("parameter" => "y", "reason" => "a call of send at a.rb:1 names its method at run time", "interface" => "::A::_Needs_label"),
+      row.merge("parameter" => "z", "type" => "::A::_Needs_label", "reason" => "a call of send at a.rb:1 names its method at run time")
+    ] })
+
+    assert_equal [3, 1, 2], report.values_at("total", "typed", "interface")
+    assert_equal 2, report["causes"].sum { _1["untyped"] }
+  end
+
+  def test_a_result_nobody_reads_is_typed_with_a_count_of_its_own
+    rows = %w[void ::Integer].map.with_index { |type, at| { "owner" => "::A", "name" => "m#{at}", "type" => type } }
+    report = Slots.report({ "methods" => rows })
+    assert_equal [2, 2, 1], report.values_at("total", "typed", "void")
+    assert_equal 1, report["by_kind"]["results"]["void"]
+  end
+
+  def test_a_class_that_only_db_defines_has_no_slots
     Dir.mktmpdir do |dir|
-      File.write(File.join(dir, "a.rbs"), <<~RBS)
-        class ::A < ::Object
-          def typed: () -> ::Integer
-          def name=: [Value] (Value) ?{ (?) -> untyped } -> Value
-          def made=: [Value] (Value) ?{ (?) -> untyped } -> Value
-          def self.x=: [Value] (Value) -> Value
-        end
-        module ::B
-          %a{pure} def size=: [Value] (Value) -> Value
-        end
-      RBS
-      writers = Slots.signature_writers(dir)
-      assert_equal [["::A", "name="], ["::A", "made="], ["::B", "size="]], writers.map { [_1["owner"], _1["name"]] }
-      results = { "methods" => [{ "owner" => "::A", "name" => "made=", "singleton" => false, "reason" => "r" }] }
-      report = Slots.report(Slots.with_writers(results, writers))
-      assert_equal [3, 2], [report["total"], report["typed"]]
+      { "db/migrate/1_add.rb" => "class AddTitle < Base\n  class Row\n  end\nend\nclass Book\nend\nmodule Old\n  class ::Top\n  end\nend",
+        "app/models/book.rb" => "class Book\nend" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      rows = %w[::AddTitle ::AddTitle::Row ::Top ::Book ::Made].map { { "owner" => _1, "name" => "x", "singleton" => false } }
+      left = Slots.without_db({ "methods" => rows, "variables" => rows }, dir)
+      assert_equal %w[::Book ::Made], left["methods"].map { _1["owner"] }
+      assert_equal %w[::Book ::Made], left["variables"].map { _1["owner"] }
+      assert_empty left["parameters"]
     end
   end
 
@@ -50,7 +63,7 @@ class SlotsTest < Minitest::Test
     report = Slots.report(RESULTS)
     assert_equal 7, report["total"]
     assert_equal 2, report["typed"]
-    assert_equal({ "results" => { "total" => 4, "typed" => 1 }, "parameters" => { "total" => 1, "typed" => 1 }, "ivars" => { "total" => 2, "typed" => 0 } }, report["by_kind"])
+    assert_equal({ "results" => { "total" => 4, "typed" => 1, "interface" => 0, "void" => 0 }, "parameters" => { "total" => 1, "typed" => 1, "interface" => 0 }, "ivars" => { "total" => 2, "typed" => 0, "interface" => 0 } }, report["by_kind"])
     causes = report["causes"].to_h { [_1["cause"], [_1["untyped"], _1["freed_alone"]]] }
     assert_equal [2, 2], causes.fetch("def the checker does not read (define_method, unread file)")
     assert_equal [2, 2], causes.fetch("instance_variable_set on an object the checker does not follow")

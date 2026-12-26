@@ -170,4 +170,13 @@ class ChainTest < Minitest::Test
     assert_equal 1, n
     assert_includes result, "nil.__sigfactory_probe__; assert true"
   end
+  # RBS calls DateTime deprecated, and it is the class of the value all the
+  # same. A probe counts each line the checker gives, so the word on the
+  # chain's own signatures stopped every target.
+  def test_a_deprecated_name_the_chain_wrote_is_no_finding
+    signatures = "class Shelf\n  def opened: () -> ::DateTime\n  def width: () -> untyped\nend\n"
+    seen = Pipeline::Chain.measure({ "app/shelf.rb" => "class Shelf\n  def width = opened.wdth\nend\n" }, signatures, ["date"])
+    assert_equal({ "Ruby::NoMethod" => 1 }, seen[:codes])
+    assert_equal ["app/shelf.rb"], seen[:diagnostics].map { _1[:path] }
+  end
 end

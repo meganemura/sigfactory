@@ -1,0 +1,269 @@
+# Generated from lib/sigfactory/booted/graphql_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # Reads what each argument of a GraphQL resolver or input object gives in
+  # the booted app, for graphql-ruby. It runs inside the app, beside
+  # Reflect. It asks the classes and the schemas and never the text, and it
+  # writes no signature: what the texts do to an argument later, and who
+  # else calls a resolver, is for Workspace to find (GraphqlUses).
+  #
+  # Only a resolver's `resolve` is read here, and the readers of an input
+  # object. The method of a field with no resolver has names that other
+  # code shares, and only the checker can say whose a call of one is.
+  module GraphqlArguments
+    MODULE_NAME: UnboundMethod
+
+    # What the cast of each of graphql-ruby's own scalars gives, by exact
+    # name. BigInt and JSON give more than one class. An ID gives a String,
+    # which apps hand to integer keys (`Order.where(coupon_id: id)`), and
+    # Active Record casts it, so its type would refuse right code.
+    GIVES: Hash[String, String]
+
+    ID: String
+
+    # The most values of an enum that are written out: the checker compares
+    # each with each.
+    WRITTEN_OUT: Integer
+
+    # The class of a plain value, as an enum's value or a cast default.
+    VALUES: Hash[String, String]
+
+    # The methods of graphql-ruby that a class of the app may answer itself
+    # with the arguments still what the cast gave. Any other one takes the
+    # types away, so a method that graphql-ruby adds is asked too.
+    DECLARING: Array[Symbol]
+
+    # The ones a resolver writes for the field's logic.
+    LOGIC: Array[Symbol]
+
+    # The reads of a whole input object, which its readers do not call.
+    READING: Array[Symbol]
+
+    # Ruby's own methods that graphql-ruby calls on the way.
+    RUBY: Array[Symbol]
+
+    # The field extensions that pass the arguments on.
+    EXTENSIONS: Array[String]
+
+    # What each argument gives, nil where the app holds no schema. A type
+    # goes with whether a nil is among its values: the text may still turn
+    # the validation off, which lets a nil in anywhere.
+    # : () -> Hash[Symbol, untyped]?
+    def self.read: () -> Hash[Symbol, untyped]?
+
+    # @rbs mods: Array[Module]
+    # : (Array[Module]) -> Array[String]
+    def self.named: (Array[Module]) -> Array[String]
+
+    # Why no argument of a schema's fields has a type, nil where they can.
+    # @rbs schema: untyped
+    # @rbs hiding: bool
+    # : (untyped, bool) -> String?
+    def self.unread: (untyped, bool) -> String?
+
+    # The classes that a schema has a handler for, its superclass's too.
+    # @rbs schema: untyped
+    # : (untyped) -> Array[untyped]
+    def self.handled: (untyped) -> Array[untyped]
+
+    # Whether an error is of a class that neither Ruby nor graphql-ruby
+    # raises: the app or another gem defines it, and none of their bodies
+    # runs between the query and the method.
+    # @rbs error: untyped
+    # : (untyped) -> bool
+    def self.elsewhere?: (untyped) -> bool
+
+    # Whether a file outside graphql-ruby gives the method to a class or to
+    # anything it inherits.
+    # @rbs mod: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.own?: (untyped, Symbol) -> bool
+
+    # The methods of a query that say whether it is validated.
+    QUERYING: Array[Symbol]
+
+    # What a schema of the app may define itself. Each of these answers for
+    # an object, a type, or an error, and none is handed the arguments.
+    SCHEMA: Array[Symbol]
+
+    # Why a schema may run a query that does not match it, nil where it
+    # refuses each.
+    # @rbs schema: untyped
+    # : (untyped) -> String?
+    def self.unchecked: (untyped) -> String?
+
+    # @rbs method: Method | UnboundMethod
+    # : (Method | UnboundMethod) -> bool
+    def self.library?: (Method | UnboundMethod) -> bool
+
+    # The first method that a class of graphql-ruby answers, but the ones
+    # listed, that a file outside graphql-ruby defines on the class asked
+    # about or on anything it inherits, a reopened class of the gem too.
+    # @rbs mod: untyped
+    # @rbs base: untyped
+    # @rbs listed: Array[Symbol]
+    # : (untyped, untyped, Array[Symbol]) -> Symbol?
+    def self.overridden: (untyped, untyped, Array[Symbol]) -> Symbol?
+
+    # The class of an object, or its singleton class where the object holds
+    # methods or modules of its own.
+    # @rbs object: untyped
+    # : (untyped) -> untyped
+    def self.behind: (untyped) -> untyped
+
+    # Whether a class or module is one of graphql-ruby's own, or the
+    # singleton class of one.
+    # @rbs mod: Module
+    # : (Module) -> bool
+    def self.gem_module?: (Module) -> bool
+
+    # @rbs base: untyped
+    # : (untyped) -> Array[untyped]
+    def self.below: (untyped) -> Array[untyped]
+
+    # The classes under one that are not graphql-ruby's own.
+    # @rbs base: untyped
+    # : (untyped) -> Array[untyped]
+    def self.descendants: (untyped) -> Array[untyped]
+
+    # A class may answer name itself, and Ruby gives a class under one with
+    # no name a name that no code can write.
+    # @rbs mod: Module
+    # : (Module) -> String?
+    def self.name: (Module) -> String?
+
+    # One reading of the arguments. It keeps what an input object's own
+    # arguments give, since a default of the object may add a nil to them.
+    class Reading
+      @filtered: bool
+
+      @own: Hash[untyped, bool]
+
+      @overridden: Hash[Array[untyped], Symbol?]
+
+      @fields: Array[untyped]
+
+      @defaulted: Set[untyped]
+
+      @inputs: Array[untyped]
+
+      # Whether the app says itself, for a request, which declarations there
+      # are. Its body then runs between the query and the method.
+      attr_reader hiding: bool
+
+      # : () -> void
+      def initialize: () -> void
+
+      # The keywords that each `resolve` takes, by the class or module that
+      # defines it. A def that a class inherits, or reaches by super, runs
+      # with the arguments of that class too, so it takes them all.
+      # : () -> Array[Hash[Symbol, untyped]]
+      def resolvers: () -> Array[Hash[Symbol, untyped]]
+
+      # The readers of each input object. An object of a class below passes
+      # for one of this class.
+      # : () -> Array[Hash[Symbol, untyped]]
+      def inputs: () -> Array[Hash[Symbol, untyped]]
+
+      private
+
+      # The classes and modules whose `resolve` answers before the owner's,
+      # and hands it what it likes. Their texts say what, where the app
+      # holds them.
+      # @rbs resolver: untyped
+      # @rbs owner: untyped
+      # : (untyped, untyped) -> Array[String?]
+      def ahead: (untyped, untyped) -> Array[String?]
+
+      # @rbs reason: String
+      # : (String) -> Hash[Symbol, untyped]
+      def none: (String) -> Hash[Symbol, untyped]
+
+      # Whether the app answers visible? for what a class makes, or for the
+      # class whose singleton class this is.
+      # @rbs mod: untyped
+      # : (untyped) -> bool
+      def own?: (untyped) -> bool
+
+      # Every definition of an argument that a query may meet on a class: the
+      # nearest of each name, and the ones above it where that one may be
+      # hidden from the query, since the next then answers.
+      # @rbs holder: untyped
+      # : (untyped) -> Array[untyped]
+      def declared: (untyped) -> Array[untyped]
+
+      # Whether a query may not see the argument: by the argument's own
+      # visible?, or by the one of its type.
+      # @rbs argument: untyped
+      # : (untyped) -> bool
+      def hidden?: (untyped) -> bool
+
+      # An app has thousands of fields and few classes of them.
+      # @rbs mod: untyped
+      # @rbs base: untyped
+      # @rbs listed: Array[Symbol]
+      # : (untyped, untyped, Array[Symbol]) -> Symbol?
+      def overridden: (untyped, untyped, Array[Symbol]) -> Symbol?
+
+      # Every definition that a query may pick counts, so their types join.
+      # @rbs found: Array[Hash[Symbol, untyped]]
+      # : (Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+      def joined: (Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+
+      # What the arguments of a resolver hand to its `resolve`, by keyword.
+      # @rbs resolver: untyped
+      # : (untyped) -> Hash[Symbol, Hash[Symbol, untyped]]
+      def arguments_of: (untyped) -> Hash[Symbol, Hash[Symbol, untyped]]
+
+      # Why a body on the way to the method may change an argument.
+      # @rbs resolver: untyped
+      # @rbs fields: Array[untyped]
+      # @rbs said: String
+      # : (untyped, Array[untyped], String) -> String?
+      def unread: (untyped, Array[untyped], String) -> String?
+
+      # @rbs input: untyped
+      # : (untyped) -> Symbol?
+      def unread_input: (untyped) -> Symbol?
+
+      # @rbs input: untyped
+      # @rbs keyword: Symbol
+      # : (untyped, Symbol) -> Hash[Symbol, untyped]
+      def reader: (untyped, Symbol) -> Hash[Symbol, untyped]
+
+      # What one definition of an argument gives.
+      # @rbs argument: untyped
+      # : (untyped) -> Hash[Symbol, untyped]
+      def fact: (untyped) -> Hash[Symbol, untyped]
+
+      # Whether each validator of an argument or an input object is one of
+      # graphql-ruby's own.
+      # @rbs holder: untyped
+      # : (untyped) -> bool
+      def plain?: (untyped) -> bool
+
+      # The classes, or the values of an enum, that the cast of a type gives, or why they are not
+      # known.
+      # @rbs type: untyped
+      # : (untyped) -> [Array[String]?, String?]
+      def gives: (untyped) -> [ Array[String]?, String? ]
+
+      # @rbs type: untyped
+      # @rbs named: String?
+      # : (untyped, String?) -> [Array[String]?, String?]
+      def enum: (untyped, String?) -> [ Array[String]?, String? ]
+
+      # The type of one value of an enum. A class would refuse right code,
+      # such as `order(created_at: direction)`, so it is the value itself
+      # where RBS surely reads it as Ruby does.
+      # @rbs value: untyped
+      # : (untyped) -> String
+      def literal: (untyped) -> String
+
+      # @rbs type: untyped
+      # : (untyped) -> bool
+      def input?: (untyped) -> bool
+    end
+  end
+end

@@ -1,5 +1,5 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# Run with --env SIGFACTORY_GENERIC_TAIL=1: a block at the end of a def that ends the def or the
+# Runs with the rule on, as by default: a block at the end of a def that ends the def or the
 # block another way than by its last expression.
 CASES = [
   ["GX1 return in the block", "class Q\n  def get(c = true)\n    1.then { |x| return \"s\" if c; x }\n  end\nend\n", "Q.new.get", "Q#get"],

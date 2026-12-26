@@ -1,0 +1,329 @@
+# Generated from lib/sigfactory/duration_sums.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text and the calls the checker found in it in, the defs
+  # where a method of Ruby's own may be handed a length of time out, with the
+  # lines of the calls and instance variable writes in each. It also says
+  # which refusals of the checker stand only on such a call.
+  #
+  # Active Support lets a number, a Time, and a Date take an
+  # ActiveSupport::Duration, and the signatures of Ruby know nothing of it.
+  # `60 * 5.minutes` is a Duration, where they say Integer, and
+  # `Date.today + 1.hour` is a time with a zone, where they say Date. So the
+  # checker refuses code that runs, and goes on with the type that the
+  # signature gives: Results leaves such a def untyped, and Workspace a value
+  # written or passed on one of those lines.
+  #
+  # It asks what the argument is and never which method would give another
+  # class, but for the few in PLAIN, so a method of Ruby that nobody thought
+  # of is held too. It knows Prism and nothing of Steep or files.
+  module DurationSums
+    DURATION: String
+
+    # The methods whose result says nothing of the class of what they are
+    # handed.
+    PLAIN: Set[String]
+
+    # Those that a Date answers with a Date in the signatures, whatever they
+    # are handed: an argument with no type may be a Duration.
+    DATED: Hash[String, Regexp?]
+
+    # The writes that add: the checker gives no call for one.
+    ADDS: Array[singleton(Prism::Node)]
+
+    # The values that are no Duration by their looks.
+    LITERALS: Array[singleton(Prism::Node)]
+
+    # What the calls that give a Duration reach.
+    LENGTHS: Regexp
+
+    # What Active Support makes take a Duration: a number hands a sum to the
+    # Duration's coerce, whose Scalar has these five and what orders it, and
+    # no other.
+    ORDERS: Array[String]
+
+    SUMS: Array[String]
+
+    SIGNS: Hash[String, Array[String]]
+
+    # The times that Active Support lets a Time be ordered beside, and
+    # subtract. A Date is none: Ruby refuses the first and raises for it.
+    TIMES: Set[String]
+
+    NUMBERS: Set[String]
+
+    PASSED: Regexp
+
+    # A method of Ruby's own that asks for a whole number gets one from a
+    # Duration, which hands to_int on to its value: `[1, 2].first(1.second)`.
+    # One that takes a Float alone, as Math.sqrt, raises. The signature of
+    # Timeout.timeout names its number by a letter, and its body only adds
+    # to it.
+    ASKED: Regexp
+
+    WHOLE: Set[String]
+
+    COUNTED: Set[String]
+
+    LETTER: Regexp
+
+    # The operators that change neither side.
+    KEEPS_NONE: Set[Symbol]
+
+    # The nodes that give a local a value.
+    LOCAL: Regexp
+
+    # The calls that write by a name that the text gives.
+    SENDS: Set[Symbol]
+
+    # A text that makes a length of time.
+    UNITS: Regexp
+
+    # The types that may be a length of time with no word of it.
+    LOOSE: Regexp
+
+    WRITER: Regexp
+
+    # The column types that cast every value they are given: a length of time
+    # assigned to one is a String or a number when it is read. A date keeps
+    # the length, and so may the type of an enum.
+    CASTS: Regexp
+
+    CAST: Set[String]
+
+    NO_OVERLOAD: Regexp
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call] -- the calls of the text
+    # @rbs dated: Set[Integer] -- the lines where a variable is given a Date
+    # @rbs timed: bool -- whether Active Support may be loaded
+    # @rbs library: ^(String) -> bool -- whether a signature of Ruby's or of a library declares the class, by its name
+    # @rbs given: Set[String] -- the readers that may give a Duration (given)
+    # @rbs columns: Set[String] -- the readers of the models' columns that never do, as a call says what it reached (columns)
+    # : (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+    def self.scan: (String, Array[Parameters::Call], Set[Integer], timed: bool, library: ^(String) -> bool, ?given: Set[String], ?columns: Set[String]) -> NextValues::Found
+
+    # The readers that Rails makes for the columns whose type casts all that
+    # it is given (CASTS), and that nothing of the app may answer instead,
+    # each on the model and on the interfaces that its signature holds.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def self.columns: (Facts) -> Set[String]
+
+    # Whether each call of the name on the line of the node reached the reader
+    # of such a column. A call with no row has no type either.
+    # @rbs node: Prism::CallNode
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs columns: Set[String]
+    # : (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
+    def self.column?: (Prism::CallNode, Array[Parameters::Call], Set[String]) -> bool
+
+    # Adds the lines of a class body or of a file that may carry the value of
+    # the node. A statement there with no local of its own, as most tests are,
+    # hands a value on only through what stands around the node: the calls it
+    # is given to, and the write that keeps the last of them. Any other body
+    # is held whole.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # @rbs lines: Set[Integer]
+    # : (Prism::Node, Prism::Node, Set[Integer]) -> void
+    def self.carried: (Prism::Node, Prism::Node, Set[Integer]) -> void
+
+    # Whether the call hands what stands in it to an object that stays after
+    # the statement: `@days << Date.today + 1.hour`, where a later statement
+    # reads the list. Such an object is a variable of the class's, a constant
+    # that holds no class, or what a reader gives. A method of the project's
+    # own needs no such care, since its parameter gets no type from the line.
+    # @rbs call: Prism::Node
+    # @rbs part: Prism::Node -- the part of the call that holds the value
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.kept_by?: (Prism::Node, Prism::Node) -> bool
+
+    # What a chain of calls starts from: `@days` of `@days.first.hours`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node
+    def self.root: (Prism::Node) -> Prism::Node
+
+    # Whether the statement writes a local, or holds a block that takes a
+    # value.
+    # @rbs statement: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.locals?: (Prism::Node) -> bool
+
+    # Whether the node adds to a variable or a reader that may hold a Date
+    # what may be a Duration.
+    # @rbs node: Prism::Node
+    # @rbs dated: Set[Integer]
+    # : (Prism::Node, Set[Integer]) -> bool
+    def self.adds?: (Prism::Node, Set[Integer]) -> bool
+
+    # The lines where the rows say that a variable is given a Date.
+    # @rbs rows: Array[Reassigned::LocalWrite | Results::Assignment]
+    # : (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
+    def self.dated: (Array[Reassigned::LocalWrite | Results::Assignment]) -> Hash[String, Set[Integer]]
+
+    # Whether the call shows no value of another class: one on a value with
+    # no type has none itself, and a write such as `http.open_timeout = 5.seconds`
+    # is the Duration, as the checker says. The reader is what shows one (given).
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.kept?: (Parameters::Call) -> bool
+
+    # The readers that give a Duration where the signatures of a library say
+    # a number, since code writes one there: `http.open_timeout = 5.seconds`,
+    # or the same in a multiple write, an addition, a loop, or a send, for
+    # which the checker gives no call. Such a write counts too where a library
+    # says that the reader is a number and no literal shows that the value is
+    # none: a member of a Struct, or an element of a list, may be a length. So
+    # does a call of the writer whose value has no type. An
+    # alias, or a delegate with a prefix, gives the value under another name.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    # @rbs numbers: Set[String] -- the names of a library's numbers that have a writer (Declarations#written_numbers)
+    # : (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, ?numbers: Set[String]) -> Set[String]
+    def self.given: (Array[Parameters::Call], Hash[String, String], library: ^(String) -> bool, ?numbers: Set[String]) -> Set[String]
+
+    # The readers whose value a write with no call of the writer changes, each
+    # with the value where the text shows which one it takes, nil where it does
+    # not, and all that the write is given.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[String, Prism::Node?, Prism::Node?]]
+    def self.written: (Prism::Node) -> Array[[ String, Prism::Node?, Prism::Node? ]]
+
+    # The readers of what a target writes, in a target inside of it too.
+    # @rbs target: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.targets: (Prism::Node) -> Array[String]
+
+    # Whether a value may be a length of time, or hold one: it comes from a
+    # number with a unit, or from a name that holds one.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[String]
+    # @rbs scope: String
+    # : (Prism::Node?, Set[String], String) -> bool
+    def self.length?: (Prism::Node?, Set[String], String) -> bool
+
+    # The variables, the constants, and the methods whose value may be a
+    # length, by name, with the parameters of a method that a call hands a
+    # Duration, and the nodes of each text that writes a length or names one
+    # of those. A text with neither gives a length no new name.
+    # @rbs texts: Hash[String, String]
+    # @rbs handed: Array[[Prism::Node, String]] -- defs, each with its scope
+    # : (Hash[String, String], Array[[Prism::Node, String]]) -> [Array[[Prism::Node, String]], Set[String]]
+    def self.lengths: (Hash[String, String], Array[[ Prism::Node, String ]]) -> [ Array[[ Prism::Node, String ]], Set[String] ]
+
+    # A local is read in its own text alone.
+    # @rbs names: Set[String]
+    # : (Set[String]) -> Regexp
+    def self.word_of: (Set[String]) -> Regexp
+
+    # Each name of a method that the node gives another one, with that one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[String, String]]
+    def self.renames: (Prism::Node) -> Array[[ String, String ]]
+
+    # The method whose value the node may give, by its name: a call, a name
+    # that is handed on, and a super of a def with that name. A key names no
+    # method.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # : (Prism::Node, Prism::Node) -> String?
+    def self.reader: (Prism::Node, Prism::Node) -> String?
+
+    # @rbs text: String
+    # : (String) -> Array[Prism::Node]
+    def self.nodes_of: (String) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.under: (Prism::Node) -> Array[Prism::Node]
+
+    # Why the value of the call may be of another class than the checker says,
+    # or nil.
+    # @rbs call: Parameters::Call
+    # @rbs timed: bool
+    # @rbs library: ^(String) -> bool
+    # : (Parameters::Call, bool, ^(String) -> bool) -> String?
+    def self.why: (Parameters::Call, bool, ^(String) -> bool) -> String?
+
+    # Whether a method is one of a library.
+    # @rbs reached: String
+    # @rbs library: ^(String) -> bool
+    # : (String, ^(String) -> bool) -> bool
+    def self.from?: (String, ^(String) -> bool) -> bool
+
+    # Whether the call is Ruby's Timeout.timeout, which waits that long and
+    # gives what its block gives.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def self.bounds?: (Parameters::Call) -> bool
+
+    # Whether the checker refuses a sum with a Duration that runs. A call has
+    # no column, so every call of the name on the line must agree.
+    # @rbs diagnostic: Diagnostic
+    # @rbs calls: Array[Parameters::Call] -- the calls on the diagnostic's line
+    # @rbs text: String -- the text of its file
+    # @rbs library: ^(String) -> bool -- as scan takes it
+    # @rbs times: bool -- whether the app has loaded all of Active Support's times
+    # : (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+    def self.runs?: (Diagnostic, Array[Parameters::Call], String, library: ^(String) -> bool, ?times: bool) -> bool
+
+    # Whether the message refuses a time of another class beside a Time, as
+    # in `Time.now - Time.current` and `at < Time.current`: Active Support
+    # lets a Time order each of TIMES, and subtract it to a Float.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> bool
+    def self.beside?: (String, Array[Parameters::Call]) -> bool
+
+    # @rbs type: String
+    # : (String) -> bool
+    def self.times?: (String) -> bool
+
+    # Whether the message refuses a Duration where a method of a library asks
+    # for a whole number. A number's own methods are SIGNS's to answer: they
+    # look at the class of what they get.
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs library: ^(String) -> bool
+    # : (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+    def self.counts?: (String, Array[Parameters::Call], ^(String) -> bool) -> bool
+
+    # The write such as `at += 1.hour` where the diagnostic stands: on its
+    # value, as both checkers say it, or on the whole.
+    # @rbs diagnostic: Diagnostic
+    # @rbs text: String
+    # : (Diagnostic, String) -> untyped
+    def self.write_at: (Diagnostic, String) -> untyped
+
+    # Whether such a write runs: `at += 1.hour`. The message names the type
+    # of the value, or the class that it is written on.
+    # @rbs write: untyped
+    # @rbs message: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (untyped, String, Array[Parameters::Call]) -> bool
+    def self.write_runs?: (untyped, String, Array[Parameters::Call]) -> bool
+
+    # Whether the message may be such a refusal, by its words alone.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.speaks?: (Diagnostic) -> bool
+
+    # Whether the type is a Duration, or one or a number: a nil is refused
+    # for itself.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.lengths?: (String) -> bool
+
+    # @rbs type: String?
+    # @rbs name: String
+    # : (String?, String) -> bool
+    def self.takes?: (String?, String) -> bool
+
+    # The class of one arm of a type: a literal is of its own.
+    # @rbs arm: String
+    # : (String) -> String
+    def self.plain: (String) -> String
+  end
+end

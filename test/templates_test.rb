@@ -110,7 +110,7 @@ class TemplatesTest < Minitest::Test
       assert_includes views, "class ::Sigfactory::Views::ReceiptMailer < ::ActionView::Base\n"
       assert_includes views, "class ::Sigfactory::AnyView < ::ActionView::Base\n"
 
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
       project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
@@ -124,6 +124,37 @@ class TemplatesTest < Minitest::Test
       assert_equal [["app/views/orders/_line.html.erb", 2, "where", "order"], ["app/views/receipt_mailer/receipt.html.erb", 2, "where", "@order"]],
                    queries.map { [_1.path, _1.line, _1.method, _1.origin&.name] }
       assert_empty project.answering_results.results.select { _1.path.start_with?("app/views/") }
+    end
+  end
+
+  # A literal starts with no name, so the call around it says whether the
+  # template or its handler wrote it.
+  def test_whose_a_literal_is
+    source = "é <%= tag_for(1, \"b\") %>\n<%= [2, 3 + 4] %>\n<%= 5 %>\n"
+    text = "@output_buffer.safe_append='é '; @output_buffer.append=( tag_for(1, \"b\") );\n@output_buffer.append=( pick([2, 3 + 4]) );\n@output_buffer.append=( 5 );\n@output_buffer.safe_append=tag_for(6);\n"
+    read = Sigfactory::Templates::Read.new(path: "a.html.erb", checked: "a.html.erb.rb", text: text, lines: 3, view: nil, start: 0, named: {})
+    whose = ->(line, code, argument: true) { Sigfactory::Templates.written(read, source, line, text.lines[line - 1].index(code), argument:) }
+    assert_equal %i[line line], [whose.(1, "1,"), whose.(1, "\"b\"")]
+    assert_equal :handler, whose.(1, "'é")
+    # The handler's `pick` is no word of the template's.
+    assert_equal %i[handler handler handler], [whose.(2, "[2"), whose.(2, "4"), whose.(3, "5")]
+    assert_equal :file, whose.(4, "6")
+    assert_equal :handler, whose.(1, "\"b\"", argument: false)
+    # An operator is no literal, whoever wrote it.
+    assert_equal :handler, whose.(2, "+")
+  end
+
+  # What a call of the template hands to a method that takes less raises.
+  def test_a_literal_that_a_method_does_not_take
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "app/helpers/receipts_helper.rb" => "#{File.read(File.join(dir, "app/helpers/receipts_helper.rb"))}\nmodule ReceiptsHelper\n  def stamped(size) = size\nend\n",
+        "app/views/receipt_mailer/receipt.html.erb" => "<%= stamped(1) %>\n<%= stamped(1, 2) %>\n<%= \"text\" %>\n" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      _, out, = Shop.sigfactory(dir, "check")
+      assert_equal ["app/views/receipt_mailer/receipt.html.erb:2:0: [error] Unexpected positional argument\n"], out.lines.grep(%r{\Aapp/views/})
     end
   end
 
@@ -150,7 +181,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       assert_equal %w[app/views/receipt_mailer/receipt.html.erb], templates.fetch("app/views/receipt_mailer/_total.html.erb").rendered_by
       assert_equal %w[order store_nmae], templates.fetch("app/views/receipt_mailer/_total.html.erb").undeclared_locals
@@ -194,7 +225,7 @@ class TemplatesTest < Minitest::Test
       assert_includes any, "  include ::Sigfactory::RouteUrlHelpers\n"
       refute_includes any, "Sigfactory::RoutePathHelpers"
 
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       project = Sigfactory::Project.open(dir)
       project.reading(facts.libraries&.loaded || [])
       project.templating(Sigfactory::Templates.read(facts, [RENDERS]))
@@ -206,6 +237,62 @@ class TemplatesTest < Minitest::Test
   # app turns templates on, as one a Ruby file names does. One that answers
   # any call through method_missing, as a Builder does, is an untyped
   # constant: a skeleton would refuse the calls that work.
+  # The checker narrows a local after a test and no instance variable.
+  def test_a_variable_that_can_be_nil_is_read_through_a_local
+    code = "x = 1; if @order; \"é\"; @order.number; end;\n@orders.size; {order: @order}\n"
+    read = Sigfactory::Templates::Read.new(path: "a.erb", checked: "a.erb.rb", text: "class V; def template(); #{code}\nend; end\n", lines: 2, view: "V", start: 25, named: {})
+    told = Sigfactory::Templates.with_locals(read, %w[@order @other])
+
+    assert_equal "class V; def template(); order_ = @order; other_ = @other; x = 1; if order_; \"é\"; order_.number; end;\n@orders.size; {order: order_}\n\nend; end\n", told.text
+    assert_equal({ "order_" => "@order", "other_" => "@other" }, told.named)
+    assert_same read, Sigfactory::Templates.with_locals(read, [])
+    held = Sigfactory::Templates.with_locals(read, %w[@order @other], %w[@order])
+    assert_includes held.text, "order_ = @order || ::Kernel.raise; "
+    assert_equal told.named, held.named
+  end
+
+  def test_no_local_stands_in_where_the_template_could_tell
+    local = ->(code) { Sigfactory::Templates.local_of(code, "@order") }
+
+    assert_equal "order_", local.("@o << '<p class=\"def\">'; @order.number\n")
+    assert_nil local.("defined?(@order) && @order.number\n")
+    assert_nil local.("order_ = 1; @order.number\n")
+    assert_nil local.("def shown = @order\n")
+    assert_nil local.("binding.local_variables; @order\n")
+    assert_nil Sigfactory::Templates.local_of("@Order", "@Order")
+  end
+
+  def test_a_guard_in_a_template_keeps_nil_away_and_the_check_names_the_variable
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "app/controllers/orders_controller.rb" => <<~RUBY, "app/views/orders/show.html.erb" => <<~ERB }.each do |path, text|
+        class OrdersController < ActionController::Base
+          def show
+            return if params[:none]
+
+            @shown = Order.find(params[:id])
+          end
+        end
+      RUBY
+        <% if @shown %>
+          <%= @shown.id %>
+          <%= @shown.nmae %>
+        <% end %>
+        <%= @shown.id %>
+      ERB
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\nSigfactory.infer_types = true\n", mode: "a")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      found = out.lines.grep(%r{\Aapp/views/orders/show})
+
+      assert_equal %w[3 5], found.map { _1.split(":")[1] }, out + err
+      refute_match(/\bshown_/, out)
+    end
+  end
+
   def test_a_constant_only_a_template_names_is_asked_about
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -213,13 +300,17 @@ class TemplatesTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "<%= Erubi.h(store_name) %>\n<%= Builder::XmlMarkup.new.receipt %>\n")
       # Action View loads Builder only when it compiles a Builder template.
-      File.write(File.join(dir, "config/initializers/builder.rb"), "require \"builder\"\n")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
+      # An initializer that names the class, as one does to mix a module into
+      # it, changes nothing where the check reads that file.
+      File.write(File.join(dir, "config/initializers/builder.rb"), "require \"builder\"\nBuilder::XmlMarkup.prepend(Module.new)\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\nSigfactory.check_scripts = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_empty on.lines.grep(%r{\Aapp/views/}), on
-      assert_includes File.read(File.join(dir, ".sigfactory/facts.json")), "\"name\": \"Erubi\""
-      refute_includes File.read(File.join(dir, ".sigfactory/facts.json")), "\"name\": \"Builder::XmlMarkup\""
-      assert_equal ["Builder::XmlMarkup"], Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).untyped_constants
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
+      outside = (facts.outside || []).map { _1.namespace.name }
+      assert_includes outside, "Erubi"
+      refute_includes outside, "Builder::XmlMarkup"
+      assert_equal ["Builder::XmlMarkup"], facts.untyped_constants
       assert_includes File.read(File.join(dir, "sig/sigfactory/builder/xml_markup.rbs")), "::Builder::XmlMarkup: untyped\n"
       _, listed, = Shop.sigfactory(dir, "untyped")
       assert_includes listed, "Builder::XmlMarkup answers any call through method_missing", listed
@@ -264,7 +355,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       order = templates.fetch("app/views/orders/_label.html.erb")
       assert_equal ["::OrdersController"], order.owners
@@ -317,7 +408,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       assert_equal [%w[::OrdersController], %w[::OrdersController]], templates.fetch("app/views/shared/_badged.html.erb").then { [_1.owners, _1.rendered_by] }
       assert_equal %w[::CartsController], templates.fetch("app/views/carts/_note.html.erb").owners
@@ -353,7 +444,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       badged = templates.fetch("app/views/shared/_badged.html.erb")
       assert_equal [%w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
@@ -385,7 +476,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       left = templates.fetch("app/views/shared/_left.html.erb")
       assert_equal [nil, "no render sigfactory reads names it and its folder is no controller's or mailer's, so the views it runs in are not known"],
@@ -409,7 +500,7 @@ class TemplatesTest < Minitest::Test
       end
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       links = templates.fetch("app/views/shared/_links.html.erb")
       assert_equal [nil, %w[::CartsController ::OrdersController], %w[app/views/carts/show.html.erb app/views/orders/show.html.erb]],
@@ -473,7 +564,7 @@ class TemplatesTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_templates = true\n", mode: "a")
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: [])
       assert_equal [0, ""], [status, err]
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       templates = facts.templates.to_h { [_1.path, _1] }
       links = templates.fetch("app/views/shared/_links.html.erb")
       # The partial yields, as a method's body can, and its local is read
@@ -507,27 +598,31 @@ class TemplatesTest < Minitest::Test
     end
   end
 
-  # The check prints what the checker finds in a template only where
-  # config/sigfactory.rb turns templates on, and untyped names a template
+  # The check prints what the checker finds in a template unless
+  # config/sigfactory.rb turns templates off, and untyped names a template
   # no handler compiled.
-  def test_the_check_reads_templates_only_when_the_app_turns_them_on
+  def test_the_check_reads_templates_unless_the_app_turns_them_off
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       CHECKED.merge(VIEWS.slice("app/views/receipt_mailer/receipt.text.broken", "config/initializers/broken_handler.rb")).each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
-      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_empty off.lines.grep(%r{\Aapp/views/})
-
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["app/views/receipt_mailer/receipt.html.erb:1:0"], on.lines.grep(%r{\Aapp/views/}).map { _1[/\A[^:]+:\d+:\d+/] }
       assert_includes on, "store_nmae"
+      %w[app/views app/views/receipt_mailer/receipt.html.erb].each do |path|
+        _, scoped, = Shop.sigfactory(dir, "check", "--no-baseline", path)
+        assert_includes scoped, "store_nmae", path
+      end
 
       status, untyped, = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status
       assert_includes untyped.lines, "app/views/receipt_mailer/receipt.text.broken template: its handler (broken) raised ArgumentError: this handler compiles nothing, so the checker does not read it\n"
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = false\n", mode: "a")
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\A(app/views|config/routes)})
     end
   end
 
@@ -615,7 +710,7 @@ class TemplatesTest < Minitest::Test
       end
       status, out, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
       assert_equal [0, ""], [status, err]
-      assert_equal "wrote 2 compiled templates, 1 unread, and 8 noted files to tmp/compiled\n", out
+      assert_equal "wrote 2 compiled templates, 1 unread, and 13 noted files to tmp/compiled\n", out
       folder = File.join(dir, "tmp/compiled")
 
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
@@ -624,7 +719,7 @@ class TemplatesTest < Minitest::Test
                      { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.text.broken", "handler" => "broken",
                        "reason" => "its handler (broken) raised ArgumentError: this handler compiles nothing" },
                      { "default_render" => ["::ReceiptMailer#receipt"], "path" => "app/views/receipt_mailer/receipt.text.ruby", "handler" => "ruby", "compiled" => "app/views/receipt_mailer/receipt.text.ruby.rb" }
-                   ] }, listed.except("forwards", "noted", "routes", "unsettled_routes"))
+                   ] }, listed.except("apart", "forwards", "noted", "routes", "unsettled_routes"))
       # helper_method makes the view class declare the mailer's method.
       assert_equal ["::ReceiptMailer#store_name"], listed.fetch("forwards").fetch("::Sigfactory::Views::ReceiptMailer#store_name")
       refute File.exist?(File.join(folder, "app/views/receipt_mailer/receipt.text.broken.rb"))
@@ -663,11 +758,13 @@ class TemplatesTest < Minitest::Test
 
   # The checker reads some Ruby files with notes that a tool running it
   # on the plain files never sees. The checked command writes those texts,
-  # which keep every line and column and add only comments, with their
-  # calls, and the compiled templates only where the app turns them on.
+  # which keep every line and column, add comments, and write a def with
+  # `end` where a note has to stand in it (Implements.with_ends), with their
+  # calls, and the compiled templates unless the app turns them off.
   def test_the_checked_command_writes_the_noted_texts_and_their_calls
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = false\n", mode: "a")
       status, out, err = Shop.sigfactory(dir, "checked", "tmp/checked")
       assert_equal [0, ""], [status, err]
       folder = File.join(dir, "tmp/checked")
@@ -676,7 +773,7 @@ class TemplatesTest < Minitest::Test
       assert_equal written, File.read(File.join(dir, "Steepfile"))
       assert_includes File.read(File.join(folder, "Steepfile")), 'check "app"'
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
-      assert_empty listed.fetch("templates"), "the shop does not turn the templates on"
+      assert_empty listed.fetch("templates"), "the shop turns the templates off"
       assert_empty listed.fetch("routes")
       assert_empty listed.fetch("unsettled_routes")
       noted = listed.fetch("noted")
@@ -688,7 +785,9 @@ class TemplatesTest < Minitest::Test
         assert_equal "noted/#{entry.fetch("path")}", entry.fetch("text")
         assert_equal [Digest::SHA256.hexdigest(original), Digest::SHA256.hexdigest(text)], entry.values_at("original", "digest")
         refute_equal original, text
-        # The same tree at the same lines and columns: only comments differ.
+        # The same tree at the same lines and columns, but for those defs:
+        # only comments differ.
+        original = Sigfactory::Implements.with_ends(Prism.parse(original).value, original)
         assert_equal Prism.parse(original).value.inspect, Prism.parse(text).value.inspect, entry.fetch("path")
         assert_equal original.lines.size, text.lines.size, entry.fetch("path")
         text.lines.zip(original.lines).each { |noted_line, line| assert noted_line.start_with?(line.chomp), entry.fetch("path") }

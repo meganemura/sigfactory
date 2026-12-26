@@ -1,0 +1,58 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "devise/record_mails: forwards Devise::Models::Authenticatable#devise_mailer",
+      "premises": [
+        {
+          "gem": "devise",
+          "path": "lib/devise/models/authenticatable.rb",
+          "key": "Devise::Models::Authenticatable#devise_mailer@0",
+          "bodies": [
+            "9d553b089551c04c1ad062a4698c2b3bb72e112c8276dea8a56f0668be179885"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "devise",
+          "path": "lib/devise.rb",
+          "key": "Devise.mailer@0",
+          "bodies": [
+            "796f5e83e4aa2b4967e7dea6bcc5b7618db0277f5ae8c33c5ad8b0c966a18825"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "devise",
+          "path": "lib/devise.rb",
+          "key": "Devise::Getter#get@0",
+          "bodies": [
+            "87bd9591bc779f9cf75899a77340671de15c22fa8686575ad7019ee991b86ede"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no class method that a gem gives a mailer, handed a record of Devise first, defines a method on another class than the mailer, makes a helper method of its views with no word of it in the file of the method, or writes a variable that the mailers above it share, as the settings of a mailer are; and no record of Devise gives Ruby code as its to_s, which helper_method would run as part of the def it writes"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "Devise::Models::Authenticatable#devise_mailer"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

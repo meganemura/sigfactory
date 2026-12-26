@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "json"
 require "prism"
 require "set"
+require_relative "trees"
 
 module Sigfactory
   # Pure: what the last round of the rounds saw and decided in, a ledger
@@ -61,7 +63,7 @@ module Sigfactory
     UNTRACED = "untraced" #: String
 
     # The columns LedgerCheck reads, and after them what a person reads.
-    HEAD = %w[row_id layer assumes deps kind type reason].freeze #: Array[String]
+    HEAD = %w[row_id layer assumes_json deps kind type reason].freeze #: Array[String]
 
     # The id of a method's row.
     # @rbs owner: String
@@ -81,9 +83,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs asked: Array[Results::Method]
     # @rbs hypotheses: Hash[String, Array[String]]
-    #: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
-    def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, hypotheses: {})
+    #: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+    def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, asked: [], hypotheses: {})
       defs = texts.flat_map { |path, text| defs_of(path, text) }
       by_path = defs.group_by(&:path)
       calls_in = calls.group_by { |call| innermost(by_path.fetch(call.path, []), call.line) }
@@ -145,6 +148,8 @@ module Sigfactory
           traced << id
         end
       end
+      # The type of a method holds what the methods ahead of it give too.
+      asked.each { |method| method.ahead.each { |other| reading[method_id(method.owner, method.name, method.singleton)] << method_id(other, method.name, method.singleton) } }
       delegations.each do |delegation|
         id = method_id(delegation.owner, delegation.name, false)
         next unless methods.key?(id)
@@ -338,13 +343,14 @@ module Sigfactory
     end
 
     # The ledger as LedgerCheck reads it: tab-separated, with a head line.
+    # JSON keeps commas inside a hypothesis distinct from list boundaries.
     # A tab or a line break in a reason would split a row, so they read as
     # spaces.
     # @rbs rows: Array[Row]
     #: (Array[Row]) -> String
     def self.tsv(rows)
       lines = rows.sort_by { [_1.layer, _1.id] }.map do |row|
-        [row.id, row.layer.to_s, row.assumes.join(","), row.deps.join(","), row.kind, row.type.to_s, row.reason.to_s].map { _1.tr("\t\n", "  ") }.join("\t")
+        [row.id, row.layer.to_s, JSON.generate(row.assumes), row.deps.join(","), row.kind, row.type.to_s, row.reason.to_s].map { _1.tr("\t\n", "  ") }.join("\t")
       end
       ([HEAD.join("\t")] + lines).join("\n") + "\n"
     end
@@ -377,7 +383,7 @@ module Sigfactory
           node.compact_child_nodes.each { walk.call(_1, reads) }
         end
       end
-      walk.call(Prism.parse(text).value, nil)
+      walk.call(Trees.parse(text).value, nil)
       found
     end
 

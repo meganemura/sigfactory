@@ -9,7 +9,7 @@ What a controller gives from `head`, and from a private wrapper that ends in `he
 - A wrapper of a controller whose one statement is `head` with a literal status gives `true`.
 - A wrapper whose one statement is a `respond_to` gives the union of what its arms give: `true` for `head`, and `::Integer` for a `redirect_to` of a string or of a path helper that the route contract typed, with plain arguments. A redirect counts only where the redirect contract wrote.
 - Each wrapper keeps its visibility, and the `respond_to` of a wrapper gets a note for the checker at the end of its line in a copy of the checked file (`end #: (::Integer | true)`). The application's own file stays as it is.
-- A write of an instance variable in the block of `respond_to`, or in a format block written straight in it, counts as a write on the controller where the switch `SIGFACTORY_RESPONSE_BLOCKS` is on (`keeps_self`): Action Pack keeps the blocks and runs them with `call`.
+- A write of an instance variable in the block of `respond_to`, or in a format block written straight in it, counts as a write on the controller (`keeps_self`): Action Pack keeps the blocks and runs them with `call`.
 - Variant blocks, implicit responses, formats with no block or another format, arms with other bodies, and a controller that defines `head`, `redirect_to`, or `respond_to` stay unresolved.
 
 ## What it stands on

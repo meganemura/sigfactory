@@ -11,15 +11,21 @@ module Sigfactory
   # itself too, so that it knows each one it read. It also reads what the
   # app's own files claim, which FalseSignatures holds against the app.
   class Declarations
-    @method_names: Set[String]?
-
-    @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
-
-    @methods: Array[FalseSignatures::Claims::Method]
+    @namespaces: Array[FalseSignatures::Claims::Namespace]
 
     @constants: Array[FalseSignatures::Claims::Constant]
 
-    @namespaces: Array[FalseSignatures::Claims::Namespace]
+    @methods: Array[FalseSignatures::Claims::Method]
+
+    @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
+
+    @interface_names: Hash[String, Array[String]]?
+
+    @method_names: Set[String]?
+
+    @library: Set[String]
+
+    @answers: Hash[[ String, Symbol, String ], bool]?
 
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
@@ -33,13 +39,25 @@ module Sigfactory
     # How the cache spells a member's kind.
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
-    # name written.
+    # name written. A pure one is a reader that the checker takes to give the
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one. An aliased one is no member but
+    # the name that a class or module alias stands for, as written.
     KINDS: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
     # : (String) -> Array[String]
     def self.app_files: (String) -> Array[String]
+
+    # The generated interfaces that the app's own signature files name, each
+    # by its methods, as the file of the interfaces has them now. The name
+    # does not say the methods for sure ("_Needs_index" may be `[]` or
+    # `index`), so where that file is gone or does not parse, there is none,
+    # and the checker says that the name is unknown.
+    # @rbs root: String
+    # : (String) -> Hash[Array[String], String]
+    def self.held_interfaces: (String) -> Hash[Array[String], String]
 
     # Parses the app's own signature files first, so that one that does not
     # parse stops sigfactory before it reads the libraries. Parsing the library
@@ -51,6 +69,9 @@ module Sigfactory
     # @rbs cache: String?
     # : (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
     def self.read: (String, Array[RBS::EnvironmentLoader], ?cache: String?) -> Declarations
+
+    # The interfaces that Signatures writes whatever the parameters ask for.
+    attr_accessor held_interfaces: Hash[Array[String], String]
 
     # What the library files declare, from the cache when the files are the
     # ones it was written from.
@@ -89,20 +110,112 @@ module Sigfactory
     # : (untyped) -> Hash[Symbol, untyped]?
     def self.revive: (untyped) -> Hash[Symbol, untyped]?
 
-    # Writes the cache beside a .gitignore that keeps the folder out of the
-    # app's history: the key names files by their place on this machine. A
-    # cache that cannot be written costs the next read its speed only, so a
-    # failure to write it never stops sigfactory.
     # @rbs path: String
     # @rbs key: String
     # @rbs entries: Hash[String, Hash[Symbol, untyped]]
     # : (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
     def self.store: (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
 
+    # A text with a type that gives a block another self, as `[self: Other]`.
+    OTHER_SELF: Regexp
+
+    # The methods that some text declares with a block, or a proc, that runs
+    # on another self, by name: the caller knows no more of a call than its
+    # name. An alias of one counts, in whatever text it stands.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.other_selves: (Array[String]) -> Set[Symbol]
+
+    # The names with those that some text declares as an alias of one.
+    # @rbs names: Set[Symbol]
+    # @rbs texts: Array[String]
+    # : (Set[Symbol], Array[String]) -> Set[Symbol]
+    def self.with_aliases: (Set[Symbol], Array[String]) -> Set[Symbol]
+
+    # A text with a method that never returns.
+    STOPPING: Regexp
+
+    # The methods that some text declares never to return, by name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.stopping: (Array[String]) -> Set[Symbol]
+
+    # A text with a block that may be handed an Array or something else.
+    MIXED_BLOCK: Regexp
+
+    # The methods that some text declares with a block that is handed an
+    # Array or something else, as `String#scan` hands one, by name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.mixed_blocks: (Array[String]) -> Set[Symbol]
+
+    # A type that is a list, a hash, a set, a tuple, or a record whose
+    # elements have a type, and one that holds another.
+    LISTED: Regexp
+
+    LISTS: Regexp
+
+    # The methods whose type in some text gives a collection, by name, each
+    # with whether that one may hold another, and by their full names, as the
+    # checker writes what a call reached. A name that says nothing of its
+    # elements, as an alias and a class below Array do, counts as one of both.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> [Hash[Symbol, bool], Set[String]]
+    def self.listing: (Array[String]) -> [ Hash[Symbol, bool], Set[String] ]
+
+    # The methods that some text declares with type parameters of their own,
+    # or with a result that may be nil though its type does not say so: by
+    # name, the classes and modules that do, written `singleton(::IO)` for a
+    # method of the class itself. What a call of one gives does not stand in
+    # its type alone. An alias of a name that its own class does not declare
+    # may be of any other's.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[String, Set[String]]
+    def self.unsaid: (Array[String]) -> Hash[String, Set[String]]
+
+    # Whether each method of the name that a text declares gives a String.
+    # @rbs texts: Array[String]
+    # @rbs name: Symbol
+    # : (Array[String], Symbol) -> bool
+    def self.text?: (Array[String], Symbol) -> bool
+
+    # Whether a type, or one in it, has a self of its own.
+    # @rbs type: untyped -- a method type, or a type
+    # : (untyped) -> bool
+    def self.other_self?: (untyped) -> bool
+
     # The file's directives, such as `use`, and its declarations.
     # @rbs buffer: RBS::Buffer
     # : (RBS::Buffer) -> [Array[RBS::AST::Directives::t], Array[RBS::AST::Declarations::t]]
     def self.parse: (RBS::Buffer) -> [ Array[RBS::AST::Directives::t], Array[RBS::AST::Declarations::t] ]
+
+    self.@kept: Hash[String, Array[RBS::AST::Declarations::t]]?
+
+    self.@latest: Hash[String, String]?
+
+    # How many texts `kept` holds: twice what the rounds of a small app ask
+    # about, so a run finds each again and a long process does not grow.
+    KEPT: Integer
+
+    # The name of a text whose file the caller does not say.
+    UNNAMED: String
+
+    # The declarations of a text, parsed once however many readers ask and
+    # under whatever name. The rounds ask several questions, one after the
+    # other, of the same signatures, and most of these change in no round.
+    # Where a file has a new text, the one before goes: a model's file is
+    # large, and its declarations are many times as large as the text. The
+    # text that nobody asked about for the longest time goes too, once there
+    # are KEPT.
+    #
+    # A place in a declaration names the file that asked first, so a caller
+    # that needs places parses the file itself. The list is the caller's own,
+    # which some empty as they read it. The declarations in it are
+    # everyone's, and nothing changes one.
+    # @rbs name: String
+    # @rbs text: String
+    # : (String, String) -> Array[RBS::AST::Declarations::t]
+    def self.kept: (String, String) -> Array[RBS::AST::Declarations::t]
 
     # Each class or module as all of its declarations together say: its
     # type parameters, whether one names a superclass or a self type,
@@ -141,7 +254,8 @@ module Sigfactory
     # what other signatures declare, such as sigfactory's own, which are not
     # among these declarations. A name that resolves to nothing, or to a
     # class or module alias, whose name is not the class's own, is claimed
-    # with no name, and so is every one in a file with directives.
+    # with no name, and so is one in a file with directives unless it is
+    # written from the top, as `::Order`, which no directive changes.
     # @rbs known: ^(String) -> bool
     # : (?^(String) -> bool) -> FalseSignatures::Claims
     def claims: (?^(String) -> bool) -> FalseSignatures::Claims
@@ -149,6 +263,20 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def declared?: (String) -> bool
+
+    # Whether the signatures of a library declare the name, whatever the
+    # app's own files add to it.
+    # @rbs name: String
+    # : (String) -> bool
+    def library?: (String) -> bool
+
+    # Whether the app's own signature files alone declare the name, and no
+    # library's do. They often give a few methods of a gem's class that has
+    # no signature of its own, so where a library defines the class, its
+    # other methods are missing from the signatures and not from the class.
+    # @rbs name: String
+    # : (String) -> bool
+    def own?: (String) -> bool
 
     # Every class and module the declarations name.
     # : () -> Array[String]
@@ -158,6 +286,18 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def alias?: (String) -> bool
+
+    # The name of the class or module itself: what an alias stands for, and
+    # any other name as it is. RBS takes no second declaration of an alias,
+    # so whatever adds to such a class is written on this name. Ruby and the
+    # libraries move their classes and leave the old name as an alias, as
+    # rbs 4.4 does with Monitor, so a name may be an alias under one version
+    # and a class under another. An alias of a name that no signature
+    # declares stays as it is, and alias? still says so.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) -> String
+    def real_name: (String, ?Set[String]) -> String
 
     # The type parameters as RBS spells them, such as "out T < Integer".
     # @rbs name: String
@@ -175,6 +315,13 @@ module Sigfactory
     # : (String) -> bool
     def module?: (String) -> bool
 
+    # Whether a library's signatures declare the name as a module, or an alias
+    # stands for one of theirs. A module of the app's own that its signature
+    # files open, for one method of it, is none.
+    # @rbs name: String
+    # : (String) -> bool
+    def library_module?: (String) -> bool
+
     # @rbs name: String
     # : (String) -> bool
     def self_type?: (String) -> bool
@@ -188,6 +335,24 @@ module Sigfactory
     # : (String, Symbol, String) -> bool
     def member?: (String, Symbol, String) -> bool
 
+    # The readers whose value the checker takes to stand until it sees a
+    # change, as it names what a call reached (`::URI::Generic#host`), with
+    # their aliases.
+    # : () -> Set[String]
+    def pure: () -> Set[String]
+
+    # The names of the objects' readers that some declaration says give a
+    # number and that some declaration has a writer for, as `open_timeout`.
+    # : () -> Set[String]
+    def written_numbers: () -> Set[String]
+
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    # : () -> Set[String]
+    def taking_blocks: () -> Set[String]
+
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any
     # object it is handed, as Enumerable calls each, so such a name is
@@ -196,17 +361,30 @@ module Sigfactory
     # : (String) -> bool
     def method_named?: (String) -> bool
 
+    # Whether an interface declares a method of the name. A library calls
+    # such a method on an object it is handed and reads what it gives, as
+    # `IO.copy_stream` does with `write`.
+    # @rbs method: String
+    # : (String) -> bool
+    def interface_method?: (String) -> bool
+
+    # The names of the interfaces that declare a method of the name, with no
+    # leading colons.
+    # @rbs method: String
+    # : (String) -> Array[String]
+    def interfaces_with: (String) -> Array[String]
+
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or
     # extends, for a :singleton one, declares it as an instance method. A
     # written name is tried in the namespaces of the owner's name, innermost
-    # first, then at the top.
+    # first, then at the top. The answer is kept until another declaration
+    # comes, since the writer asks the same again for every class below.
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs method: String
-    # @rbs seen: Set[String]
-    # : (String, Symbol, String, ?Set[String]) -> bool
-    def answers?: (String, Symbol, String, ?Set[String]) -> bool
+    # : (String, Symbol, String) -> bool
+    def answers?: (String, Symbol, String) -> bool
 
     # Whether one of the classes or modules mixes the module in the way
     # given (:include, :extend, or :prepend), as a signature writes it, or
@@ -219,6 +397,15 @@ module Sigfactory
     def mixes?: (Array[String], Symbol, String, ?Set[String]) -> bool
 
     private
+
+    # answers?, with the ones already looked in, since a module may include
+    # one that includes it.
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs method: String
+    # @rbs seen: Set[String]
+    # : (String, Symbol, String, Set[String]) -> bool
+    def declares?: (String, Symbol, String, Set[String]) -> bool
 
     # @rbs owner: String
     # @rbs written: String
@@ -298,6 +485,17 @@ module Sigfactory
     # : (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
     def member: (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
 
+    # Whether a type names one of Ruby's numbers.
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def number?: (untyped) -> bool
+
+    # Whether a block's type says more than that there is one, as
+    # `(untyped) -> untyped` does.
+    # @rbs block: untyped
+    # : (untyped) -> bool
+    def typed_block?: (untyped) -> bool
+
     # Whether an instance method can hand its receiver on, as `tap` and
     # Active Record's `reload` say with `self`: :returns_self where every
     # overload returns exactly the receiver, :mentions_self where some
@@ -320,6 +518,13 @@ module Sigfactory
     def names_receiver?: (RBS::Types::t) -> bool
 
     public
+
+    # The modules that the declarations of a class or module include or
+    # prepend, and those of these.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) -> Set[String]
+    def mixed_into: (String, ?Set[String]) -> Set[String]
 
     # The instance methods the class or module declares, then those of the
     # modules its declarations include, latest first as Ruby looks there,

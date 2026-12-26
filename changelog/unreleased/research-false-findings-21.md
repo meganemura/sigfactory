@@ -1,0 +1,3 @@
+- With types from bodies on, a class whose own method runs `new` by a name it is given, `def self.render(way) = public_send(way, 1)` with `render(:new)`, no longer gives the parameters of its `initialize` the types of its written calls of `new` alone. The names that take an action, such as `render` and `only:`, and `==` had been read as taking no method's name, also where the class has a method of its own under them.
+- `sigfactory rbs` reads an app that holds `nil` or an encoding in a constant again, as `DEFAULT = nil` in a model does. It had stopped with "undefined method 'new' for class '#<Class:NilClass>'".
+- A log in an app's folder with one JSON value on each line no longer counts as Ruby code that may replace the app's methods.

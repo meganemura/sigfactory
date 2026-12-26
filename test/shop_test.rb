@@ -31,14 +31,10 @@ class ShopTest < Minitest::Test
 
   ORDER_COLUMNS = "(columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)"
 
-  # What Steep cannot follow in the shop. In the concern: a method defined
-  # in a block that Ruby runs in another module. In Order: a method defined
-  # in a scope's block, which Steep reads as the model's.
-  STEEP = <<~TEXT
-    app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
-    app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
-    app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
-  TEXT
+  # What the check says of the shop, which routes to a controller it does not
+  # have.
+  ROUTE = "config/routes.rb:4:0: [warning] Cannot find the declaration of constant: `OrdersController`"
+  STEEP = "#{ROUTE}\n"
 
   def setup = Shop.require!(self)
 
@@ -49,8 +45,28 @@ class ShopTest < Minitest::Test
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
       status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
-      assert_equal File.read(File.join(Shop::DIR, ".sigfactory/facts.json")), out
-      assert_equal out, File.read(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal Shop.facts.to_json, out
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+    end
+  end
+
+  # The facts on disk name the standard libraries the app can call, so
+  # another read of the same app boots it once. With no facts, the first
+  # boot says which they are, and the second reads with them.
+  def test_facts_boots_the_app_once_where_its_libraries_did_not_change
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      boots = File.join(dir, "tmp-boots")
+      File.write(File.join(dir, "config/initializers/boots.rb"), "File.write(#{boots.inspect}, \"boot\n\", mode: \"a\")\n")
+      written = [2, 1].map do |expected|
+        FileUtils.rm_f(boots)
+        FileUtils.rm(File.join(dir, ".sigfactory/facts.json")) if expected == 2
+        status, _, err = Shop.sigfactory(dir, "facts")
+        assert_equal 0, status, err
+        assert_equal expected, File.readlines(boots).size
+        Shop.facts_files(File.join(dir, ".sigfactory"))
+      end
+      assert_equal written.first, written.last
     end
   end
 
@@ -76,8 +92,8 @@ class ShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
-      assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check")
-      assert_equal File.read(File.join(Shop::DIR, ".sigfactory/facts.json")), File.read(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal [1, STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check")
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -123,11 +139,11 @@ class ShopTest < Minitest::Test
   def test_check_reports_what_steep_cannot_follow_and_names_each_planted_mistake
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [1, STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "8 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "6 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -172,15 +188,12 @@ class ShopTest < Minitest::Test
       "sigfactory": 2,
       "diagnostics": [
         {"path":"app/mailers/receipt_mailer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `id`: its receiver is untyped","count":1},
-        {"path":"app/models/concerns/labelled.rb","id":"Ruby::UndeclaredMethodDefinition","message":"Method `::Labelled#label_prefix` is not declared in RBS","count":1},
         {"path":"app/models/concerns/labelled.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `human`: its receiver is untyped","count":1},
         {"path":"app/models/current.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `name`: its receiver is untyped","count":1},
         {"path":"app/models/customer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `downcase`: its receiver is untyped","count":1},
         {"path":"app/models/customer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `strip`: its receiver is untyped","count":1},
         {"path":"app/models/money.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `is_a?`: its receiver is untyped","count":1},
         {"path":"app/models/money.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `nil?`: its receiver is untyped","count":1},
-        {"path":"app/models/order.rb","id":"Ruby::NoMethod","message":"Type `::Order` does not have method `order`","count":1},
-        {"path":"app/models/order.rb","id":"Ruby::UndeclaredMethodDefinition","message":"Method `::Order#newest_first` is not declared in RBS","count":1},
         {"path":"app/models/parcel.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `>`: its receiver is untyped","count":1},
         {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `inspect`: its receiver is untyped","count":1},
         {"path":"app/models/typed_id.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `instance_of?`: its receiver is untyped","count":1},
@@ -189,8 +202,6 @@ class ShopTest < Minitest::Test
         {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `join`: its receiver is untyped","count":1},
         {"path":"app/services/overrides/error_summary_override.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `uniq`: its receiver is untyped","count":1},
         {"path":"app/services/payments/card_charge.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `total`: its receiver is untyped","count":1},
-        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `order_path`: its receiver is untyped","count":1},
-        {"path":"app/services/receipt_link.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `url_helpers`: its receiver is untyped","count":2},
         {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `line_items`: its receiver is untyped","count":1},
         {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `orders`: its receiver is untyped","count":1},
         {"path":"app/services/restock.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `pluck`: its receiver is untyped","count":1},
@@ -198,12 +209,11 @@ class ShopTest < Minitest::Test
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `*`: its receiver is untyped","count":2},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":3},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `==`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `fetch`: its receiver is untyped","count":1},
-        {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `keys`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `map`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `min_by`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `price`: its receiver is untyped","count":1},
         {"path":"app/services/shipping_quote.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `zone`: its receiver is untyped","count":1},
+        {"path":"config/routes.rb","id":"Ruby::UnknownConstant","message":"Cannot find the declaration of constant: `OrdersController`","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `+`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `cents`: its receiver is untyped","count":1},
         {"path":"test/support/receipt_printer.rb","id":"Sigfactory::UntypedCall","message":"Steep cannot check the call to `count`: its receiver is untyped","count":1},
@@ -225,15 +235,15 @@ class ShopTest < Minitest::Test
   def test_the_baseline_hides_what_was_there_and_check_prints_what_is_new
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       assert_equal SHELF, File.read(File.join(dir, ".sigfactory/baseline.json"))
-      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json is up to date\n0 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       labelled = File.join(dir, "app/models/concerns/labelled.rb")
       File.write(labelled, "\n#{File.read(labelled)}")
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED.sub("  end\nend\n", "    1 + \"a\"\n  end\nend\n"))
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "6 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
         app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)
@@ -266,11 +276,11 @@ class ShopTest < Minitest::Test
       File.write(item, File.read(item).sub("  before_validation { self.sku = sku.to_s.strip }\n", "  before_validation do\n    self.sku = sku.strip\n  end\n"))
       in_block = "app/models/line_item.rb:15:19: [error] LineItem#sku can be nil here. This before_validation block runs before the record is saved. nil has no method strip.\n"
       assert_equal [1, in_block, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (53 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (46 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
 
       File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", "  def upcase_sku\n    self.sku = sku.upcase\n  end\n"))
       in_method = "app/models/line_item.rb:26:19: [error] LineItem#sku can be nil here. upcase_sku runs before the record is saved: it is a before_save callback. nil has no method upcase.\n"
-      assert_equal [1, in_method, "1 diagnostic (53 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, in_method, "1 diagnostic (46 in the baseline)\n"], Shop.sigfactory(dir, "check")
     end
   end
 
@@ -297,7 +307,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       status, out, err = Shop.sigfactory(dir, "assumed")
       assert_equal 0, status
       assert_includes out, "ActionController::Metal#session: the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise\n"
-      assert_equal "1251 assumptions of the types sigfactory ships\n0 reads taken as reads of a saved record\n", err
+      assert_equal "2279 assumptions of the types sigfactory ships\n36 types written by hand; 15 of them stand on the writer alone at some place\n0 reads taken as reads of a saved record\n", err
 
       File.write(item, File.read(item).sub("  private\n", <<~RUBY.gsub(/^(?=.)/, "  ") + "\n  private\n"))
         def label
@@ -310,7 +320,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       assert_equal [0, "", "0 diagnostics\n#{one}"], Shop.sigfactory(dir, "check", "--no-baseline", "app/models/line_item.rb")
       assert_equal [0, "", ""], Shop.sigfactory(dir, "check", "--no-baseline", "--json", "app/models/line_item.rb")
       row = "app/models/line_item.rb:18:8: LineItem#sku can be nil if label runs before the record is saved. nil has no method upcase.\n"
-      assert_equal [0, row, "1 read taken as a read of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed"))
+      assert_equal [0, row, "36 types written by hand; 15 of them stand on the writer alone at some place\n1 read taken as a read of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed"))
       assert_equal [0, "", "0 reads taken as reads of a saved record\n"], saved_reads(Shop.sigfactory(dir, "assumed", "app/models/order.rb"))
 
       File.write(item, File.read(item).sub("  def upcase_sku = self.sku = sku.to_s.upcase\n", <<~RUBY.gsub(/^(?=.)/, "  ")))
@@ -409,13 +419,13 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
   def test_a_stale_baseline_is_reported_and_fails_a_frozen_check
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
-      gone = %(    {"path":"app/models/order.rb","id":"Ruby::NoMethod","message":"Type `::Order` does not have method `staus`","count":2},\n)
+      gone = %(    {"path":"app/models/customer.rb","id":"Ruby::NoMethod","message":"Type `::Customer` does not have method `nmae`","count":2},\n)
       File.write(File.join(dir, ".sigfactory/baseline.json"), SHELF.sub(%(  "diagnostics": [\n), %(  "diagnostics": [\n#{gone})))
       stale = "sigfactory: .sigfactory/baseline.json holds 2 diagnostics that no longer occur; run sigfactory baseline\n"
-      assert_equal [0, "", "#{stale}0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "check")
-      assert_equal [2, "", "#{stale}0 diagnostics (52 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
-      assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/models/order.rb")
-      assert_equal [1, STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal [0, "", "#{stale}0 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [2, "", "#{stale}0 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, "", "#{stale}0 diagnostics (2 in the baseline)\n"], Shop.sigfactory(dir, "check", "app/models/customer.rb")
+      assert_equal [1, STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check", "--no-baseline")
 
       File.write(File.join(dir, ".sigfactory/baseline.json"), "{")
       status, out, err = Shop.sigfactory(dir, "check")
@@ -514,10 +524,10 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       LIES.each { |path, text| File.write(File.join(dir, path), text) }
-      assert_equal [1, <<~TEXT, "16 diagnostics\n"], Shop.sigfactory(dir, "check")
-        #{STEEP.chomp}
+      assert_equal [1, <<~TEXT, "14 diagnostics\n"], Shop.sigfactory(dir, "check")
         app/services/inventory.rb:3:7: [error] ::Inventory is declared as a class in RBS
         app/services/stockroom.rb:11:11: [error] Method parameters are incompatible with declaration `(::String, ?::Integer) -> ::Integer`
+        #{ROUTE}
         #{DENIED.chomp}
       TEXT
 
@@ -528,10 +538,10 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
                      "message" => "The signature lets Stockroom#restock take (String sku), but the app's Stockroom#restock needs 2 positional arguments" },
                    JSON.parse(out.lines.fetch(4)))
 
-      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (65 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
+      assert_equal [0, "", "sigfactory: wrote .sigfactory/baseline.json\n0 diagnostics (58 in the baseline)\n"], Shop.sigfactory(dir, "baseline")
       signature = File.join(dir, "sig/stockroom.rbs")
       File.write(signature, File.read(signature).sub("  AISLES: Integer\n", ""))
-      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (64 in the baseline)\n"],
+      assert_equal [0, "", "sigfactory: .sigfactory/baseline.json holds 1 diagnostic that no longer occurs; run sigfactory baseline\n0 diagnostics (57 in the baseline)\n"],
                    Shop.sigfactory(dir, "check")
     end
   end
@@ -605,8 +615,8 @@ class CollectedShopTest < Minitest::Test
   # With the collection's signatures, Steep also refuses the lambda a
   # scope of the concern runs on the including model's relation.
   STEEP = <<~TEXT
+    #{ShopTest::ROUTE}
     app/models/concerns/labelled.rb:8:30: [error] Type `singleton(::ApplicationRecord)` does not have method `order`
-    #{ShopTest::STEEP.chomp}
   TEXT
 
   def setup = Shop::Collection.require!(self)
@@ -620,11 +630,11 @@ class CollectedShopTest < Minitest::Test
       Shop::Collection.name_in(dir)
       status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
-      assert_equal File.read(File.join(Shop::Collection::DIR, "facts.json")), out
+      assert_equal Shop::Collection.facts.to_json, out
       # rbs reads the app with the same request, so it writes the same facts.
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
-      assert_equal out, File.read(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal Shop.facts_files(File.join(Shop::Collection.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -640,11 +650,11 @@ class CollectedShopTest < Minitest::Test
   def test_check_names_each_planted_mistake_as_it_does_with_no_collection
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
-      assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [1, STEEP, "2 diagnostics\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       File.write(File.join(dir, "app/services/planted.rb"), ShopTest::PLANTED)
       File.write(File.join(dir, "sig/planted.rbs"), ShopTest::PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "9 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "7 diagnostics\n"], Shop.sigfactory(dir, "check")
         #{STEEP.chomp}
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ShopTest::ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
@@ -681,10 +691,10 @@ class CollectedShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true, collection: true)
       [*Shop::Collection::FILES, ".gem_rbs_collection"].each { FileUtils.rm_f(File.join(dir, _1)) }
-      assert_equal [1, ShopTest::STEEP, "3 diagnostics\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, ShopTest::STEEP, "1 diagnostic\n"], Shop.sigfactory(dir, "check")
       signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
       assert_equal signatures.call(Shop::DIR), signatures.call(dir)
-      assert_equal File.read(File.join(Shop::DIR, ".sigfactory/facts.json")), File.read(File.join(dir, ".sigfactory/facts.json"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 

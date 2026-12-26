@@ -91,7 +91,67 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#local",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#local@0",
+          "bodies": [
+            "3ee05856d62140b58c78f45f9ef6c777fecf713570866f8f77bfda66613860d3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "local",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped) -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#local"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#utc"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -204,7 +264,970 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#today",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#today@0",
+          "bodies": [
+            "1b6bfe817a27d7930cbbb6a3aaf7ea1d312f5ff7b6e99d01374da6897adcc3a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#now@0",
+          "bodies": [
+            "8dca169bd7dc07df2ac6e23d089cf40a7f0c702fdb6b08a1e40d66ad2a0382cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#to_local@0",
+          "bodies": [
+            "185596fbd49e27106d284334830865cd4208c907d03a168ec1bb7d82264d2d07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "today",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "()",
+          "type": "() -> ::Date",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#today",
+            "TZInfo::Timezone#now",
+            "TZInfo::Timezone#to_local"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Time#to_date"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#tomorrow",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#tomorrow@0",
+          "bodies": [
+            "3f14f69ebc74a0fc11c79e2824cf718877ab14f9f6887df66a6ed17988e3d20e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#today@0",
+          "bodies": [
+            "1b6bfe817a27d7930cbbb6a3aaf7ea1d312f5ff7b6e99d01374da6897adcc3a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#now@0",
+          "bodies": [
+            "8dca169bd7dc07df2ac6e23d089cf40a7f0c702fdb6b08a1e40d66ad2a0382cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#to_local@0",
+          "bodies": [
+            "185596fbd49e27106d284334830865cd4208c907d03a168ec1bb7d82264d2d07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#minus_with_duration@0",
+          "bodies": [
+            "324beeb091e592b6b84e633d80a42732d688a7c46ae7c94a8577ce490786b107"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "tomorrow",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "()",
+          "type": "() -> ::Date",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#tomorrow",
+            "ActiveSupport::TimeZone#today",
+            "TZInfo::Timezone#now",
+            "TZInfo::Timezone#to_local",
+            "Date#plus_with_duration",
+            "Date#minus_with_duration"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::TimeZone#today"
+          ],
+          "closed": true,
+          "core": [
+            "Time#to_date",
+            "Date#+",
+            "Date#-"
+          ],
+          "core_as": {
+            "Date#+": "Date#plus_with_duration",
+            "Date#-": "Date#minus_with_duration"
+          }
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: ActiveSupport::TimeZone#yesterday",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#yesterday@0",
+          "bodies": [
+            "9bb9f7d5f208557e0d2f6d60b219054d66525ab70342edc6da7f5643a0b6fbde"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#today@0",
+          "bodies": [
+            "1b6bfe817a27d7930cbbb6a3aaf7ea1d312f5ff7b6e99d01374da6897adcc3a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#now@0",
+          "bodies": [
+            "8dca169bd7dc07df2ac6e23d089cf40a7f0c702fdb6b08a1e40d66ad2a0382cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#to_local@0",
+          "bodies": [
+            "185596fbd49e27106d284334830865cd4208c907d03a168ec1bb7d82264d2d07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#minus_with_duration@0",
+          "bodies": [
+            "324beeb091e592b6b84e633d80a42732d688a7c46ae7c94a8577ce490786b107"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeZone",
+          "name": "yesterday",
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "shape": "()",
+          "type": "() -> ::Date",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeZone#yesterday",
+            "ActiveSupport::TimeZone#today",
+            "TZInfo::Timezone#now",
+            "TZInfo::Timezone#to_local",
+            "Date#plus_with_duration",
+            "Date#minus_with_duration"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::TimeZone#today"
+          ],
+          "closed": true,
+          "core": [
+            "Time#to_date",
+            "Date#+",
+            "Date#-"
+          ],
+          "core_as": {
+            "Date#+": "Date#plus_with_duration",
+            "Date#-": "Date#minus_with_duration"
+          }
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Date::<<self#current",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date::<<self#current@0",
+          "bodies": [
+            "ed432952e6df008640543cd98c2445c7c7a3b93d67e4c21f690babeee5158c85"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#today@0",
+          "bodies": [
+            "1b6bfe817a27d7930cbbb6a3aaf7ea1d312f5ff7b6e99d01374da6897adcc3a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#now@0",
+          "bodies": [
+            "8dca169bd7dc07df2ac6e23d089cf40a7f0c702fdb6b08a1e40d66ad2a0382cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#to_local@0",
+          "bodies": [
+            "185596fbd49e27106d284334830865cd4208c907d03a168ec1bb7d82264d2d07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Date::<<self",
+          "name": "current",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "shape": "()",
+          "type": "() -> ::Date",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Date::<<self#current",
+            "ActiveSupport::TimeZone#today",
+            "TZInfo::Timezone#now",
+            "TZInfo::Timezone#to_local",
+            "Time::<<self#zone",
+            "Time::<<self#zone="
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Date::<<self#today",
+            "Time#to_date"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Date::<<self#tomorrow",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date::<<self#tomorrow@0",
+          "bodies": [
+            "3999d609c0993e11e5e6b97218ed171d82851cb348a6621108b5261bec712002"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date::<<self#current@0",
+          "bodies": [
+            "ed432952e6df008640543cd98c2445c7c7a3b93d67e4c21f690babeee5158c85"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+          "key": "DateAndTime::Calculations#tomorrow@0",
+          "bodies": [
+            "789d50bcbded1544ec83e93c9db49c1dc27876a369bdb7fe5eac418cd2fcabd3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#advance@0",
+          "bodies": [
+            "eaba78a92c15517db1605d967f2d77a8e00a3a7991a227101dfcccee6bcc2abd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#today@0",
+          "bodies": [
+            "1b6bfe817a27d7930cbbb6a3aaf7ea1d312f5ff7b6e99d01374da6897adcc3a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#now@0",
+          "bodies": [
+            "8dca169bd7dc07df2ac6e23d089cf40a7f0c702fdb6b08a1e40d66ad2a0382cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#to_local@0",
+          "bodies": [
+            "185596fbd49e27106d284334830865cd4208c907d03a168ec1bb7d82264d2d07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#minus_with_duration@0",
+          "bodies": [
+            "324beeb091e592b6b84e633d80a42732d688a7c46ae7c94a8577ce490786b107"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Date::<<self",
+          "name": "tomorrow",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "shape": "()",
+          "type": "() -> ::Date",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Date::<<self#tomorrow",
+            "Date::<<self#current",
+            "DateAndTime::Calculations#tomorrow",
+            "Date#advance",
+            "ActiveSupport::TimeZone#today",
+            "TZInfo::Timezone#now",
+            "TZInfo::Timezone#to_local",
+            "Date#plus_with_duration",
+            "Date#minus_with_duration",
+            "Time::<<self#zone",
+            "Time::<<self#zone="
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Date::<<self#current",
+            "Date#tomorrow",
+            "Date#advance",
+            "Time#to_date",
+            "Date#+",
+            "Date#-"
+          ],
+          "core_as": {
+            "Date#+": "Date#plus_with_duration",
+            "Date#-": "Date#minus_with_duration",
+            "Date#tomorrow": "DateAndTime::Calculations#tomorrow"
+          }
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: Date::<<self#yesterday",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date::<<self#yesterday@0",
+          "bodies": [
+            "19ca85cb76d2df210e31909bba0c9d0affd56d5a823ab16b659553aeb709a045"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date::<<self#current@0",
+          "bodies": [
+            "ed432952e6df008640543cd98c2445c7c7a3b93d67e4c21f690babeee5158c85"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+          "key": "DateAndTime::Calculations#yesterday@0",
+          "bodies": [
+            "e5f012cfe222a85c4985251e5cd8d451c9f2c07116d90a857fcfadfbf6ad1565"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#advance@0",
+          "bodies": [
+            "eaba78a92c15517db1605d967f2d77a8e00a3a7991a227101dfcccee6bcc2abd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#today@0",
+          "bodies": [
+            "1b6bfe817a27d7930cbbb6a3aaf7ea1d312f5ff7b6e99d01374da6897adcc3a9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#now@0",
+          "bodies": [
+            "8dca169bd7dc07df2ac6e23d089cf40a7f0c702fdb6b08a1e40d66ad2a0382cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "tzinfo",
+          "path": "lib/tzinfo/timezone.rb",
+          "key": "TZInfo::Timezone#to_local@0",
+          "bodies": [
+            "185596fbd49e27106d284334830865cd4208c907d03a168ec1bb7d82264d2d07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "key": "Date#minus_with_duration@0",
+          "bodies": [
+            "324beeb091e592b6b84e633d80a42732d688a7c46ae7c94a8577ce490786b107"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Date::<<self",
+          "name": "yesterday",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/calculations.rb",
+          "shape": "()",
+          "type": "() -> ::Date",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Date::<<self#yesterday",
+            "Date::<<self#current",
+            "DateAndTime::Calculations#yesterday",
+            "Date#advance",
+            "ActiveSupport::TimeZone#today",
+            "TZInfo::Timezone#now",
+            "TZInfo::Timezone#to_local",
+            "Date#plus_with_duration",
+            "Date#minus_with_duration",
+            "Time::<<self#zone",
+            "Time::<<self#zone="
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Date::<<self#current",
+            "Date#yesterday",
+            "Date#advance",
+            "Time#to_date",
+            "Date#+",
+            "Date#-"
+          ],
+          "core_as": {
+            "Date#+": "Date#plus_with_duration",
+            "Date#-": "Date#minus_with_duration",
+            "Date#yesterday": "DateAndTime::Calculations#yesterday"
+          }
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zone_times: DateTime::<<self#current",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/calculations.rb",
+          "key": "DateTime::<<self#current@0",
+          "bodies": [
+            "10f0633e24948a06f4b4365d1b0676954061aa1168e893299cbf3ef08533cad8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#to_datetime@0",
+          "bodies": [
+            "6879386411b97ac577c4793c011231c17181ce3c56f620caa66bfe186bc01013"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#find_zone!@0",
+          "bodies": [
+            "ca2b7e00695775aa5288ed3d2936a9917268124c1dc18528b9d1dd8ca653e588"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#[]@0",
+          "bodies": [
+            "51289e12d2fc2b5e5b9869aa10363bb1483fc6bbd0dbf2abd91ce9b74322f669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone=@0",
+          "bodies": [
+            "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "DateTime::<<self",
+          "name": "current",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/calculations.rb",
+          "shape": "()",
+          "type": "() -> ::DateTime",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "DateTime::<<self#current",
+            "ActiveSupport::TimeWithZone#to_datetime",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#find_zone!",
+            "ActiveSupport::TimeZone::<<self#[]",
+            "Time::<<self#zone",
+            "Time::<<self#zone="
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::TimeWithZone#utc"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time#to_datetime",
+            "DateTime#new_offset"
+          ],
+          "variables": [
+            "@to_datetime",
+            "@utc"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -326,7 +1349,7 @@
             "zone_default="
           ],
           "generator": null,
-          "expands": "default_time_zone",
+          "expands": "current_time",
           "answered_by": null,
           "by": [
             "Time::<<self#current",
@@ -348,7 +1371,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -437,7 +1460,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -504,7 +1527,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "nothing writes ActiveSupport::IsolatedExecutionState[:time_zone] but Time.zone=, and nothing calls Time.zone_default= after the boot through a name built at run time"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

@@ -1,0 +1,1 @@
+- `sigfactory check` no longer reports a nil for an instance variable whose value is there because of an earlier guard, as `@edit_user = User.find(@user.id)` after a callback that lets only a signed-in user through.

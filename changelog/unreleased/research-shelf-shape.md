@@ -1,0 +1,1 @@
+- `sigfactory check` no longer prints a diagnostic of the baseline as new when the checker only names the same type another way: the members of a union in another order, or `T(17)` for `T(11)`. A baseline written before reads as it did, and `sigfactory baseline` writes the same file for the same code.

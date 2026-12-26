@@ -1,0 +1,41 @@
+# Generated from lib/sigfactory/data_shapes.rb with RBS::Inline
+
+module Sigfactory
+  # Types for the data of a YAML file, from a schema that a person wrote. It
+  # is a library inside sigfactory: it names nothing else of Sigfactory and
+  # touches no file, so it can move to a gem of its own
+  # (test/data_shapes_test.rb loads it alone).
+  #
+  # The schema only claims. A type comes out where the file's own data was
+  # held to every part of that type, so a schema that is wrong, or that was
+  # read wrongly here, costs a type and never gives a false one.
+  # docs/data-shapes.md says what that shows and what it does not.
+  module DataShapes
+    # The comment by which editors find the schema of a YAML file
+    # (yaml-language-server), so a project need not name it a second time.
+    MODELINE: Regexp
+
+    # What a file and a shape give: the RBS type of the loaded value, or nil
+    # with the reasons. A reason names places and classes and never a value,
+    # since a configuration file may hold a secret.
+    class Judged < Data
+      attr_reader type(): String?
+
+      attr_reader reasons(): Array[String]
+
+      def self.new: (String? type, Array[String] reasons) -> instance
+                  | (type: String?, reasons: Array[String]) -> instance
+
+      def self.members: () -> [ :type, :reasons ]
+
+      def members: () -> [ :type, :reasons ]
+    end
+
+    # : (String, Shape::t, ?symbolize_names: bool) -> Judged
+    def self.judge: (String, Shape::t, ?symbolize_names: bool) -> Judged
+
+    # The path or URL of the schema that the text names for itself.
+    # : (String) -> String?
+    def self.schema_named: (String) -> String?
+  end
+end

@@ -1,0 +1,182 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionview/captured_html: ActionView::Helpers::CaptureHelper#capture",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/capture_helper.rb",
+          "key": "ActionView::Helpers::CaptureHelper#capture@0",
+          "bodies": [
+            "af0afd42ac0239b798b02e00ba0c4f03789a8053b6c4060a1eb557fc64944134"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/buffers.rb",
+          "key": "ActionView::OutputBuffer#to_s@0",
+          "bodies": [
+            "bd1e8c2b5e949ee4cb9ba69c188be83e318777a5af60b258d854a156cb6ee8d9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/erb/util.rb",
+          "key": "ActiveSupport::CoreExt::ERBUtil#html_escape@1",
+          "bodies": [
+            "e1dd608bdc1be0e554864c27c8e67cf6ff40dc7aa731f4bc42cfb76dc00d17bf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionView::Helpers::CaptureHelper",
+          "name": "capture",
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/capture_helper.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> (::ActiveSupport::SafeBuffer | nil)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionView::Helpers::CaptureHelper#capture",
+            "ActionView::OutputBuffer#to_s",
+            "ActiveSupport::CoreExt::ERBUtil#html_escape@1",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::OutputBuffer#to_s",
+            "String#html_safe"
+          ],
+          "closed": false,
+          "makes": [
+            "ActiveSupport::SafeBuffer"
+          ],
+          "kept_names": [
+            "html_escape",
+            "html_safe"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the sanitizer that a gem gives a view answers with a text or nil",
+        "a subclass of String gives a String from to_s",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionview/captured_html: ActionView::Helpers::SanitizeHelper#sanitize",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/sanitize_helper.rb",
+          "key": "ActionView::Helpers::SanitizeHelper#sanitize@0",
+          "bodies": [
+            "f5aa0d72a5ec19fa25e1e6fc46cd18b0fa1c89220cc05ac94b081768cef0508c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionView::Helpers::SanitizeHelper",
+          "name": "sanitize",
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/sanitize_helper.rb",
+          "shape": "(untyped html, ?untyped options)",
+          "type": "(untyped html, ?untyped options) -> (::ActiveSupport::SafeBuffer | nil)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionView::Helpers::SanitizeHelper#sanitize",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "String#html_safe"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::SafeBuffer"
+          ],
+          "kept_names": [
+            "html_safe",
+            "safe_list_sanitizer",
+            "sanitize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the sanitizer that a gem gives a view answers with a text or nil",
+        "a subclass of String gives a String from to_s",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

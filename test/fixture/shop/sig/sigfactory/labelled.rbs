@@ -20,4 +20,5 @@ interface ::Labelled::_Shared
   def restore_id!: () -> void
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
+  def touch: (*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?
 end

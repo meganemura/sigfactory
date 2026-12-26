@@ -12,7 +12,7 @@ require_relative "relation_spawns"
 class RelationSpawnsTest < Minitest::Test
   include Contracts::ContractCase
 
-  QUERIES = %w[limit offset distinct readonly lock strict_loading reverse_order references having unscope except only annotate excluding without].freeze
+  QUERIES = %w[limit offset distinct readonly lock strict_loading reverse_order references having unscope except only annotate excluding without with with_recursive].freeze
   OWN = "::%{model}::ActiveRecord_Relation"
   ASSOCIATED = "::%{model}::ActiveRecord_AssociationRelation"
 
@@ -35,9 +35,9 @@ class RelationSpawnsTest < Minitest::Test
   # The scope open on a model may be a query through a collection.
   def test_the_model_gives_either_class
     either = "(#{OWN} | #{ASSOCIATED})"
-    (QUERIES - %w[reverse_order] + %w[all]).each { assert_equal either, results.fetch("%{model}::<<self##{_1}") }
+    (QUERIES - %w[reverse_order with] + %w[all]).each { assert_equal either, results.fetch("%{model}::<<self##{_1}") }
     assert_equal "() -> #{OWN} | [T] () { () -> T } -> T", given.fetch("%{model}::<<self#unscoped").fetch(:type)
-    refute given.key?("%{model}::<<self#reverse_order"), "Active Record's Querying does not list it"
+    %w[reverse_order with].each { refute given.key?("%{model}::<<self##{_1}"), "Active Record's Querying does not list it" }
   end
 
   def test_what_may_group_or_replace_a_method_has_no_type

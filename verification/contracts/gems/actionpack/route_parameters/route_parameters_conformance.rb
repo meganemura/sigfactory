@@ -91,7 +91,8 @@ module RouteParametersConformance
       modules = klass.ancestors.select { !_1.is_a?(Class) && own?(_1) }.map(&:name).sort
       options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil
       wrapper = options && options.format.any? ? options.name&.to_s : nil
-      [name, { ancestors:, modules:, wrapper: }]
+      helpers = klass.respond_to?(:_helper_methods) ? klass._helper_methods.map(&:to_s) : []
+      [name, { ancestors:, modules:, wrapper:, helpers: }]
     end
   end
 

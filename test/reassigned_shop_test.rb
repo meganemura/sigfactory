@@ -5,7 +5,7 @@ require "test_helper"
 # On the booted shop with types from bodies on: the checker keeps a local
 # at the type of its first write past a write in a block, and reports
 # nothing, so a result, an instance variable, and a parameter that read it
-# would be typed nil. Each stays untyped.
+# would be typed nil. Each stays untyped, or gets what all the writes give.
 class ReassignedShopTest < Minitest::Test
   PICK = <<~RUBY
     class LastPick
@@ -55,7 +55,7 @@ class ReassignedShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/last_pick.rb", PICK)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, out + err
 
@@ -64,10 +64,9 @@ class ReassignedShopTest < Minitest::Test
       # `(nil value)` for store.
       refute_includes written, "@kept: nil"
       assert_includes written, "def last: () ?{ (?) -> untyped } -> untyped"
-      assert_includes written, "private def store: (untyped value)"
-      # A String written over a nil keeps the def untyped: the checker
-      # took no write of it as nil.
-      assert_includes written, "def picked: () ?{ (?) -> untyped } -> untyped"
+      assert_includes written, "private def store: (top value)"
+      # Both writes of `found` have a type here, so a note says the two.
+      assert_includes written, "def picked: () ?{ (?) -> untyped } -> (::String | nil)"
       # Every write of `text` is a String, the type of its first write, so
       # the checker's type stands, with Steep and with scarp, which reports
       # the writes of locals since 0.3.1.

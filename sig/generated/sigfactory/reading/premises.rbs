@@ -1,0 +1,23 @@
+# Generated from lib/sigfactory/reading/premises.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What a type read from the bodies of methods takes for granted, since no
+    # text shows it. `sigfactory assumed` prints each sentence with the number
+    # of types that may stand on it, and `Sigfactory.does_not_hold` with the
+    # sentence takes those types away. docs/open-questions/reading-bodies.md
+    # says where each fails in the applications that were measured.
+    module Premises
+      SENTENCES: Hash[Symbol, String]
+
+      # Without these the bodies are not read at all: any method may be
+      # another one then.
+      ALL: Array[Symbol]
+
+      # The premises that the sentences name.
+      # @rbs sentences: Array[String]
+      # : (Array[String]) -> Set[Symbol]
+      def self.withdrawn: (Array[String]) -> Set[Symbol]
+    end
+  end
+end

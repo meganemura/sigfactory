@@ -8,9 +8,10 @@ require "open3"
 require "rbconfig"
 require "tmpdir"
 require_relative "collection_readers"
+require_relative "shop_facts"
 require_relative "accept" if ENV["SIGFACTORY_ACCEPT"]
 
-# The invented app under test/fixture/shop, its committed facts, and the
+# The invented app under test/fixture/shop, its facts (ShopFacts), and the
 # ways a test reaches it: as files, as a booted app, or through exe/sigfactory.
 # The shop has no RBS collection, as an app has after `sigfactory init`;
 # Shop::Collection is the same shop with one.
@@ -22,10 +23,18 @@ module Shop
   # The environment of a process outside sigfactory's bundle.
   UNBUNDLED = Bundler.unbundled_env.freeze
 
-  # What sigfactory never copies: the database and the logs.
-  LEFT_OUT = %w[db/development.sqlite3 log tmp].freeze
+  # The shop as its first check leaves it: with the facts that this
+  # sigfactory reads from it, which DIR does not hold.
+  def self.dir
+    raise Minitest::Skip, missing if missing && ENV["SIGFACTORY_FIXTURE"] != "required"
 
-  def self.facts = @facts ||= Sigfactory::Facts.load(File.join(DIR, Sigfactory::Workspace::FACTS))
+    ShopFacts.dir
+  end
+
+  def self.facts = @facts ||= Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+
+  # The text of facts.json in the folder and of each gem's file beside it.
+  def self.facts_files(folder) = Dir.glob("{facts.json,facts/*}", base: folder).sort.to_h { [_1, File.read(File.join(folder, _1))] }
 
   # What the shop's own signature files declare, over the core signatures
   # and the standard libraries the booted shop said it can call: what the
@@ -50,23 +59,24 @@ module Shop
   # load it.
   def self.outlines = @outlines ||= Sigfactory::Workspace.new(DIR).outlines(facts, checked)
 
+  # The facts of a run: with what sigfactory reads from the shop's texts, such
+  # as the types of constants written with a literal.
+  def self.run_facts = @run_facts ||= Sigfactory::Workspace.new(DIR).with_checked(facts, checked, declarations)
+
   # What each module of the shop can call on its self, as sigfactory reads
   # it from the checked files.
   def self.module_calls = @module_calls ||= Sigfactory::Workspace.new(DIR).module_calls(checked)
+
+  # What the shop's texts write or define that takes a shipped type away, as
+  # `sigfactory rbs` reads it.
+  def self.written = @written ||= Sigfactory::Workspace.new(DIR).written_variables(checked, facts)
 
   def self.checked = @checked ||= Sigfactory::Project.open(DIR).checked_files
 
   # The shop's own signature files, by path, as an app keeps them.
   def self.app_signatures = Sigfactory::Declarations.app_files(DIR).to_h { [_1, File.read(File.join(DIR, _1))] }
 
-  # Booting the app needs its bundle, which is not there in a fresh
-  # checkout.
-  def self.missing
-    return @missing if defined?(@missing)
-
-    bundled = system(UNBUNDLED, RbConfig.ruby, "-S", "bundle", "check", chdir: DIR, out: File::NULL, err: File::NULL, unsetenv_others: true)
-    @missing = ("the fixture's bundle is not installed (cd test/fixture/shop && bundle install)" unless bundled)
-  end
+  def self.missing = ShopFacts.missing
 
   # Skips a test that needs the booted fixture, or fails it when
   # SIGFACTORY_FIXTURE=required says the fixture must be there.
@@ -77,56 +87,48 @@ module Shop
   end
 
   # Skips a test whose expected text follows from what Ruby itself
-  # defines, such as the facts byte for byte or the files a fresh read of
-  # the app writes, on a Ruby other than the one that wrote the committed
-  # facts. They hold what Ruby defines where a library adds to it, such as
-  # the methods of Pathname and Set, and that differs from one Ruby to the
-  # next.
+  # defines, such as the committed signatures, on a Ruby other than the one
+  # that wrote them. They hold what Ruby defines where a library adds to
+  # it, such as the methods of Pathname and Set, and that differs from one
+  # Ruby to the next.
   def self.ruby!(test)
-    test.skip("the fixture's facts were written on Ruby #{facts.ruby}, and this is Ruby #{Sigfactory::Inputs::RUBY}") unless facts.ruby == Sigfactory::Inputs::RUBY
-  end
-
-  # Makes the facts of a copy say that this Ruby wrote them. sigfactory
-  # reads an app again whose facts another Ruby wrote, and most tests do
-  # not turn on what Ruby itself defines, so they run on every Ruby
-  # sigfactory supports with the facts as committed. Shop.ruby! guards the
-  # tests that do.
-  def self.written_here(dir)
-    return if facts.ruby == Sigfactory::Inputs::RUBY
-
-    path = File.join(dir, Sigfactory::Workspace::FACTS)
-    File.write(path, File.read(path).sub(%("ruby": "#{facts.ruby}"), %("ruby": "#{Sigfactory::Inputs::RUBY}")))
+    test.skip("the fixture's signatures were written on Ruby #{ShopFacts::SIGNATURES_RUBY}, and this is Ruby #{Sigfactory::Inputs::RUBY}") unless ShopFacts::SIGNATURES_RUBY == Sigfactory::Inputs::RUBY
   end
 
   # A copy of the fixture to change. With a database, the copy can boot.
   # With collection, the copy is the shop that keeps an RBS collection.
+  # Of the caches it holds only what the shop's boot read in the texts of the
+  # gems, which every boot of a copy would read again in seconds.
   def self.copy(dir, database: false, collection: false)
-    Dir.children(DIR).each do |entry|
-      next if LEFT_OUT.include?(entry)
-
-      FileUtils.cp_r(File.join(DIR, entry), dir)
-    end
+    Dir.children(self.dir).each { |entry| FileUtils.cp_r(File.join(self.dir, entry), dir) unless ShopFacts::LEFT_OUT.include?(entry) }
+    Dir[File.join(dir, ".sigfactory/cache/*.json")].each { FileUtils.rm_f(_1) unless File.basename(_1) == "libraries.json" }
     FileUtils.rm_f(Dir[File.join(dir, "db/*.sqlite3*")])
     Collection.lay(dir) if collection
-    written_here(dir)
-    FileUtils.cp(@database ||= load_schema, File.join(dir, "db/development.sqlite3")) if database
+    FileUtils.cp(ShopFacts.database, File.join(dir, "db/development.sqlite3")) if database
     dir
   end
 
   # The shop with an RBS collection of its own, which sigfactory reads
-  # where an app has one: the collection's two files, and the facts the
-  # booted shop gives beside them. The signatures of that shop are written
-  # from those facts when a test first asks, so only the facts are kept.
-  # The pure tests read the facts over a stand-in for the Rails signatures,
-  # and need no network; a test that type checks the shop against the
-  # collection itself needs it installed.
+  # where an app has one: the collection's two files, and the facts and
+  # signatures the booted shop gives beside them. They need the collection
+  # installed. The pure tests read the facts over a stand-in for the Rails
+  # signatures.
   module Collection
-    DIR = File.expand_path("fixture/collection", __dir__)
-    FILES = %w[rbs_collection.yaml rbs_collection.lock.yaml].freeze
-    INSTALLED = File.join(DIR, ".gem_rbs_collection")
+    DIR = ShopFacts::COLLECTION
+    FILES = ShopFacts::COLLECTION_FILES
+    INSTALLED = ShopFacts::INSTALLED
     STUB = File.expand_path("support/rails.rbs", __dir__)
+    MISSING = "the fixture's RBS collection is not installed (cd test/fixture/collection && BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen)"
 
-    def self.facts = @facts ||= Sigfactory::Facts.load(File.join(DIR, "facts.json"))
+    # The shop with the collection, as its first check leaves it.
+    def self.dir
+      CollectionReaders.reached!
+      raise Minitest::Skip, MISSING unless File.directory?(INSTALLED) || ENV["SIGFACTORY_COLLECTION"] == "required"
+
+      ShopFacts.collection_dir
+    end
+
+    def self.facts = @facts ||= Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
 
     # What the shop's own signature files declare, over the core signatures
     # and the stand-in for the Rails ones.
@@ -147,9 +149,8 @@ module Shop
       Shop.require!(test)
       return if File.directory?(INSTALLED)
 
-      reason = "the fixture's RBS collection is not installed (cd test/fixture/collection && BUNDLE_GEMFILE=../../../Gemfile bundle exec rbs collection install --frozen)"
-      test.flunk("SIGFACTORY_COLLECTION=required, but #{reason}") if ENV["SIGFACTORY_COLLECTION"] == "required"
-      test.skip(reason)
+      test.flunk("SIGFACTORY_COLLECTION=required, but #{MISSING}") if ENV["SIGFACTORY_COLLECTION"] == "required"
+      test.skip(MISSING)
     end
 
     # Gives a copy of the shop the collection's two files, and the
@@ -167,49 +168,27 @@ module Shop
     # sigfactory writes there.
     def self.lay(dir)
       name_in(dir)
-      FileUtils.cp(File.join(DIR, "facts.json"), File.join(dir, Sigfactory::Workspace::FACTS))
+      keep(File.join(self.dir, ".sigfactory"), File.join(dir, ".sigfactory"))
       FileUtils.rm_r(File.join(dir, "sig/sigfactory"))
-      FileUtils.cp_r(signatures, File.join(dir, "sig/sigfactory")) unless @writing
+      FileUtils.cp_r(File.join(self.dir, "sig/sigfactory"), File.join(dir, "sig/sigfactory"))
     end
 
-    # The signatures of the shop with the collection, written once a
-    # process from the kept facts. That takes no boot while the facts are
-    # the ones the shop gives; facts that an input has left behind would
-    # be read again from a copy with no database, so that is refused.
-    def self.signatures
-      @signatures ||= begin
-        dir = Dir.mktmpdir
-        at_exit { FileUtils.remove_entry(dir) }
-        @writing = true
-        Shop.copy(dir, collection: true)
-        @writing = false
-        status, out, err = Shop.sigfactory(dir, "rbs")
-        raise "sigfactory rbs failed in #{dir}:\n#{out}#{err}" unless status.zero?
-        raise "test/fixture/collection/facts.json is not what the shop gives now; write it again as AGENTS.md says" if out.include?(Sigfactory::Workspace::FACTS)
-
-        File.join(dir, "sig/sigfactory")
-      end
+    # Puts the facts of one folder, with the files of the gems, in the
+    # place of those of another.
+    def self.keep(from, to)
+      FileUtils.rm_rf(File.join(to, "facts"))
+      %w[facts.json facts].each { FileUtils.cp_r(File.join(from, _1), File.join(to, _1)) }
     end
-  end
-
-  # A database with the shop's schema and no rows, which every copy that
-  # boots starts from: loading the schema boots the app, a second a copy.
-  def self.load_schema
-    dir = Dir.mktmpdir
-    at_exit { FileUtils.remove_entry(dir) }
-    copy(dir)
-    output, status = Open3.capture2e(UNBUNDLED, RbConfig.ruby, "bin/rails", "db:schema:load", chdir: dir, unsetenv_others: true)
-    raise "db:schema:load failed in #{dir}:\n#{output}" unless status.success?
-
-    File.join(dir, "db/development.sqlite3")
   end
 
   # Runs the sigfactory command in dir, in sigfactory's own bundle. Returns the
   # exit status, stdout, and stderr. The command runs in a fork of this
   # process, which has sigfactory loaded: starting Ruby and loading it again
   # took 0.6 s of each of the suite's 48 runs. Shop.exe runs the file a
-  # user runs.
-  def self.sigfactory(dir, *args, contracts: Sigfactory::Contracts.shipped)
+  # user runs. The line on the types that ends a run is left out unless a
+  # test asks for it, since its counts move with every rule and few tests are
+  # about them.
+  def self.sigfactory(dir, *args, contracts: Sigfactory::Contracts.shipped, types: false)
     out, out_writer = IO.pipe
     err, err_writer = IO.pipe
     pid = fork do
@@ -235,6 +214,7 @@ module Shop
     out_writer.close
     err_writer.close
     texts = [out, err].map { |io| Thread.new { io.read.tap { io.close } } }.map(&:value)
+    texts[1] = texts.fetch(1).gsub(/^sigfactory: types of \d+ places?: .*\n/, "") unless types
     [Process.wait2(pid).last.exitstatus, *texts]
   end
 
@@ -298,7 +278,7 @@ module Shop
 end
 
 # A scratch project that type checks Ruby against the signatures of the
-# shop's committed facts and the fixture's value classes, so it needs
+# shop's facts and the fixture's value classes, so it needs
 # neither the app nor the network. With collection, the facts are those of
 # the shop with an RBS collection, and a stand-in for the Rails signatures
 # is where the collection would be.
@@ -337,7 +317,7 @@ module Probe
       # And the reads a change can make nil after their test.
       pure, read_only = Sigfactory::Signatures.reader_declarations(facts)
       writes = Sigfactory::Contracts.unwritten(contracts, facts.bodies, Sigfactory::Signatures::COLUMN_WRITE) ? {} : Sigfactory::Signatures.column_writes(facts)
-      changed = Sigfactory::ChangedReads.of(files, project.calls, pure, read_only, writes).map(&:diagnostic)
+      changed = Sigfactory::ChangedReads.of(files, project.calls, pure, read_only, writes, keys: Sigfactory::Signatures.association_keys(facts)).map(&:diagnostic)
       changed.empty? ? found : (found + changed).sort_by { [_1.path, _1.line, _1.column] }
     end
   end

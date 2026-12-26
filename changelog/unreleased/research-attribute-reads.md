@@ -1,0 +1,5 @@
+- An attribute declared `:decimal` with a scale of 0 or below reads `Integer`, as `BigDecimal#round` gives it, and no longer `BigDecimal`.
+- An attribute is untyped where Rails makes one of its methods for another name too, as `alias_attribute :note, :customer_id` does on a model with a column `note`.
+- A model's attributes are untyped where the model, a model below it, or a module of theirs defines `_read_attribute`, which every reader that Rails makes calls.
+- A reader of a model is untyped where a model below it answers another way: where it declares the attribute, the alias, or the association again with another type, or defines a method of that name.
+- An attribute declared `:decimal` with a scale that is no Integer, such as `scale: 1.0`, is untyped.

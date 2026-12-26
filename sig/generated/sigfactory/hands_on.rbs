@@ -1,0 +1,62 @@
+# Generated from lib/sigfactory/hands_on.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a def that stands in front of a library's method hands on what it
+  # was given and leaves the arguments of a job alone, as a gem that watches
+  # jobs does:
+  #
+  #     def deserialize(job_data)
+  #       super
+  #       self.trace = job_data["trace"]
+  #     end
+  #
+  # It calls `super` with no list of its own. It uses a parameter only to read
+  # or write one entry under a key that is written out, or to ask a plain
+  # question of it. And no word in it holds "argument" but the name of a
+  # parameter, which each way to a job's arguments has: `arguments`,
+  # `@arguments`, and `job_data["arguments"]`.
+  # What the methods that it calls on self do is not read.
+  #
+  # A library may also read an entry under a constant (`keeps`), and keep the
+  # parameter in a variable of the job, as a gem that measures the size of a
+  # job's data does. That gives no more than the job gives itself: who holds
+  # the job can call `arguments` on it.
+  #
+  # Unlike FirstSuper, it lets code run ahead of `super`.
+  #
+  # Knows Prism and nothing of Rails, files, or Steep: a text and the line a
+  # def starts on in, a yes or no out.
+  module HandsOn
+    # @rbs text: String
+    # @rbs name: String
+    # @rbs line: Integer
+    # @rbs keeps: bool
+    # : (String, String, Integer, ?keeps: bool) -> bool
+    def self.on?: (String, String, Integer, ?keeps: bool) -> bool
+
+    # Code in a string, or a local written by its name, is not seen.
+    UNSEEN: Array[Symbol]
+
+    # The calls on a parameter that take a key, and the ones that ask it
+    # something and give nothing of it that code could change.
+    KEYED: Array[Symbol]
+
+    ASKED: Array[Symbol]
+
+    # @rbs node: Prism::DefNode
+    # @rbs keeps: bool
+    # : (Prism::DefNode, bool) -> bool
+    def self.hands_on?: (Prism::DefNode, bool) -> bool
+
+    # @rbs call: Prism::CallNode
+    # @rbs keeps: bool
+    # : (Prism::CallNode, bool) -> bool
+    def self.plain?: (Prism::CallNode, bool) -> bool
+
+    WRITES: Array[singleton(Prism::Node)]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[untyped]
+    def self.every: (Prism::Node?) -> Array[untyped]
+  end
+end

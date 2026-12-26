@@ -8,6 +8,10 @@ module Sigfactory
   # is left out. It is a pure function of the facts and the declarations, so
   # the same two always give the same text.
   module Signatures
+    # How every generated file starts, in this version and the ones before,
+    # so that sigfactory can tell its own files from a person's.
+    MARK: String
+
     HEADER: String
 
     # Each dirty-tracking and query method Rails defines per attribute, as a
@@ -52,6 +56,10 @@ module Sigfactory
     # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS: Array[[ String, String ]]
 
+    # The names of the methods Rails makes for each attribute, alias, and
+    # association of a model.
+    MADE_NAMES: Hash[Symbol, Array[String]]
+
     DIRECTION: String
 
     # What a method that takes a column also takes in its place: SQL, or
@@ -86,6 +94,28 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK: String
 
+    # graphql-ruby runs the block of these with instance_exec on the field,
+    # the argument, or the enum's value it makes, so a call in it with no
+    # receiver is not one on the class around it. Which class that object
+    # has is a setting of the app (`field_class`), and it may differ from
+    # one type to the next, so self answers what any of them does. An
+    # untyped self would refuse every call: the checkers look up a call
+    # with no receiver on it as on a type with no methods.
+    GRAPHQL_MACROS: Array[String]
+
+    GRAPHQL_DEFINITIONS: Array[String]
+
+    GRAPHQL_DEFINITION: String
+
+    GRAPHQL_BLOCK: String
+
+    GRAPHQL_MEMBERS: String
+
+    GRAPHQL_PATH: String
+
+    # The def a method of a model's class starts its queries from.
+    CLASS_ALL: String
+
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS: Array[String]
 
@@ -104,18 +134,13 @@ module Sigfactory
     # The reads that give every record of the relation at once.
     RECORD_LISTS: Array[String]
 
-    # The registry's methods whose result a group changes, or whose
-    # argument is a relation a grouped one may not fit, which the grouped
-    # relation's class declares untyped.
-    GROUPED_UNKEPT: Array[String]
-
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES: Array[String]
 
-    # Research: whether group gives the model's grouped relation.
-    # : () -> bool
-    def self.grouped_relations?: () -> bool
+    # The query that each of these runs on the same receiver, whose answer
+    # it gives.
+    RUN_QUERIES: Hash[String, String]
 
     # The self of a helper module, which Rails mixes into every view.
     VIEW: String
@@ -140,15 +165,34 @@ module Sigfactory
     # ancestor of Object.
     OBJECT_ANCESTORS: Array[String]
 
+    # The class that a library gives a method of every number, and the ones
+    # of the numbers that an app writes out.
+    NUMERIC: String
+
+    NUMBERS: Array[String]
+
+    # The method_missing that answers any name that no class of the object has.
+    ANSWERS_ANY: Array[String]
+
+    # The methods of Ruby that give back, unchanged, what another method of an
+    # object gives, whatever their signature says: Exception#message calls
+    # to_s, and Array#<=> the <=> of the elements.
+    BACK: Hash[String, String]
+
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS: Array[String]
+
+    # The reader of a column that a member calls on self, by the member.
+    # Active Record makes it in a module of its own, so the owner has no def
+    # of it, and the member's gate says that each class of the owner answers
+    # the name with that reader (library_rich_text).
+    GATED_CALLS: Hash[String, String]
 
     # Why the booted app gave no class to fill a type with, by the name of
     # the values (Reflect::EXPANSIONS).
     UNFILLED: Hash[String, String]
 
-    # The values of the controller renders expansion, none where
-    # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
+    # The values of the controller renders expansion.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     # : (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
     def self.controller_renders: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
@@ -157,6 +201,143 @@ module Sigfactory
     # the skeleton writes with `self.`: the reviewed list keys a def of
     # `class << self` the same way.
     SINGLETON: String
+
+    # The key, among what the app's files write, of a name that code run
+    # after the boot may give another body on a class that Rails fills: the
+    # class, its own object marked as SINGLETON, and the name as a pattern.
+    LATE: String
+
+    # The type of a method that such code may give another body.
+    LATE_CALL: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    # : (String, String | Regexp) -> String
+    def self.late_key: (String, String | Regexp) -> String
+
+    # The key, among what the app's files write, of a method that a member's
+    # own body calls, or of its own name, where another body may answer it.
+    # The member is part of it: what counts as another body depends on the
+    # premises of the member, so one member's answer holds for no other.
+    # @rbs member: Contracts::Member
+    # @rbs name: String
+    # : (Contracts::Member, String) -> String
+    def self.call_key: (Contracts::Member, String) -> String
+
+    # The key, among what the app's files write, of an instance method that
+    # one of them defines and that a test may answer ahead of the route
+    # helpers: its owner, "*" where the text does not say one, and the name
+    # as a pattern.
+    AHEAD: String
+
+    # @rbs owner: String
+    # @rbs name: String | Regexp
+    # : (String, String | Regexp) -> String
+    def self.ahead_key: (String, String | Regexp) -> String
+
+    # The classes that Rails fills for a model, as late_key names them.
+    # @rbs model: String
+    # : (String) -> Array[String]
+    def self.made_classes: (String) -> Array[String]
+
+    # The names of the methods that Rails makes for each column, alias,
+    # association, and scope of the models, by its name.
+    # @rbs models: Array[Facts::Model]
+    # : (Array[Facts::Model]) -> Hash[String, Array[String]]
+    def self.generated_names: (Array[Facts::Model]) -> Hash[String, Array[String]]
+
+    # The columns of the models, under each name they have.
+    # @rbs models: Array[Facts::Model]
+    # : (Array[Facts::Model]) -> Array[String]
+    def self.column_names: (Array[Facts::Model]) -> Array[String]
+
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def self.attribute_names: (Facts::Model) -> Array[String]
+
+    # The key, among what the app's files write, of a column or an
+    # association that code run after the boot may give another type.
+    CHANGED: String
+
+    # @rbs model: String
+    # @rbs name: String
+    # : (String, String) -> String
+    def self.changed_key: (String, String) -> String
+
+    # The scopes of the model, the ones an enum makes included.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def self.scope_names: (Facts::Model) -> Array[String]
+
+    # The key, among what the app's files write, of a model whose relation
+    # code of the app gives chosen columns where no signature shows it
+    # (ProjectedScopes).
+    PROJECTED: String
+
+    # The key, among what the app's files write, of a model whose values
+    # before a change some text reads (EarlierValues).
+    EARLIER: String
+
+    # The key of the place where some text may read the list of columns a
+    # relation was given (EarlierValues.chosen_list).
+    CHOSEN: String
+
+    # The key, among what the app's files write, of a model that a text lists
+    # with many others (ModelLists).
+    LISTED: String
+
+    # The facts with no type for each such column and association, so that
+    # no query takes or gives one either, and with a scope that is not shown
+    # to give whole records for each model that is read with chosen columns.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Facts
+    def self.unsettled: (Facts, Hash[String, String]) -> Facts
+
+    # The facts without the type of each column that Action Text's content
+    # loads, where the app may not hold the bodies that give it: one that a
+    # contract stands on, or one that code after the boot may replace.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    # : (Facts, Array[Contracts::Contract], Hash[String, String]) -> Facts
+    def self.loaded: (Facts, Array[Contracts::Contract], Hash[String, String]) -> Facts
+
+    # @rbs facts: Facts
+    # : (Facts) -> bool
+    def self.rich_texts?: (Facts) -> bool
+
+    # @rbs attribute: Facts::Attribute
+    # : (Facts::Attribute) -> bool
+    def self.rich_text?: (Facts::Attribute) -> bool
+
+    # The method whose contract says what such a column gives, and what a
+    # call of it runs, each with the class or module that answers it.
+    CONTENT_LOADER: String
+
+    CONTENT_READER: String
+
+    CONTENT_LOADS: Array[[ String, String ]]
+
+    # The names of the instance methods of a model that are not the ones Rails
+    # makes for its columns, associations, and enums: the defs of the model
+    # itself, and what the booted class answers with instead.
+    # @rbs facts: Facts
+    # @rbs model: Facts::Model
+    # : (Facts, Facts::Model) -> Set[String]
+    def self.own_names: (Facts, Facts::Model) -> Set[String]
+
+    # The models that code of the app may read with chosen columns, each with
+    # the reason.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.projections: (Facts, Hash[String, String]) -> Hash[String, String]
+
+    CHANGES: String
+
+    # What Reflect says of a model whose default scope it cannot read.
+    LATE_SCOPE: Facts::Untyped
 
     # The same for a relation and for an association's proxy.
     RELATION_METHODS: String
@@ -206,6 +387,11 @@ module Sigfactory
     # whose type names `instance` as its self and nowhere else.
     CALLBACK: String
 
+    # A proc that ActiveSupport::Rescuable runs on an instance with the
+    # error it took. The instance is a parameter for Steep's sake alone, as
+    # above, and is optional because Rails never hands it over.
+    RESCUER: String
+
     # A block that Rails runs on an instance, whatever it takes.
     INSTANCE_BLOCK: String
 
@@ -217,8 +403,11 @@ module Sigfactory
     # the callback macros hand their filters, their `if:` and `unless:`, and
     # their block to ActiveSupport::Callbacks, which runs a proc with
     # instance_exec; a validation hands its `if:` and `unless:` to the
-    # callback its validator becomes; rescue_from runs its block with
-    # instance_exec. A signature that declares the macro stands as it is.
+    # callback its validator becomes; rescue_from runs its block and the
+    # proc of its `with:` with instance_exec; a job runs the block of queue_as
+    # and of queue_with_priority so when it is asked for its queue, and a
+    # record the block of generates_token_for when it makes the token's
+    # payload. A signature that declares the macro stands as it is.
     # Where none does, the booted app reports the method on the class or
     # module named here, and its signature says so. An override in the
     # app or in another library is another method, which this never types.
@@ -274,9 +463,38 @@ module Sigfactory
 
     ROUTE_MOUNTED: String
 
+    # The route set of the application, and the module that its url_helpers
+    # gives, in RBS alone: an engine's routes hold helpers of other names,
+    # and Rails gives the module no name.
+    APPLICATION_ROUTES: String
+
+    APPLICATION_URL_HELPERS: String
+
     ROUTE_HELPERS: Hash[String, Array[String]]
 
     ROUTE_HELPERS_PATH: String
+
+    # Every route helper untyped, for a test where the app's own
+    # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
+    ROUTE_UNTYPED: String
+
+    # The route helpers a test of a controller answers (ControllerTests).
+    ROUTE_TESTED: String
+
+    UNTYPED_ROUTE: String
+
+    # The end of the name of the interface that says what a helper module's
+    # view answers. A decision of that owner gives the result of one of its
+    # methods.
+    VIEW_ANSWERS: String
+
+    # What a named route's helper takes and gives.
+    ROUTE_TYPE: String
+
+    MISSING: String
+
+    # The classes of Ruby whose objects answer names that no signature shows.
+    ANY_NAME: Array[String]
 
     # The module, declared in RBS alone and with no methods, that the
     # relations of a model nothing extends include, so a merge can take
@@ -285,6 +503,11 @@ module Sigfactory
 
     # The view classes the checker reads the app's templates in.
     VIEWS_PATH: String
+
+    # The view that `helper` gives in a spec group, and the reader's name.
+    TESTED_VIEW: String
+
+    TESTED_READER: String
 
     # The modules that stand for the app's concerns with no name.
     CONCERNS_PATH: String
@@ -304,6 +527,13 @@ module Sigfactory
     # self through (Guards).
     GUARDS_PATH: String
 
+    # The interfaces of what a body asks of its parameters (Interfaces).
+    NEEDS_PATH: String
+
+    # The interfaces of the methods whose result their argument decides
+    # (ArgumentAnswers).
+    ANSWERS_PATH: String
+
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -314,6 +544,11 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH: String
 
+    ENDPOINTS_PATH: String
+
+    # Where the interface stands that a decimal attribute's writer takes.
+    FORMS_PATH: String
+
     # Where the params of each controller with keys its routes give as
     # text is declared.
     ROUTE_PARAMETERS_PATH: String
@@ -322,7 +557,18 @@ module Sigfactory
     # declared (RakeFiles).
     RAKE_PATH: String
 
+    # Where `as_json` of Ruby's own classes stands as the app holds it.
+    AS_JSON_PATH: String
+
+    # The classes that the json library adds an `as_json` to, one file each
+    # (`json/add/symbol`). Its signature declares all of them, required or
+    # not. Active Support defines `as_json` on Object and on many of these,
+    # and gives another value: `:a.as_json` is "a" and no Hash.
+    JSON_ADDITIONS: Array[String]
+
     GUARDS: String
+
+    POLYMORPHIC: String
 
     POLYMORPHIC_ROUTES: Array[String]
 
@@ -390,6 +636,8 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[String, Facts::Untyped]]
     def self.untyped: (Facts, Declarations, ?Array[Outline::Namespace], ?Array[Contracts::Contract], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[[ String, Facts::Untyped ]]
 
+    self.@guards: Array[[ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Hash[String, String] ], Array[Guards::Guard] ]]?
+
     # The guards of the contracts that stand in the app, each with the
     # interface the signatures write for it, for Guards to find the defs
     # that run after them.
@@ -401,11 +649,83 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
     def self.guards: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?written: Hash[String, String]) -> Array[Guards::Guard]
 
+    self.@reading: Array[[ [ Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract] ], Writer ]]?
+
+    # A writer that writes no file, for the questions that `check` asks one
+    # after the other of the same facts. Making one takes most of the time of
+    # such a question, so the last two answer again while they are given the
+    # very same objects, which nothing changes once they are read. It is two
+    # since the rounds ask by turns with two lists of outlines.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
+    def self.reading: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Writer
+
+    # The view helpers of the app that a class includes too, each with who
+    # holds it, for HelperSelf to say what self is in their defs.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
+    def self.mixed_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [ Array[HelperSelf::Mixed], ^(String) -> bool ]
+
+    # What self is in the defs of each module that RBS can give no self type,
+    # by the module (ModuleSelf). With typed, each module that has one and is
+    # held by more than one class: the self type is what those classes have
+    # in common, and each of them may answer more.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs typed: bool
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
+    def self.module_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
+
+    # The same for the modules of the code that the autoloaders do not load,
+    # as a test's, which a statement at the top of a file mixes into classes
+    # and modules by name (Outline.mixed_at_top), and nothing else holds.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs mixed: Array[[String, String, Outline::Reference]]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[String, String, Outline::Reference]]) -> Hash[String, String]
+    def self.mixed_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], Array[[ String, String, Outline::Reference ]]) -> Hash[String, String]
+
+    # What TestHelperSelf asks of the classes that hold a module of the
+    # tests.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
+    def self.test_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
+
+    # The public methods of the app's own (Writer#own_publics).
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Array[Parameters::Method]
+    def self.own_publics: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> Array[Parameters::Method]
+
+    # The names of INSTANCE_MACROS, each with whether it runs a lambda that
+    # it is handed by place, and its block, on an object of the class.
+    # : () -> Hash[String, bool]
+    def self.callback_macros: () -> Hash[String, bool]
+
     # The interface a guard's reader is read through after the callback:
     # `authenticate_user!` gives `::Sigfactory::Guards::_AuthenticateUser`.
     # @rbs callback: String
     # : (String) -> String
     def self.guard_interface: (String) -> String
+
+    # What the types of a table's columns take for granted. They say what the
+    # database and an assignment give, and a loader writes past both.
+    COLUMNS_PREMISE: String
 
     # What the contracts take for granted where the app gets their types:
     # each sentence of a contract with a member that is written, with the
@@ -426,6 +746,17 @@ module Sigfactory
     # : (Facts, Declarations) -> Array[String]
     def self.standard_libraries: (Facts, Declarations) -> Array[String]
 
+    # The classes and modules outside the app's code that sigfactory writes
+    # a skeleton of: the ones no signature declares, and the ones a library
+    # defines and only the app's own signature files declare, with the
+    # members those leave out. A declaration of the other kind, or of what
+    # a standard library of RBS's declares, leaves its name to the app: RBS
+    # takes no second one beside it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Facts, Declarations) -> Array[Facts::Outside]
+    def self.outside: (Facts, Declarations) -> Array[Facts::Outside]
+
     # Whether the library named is a standard library of RBS's whose
     # signatures were not read when the facts were. A class of one that
     # was read, and that is still not declared, has no signature anywhere.
@@ -443,12 +774,17 @@ module Sigfactory
     # into; for the module of an association's
     # block, the proxy of the one model its associations hold, which
     # extends it.
+    # checking says that no type is written from what the checker answers.
+    # A project read from its text then also says so of a module that
+    # several classes run (Writer#runners). The text may not show them all,
+    # so during body inference such a module keeps no self.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
-    # : (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract]) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
-    def self.known: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract]) -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
+    # @rbs checking: bool
+    # : (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def self.known: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
 
     # The facts with the classes and modules read from source added to
     # their namespaces, each written name resolved first. A class or module
@@ -529,6 +865,8 @@ module Sigfactory
     # : (Outline::Namespace, ^(String) -> bool) -> String?
     def self.parent_of: (Outline::Namespace, ^(String) -> bool) -> String?
 
+    OF_SINGLETON: String
+
     # One outline as a namespace of the facts. A Struct or Data class is a
     # record only when its superclass resolves to Struct or Data itself.
     # A private constant is written as a constant: RBS has no private one,
@@ -549,6 +887,12 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> Hash[String, Array[String]]
     def self.mixins_of: (Facts) -> Hash[String, Array[String]]
+
+    # What each class or module of the facts has right above it, nearest
+    # first, as Ruby looks for a constant there.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Array[String]]
+    def self.above_each: (Facts) -> Hash[String, Array[String]]
 
     # Whether one of the modules includes the named one, itself or through
     # the modules it includes, as the facts give them.
@@ -605,6 +949,37 @@ module Sigfactory
     # not name, for a method that takes its options as a hash: it then
     # takes any other keyword too. types gives a type to each required,
     # optional, or keyword parameter it names.
+    # The overloads of a method's type as a contract writes them.
+    # @rbs type: String
+    # : (String) -> Array[RBS::MethodType]
+    def self.overloads_of: (String) -> Array[RBS::MethodType]
+
+    # An optional keyword of a method's shape that has no type.
+    OPTIONAL_KEYWORD: Regexp
+
+    # The member with the shape of the method the app holds, where a version
+    # of the library leaves out some optional keywords of the one a contract
+    # read, as find_each has no cursor: before Rails 8. The type then loses
+    # those keywords, so it says less of the calls it takes and the same of
+    # each result. Any other difference leaves the member as it is, and so
+    # does a method that takes `**options`: a keyword it does not name still
+    # arrives there, and the overload that says what it does would be gone.
+    # @rbs member: Contracts::Member
+    # @rbs parameters: Array[Facts::Parameter]
+    # : (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+    def self.fitted: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
+
+    # The result of a method's type, where every overload gives the same one
+    # and it speaks of no type parameter.
+    # @rbs type: String
+    # : (String) -> String?
+    def self.one_result: (String) -> String?
+
+    # Whether a call with no argument fits the overload, and none with one.
+    # @rbs overload: RBS::MethodType
+    # : (RBS::MethodType) -> bool
+    def self.takes_nothing?: (RBS::MethodType) -> bool
+
     # @rbs parameters: Array[Facts::Parameter]
     # @rbs rest: String
     # @rbs options: Hash[String, String]
@@ -621,75 +996,200 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @shipped_contract_names: Set[[ String, String ]]?
-
-      @module_calls: Hash[String, Array[String]?]?
-
-      @written: Hash[String, String]
-
-      @guard_types: Hash[String, String]
-
-      @answered_names: Hash[String, Array[[ String, String ]]]
-
-      @registered: Hash[[ String, String ], String]
-
-      @answered: Array[[ String, String ]]
-
-      @contracted: Hash[[ String, String ], String]
-
-      @before_enumerable: Hash[String, Array[[ String, String ]]]
-
-      @model_class_methods: Array[[ String, String ]]?
+      # What a decision holds for a method that gives back its argument, or
+      # what a call on it gives.
+      GIVEN: Array[String]
 
       @shared: Hash[String, Array[String]]
 
-      @models: Hash[String, Model]
+      @nil_names: Set[String]?
 
-      @facts: Facts
+      @model_class_methods: Array[[ String, String ]]?
 
-      @library: Hash[String, Facts::Outside]
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
 
-      @outside: Set[String]
+      @asked: Hash[String, Array[String]]
 
-      @standard: Array[Facts::Outside]
+      @contracted: Hash[[ String, String ], String]
+
+      @answered: Hash[String, Array[String]]
+
+      # by model, what its relations run on it
+      @run_on_the_class: Hash[String, Array[String]]
+
+      @registered: Hash[[ String, String ], String]
+
+      @answered_names: Hash[String, Array[[ String, String ]]]
+
+      @guard_types: Hash[String, String]
+
+      @needs: Hash[Array[String], String]
+
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
+
+      @written: Hash[String, String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
+
+      @routed: Set[String]
+
+      @controller_tests: Set[String]
+
+      @tested_routes: Array[String]?
+
+      @booted: Set[String]
+
+      @test_lines: Raises::Lines?
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @below: Hash[[ String, bool ], Hash[String?, String]]
+
+      @mixed_helper_holders: Hash[String, Array[String]]?
+
+      @helper_views: Hash[String, Array[Facts::View]]
+
+      @handed_parameters: Hash[[ String, String ], String]
+
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+
+      @mixing: Hash[String, Array[Facts::Namespace]]?
+
+      @extending: Hash[String, Array[Facts::Namespace]]?
+
+      @patched: Hash[String, String?]?
+
+      @library_runs: Hash[String, Array[Facts::LibraryRun]]?
+
+      @graphql_names: Array[String]?
+
+      @endpoint_names: Array[String]?
+
+      @settled_inputs: Array[Facts::EndpointInput]?
+
+      @form_break: String?
+
+      @form_rules: Array[Contracts::Contract]
+
+      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
+
+      @graphql_break: String?
+
+      @graphql_rules: Array[Contracts::Contract]
+
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
+
+      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
+
+      @own_json: Array[String]?
 
       @unextended: bool?
 
-      @relation_names: Array[String]?
+      @standard: Array[Facts::Outside]
 
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @outside: Set[String]
 
-      @namespaces_by_name: Hash[String, Facts::Namespace]?
+      @library: Hash[String, Facts::Outside]
 
-      @relation_forwards: bool
+      @facts: Facts
 
-      @string_ids: bool
-
-      @delegates: bool
-
-      @mailer_redelivers: bool
-
-      @mailer_forwards: bool
+      @models: Hash[String, Model]
 
       @tested: Hash[String, String]
 
-      @column_tags: Hash[bool, Hash[String, Integer]]
+      @read_fixtures: Set[String]?
 
-      @record_hosts: Set[String]?
+      @mailer_forwards: bool
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @mailer_redelivers: bool
 
-      @parameters: Hash[[ String, String ], Hash[String, String]]
+      @job_road: bool
 
-      @from_calls: Hash[[ String, String ], Facts::Method]?
+      @delegates: bool
 
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+      @string_ids: bool
 
-      @variables: Hash[String, Array[Results::Variable]]
+      @relation_forwards: bool
+
+      @namespaces_by_name: Hash[String, Facts::Namespace]?
+
+      @held_above: Hash[String, Set[String]]?
+
+      @ancestors_of: Hash[[ String, bool ], Array[[ String, Symbol ]]]?
+
+      @namespaces_by_last: Hash[String, Array[String]]?
+
+      @patches_by_name: Hash[String, Facts::Patch]?
+
+      @library_adds: Hash[String, Set[[ String, bool ]]]?
+
+      @class_lines: Hash[String, [ Array[String], Array[String] ]]?
+
+      @handed_on: Hash[[ String, String ], String?]?
+
+      @texts: Array[[ Results::Decisions, Array[String], Hash[String, String] ]]?
+
+      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
+
+      @indexed_answers: Array[Facts::TypedMethod]?
+
+      @runner_index: Hash[[ String, String ], Facts::TypedMethod]?
+
+      @indexed_runners: Array[Facts::TypedMethod]?
+
+      @shipped_contract_names: Set[[ String, String ]]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
+
+      @module_calls: Hash[String, Array[String]?]?
+
+      @hypotheses: Array[String]
 
       @results: Hash[[ String, bool, String ], Results::Decision]
 
-      @hypotheses: Array[String]
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @late_mixins: Hash[String, Array[Overrides::Mixin]]?
+
+      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @prepended: Set[String]?
+
+      @every_prepended: Set[String]?
+
+      @libraries_ahead: Hash[[ String, bool ], Array[String]]?
+
+      @lines_through: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @lines_ahead: Hash[String, Array[String]]?
+
+      @last_names_above: Hash[String, Set[String]]?
+
+      @from_modules: Hash[String, Array[String]]?
+
+      @defined_by_name: Hash[String, Set[[ String, bool ]]]?
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @answers: Array[ArgumentAnswers::Row]
+
+      @blocks: Hash[[ String, bool, String ], Array[String]]
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @record_hosts: Set[String]?
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
+
+      @view_helpers: Hash[Array[String], Set[String]]
+
+      @base_helpers: Array[String]
 
       attr_reader files: Hash[String, String]
 
@@ -715,6 +1215,9 @@ module Sigfactory
       # a model's class method runs that method.
       attr_reader mailer_forwards: bool
 
+      # Which of a model's relations something may extend.
+      attr_reader extended: ExtendedRelations
+
       attr_reader string_ids: bool
 
       attr_reader relation_forwards: bool
@@ -733,6 +1236,13 @@ module Sigfactory
       # @rbs hypotheses: Array[String]
       def initialize: (Facts facts, Declarations declared, ?Array[Outline::Namespace] outlines, ?Array[Contracts::Contract] contracts, ?Results::Decisions decisions, ?written: untyped, ?calls: untyped, ?files: bool, ?hypotheses: Array[String]) -> void
 
+      # What a call of each method that a contract types here stands on, by
+      # the name the checker gives the method it reached: the contract, and
+      # each sentence it takes for granted, as `sigfactory assumed` prints
+      # it. A guard's reader is reached through the guard's interface.
+      # : () -> Hash[String, Array[String]]
+      def hypotheses: () -> Hash[String, Array[String]]
+
       # Rewrites the signature files for new body and parameter decisions,
       # reusing everything initialize computed from facts, declarations,
       # outlines, and contracts. Model memoizes its rendered parts, so
@@ -744,11 +1254,168 @@ module Sigfactory
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
 
+      # How many decisions back the texts are kept. On the shop, the ones
+      # asked for again are one to three back.
+      KEPT_TEXTS: Integer
+
+      # Gives each parameter that has an interface the type of it, where no
+      # call gave it one.
+      # @rbs decisions: Array[Interfaces::Decision]
+      # : (Array[Interfaces::Decision]) -> void
+      def needing: (Array[Interfaces::Decision]) -> void
+
+      # What the parameters' interfaces are read from (Interfaces::Known):
+      # the methods the skeletons write from their bodies, and each
+      # initialize, with what may answer in its place and why the text does
+      # not settle that.
+      # @rbs methods: Array[Results::Method]
+      # @rbs decisions: Results::Decisions
+      # : (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+      def asked: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      # : (Array[Redefined::Definition]) -> Set[String]
+      def makers: (Array[Redefined::Definition]) -> Set[String]
+
+      # The classes whose methods run at another time than the call that
+      # asks for them.
+      LATER: Array[String]
+
+      # Whether every object, or nil or false as well, answers the name in
+      # public: what a signature declares on it, or what the booted app says
+      # that a library adds. RBS declares Ruby's private methods of Kernel
+      # beside the public ones, so Ruby itself is asked which those are.
+      # @rbs name: String
+      # @rbs on: String? -- "NilClass" or "FalseClass"
+      # : (String, ?on: String?) -> bool
+      def everyone_answers?: (String, ?on: String?) -> bool
+
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def added?: (String, String) -> bool
+
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      # : (Declarations) -> Set[String]
+      def taking_blocks: (Declarations) -> Set[String]
+
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String
+      # : (String, String) -> bool
+      def may_answer?: (String, String) -> bool
+
+      # Whether a value of the type may be an object of the class. Ruby's
+      # own literals are of one class, and an object of a class of the app
+      # is of no class that is neither above nor below it.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String -- a model of the app
+      # : (String, String) -> bool
+      def may_be?: (String, String) -> bool
+
+      # Classes of which none is above another, so no object is of two of
+      # them.
+      APART: Array[String]
+
+      # Whether a value of the type, which the checker refuses at a place,
+      # may be of the type that the place takes. Only a class of the app or
+      # one that is known to share no object with the others says no: an
+      # alias, an interface, and a class of a library may take the value.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs wanted: String -- what the place takes, as Needs marks it
+      # : (String, String) -> bool
+      def may_fit?: (String, String) -> bool
+
+      # The helpers of named routes that no other method of the booted app
+      # may answer for, as the checker names their methods.
+      # : () -> Array[String]
+      def plain_routes: () -> Array[String]
+
+      # Whether the signature of a model shows a method.
+      # @rbs name: String
+      # @rbs method: String
+      # : (String, String) -> bool
+      def shows?: (String, String) -> bool
+
+      # The classes and modules above a class or below it, on either side.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def related: (String) -> Array[String]
+
+      # The classes and modules whose methods run on the objects of a class
+      # of the app's, itself among them. nil where one of them is a
+      # library's, whose code may read any of their variables.
+      # @rbs owner: String
+      # : (String) -> Set[String]?
+      def sharing: (String) -> Set[String]?
+
+      # The public instance methods that a class of the app's defines itself,
+      # by their keys.
+      # @rbs owner: String
+      # : (String) -> Array[String]
+      def publics: (String) -> Array[String]
+
+      # Modules of Ruby that ask an object for its methods and never for its
+      # variables.
+      RUBY_MIXINS: Array[String]
+
+      # The classes below a class, those of the texts that nothing loads
+      # among them.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def below: (String) -> Array[String]
+
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def lineage_of: (String) -> Array[String]
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      # : (String) -> bool
+      def own?: (String) -> bool
+
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
+      # @rbs owner: String
+      # : (String) -> bool
+      def closed?: (String) -> bool
+
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
       # @rbs name: String
       # : (String) -> bool
       def known?: (String) -> bool
+
+      # The type a literal gives the constant of the path, untyped for any
+      # other. The class of the value the booted app holds is no type, since
+      # another boot may hold another, so Workspace puts the types of
+      # LiteralConstants in place of the classes.
+      # @rbs path: String
+      # : (String) -> String
+      def constant_type: (String) -> String
+
+      # A list or a table with the type of its elements, or with none where one
+      # is of a class that no signature declares. An element's class has its
+      # own type parameters untyped; those of a list or a table are there.
+      # : (String) -> String
+      def elements_known: (String) -> String
 
       # The helper module Rails includes in a test of Action View
       # (Signatures.helpers_under_test), nil for any other class.
@@ -816,6 +1483,23 @@ module Sigfactory
       # : (String) -> bool
       def record_host?: (String) -> bool
 
+      # The model alone, as the classes whose objects can stand behind its
+      # record interface, where nothing but the model mixes in a module that
+      # takes the interface as its self type. Nil where another object may
+      # hold one (elsewhere?).
+      # @rbs model: String
+      # : (String) -> Array[String]?
+      def record_implementers: (String) -> Array[String]?
+
+      # Whether another object than one of the classes that include the
+      # modules named may hold one of them: an object of a library class that
+      # the app patches, a class whose own object extends it, or one that
+      # code run after the boot gives it (ClosedWorld.mixed_later). A rename
+      # that follows the classes named alone would miss its methods.
+      # @rbs modules: Array[String]
+      # : (Array[String]) -> bool
+      def elsewhere?: (Array[String]) -> bool
+
       # The names that the modules taking the model's record interface as
       # their self type can call on it, as their texts spell them, or nil
       # when one of those texts was not read or may call any name. Only
@@ -834,6 +1518,127 @@ module Sigfactory
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
 
+      # The type a contract gives the method that a library's helper_method
+      # writes into the views, such as `cookies`, which the interface of a
+      # helper module names too: with any arguments, as the def of
+      # helper_method takes them, the interface would ask for more than the
+      # typed method answers, and the checker would refuse every view. nil
+      # where no contract types it, or where a module of the app holds the
+      # name too, since a view may then answer with that one.
+      # @rbs name: String
+      # : (String) -> String?
+      def handed_type: (String) -> String?
+
+      # The parameters of a method in the interface of a helper module: where
+      # helper_method hands the method to each view that mixes in the module,
+      # those that each view class is written with. With any arguments, the
+      # interface would ask for more than a view answers whose method is
+      # known to take none. The checker would then refuse every helper of
+      # every view, and it writes a list of all methods of the view for each.
+      # @rbs name: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String
+      def handed_parameters: (String, Facts::Method) -> String
+
+      # The classes and modules that include or prepend the module named.
+      # @rbs name: String
+      # : (String) -> Array[Facts::Namespace]
+      def mixing: (String) -> Array[Facts::Namespace]
+
+      # The classes and modules that extend themselves with the module named.
+      # @rbs name: String
+      # : (String) -> Array[Facts::Namespace]
+      def extending: (String) -> Array[Facts::Namespace]
+
+      # The modules of Action View that ActionView::Base holds and declares
+      # itself. A helper module that includes one of them again, as a gem's
+      # does, adds nothing to the view: Ruby keeps the place the module has
+      # in ActionView::Base. An untyped copy in the interface would hide the
+      # type the module's own signature gives the method.
+      # : () -> Array[String]
+      def base_helpers: () -> Array[String]
+
+      # The modules that a helper of views and classes includes, itself or
+      # through another, where its signature includes them all. They answer
+      # with their own types there, and an untyped copy in the interface
+      # beside them would hide those types and keep a rename from the def.
+      # Its signature leaves out a module with a self type (Skeleton#mixins),
+      # so the interface then says what each of them answers.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def answered_helpers: (String) -> Array[String]
+
+      # The helper modules a view mixes in: the ones the facts name, and the
+      # app's modules those include, since the module Rails makes for a
+      # controller's helpers holds the app's own.
+      # @rbs view: Facts::View
+      # : (Facts::View) -> Set[String]
+      def view_helpers: (Facts::View) -> Set[String]
+
+      # Whether the module is a helper that views mix in.
+      # @rbs name: String
+      # : (String) -> bool
+      def viewed?: (String) -> bool
+
+      # Whether views mix the module in and a class of the app includes it
+      # too, so that neither is its self type.
+      # @rbs name: String
+      # : (String) -> bool
+      def mixed_helper?: (String) -> bool
+
+      # The classes of the app that include each helper module of a view,
+      # itself or through another module, by the module. A module that only
+      # views mix in, as the one Rails makes for a controller, holds
+      # nothing.
+      # : () -> Hash[String, Array[String]]
+      def mixed_helper_holders: () -> Hash[String, Array[String]]
+
+      # : () -> Array[HelperSelf::Mixed]
+      def mixed_helpers: () -> Array[HelperSelf::Mixed]
+
+      # The union of the objects that hold each module of the app with no
+      # self type: an instance of a class that includes it, and a class or
+      # module that extends itself with it. A holder below another adds
+      # nothing. A helper of the views has its own notes (HelperSelf).
+      # @rbs typed: bool
+      # : (bool) -> Hash[String, String]
+      def module_selves: (bool) -> Hash[String, String]
+
+      # The type of self in each module that only a statement at the top of a
+      # text mixes in, by the classes and modules it names.
+      # @rbs mixed: Array[[String, String, Outline::Reference]]
+      # @rbs outlines: Array[Outline::Namespace]
+      # : (Array[[String, String, Outline::Reference]], Array[Outline::Namespace]) -> Hash[String, String]
+      def mixed_selves: (Array[[ String, String, Outline::Reference ]], Array[Outline::Namespace]) -> Hash[String, String]
+
+      # : () -> TestHelperSelf::Known
+      def test_helpers: () -> TestHelperSelf::Known
+
+      # The classes and modules that Ruby looks in on the class before it
+      # comes to the module: all below the first class that mixed it in. What
+      # stands beside it on that class is left out, since the order there is
+      # not read, and a class below that mixes it in again has none.
+      # @rbs held: String
+      # @rbs name: String
+      # : (String, String) -> Array[String]
+      def ahead_of: (String, String) -> Array[String]
+
+      # What the classes and the module named have in common, as a type: the
+      # nearest class above them all, and each module they all hold that no
+      # other of these includes in its signature. Nil where that is the
+      # module alone.
+      # @rbs classes: Array[String]
+      # @rbs name: String
+      # : (Array[String], String) -> String?
+      def common: (Array[String], String) -> String?
+
+      # The route helpers that each of the classes includes in its
+      # signature, or a class above it does, none where another method may
+      # answer one first in some class.
+      # @rbs classes: Array[String]
+      # : (Array[String]) -> Array[String]
+      def common_routes: (Array[String]) -> Array[String]
+
       # The tag of each column name across the models (Signatures.column_tags).
       # @rbs each: bool
       # : (bool) -> Hash[String, Integer]
@@ -845,19 +1650,33 @@ module Sigfactory
       # : (String) -> Model
       def model_of: (String) -> Model
 
+      # The method of a module that each copy of it on a model's interface
+      # stands for (Model#copied), as the checkers name both. The checker
+      # names the copy as reached, which says nothing of whose def runs.
+      # : () -> Hash[String, String]
+      def module_copies: () -> Hash[String, String]
+
       # The instance methods a record of the model answers from an ancestor
       # whose result can be the record itself, each with :returns_self where
       # it is always the receiver and :mentions_self where it may be. A
       # signature says so with `self`, as Kernel's tap and Active Record's
-      # reload do; a body the checker typed says so by naming the class it
-      # is written in, or one of its ancestors, as `self` in a def gives.
-      # The checker reads such a result on the model's class, so a call on
-      # a record whose row may not be written yet would give a saved one.
+      # reload do. The checker reads such a result on the model's class, so
+      # a call on a record whose row may not be written yet would give a
+      # saved one. The app's own defs that a body typed are here too, those
+      # of the model first, each with its shape and an untyped result: the
+      # checker read the body as the code of a saved record, so a def that
+      # gives the id is typed Integer, and gives nil before the row is
+      # written. The read may lie any number of calls away, so the only
+      # typed defs left out are the ones whose result nothing reads, and the
+      # writers Ruby makes, since a write gives the value written.
       # The first ancestor that answers a name is the one Ruby reaches, and
-      # a library's def with no signature is untyped already.
+      # a library's def with no signature is untyped already. A def that is
+      # not public is left out: an interface has no private member, so it
+      # would say that any code may call it. One of the model itself hides
+      # the public method of an ancestor.
       # @rbs model: String
-      # : (String) -> Hash[String, Symbol]
-      def self_results: (String) -> Hash[String, Symbol]
+      # : (String) -> Hash[String, Symbol | String]
+      def self_results: (String) -> Hash[String, Symbol | String]
 
       # The overloads of the methods self_results names that the library
       # signatures write in one piece, nil for one Ruby keeps private
@@ -920,6 +1739,14 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def answered: (String) -> Array[[ String, String ]]
 
+      # The class methods of a model that a contract types and that a
+      # relation of it runs: those whose member stands on the method that a
+      # relation hands such a call on with. The booted app has said that no
+      # relation class answers the name itself.
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
+
       # The methods a contract would give such a class, where it stands
       # nowhere here: a contract that does not stand takes the type away,
       # so the model's signature writes them untyped, with nothing else
@@ -927,6 +1754,23 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
+
+      # Where a text of the app reads a value of the model from before a
+      # change (EarlierValues).
+      # @rbs model: String
+      # : (String) -> String?
+      def earlier_read: (String) -> String?
+
+      # Where a text of the app may read the list of columns a relation was
+      # given (EarlierValues.chosen_list).
+      # : () -> String?
+      def chosen_list: () -> String?
+
+      # Where a text of the app lists the model with many others
+      # (ModelLists).
+      # @rbs model: String
+      # : (String) -> String?
+      def listed_at: (String) -> String?
 
       # The registry entry whose overloads a contract's member writes for
       # the method of the class named (Contracts::Member#registry), nil
@@ -941,6 +1785,33 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[[String, String]]
       def answered_on: (String) -> Array[[ String, String ]]
+
+      # Whether the class is one that a contract types a method on for the
+      # booted app's value alone, though a library's module or class answers it.
+      # @rbs owner: String
+      # : (String) -> bool
+      def expanded_owner?: (String) -> bool
+
+      # Whether the class is a controller whose `helpers` gives a view of
+      # its own (Reflect::ControllerHelpers), one that sigfactory writes a
+      # class for.
+      # @rbs owner: String
+      # : (String) -> bool
+      def controller_helpers?: (String) -> bool
+
+      # The values of the controller helpers expansion.
+      # : () -> Array[Hash[String, String]]
+      def controller_helpers: () -> Array[Hash[String, String]]
+
+      # Whether the class is the application's, whose routes hold the route
+      # helpers of the facts.
+      # @rbs owner: String
+      # : (String) -> bool
+      def application_routes?: (String) -> bool
+
+      # The values of the application routes expansion.
+      # : () -> Array[Hash[String, String]]
+      def application_routes: () -> Array[Hash[String, String]]
 
       # Whether the booted app holds keys that the controller's params reads
       # as text (Reflect::RouteSegments), so the route parameters contract
@@ -968,7 +1839,9 @@ module Sigfactory
       def configured_application?: (String) -> bool
 
       # Whether the contract's type of the method is written pure: the
-      # reader of a guard that stands, whose body the contract checked.
+      # reader of a guard that stands, whose body the contract checked, or
+      # the reader of a model's rich text, which reads a has_one and keeps
+      # what it builds there.
       # Two reads of it in a row give the same value, so the checker keeps
       # what `if current_user` found for the reads after the test, and
       # ChangedReads names a read where a call between can change it.
@@ -977,12 +1850,85 @@ module Sigfactory
       # : (String, Facts::Method) -> bool
       def pure_reader?: (String, Facts::Method) -> bool
 
+      # What the method hands its block, where that is decided (BlockTypes).
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def block_type: (String, Facts::Method) -> String?
+
+      # The public methods of the libraries that the texts name and that no
+      # signature and no contract types: those of the classes that sigfactory
+      # writes a skeleton for, and those that a library adds to a class that a
+      # signature declares, as Active Support does to String.
+      # @rbs words: Set[String]
+      # : (Set[String]) -> Array[[String, Facts::Method]]
+      def untyped_of_libraries: (Set[String]) -> Array[[ String, Facts::Method ]]
+
+      # The classes of numbers whose objects answer the method with the one that
+      # a library adds to Numeric: `self * KILOBYTE` gives an Integer on an
+      # Integer, and no one type on every number.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> Array[String]
+      def numbers: (Facts::Method) -> Array[String]
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # The method whose parameters one of the app's has, with its owner:
+      # its own, or those of the method it hands every argument to.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> [String, Facts::Method]
+      def taken: (String, Facts::Method) -> [ String, Facts::Method ]
+
+      # The names of the rests of a method of the app's own.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> Array[String]
+      def rests: (String, String) -> Array[String]
+
+      # The method that a delegate of a model's calls with the arguments as
+      # they came, where the facts settle it. On a singular association it
+      # is a reader of the target's, which takes none, or a method that the
+      # target's class defines; on a collection, the class method that
+      # Active Record makes the relation answer with. A call with other
+      # arguments than that one takes raises. nil where the target may be of
+      # a class that answers with another method, or where a nil target
+      # gives nil whatever the arguments are.
+      # @rbs delegation: Results::Delegation
+      # : (Results::Delegation) -> String?
+      def delegate_takes: (Results::Delegation) -> String?
+
+      # The method of a controller's or a mailer's that a method which
+      # helper_method writes hands its arguments to, as they came, where
+      # the facts settle it: the one def of the name that an object of the
+      # class, or of one below it, can run. nil where there are several or
+      # none, where a signature gives the name another shape, and where the
+      # views of a class that is not below this one mix the module in, whose
+      # `controller` is another object.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> String?
+      def helper_takes: (String, String) -> String?
+
+      # Whether a file of the app defines the method on the class or module
+      # itself.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> bool
+      def defines?: (String, bool, String) -> bool
+
+      # What a method that gives back its argument returns, in the words of
+      # its own type parameter: only its own line declares that one.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def given_type: (String, Facts::Method) -> String?
 
       # The hypotheses a method's result type stands on, as an annotation:
       # every type of a run that took one stands on it, since a body's
@@ -992,27 +1938,87 @@ module Sigfactory
       # : (String, Facts::Method) -> String
       def hypotheses_of: (String, Facts::Method) -> String
 
-      # Record only the first hop. A proxy may have a separate proof
-      # that its method forwards to a class method.
+      # The type of a reader or a writer that ActiveModel::Attributes made
+      # for an attribute of a class with no table (Forms), nil where the
+      # facts do not say what it reads or the checked code may change it. A
+      # writer takes what the cast reads: a value that only answers `to_i`
+      # with another value than an Integer would read as that value.
       # @rbs owner: String
       # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> String
-      def delegate_link: (String, Facts::Method) -> String
+      # : (String, Facts::Method) -> { type: String, pure: bool }?
+      def form_method: (String, Facts::Method) -> { type: String, pure: bool }?
 
-      # The attributes of each subclass of ActiveSupport::CurrentAttributes
-      # of the app's: a reader and a writer that Active Support generates on
-      # the instance and on the class, for CurrentAttributes. A writer the
-      # app defines itself leaves the attribute open: what it hands to
-      # super is its own to say.
-      # : () -> Array[CurrentAttributes::Attribute]
-      def current_attributes: () -> Array[CurrentAttributes::Attribute]
+      # What the cast of a decimal asks of a value that is no number and no
+      # String, where a class has such an attribute.
+      # : () -> String?
+      def form_interface: () -> String?
 
-      # Whether the rounds type the reader of an attribute of a subclass
-      # of ActiveSupport::CurrentAttributes (research, CurrentAttributes).
+      # Why the cast of an attribute may read as another class, where the
+      # app's code gives an object a conversion that may give one.
+      # @rbs attribute: Facts::FormAttribute
+      # : (Facts::FormAttribute) -> String?
+      def strange_conversion: (Facts::FormAttribute) -> String?
+
+      # What the types of the forms' attributes take for granted.
+      # : () -> void
+      def rest_forms: () -> void
+
+      # Why no attribute of a form class has a type, nil where they can: a
+      # body of Active Model that the types stand on is not the reviewed one,
+      # or code run after the boot may replace it.
+      # : () -> String?
+      def forms_unread: () -> String?
+
+      # Each attribute that has a type, by the class that declares it.
+      # : () -> Hash[[String, String], Facts::FormAttribute]
+      def form_attributes: () -> Hash[[ String, String ], Facts::FormAttribute]
+
+      # Why no argument of a GraphQL resolver or an input object has a type,
+      # nil where they can: a schema says so, a body of graphql-ruby that the
+      # types stand on is not the reviewed one, or code run after the boot
+      # may change a declaration or a body.
+      # @rbs graphql: Facts::Graphql
+      # : (Facts::Graphql) -> String?
+      def graphql_unread: (Facts::Graphql) -> String?
+
+      # Where code run after the boot may give a class that a declaration
+      # sits on a method of the name, nil where none does.
+      # @rbs name: String
+      # : (String) -> String?
+      def graphql_late: (String) -> String?
+
+      # The type of each argument, by the class or module and the method
+      # that takes it: `resolve`, or the reader's own name.
+      # : () -> Hash[[String, String], Hash[String, String]]
+      def graphql_types: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # @rbs return: Hash[[String, String], Hash[String, String]]
+      def read_graphql: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # Why the app's code may hand the argument another value, nil where it
+      # does not.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> String?
+      def graphql_reason: (Facts::GraphqlArgument, bool) -> String?
+
+      # The classes of the values, with the ones of the default that a def
+      # gives a keyword left out, or why that is not known.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> [Array[String]?, String?]
+      def graphql_reads: (Facts::GraphqlArgument, bool) -> [ Array[String]?, String? ]
+
+      # The type of a reader that graphql-ruby made for an argument of an
+      # input object.
       # @rbs owner: String
       # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> bool
-      def current_attribute?: (String, Facts::Method) -> bool
+      # : (String, Facts::Method) -> String?
+      def graphql_reader: (String, Facts::Method) -> String?
+
+      # What the types of the arguments take for granted.
+      # : () -> void
+      def rest_graphql: () -> void
 
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
@@ -1041,6 +2047,16 @@ module Sigfactory
       # : (String, Facts::Method) -> Hash[String, String]
       def parameter_types: (String, Facts::Method) -> Hash[String, String]
 
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each, and so does a flag
+      # in the one that takes any flag.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs block: String
+      # : (String, Facts::Method, String) -> Array[String]
+      def overloads: (String, Facts::Method, String) -> Array[String]
+
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.
       # @rbs owner: String
@@ -1063,11 +2079,106 @@ module Sigfactory
       # the public methods of a controller or a mailer by name, a view
       # calls a helper's, a library calls a writer by its name or a method
       # it declares, and an override shares its callers.
-      # : () -> Array[Parameters::Method]
-      def own_publics: () -> Array[Parameters::Method]
+      # every says whether the parameters are decided from the calls: then what
+      # the libraries may call by its name counts, and the class methods are
+      # there too. templates says whether the checker reads the app's
+      # templates, so that a view's calls are among them.
+      # kept says of a class or module, and whether the method is one of its
+      # own, that no library holds what runs it (UnsharedObjects).
+      # @rbs every: bool
+      # @rbs templates: bool
+      # @rbs kept: Set[[String, bool]]
+      # : (?every: bool, ?templates: bool, ?kept: Set[[String, bool]]) -> Array[Parameters::Method]
+      def own_publics: (?every: bool, ?templates: bool, ?kept: Set[[ String, bool ]]) -> Array[Parameters::Method]
 
-      # Research (SIGFACTORY_CLASS_METHODS=1, on top of the closed world):
-      # the public class methods of the app's own classes and modules, as
+      # Whether Ruby itself wrote the writer, which stores what it is given.
+      # @rbs method: Parameters::Method
+      # : (Parameters::Method) -> bool
+      def stores?: (Parameters::Method) -> bool
+
+      # What stands above the classes and modules: the ones outside the app's
+      # code, and the app's own with the ones asked about and the modules that
+      # give those their class methods.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> [Array[String], Array[String]]
+      def around: (Array[String]) -> [ Array[String], Array[String] ]
+
+      # Each module that the booted app mixes into a class or a module, or into
+      # the class itself.
+      # : () -> Set[String]
+      def mixed: () -> Set[String]
+
+      # Why something outside the app's text may call the method on any
+      # object: Ruby does, a signature of a library declares one of the
+      # name, or, which only every asks and which answers for the
+      # signatures too, a library's text may run it with an argument.
+      # @rbs method: Facts::Method
+      # @rbs every: bool
+      # @rbs kept: bool
+      # : (Facts::Method, bool, ?kept: bool) -> String?
+      def library_runs: (Facts::Method, bool, ?kept: bool) -> String?
+
+      # What an exception of the app inherits from in Ruby. Its code makes a
+      # new object of the class only by `exception`, which runs `initialize`.
+      THROWN: Array[String]
+
+      # The classes and modules of the app that stand above each one of it, on
+      # either side: its superclasses, and what it, or one of those, mixes in.
+      # : () -> Hash[String, Set[String]]
+      def own_lineages: () -> Hash[String, Set[String]]
+
+      # The app's own modules, and its classes that stand on nothing but Ruby's
+      # Object, Struct, and Data, or on an exception of Ruby's, each with every
+      # class of the app below it.
+      # : () -> Array[UnsharedObjects::Family]
+      def kept_families: () -> Array[UnsharedObjects::Family]
+
+      # The private methods of the app's own objects, by class and name.
+      # : () -> Set[[String, String]]
+      def hidden_methods: () -> Set[[ String, String ]]
+
+      # The classes and modules that another one of the app stands below.
+      # : () -> Set[String]
+      def stood_on: () -> Set[String]
+
+      # The library's classes that the app's own may inherit from, whose code
+      # runs a method of an object only by a name that the app gives it, or
+      # one that the library spells. Any other one may take the name from a
+      # request or a command line, as Action Cable does for a channel.
+      GIVEN_NAMES: Array[String]
+
+      # The library's classes that take a name from a request, or from the
+      # list of an object's own methods, and run the method with no argument:
+      # a controller an action, a test case a test.
+      UNASKED: Array[String]
+
+      # The classes of Minitest's tests. Of the methods that no text names,
+      # it runs those alone whose name starts with `test_`, and hands them
+      # nothing.
+      TESTS: Array[String]
+
+      # Whether an own class inherits from such a class. Ruby refuses such a
+      # run of a method that needs an argument before its body, and an
+      # optional one takes its default (Parameters::Method#unasked).
+      # @rbs owner: String
+      # : (String) -> bool
+      def unasked?: (String) -> bool
+
+      # Whether such a class runs no method of the name: Minitest runs the
+      # methods whose name starts with `test_`, and those alone.
+      # @rbs name: String
+      # @rbs owner: String
+      # : (String, String) -> bool
+      def never_run?: (String, String) -> bool
+
+      # The library's class that an own class inherits from first, where it
+      # may run the methods of its objects by names from elsewhere.
+      # @rbs owner: String
+      # : (String) -> String?
+      def runs_by_name: (String) -> String?
+
+      # The class methods of the app's own classes and modules, private ones
+      # too, since a library's module that goes into the class calls them, as
       # Parameters takes them, named `self.name`. A call reaches one on the
       # class, on a class that inherits it, or on a relation or collection
       # proxy of a model whose class answers the name with it: Active
@@ -1077,21 +2188,37 @@ module Sigfactory
       # override in either direction among the app's classes does too,
       # since a call the checker gives the one may run the other.
       # @rbs own: Array[String]
-      # : (Array[String]) -> Array[Parameters::Method]
-      def own_class_publics: (Array[String]) -> Array[Parameters::Method]
+      # @rbs kept: Set[[String, bool]]
+      # : (Array[String], Set[[String, bool]]) -> Array[Parameters::Method]
+      def own_class_publics: (Array[String], Set[[ String, bool ]]) -> Array[Parameters::Method]
 
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      # : () -> Array[Parameters::Method]
-      def own_mailer_actions: () -> Array[Parameters::Method]
+      # The jobs of the app and the actions of its mailers, whose callers
+      # name the class and not the method: what Performed takes. Each method
+      # has the reason why Active Job, or an override, may hand it other
+      # arguments. lent holds, by owner and name, why a library that has the
+      # class of a mailer may run the action.
+      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String], wrapped: Hash[String, Array[String]] }
+      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String], wrapped: Hash[String, Array[String]] }
+
+      # The type of self in an instance method of each class and module of the
+      # app's own: the class, or the classes that mix the module in, the
+      # highest of each family. A module that a class extends, or that no
+      # class mixes in, has none.
+      # : () -> Hash[String, String?]
+      def own_selves: () -> Hash[String, String?]
+
+      # The classes named, each with the ones below it, and with every class
+      # and module whose code runs on it or on one of its objects.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> Performed::Family
+      def family: (Array[String]) -> Performed::Family
+
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs callers: Array[String]
+      # @rbs stands: bool -- whether the contract of the road through Active Job does
+      # : (String, Facts::Method, Array[String], bool) -> Parameters::Method
+      def delivered: (String, Facts::Method, Array[String], bool) -> Parameters::Method
 
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
@@ -1103,12 +2230,20 @@ module Sigfactory
 
       # Why a private method's calls cannot decide its parameters because
       # another method of the name stands above or below it, nil when none
-      # does: an override shares its callers.
+      # does: an override shares its callers. A def at the top of a file is
+      # one of Object, which stands among its own ancestors, and is no
+      # override of itself; a method that a signature gives Object is one.
       # @rbs owner: String
       # @rbs name: String
       # @rbs callers: Array[String]
       # : (String, String, Array[String]) -> String?
       def overridden: (String, String, Array[String]) -> String?
+
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs callers: Array[String]
+      # : (String, String, Array[String]) -> String?
+      def overridden_below: (String, String, Array[String]) -> String?
 
       # Notes a method of a class or module of the app's own that the
       # skeleton writes from its body alone: its result is untyped unless
@@ -1119,11 +2254,348 @@ module Sigfactory
       def from_body: (String, Facts::Method) -> void
 
       # The methods the skeletons write from their bodies alone, as the
-      # pure step takes them: each with the other such methods it
-      # overrides or that override it, and the first method of the name it
-      # overrides that sigfactory does not write from a body.
-      # : () -> Array[Results::Method]
-      def own_methods: () -> Array[Results::Method]
+      # pure step takes them: each with the other such methods that may
+      # answer on an object that has it, the first method of the name it
+      # overrides that sigfactory does not write from a body, and a body of
+      # the name that no namespace lists. ahead holds those of the first list
+      # that Ruby may run in place of the method (behind?).
+      # @rbs overrides: Overrides?
+      # @rbs mixing: Hash[String, Set[String]]
+      # : (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+      def own_methods: (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+
+      # Whether the method of the other class or module stands behind the
+      # owner's on every object that has both, so that Ruby runs the
+      # owner's, or one ahead of it: a superclass does, and so does a
+      # module that the owner or a class above it includes. A class below
+      # finds that module where the superclass has it, and mixes it in no
+      # second time, but for two ways to put it ahead: a prepend, and an
+      # include in a class below that ran before the owner's own. mixing
+      # holds, by class or module, the last names of what the texts mix
+      # into it, since the booted app no longer shows the second.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs singleton: bool
+      # @rbs mixing: Hash[String, Set[String]]
+      # : (String, String, bool, Hash[String, Set[String]]) -> bool
+      def behind?: (String, String, bool, Hash[String, Set[String]]) -> bool
+
+      # The classes and modules, each with its side, whose ancestry holds one of
+      # the names.
+      # @rbs names: Set[String]
+      # : (Set[String]) -> Set[[String, Symbol]]
+      def held_by: (Set[String]) -> Set[[ String, Symbol ]]
+
+      # Where another body may answer a method on an object that runs the methods
+      # of a class or module, ahead of the method that the checker finds from
+      # there: a method of a class or module of the app's own that stands below it
+      # or beside it on some object, or a body that no namespace lists. The
+      # checker looks the method up from the type alone, and Ruby from the object.
+      # ran says of a definition whether the boot ran it. The answer takes the
+      # owners of the methods that the checker found, each with whether it is
+      # a class method: a definition there is the one that the checker read. It
+      # takes nil where no one says what the checker found, as for the `:to_s`
+      # of `map(&:to_s)`, and then looks for the first method itself. given
+      # holds the last names of the modules that code gives to objects of
+      # classes that no fact names, or nil for any (ReplacedCalls#given): the
+      # class of such an object may answer any name first. A module's own object
+      # is none of them. The last argument of
+      # the answer says that the object may be of any class.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # @rbs given: Set[String]?
+      # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?
+
+      # The classes and modules of the app's own whose method answers a call
+      # that a helper module makes on self, or that is made on a view given as
+      # that module, by the module and the name: every one that may stand on an
+      # object that has the module, as a view of each controller that mixes it
+      # in, a class that includes it, and a test of it. The result of such a
+      # call is one of what they give. nil where a method of a library, a
+      # signature, or a body that no namespace lists may answer too. The
+      # arguments are answering_first's.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # @rbs given: Set[String]?
+      # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
+      def views_answering: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, String) -> Array[String]?
+
+      # The names under which a test reads its fixtures.
+      # : () -> Set[String]
+      def read_fixtures: () -> Set[String]
+
+      # Whether an object of the class or module may answer a name that no
+      # method has: one with a method_missing, as a delegator has. A test has
+      # two, which answer the named routes and the fixtures alone.
+      # @rbs name: String
+      # @rbs above: Array[String] -- what stands above a view
+      # : (String, Array[String]) -> bool
+      def any_name?: (String, Array[String]) -> bool
+
+      # The names that each helper module asks its view for, by the module
+      # (view_methods): what the interface of the module holds.
+      # : () -> Hash[String, Array[String]]
+      def view_calls: () -> Hash[String, Array[String]]
+
+      # What stands beside a helper module on the objects that no namespace
+      # shows: the other helpers of each view that mixes it in, and the
+      # ancestry of each test that Rails mixes it into.
+      # @rbs helper: String
+      # : (String) -> Array[String]
+      def beside_in_views: (String) -> Array[String]
+
+      # The type of a method that a view answers from a library, where the view
+      # is given as a helper module that views alone mix in: a contract's, or a
+      # named route's, after the module of the library that has it. nil where
+      # another method may answer first, which ahead says (answering_first).
+      # routes holds the named routes whose names no text defines.
+      # @rbs ahead: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      # @rbs routes: Array[String]
+      # : (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?, ?routes: Array[String]) -> ^(String, String) -> [String, String]?
+      def views_inheriting: (^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?, ?routes: Array[String]) -> ^(String, String) -> [ String, String ]?
+
+      # The shapes of a method that hands its arguments to a library's method
+      # whose result depends on them, as `tag` gives a builder with none and an
+      # element with a name: the overloads that take nothing, then its own
+      # shape with an untyped result. nil for any other method.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def handing_shapes: (String, Facts::Method) -> String?
+
+      # Where a method of the app's own stands that an object of a class, or of
+      # one below it, may run under a name, by the class and the name.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # : (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
+      def written_for: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
+
+      # Where another body may answer a class method on the class of an object
+      # that runs a module's methods: one that a class of the project's own, or
+      # a module it extends, has under the name, or one that answers says stands
+      # ahead (answering_first). It takes the module, the name, and the owners
+      # the checker found. Any class counts, not those that hold the module
+      # alone: `box.extend(Shown)` gives it to an object of a class that does not.
+      # @rbs answers: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      # : (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String, Set[[String, bool]]) -> String?
+      def answering_classes: (^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?) -> ^(String, String, Set[[ String, bool ]]) -> String?
+
+      # The classes that an object of a struct is of.
+      OF_STRUCTS: Array[String]
+
+      # Whether the name is one of a class that no struct made in place is of.
+      # @rbs name: String
+      # : (String) -> bool
+      def other_class?: (String) -> bool
+
+      # The classes and modules where Ruby looks for a method from a class or
+      # module, itself first, and those where it looks as well on the objects of
+      # what stands below that, each with whether it looks for a class method.
+      # @rbs own: [String, Symbol]
+      # : ([String, Symbol]) -> [Set[[String, bool]], Set[[String, bool]]]
+      def surroundings: ([ String, Symbol ]) -> [ Set[[ String, bool ]], Set[[ String, bool ]] ]
+
+      # The classes and modules, each with its side, whose ancestry holds
+      # another's.
+      # : () -> Hash[[String, Symbol], Set[[String, Symbol]]]
+      def holders: () -> Hash[[ String, Symbol ], Set[[ String, Symbol ]]]
+
+      # The objects of each class and module, and each of those itself, which
+      # is an object too.
+      # : () -> Set[[String, Symbol]]
+      def everything: () -> Set[[ String, Symbol ]]
+
+      # Counts the classes and modules of the unread texts among the holders.
+      # A superclass or a mixin is matched by the last part of its name, and a
+      # mixin counts on both sides, as an include or an extend may be meant:
+      # more holders only take types away.
+      # @rbs unread: Array[Overrides::Space]
+      # : (Array[Overrides::Space]) -> void
+      def add_holders: (Array[Overrides::Space]) -> void
+
+      # Counts what the texts mix in where no outline holds it among the holders,
+      # by the last part of the names. The pairs in the answer are each a module
+      # and a class whose own body stands behind the module's on every object that
+      # has both: a statement of the class's body prepends it, and nothing else
+      # mixes it in.
+      # @rbs mixins: Array[Overrides::Mixin]
+      # : (Array[Overrides::Mixin]) -> Set[[String, String]]
+      def add_mixins: (Array[Overrides::Mixin]) -> Set[[ String, String ]]
+
+      # Ruby's module that gives class methods to each class that includes it,
+      # and their names.
+      SINGLETON_MODULE: String
+
+      OF_SINGLETONS: Array[String]
+
+      # A module of a library that may answer the method ahead of the owner's on
+      # an object of a class that has the owner's: one that a class below mixes
+      # in, as `include Comparable` does with ==, or one that stands beside a
+      # module in the same class, where the order of the two says which is first.
+      # What a class above the owner's place mixes in stands behind it.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def library_ahead: (String, bool, String) -> String?
+
+      # Those modules in the order in which they are asked, whatever the name.
+      # Ruby's Singleton gives the class that includes it methods too, and
+      # stands behind the others of the same class.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # : (String, bool) -> Array[String]
+      def libraries_ahead: (String, bool) -> Array[String]
+
+      # A method of the name in a module that a text mixes into a value: the
+      # value may be a class below the owner, or an object of it. A class that
+      # the text has just made is below no other class than Object, and a module
+      # that the owner holds already moves ahead of it only by a prepend. behind
+      # asks for the ones that stand on Object alone too, where a super looks.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs overrides: Overrides
+      # @rbs behind: bool
+      # : (String, String, Overrides, ?behind: bool) -> String?
+      def spread_ahead: (String, String, Overrides, ?behind: bool) -> String?
+
+      # What the texts mix into the class or module where no outline holds it.
+      # @rbs name: String
+      # : (String) -> Array[Overrides::Mixin]
+      def late_mixins: (String) -> Array[Overrides::Mixin]
+
+      # Whether the name is of no class or module of the app's own.
+      # @rbs name: String
+      # : (String) -> bool
+      def library_module?: (String) -> bool
+
+      # What stands above a method of a class, where its `super` looks, that the
+      # checker does not see: a body that no namespace lists, a module that no
+      # outline holds, or an ancestry that no text settles.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # @rbs overrides: Overrides
+      # @rbs loose: Set[String]
+      # : (String, bool, String, Overrides, Set[String]) -> String?
+      def super_unseen: (String, bool, String, Overrides, Set[String]) -> String?
+
+      # Whether an object of some class or module may answer with a method of
+      # either owner: one stands above the other, or a class has both, as one
+      # that inherits a class and includes a module does.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs kind: Symbol
+      # : (String, String, Symbol) -> bool
+      def meet?: (String, String, Symbol) -> bool
+
+      # Whether some class or module that is the one named, or has it above
+      # it, answers itself with the methods that the other gives its objects,
+      # as a class does with those of a module that extends it.
+      # @rbs owner: String
+      # @rbs other: String
+      # : (String, String) -> bool
+      def class_answers?: (String, String) -> bool
+
+      # Whether a class or module outside the app's code answers the method
+      # on an object that runs the owner's: then a library may call it there.
+      # A module has none above it, so each class that holds it is asked, the
+      # library's own that mix it in and the views' of a helper among them,
+      # and one that no class is known to hold may stand below any.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      # : (String, bool, String, ?but: Array[String]) -> bool
+      def library_above?: (String, bool, String, ?but: Array[String]) -> bool
+
+      # Whether a library adds the method to a class or module of Ruby's own
+      # that an object which runs the owner's answers from, as Active Support
+      # adds `as_json` and `to_param` to every object, a class included. Then
+      # the library calls it on whatever it is given.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def library_adds?: (String, bool, String) -> bool
+
+      # The class named with what else its objects answer from.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def above: (String) -> Array[String]
+
+      # Whether a library's signatures give the method to a class or module
+      # above the app's, Object among them.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # @rbs but: Array[String] -- the classes and modules that do not count
+      # : (String, bool, String, ?but: Array[String]) -> bool
+      def replaces?: (String, bool, String, ?but: Array[String]) -> bool
+
+      # The classes and modules outside the app's code that mix the module
+      # in, each with the side it answers on, and the class of the views
+      # where it is a helper.
+      # @rbs owner: String
+      # : (String) -> Array[[String, Symbol]]
+      def mixed_outside: (String) -> Array[[ String, Symbol ]]
+
+      # Whether no class or module under Kernel answers the names on an object
+      # that runs the owner's methods, as far as the facts and the signatures
+      # say. raising_owners leaves to the checker what a signature declares,
+      # as the raise of a Thread and of a Fiber.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs names: Array[String]
+      # : (String, bool, Array[String]) -> bool
+      def unshadowed?: (String, bool, Array[String]) -> bool
+
+      # Whether no object of the class answers `to_ary` with a list, where
+      # no text defines one: each class above it is read, and none of the
+      # classes that answer names they do not define (apart) shares an
+      # object with it. Active Record gives its records a `to_ary` that
+      # returns nil.
+      # @rbs name: String
+      # @rbs apart: Array[String]
+      # : (String, Array[String]) -> bool
+      def handed_whole?: (String, Array[String]) -> bool
+
+      # Whether the class or module named holds a library's module.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def holds?: (String, String) -> bool
+
+      # The same of a module of the app: whether each class that holds it
+      # holds the other, since the module's own text runs on those alone.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def held_with?: (String, String) -> bool
+
+      # "class", "module", or "controller" for one of the app's own that the
+      # booted app holds, "class" for a class of a library's signatures that no
+      # controller of the app's inherits from, "space" for a module of theirs,
+      # which only holds other names here, and nil for any other name: each
+      # object is one of Object's, and Rails' own bases have controllers below.
+      # @rbs name: String
+      # : (String) -> String?
+      def own_kind: (String) -> String?
+
+      # Whether the class named has a class of Rails or a gem above it that
+      # answers a request or writes a mail.
+      # @rbs name: String
+      # : (String) -> bool
+      def routed?: (String) -> bool
+
+      # Whether the booted app shows a module, written as above in the text of
+      # owner, on owner or on each class that holds it. A name that no module
+      # of the app's own has is a library's, whose text is not the app's.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def written_on?: (String, String) -> bool
 
       # The modules of the app's own, as the pure step names owners.
       # : () -> Array[String]
@@ -1132,14 +2604,110 @@ module Sigfactory
       # For each class of the app's own, the other classes of the app's
       # that it inherits from or that inherit from it: their instances run
       # each other's methods, and so share their instance variables.
-      # : () -> Hash[String, Array[String]]
-      def related_classes: () -> Hash[String, Array[String]]
+      # A loose class is one whose superclass nothing settles, so it may stand
+      # below any other. A class of the unread texts counts where own_methods
+      # placed it below one of the app's (add_holders).
+      # @rbs loose: Set[String]
+      # @rbs unread: Array[Overrides::Space]
+      # : (?Set[String], ?Array[Overrides::Space]) -> Hash[String, Array[String]]
+      def related_classes: (?Set[String], ?Array[Overrides::Space]) -> Hash[String, Array[String]]
 
       # For each class of the app's own, the classes of the app's it
       # inherits from, nearest first. A variable one of them writes too is
       # declared there once, for the whole family below it.
       # : () -> Hash[String, Array[String]]
       def ancestor_classes: () -> Hash[String, Array[String]]
+
+      # Whose methods run only on objects that take raise and fail from
+      # Kernel: a class as [name, :instance] for the methods of its objects,
+      # and a class or a module as [name, :singleton] for its own. Every
+      # object that runs one is of a holder (holders), so each holder is
+      # asked: its superclasses up to Object are classes the facts or the
+      # texts hold, or ones a signature declares, whose own raise the
+      # checker names itself, as Thread's, and so are its mixins. An
+      # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
+      # answers any key it is given, ahead of Kernel. A module counts for its
+      # methods of other objects only in a booted app, where no text lends it
+      # (Raises.lent), it is in no class of a library, and each of its holders
+      # keeps Kernel's raise (keeps_kernels?): a gem's text does not show who
+      # uses the gem's module. lent is nil where that may be any module. A
+      # class the booted app holds has the superclass that Ruby gave; any
+      # other, only where the texts settle its line of them (settled_line?).
+      # Of a class that the booted app holds, the app says whose raise it
+      # answers (Facts#other_raises), as of one whose Struct makes a member of
+      # the name. asked are those that it was asked about.
+      # @rbs asked: Set[String]
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # @rbs lent: Set[String]?
+      # : (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines, Set[String]?, ?asked: Set[String]) -> Set[[ String, Symbol ]]
+
+      # Whether the superclasses and mixins the facts give for the class or
+      # module are the ones Ruby gives it. Where the booted app did not load
+      # it, every text has to agree: none gives its name, or the name of one
+      # above it, to a value; every place that writes a superclass writes
+      # the one found; and no other class of that name is within reach.
+      # @rbs name: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (String, Set[String], Raises::Lines) -> bool
+      def settled_line?: (String, Set[String], Raises::Lines) -> bool
+
+      # Whether the texts give the class or module its name only by `class`
+      # or `module`, with the superclass the facts have or with none.
+      # @rbs space: Facts::Namespace
+      # @rbs lines: Raises::Lines
+      # : (Facts::Namespace, Raises::Lines) -> bool
+      def written_once?: (Facts::Namespace, Raises::Lines) -> bool
+
+      # Whether a constant written in the class or module can mean no class
+      # or module but the one found. Ruby looks in the names around it, then
+      # in what the innermost of them inherits from, so another of the same
+      # last name counts wherever a text defines it, and one a signature
+      # declares counts where a name around it leads out of the texts.
+      # @rbs found: String
+      # @rbs within: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      # : (String, String, Set[String], Raises::Lines) -> bool
+      def sole_meaning?: (String, String, Set[String], Raises::Lines) -> bool
+
+      # : () -> Hash[String, Array[String]]
+      def namespaces_by_last: () -> Hash[String, Array[String]]
+
+      # : (String) -> String
+      def last_name: (String) -> String
+
+      # Whether an object of the class or module, or the class or module
+      # itself, has no raise but Kernel's, as far as its superclasses and
+      # its mixins say (raising_owners). A module among them that nothing
+      # declares, as a private one of Active Record is, may give another,
+      # unless the booted app was asked whose raise the object answers.
+      # @rbs name: String
+      # @rbs side: Symbol
+      # @rbs asked: bool
+      # : (String, Symbol, bool) -> bool
+      def kernel?: (String, Symbol, bool) -> bool
+
+      # Whether an object of the class or module has no raise that a
+      # signature declares, as Thread's is, and keeps Kernel's, which a
+      # delegator hands to its target. The checker reads a module's body
+      # with a self that may be any of its holders, so it does not say. A
+      # signature does not say here what its class inherits from, so the
+      # booted app has to.
+      # @rbs name: String
+      # @rbs side: Symbol
+      # : (String, Symbol) -> bool
+      def keeps_kernels?: (String, Symbol) -> bool
+
+      # The modules that a class or module mixes into its objects, or into
+      # itself, as the facts, the patches, and the texts say. `extend self`
+      # holds none but its own.
+      # @rbs name: String
+      # @rbs own: bool
+      # : (String, bool) -> Array[String]
+      def mixins_of: (String, bool) -> Array[String]
 
       # Whether a signature declares the instance variable on the class
       # named or on a class or module it inherits from.
@@ -1186,16 +2754,6 @@ module Sigfactory
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
 
-      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the public instance
-      # methods a relation or an association relation answers, as the
-      # signatures the app reads (with the module of query methods a
-      # collection declares for every relation) and the booted app's classes
-      # outside it say, past Enumerable's and Object's.
-      # A grouped relation answers each of them, so its class declares every
-      # one, untyped where its type is not one a group keeps.
-      # : () -> Array[String]
-      def relation_names: () -> Array[String]
-
       # Whether the relations of some model carry no extension into a merge
       # (Model#unextended?), so that the marker module they include is
       # declared and a merge can name it.
@@ -1210,13 +2768,6 @@ module Sigfactory
       # @rbs seen: Set[String]
       # : (Array[String], ?Set[String]) -> Array[String]
       def lineage: (Array[String], ?Set[String]) -> Array[String]
-
-      # A writer's answer describes the body Ruby installed, never another
-      # implementation that a call on the same nominal type can reach.
-      # @rbs owner: String
-      # @rbs name: String
-      # : (String, String) -> bool
-      def sole_writer?: (String, String) -> bool
 
       # Whether the class or module itself gives its instances the method:
       # the booted app reports it there, or a signature declares it.
@@ -1242,6 +2793,13 @@ module Sigfactory
       # : (String, String) -> bool
       def inherits_class_method?: (String, String) -> bool
 
+      # What Signatures.handed_on gives, once for each text: the rounds write
+      # a model many times, and few of its lines change between two of them.
+      # @rbs text: String
+      # @rbs model: String
+      # : (String, String) -> String?
+      def handed_on: (String, String) -> String?
+
       # Whether the app's own code defines the method on the class or module
       # named itself.
       # @rbs owner: String
@@ -1257,6 +2815,11 @@ module Sigfactory
       # : (String, String) -> bool
       def reported?: (String, String) -> bool
 
+      # Whether a column of the name reads nil in some model.
+      # @rbs attribute: Facts::Attribute
+      # : (Facts::Attribute) -> bool
+      def nil_somewhere?: (Facts::Attribute) -> bool
+
       # Whether two or more models include the module named, and nothing
       # else does.
       # @rbs name: String
@@ -1269,8 +2832,7 @@ module Sigfactory
 
       # The models a module that several models alone include runs on: the
       # ones the booted app answers include or prepend it. Nil when another
-      # object can: one of a library class the app mixes it into, which the
-      # facts do not list.
+      # object can (elsewhere?).
       # @rbs name: String
       # : (String) -> Array[String]?
       def shared_implementers: (String) -> Array[String]?
@@ -1282,9 +2844,9 @@ module Sigfactory
       def sole_model: (String) -> String?
 
       # The one class that includes the module named, a model or not, when
-      # nothing else does; nil otherwise. The module's methods and blocks
-      # run on it, so a controller concern of ApplicationController reaches
-      # the controller's private methods.
+      # nothing else does and none extends itself with it; nil otherwise. The
+      # module's methods and blocks run on it, so a controller concern of
+      # ApplicationController reaches the controller's private methods.
       # @rbs name: String
       # : (String) -> String?
       def sole_class: (String) -> String?
@@ -1296,14 +2858,31 @@ module Sigfactory
       # : (String) -> Array[String]?
       def extenders: (String) -> Array[String]?
 
+      # The types of what runs the module's methods, sorted: an instance of
+      # each class that includes it, itself or through another module, the
+      # singleton of each class or module that extends it, and, for the
+      # ClassMethods of a concern, the singleton of each class that
+      # includes the concern. One that no signature can name is left out.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (String, ?Set[String]) -> Array[String]
+      def runners: (String, ?Set[String]) -> Array[String]
+
       # The one library class that the app mixes the module named into, such
       # as ActiveRecord::Base for a concern an initializer includes there, when
       # no class or module of the app's includes it, or extends it where the
-      # module is extended; nil otherwise.
+      # module is extended; nil otherwise. Kept for each module, since a round
+      # asks it again for each def and block that runs on one.
       # @rbs name: String
       # @rbs mixin: :includes | :extends
       # : (String, ?(:includes | :extends)) -> String?
       def patched_into: (String, ?:includes | :extends) -> String?
+
+      # What patched_into says of the module, read from the facts.
+      # @rbs name: String
+      # @rbs mixin: :includes | :extends
+      # : (String, (:includes | :extends)) -> String?
+      def patch_target: (String, :includes | :extends) -> String?
 
       # Whether to say how Rails runs a test's blocks: when the libraries
       # declare the test case class, or the booted app described it where
@@ -1321,12 +2900,68 @@ module Sigfactory
       # : (String?) -> String?
       def url_helpers_of: (String?) -> String?
 
+      # @rbs name: String
+      # : (String) -> bool
+      def controller_test?: (String) -> bool
+
       # Whether the signature of the class or module includes the route
       # interfaces. A class whose superclass is the app's and includes the
       # same helpers inherits them.
       # @rbs namespace: Facts::Namespace
       # : (Facts::Namespace) -> bool
       def includes_route_helpers?: (Facts::Namespace) -> bool
+
+      # The route helpers of a test that something else may answer first,
+      # each with who does. Rails gives a test the helpers in method_missing,
+      # so any method that Ruby finds comes first: one of the test, of a
+      # module that it mixes in, or of a class above it. The signature
+      # includes the helpers on the test, ahead of all of them. A
+      # method_missing of the app's, or a method there whose name the text
+      # does not say, may answer any name: then the answer holds every
+      # helper. It is empty for a class that is no such test.
+      # @rbs name: String
+      # : (String) -> Hash[String, String]
+      def ahead_of_routes: (String) -> Hash[String, String]
+
+      # @rbs name: String
+      # @rbs routes: Array[String]
+      # : (String, Array[String]) -> Hash[String, String]
+      def answered_ahead: (String, Array[String]) -> Hash[String, String]
+
+      # The route helpers that a test of a controller answers, those whose
+      # name no other method has that a test or a controller may answer
+      # with. Whatever controller the test holds, such a name gives what the
+      # routes give.
+      # : () -> Array[String]
+      def tested_routes: () -> Array[String]
+
+      # Whether the owner of a def is a class of the app whose methods no
+      # test and no controller has: its superclasses are the app's own too,
+      # up to Object or Active Record's base class, and no text gives the name
+      # of one of them to another class.
+      # @rbs owner: String
+      # : (String) -> bool
+      def never_tested?: (String) -> bool
+
+      # Whether the name is a class that the app defines and no library: the
+      # booted app showed it, or a checked text defines it and neither a
+      # signature nor the booted app has one of the name.
+      # @rbs name: String
+      # : (String) -> bool
+      def own_class?: (String) -> bool
+
+      # Why the test below ActionController::TestCase gets no route helper,
+      # nil where it gets the ones of tested_routes.
+      # @rbs namespace: Facts::Namespace
+      # @rbs outlines: Array[Outline::Namespace]
+      # @rbs known: ^(String) -> bool
+      # : (Facts::Namespace, Array[Outline::Namespace], ^(String) -> bool) -> String?
+      def untested_routes: (Facts::Namespace, Array[Outline::Namespace], ^(String) -> bool) -> String?
+
+      # Whether the answer of ahead_of_routes holds every helper.
+      # @rbs ahead: Hash[String, String]
+      # : (Hash[String, String]) -> bool
+      def any_route?: (Hash[String, String]) -> bool
 
       # What the app can do to give the class or module named a signature:
       # name its standard library in the Steepfile when RBS ships one.
@@ -1379,6 +3014,95 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
+      # The place of code that runs after the boot and may give the method
+      # of a class another body, or nil. The callers say what it may change.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def changed_at: (String, bool, String) -> String?
+
+      # Why the method of a class that Rails fills may have another body, or
+      # nil: code that runs after the boot may give it one
+      # (Workspace#replaced_readers), or a model below has its own
+      # (ModelsBelow).
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def late: (String, bool, String) -> String?
+
+      # The class of the endpoints that run the block or the def which
+      # opens at a line of a file, nil where none does.
+      # @rbs path: String
+      # @rbs line: Integer
+      # : (String, Integer) -> String?
+      def endpoint_at: (String, Integer) -> String?
+
+      # The block of a statement of a Grape API, with the self Grape runs it
+      # on. Implements notes the exact endpoint where the block has a line
+      # to hold the note; a block written on one line has none, and this
+      # answers for it with every helper of the app's endpoints.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def endpoint_block: (String, Facts::Method) -> String?
+
+      # The block of a macro of graphql-ruby, on its own class or module or
+      # on a class of the app's that wraps the macro. A resolver method of
+      # the app may have the name `value` too, and that one is no macro.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_block: (String, Facts::Method) -> String?
+
+      # The names that a field, an argument, or an enum's value answers, of
+      # graphql-ruby's own classes and the app's.
+      # : () -> Array[String]
+      def graphql_names: () -> Array[String]
+
+      # What the block of such a macro runs on.
+      # : () -> String?
+      def graphql_definition: () -> String?
+
+      # The self of a params block in the body of an API or a helper module
+      # whose `params` is Grape's own.
+      # @rbs owner: String
+      # : (String) -> String?
+      def params_scope: (String) -> String?
+
+      # Whether the rounds type the reader of an attribute of a subclass of
+      # ActiveSupport::CurrentAttributes: the reader's type comes from its
+      # writes (CurrentAttributes), through a decision the rounds hold, so
+      # generated_methods takes it from result_type. The writer takes no
+      # value and is untyped.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def current_attribute?: (String, Facts::Method) -> bool
+
+      # The attributes of every subclass of ActiveSupport::CurrentAttributes
+      # the app defines, each as a reader Rails generates on the instance
+      # and on the class. The rounds type the reader from its writes
+      # (CurrentAttributes), under a hidden signature alone.
+      # @rbs stated: Hash[String, CurrentAttributes::Stated]
+      # : (Hash[String, CurrentAttributes::Stated]) -> Array[CurrentAttributes::Attribute]
+      def current_attributes: (Hash[String, CurrentAttributes::Stated]) -> Array[CurrentAttributes::Attribute]
+
+      # The names of the methods that the app's files define on the class.
+      # @rbs owner: String
+      # : (String) -> Array[String]
+      def own_names: (String) -> Array[String]
+
+      # Why the texts do not show every write of an attribute, nil where they
+      # may: what its class, a class below, or a module of either defines.
+      # @rbs space: Facts::Namespace
+      # @rbs name: String
+      # @rbs stated: CurrentAttributes::Stated
+      # @rbs spaces: Array[Facts::Namespace]
+      # : (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
+      def current_open: (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
+
       private
 
       # Adds the methods the view class of the name declares for the views
@@ -1402,11 +3126,17 @@ module Sigfactory
       # say: for an instance method, the modules it mixes in and its
       # superclasses, then Object's; for a class method, its superclasses
       # and the modules each extends, then what every class answers. Each
-      # comes with the kind of method Ruby looks for there.
+      # comes with the kind of method Ruby looks for there. The facts of a
+      # writer stay the same, so each answer is kept.
       # @rbs name: String
       # @rbs singleton: bool
       # : (String, bool) -> Array[[String, Symbol]]
       def ancestors_of: (String, bool) -> Array[[ String, Symbol ]]
+
+      # @rbs name: String
+      # @rbs singleton: bool
+      # : (String, bool) -> Array[[String, Symbol]]
+      def looked_in: (String, bool) -> Array[[ String, Symbol ]]
 
       # The superclasses of the class named, nearest first, as far as the
       # facts know them.
@@ -1437,6 +3167,13 @@ module Sigfactory
       # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[ String, String ], String]
 
+      # Whether the class is one of Ruby's own that a contract types an
+      # inherited method on (Contracts::HEIRS), and that sigfactory writes
+      # what the libraries add to.
+      # @rbs owner: String
+      # : (String) -> bool
+      def inherits_in_core?: (String) -> bool
+
       # Whether the class is one Active Record makes for a model of the
       # app, its relation or its association proxy, or the model itself
       # for its own object: the model's signature writes those.
@@ -1451,12 +3188,25 @@ module Sigfactory
       # : (Contracts::Member) -> String
       def called: (Contracts::Member) -> String
 
-      # The public method of the name that a contract can type: one the
+      # The app's answer for the method of the owner, the first where two
+      # say something of it, from an index per list. The shipped contracts
+      # hold a member for each model and association, so a search of the
+      # list for each took most of the time a large app's check needed.
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs owner: String?
+      # @rbs name: String?
+      # : (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
+      def answer_to: (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
+
+      # The method of the name that a contract can type, a private one too,
+      # which a class of the app calls on itself: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass.
+      # defines present? on NilClass. A private or a protected def counts
+      # where the contract names it, as a controller's cookies: a class of the app that
+      # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
       # : (String, String) -> Facts::Method?
@@ -1510,6 +3260,105 @@ module Sigfactory
       # : () -> String?
       def route_parameter_classes: () -> String?
 
+      ENDPOINT: String
+
+      # An endpoint that answers the helpers of all of the app's, in RBS
+      # alone.
+      ANY_ENDPOINT: String
+
+      # The statements of a Grape API whose block runs on an endpoint.
+      ENDPOINT_MACROS: Array[String]
+
+      PARAMS_SCOPE: String
+
+      # The class of a route's endpoint, before its number.
+      ROUTE: String
+
+      # The class of each set of helpers, by the set's index: a subclass of
+      # Grape::Endpoint in RBS alone, or Grape::Endpoint itself for no
+      # helpers. None where nothing declares Grape::Endpoint.
+      # : () -> Array[String]
+      def endpoint_names: () -> Array[String]
+
+      # The routes whose block reads a param with a type.
+      # : () -> Array[Facts::EndpointInput]
+      def endpoint_inputs: () -> Array[Facts::EndpointInput]
+
+      # What the booted app says of each route's params, less what another
+      # text of the app may write.
+      # : () -> Array[Facts::EndpointInput]
+      def settled_inputs: () -> Array[Facts::EndpointInput]
+
+      # The class of the endpoint of each such route, with the class its
+      # params returns: Grape's own params, whose [] gives the type of a
+      # declared key in either form a read passes it. Only the block of the
+      # route runs on it, since a helper may run before the check too. Both
+      # reads are pure, so a test of a param holds for the next read of it:
+      # a key has a type only where no code of the endpoint writes it.
+      # : () -> Array[String]
+      def route_classes: () -> Array[String]
+
+      # Each param with no type, where the app asks for the types.
+      # : () -> void
+      def leave_params: () -> void
+
+      # Each helper is untyped here, since another endpoint may answer the
+      # name with a method of its own.
+      # : () -> String
+      def any_endpoint: () -> String
+
+      # The endpoints with helpers: Ruby looks the helpers up nearest
+      # first, and RBS puts the last include first. A helper that `helpers
+      # do` defines is untyped.
+      # : () -> String?
+      def endpoint_classes: () -> String?
+
+      # The entities whose reads the checker holds an object to.
+      # : () -> Hash[String, Array[Facts::EntityRead]]
+      def entity_reads: () -> Hash[String, Array[Facts::EntityRead]]
+
+      # The app's classes that say themselves what they look like in JSON,
+      # so any documented type may be right for one.
+      # : () -> Array[String]
+      def own_json: () -> Array[String]
+
+      # @rbs entity: String
+      # : (String) -> String
+      def entity_interface: (String) -> String
+
+      # What an entity takes: an object that answers its names, a list of
+      # them, a hash, whose keys it reads, or nil. A list may hold lists in
+      # its type alone: Ruby's flat_map flattens the relations a block gives,
+      # and its signature says that it keeps them.
+      # @rbs entity: String
+      # : (String) -> String
+      def entity_takes: (String) -> String
+
+      # @rbs read: Facts::EntityRead
+      # : (Facts::EntityRead) -> String
+      def entity_value: (Facts::EntityRead) -> String
+
+      # An interface for each such entity, and Grape's present with an
+      # overload for each, which the checker follows into lists and nested
+      # entities. A call that names a part of the exposures passes, since
+      # the others stay unread. An entity with no interface has an overload
+      # that takes any object, unless one with an interface inherits from
+      # it: that overload would take the calls of both.
+      # : () -> Array[String]
+      def entity_interfaces: () -> Array[String]
+
+      # : () -> String
+      def present_member: () -> String
+
+      # Whether what a class method of the class below gives is what the type
+      # of the one above says too, as `DateTime.current` gives a DateTime,
+      # which is a Date: the same parameters, and that class itself.
+      # @rbs below: String
+      # @rbs type: String?
+      # @rbs above: String
+      # : (String, String?, String) -> bool
+      def narrower?: (String, String?, String) -> bool
+
       # The singleton class of Rails.application, for an object with
       # methods of its own: a subclass of the object's class in RBS alone,
       # with each method of its own untyped, which replaces the class's
@@ -1525,6 +3374,14 @@ module Sigfactory
       # @rbs types: Hash[[String, String], String]
       # : (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
       def obstruction: (Facts::TypedMethod, String, Hash[[ String, String ], String]) -> String?
+
+      # What answers ahead of the owner where a checked call can reach it.
+      # A module that stands ahead only in classes that no signature names,
+      # as the one Action View includes in the objects that build its form
+      # fields, answers no call the checker reads.
+      # @rbs answer: Facts::TypedMethod
+      # : (Facts::TypedMethod) -> Array[Facts::Ahead]
+      def reached_ahead: (Facts::TypedMethod) -> Array[Facts::Ahead]
 
       # Whether the class named is the one whose own object the owner is, or
       # a superclass of it.
@@ -1564,6 +3421,13 @@ module Sigfactory
       # : (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [String, String]?
       def withheld: (Contracts::Standing, Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> [ String, String ]?
 
+      # Who may answer `new` on a class in place of Ruby's own, in the
+      # booted app or in the checked code, or nil where nothing does.
+      # @rbs made: String
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (String, Array[Facts::TypedMethod]?) -> String?
+      def made_elsewhere: (String, Array[Facts::TypedMethod]?) -> String?
+
       # What may group a relation of the model that the signatures name
       # with no group: a scope, or a call in a checked file, whose receiver
       # the text does not settle.
@@ -1586,6 +3450,24 @@ module Sigfactory
       # : (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
+      # Where a method of one of Ruby's own classes that the member's bodies
+      # call is answered by neither Ruby nor a def that the contract read for
+      # it: one of the name, or the one that core_as names. Another def of by:
+      # under that name, as a gem's `Time.alias_method :hour, :to_fs` puts
+      # there, gives another type.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs premises: Array[Contracts::Premise]
+      # : (Contracts::Member, Array[Facts::TypedMethod]?, Array[Contracts::Premise]) -> String?
+      def replaced_core: (Contracts::Member, Array[Facts::TypedMethod]?, Array[Contracts::Premise]) -> String?
+
+      # Who the booted app says runs when the method is called, asked where
+      # a contract names it (Contracts.core).
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs method: String
+      # : (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
+      def who_runs: (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
+
       # Why a contract's read of a relation stays untyped where a scope of
       # its model may group or select, with what the person can do: a
       # finder or a list may load records with some of their columns only,
@@ -1597,19 +3479,15 @@ module Sigfactory
       # : (Contracts::Member) -> [String, String]?
       def scope_refusal: (Contracts::Member) -> [ String, String ]?
 
-      # Why a finder or a batch method of an association relation or a
-      # proxy stays untyped: the association may extend that relation, and
-      # the extension may answer the name in place of the def the contract
-      # read. nil when the owner is not such a class, or nothing extends it.
+      # Why a method that a contract types on a model's class or on one of its
+      # relation classes stays untyped there, or nil: a module that extends
+      # the relation may answer the name, or one the def calls, in place of
+      # the def the contract read, or the relation is not the class the type
+      # names. The verified count reads this too, so it claims no type that
+      # the file does not hold.
       # @rbs member: Contracts::Member
       # : (Contracts::Member) -> String?
       def extended_relation_member: (Contracts::Member) -> String?
-
-      # The same associations the model signature treats as able to extend
-      # the association relation and the proxy.
-      # @rbs model: Facts::Model
-      # : (Facts::Model, String) -> bool
-      def extendable_association?: (Facts::Model, String) -> bool
 
       # @rbs name: String
       # @rbs here: String
@@ -1621,13 +3499,36 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      # : (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
-      def held: (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+      def held: (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+
+      # The first type parameter that the member's type names and that its
+      # owner does not have under that name. A type such as Hash[K, V] holds
+      # where the signature the app reads gives the parameters these names.
+      # @rbs member: Contracts::Member
+      # : (Contracts::Member) -> String?
+      def undeclared_parameter: (Contracts::Member) -> String?
+
+      # Why a member that is an alias is not another name of the method its
+      # type is for: a def that by: names, or a method of Ruby's own, for
+      # which Ruby names no file.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # : (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
+      def misnamed: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
 
       # A model's name may have no namespace fact when it is defined outside
       # the autoloaded files; it still gets its model signature.
       # : () -> Hash[String, String]
       def write: () -> Hash[String, String]
+
+      # `as_json` with no type on each class whose signature says what the json
+      # library's addition gives, where a library defines the method on Object:
+      # which of the two answers follows the order that the files load in. RBS
+      # refuses a second def on the class, so a module goes ahead of it.
+      # : () -> String?
+      def json_answers: () -> String?
 
       # The stand-in of each anonymous concern: a module whose included
       # block runs with the hosts' classes as self, as Concern runs it on
@@ -1635,9 +3536,9 @@ module Sigfactory
       # : () -> String?
       def anonymous_concerns: () -> String?
 
-      # A class that answers any call through method_missing, written as an
-      # untyped constant, since a skeleton would refuse the calls that
-      # work. Nothing is written where a signature declares the name, or
+      # A class that answers any call through method_missing, or the old name
+      # of a constant that has a new one, written as an untyped constant,
+      # since a skeleton would refuse the calls that work. Nothing is written where a signature declares the name, or
       # where RBS cannot spell it because nothing declares the namespace
       # around it.
       # @rbs name: String
@@ -1650,9 +3551,15 @@ module Sigfactory
       # : () -> String?
       def top_constants: () -> String?
 
+      # Whether a signature holds the class that every view class inherits
+      # from.
+      # : () -> bool
+      def view_class?: () -> bool
+
       # The view class of each controller and mailer, and the view of no
-      # one owner, when the app compiled a template: the classes the checker
-      # reads the templates in (Templates). Each is an ActionView::Base with
+      # one owner, when the app compiled a template or a controller's helpers
+      # gives a view: the classes the checker reads the templates in
+      # (Templates). Each is an ActionView::Base with
       # what the facts say the owner's views mix in, the helper modules in
       # the order Ruby looks them up, and the route helpers its owner has.
       # The view of no one owner answers what every view answers: the
@@ -1660,12 +3567,37 @@ module Sigfactory
       # : () -> String?
       def view_classes: () -> String?
 
+      # Whether `helper` of the library's spec groups gives the view the
+      # facts hold (Facts#tested_view). A spec may add methods to it that no
+      # signature shows (TestedViews), and the helper that a group names may
+      # be a module the view of every test does not hold.
+      # @rbs group: String
+      # : (String) -> bool
+      def tested_view?: (String) -> bool
+
+      # Why the view of a test may not be the one the facts hold, or nil.
+      # : () -> String?
+      def tested_view_doubt: () -> String?
+
+      # The class of the view of a test, in RBS alone: Ruby makes one for each
+      # test, and each holds these.
+      # : () -> String?
+      def tested_view_class: () -> String?
+
       # A view of what every one of the views answers: the helpers, the
       # helper methods, and the route helpers all of them include.
       # @rbs name: String
       # @rbs views: Array[Facts::View]
       # : (String, Array[Facts::View]) -> String
       def common_view: (String, Array[Facts::View]) -> String
+
+      # The parameters of a method of helper_method's in the views: those
+      # that its module is written with, where the same module is the first
+      # to answer the name in each of them, else what the app shows.
+      # @rbs method: Facts::Method
+      # @rbs views: Array[Facts::View]
+      # : (Facts::Method, Array[Facts::View]) -> String
+      def helper_parameters: (Facts::Method, Array[Facts::View]) -> String
 
       # The route helper modules the owner of a view includes: a
       # controller has the path and url helpers, a mailer the url ones.
@@ -1679,8 +3611,9 @@ module Sigfactory
       # @rbs helpers: Array[String]
       # @rbs given: Array[Facts::Method]
       # @rbs routes: Array[String]
-      # : (String, Array[String], Array[Facts::Method], Array[String]) -> String
-      def view_class: (String, Array[String], Array[Facts::Method], Array[String]) -> String
+      # @rbs views: Array[Facts::View]
+      # : (String, Array[String], Array[Facts::Method], Array[String], Array[Facts::View]) -> String
+      def view_class: (String, Array[String], Array[Facts::Method], Array[String], Array[Facts::View]) -> String
 
       # The options set on Rails.application.config, a reader and a writer
       # each, untyped: Rails answers them by method_missing, and what each
@@ -1697,8 +3630,9 @@ module Sigfactory
       # add to it. A module that takes type arguments cannot be mixed in
       # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
-      # : (Facts::Patch) -> String?
-      def patched: (Facts::Patch) -> String?
+      # @rbs answers: bool
+      # : (Facts::Patch, ?answers: bool) -> String?
+      def patched: (Facts::Patch, ?answers: bool) -> String?
 
       # The methods the app's own files define on a library class, untyped,
       # leaving out each one the signatures declare.
@@ -1709,9 +3643,44 @@ module Sigfactory
       # The methods the library defines on the class itself that no signature
       # declares, here or where Ruby would find them, untyped, so a call to one
       # is not a missing method. One the app also defines is the app's.
+      # What a contract types on a method the class only inherits is left out
+      # without answers.
+      # @rbs patch: Facts::Patch
+      # @rbs answers: bool
+      # : (Facts::Patch, answers: bool) -> Array[String]
+      def library_methods: (Facts::Patch, answers: bool) -> Array[String]
+
+      # The methods of Numeric whose body gives a type on the class of numbers.
       # @rbs patch: Facts::Patch
       # : (Facts::Patch) -> Array[String]
-      def library_methods: (Facts::Patch) -> Array[String]
+      def number_methods: (Facts::Patch) -> Array[String]
+
+      # Whether a signature declares the method where Ruby would find it from
+      # the class.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      # : (Facts::Patch, Facts::Method) -> bool
+      def declared_above?: (Facts::Patch, Facts::Method) -> bool
+
+      # Whether library_methods writes the method with no type of a contract.
+      # @rbs patch: Facts::Patch
+      # @rbs method: Facts::Method
+      # : (Facts::Patch, Facts::Method) -> bool
+      def added_untyped?: (Facts::Patch, Facts::Method) -> bool
+
+      # Each class of a library that the checked code calls a method of which
+      # no signature declares, with that method, untyped, as the booted app
+      # answered for it (UnsaidMethods). A `new` that is not Ruby's own does
+      # not say what `initialize` takes, and one that takes nothing is what
+      # the signature of every object says.
+      # : () -> Array[[String, String]]
+      def unsaid_methods: () -> Array[[ String, String ]]
+
+      # The methods of Kernel that the checked code calls on Process, where
+      # the booted app holds Ruby's own there, which take any arguments and
+      # name none, and no signature declares them (UnsaidMethods::PROCESS).
+      # : () -> Array[[String, String]]
+      def process_methods: () -> Array[[ String, String ]]
 
       # @rbs name: String
       # : (String) -> bool
@@ -1719,6 +3688,14 @@ module Sigfactory
 
       # : () -> String
       def url_helpers_module: () -> String
+
+      # url_helpers(false) gives a module with no _path helper. The module
+      # answers the methods that take a record or options too, each a def
+      # that hands its arguments to a proxy, but not new_polymorphic_path and
+      # its like, so ROUTE_POLYMORPHIC would hide a call that raises.
+      # @rbs set: String
+      # : (String) -> String
+      def application_route_set: (String) -> String
 
       # Each route helper returns a String. Its arguments fill the route's
       # parts by position or by name, or come as a record or options, so
@@ -1732,6 +3709,15 @@ module Sigfactory
       # Rails signatures already give them to url_helpers' own module.
       # : () -> String
       def polymorphic_routes: () -> String
+
+      # Every route helper untyped, where a test needs it.
+      # : () -> Array[String]
+      def untyped_routes: () -> Array[String]
+
+      # The route helpers of a test of a controller. It answers neither the
+      # polymorphic routes nor main_app, which are no named route.
+      # : () -> Array[String]
+      def controller_test_routes: () -> Array[String]
 
       # Rails defines main_app on every app's routes. It answers the app's
       # route helpers wherever they are mixed in, even where an engine's
@@ -1774,6 +3760,22 @@ module Sigfactory
       # : () -> bool
       def record_host?: () -> bool
 
+      # The line a module that the model includes writes for one of its
+      # methods.
+      # @rbs mod: Facts::Namespace
+      # @rbs method: Facts::Method
+      # : (Facts::Namespace, Facts::Method) -> String?
+      def line_on: (Facts::Namespace, Facts::Method) -> String?
+
+      # The line this class or module writes for one of its methods.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def line_of: (Facts::Method) -> String?
+
+      # (Writer#record_implementers)
+      # : () -> Array[String]?
+      def record_implementers: () -> Array[String]?
+
       # (Writer#shipped_contract_name?)
       # @rbs owner: String
       # @rbs name: String
@@ -1783,8 +3785,8 @@ module Sigfactory
       # The methods of an ancestor whose result can be the receiver
       # (Writer#self_results).
       # @rbs model: String
-      # : (String) -> Hash[String, Symbol]
-      def self_results: (String) -> Hash[String, Symbol]
+      # : (String) -> Hash[String, Symbol | String]
+      def self_results: (String) -> Hash[String, Symbol | String]
 
       # (Writer#self_overloads)
       # @rbs model: String
@@ -1802,6 +3804,15 @@ module Sigfactory
       # : (Facts::Method) -> String?
       def contract_type: (Facts::Method) -> String?
 
+      # Whether that type is written pure (Writer#pure_reader?).
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> bool
+      def pure_reader?: (Facts::Method) -> bool
+
+      # @rbs attribute: Facts::Attribute
+      # : (Facts::Attribute) -> bool
+      def nil_somewhere?: (Facts::Attribute) -> bool
+
       # The methods a contract gives a class Active Record made for a
       # model, or the model's own object, with their types
       # (Writer#answered).
@@ -1814,6 +3825,25 @@ module Sigfactory
       # @rbs owner: String
       # : (String) -> Array[String]
       def unanswered: (String) -> Array[String]
+
+      # @rbs model: String
+      # : (String) -> Array[[String, String]]
+      def run_on_the_class: (String) -> Array[[ String, String ]]
+
+      # Where a text reads a value of the model from before a change
+      # (Writer#earlier_read).
+      # @rbs model: String
+      # : (String) -> String?
+      def earlier_read: (String) -> String?
+
+      # As the writer says.
+      # : () -> String?
+      def chosen_list: () -> String?
+
+      # As the writer says.
+      # @rbs model: String
+      # : (String) -> String?
+      def listed_at: (String) -> String?
 
       # @rbs owner: String
       # @rbs name: String
@@ -1854,6 +3884,13 @@ module Sigfactory
       # : () -> Array[String]
       def mixins: () -> Array[String]
 
+      # The lines that take the type of a route helper away from a test where
+      # another method may answer the name first (Writer#ahead_of_routes). A
+      # method that the test's signature writes itself needs none, and
+      # neither does one whose line a class above it has.
+      # : () -> Array[String]
+      def routes_answered_first: () -> Array[String]
+
       # A model whose table does not exist still answers the query methods,
       # and nothing says what its columns are.
       # : () -> Array[String]
@@ -1866,8 +3903,7 @@ module Sigfactory
       def members: () -> Array[String]
 
       # The instance variables of a class that the checker's answers type,
-      # and of a module, which only a research switch types
-      # (Results.variables, hosted).
+      # and of a module (Results.variables, hosted).
       # : () -> Array[String]
       def variable_lines: () -> Array[String]
 
@@ -1943,19 +3979,32 @@ module Sigfactory
       # : (bool, String) -> bool
       def defines?: (bool, String) -> bool
 
+      # Where code that runs after the boot may give a method of a class
+      # that Rails fills another body (Writer#late), or nil.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def late: (String, bool, String) -> String?
+
       # Whether the model inherits a class method of the name from the app's
       # own code (Writer#inherits_class_method?).
       # @rbs name: String
       # : (String) -> bool
       def inherits_class_method?: (String) -> bool
 
+      # @rbs text: String
+      # @rbs model: String
+      # : (String, String) -> String?
+      def handed_on: (String, String) -> String?
+
       # @rbs name: String
       # : (String) -> Array[[String, String]]
       def before_enumerable: (String) -> Array[[ String, String ]]
 
-      # The names a relation answers (Writer#relation_names).
-      # : () -> Array[String]
-      def relation_names: () -> Array[String]
+      # Which of a model's relations something may extend (Writer#extended).
+      # : () -> ExtendedRelations
+      def extended: () -> ExtendedRelations
 
       # Whether some model's relations can carry no extension into a merge
       # (Writer#unextended?).
@@ -1974,11 +4023,18 @@ module Sigfactory
       # : (String, String) -> bool
       def declared_on?: (String, String) -> bool
 
+      # Self in a def of a helper module that runs in a view. Every view
+      # answers the route helpers, which a module that a class includes too
+      # does not include in its signature.
+      # : () -> String
+      def view_type: () -> String
+
       private
 
       # The declaration line with nothing after the name. Every declaration
       # of a class must give the same type parameters, so it copies the
-      # other signatures'.
+      # other signatures'. A name that a signature declares as an alias takes
+      # no declaration, so what the alias stands for is written.
       # : () -> String
       def head: () -> String
 
@@ -2056,12 +4112,24 @@ module Sigfactory
 
       # The names a library answers in method_missing on this class, which
       # no def of it holds (Writer#answered): a def of the name, the
-      # class's own or a signature's, answers first.
+      # class's own or a signature's, answers first. A contract may type a
+      # method of the class's own object too.
       # : () -> Array[String]
       def answered_methods: () -> Array[String]
 
+      # @rbs singleton: bool
+      # @rbs methods: Array[[String, String]]
+      # : (bool, Array[[String, String]]) -> Array[String]
+      def answered_lines: (bool, Array[[ String, String ]]) -> Array[String]
+
       # : () -> Array[String]
       def defined_methods: () -> Array[String]
+
+      # The line of one of them, or nil where a signature declares it
+      # already or RBS cannot spell its name.
+      # @rbs method: Facts::Method
+      # : (Facts::Method) -> String?
+      def defined_method: (Facts::Method) -> String?
 
       # The overloads of a class macro of Rails that runs what it takes on an
       # instance (INSTANCE_MACROS), where this is the class or module of
@@ -2251,6 +4319,13 @@ module Sigfactory
     # : (Hash[String, String], String) -> String?
     def self.record: (Hash[String, String], String) -> String?
 
+    # A Hash that names columns or tables: a record of the names given, or
+    # a Hash with String keys, which is not checked. A name a record key
+    # cannot spell is left out, as record leaves it out.
+    # @rbs types: Hash[String, String]
+    # : (Hash[String, String]) -> String
+    def self.fields: (Hash[String, String]) -> String
+
     # The name Rails gives an enum value's methods: the value, with what Ruby
     # cannot call bare made an underscore, between the prefix and the suffix.
     # @rbs enum: Facts::Enum
@@ -2287,8 +4362,16 @@ module Sigfactory
 
     # Each keyword a write of columns past the writers takes. The touch
     # option accepts flags, timestamp names and options, like increment!.
+    # Such a write leaves a Date in a column of times as it is, and the reader
+    # gives it back, where every other write makes a time of it.
     # : (Facts::Model model, Facts facts) -> Hash[String, String]
     def self.column_values: (Facts::Model model, Facts facts) -> Hash[String, String]
+
+    # Whether the column is Rails' own Integer, which a query casts a String
+    # to. A typed id or a custom attribute takes what its own type says.
+    # @rbs attribute: Facts::Attribute
+    # : (Facts::Attribute) -> bool
+    def self.casts_text?: (Facts::Attribute) -> bool
 
     # Each keyword a query condition takes, with its type: a column or an
     # alias of one, a belongs_to by its record, and an association or a
@@ -2315,11 +4398,86 @@ module Sigfactory
     # : (String) -> String
     def self.pure: (String) -> String
 
+    # What Workspace names a write of the params of a Grape route by.
+    ENDPOINT_PARAMS: String
+
+    # The conversions that each type class calls on a value it does not
+    # know. A Boolean calls none.
+    FORM_CONVERSIONS: Hash[String, Array[String]]
+
+    # The method that a generated reader of ActiveModel::Attributes calls.
+    # The types of a form's attributes hold while the app holds the bodies
+    # that the contract of this method names.
+    FORM_READER: String
+
+    # The way of graphql-ruby from a query to the method of a resolver, which
+    # the types of its keywords and of an input object's readers stand on.
+    GRAPHQL: String
+
+    # What the writer of an attribute takes, by the type class it casts
+    # with: the values that the cast reads as Ruby's own do. Anything else
+    # reads as nil, raises, or reads as what its own `to_i` or `to_f` gives.
+    FORM_WRITES: Hash[String, String]
+
+    # What a documented type of an entity lets the method give: what
+    # looks like that type in JSON. Rails writes a date, a time, and a
+    # BigDecimal as text.
+    JSON_TEXT: Array[String]
+
+    DOCUMENTED: Hash[String, Array[String]]
+
+    # The types a documented one allows, nil for a type the check does not
+    # hold a value to. A document may write the name in lower case.
+    # @rbs type: String
+    # : (String) -> Array[String]?
+    def self.documented: (String) -> Array[String]?
+
+    # The classes and modules of the app's own code. The facts a Writer
+    # works on list those of libraries beside them.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[Facts::Namespace]
+    def self.app_spaces: (Facts) -> Array[Facts::Namespace]
+
+    # What each Grape entity reads from the object it presents, by the
+    # entity's name. A name that a class of the app keeps private is left
+    # out: the entity reads it with send, and an interface would refuse it.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Array[Facts::EntityRead]]
+    def self.entity_reads: (Facts) -> Hash[String, Array[Facts::EntityRead]]
+
+    # A signature file's text without the marks.
+    # @rbs text: String
+    # : (String) -> String
+    def self.unmarked: (String) -> String
+
+    # The text of a signature file with a `find` that takes a nil id. Rails
+    # raises RecordNotFound on it, so what `Story.find(comment.story_id)` gives
+    # is a Story also where the column may be nil. The checker refuses the
+    # call with the signatures as written, and gives a refused call no type,
+    # so only the rounds read it.
+    # @rbs text: String
+    # : (String) -> String
+    def self.finding_nil: (String) -> String
+
+    # The text of a signature file with what every value gives by a name
+    # (EveryValue) on each method of the name that has no type. Whichever
+    # body answers there was read for the answer, a library's as the app's.
+    # Only the rounds read it, as they do for a value with no type.
+    # @rbs text: String
+    # @rbs answers: Hash[String, String]
+    # : (String, Hash[String, String]) -> String
+    def self.answering: (String, Hash[String, String]) -> String
+
+    # The model and the name of each reader that has_rich_text made.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[[String, String]]
+    def self.rich_text_readers: (Facts) -> Array[[ String, String ]]
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
-    # A method the app's own files define on the model is in neither: what
-    # the app wrote is what runs.
+    # A method the app's own files define on the model, or that a model below
+    # answers another way, is in neither: what the app wrote is what runs.
     # @rbs facts: Facts
     # : (Facts) -> [Set[String], Set[String]]
     def self.reader_declarations: (Facts) -> [ Set[String], Set[String] ]
@@ -2328,6 +4486,12 @@ module Sigfactory
     # shipped contract says changes the column and the belongs_to keyed by
     # it alone (Contracts.unwritten).
     COLUMN_WRITE: String
+
+    # The columns that key a belongs_to of a name in any model, and their
+    # aliases: a writer of the association sets them too.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.association_keys: (Facts) -> Hash[String, Set[String]]
 
     # For each column writer Rails generates for a model, by its
     # declarations as the checker names what a call reached
@@ -2401,14 +4565,6 @@ module Sigfactory
     # : (Array[Facts::Model]) -> bool
     def self.partial_records?: (Array[Facts::Model]) -> bool
 
-    # Whether one of the models has a scope that is not shown to give a
-    # relation and is unshown for more than its grouping, so that it may
-    # extend the relation with a module.
-    # @rbs models: Array[Facts::Model]
-    # @rbs subjects: Array[String]
-    # : (Array[Facts::Model], ?Array[String]) -> bool
-    def self.unshown_scope?: (Array[Facts::Model], ?Array[String]) -> bool
-
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is
@@ -2450,33 +4606,45 @@ module Sigfactory
     # declares, or that the app's own files define, is left out: what the
     # app wrote is what runs, and Rails' type for it no longer holds.
     class Model
-      @model: Facts::Model
+      # The type aliases a model's class holds: its columns, and the Hash
+      # each kind of query takes.
+      COLUMNS: String
 
-      @facts: Facts
+      SELECTS: String
 
-      @skeleton: Skeleton
+      READS: String
 
-      @name: String
+      ORDERS: String
 
-      @relation: String
+      # The Hash each query of the registry that takes several columns
+      # takes. pluck and pick, whose results differ by column, take READS.
+      HASHES: Hash[String, String]
 
-      @proxy: String
-
-      @associated: String
-
-      @grouped: String
-
-      @either: String
-
-      @joinless: bool
-
-      @extended_scope: bool?
-
-      @own_all: bool?
+      @string_id: bool
 
       @key_reads: String
 
-      @string_id: bool
+      @extended: ExtendedRelations
+
+      @joinless: bool
+
+      @either: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
+
+      @string_keys: Array[String]
 
       @scanned: bool
 
@@ -2490,11 +4658,15 @@ module Sigfactory
 
       @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
 
+      @infers: bool
+
       @supered: Hash[String, Array[String]]
 
       @supered_unsaved: Array[String]
 
       @parts: [ Array[String], Array[String], Array[String], Array[String] ]?
+
+      @copied: Hash[String, String]
 
       # @rbs model: Facts::Model
       # @rbs facts: Facts
@@ -2533,16 +4705,23 @@ module Sigfactory
       def to_rbs: () -> String
 
       # Whether no relation of the model can carry an extending module into
-      # a merge: no scope with a block, no association whose records are the
-      # model's that extends its relation, no scope Reflect does not show to
+      # a merge, but one that only adds names no relation and no model
+      # answers (Reflect.adds_names?): no scope with a block, no association
+      # whose records are the model's that extends its relation with another,
+      # no scope Reflect does not show to
       # give a plain relation, no all of the app's own, and no collection
       # with disable_joins, whose relation is not one the types name.
       # : () -> bool
       def unextended?: () -> bool
 
+      # The module whose method each copy on the interface stands for, by the
+      # method's name.
+      # : () -> Hash[String, String]
+      def copied: () -> Hash[String, String]
+
       private
 
-      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # Rails keeps a model's column
       # and association methods in modules of the model's own,
       # GeneratedAttributeMethods and GeneratedAssociationMethods, which
       # the class includes when it is made, so a def of the class body
@@ -2565,21 +4744,12 @@ module Sigfactory
       def supered_unsaved: (Array[String]) -> Array[String]
 
       # Keeps the line of a generated method that the model's own def
-      # replaces, where its super reaches Rails' own.
+      # replaces, where its super reaches Rails' own. Only the types read
+      # from bodies need it.
       # @rbs name: String
       # @rbs line: String
       # : (String, String) -> void
       def supered: (String, String) -> void
-
-      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
-      # on a record that may not be saved, as the record interface reads a
-      # column that is NOT NULL only once the row is written. A body that
-      # returns such a column gives nil on a record from `new`, and Rails
-      # calls to_param on any record. The saved record keeps the type the
-      # rounds decided.
-      # It is not marked pure: the body may compute more than a column.
-      # : () -> Array[String]
-      def unsaved_to_param: () -> Array[String]
 
       # The methods whose result can be the record itself, again on the
       # unsaved interface with that record unsaved. The checker gives a
@@ -2588,7 +4758,9 @@ module Sigfactory
       # passed through `tap`, `increment`, or a def of the app that
       # returns self would read its id as never nil. A line the model
       # declares keeps its parameters, with the model's own type read as
-      # the unsaved record: wider, as a record of either state fits it. A
+      # the unsaved record: wider, as a record of either state fits it. It
+      # keeps its annotations too, so a parent of the same model stays tested
+      # by `parent && parent.name`, as every other association is. A
       # method of an ancestor takes anything, and gives the unsaved record
       # where it always returns its receiver and untyped where it may.
       # @rbs record: Array[String]
@@ -2610,10 +4782,13 @@ module Sigfactory
       # : () -> [Array[String], Array[String], Array[String], Array[String]]
       def parts: () -> [ Array[String], Array[String], Array[String], Array[String] ]
 
-      # The public instance methods of the app's modules the model includes
-      # that sigfactory writes untyped, so one module of the model's can call
-      # another's. The interface's copy stands for the module's on the
-      # model, so a method a signature types, or makes private, stays out.
+      # The public instance methods of the app's modules the model includes,
+      # so one module of the model's can call another's. The interface's copy
+      # stands for the module's on the model, for each call of it too, so it
+      # is the module's own line, with the type the rounds gave it. Where two
+      # of the modules define the name, the one Ruby reaches is not read
+      # here, and the copy is untyped. A method a signature types, or makes
+      # private, stays out.
       # @rbs written: Array[String]
       # : (Array[String]) -> Array[String]
       def module_methods: (Array[String]) -> Array[String]
@@ -2644,6 +4819,28 @@ module Sigfactory
       # : (String, Array[String], ?singleton: bool, ?owner: String) -> String?
       def define: (String, Array[String], ?singleton: bool, ?owner: String) -> String?
 
+      # The names that has_secure_password gives a finder by token.
+      TOKEN_FINDER: Regexp
+
+      # Whether a scope, an enum, or has_secure_password makes a class method
+      # of the name, which stands on the class itself, while a concern or a
+      # class above gives one too.
+      # @rbs name: String
+      # : (String) -> bool
+      def behind?: (String) -> bool
+
+      # The line of such a method. A class below may put the concern's ahead
+      # again, so it has no type.
+      # @rbs name: String
+      # : (String) -> String
+      def behind: (String) -> String
+
+      # Whether another method than Rails' own answers the name on a record,
+      # or may after the boot.
+      # @rbs name: String
+      # : (String) -> bool
+      def answered_otherwise?: (String) -> bool
+
       # @rbs owner: String
       # @rbs kind: Symbol
       # @rbs name: String
@@ -2662,6 +4859,26 @@ module Sigfactory
       # has_secure_password's methods: exact in shape, untyped.
       # : () -> Array[String?]
       def generated_methods: () -> Array[String?]
+
+      # The columns and associations that a method of the app or of a library
+      # writes, which may take another value than the column's type.
+      # : () -> Array[String]
+      def written_otherwise: () -> Array[String]
+
+      # The type of a call that takes attributes where a method on the way to
+      # their writers is not Rails' and may turn them into others, nil where
+      # none is: it takes what that method takes. What a class method of the
+      # app gives back is its own to say.
+      # @rbs entry: Registry::Entry
+      # @rbs returns: String
+      # : (Registry::Entry, String) -> String?
+      def taken_otherwise: (Registry::Entry, String) -> String?
+
+      # The types of the keywords, with untyped for each that the model writes
+      # with a method of another's than Rails.
+      # @rbs keywords: Hash[String, String]
+      # : (Hash[String, String]) -> Hash[String, String]
+      def open_keywords: (Hash[String, String]) -> Hash[String, String]
 
       # Every public writer of the model that is not a column's, an
       # attribute's, or an association's, by the keyword an assignment of
@@ -2714,33 +4931,17 @@ module Sigfactory
       # : (Symbol) -> String
       def relation_of: (Symbol) -> String
 
-      # Research (SIGFACTORY_GROUPED_RELATIONS=1): group gives the model's
-      # grouped relation, where the receiver's queries give a relation class
-      # the signatures name. A collection with disable_joins makes none.
-      # Only names of the model's columns, as Symbols, surely add a group
-      # value: group drops blank arguments (check_if_method_has_arguments!
-      # runs compact_blank! on them), so `group("")` leaves the relation
-      # ungrouped and its count an Integer. Any other argument, a String, an
-      # Arel node, or a list, keeps the result untyped.
-      # @rbs entry: Registry::Entry
+      # What select gives where the primary key stands first among names of
+      # columns: the relation that the receiver's queries give. Its records
+      # have their id, and a reader of a column that is left out raises, so
+      # no reader gives a value its type does not hold but the ones of a
+      # value before a change: `status_was` gives a bare Object there. A
+      # text that names one of those for the model keeps the result untyped,
+      # as any other form of the call does: SQL puts any value under a name,
+      # and without the key the id is nil.
       # @rbs receiver: Symbol
-      # : (Registry::Entry, Symbol) -> Array[String]?
-      def grouping: (Registry::Entry, Symbol) -> Array[String]?
-
-      # Research (SIGFACTORY_GROUPED_RELATIONS=1): the class of a relation
-      # that group made, which Rails keeps through every query method after
-      # it. Its count gives a Hash by the group's values (Calculations#count
-      # reaches execute_grouped_calculation while group_values holds any, and
-      # a NullRelation gives an empty Hash), and with a block it counts the
-      # records. The query methods the registry types on a relation give the
-      # grouped class again, and its finders give records as the relation's
-      # do. where with no argument is untyped: its chain's methods give the
-      # plain relation. Every other name a relation answers is declared
-      # untyped, so a type a library signature gives the plain relation, such
-      # as a count of Integer, never reaches a grouped one, and the class has
-      # no superclass to inherit one from.
-      # : () -> String
-      def grouped_class: () -> String
+      # : (Symbol) -> Array[String]
+      def keyed_select: (Symbol) -> Array[String]
 
       # The class a receiver's methods are written in.
       # @rbs receiver: Symbol
@@ -2752,6 +4953,22 @@ module Sigfactory
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
 
+      # What answers a method of Active Record's in its place for each query
+      # of the receiver, as a sentence, or nil. The queries of a relation run
+      # one another and methods of its own, so one that is replaced leaves
+      # the results of all unknown. A class hands its queries to a relation.
+      # @rbs name: String? -- nil for a relation that no name is asked of
+      # @rbs receiver: Symbol
+      # : (String?, Symbol) -> String?
+      def query_replaced: (String?, Symbol) -> String?
+
+      # The class methods that every query's records come from: the relation
+      # that each one starts from, and what makes a record of a row.
+      RECORD_MAKERS: Array[String]
+
+      # The class methods that give the relation a query starts from.
+      CLASS_RELATIONS: Array[String]
+
       # Whether a module that extends the relation may answer the query
       # method on the receiver. A class's query starts from all, which
       # gives the default scope's relation, or the association's while the
@@ -2760,11 +4977,6 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (String, Symbol) -> bool
       def extension_answers?: (String, Symbol) -> bool
-
-      # What extended_scope? says, less a default scope that only groups:
-      # its relation answers with Active Record's own methods.
-      # : () -> bool
-      def scope_extends?: () -> bool
 
       # Whether a value typed as the model may be a record with some of its
       # columns: the model, one it inherits from, or one that inherits from
@@ -2778,62 +4990,6 @@ module Sigfactory
       # @rbs receiver: Symbol
       # : (Symbol) -> bool
       def grouped?: (Symbol) -> bool
-
-      # Whether the model's class may answer its queries from a relation that
-      # something extends: a default scope that is not shown to give a plain
-      # relation (the reason Reflect gives for a grouped relation), or an all
-      # that the app defines on the model, on one of its app superclasses, or
-      # in a module the model extends, since a class's query method calls all
-      # first. It reads the facts alone, and every receiver of the model
-      # asks, so it is decided once for a model.
-      # : () -> bool
-      def extended_scope?: () -> bool
-
-      # : () -> bool
-      def read_extended_scope?: () -> bool
-
-      # Whether the app defines an all that the class answers.
-      # : () -> bool
-      def own_all?: () -> bool
-
-      # : () -> bool
-      def read_own_all?: () -> bool
-
-      # The modules named and each module they include or prepend, as far
-      # as the facts hold them: Ruby looks for a method of an extended
-      # module in those too.
-      # @rbs names: Array[String]
-      # : (Array[String]) -> Array[Facts::Namespace]
-      def mixed: (Array[String]) -> Array[Facts::Namespace]
-
-      # Whether a file of the app defines all on the namespace, on itself or
-      # on its instances. A library's own all, as Active Record's in a module
-      # its base class extends, is the def the contracts read, so only one the
-      # app writes counts: of a namespace outside the app's code, the methods
-      # a file of the app defines there, and of the app's own, those no gem
-      # defines.
-      # @rbs namespace: Facts::Namespace
-      # @rbs singleton: bool
-      # : (Facts::Namespace, bool) -> bool
-      def writes_all?: (Facts::Namespace, bool) -> bool
-
-      # Whether an association that holds the model may extend the
-      # association relation it makes with one of the names: a scope of the
-      # association or the model's default scope that is not shown to give a
-      # plain relation, which may call extending (the reasons Reflect gives
-      # for a grouped proxy), or an extension module that is not the app's
-      # own plain module defining none of them and no method on itself, since
-      # a hook such as extended may define any name on the relation. Only such
-      # a module is read:
-      # Rails names a block's module and a gem may ship one, and neither is
-      # among the facts' namespaces; a module with no name Reflect leaves out
-      # of the facts and says why on the owner; a mixin or a method_missing
-      # may answer any name.
-      # Without grouping, a scope that only groups extends nothing.
-      # @rbs names: Array[String]
-      # @rbs grouping: bool
-      # : (Array[String], ?grouping: bool) -> bool
-      def extended_relation?: (Array[String], ?grouping: bool) -> bool
 
       # The overloads of the registry entry a contract's member names for
       # the method (Contracts::Member#registry), which the gem builds from
@@ -2879,8 +5035,11 @@ module Sigfactory
       # : (Facts::MethodOwner?, String) -> String
       def forwards_to: (Facts::MethodOwner?, String) -> String
 
-      # A loaded collection can look up a record without the database cast.
-      # Keep those signatures out of the cache shared by model and relation.
+      # A loaded collection can look up a record without the database cast,
+      # so text in a condition is refused there. One id of text is taken: the
+      # scan compares ids as text, and gives the record or raises, so the
+      # result holds. Keep those signatures out of the cache shared by model
+      # and relation.
       # @rbs entry: Registry::Entry
       # @rbs receiver: Symbol
       # : (Registry::Entry, Symbol) -> Array[String]
@@ -2914,8 +5073,7 @@ module Sigfactory
       # : (Registry::Entry) -> String
       def block: (Registry::Entry) -> String
 
-      # Unless SIGFACTORY_PERMITTED_PARAMS=0, Active Model's mass
-      # assignment takes the parameters of a request, as
+      # Active Model's mass assignment takes the parameters of a request, as
       # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
       # them: permitted ones become a hash of their keys, and unpermitted
       # ones raise ForbiddenAttributesError. A raise is no result, so the
@@ -2946,6 +5104,22 @@ module Sigfactory
       # @rbs returns: String
       # : (Registry::Entry, String) -> Array[String]
       def column_overloads: (Registry::Entry, String) -> Array[String]
+
+      # What one argument of a method that takes several columns is: a
+      # column or an expression, a Hash that names columns, or an Array of
+      # these, which Rails flattens. An Array inside another is left out.
+      # An order's Array can also be SQL with the values it binds.
+      # @rbs any: String
+      # @rbs hash: String
+      # : (String, String) -> String
+      def listed: (String, String) -> String
+
+      # The model's columns, and the Hashes its queries take, once by name,
+      # since each receiver answers each of these methods. A query takes
+      # another table's columns under its name too, but only where it joins
+      # that table, which no type says: JoinedTables reads that.
+      # : () -> Array[String]
+      def column_aliases: () -> Array[String]
 
       # What includes, joins, and the others of their kind take: names of
       # associations, a hash from one to what it loads, also between two

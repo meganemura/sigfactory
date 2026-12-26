@@ -71,6 +71,12 @@ class ParametersShopTest < Minitest::Test
       def initialize(detail)
         super(detail.to_s)
       end
+
+      class Jam < StandardError
+        def initialize(detail)
+          super(detail.title) if $DEBUG
+        end
+      end
     end
   RUBY
 
@@ -105,38 +111,39 @@ RBS
       Probe.write(dir, "app/models/tally_start.rb", STARTER)
       Probe.write(dir, "app/models/hopper.rb", HOPPER)
       Probe.write(dir, "app/models/fault.rb", FAULT)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
 
       status, out, err = Shop.sigfactory(dir, "rbs")
       assert_equal 0, status, err
       # initialize's base settles in the first round, @base in the second,
-      # and scaled's value in the third; the fourth changes nothing.
-      assert_includes out, "and 6 parameters from their calls, in 4 rounds"
+      # and scaled's value in the third. The later ones take what the bodies
+      # of the app's gems give and read the variables that wait for each other.
+      assert_includes out, "and 10 parameters from their calls, in 6 rounds"
 
       tally = File.read(File.join(dir, "sig/sigfactory/tally.rbs"))
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")
       assert_equal "private def scaled: (::Integer | nil value, ::Integer by) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "scaled")
       assert_equal "private def counted_by: (::Integer count) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "counted_by")
-      %w[padded defaulted unused].each { assert_match(/\(\??untyped \w+\)/, line_of(tally, _1)) }
+      assert_equal "private def padded: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "padded")
+      assert_equal "private def unused: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "unused")
+      # A default that is a literal is a value like the ones the calls pass.
+      assert_match(/\(\?::Integer width\)/, line_of(tally, "defaulted"))
       assert_includes tally, "  @base: ::Integer\n"
       hopper = File.read(File.join(dir, "sig/sigfactory/hopper.rbs"))
-      %w[hop hooked].each { assert_match(/\(untyped value\)/, line_of(hopper, _1)) }
-      assert_match(/\(untyped detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
+      # `send(name)` passes nothing, so it raises on hop before its body.
+      assert_match(/\(::Integer value\)/, line_of(hopper, "hop"))
+      assert_equal "private def hooked: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(hopper, "hooked")
+      # Ruby's own code may build one, so the calls give no type. What the body needs holds for every caller.
+      assert_match(/\(::Sigfactory::_Needs_to_s detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
 
       kept = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("parameters")
       assert_includes kept, { "owner" => "::Tally", "method" => "counted_by", "parameter" => "count", "type" => "::Integer", "reason" => nil }
 
-      status, out, err = Shop.sigfactory(dir, "untyped")
+      status, out, err = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status, err
-      left = "so sigfactory leaves its parameters untyped"
-      [
-        "Fault parameter detail of method initialize: Fault inherits from StandardError, whose code may build it, #{left}",
-        "Hopper parameter value of method hooked: :hooked at app/models/hopper.rb:2 names it, and something may call it by that name, #{left}",
-        "Hopper parameter value of method hop: a call at app/models/hopper.rb:4 names the method it calls at run time, #{left}",
-        "Tally parameter width of method defaulted: the call at app/models/tally.rb:15 leaves it to its default, so sigfactory leaves it untyped",
-        "Tally parameter value of method padded: the value passed at app/models/tally.rb:13 is untyped, so sigfactory leaves it untyped",
-        "Tally parameter value of method unused: no call the checker read reaches it, #{left}"
-      ].each { assert_includes out, _1 }
+      assert_includes out, "Fault::Jam parameter detail of method initialize: Fault::Jam inherits from StandardError, whose code may build it, so sigfactory leaves its parameters untyped"
+      # `[Value] (Value) -> Value` says what these take, whoever calls them.
+      %w[hooked hop padded unused].each { refute_includes out, "parameter value of method #{_1}:" }
     end
   end
 
@@ -156,11 +163,11 @@ RBS
       assert_equal steep, scarp
       assert_includes steep, Sigfactory::Parameters::Call.new(
         path: "app/models/tally_start.rb", line: 2, name: "new", kind: "typed", receiver: "const", receiver_type: "singleton(::Tally)",
-        reached: ["::Tally.new"], arguments: [["int", "::Integer"], ["int", "::Integer"]], keywords: {}, spread: nil
+        reached: ["::Tally.new"], arguments: [["int", "::Integer"], ["int", "::Integer"]], keywords: {}, spread: nil, gives: "::Tally"
       )
       assert_includes steep, Sigfactory::Parameters::Call.new(
         path: "app/models/tally.rb", line: 9, name: "scaled", kind: "typed", receiver: nil, receiver_type: nil,
-        reached: ["::Tally#scaled"], arguments: [["nil", "nil"], ["int", "::Integer"]], keywords: {}, spread: nil
+        reached: ["::Tally#scaled"], arguments: [["nil", "nil"], ["int", "::Integer"]], keywords: {}, spread: nil, gives: "untyped"
       )
     end
   end

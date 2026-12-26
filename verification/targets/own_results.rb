@@ -50,7 +50,6 @@ module OwnResults
     attr_reader :tails, :rescues, :defs, :writes, :in_initialize, :kinds, :writers
 
     def initialize(root)
-      @string_writes = Set.new
       @defs = {}
       @rescues = {}
       @tails = {}
@@ -63,19 +62,7 @@ module OwnResults
       end
     end
 
-    def string_write?(key) = @string_writes.include?(key)
-
     private
-
-    # On normal completion an indexed assignment returns its right hand
-    # side. An explicit call of the writer returns the method's result.
-    def string_write_tail?(node)
-      return false unless node.body.is_a?(Prism::StatementsNode)
-
-      tail = node.body.body.last
-      tail.is_a?(Prism::CallNode) && tail.name == :[]= && tail.attribute_write? &&
-        !tail.call_operator_loc && tail.arguments&.arguments&.last.is_a?(Prism::StringNode)
-    end
 
     def walk(node, path, nesting, singleton, definition)
       case node
@@ -90,9 +77,6 @@ module OwnResults
         single = singleton || !node.receiver.nil?
         key = "::#{nesting.join("::")}#{single ? "." : "#"}#{node.name}"
         @defs[key] = @defs.key?(key) ? :twice : describe(node, path)
-        if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1" && string_write_tail?(node)
-          @string_writes << key
-        end
         if ENV["SIGFACTORY_RESCUE_CALLERS"] == "1" && node.body.is_a?(Prism::StatementsNode)
           tail = node.body.body.last
           @tails[key] = tail if tail.is_a?(Prism::CallNode) && !tail.block && !tail.safe_navigation? && !tail.attribute_write?
@@ -337,10 +321,6 @@ module OwnResults
         wrote += 1
         next
       end
-      if !body.key?(key) && source.string_write?(key)
-        files = document.fetch("files").select { _1["path"] == facts.path }
-        body[key] = "::String" if files.one? && files.first["status"] == "typed"
-      end
       types = returns[key] + (facts.ends_in_return ? [] : [body[key]])
       next if types.any?(&:nil?) || returns[key].size != facts.returns || types.empty? || !types.all? { writable?(_1) }
 
@@ -511,7 +491,8 @@ module OwnResults
           FileUtils.mv("#{base}/sig", "#{dir}/old")
           FileUtils.mv("#{app}/sig", "#{base}/sig")
           # Frozen checks must see the claims of the regenerated headers.
-          FileUtils.mv("#{app}/.sigfactory/facts.json", "#{base}/.sigfactory/facts.json")
+          FileUtils.rm_rf("#{base}/.sigfactory/facts")
+          %w[facts.json facts].each { FileUtils.mv("#{app}/.sigfactory/#{_1}", "#{base}/.sigfactory/#{_1}") if File.exist?("#{app}/.sigfactory/#{_1}") }
           FileUtils.mv(output, "#{work}/calls-after.json")
           FileUtils.mv(check, "#{work}/check-after.jsonl")
           File.write(report, JSON.pretty_generate(decision))

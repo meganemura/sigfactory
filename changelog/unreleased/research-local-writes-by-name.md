@@ -1,0 +1,1 @@
+- With types from bodies on, a method keeps no type that rests on a local variable that code can write by its name, as `block.binding.local_variable_set(:x, value)` does from the method that takes the block. `sigfactory untyped` names the place. An app that names no `binding` loses no type.

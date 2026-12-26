@@ -1,0 +1,92 @@
+# Generated from lib/sigfactory/request_conversions.rb with RBS::Inline
+
+module Sigfactory
+  # A value of a request that the text converts on the spot, as
+  # `params[:page].to_i` does. The value stays untyped (RequestValues says
+  # why), but each class it can be of either has Ruby's own `to_i`, which
+  # gives an Integer, or has none and raises. So the call has a type where the
+  # value has none.
+  #
+  # The rounds of body inference alone read a method of SIGNATURE in its place
+  # (`params.ri_(:page)`), which only they declare, and only on Parameters: a
+  # mailer's `params` is a Hash, and the checker gives the call no type there.
+  # A check reads the text as it is.
+  #
+  # Pure: a text in, the conversions in it, or the text with each stand-in, as
+  # long as what it stands for, out. The caller says which keys and which
+  # conversions hold. It knows Prism and nothing of files, Rails, or Steep.
+  module RequestConversions
+    # What each conversion gives, whichever class of RequestValues::TYPES the
+    # value is of.
+    GIVES: Hash[Symbol, String]
+
+    # The classes of those values, whose conversions have to be Ruby's own.
+    CLASSES: Array[String]
+
+    # What each conversion runs on them: its own name, and method_missing on a
+    # class that has none of the name. The text of a Parameters is its hash's.
+    # : (Symbol) -> Array[[String, Array[String]]]
+    def self.asked: (Symbol) -> Array[[ String, Array[String] ]]
+
+    # The stand-ins of the rounds, for `.to_i` and for `&.to_i`, each short
+    # enough to take the place of what it stands for.
+    STAND_INS: Hash[Symbol, String]
+
+    OR_NIL: Hash[Symbol, String]
+
+    SIGNATURE: String
+
+    # What a text holds that has one, for a look that parses nothing.
+    LIKELY: Regexp
+
+    QUOTED: Regexp
+
+    # A text with a `params` of its own, whose value the checker may know
+    # better than this does.
+    OWN: Regexp
+
+    # One conversion: its name, the key of the value, and where it stands.
+    class Found < Data
+      attr_reader name(): Symbol
+
+      attr_reader key(): String
+
+      attr_reader from(): Integer
+
+      attr_reader text(): String
+
+      def self.new: (Symbol name, String key, Integer from, String text) -> instance
+                  | (name: Symbol, key: String, from: Integer, text: String) -> instance
+
+      def self.members: () -> [ :name, :key, :from, :text ]
+
+      def members: () -> [ :name, :key, :from, :text ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.of: (String) -> Array[Found]
+
+    # The text of the rounds.
+    # @rbs text: String
+    # @rbs holds: Set[[Symbol, String]] -- each conversion, with the key it holds under
+    # : (String, Set[[Symbol, String]]) -> String
+    def self.written: (String, Set[[ Symbol, String ]]) -> String
+
+    # A quote from the text of the rounds, as the app wrote it.
+    # @rbs quote: String
+    # : (String) -> String
+    def self.unwritten: (String) -> String
+
+    # The conversion that a method of SIGNATURE stands for.
+    # @rbs method: String
+    # : (String) -> Symbol?
+    def self.named: (String) -> Symbol?
+
+    # A conversion written on one line with nothing between its parts, so
+    # that a quote can be turned back.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Found?
+    def self.read: (Prism::CallNode) -> Found?
+  end
+end

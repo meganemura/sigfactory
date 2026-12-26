@@ -1,0 +1,6 @@
+- A constant that holds a list or a table written as a literal has the type of its elements where every place that names it only reads it: `COLORS = %w[red blue]` is `::Array[::String]`, so `COLORS[0]`, `COLORS.sample`, and the parameter of `COLORS.each_with_index` have a type. A constant that is handed on as a value, or that code may reach by a name it computes, keeps untyped elements.
+- An element that HTML does not name, such as `tag.price_list("a")`, returns `ActiveSupport::SafeBuffer`, as `tag.div` does.
+- `capture` and `sanitize` of a view give `ActiveSupport::SafeBuffer | nil`. They stay untyped where the app defines `html_escape`, `html_safe`, or a sanitizer of its own.
+- `ActiveSupport::SecurityUtils.secure_compare` gives `bool`.
+- In an app with turbo-rails, `turbo_frame_tag`, `turbo_stream_action_tag`, `turbo_stream_refresh_tag`, and `turbo_stream_from` have a type: an `ActiveSupport::SafeBuffer`. A def of the element's name, such as `turbo_frame`, takes the type away.
+- `params.to_s`, and `to_s` of a part of `params` that is an `ActionController::Parameters`, gives a `String`.

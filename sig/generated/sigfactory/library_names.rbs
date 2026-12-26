@@ -1,0 +1,167 @@
+# Generated from lib/sigfactory/library_names.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the text of a library's file and the public methods of the app's
+  # own in, the methods that the text may run with what it passes out, each
+  # with the line that does. Such a parameter takes what the library passes,
+  # and no text of the app shows that (Signatures::Writer).
+  #
+  # A library's text holds most names with no call of the app's method: in a
+  # comment, as the name of a local or of a method of its own, or in a call
+  # that passes what the app's method does not take, on which Ruby raises
+  # before the body runs. What counts is a call that the method takes, the
+  # name as a symbol or a string, which any code may send, the same in code
+  # that stands in a string, and a `super` in a method of the name, which may
+  # stand in front of the app's. No receiver is asked: a call on self counts
+  # too, since the app may inherit from the class or be mixed into it.
+  #
+  # LibraryCalls answers what such calls pass to a class method, for a rule
+  # that types from it. This asks less, so a text that it cannot read counts
+  # for each name that it holds as a word.
+  #
+  # It knows Prism and nothing of gems, files, or the booted app.
+  module LibraryNames
+    type parameters = Array[[ String, String? ]]
+
+    # What a call passes: how many arguments by place, the keywords, and
+    # whether a splat may add more of either.
+    class Passed < Data
+      attr_reader count(): Integer
+
+      attr_reader keywords(): Array[String]
+
+      attr_reader spread(): bool
+
+      attr_reader keyword_spread(): bool
+
+      def self.new: (Integer count, Array[String] keywords, bool spread, bool keyword_spread) -> instance
+                  | (count: Integer, keywords: Array[String], spread: bool, keyword_spread: bool) -> instance
+
+      def self.members: () -> [ :count, :keywords, :spread, :keyword_spread ]
+
+      def members: () -> [ :count, :keywords, :spread, :keyword_spread ]
+    end
+
+    # The kinds of Ruby text that Prism reads.
+    RUBY: Array[String]
+
+    # The libraries that Ruby loads as machine code.
+    COMPILED: Array[String]
+
+    # What says that a compiled file is not made from C or C++ alone. Those
+    # end each name with a zero byte, which a call by a name needs; Rust and
+    # Go write one name beside the next.
+    UNENDED: Array[String]
+
+    # What an ERB template prints as it stands.
+    PRINTED: Regexp
+
+    # A word of a text that may be a method's name.
+    WORD: Regexp
+
+    # How many names are looked for one at a time. More are looked up among
+    # the words of the text, which are read once.
+    FEW: Integer
+
+    # The bytes at the end of a name that say which names a piece of a
+    # compiled file may end with.
+    TAIL: Integer
+
+    # The methods whose block gets one value or two. So `&:name` runs the
+    # name on the first with the other as its argument, and with no more.
+    YIELDING: Array[Symbol]
+
+    # Which of the methods the text may run, by name and by what each takes,
+    # with the line, 0 where the file has none.
+    # @rbs text: String
+    # @rbs kind: String -- the end of the file's name, as `.rb`
+    # @rbs asked: Hash[String, Array[parameters]] -- what the methods of each name take
+    # : (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
+    def self.in: (String, String, Hash[String, Array[parameters]]) -> Hash[[ String, parameters ], Integer]
+
+    # The words of a text (WORD), each once. Ruby cuts a text at spaces many
+    # times faster than it runs a pattern over it, so the pattern reads only
+    # the pieces that may hold more than one word or begin inside one.
+    # @rbs raw: String
+    # : (String) -> Set[String]
+    def self.words: (String) -> Set[String]
+
+    # The methods whose name a compiled file may hold, of the ones that its
+    # bytes do. In one made from C it may be the end of a longer name, since
+    # a linker keeps such two once.
+    # @rbs raw: String
+    # @rbs asked: Hash[String, Array[parameters]]
+    # : (String, Hash[String, Array[parameters]]) -> Hash[String, Array[parameters]]
+    def self.compiled: (String, Hash[String, Array[parameters]]) -> Hash[String, Array[parameters]]
+
+    # @rbs asked: Hash[String, Array[parameters]]
+    # : (Hash[String, Array[parameters]]) { (String) -> Integer } -> Hash[[String, parameters], Integer]
+    def self.every: (Hash[String, Array[parameters]]) { (String) -> Integer } -> Hash[[ String, parameters ], Integer]
+
+    # @rbs name: String
+    # : (String) -> Regexp
+    def self.word: (String) -> Regexp
+
+    # Whether Ruby runs a method that takes these parameters where a call
+    # passes this. It raises on any other call before the body starts.
+    # @rbs parameters: parameters
+    # @rbs passed: Passed
+    # : (parameters, Passed) -> bool
+    def self.takes?: (parameters, Passed) -> bool
+
+    # The reading of one Ruby text.
+    class Reading
+      @asked: Hash[String, Array[parameters]]
+
+      @words: Hash[String, Regexp]
+
+      @any: Regexp
+
+      @found: Hash[[ String, parameters ], Integer]
+
+      # @rbs asked: Hash[String, Array[parameters]]
+      # : (Hash[String, Array[parameters]]) -> void
+      def initialize: (Hash[String, Array[parameters]]) -> void
+
+      # @rbs tree: Prism::Node
+      # @rbs line: Integer? -- where the text stands, for code in a string
+      # : (Prism::Node, ?Integer?) -> Hash[[String, parameters], Integer]
+      def read: (Prism::Node, ?Integer?) -> Hash[[ String, parameters ], Integer]
+
+      private
+
+      NONE: Array[untyped]
+
+      NOTHING: Passed
+
+      # @rbs name: String
+      # @rbs line: Integer
+      # @rbs passed: Passed? -- nil where it may be anything
+      # : (String, Integer, ?Passed?) -> void
+      def open: (String, Integer, ?Passed?) -> void
+
+      # Reads what one call runs, and returns the names in it that run
+      # nothing more.
+      # @rbs node: Prism::CallNode
+      # @rbs line: Integer?
+      # : (Prism::CallNode, Integer?) -> Array[Prism::Node?]
+      def call: (Prism::CallNode, Integer?) -> Array[Prism::Node?]
+
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> String?
+      def written: (Prism::Node?) -> String?
+
+      # A string may be the name, or code that a library runs. A piece that
+      # is no code alone counts where the name stands as a call does in it.
+      # @rbs text: String
+      # @rbs node: Prism::Node
+      # @rbs line: Integer?
+      # : (String, Prism::Node, Integer?) -> void
+      def string: (String, Prism::Node, Integer?) -> void
+
+      # @rbs arguments: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> Passed
+      def passed: (Array[Prism::Node]) -> Passed
+    end
+  end
+end

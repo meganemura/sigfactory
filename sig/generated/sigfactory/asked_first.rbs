@@ -1,0 +1,103 @@
+# Generated from lib/sigfactory/asked_first.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a call that the code makes only where the value itself
+  # said that it answers:
+  #
+  #     order.print_label if order.respond_to?(:print_label)
+  #
+  # The checker follows no `respond_to?`, and refuses the call where the
+  # type of the value does not name it, which is why the code asks.
+  #
+  # The refusal goes only where the text shows that the test holds at the
+  # call: on the right of `&&`, in the branch of an `if`, or after a
+  # `return unless`; with the same name, spelled as a symbol or a string; and
+  # on the same value: self with no block in between, a constant, or a local
+  # that is written once. A test of another name keeps it, and so does any
+  # app that writes a `respond_to?` of its own.
+  #
+  # It is pure: a text and a diagnostic in. It knows Prism and nothing of
+  # Steep or files.
+  class AskedFirst
+    REFUSED: String
+
+    # A method that a value said it answers: the value as written, nil for
+    # self, and the name.
+    class Answered < Data
+      attr_reader value(): Prism::Node?
+
+      attr_reader name(): Symbol
+
+      attr_reader hidden(): bool
+
+      def self.new: (Prism::Node? value, Symbol name, bool hidden) -> instance
+                  | (value: Prism::Node?, name: Symbol, hidden: bool) -> instance
+
+      def self.members: () -> [ :value, :name, :hidden ]
+
+      def members: () -> [ :value, :name, :hidden ]
+    end
+
+    @text: ^(String) -> String?
+
+    @trees: Hash[String, Prism::Node]
+
+    # How often the code gives the local a value, a parameter of the name
+    # included.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Integer
+    def self.writes: (Prism::Node, Symbol) -> Integer
+
+    # Whether a def of the text may answer `respond_to?` in place of Ruby's.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.replaced?: (String) -> bool
+
+    # @rbs &text: (String) -> String?
+    # : () { (String) -> String? } -> void
+    def initialize: () { (String) -> String? } -> void
+
+    # Whether the call is reached only where the value said it answers it.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answered?: (Diagnostic) -> bool
+
+    private
+
+    # The nodes around the refused call, the outermost first, with the call
+    # last.
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Diagnostic) -> Array[Prism::Node]?
+    def path_to: (Prism::Node, Diagnostic) -> Array[Prism::Node]?
+
+    # @rbs call: Prism::CallNode
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::CallNode, Diagnostic) -> bool
+    def refused?: (Prism::CallNode, Diagnostic) -> bool
+
+    # What each test that holds at the end of the path says. In a block that
+    # does not hold the test, self may be another object.
+    # @rbs path: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Answered]
+    def known: (Array[Prism::Node]) -> Array[Answered]
+
+    # @rbs test: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Answered]
+    def asked: (Prism::CallNode) -> Array[Answered]
+
+    # Whether the call is on the value that was asked. A private method
+    # answers a call with no receiver alone.
+    # @rbs answered: Answered
+    # @rbs call: Prism::CallNode
+    # @rbs around: Prism::Node?
+    # : (Answered, Prism::CallNode, Prism::Node?) -> bool
+    def same?: (Answered, Prism::CallNode, Prism::Node?) -> bool
+
+    # @rbs place: Prism::Location?
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Location?, Diagnostic) -> bool
+    def at?: (Prism::Location?, Diagnostic) -> bool
+  end
+end

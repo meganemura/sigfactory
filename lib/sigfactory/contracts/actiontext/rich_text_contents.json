@@ -1,0 +1,76 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actiontext/rich_text_contents: forwards ActionText::Serialization#load",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/serialization.rb",
+          "key": "ActionText::Serialization#load@0",
+          "bodies": [
+            "a459980179cdc13fd70d17e586819e88ae5426ba0d13f6b1af752288592e2de5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/type/serialized.rb",
+          "key": "ActiveRecord::Type::Serialized#deserialize@0",
+          "bodies": [
+            "22cb91f62e89ffd25d74af4714a9352b1ae09cd8088be5d635336b0a9f4781dd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/type/serialized.rb",
+          "key": "ActiveRecord::Type::Serialized#default_value?@0",
+          "bodies": [
+            "0cf928333f61d39ebc7c92584b17f23cfa834def4191002622481b993113c58b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/type/serialized.rb",
+          "key": "ActiveRecord::Type::Serialized#serialize@0",
+          "bodies": [
+            "56e6a7750b0af19cbc27a87d6161a49c0428b68af398376244a4b6e82fa87762"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/helpers/mutable.rb",
+          "key": "ActiveModel::Type::Helpers::Mutable#cast@0",
+          "bodies": [
+            "c325097af1c90cf29fc81b8c6553cd163ddca07e61f5fda3a1e71c6ed598af53"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [
+        "ActionText::Serialization#load"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

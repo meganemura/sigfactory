@@ -1,0 +1,118 @@
+# Generated from lib/sigfactory/filtered_lists.rb with RBS::Inline
+
+module Sigfactory
+  # What a list holds once a block has picked its elements, where the test in
+  # the block says more than the signature of the method:
+  #
+  #     notes.reject(&:nil?).map(&:upcase)
+  #     parts.select { |part| part.is_a?(String) }.map(&:strip)
+  #     parts.find { |part| part.is_a?(Order) }&.total
+  #     parts.grep(Order).sum(&:total)
+  #
+  # The signatures give each of them the class of the whole list's elements.
+  # The checker follows such a test in a block's own body, so `edits` writes
+  # the same thing with the element handed on from there, each in a list of
+  # its own, since the element may be nil or false itself:
+  #
+  #     parts.filter_map { |part| [part] if(part.is_a?(String)) }.map{|_s|_s[0]}
+  #
+  # A test that the checker does not follow, as `present?`, holds for no nil,
+  # so `compact` in front of it changes nothing of the result.
+  #
+  # It is pure: a call and the methods the checker says it reaches in, the
+  # places of its text and what to write there out (LiteralShapes). It knows
+  # Prism and nothing of Steep or files.
+  module FilteredLists
+    PICKS: Array[Symbol]
+
+    FIRST: Array[Symbol]
+
+    # The tests that nil fails, and those that nil alone, or nil among
+    # others, passes.
+    HELD: Array[Symbol]
+
+    EMPTY: Array[Symbol]
+
+    NAMES: Array[Symbol]
+
+    LISTS: Array[String]
+
+    # A `find{true}` behind it gives the first of the list, or nil, which the
+    # signature of `first` does not say.
+    PICKED: String
+
+    type place = [ Integer, Integer, Integer, Integer, Integer, String ]
+
+    # Each place is a line, the columns from and to, the bytes from and to,
+    # and the text to stand there.
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Array[String]
+    # : (Prism::CallNode, Array[String]) -> Array[place]
+    def self.edits: (Prism::CallNode, Array[String]) -> Array[place]
+
+    # `grep` with one class takes what `===` holds for.
+    # @rbs call: Prism::CallNode
+    # @rbs selector: Prism::Location
+    # : (Prism::CallNode, Prism::Location) -> Array[place]
+    def self.grepped: (Prism::CallNode, Prism::Location) -> Array[place]
+
+    # The one expression of a block's body, where nothing leaves the block
+    # ahead of it.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Prism::Node?
+    def self.only: (Prism::BlockNode) -> Prism::Node?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.leaves?: (Prism::Node) -> bool
+
+    # The names of a block's parameters, where it has nothing but plain ones.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[String]?
+    def self.names_of: (Prism::BlockNode) -> Array[String]?
+
+    # Whether the symbol of `&:nil?` leaves no nil among what the method
+    # gives.
+    # @rbs symbol: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.tested: (Prism::Node?, Symbol) -> bool
+
+    # The same of a block's body: the element itself, one of these tests of
+    # it, or one of them and more.
+    # @rbs test: Prism::Node
+    # @rbs name: String?
+    # @rbs method: Symbol
+    # : (Prism::Node, String?, Symbol) -> bool
+    def self.holds?: (Prism::Node, String?, Symbol) -> bool
+
+    # Whether the node gives a local or a parameter of the name a value.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.gives?: (Prism::Node, Symbol) -> bool
+
+    # @rbs place: Prism::Location
+    # @rbs text: String
+    # : (Prism::Location, String) -> place
+    def self.front: (Prism::Location, String) -> place
+
+    # @rbs place: Prism::Location
+    # @rbs text: String
+    # : (Prism::Location, String) -> place
+    def self.behind: (Prism::Location, String) -> place
+
+    # @rbs place: Prism::Location
+    # @rbs text: String
+    # : (Prism::Location, String) -> place
+    def self.over: (Prism::Location, String) -> place
+
+    # The places of a text in another one with the same lines, some of them
+    # written anew. A line that is not as it was says no place.
+    # @rbs places: Array[place]
+    # @rbs text: String
+    # @rbs anew: String
+    # : (Array[place], String, String) -> Array[place]
+    def self.moved: (Array[place], String, String) -> Array[place]
+  end
+end

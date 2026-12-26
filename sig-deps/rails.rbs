@@ -5,6 +5,8 @@ module Rails
   class Engine < Railtie
     def self.routes: () -> untyped
     def routes: () -> untyped
+    class LazyRouteSet < ActionDispatch::Routing::RouteSet
+    end
   end
 
   def self.root: () -> untyped
@@ -19,11 +21,26 @@ module Rails
 end
 
 module ActiveRecord
+  # The verifiers that sign the ids of records, by name.
+  def self.message_verifiers: () -> ActiveSupport::MessageVerifiers?
+
+  module SignedId
+    module ClassMethods
+    end
+  end
+
+  # What a relation hands on to its model.
+  module Delegation
+  end
   # The module whose new Active Record extends every model with.
   module Inheritance
     module ClassMethods
     end
   end
+  # It gives a record its own to_ary, which gives nil.
+  module Core
+  end
+
   # Whose define_attribute_methods a library overrides to add its own.
   module AttributeMethods
     module ClassMethods
@@ -38,9 +55,101 @@ module ActiveRecord
   class ConnectionNotEstablished < StandardError
   end
 
+  class StatementInvalid < StandardError
+  end
+
+  class NoDatabaseError < StandardError
+  end
+
+  def self.version: () -> Gem::Version
+
+  module DatabaseConfigurations
+    class HashConfig
+      def initialize: (String env_name, String name, Hash[Symbol, untyped] configuration_hash) -> void
+    end
+  end
+
+  # What a schema file calls, and what answers it.
+  class Schema
+    module Definition
+      module ClassMethods
+      end
+    end
+  end
+
+  class Migration
+    class DefaultStrategy
+      def initialize: (untyped migration) -> void
+    end
+  end
+
+  module Tasks
+    module DatabaseTasks
+      def self.schema_dump_path: (untyped db_config, ?untyped format) -> String?
+    end
+  end
+
+  module Type
+    class HashLookupTypeMap
+      def initialize: () -> void
+    end
+  end
+
   module ConnectionAdapters
     class ConnectionHandler
       def connection_pool_list: (?untyped role) -> Array[untyped]
+    end
+
+    class SchemaReflection
+      def initialize: (String? cache_path, ?untyped cache) -> void
+    end
+
+    class SchemaCache
+      @data_sources: Hash[String, bool]
+      @columns: Hash[String, Array[untyped]]
+
+      def initialize: () -> void
+      def init_with: (Hash[String, untyped] coder) -> void
+      def data_source_exists?: (untyped pool, String name) -> bool?
+      def columns: (untyped pool, String table_name) -> Array[untyped]
+    end
+
+    class SqlTypeMetadata
+      def initialize: (**untyped) -> void
+    end
+
+    class ForeignKeyDefinition
+      def initialize: (String from_table, String to_table, Hash[Symbol, untyped] options) -> void
+    end
+
+    module SQLite3
+      class Column
+        def initialize: (*untyped, **untyped) -> void
+      end
+    end
+
+    module PostgreSQL
+      class Column
+        def initialize: (*untyped, **untyped) -> void
+      end
+
+      class TypeMetadata
+        def initialize: (SqlTypeMetadata type_metadata) -> void
+      end
+
+      module OID
+        class Enum
+          def initialize: () -> void
+        end
+
+        class Array
+          def initialize: (untyped subtype, ?String delimiter) -> void
+        end
+
+        class Range
+          def initialize: (untyped subtype, Symbol type) -> void
+        end
+      end
     end
   end
 
@@ -60,10 +169,34 @@ module ActiveRecord
 end
 
 module ActiveSupport
+  class MessageVerifier
+  end
+
+  class MessageVerifiers
+  end
+
+  class TestCase
+  end
+
+  class StringInquirer < String
+  end
+
+  class EnvironmentInquirer < StringInquirer
+  end
+
+  class Deprecation
+    class DeprecatedConstantProxy < Module
+    end
+  end
+
   class CurrentAttributes
   end
 
   module Concern
+  end
+
+  module Inflector
+    def self.pluralize: (String word) -> String
   end
 end
 
@@ -85,9 +218,26 @@ module ActionMailer
 
   class MailDeliveryJob
   end
+
+  class MessageDelivery
+  end
+
+  module Parameterized
+    class Mailer
+    end
+
+    class MessageDelivery
+    end
+  end
 end
 
 module ActiveJob
+  class Base
+  end
+
+  module Arguments
+  end
+
   module Serializers
     def self.serializers: () -> untyped
   end
@@ -95,10 +245,27 @@ end
 
 module GlobalID
   module Locator
+    def self.default_locator: () -> untyped
+
+    class BaseLocator
+    end
+
+    class UnscopedLocator < BaseLocator
+    end
+  end
+end
+
+module ActiveStorage
+  class Blob
   end
 end
 
 module ActionView
+  module Helpers
+    module SanitizeHelper
+    end
+  end
+
   class Template
     STRICT_LOCALS_REGEX: Regexp
 
@@ -153,6 +320,11 @@ module Sigfactory::Reflect
   end
 end
 
+module ActionController
+  class Metal
+  end
+end
+
 module ActionDispatch
   module Routing
     class Mapper
@@ -162,7 +334,17 @@ module ActionDispatch
         def app: () -> untyped
       end
     end
+    class RouteSet
+    end
     class Redirect
     end
+    class RouteSet
+    end
+  end
+end
+
+module ActiveModel
+  # Its method_missing is the one a record answers with where no app changed it.
+  module AttributeMethods
   end
 end

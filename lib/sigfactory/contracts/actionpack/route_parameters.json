@@ -1,0 +1,140 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/route_parameters: %{controller}#params",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::StrongParameters#params@0",
+          "bodies": [
+            "b5b58844ae0b81cdff0d07c6f89a9d666af22c6fa751a24150dbbf9554ded498"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#[]@0",
+          "bodies": [
+            "67c452d445ec81d32c79f3bf5143149cb8798be33fd380e3afb01b3ae7fcc24d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/hash_with_indifferent_access.rb",
+          "key": "ActiveSupport::HashWithIndifferentAccess#[]@0",
+          "bodies": [
+            "4fd9d6dfa1d88c8fff39c687f0623b4a9e474877f04bdbf9c97a8543c55361b0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_hashes_to_parameters@0",
+          "bodies": [
+            "dea64ef9af9be2d532be13eaf4874c3d644d5a4f0ebb2d34473de8c12b5d8b44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#convert_value_to_parameters@0",
+          "bodies": [
+            "91dd6c5eae8040f57b358d5f812bb4feb75e6a3c8b01db5e260a2ac6b4282d51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/parameters.rb",
+          "key": "ActionDispatch::Http::Parameters#parameters@0",
+          "bodies": [
+            "17fc91a040db15fd2159f2622e03b5120b28d1b8ff4de2a55501459b478e28a8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/journey/router.rb",
+          "key": "ActionDispatch::Journey::Router#recognize@0",
+          "bodies": [
+            "cedebd7bef48cc69ec3fa05420970e120a0c144dbb5a0adeda0ee39cda78ea4a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/params_wrapper.rb",
+          "key": "ActionController::ParamsWrapper#_perform_parameter_wrapping@0",
+          "bodies": [
+            "638e1cda4b82ffb329e99998f6743ef5edb7d9dfceee1dda8ec07ee58f54bce4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{controller}",
+          "name": "params",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() -> ::%{parameters}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "route_parameters",
+          "answered_by": "ActionController::StrongParameters",
+          "by": [
+            "ActionController::StrongParameters#params",
+            "ActionController::Parameters#[]",
+            "ActiveSupport::HashWithIndifferentAccess#[]",
+            "ActionController::Parameters#convert_hashes_to_parameters",
+            "ActionController::Parameters#convert_value_to_parameters",
+            "ActionDispatch::Http::Parameters#parameters",
+            "ActionDispatch::Journey::Router#recognize",
+            "ActionController::ParamsWrapper#_perform_parameter_wrapping"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a library calls a method of a controller by name only where one of its own modules or classes defines that name",
+        "a controller of a gem that inherits a controller of the application defines the actions its routes name",
+        "a Rack application mounted in the routes that is no engine runs no controller of the application",
+        "no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

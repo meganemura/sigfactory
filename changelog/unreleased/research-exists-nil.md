@@ -1,0 +1,1 @@
+- `exists?` now takes nil, as `Order.exists?(order.id)` passes it for an order that may not be saved. Active Record answers false to it and raises nothing.

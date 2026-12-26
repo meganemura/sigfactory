@@ -93,6 +93,20 @@ class ActiveDefinitionsTest < Minitest::Test
     assert_equal %w[crease fold tear], summary.fetch("displaced").keys.map { _1[/#(\w+)@/, 1] }.sort
   end
 
+  # A process holds one arm of an `if`, so a contract that reads both arms
+  # stands on the one that answers. A def that the file writes again below
+  # is displaced all the same.
+  def test_the_other_arm_of_an_if_displaces_nothing_where_both_are_reached
+    reached = @lock.to_h { |key, entry| [key, entry.fetch("reviewed").keys.first] }
+    asked = ->(given) { ActiveDefinitions.findings(@lock, roots: @roots, reached: given).to_h { [_1.key.split(" ", 3).last, _1.state] }.values_at("PaperTrial::Sheet#weigh@0", "PaperTrial::Sheet#weigh@1") }
+    assert_equal %w[active inactive], asked.(reached)
+    assert_equal %w[unreached displaced], asked.(reached.reject { |key, _| key.end_with?("weigh@0") })
+
+    source = "class Sheet\n  if A\n    def weigh = 1\n  else\n    def weigh = 2\n  end\n  def weigh = 3\nend\n"
+    assert ActiveDefinitions.other_arm?(source, "Sheet#weigh@1", "Sheet#weigh@0")
+    refute ActiveDefinitions.other_arm?(source, "Sheet#weigh@0", "Sheet#weigh@2")
+  end
+
   # A gem that prepends a module of its own to its class, as Active Support
   # prepends LocalCache to MemoryStore, leaves the class's def standing
   # where the module's def is a reached method of the lock with a reviewed
@@ -117,6 +131,44 @@ class ActiveDefinitionsTest < Minitest::Test
     assert_equal "displaced", ActiveDefinitions.finding(fold, reviewed, @roots, reached.except(ahead)).state
     assert_equal "displaced", ActiveDefinitions.finding(fold, reviewed, @roots).state
     assert_equal "displaced", ActiveDefinitions.finding(fold, reviewed, @roots, reached.merge(ahead => "c" * 64)).state
+  end
+
+  # A file that aliases a def and then defines the name again around it, as
+  # Active Support does with html_escape, still runs the first def, by the
+  # alias. It stands for a reached method until another file writes the
+  # alias's name again.
+  def test_a_def_that_its_own_file_keeps_under_an_alias_is_active
+    path = "lib/paper_trial/cutter.rb"
+    text = <<~RUBY
+      module PaperTrial
+        class Cutter
+          def cut(at) = [:cut, at]
+          alias :plain_cut :cut
+
+          def cut(at) = plain_cut(at).reverse
+
+          def trim(at) = [:trim, at]
+
+          def trim(at) = [:trimmed, at]
+        end
+      end
+    RUBY
+    file = File.join(@root, path)
+    File.write(file, text)
+    capture_io { load file }
+    methods = MethodDigests.methods(text).to_h { ["paper #{path} #{_1.key}", _1.digest] }
+    lock = methods.transform_values { { "markers" => ["a line"], "reviewed" => { _1 => "paper-1.0.0" } } }
+    first, second, trimmed = %w[cut@0 cut@1 trim@0].map { "paper #{path} PaperTrial::Cutter##{_1}" }
+
+    assert_equal(%w[active active displaced], [first, second, trimmed].map { ActiveDefinitions.finding(_1, lock, @roots, methods).state })
+    # Another body than the archive's, or no list of reached methods.
+    assert_equal "displaced", ActiveDefinitions.finding(first, lock, @roots, methods.merge(first => "c" * 64)).state
+    assert_equal "inactive", ActiveDefinitions.finding(first, lock, @roots).state
+
+    patch = File.join(@dir, "cutter_patch.rb")
+    File.write(patch, "class PaperTrial::Cutter\n  def plain_cut(at) = nil\nend\n")
+    capture_io { load patch }
+    assert_equal(%w[displaced active], [first, second].map { ActiveDefinitions.finding(_1, lock, @roots, methods).state })
   end
 
   # define_method in a reviewed def of another name makes a method whose

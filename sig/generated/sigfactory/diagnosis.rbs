@@ -61,7 +61,9 @@ module Sigfactory
 
   # One argument of a call. keyword is the key of a keyword argument, symbol
   # the name of a symbol literal; type is Steep's type of the value; at is
-  # where the key or the symbol is, and value_at where the value is.
+  # where the key or the symbol is, and value_at where the value is. inside is
+  # what an Array or a Hash literal at the value names: the symbols and the
+  # keys in it, each as an argument of its own.
   class Argument < Data
     attr_reader keyword(): String?
 
@@ -73,12 +75,14 @@ module Sigfactory
 
     attr_reader value_at(): [ Integer, Integer ]
 
-    def self.new: (String? keyword, String? symbol, String type, [ Integer, Integer ] at, [ Integer, Integer ] value_at) -> instance
-                | (keyword: String?, symbol: String?, type: String, at: [ Integer, Integer ], value_at: [ Integer, Integer ]) -> instance
+    attr_reader inside(): Array[Argument]
 
-    def self.members: () -> [ :keyword, :symbol, :type, :at, :value_at ]
+    def self.new: (String? keyword, String? symbol, String type, [ Integer, Integer ] at, [ Integer, Integer ] value_at, Array[Argument] inside) -> instance
+                | (keyword: String?, symbol: String?, type: String, at: [ Integer, Integer ], value_at: [ Integer, Integer ], inside: Array[Argument]) -> instance
 
-    def members: () -> [ :keyword, :symbol, :type, :at, :value_at ]
+    def self.members: () -> [ :keyword, :symbol, :type, :at, :value_at, :inside ]
+
+    def members: () -> [ :keyword, :symbol, :type, :at, :value_at, :inside ]
   end
 
   # A call that Steep refused on what another call returned: in
@@ -200,6 +204,16 @@ module Sigfactory
     # : (Facts::Model, Array[Argument], Array[String]) -> Explained?
     def self.missing_column: (Facts::Model, Array[Argument], Array[String]) -> Explained?
 
+    # The first name that is no column where a query takes several: an
+    # argument, a name in an Array, a key that is neither a column nor a
+    # table the model reaches, or a name under such a table that is no
+    # column of it.
+    # @rbs model: Facts::Model
+    # @rbs arguments: Array[Argument]
+    # @rbs facts: Facts
+    # : (Facts::Model, Array[Argument], Facts) -> Explained?
+    def self.missing_in_list: (Facts::Model, Array[Argument], Facts) -> Explained?
+
     # @rbs model: Facts::Model
     # @rbs arguments: Array[Argument]
     # : (Facts::Model, Array[Argument]) -> Explained?
@@ -229,7 +243,8 @@ module Sigfactory
     def self.accepted: (Facts::Model, String) -> Array[String]?
 
     # Whether every member of Steep's type is one the keyword takes. A query
-    # condition also takes nil, an array, and a range of them.
+    # condition also takes nil, an array, and a range of them. `self` names no
+    # class here, so the blame for the call is not put on it.
     # @rbs type: String
     # @rbs accepted: Array[String]
     # @rbs query: bool

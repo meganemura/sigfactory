@@ -1,7 +1,6 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
 # A new the checker cannot resolve, on a receiver that may hold any class,
-# runs an initialize only if its arguments bind to its parameters; the
-# cases also run with SIGFACTORY_NEW_SHAPE=1.
+# may run its initialize with other values.
 CASES = [
   ["NS1 one value cannot fill two", "class C\n  def initialize(a, b)\n    @a = a\n  end\n  def a = @a\nend\nclass U\n  def go = C.new(1, 2)\n  def any(k) = k.new(\"s\")\nend\n", "C.new(1, 2).a", "C#a"],
   ["NS2 two values fill two", "class C\n  def initialize(a, b)\n    @a = a\n  end\n  def a = @a\nend\nclass U\n  def go = C.new(1, 2)\n  def any(k) = k.new(\"s\", 3)\nend\n", "U.new.any(C).a", "C#a"],

@@ -9,7 +9,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 
 ## What counts
 
-sigfactory's rule is that a type is exact or `untyped`, never close. A hole is a run-time value that the written type does not hold. A hole is worse than a miss: `untyped` is always sound, so a change that leaves more `untyped` is never a hole.
+sigfactory's rule is that what it writes about a value, a class or an interface, is true of every value the code can hold there, and the rest is `untyped`. A hole is a run-time value that the written type does not hold. A hole is worse than a miss: `untyped` is always sound, so a change that leaves more `untyped` is never a hole.
 
 `bin/probe` gives one verdict for each case and checker:
 
@@ -66,8 +66,16 @@ A rule that types only a listed set of shapes (an allowlist) is easier to check:
    bundle exec bin/probe --ref BRANCH --base main /tmp/v_cases.rb
    ~~~
 
-2. Then write your own cases for the premises the catalog does not reach. Look at the folders of `test/probes/` for the families found so far, and try each family's shapes on the new rule. A shape that broke one rule often breaks the next one.
-3. Keep each case small: invented code, one class or two, one run-time expression. A case is `[name, source, expression, target]`, where the target is `Owner#method`, `Owner.method`, or `Owner@ivar`:
+2. Then let a program change the cases you have. `bin/probe-mutate` edits them in one to three places, such as a write moved into a `case` with `in` or a def moved into a module, and holds every value of the run against its type:
+
+   ~~~sh
+   bundle exec bin/probe-mutate --seconds 300 test/probes/KIND
+   ~~~
+
+   Read its last line: a run whose programs had few typed places shows little, and one with no finding clears no rule. Give it cases whose control is typed.
+
+3. Then write your own cases for the premises the catalog does not reach. Look at the folders of `test/probes/` for the families found so far, and try each family's shapes on the new rule. A shape that broke one rule often breaks the next one.
+4. Keep each case small: invented code, one class or two, one run-time expression. A case is `[name, source, expression, target]`, where the target is `Owner#method`, `Owner.method`, or `Owner@ivar`:
 
    ~~~ruby
    CASES = [
@@ -75,7 +83,7 @@ A rule that types only a listed set of shapes (an allowlist) is easier to check:
    ].freeze
    ~~~
 
-4. A hole that needs a booted Rails app (an association, a callback, an RSpec group) goes in a file that sets `SHOP`, which runs its cases in one copy of the fixture shop. Write the value as a literal of Ruby's own classes, or as `Instance[%w[...]]` with the ancestors of an app class. `test/probes/README.md` has the form.
+5. A hole that needs a booted Rails app (an association, a callback, an RSpec group) goes in a file that sets `SHOP`, which runs its cases in one copy of the fixture shop. Write the value as a literal of Ruby's own classes, or as `Instance[%w[...]]` with the ancestors of an app class. `test/probes/README.md` has the form.
 
 ## 3. Confirm at run time
 

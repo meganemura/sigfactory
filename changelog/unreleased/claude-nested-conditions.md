@@ -1,0 +1,1 @@
+- With Steep as the checker, `sigfactory rbs` types a value such as `a && (b || c)`. Steep gives the part in parentheses a type that no signature can spell, so the rounds never settled and every type of the project was lost.

@@ -1,0 +1,163 @@
+# Generated from lib/sigfactory/rails/record_mails.rb with RBS::Inline
+
+module Sigfactory
+  # The call by which a record of Devise sends one of its own mails, as
+  # Devise's README writes it: `devise_mailer.send(notification, self, *args)`.
+  # The name is computed, so the call may run any method of the mailer's
+  # class. But the first value it hands over is the record. Each method of
+  # Ruby's own that defines a method, runs code, or loads a file takes a name,
+  # a text, a path, or a module there, and raises for an object that is none
+  # of them. So the call runs no such method, and what a macro of Rails makes
+  # with the record it makes on the mailer's class.
+  #
+  # It is pure: the texts in, those calls and what may change their receiver
+  # out. The caller knows from the booted app which class `devise_mailer`
+  # gives and that no record stands for a text. It knows Prism and nothing of
+  # files, Devise's code, or Steep.
+  module RecordMails
+    # Devise's method that gives the mailer's class, as the shipped contract
+    # on it names it, and the values the booted app gives beside it.
+    RECEIVER: String
+
+    EXPANSION: String
+
+    # The macro that names a method of the views, as the contract on it does.
+    HELPER: String
+
+    # The methods by which Ruby takes an object for a text, a name, or a path.
+    STANDS_FOR_TEXT: Array[String]
+
+    # What the rule takes from the record, and what it takes from Devise.
+    OF_THE_RECORD: Array[String]
+
+    # What gives the record another text than Ruby does, or takes it apart.
+    OF_ITS_TEXT: Array[String]
+
+    OF_DEVISE: Array[String]
+
+    SENDS: Array[Symbol]
+
+    # The spellings that may put another method or class behind the receiver.
+    # A `devise_mailer` that a text defines, hands on, or stubs is one.
+    SPELLED: Set[String]
+
+    HINT: Regexp
+
+    # A query that gives a column such a name gives it to its records.
+    SELECTED: Regexp
+
+    # One such call: the class or module whose method holds it, by its full
+    # name as written, and the offset of the call.
+    class Sent < Data
+      attr_reader owner(): String
+
+      attr_reader offset(): Integer
+
+      def self.new: (String owner, Integer offset) -> instance
+                  | (owner: String, offset: Integer) -> instance
+
+      def self.members: () -> [ :owner, :offset ]
+
+      def members: () -> [ :owner, :offset ]
+    end
+
+    # The calls of a text. The call stands in a method of a class or a module
+    # itself, and in no block but that of I18n.with_locale, since another
+    # method may run its block on another object.
+    # : (String) -> Array[Sent]
+    def self.sends: (String) -> Array[Sent]
+
+    # nesting is nil below what opens a class the text does not name, and
+    # owner is the class whose object self is.
+    # : (Prism::Node, Array[String]?, String?, Array[Sent]) -> void
+    def self.visit: (Prism::Node, Array[String]?, String?, Array[Sent]) -> void
+
+    # Whether the call is the line: the class by its method and by no local,
+    # any name, and the record right behind it.
+    # : (Prism::CallNode) -> bool
+    def self.sent?: (Prism::CallNode) -> bool
+
+    # The first place of the texts that may put another class or method behind
+    # `devise_mailer`, nil where there is none. A setting counts unless it is
+    # the name of the mailer that the booted app holds, written out where the
+    # file always runs it: one under a condition, or one that asks the
+    # environment, gives another class elsewhere.
+    # @rbs texts: Hash[String, String]
+    # @rbs mailer: String
+    # : (Hash[String, String], String) -> String?
+    def self.place: (Hash[String, String], String) -> String?
+
+    # The settings that run whenever the file does, on Devise itself: a
+    # statement `Devise.mailer = "OrderMailer"` of the file, or one on the
+    # parameter of the block of `Devise.setup`, with nothing in front that may
+    # leave the file or the block.
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.settings: (Prism::Node) -> Set[Prism::Node]
+
+    # The statements up to the first that may leave them.
+    # : (Prism::StatementsNode) -> Array[Prism::Node]
+    def self.reached: (Prism::StatementsNode) -> Array[Prism::Node]
+
+    # : (Prism::Node, String, Set[Prism::Node]) -> bool
+    def self.replaces?: (Prism::Node, String, Set[Prism::Node]) -> bool
+
+    # Whether the call may run a setting of Devise by a name it computes: a
+    # send on Devise, or one in the block of `Devise.setup`.
+    # : (Prism::CallNode) -> bool
+    def self.computed?: (Prism::CallNode) -> bool
+
+    # The classes on which such a call may define a method: the mailer's, and
+    # the module where Rails puts what `helper_method` makes for it. That one
+    # writes the name into a def, `def #<Order:0x01>`, which Ruby refuses, so
+    # it makes none where the record has Ruby's own to_s (plain).
+    # @rbs mailer: String
+    # @rbs plain: bool
+    # : (String, plain: bool) -> Array[String]
+    def self.owners: (String, plain: bool) -> Array[String]
+
+    # What gives a local another value, or its name to another one.
+    SETS: Array[singleton(Prism::Node)]
+
+    # The text with nothing in place of what it hands to RSpec's settings, as
+    # `RSpec.configure { |config| config.include Warden::Test::Helpers }` does:
+    # that goes into groups of examples, and into no record.
+    # : (String) -> String
+    def self.unconfigured: (String) -> String
+
+    # Whether each `Concern` of the text is Active Support's, which modules are
+    # extended with: it gives an object that it is mixed into nothing.
+    # : (String) -> bool
+    def self.plain_concern?: (String) -> bool
+
+    # Whether the Ruby of a page may mix a module into something, or name a
+    # call that does.
+    # : (String) -> bool
+    def self.mixes?: (String) -> bool
+
+    MIXES: Set[Symbol]
+
+    # The modules that code may mix into a record after the boot, by their last
+    # names, from what mixes in where (ClosedWorld.mixins_later): what goes into
+    # a class or module above the records, into what no text names, and into one
+    # of these modules itself.
+    # @rbs mixed: Array[[String?, String]]
+    # @rbs above: Set[String]
+    # : (Array[[String?, String]], Set[String]) -> Set[String]
+    def self.joining: (Array[[ String?, String ]], Set[String]) -> Set[String]
+
+    # classes it may define a method on, as the caller found them (known).
+    # : (Hash[String, [String, Hash[Integer, Array[String]]]], String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+    def self.calls: (Hash[String, [ String, Hash[Integer, Array[String]] ]], String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+
+    # The checker's calls, in which each such call has the class of its
+    # receiver, which no signature says, so that it may run a method of the
+    # mailer's class and of no other. A line with another send on it keeps the
+    # checker's word, since a call names its line alone. beside are the modules
+    # that this class, or an object of it, has (Parameters::Call).
+    # @rbs known: Hash[String, [String, Hash[Integer, Array[String]]]]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs beside: Array[String]?
+    # : (Hash[String, [String, Hash[Integer, Array[String]]]], Array[Parameters::Call], ?Array[String]?) -> Array[Parameters::Call]
+    def self.received: (Hash[String, [ String, Hash[Integer, Array[String]] ]], Array[Parameters::Call], ?Array[String]?) -> Array[Parameters::Call]
+  end
+end

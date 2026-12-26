@@ -1,0 +1,100 @@
+# Generated from lib/sigfactory/struct_names.rb with RBS::Inline
+
+module Sigfactory
+  # Finds a text that may give an OpenStruct a name that no text writes out,
+  # as `JSON.parse(text, object_class: OpenStruct)` does: the struct answers
+  # each name it is given, `nil?` too. `OpenStruct.new(page: 1)` alone gives
+  # it none, as long as no text writes to an object by a name in hand.
+  #
+  # Pure: the nodes of each text in, a path out. It lists the uses that give
+  # no name, so any other use counts. It knows Prism and nothing of files.
+  class StructNames
+    # What calls a method by a name.
+    CALLERS: Array[Symbol]
+
+    # What writes rows that hold no object.
+    ROWS: Array[Symbol]
+
+    @names: Set[Symbol]
+
+    @trees: Hash[String, Array[Prism::Node]]
+
+    # @rbs trees: Hash[String, Array[Prism::Node]]
+    # : (Hash[String, Array[Prism::Node]]) -> void
+    def initialize: (Hash[String, Array[Prism::Node]]) -> void
+
+    # The path of the first such text.
+    # : () -> String?
+    def place: () -> String?
+
+    private
+
+    # Whether a text uses the class other than to make a struct with its names
+    # written out.
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def handed?: (Array[Prism::Node]) -> bool
+
+    # Whether a text lets a loader build an OpenStruct from data.
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def loaded?: (Array[Prism::Node]) -> bool
+
+    # Whether a call of a loader hands on no object that data names: a dump,
+    # a load of what a dump of an object gives, and rows for tables.
+    # @rbs call: Prism::CallNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> bool
+    def apart?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def dump?: (Prism::Node?) -> bool
+
+    # Whether a block only reads keys of the document that it is given, and
+    # hands what it reads to a table or takes a class by it.
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::CallNode, Prism::BlockNode, Array[Prism::Node]) -> bool
+    def rows?: (Prism::CallNode, Prism::BlockNode, Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def struct?: (Prism::Node) -> bool
+
+    # The variables and constants that every text gives only a new Hash or
+    # Array, and ENV, which is Ruby's own, where no text gives it anything.
+    # : () -> Set[Symbol]
+    def collections: () -> Set[Symbol]
+
+    # Whether every text leaves `ENV` as Ruby made it, by a write of the
+    # constant or by its name, as `stub_const("ENV", double)` spells it.
+    # : () -> bool
+    def ruby?: () -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def collection?: (Prism::Node) -> bool
+
+    # Whether a node writes to an object by a name in hand: `row[key] = 1` or
+    # `row.send(name, 1)`.
+    # @rbs node: Prism::Node
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> bool
+    def written?: (Prism::Node, Array[Prism::Node]) -> bool
+
+    # Whether the key of an index is one that the text does not write out.
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> bool
+    def key?: (Prism::ArgumentsNode?) -> bool
+
+    # Whether an object is a Hash or an Array for sure: a variable that is
+    # given nothing else, or the hash that the block of Hash.new is given. So
+    # is `ENV`, unless a text gives the name another object.
+    # @rbs node: Prism::Node?
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::Node?, Array[Prism::Node]) -> bool
+    def own?: (Prism::Node?, Array[Prism::Node]) -> bool
+  end
+end

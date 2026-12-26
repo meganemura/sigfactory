@@ -1,0 +1,1 @@
+- With types from bodies on, a value with an arm that has no type is untyped wherever it goes. `[1].map { c ? "s" : x }.first` with an untyped `x` was a `String`, since the checker leaves an untyped arm of an `if`, a `case`, or a `rescue` out, and an untyped value of a hash literal. scarp 0.3.4 reads the bodies so (`--exact-joins`); with an older scarp, Steep reads them.

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # Whether the body of a named scope is shown to give a relation. Rails
@@ -18,30 +19,33 @@ module Sigfactory
   module ScopeBodies
     # The methods of a relation that give a new relation whatever they are
     # given, as Active Record's QueryMethods and SpawnMethods spawn one. A
-    # method that also takes a block gives something else with it, as
-    # select does, so a call with a block is not read. group and regroup
+    # method that also takes a block gives something else with it, so a
+    # call with a block is not read. group and regroup
     # are left out: the signature of the model's relation takes it as one
     # that nothing groups, as its minimum and maximum give one value where
-    # a grouped relation gives a Hash. merge is read apart (merged),
+    # a grouped relation gives a Hash. select and reselect are left out
+    # too: a record they give may lack a column or hold another value under
+    # its name, so its id may be nil. merge is read apart (merged),
     # and extending is left out, since what it is given may replace the
     # relation's methods.
     RELATION = %w[
       all annotate create_with distinct eager_load except excluding from having in_order_of includes joins
       left_joins left_outer_joins limit lock none offset only optimizer_hints or order preload readonly references
-      reorder reverse_order rewhere select strict_loading unscope unscoped where without
+      reorder reverse_order rewhere strict_loading unscope unscoped where without
     ].freeze #: Array[String]
 
     # The query methods left out of RELATION, which a scope of the model
     # cannot be named either.
-    UNREAD = %w[group regroup merge extending].freeze #: Array[String]
+    UNREAD = %w[group regroup select reselect merge extending].freeze #: Array[String]
 
-    # The query methods left out of RELATION that only group. A relation
-    # they give answers every other query method as an ungrouped one does.
-    GROUPING = %w[group regroup].freeze #: Array[String]
+    # The query methods left out of RELATION that only group, or choose the
+    # columns. A relation they give answers every other query method as one
+    # without them does, and holds no module.
+    GROUPING = %w[group regroup select reselect].freeze #: Array[String]
 
     # What Reflect adds to the reason of a scope that is unshown for its
     # grouping alone, which Signatures reads: no module extends the relation.
-    GROUPS_ALONE = "; the scope only groups, and extends the relation with no module" #: String
+    GROUPS_ALONE = "; the scope only groups or selects, and extends the relation with no module" #: String
 
     # The methods of `where` with no argument (its chain) that give a relation.
     CHAIN = %w[not missing associated].freeze #: Array[String]
@@ -73,9 +77,13 @@ module Sigfactory
     # With grouping, a body that only groups counts as shown too.
     # @rbs kind: Symbol
     # @rbs grouping: bool
-    #: (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
-    def self.read(text, line, name, kind = :scope, grouping: false)
-      root = Prism.parse(text).value
+    # With seen, Rails was given the block that starts on the line as the
+    # scope's body, so the call may be on another object than self, as the
+    # one of an enum's scopes is in Rails' own file.
+    # @rbs seen: bool
+    #: (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
+    def self.read(text, line, name, kind = :scope, grouping: false, seen: false)
+      root = Trees.parse(text).value
       blocks = [] #: Array[Prism::Node]
       calls = [] #: Array[Prism::CallNode]
       gather(root, blocks, calls)
@@ -84,7 +92,7 @@ module Sigfactory
 
       body = starting.fetch(0)
       written = kind == :default_scope ? "default_scope" : "#{kind == :scope ? "scope" : "an association"} :#{name}"
-      return refused("the block on line #{line} is not written as the body of `#{written}`") unless calls.any? { body_of?(_1, body, name, kind) }
+      return refused("the block on line #{line} is not written as the body of `#{written}`") unless calls.any? { body_of?(_1, body, name, kind, seen:) }
 
       statements = body.is_a?(Prism::LambdaNode) ? body.body : body.then { _1.is_a?(Prism::BlockNode) ? _1.body : nil }
       exits = [] #: Array[Prism::NextNode]
@@ -162,7 +170,7 @@ module Sigfactory
     #: (String, String, String) -> Array[Integer]
     def self.places(text, class_name, name)
       lines = [] #: Array[Integer]
-      queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+      queue = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
       while (entry = queue.pop)
         node, owner = entry
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -201,9 +209,10 @@ module Sigfactory
     # @rbs body: Prism::Node
     # @rbs name: String
     # @rbs kind: Symbol
-    #: (Prism::CallNode, Prism::Node, String, Symbol) -> bool
-    def self.body_of?(call, body, name, kind)
-      return false unless KINDS.fetch(kind).include?(call.name) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+    # @rbs seen: bool
+    #: (Prism::CallNode, Prism::Node, String, Symbol, ?seen: bool) -> bool
+    def self.body_of?(call, body, name, kind, seen: false)
+      return false unless KINDS.fetch(kind).include?(call.name) && (seen || call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
 
       arguments = call.arguments&.arguments || []
       return call.block.equal?(body) || given?(arguments.first, body) if kind == :default_scope

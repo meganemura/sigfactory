@@ -14,7 +14,7 @@ dir = File.join(out, "app"); FileUtils.mkdir_p(dir)
 Shop.copy(dir, database: true)
 Dir[File.join(dir, "sig/*.rbs")].each { FileUtils.rm(_1) }
 FileUtils.rm_rf(File.join(dir, "sig/sigfactory"))
-File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
 %w[facts rbs].each do |c|
   o, e, s = Open3.capture3(RbConfig.ruby, "-I", File.join(co, "lib"), File.join(co, "exe/sigfactory"), c, chdir: dir)
   File.write(File.join(out, "#{c}.log"), o + e)

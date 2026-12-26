@@ -1,0 +1,61 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actioncable/rejected_connections: ActionCable::Connection::Authorization#reject_unauthorized_connection",
+      "premises": [
+        {
+          "gem": "actioncable",
+          "path": "lib/action_cable/connection/authorization.rb",
+          "key": "ActionCable::Connection::Authorization#reject_unauthorized_connection@0",
+          "bodies": [
+            "2f6557d8b8940e5762c0b8d5bbe8fa703bdb8e6c2ebdde63361a6a7df9eeff57"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionCable::Connection::Authorization",
+          "name": "reject_unauthorized_connection",
+          "gem": "actioncable",
+          "path": "lib/action_cable/connection/authorization.rb",
+          "shape": "()",
+          "type": "() -> bot",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionCable::Connection::Authorization#reject_unauthorized_connection"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "raise"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

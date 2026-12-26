@@ -24,6 +24,10 @@ module Sigfactory
     # Calls that run their first argument as a method name on the receiver.
     SENDS: Array[Symbol]
 
+    # Active Support's calls that do so where the receiver has the method, or
+    # run their block where they take no argument.
+    TRIES: Array[Symbol]
+
     # Calls that return a callable of the method they name, which may be
     # called or bound anywhere: Module#public_instance_method hands out
     # the same UnboundMethod as instance_method.
@@ -47,11 +51,13 @@ module Sigfactory
     # The defs of the texts that another definition may replace, by path and
     # line, each with the reason. A def not listed is closed under
     # METHOD_PREMISE.
-    # With static, under the static hypothesis (Redefined.places).
+    # With static, under the static hypothesis (Redefined.places). among has
+    # the definitions that count, where other files hold some too.
     # @rbs texts: Hash[String, String]
     # @rbs static: bool
-    # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
-    def self.replaceable_defs: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
+    # @rbs among: Array[Redefined::Definition]?
+    # : (Hash[String, String], ?static: bool, ?among: Array[Redefined::Definition]?) -> Hash[[String, Integer], String]
+    def self.replaceable_defs: (Hash[String, String], ?static: bool, ?among: Array[Redefined::Definition]?) -> Hash[[ String, Integer ], String]
 
     # Whether a definition of the texts, by a def or another way, on any
     # owner and either side, may give the name a body of the texts own,
@@ -63,14 +69,89 @@ module Sigfactory
     # : (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
 
+    # Whether a definition of the texts may give the name a body in place of
+    # Ruby's own or a library's, while the app runs: one that gives the name, or one
+    # whose name the text does not say, as `define_method("ra" + "nd")`. A
+    # prepend is none by itself, as for `directive`, nor is a load of a path
+    # the text does not say: the texts hold every file of the app, and what a
+    # file defines is read there.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> bool
+    def self.may_replace?: (Hash[String, String], String) -> bool
+
+    # Whether the definition's text gives the name: as one it defines, or
+    # as one that an interpolated name it defines may be.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # : (Redefined::Definition, String) -> bool
+    def self.gives?: (Redefined::Definition, String) -> bool
+
+    # Whether a definition may give the name in sight, for a library's type.
+    # One whose name or code the text computes counts where its text spells
+    # the name; one that mixes in a module, or runs a block, that the text
+    # does not show may hold any. spelled is the names its text spells
+    # (Outline.spelled_names), asked for only here: a caller with many names
+    # reads a text once for all of them.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs &spelled: () -> Set[String]
+    # : (Redefined::Definition, String) { () -> Set[String] } -> bool
+    def self.gives_in_sight?: (Redefined::Definition, String) { () -> Set[String] } -> bool
+
+    # For each of the names that a definition of the texts may give, the
+    # first place ("path:line") of one, on whatever object. One whose name
+    # or code the text computes counts where its text holds the name in a
+    # symbol or a string. A module that one mixes in is read where its own
+    # defs stand.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # : (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.defined_names: (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
+
+    # The definitions without those that say their name nowhere and are
+    # another of a kind that an earlier one has: a rule that asks for the
+    # first place and tells them by their kind alone never comes to one.
+    # Where any call of the app may define a method, each call is one of
+    # them, and a rule that asks for each name read them all each time.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs &kind: (Redefined::Definition) -> untyped
+    # : (Array[Redefined::Definition]) { (Redefined::Definition) -> untyped } -> Array[Redefined::Definition]
+    def self.first_unnamed: (Array[Redefined::Definition]) { (Redefined::Definition) -> untyped } -> Array[Redefined::Definition]
+
+    # The labels of the definitions that hand on a module or a block.
+    UNSEEN_BODY: Regexp
+
+    # The label of a definition that prepends a module of this name.
+    PREPENDED: Regexp
+
+    # The calls of a class body that make a method private: calls of the
+    # class like any other, which a method of the app may answer in place of
+    # Ruby's own and leave the method public.
+    DIRECTIVES: Array[String]
+
+    # The place that may give one of DIRECTIVES a body of the app's own, as
+    # "path:line", or nil where every private method of the texts is private.
+    # A prepend is no such place: a module brings a name only where a text
+    # defines the name in it, which is a definition of its own here. Neither
+    # is a load of a path that the text does not say, as for `may_replace?`.
+    # A class body asks the class, which an instance method of a class does
+    # not answer for. No other owner is told apart, since a module or a
+    # superclass brings the name as well.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.directive: (Hash[String, String]) -> String?
+
     # The iterators, as "Class#name", that the class answers with Ruby's
     # own method: no definition of the texts may give the name a body on
     # the class, where one whose owner the texts do not settle may, and a
     # prepend puts its module's names ahead.
     # @rbs texts: Hash[String, String]
     # @rbs iterators: Hash[String, Array[String]]
-    # : (Hash[String, String], Hash[String, Array[String]]) -> Array[String]
-    def self.core_answers: (Hash[String, String], Hash[String, Array[String]]) -> Array[String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Hash[String, Array[String]], ?definitions: Array[Redefined::Definition]) -> Array[String]
+    def self.core_answers: (Hash[String, String], Hash[String, Array[String]], ?definitions: Array[Redefined::Definition]) -> Array[String]
 
     # The classes the texts refine, or nil where a refine names a class the
     # text does not write as a constant, or a `using` names a module no
@@ -79,8 +160,16 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]?
     def self.refined_classes: (Hash[String, String]) -> Array[String]?
 
+    # The calls Ruby's own mixing calls make in turn. Each mixes its receiver
+    # into its argument, where the others mix their arguments into their
+    # receiver.
+    MIXES_INTO: Array[Symbol]
+
     # Calls that put a module's methods ahead of a class's own.
     MIXERS: Array[Symbol]
+
+    # A text with none of these words mixes nothing in.
+    MIXING: Regexp
 
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name
@@ -109,10 +198,405 @@ module Sigfactory
     # name, which may be a mixer. A class body runs at boot, so what it
     # mixes in, by any argument, is in what Reflect reads. A mixin on self
     # in the block of Module.new or Class.new changes only the module it
-    # makes, which reaches a class only by a mixin of its own.
+    # makes, which reaches a class only by a mixin of its own. in_sight
+    # asks for a library's type, which takes it for granted that no code
+    # hides what it replaces: a computed name is a mixer's only where its
+    # text spells one. A caller that reads what a module holds elsewhere
+    # says so in the block, of its name as written, the text's path, and the
+    # place, and such a mixin is left out.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Array[String]
-    def self.late_mixins: (Hash[String, String]) -> Array[String]
+    # @rbs in_sight: bool
+    # @rbs &shown: ? (String, String, Integer) -> bool
+    # : (Hash[String, String], ?in_sight: bool) ?{ (String, String, Integer) -> bool } -> Array[String]
+    def self.late_mixins: (Hash[String, String], ?in_sight: bool) ?{ (String, String, Integer) -> bool } -> Array[String]
+
+    # Whether a place of the text is in no class or module body: a constant
+    # written there is Object's own, where one in a body may be one of that
+    # body's, or of what it inherits from, which the text need not show.
+    # @rbs text: String
+    # @rbs offset: Integer
+    # : (String, Integer) -> bool
+    def self.outside_bodies?: (String, Integer) -> bool
+
+    # Whether the call takes the name of the method it runs, and no literal
+    # gives it.
+    # : (Prism::CallNode) -> bool
+    def self.computed_name?: (Prism::CallNode) -> bool
+
+    # The last names of the modules that code run after the boot mixes in or
+    # prepends, on anything: each constant that a def, a lambda, a block
+    # that may run later, or a statement that the boot may have skipped
+    # (may_skip?, leaves?) hands to a mixer, by its name or through a send,
+    # and the receiver of append_features and its kin. A file that the boot
+    # loaded may be loaded again, by its path or in the next process, and
+    # run then what it skipped. In a file that ran does not name, which the
+    # boot did not load, all code is such code. nil where a mixer there is
+    # handed something else, such as a splat or a local, or a constant that
+    # a text writes, as `Other = Odd` and `Odd = Module.new` do: it may be
+    # any module. A send of a name the text does not give is no mixer in
+    # sight, and does not count. It is nil too where a mixer that the boot
+    # ran may be handed another module when its file is loaded again
+    # (one_module?). held names the classes of the booted app,
+    # by their last names: a class statement of another name, in a file the
+    # boot did not load, makes a class of its own, and what its body mixes
+    # in changes no object of the library's.
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs boot: Boot
+    # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
+    def self.mixed_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
+
+    # The same with what each module goes into, by its last name too: the
+    # class or module whose body mixes it in, or the constant that the mixer
+    # is called on, and nil where the text does not show which one it is.
+    # With unnamed, a module that the text does not name (`include
+    # Retry.new(limit: 6)`) is UNNAMED beside what it goes into, for a caller
+    # who asks about some classes alone, and the answer is not nil for it.
+    # @rbs texts: Hash[String, String]
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs boot: Boot
+    # @rbs unnamed: bool
+    # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot, ?unnamed: bool) -> Array[[String?, String]]?
+    def self.mixins_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot, ?unnamed: bool) -> Array[[ String?, String ]]?
+
+    # Stands for a module that a text mixes in without its name.
+    UNNAMED: String
+
+    # What stands for RSpec's example groups in the place of a last name. No
+    # constant has it.
+    GROUPS: String
+
+    # The calls that mix a module into RSpec's example groups alone, as
+    # `config.include Signing` in `RSpec.configure do |config|`, by their
+    # places: RSpec runs them on groups that match, and a group is a class
+    # that RSpec makes itself. The block is at the top of the text, and the
+    # call is on its own parameter, which nothing writes, in a loop too.
+    # `config.extend` puts its module on the classes themselves, which are
+    # values of any class, so it counts as one that may go anywhere.
+    # @rbs program: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> Hash[[Integer, Integer], String]
+    def self.grouped: (Prism::ProgramNode) -> Hash[[ Integer, Integer ], String]
+
+    # Whether something in the node writes the local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.written?: (Prism::Node, Symbol) -> bool
+
+    # What each call of the text would mix into, by its last name, where the
+    # text shows it: at its top, into Object, and GROUPS for RSpec's groups. A call is known by its place: a short text is parsed
+    # anew each time it is asked for.
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, Integer], String]
+    def self.hosts: (String) -> Hash[[ Integer, Integer ], String]
+
+    # Whether the call mixes into something else than its receiver, itself or
+    # by a send: `Loud.append_features(Low)` goes into Low, and so may a
+    # method object, which `bind` gives another receiver.
+    # : (Prism::CallNode) -> bool
+    def self.turned?: (Prism::CallNode) -> bool
+
+    # The last names of the classes that a text puts below another, and of
+    # the ones that it mixes a module into.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.joined: (Hash[String, String]) -> Set[String]
+
+    # The last names of the modules that the texts give to relations, by
+    # `extending` and by the `extend:` of an association, nil for any.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[String?]
+    def self.extending: (Hash[String, String]) -> Array[String?]
+
+    # The key of variables_written that says which modules code run after the
+    # boot mixes in (mixed_later): their last names, or ANY_MODULE.
+    MIXED: String
+
+    ANY_MODULE: String
+
+    # What an example of RSpec's begins an expectation with. An example
+    # answers it, and no class does.
+    EXPECTING: Array[Symbol]
+
+    # What the boot ran of the blocks that a text hands to a call: the load
+    # hooks it ran, each with the one class it ran on or nil for several,
+    # and the names of the calls with a block and of the constants, of those
+    # that this module knows as Ruby's or Rails', that a text defines
+    # itself, so a call of the name says nothing. made names the methods of
+    # the app's own that make a module ("Search.[]").
+    class Boot < Data
+      attr_reader hooks(): Hash[String, String?]
+
+      attr_reader own(): Set[String]
+
+      attr_reader made(): Set[String]
+
+      def self.new: (Hash[String, String?] hooks, Set[String] own, Set[String] made) -> instance
+                  | (hooks: Hash[String, String?], own: Set[String], made: Set[String]) -> instance
+
+      def self.members: () -> [ :hooks, :own, :made ]
+
+      def members: () -> [ :hooks, :own, :made ]
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs hooks: Hash[String, String?]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
+    def self.boot: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
+
+    # The statements that run on an object the text settles though the text
+    # does not name its class: each statement of a concern's `included` and
+    # `class_methods` blocks, with the concern's last name and the offset of
+    # the call, since it runs where the concern is mixed in, and each of a
+    # body on Rails.application, with nil. Keyed by the path and the offset,
+    # as a definition is.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> Hash[[String, Integer], [String, Integer]?]
+    def self.hosted: (Hash[String, String], Array[Redefined::Definition]) -> Hash[[ String, Integer ], [ String, Integer ]?]
+
+    # The last names of what a module gets `included` and `class_methods` from.
+    CONCERNED: Array[String]
+
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.statements_of: (Prism::Node?) -> Array[Prism::Node]
+
+    # The methods on a constant that end with a Module.new and leave nowhere
+    # else, as "Search.[]", by the constant's last name, where nothing else
+    # in the texts may answer the name there.
+    # : (Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+    def self.made: (Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+
+    # : (Prism::DefNode) -> bool
+    def self.makes_module?: (Prism::DefNode) -> bool
+
+    # Whether an expression that a mixer gets gives one module however often
+    # its file is loaded: self, a module that the call makes, and what a
+    # call of a library's method on a constant gives, as
+    # `Rails.application.routes.url_helpers` does, or a method of the app's
+    # own that makes a module. A local is one where its text writes the name
+    # once, with such a call (locals). One that picks, as a condition does,
+    # may give another the next time.
+    # : (Prism::Node?, Boot, ?Hash[Symbol, Array[Prism::Node?]]) -> bool
+    def self.one_module?: (Prism::Node?, Boot, ?Hash[Symbol, Array[Prism::Node?]]) -> bool
+
+    # The methods of a library that give one module on each call.
+    LIBRARY_MODULES: Array[Symbol]
+
+    # Each local that a text names, with the values it writes to it: nil
+    # stands for a parameter, or for a write of another form.
+    # : (String) -> Hash[Symbol, Array[Prism::Node?]]
+    def self.locals: (String) -> Hash[Symbol, Array[Prism::Node?]]
+
+    # Whether one of the constants, or a constant that one of them is
+    # written as, may hold another module when a file is loaded again: a
+    # text writes it with a value that is no such module, or in a statement
+    # that the boot may have skipped.
+    # : (Hash[String, String], Set[String], Boot) -> bool
+    def self.swapped?: (Hash[String, String], Set[String], Boot) -> bool
+
+    # Each constant that a text writes, by its last name, with its value, or
+    # nil where the boot may have skipped the write, or where the write is
+    # none of the two plain ones.
+    # : (String, Boot) -> Array[[String, Prism::Node?]]
+    def self.constant_values: (String, Boot) -> Array[[ String, Prism::Node? ]]
+
+    # What a call hands to a mixer, nil standing for self and for the
+    # argument that a method object of a mixer gets later, or nil where the
+    # call names no mixer. A literal that is never a module is left out.
+    # : (Prism::CallNode) -> Array[Prism::Node?]?
+    def self.handed_modules: (Prism::CallNode) -> Array[Prism::Node?]?
+
+    # Each call that may run after the boot: one in a def, in a lambda, or
+    # in a block other than BOOT_BLOCKS, which runs when it is called (a
+    # block of IMMEDIATE_BLOCKS runs where the code around it does), with
+    # whether it is one with no receiver on a module that the block around
+    # it makes, or on an example of RSpec's, which is none.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[[Prism::CallNode, bool]]
+    def self.late_calls: (String, String) -> Array[[ Prism::CallNode, bool ]]
+
+    # Each call of a text, with what late_calls says of it, and whether it
+    # may run after the boot. Given what the boot ran, a call that the boot
+    # may have skipped is one too: only what runs whenever the file does is
+    # not. Every call is one where held is given: the boot did not run the
+    # file, and a class statement there of a name that held lacks makes a
+    # class.
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs held: Set[String]?
+    # @rbs boot: Boot?
+    # : (String, String, ?held: Set[String]?, ?boot: Boot?) -> Array[[Prism::CallNode, bool, bool]]
+    def self.calls: (String, String, ?held: Set[String]?, ?boot: Boot?) -> Array[[ Prism::CallNode, bool, bool ]]
+
+    # Whether a call that its text reaches may not run: one with `&.`, and
+    # one whose receiver or argument may leave the code around it.
+    # : (Prism::CallNode) -> bool
+    def self.unsure?: (Prism::CallNode) -> bool
+
+    # The parts of a text, as ranges of bytes, that the boot may have left
+    # out when it ran the file: the bodies of its defs and lambdas, the
+    # blocks that may run later, and the statements that may be skipped.
+    # @rbs text: String
+    # @rbs boot: Boot
+    # : (String, Boot) -> Array[Range[Integer]]
+    def self.skipped: (String, Boot) -> Array[Range[Integer]]
+
+    # Each part of a node, with whether the node may leave it out where it
+    # runs itself: the body of a def or a lambda, and a block that may run
+    # later. Given what the boot ran, what a condition, a loop, or a rescue
+    # may skip is one too, and so is what comes after a part that may leave.
+    # : (Prism::Node, Boot?) -> Array[[Prism::Node, bool]]
+    def self.parts: (Prism::Node, Boot?) -> Array[[ Prism::Node, bool ]]
+
+    # The statements of a block that the boot ran, and that runs again on
+    # each further object it is for: `ActiveSupport.on_load` with a name that
+    # several classes run. What it does to self is new each time. A class or
+    # module statement there opens the one it opened before.
+    # : (Prism::BlockNode, bool) -> Array[[Prism::Node, bool]]
+    def self.again: (Prism::BlockNode, bool) -> Array[[ Prism::Node, bool ]]
+
+    # Whether the code inside a node may be left out when the node runs. The
+    # nodes that always run all of it are listed, so a branch, a loop, a
+    # rescue, an `||=`, and whatever Ruby adds next may skip it.
+    # : (Prism::Node) -> bool
+    def self.may_skip?: (Prism::Node) -> bool
+
+    RUNS_WHOLE: Array[singleton(Prism::Node)]
+
+    # The classes whose `new` runs its block at once.
+    MAKERS: Array[String]
+
+    # Rails' calls whose block runs whenever the app boots, on what Rails
+    # answers them with.
+    BOOT_CALLS: Array[Symbol]
+
+    BOOT_RECEIVERS: Array[String]
+
+    # Whether the boot ran the block of a call that it ran, and ran it
+    # whenever it runs the call: a body of a class or a module, or on self,
+    # one that makes a class or a module, what Rails runs at each boot, the
+    # app's own `configure`, and a load hook that the boot ran. A name that
+    # a text defines is not Ruby's, and `tap` and `then` are left out, since
+    # a library's object may have its own. An `each` runs its block for no
+    # element of an empty list, so only one on a list that the text writes
+    # with an element counts, and a load hook of a class that the boot did
+    # not load runs its block later, if ever.
+    # : (Prism::CallNode, Boot) -> bool
+    def self.runs_block?: (Prism::CallNode, Boot) -> bool
+
+    # The name of the load hook that a call gives its block to, where the
+    # boot ran that hook, on one class or on several.
+    # : (Prism::CallNode, Boot) -> String?
+    def self.hook: (Prism::CallNode, Boot) -> String?
+
+    # Whether an expression is self, a constant, or the class of one's own
+    # object, which answer class_eval and its kin with Ruby's own method.
+    # : (Prism::Node?, Boot) -> bool
+    def self.body_of?: (Prism::Node?, Boot) -> bool
+
+    # Whether a statement may end the code around it before the next one runs:
+    # one with a return, a next, a throw, or a raise outside every def in it.
+    # A next, a break, or a redo in a block of the statement, as in
+    # `validate { next if draft? }`, ends that block or the call that runs it.
+    # : (Prism::Node) -> bool
+    def self.leaves?: (Prism::Node) -> bool
+
+    JUMPS: Array[singleton(Prism::Node)]
+
+    # The jumps that end a block, not the code around it.
+    OF_BLOCKS: Array[singleton(Prism::Node)]
+
+    LEAVING_CALLS: Array[Symbol]
+
+    # : (String) -> bool
+    def self.spec?: (String) -> bool
+
+    # The first place ("path:line") where a text spells the name of a
+    # library's constant or method for a call to write: a symbol or a string
+    # of it, whoever takes it, since a list of the calls that write a name is
+    # never whole, or an assignment to the constant. A `def` of a method's
+    # name is Redefined's to read, and a name that a text computes is outside
+    # what a library's type stands on (Contracts::LIBRARY_VALUES).
+    # held names the classes that the booted app holds, where a
+    # `delegate` is Active Support's in every text: a name that such a line
+    # in their body gives is a method the boot made (delegated), so it is no
+    # place here.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # @rbs held: Set[String]
+    # : (Hash[String, String], String, ?held: Set[String]) -> String?
+    def self.spelled: (Hash[String, String], String, ?held: Set[String]) -> String?
+
+    # Each class that a text puts below another, by its last name, with that
+    # one as the text writes it. A class whose name a text takes for two may
+    # have two parents, which an outline of the text keeps as one.
+    # @rbs text: String
+    # : (String) -> Array[[String, String]]
+    def self.class_lines: (String) -> Array[[ String, String ]]
+
+    # Which of the constants, each by its last name, a text may give a value
+    # in another way than a class or module statement does: an assignment, or
+    # a symbol or a string that a call such as const_set may take. A
+    # const_set of a name that the text does not spell may give each.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    # @rbs beside: bool -- whether a word counts only in a text that holds const_set
+    # : (Array[String], Array[String], ?beside: bool) -> Array[String]
+    def self.constants_given: (Array[String], Array[String], ?beside: bool) -> Array[String]
+
+    # Whether a text may give classes a `delegate` of the app's own: it
+    # defines one, or it spells the name where a call may write it. The name
+    # of Ruby's library, which `require` or a Steepfile's `library` takes,
+    # is no such place.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> bool
+    def self.own_delegate?: (Hash[String, String], Array[Redefined::Definition]) -> bool
+
+    # The symbols that a `delegate` line gives as the names of the methods
+    # it makes, where it is a statement of the body of a class or module
+    # that the booted app holds, written at the top of a text or in the body
+    # of another such one. The boot ran that line, and the method it made is
+    # in what the app answers of the name and in Redefined's definitions.
+    # @rbs body: Prism::Node?
+    # @rbs held: Set[String]
+    # @rbs nesting: Array[String]
+    # : (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
+    def self.delegated: (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
+
+    # Every name that a text spells as a symbol or a string, as spelled
+    # looks for one, for a caller that asks about many. The label of a
+    # keyword argument, as in `before_action :find, only: :show`, names an
+    # option and is left out.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.names_spelled: (Hash[String, String]) -> Set[String]
+
+    # What the keyword arguments of a call hold, without the labels.
+    # @rbs node: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> Array[Prism::Node]
+    def self.options: (Prism::KeywordHashNode) -> Array[Prism::Node]
+
+    # Whether a path may be the constant's: one that ends in its name, after
+    # its module or after what is no constant.
+    # : (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
+    def self.written_path?: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
+
+    # The calls of RSpec's matcher `include` in a spec: the ones with no
+    # receiver that stand for a value, as in `expect(names).to include("a")`
+    # or `include(1).and include(2)`. As a statement, in a class's body or in
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app. A
+    # class answers `include` itself, so in its body the value is what the
+    # class gives after it took the module in.
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    # : (String, Prism::Node) -> Set[Prism::Node]
+    def self.matchers: (String, Prism::Node) -> Set[Prism::Node]
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
@@ -132,8 +616,8 @@ module Sigfactory
     # and mixes in nothing.
     NOT_MODULES: Array[singleton(Prism::Node)]
 
-    # : (Prism::CallNode) -> bool
-    def self.late_mixin?: (Prism::CallNode) -> bool
+    # : (Prism::CallNode, Hash[Integer, Array[String]]) -> bool
+    def self.late_mixin?: (Prism::CallNode, Hash[Integer, Array[String]]) -> bool
 
     # For a plain project, whose skeleton comes from the texts alone, the
     # calls whose method a dynamic definition between the receiver and the

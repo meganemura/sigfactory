@@ -50,42 +50,52 @@ class CheckScriptsTest < Minitest::Test
       assert_empty on.lines.grep(%r{\A(test|db)/}), "check_scripts reads no tests and no db/"
       assert_empty on.lines.grep(%r{\A(Gemfile|config/sigfactory\.rb|script/notes)}), on
       assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-      assert Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).check_scripts
+      assert Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json")).check_scripts
     end
   end
 
-  # Rake loads a Rake file with `load`, so its top level runs on main,
-  # which Rake extends with its DSL, and a def in a namespace's block is
-  # the top level's. The checker reads the file so, and still checks the
-  # code in the tasks. A file whose first line holds code is read as it
-  # is, and untyped says why.
-  def test_only_tasks_under_lib_are_added_once
+  # What a deploy tool runs, it runs with none of the app, so the types of
+  # the app's own code do not stand on it: here a load of any file, which
+  # could give a method another body. Any other Ruby of the app counts.
+  def test_a_deploy_file_is_read_for_a_rename_alone
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "Steepfile"), STEEPFILE)
-      config = File.join(dir, "config/sigfactory.rb")
-      FileUtils.mkdir_p(File.join(dir, "lib/tasks/shop"))
-      File.write(File.join(dir, "lib/tasks/shop/orders.rake"), <<~RUBY)
-        require "set"
+      File.write(File.join(dir, "app/models/label.rb"), "class Label\n  def title = \"Paid\"\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "doc/deploy"))
+      File.write(File.join(dir, "doc/deploy/deploy.rb"), "Dir[File.expand_path(\"tasks/*.rb\", __dir__)].each { |file| load file }\nset :user, \"shop\"\n")
+      Shop.sigfactory(dir, "rbs")
+      assert_match(/def title: .*-> ::String$/, File.read(File.join(dir, "sig/sigfactory/label.rbs")))
+      Shop.sigfactory(dir, "checked", File.join(dir, "out"))
+      assert_includes File.read(File.join(dir, "out/Steepfile")), "doc/deploy/deploy.rb"
+      FileUtils.rm_rf(File.join(dir, "out"))
 
-        namespace :shop do
-          task orders: :environment do
-            Order.where(statsu: "pending")
+      FileUtils.mkdir_p(File.join(dir, "tools"))
+      FileUtils.mv(File.join(dir, "doc/deploy/deploy.rb"), File.join(dir, "tools/deploy.rb"))
+      Shop.sigfactory(dir, "rbs")
+      assert_match(/def title: .*-> untyped$/, File.read(File.join(dir, "sig/sigfactory/label.rbs")))
+    end
+  end
+
+  # A Rake file may require its tasks from a `.rb` file, whatever its name.
+  # A name that Rake does not give main stays refused.
+  def test_a_file_that_defines_tasks_runs_on_main_with_rakes_dsl
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      steepfile = File.join(dir, "Steepfile")
+      File.write(steepfile, File.read(steepfile).sub("check \"app\"", "check \"app\", \"lib\""))
+      FileUtils.mkdir_p(File.join(dir, "lib/shop"))
+      File.write(File.join(dir, "lib/shop/order_tasks.rb"), <<~RUBY)
+        desc "Count the orders"
+        namespace :orders do
+          task count: :environment do
+            Order.cuont
           end
         end
+        dsc "Misspelled"
       RUBY
-      %w[Rakefile lib/tasks/helper.rb lib/shop.rake].each do |path|
-        File.write(File.join(dir, path), "Order.where(totl: 1)\n", mode: "a")
-      end
-      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_empty off.lines.grep(%r{\A(lib/|Rakefile:)}), off
-      File.write(config, "Sigfactory.check_tasks = true\n", mode: "a")
-      _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["lib/tasks/shop/orders.rake:5"], on.lines.grep(%r{\A(lib/|Rakefile:)}).map { _1[/\A[^:]+:\d+/] }, on
-      File.write(config, "Sigfactory.check_scripts = true\n", mode: "a")
-      _, both, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal 1, both.lines.grep(/orders\.rake:5/).size, both
-      assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[4 7], out.lines.filter_map { _1[/order_tasks\.rb:(\d+):/, 1] }, out + err
     end
   end
 
@@ -112,20 +122,35 @@ class CheckScriptsTest < Minitest::Test
 
         Rake::Task["orders:tidy"].enhance
       RUBY
-      File.write(File.join(dir, "lib/tasks/plain.rake"), "Order.where(totl: 1)\n")
+      # Code on the first line and a class are Rake's too, and a misspelled
+      # task is still no method of main.
+      File.write(File.join(dir, "lib/tasks/plain.rake"), <<~RUBY)
+        desc "Count the orders"
+        class OrderCount
+          def run = task(:count)
+        end
+        task(count: :environment) { Order.where(totl: 1) }
+        tsk :count
+      RUBY
+      File.write(File.join(dir, "lib/tasks/data.rake"), "task :data\n__END__\nrows\n")
 
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["lib/tasks/orders.rake:7", "lib/tasks/plain.rake:1"], out.lines.grep(/has no column/).map { _1[/\A[^:]+:\d+/] }.sort, out
+      assert_equal ["lib/tasks/orders.rake:7", "lib/tasks/plain.rake:5"], out.lines.grep(/has no column/).map { _1[/\A[^:]+:\d+/] }.sort, out
       assert_empty out.lines.grep(/lib\/tasks\/orders\.rake/).grep_v(/has no column/), out
       assert_empty out.lines.grep(/\ARakefile/), out
+      assert_equal [
+        "lib/tasks/plain.rake:3:12: [error] Type `::OrderCount` does not have method `task`",
+        "lib/tasks/plain.rake:6:0: [error] Type `::Sigfactory::RakeMain` does not have method `tsk`"
+      ], out.lines.grep(/plain\.rake/).grep_v(/has no column/).map(&:chomp), out
       # A frozen check reads the Rake files the same way.
       _, frozen, = Shop.sigfactory(dir, "check", "--no-baseline", "--frozen")
       assert_equal out.lines.grep(/lib\/tasks/), frozen.lines.grep(/lib\/tasks/), frozen
-      facts = Sigfactory::Facts.parse(File.read(File.join(dir, ".sigfactory/facts.json")))
+      facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_includes facts.rake_files&.extends, "Rake::DSL"
 
       _, untyped, = Shop.sigfactory(dir, "untyped")
-      assert_includes untyped, "lib/tasks/plain.rake"
+      assert_includes untyped, "lib/tasks/data.rake"
+      refute_includes untyped, "lib/tasks/plain.rake is read"
     end
   end
 

@@ -1,0 +1,100 @@
+# Generated from lib/sigfactory/names/builder_keys.rb with RBS::Inline
+
+module Sigfactory
+  # The keys that a text writes with Jbuilder, as `title` and `users` in
+  # `json.title book.title` and `json.users(users) { |user| ... }`. Jbuilder
+  # has no method of such a name: its method_missing takes every one for a
+  # key, so no signature can list them in advance.
+  #
+  # It follows the builder by its name: `json`, and the parameter of a block
+  # that a call on the builder, or on Jbuilder itself, gives it. A builder
+  # under another name is missed, which leaves its keys undeclared and
+  # changes no type.
+  #
+  # It is pure: a Ruby text in, the names out. It knows Prism and nothing of
+  # Rails, Steep, or files.
+  module BuilderKeys
+    # What Jbuilder's handler, and every example of its own, names a builder.
+    BUILDER: Symbol
+
+    CLASSES: Regexp
+
+    # `call` is Jbuilder's own. A name that BasicObject has, or that starts as the methods
+    # Jbuilder keeps to itself do, is no key.
+    KEY: Regexp
+
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.of: (String) -> Array[String]
+
+    # The name under which a contract asks for `handed`: no app writes a
+    # method of it, since a template's `json` is a local.
+    HANDED: String
+
+    # A call that takes a template's locals beside its name.
+    RENDERS: Regexp
+
+    # The calls on the class that change nothing of what a builder answers.
+    ASKS: Set[Symbol]
+
+    # The options beside which `as:` names the local of a partial, and not
+    # the format of a request, as in a test's `post path, as: :json`.
+    PARTIALS: Array[String]
+
+    # A value that has no method with the name of a key, so it runs no block
+    # of one: `http.post(url, json: { title: 1 })`.
+    DATA: Array[singleton(Prism::Node)]
+
+    # The line where a text may make a builder that answers a key its own
+    # way, or nil. A class below Jbuilder may, and so may a method_missing
+    # that a class body, a mixin, or a definer puts in Jbuilder's or in
+    # JbuilderTemplate's place, each of which has one. So any use of the
+    # class counts but the calls that only ask it for something.
+    # @rbs text: String
+    # : (String) -> Integer?
+    def self.other_builder: (String) -> Integer?
+
+    # The line where a text gives a template a `json` that may be no builder
+    # of its own: a value under that key, in a Hash, as a keyword, or by an
+    # index, or an object that a partial gets `as: :json`. A `render json:
+    # book` names no template and is none. The template's own `json` handed
+    # on is the builder, unless the text gives that name another value.
+    # @rbs root: Prism::Node
+    # : (Prism::Node) -> Integer?
+    def self.handed: (Prism::Node) -> Integer?
+
+    # The pairs of a Hash that give a `json`, each with its value.
+    # @rbs hash: Prism::HashNode | Prism::KeywordHashNode
+    # @rbs renders: bool -- whether the call that takes it renders
+    # : (Prism::HashNode | Prism::KeywordHashNode, bool) -> Array[[Prism::Node, Prism::Node]]
+    def self.json_pairs: (Prism::HashNode | Prism::KeywordHashNode, bool) -> Array[[ Prism::Node, Prism::Node ]]
+
+    # Whether a partial gets its object under the name `json`.
+    # @rbs hash: Prism::HashNode | Prism::KeywordHashNode
+    # @rbs renders: bool
+    # : (Prism::HashNode | Prism::KeywordHashNode, bool) -> bool
+    def self.as_json?: (Prism::HashNode | Prism::KeywordHashNode, bool) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.json?: (Prism::Node) -> bool
+
+    # The parameter of the call's block that holds a builder, or nil. The
+    # block of a call with a list gets the elements of the list.
+    # @rbs node: Prism::CallNode
+    # @rbs builders: Array[Symbol]
+    # : (Prism::CallNode, Array[Symbol]) -> Prism::RequiredParameterNode?
+    def self.builder_of: (Prism::CallNode, Array[Symbol]) -> Prism::RequiredParameterNode?
+
+    # @rbs node: Prism::Node
+    # @rbs builders: Array[Symbol]
+    # @rbs found: Array[String]
+    # : (Prism::Node, Array[Symbol], Array[String]) -> void
+    def self.read: (Prism::Node, Array[Symbol], Array[String]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs builders: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> bool
+    def self.builder?: (Prism::Node, Array[Symbol]) -> bool
+  end
+end

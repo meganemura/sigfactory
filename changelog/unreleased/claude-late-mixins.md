@@ -1,0 +1,3 @@
+- `sigfactory rbs` no longer types a method of a module from its own body alone where a class of the app may take the module while the code runs, as in `klass.include(Loud)`, `Object.include Loud`, or `include Loud` at the top of a file, and another class has a method of the same name. That class answers first. `[klass, :name].reduce(:attr_writer)` counts as a writer of any name.
+- A module that only the class above holds, as `Keeps` in `class Till < Shelf; include Keeps` with `Shelf::Keeps`, counts for the class that includes it: its writes of an instance variable are part of the variable's type.
+- An instance variable no longer keeps a type past a writer made by a send of a computed name (`Order.send(maker, :note)`).

@@ -57,7 +57,9 @@ class ShippedTest < Minitest::Test
     original = LockedFiles.method(:evidence)
     packages = Inventory.method(:packages)
     LockedFiles.define_singleton_method(:evidence) do |_lock, _cache, files:, partial: [], &block|
-      files.values.flat_map(&:keys).to_h { [_1, block.(_1, sources.fetch(_1))] }
+      paths = files.values.flat_map(&:keys)
+      # A lock that lacks a file of a part holds no evidence of it.
+      paths.to_h { [_1, block&.call(_1, sources.fetch(_1))] } if paths.all? { sources.key?(_1) }
     end
     Inventory.define_singleton_method(:packages) { |_lock, _cache| [{ name: "activesupport" }, { name: "parcel_post" }] }
     yield
@@ -86,14 +88,15 @@ def test_the_contract_folders_give_the_committed_file
 end
 
   # A gem the shop's lock lacks is read from its archive at each version
-  # the reviewed list names, and every version must give the one text.
+  # the reviewed list names, and every version must give the one shape.
   def test_a_gem_the_shop_does_not_lock_is_read_from_the_reviewed_archives
     dir = root("gems/parcel_post/stamp_archives" => HEAD + gives)
     both = ->(older, newer) { archive(older, "parcel_post-1.1.0").tap { FileUtils.cp(File.join(archive(newer), "parcel_post-1.2.0.gem"), _1) } }
     member = C.read(locked { text(dir) }).flat_map(&:typed)
     assert_equal member, C.read(text(dir, cache: both.(SOURCE, SOURCE))).flat_map(&:typed)
+    assert_equal member, C.read(text(dir, cache: both.(SOURCE, "# A comment.\n#{SOURCE}"))).flat_map(&:typed)
     assert_match(/stands on parcel_post #{STAMP}, and the cache has no parcel_post-1\.1\.0/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: archive(SOURCE)) }.message)
-    assert_match(/whose text differs among parcel_post-1\.1\.0, parcel_post-1\.2\.0/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: both.(SOURCE, SOURCE.sub("1)", "2)"))) }.message)
+    assert_match(/whose defs differ among parcel_post-1\.1\.0, parcel_post-1\.2\.0/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: both.(SOURCE, SOURCE.sub("size = 1", "size"))) }.message)
     assert_match(/parcel_post-1\.1\.0 #{STAMP} does not hold "ParcelPost::Stamp#code: @code"/, assert_raises(Contracts::Shipped::Refused) { text(dir, cache: both.(SOURCE.sub("@code", "@mark"), SOURCE)) }.message)
   end
 
@@ -127,6 +130,19 @@ end
                  refusal(root("gems/parcel_post/stamp_widened" => HEAD + other), cache: nil, members: stand_in))
   end
 
+  # A line of no method, such as a loop that makes the readers, stands for
+  # a lock whose file has no def of one: the premise on that def then holds
+  # where the file has none. Two lines of the method leave no such lock.
+  def test_a_premise_holds_without_the_def_where_a_line_of_no_method_stands_for_it
+    head = ->(*lines) { %(    stands_on "parcel_post", "#{STAMP}" => [#{lines.inspect}]\n) }
+    written = lambda do |name, lines|
+      locked { C.read(text(root("gems/parcel_post/#{name}" => head.(*lines) + gives))).flat_map(&:premises).map(&:where_written) }
+    end
+    assert_equal [false], written.("stamp_lines", ["ParcelPost::Stamp#code: @code"])
+    assert_equal [false], written.("stamp_pairs", ["ParcelPost::Stamp#code: @code", "ParcelPost::Stamp#code: @code || nil"])
+    assert_equal [true], written.("stamp_loops", ["ParcelPost::Stamp#code: @code", "%w[code].each do |name|"])
+  end
+
   # A def that keeps its value in a variable has it as the variable its
   # member reaches, so a write of the app's takes the type away; a def
   # whose file writes no such variable is refused.
@@ -154,6 +170,29 @@ end
     assert_match(/gives ParcelPost::Stamp#code the type "\(::Integer -> ::String", which is no RBS method type/, refusal(dir))
     dir = root("gems/parcel_post/stamp_relative" => HEAD + gives("(Integer) { (::ParcelPost::Ink) -> _Wet } -> ::Array[Code]"))
     assert_match(/names Integer, Code, _Wet not from the root/, refusal(dir))
+  end
+
+  # A newer version of the gem defines the method in another module, in a
+  # file that the shop's lock does not hold. The member takes its parameters
+  # from the def of the locked version and its file from the reviewed list.
+  def test_a_method_a_newer_version_moved_to_another_module_ships_with_its_new_file
+    label = "lib/parcel_post/label.rb"
+    key = "parcel_post #{label} ParcelPost::Label#code@0"
+    reviewed = REVIEWED.merge(key => { "claim" => "code gives the label's code.", "reviewed" => { "cc" => "parcel_post-2.0.0" } })
+    head = HEAD + %(    stands_on "parcel_post", "#{label}" => ["ParcelPost::Label#code: @code"], part: :label\n)
+    moved = ->(from, by: "ParcelPost::Label#code") { %(    gives "ParcelPost::Label#code", "(?::Integer size) -> ::String", by: ["#{by}"], moved_from: "#{from}"\n) }
+    dir = root("gems/parcel_post/label_codes" => head + gives + moved.("ParcelPost::Stamp#code"))
+    members = locked { C.read(text(dir, reviewed:)) }.map { [_1.typed.first, _1.premises] }
+    assert_equal [["ParcelPost::Stamp", STAMP, "(?untyped size)"], ["ParcelPost::Label", label, "(?untyped size)"]].sort, members.map { [_1.first.owner, _1.first.path, _1.first.shape] }.sort
+    premise = members.find { _1.first.owner == "ParcelPost::Label" }.last.first
+    assert_equal [label, "ParcelPost::Label#code@0", ["cc"], true], [premise.path, premise.key, premise.bodies, premise.where_written]
+
+    # The method is one of the same name, and stands by a body of its own.
+    [moved.("ParcelPost::Stamp#ink"), moved.("ParcelPost::Label#code"), moved.("ParcelPost::Stamp#code", by: "ParcelPost::Stamp#code")].each_with_index do |row, place|
+      wrong = root("gems/parcel_post/moved_label#{place}" => head + row)
+      error = locked { assert_raises(ArgumentError) { text(wrong, reviewed:) } }
+      assert_includes error.message, "moved_from: names the same method"
+    end
   end
 
   def test_one_method_given_twice_is_refused
@@ -184,7 +223,17 @@ end
     assert_match(/registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "(?) -> bool", by: ["ParcelPost::Stamp#code"], registry: "update") }.message)
     assert_match(/assumes: is a list of sentences/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["ParcelPost::Stamp#code"], assumes: [""]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], kept_names: [], writers_by: [], moved_from: nil }], contract.gives
+    # A method of Ruby's own that the body calls, and another name of one.
+    contract.gives("ParcelPost::Stamp#sent?", "() -> bool", by: ["ParcelPost::Stamp#code"], core: ["Time#<"], alias_of: "code", closed: true, library_value: true)
+    assert_equal [["Time#<"], "code", true], contract.gives.last.values_at(:core, :alias_of, :library_value)
+    contract.gives("ParcelPost::Stamp#late?", "() -> bool", by: ["ParcelPost::Stamp#code"], core: ["Time#<"], core_as: { "Time#<" => "ParcelPost::Stamp#code" }, variables: ["@sent"], closed: true)
+    assert_equal [{ "Time#<" => "ParcelPost::Stamp#code" }, ["@sent"]], contract.gives.last.values_at(:core_as, :variables)
+    [{ core_as: { "Time#>" => "ParcelPost::Stamp#code" } }, { core_as: { "Time#<" => "ParcelPost::Stamp#sent" } }, { variables: ["sent"] }].each do |wrong|
+      assert_raises(ArgumentError, wrong.inspect) { contract.gives("ParcelPost::Stamp#soon?", "() -> bool", by: ["ParcelPost::Stamp#code"], core: ["Time#<"], closed: true, **wrong) }
+    end
+    assert_match(/alias_of: is the name of a def of by: on the same owner/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#sent?", "() -> bool", by: ["ParcelPost::Stamp#code"], alias_of: "past?") }.message)
+    assert_match(/library_value: goes with closed: true/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["ParcelPost::Stamp#code"], library_value: true) }.message)
     # A method of def self.name is named with a dot, as the reviewed list keys it.
     contract.gives("ParcelPost::Stamp#ink", "() -> ::String", by: ["ParcelPost.ink", "ParcelPost::<<self#press"])
     assert_equal ["ParcelPost.ink", "ParcelPost::<<self#press"], contract.gives.last.fetch(:by)
@@ -205,7 +254,7 @@ end
     # holds %{...}, with expands: and no generator.
     contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
     assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
-                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false }, contract.gives.last)
+                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], kept_names: [], writers_by: [], moved_from: nil }, contract.gives.last)
     assert_match(/the type holds %\{...\} only with expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
     assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
     assert_match(/or a method of the object as Owner::<<self#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost.stamp", "() -> ::String", by: "ParcelPost::<<self#stamp") }.message)
@@ -328,12 +377,14 @@ end
     shipped = mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(dir, reviewed:) } }
     contract = C.read(shipped).first
     assert_equal [STAMP, "()", "@_seal", nil], contract.typed.first.then { [_1.path, _1.shape, _1.reads, _1.defined_by] }
-    # What it reads at run time comes first, then what it assumes of the app.
-    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice"], contract.assumed
+    # What it reads at run time comes first, then what it assumes of the app,
+    # and last the premise on every value a library holds, which the build
+    # adds, so no contract can leave it out.
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", C::LIBRARY_VALUES], contract.assumed
     # A type derived on a condition of its own ships it with that type alone.
     own = root("gems/parcel_post/stamp_waxed" => head.sub(%(writers: ["press"]\n), %(writers: ["press"], assumes: "no app waxes a stamp"\n)))
     waxed_contract = C.read(mentioning({ STAMP => SEALS }) { locked({ STAMP => SEALS }) { text(own, reviewed:) } }).first
-    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", "no app waxes a stamp"], waxed_contract.assumed
+    assert_equal ["a stamp is pressed before it is read", "no app presses a stamp twice", "no app waxes a stamp", C::LIBRARY_VALUES], waxed_contract.assumed
     # Another class of the file may name a reader of the same name.
     waxed = SEALS.sub("end\nend\n", "end\n  class Wax\n    attr_reader :seal\n  end\nend\n")
     shipped = mentioning({ STAMP => waxed }) { locked({ STAMP => waxed }) { text(dir, reviewed:) } }

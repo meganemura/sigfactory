@@ -1,0 +1,65 @@
+# Generated from lib/sigfactory/doubts/condition_values.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs that use the value of a condition which
+  # the checkers type without all of what it can be out, with the lines of
+  # the calls and instance variable writes in each, as MisreadForms gives
+  # them. It knows Prism and nothing of Steep, files, or Rails.
+  #
+  # - `person&.name && 1`. Where the left side of an `and` is a safe call,
+  #   the checkers take what it can be when false from the call alone, and
+  #   leave out the nil of a receiver that is nil.
+  # - `if (name = person&.name)`, with name read where the condition is
+  #   false. The checkers hold the same of the local there.
+  # - `(a && (b || c)) || d`. scarp 0.4.6 gives `bool` for a condition with
+  #   a condition in it that ends in a third.
+  #
+  # A condition that only decides which way the code goes gives no value, so
+  # it counts for nothing.
+  module ConditionValues
+    CONDITIONS: Array[singleton(Prism::Node)]
+
+    # A text that may hold one.
+    MAY: Regexp
+
+    # @rbs text: String
+    # : (String) -> NextValues::Found
+    def self.scan: (String) -> NextValues::Found
+
+    # Whether something takes the value of the node, and not only whether it
+    # holds.
+    # @rbs node: Prism::Node
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # : (Prism::Node, Hash[Prism::Node, Prism::Node]) -> bool
+    def self.value?: (Prism::Node, Hash[Prism::Node, Prism::Node]) -> bool
+
+    # Whether the node, when false, may be what a safe call gave.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.safe?: (Prism::Node?) -> bool
+
+    # Whether the node holds a condition whose right side is one.
+    # @rbs node: Prism::AndNode | Prism::OrNode
+    # : (Prism::AndNode | Prism::OrNode) -> bool
+    def self.three?: (Prism::AndNode | Prism::OrNode) -> bool
+
+    # The node whose value the given one hands on.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.inside: (Prism::Node?) -> Prism::Node?
+
+    # Whether the local is written in a condition and read anywhere but
+    # where that condition holds.
+    # @rbs write: Prism::LocalVariableWriteNode
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # : (Prism::LocalVariableWriteNode, Hash[Prism::Node, Prism::Node]) -> bool
+    def self.read_false?: (Prism::LocalVariableWriteNode, Hash[Prism::Node, Prism::Node]) -> bool
+
+    # Whether a condition asks for the value of the write, and the nodes that
+    # run only where it holds.
+    # @rbs write: Prism::Node
+    # @rbs parents: Hash[Prism::Node, Prism::Node]
+    # : (Prism::Node, Hash[Prism::Node, Prism::Node]) -> [bool, Array[Prism::Node]]
+    def self.held: (Prism::Node, Hash[Prism::Node, Prism::Node]) -> [ bool, Array[Prism::Node] ]
+  end
+end

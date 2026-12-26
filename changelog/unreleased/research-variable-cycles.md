@@ -1,0 +1,2 @@
+- Two instance variables whose writes read each other, as `@copy = User.find(@user.id)` and `@user = @copy`, keep the type of what comes in from outside also when one of them gets its type a round late.
+- The result of `Order.find(id)` has its type also where the id may be nil. The checker still reports the call.

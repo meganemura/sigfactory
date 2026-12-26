@@ -1,5 +1,5 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# Run with --env SIGFACTORY_BRANCH_ENDS=1: a body that ends with a raise under a modifier ends with
+# A body that ends with a raise under a modifier ends with
 # nil where the raise does not run, unless the texts may define raise or fail again.
 G = "class Gate\n  def initialize(shut) = @shut = shut\n  def pass\n    raise \"shut\" if @shut\n  end\nend\n"
 CASES = [

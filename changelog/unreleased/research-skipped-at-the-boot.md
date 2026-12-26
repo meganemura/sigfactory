@@ -1,0 +1,1 @@
+- A type of a library's method, such as `Time.zone`'s, stays untyped where the boot may have skipped the statement that replaces the method: one in a loop, after an early `return`, or in a block that may not run. The file can run it when it is loaded again, and the booted app does not show it.

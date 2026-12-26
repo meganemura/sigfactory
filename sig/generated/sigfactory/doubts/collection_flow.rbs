@@ -1,0 +1,848 @@
+# Generated from lib/sigfactory/doubts/collection_flow.rb with RBS::Inline
+
+module Sigfactory
+  # A container type at construction is not evidence for its contents
+  # after mutation. Keep aliases of local and memoized literals together.
+  class CollectionFlow
+    @alike: Hash[[ String, Integer, String ], Integer]
+
+    @apiece: Set[Prism::Node]
+
+    @unsure: Set[Prism::Node]
+
+    @code: Assigned::Code
+
+    @literal: Set[Prism::Node]
+
+    @keys: Set[[ String, Integer, String, String ]]
+
+    @hashes: Set[[ String, Integer, String, Integer ]]
+
+    @named: Set[String]
+
+    @typed: Typed
+
+    @apart: Hash[[ String, Integer, String ], Prism::Node]
+
+    @clear: Set[[ [ String, Integer, String ], Integer | String ]]
+
+    @carried: Set[[ [ String, Integer, String ], Integer | String ]]
+
+    @spread: Set[[ String, Integer, String ]]
+
+    @nameless: Set[Prism::Node]
+
+    @held: Set[[ String, Integer, String ]]
+
+    @fresh: Hash[[ String, Integer, String ], Prism::Node]
+
+    @shared: Set[[ String, Integer, String ]]
+
+    @doubtful: Hash[[ String, Integer ], Widened::Held]
+
+    MUTATORS: Array[Symbol]
+
+    # The calls that hand out the receiver's methods or the receiver as
+    # self, to be called later or with a body the text does not show.
+    REFLECTS: Array[Symbol]
+
+    # The calls that read or write a variable of self by its name.
+    BY_NAME: Array[Symbol]
+
+    # The calls that read or write the locals of the frame they run in,
+    # through a binding or a string.
+    FRAMES: Array[Symbol]
+
+    # The calls that run a text.
+    TEXT_RUNS: Array[Symbol]
+
+    # The methods of Array and Hash, and of every object, that can give
+    # back their receiver itself, as `to_h` on a Hash or `itself` does,
+    # beside those that end in `!` or take a block.
+    SELF_RETURNING: Array[Symbol]
+
+    # A send by a literal name is the call it names; one by any other name
+    # may be any mutator, so it changes its receiver too.
+    SENDS: Array[Symbol]
+
+    # The mutators that store what they are given, and nothing a block or
+    # the elements make.
+    STORES: Array[Symbol]
+
+    # The mutators that store what their block gives. The checker lets an
+    # untyped value into the element type, and says nothing of the block.
+    MAKES: Array[Symbol]
+
+    # The calls whose result the checker types as the receiver, though it
+    # holds what the call is given too, also where it refuses that.
+    TAKES: Array[Symbol]
+
+    TAKERS: Regexp
+
+    # What the checker says of the collections the texts make with a call:
+    # locals has the place of each write of a local whose value it typed as
+    # one, and variables that of each such write of an instance variable.
+    # stores has the calls by line whose every store it accepted, and
+    # refused the other stores in what it typed as a collection. handed has
+    # the calls that are given a tuple or a record, which they may change, but
+    # for a new hash that nothing else holds.
+    # places has where the checker typed a variable as one of those: a write
+    # of a local by its column, one of an instance variable by its name, and
+    # a call by its name, whose receiver is one. nested has the same of a
+    # collection that holds others, or that may. loose has the calls that may
+    # change a receiver whose type the checker does not know: such a one may
+    # be a collection that another of them holds. drops has the calls of an
+    # iterator of Ruby's own, which hands on nothing its block ends with.
+    # sets has the writes of a Set, whose `merge` changes it as a Hash's does not.
+    # flat has the places whose value holds no collection (FLAT), and the calls
+    # on an object that is none (ONE), and full the places and calls of which
+    # the checker once said another type: a write by its line and its column or
+    # name, and a call by its line, its name, and which of its values. rows has
+    # how many calls of a name the checker said something of on a line.
+    class Typed < Data
+      attr_reader locals(): Set[[ String, Integer, Integer ]]
+
+      attr_reader variables(): Set[[ String, Integer, String ]]
+
+      attr_reader stores(): Set[[ String, Integer, String ]]
+
+      attr_reader refused(): Set[[ String, Integer, String ]]
+
+      attr_reader handed(): Set[[ String, Integer, String ]]
+
+      attr_reader places(): Set[[ String, Integer, Integer | String ]]
+
+      attr_reader nested(): Set[[ String, Integer, Integer | String ]]
+
+      attr_reader loose(): Set[[ String, Integer, String ]]
+
+      attr_reader drops(): Set[[ String, Integer, String ]]
+
+      attr_reader sets(): Set[[ String, Integer, Integer | String ]]
+
+      attr_reader flat(): Set[Array[untyped]]
+
+      attr_reader full(): Set[Array[untyped]]
+
+      attr_reader rows(): Hash[[ String, Integer, String ], Integer]
+
+      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed, Set[[ String, Integer, Integer | String ]] places, Set[[ String, Integer, Integer | String ]] nested, Set[[ String, Integer, String ]] loose, Set[[ String, Integer, String ]] drops, Set[[ String, Integer, Integer | String ]] sets, Set[Array[untyped]] flat, Set[Array[untyped]] full, Hash[[ String, Integer, String ], Integer] rows) -> instance
+                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]], places: Set[[ String, Integer, Integer | String ]], nested: Set[[ String, Integer, Integer | String ]], loose: Set[[ String, Integer, String ]], drops: Set[[ String, Integer, String ]], sets: Set[[ String, Integer, Integer | String ]], flat: Set[Array[untyped]], full: Set[Array[untyped]], rows: Hash[[ String, Integer, String ], Integer]) -> instance
+
+      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops, :sets, :flat, :full, :rows ]
+
+      def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops, :sets, :flat, :full, :rows ]
+    end
+
+    class Typed
+      # The same with what another check said beside it. A store stands only
+      # as the last check accepted it.
+      # @rbs other: Typed
+      # : (Typed) -> Typed
+      def with_more: (Typed) -> Typed
+
+      # Whether a call may put a value of another type in the collection it
+      # is made on, or in one it is given.
+      # @rbs call: Parameters::Call
+      # : (Parameters::Call) -> bool
+      def changes?: (Parameters::Call) -> bool
+    end
+
+    UNTYPED: Typed
+
+    # The type of a value that is no collection and holds none: Ruby's own
+    # classes of one value, and Active Support's of a time.
+    FLAT: Regexp
+
+    # The parameters of a request. Their type says nothing of what they hold, so
+    # no change inside them makes it wrong, and a collection that is put into
+    # them counts as one that other code may change where it is put.
+    PARAMETERS: Regexp
+
+    # Kernel's methods with the name of a class.
+    CONVERSIONS: Array[Symbol]
+
+    # The type of a query of Active Record. It loads records of its model and
+    # takes no other value, so it stands with the records.
+    QUERY: Regexp
+
+    # The calls on a query that may give the very list of its records.
+    LOADED: Array[Symbol]
+
+    # The iterators whose block is handed an element alone, with its place.
+    SINGLY: Array[Symbol]
+
+    # The name of a class or a module, alone.
+    NAMED: Regexp
+
+    # The classes whose name says nothing of whether a value is a collection.
+    ANY: Array[String]
+
+    # The type of a value whose parts the checker knows: a class with type
+    # arguments, a tuple, as `Array(1)` and `divmod` give, or a record. The
+    # class is not named, since one of a library is filled as an array is.
+    # A range does not change, and a relation takes records of its model alone.
+    COLLECTION: Regexp
+
+    # The classes of one value, which are never below an Array, a Hash, or a
+    # Set, though a union of one with a list has methods of both.
+    ONE: Regexp
+
+    # The type of a tuple or a record, alone or in a union. The checker
+    # gives each place of one a type of its own, and keeps it there whatever
+    # moves or takes away an element.
+    PLACES: Regexp
+
+    # The type of a collection that holds another.
+    NESTED: Regexp
+
+    # The calls that leave each element of a tuple or a record in its place.
+    # A call with another name counts as a change, and so does one of these
+    # with an untyped argument, for which the checker takes the first place.
+    # tap and then are not here, since they hand the value on, and reject is
+    # not, since RBS says of it, as of delete_if, that it gives the receiver.
+    PLACE_READS: Array[Symbol]
+
+    # The reads that may give back the receiver itself.
+    PLACE_BACK: Array[Symbol]
+
+    # Every call that may give back the receiver itself, the ones that change
+    # it among them, but `tap` and its like, whose block is a change already.
+    GIVES_BACK: Array[Symbol]
+
+    # The iterators of Ruby's own classes that take no notice of what their
+    # block ends with, and the types whose they are. An Enumerator's is not
+    # here: `xs.map.each { … }` hands the value on to `map`.
+    DROPS: Array[Symbol]
+
+    DROPPERS: Regexp
+
+    # The comparisons that ask the other value, where it answers to_ary or
+    # to_hash, and so hand it the receiver.
+    ASKING: Array[Symbol]
+
+    # The reads of a hash that ask a value only about the keys.
+    KEYED: Array[Symbol]
+
+    # A hash none of whose keys is a collection.
+    FLAT_KEYS: Regexp
+
+    # A type of which every class it names is one of Ruby's own whose
+    # comparison changes nothing: any other may be handed what it is compared
+    # with. A literal has the type the method asks for (`::int`, `_Key`).
+    HARMLESS: Regexp
+
+    # Whether a call that leaves its receiver as it is may hand it, or a
+    # collection it holds, to one of the values it is given: `==` hands the
+    # receiver to an object that answers to_ary, and `include?`, `any?`, `|`,
+    # and more hand each element to the value's own `==`, `===`, or `eql?`.
+    # @rbs name: Symbol
+    # @rbs receiver: String
+    # @rbs given: Array[String]
+    # : (Symbol, String, Array[String]) -> bool
+    def self.asks?: (Symbol, String, Array[String]) -> bool
+
+    # COLLECTION, with the classes that a call on one shows to be below an
+    # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
+    # gives its elements a type that its own name does not say. A call
+    # on a union says so of each class in it but the ones of one value, since
+    # `(::Ids | ::Array[::Tag])#last` reaches the method of Array for both.
+    # A record of a model is below none of them.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs records: ^(String) -> bool -- whether a name is a model's
+    # : (Array[Parameters::Call], ?^(String) -> bool) -> Regexp
+    def self.holding: (Array[Parameters::Call], ?^(String) -> bool) -> Regexp
+
+    # A store of an untyped value may store anything, and one in a union
+    # says nothing of the one collection that it reaches.
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs modules: ^(String) -> bool -- whether a name is a module's, whose methods a collection may have
+    # @rbs records: ^(String) -> bool -- whether a name is a model's whose records hold no collection with a type
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], ?^(String) -> bool, ?^(String) -> bool) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], ?^(String) -> bool, ?^(String) -> bool) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+
+    # Whether an arm of a type is of no collection and holds none: one value
+    # (FLAT), a record, or a query for records.
+    # @rbs arm: String
+    # @rbs records: ^(String) -> bool
+    # : (String, ^(String) -> bool) -> bool
+    def self.single?: (String, ^(String) -> bool) -> bool
+
+    # The places whose value holds no collection, by what the checker said of
+    # each, and the ones of which it said something else. It says nothing by
+    # `untyped`: a round that gives a method no type yet, or a note, does.
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs collection: Regexp
+    # @rbs modules: ^(String) -> bool
+    # @rbs records: ^(String) -> bool
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
+    def self.flat: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
+
+    # The calls that run their block on another object, or as a method of one.
+    MOVES: Array[Symbol]
+
+    # The instance variables that a block names which may run on any object: a
+    # variable of each class may be the one it changes.
+    # : (Hash[String, String]) -> Set[String]
+    def self.moved: (Hash[String, String]) -> Set[String]
+
+    # Whether a def on this receiver is one of a class's or a module's own
+    # object, and of no instance: `def self.x` or `def Order.x`.
+    # : (Prism::Node) -> bool
+    def self.own?: (Prism::Node) -> bool
+
+    # The defs that Assigned::Code does not list, by the class or module their
+    # text stands in and whether they are methods of its own object: a def with
+    # a receiver or in `class << self`, one in a block or under a condition, one
+    # that a later def of the name replaces, and one at the top of a text.
+    # @rbs texts: Hash[String, String]
+    # @rbs listed: Array[Assigned::Def]
+    # : (Hash[String, String], Array[Assigned::Def]) -> Hash[[String, bool], Array[Assigned::Def]]
+    def self.unlisted: (Hash[String, String], Array[Assigned::Def]) -> Hash[[ String, bool ], Array[Assigned::Def]]
+
+    attr_reader defs: Set[[ String, Integer ]]
+
+    attr_reader lines: Set[[ String, Integer ]]
+
+    # Each def that reads a changed collection, by its first line, which a
+    # note of its collections' types may let go (Widened).
+    attr_reader doubtful: Hash[[ String, Integer ], Widened::Held]
+
+    # The holds without the defs the block names: their lines and their
+    # results.
+    # : () { ([String, Integer]) -> bool } -> [Set[[String, Integer]], Set[[String, Integer]]]
+    def without: () { ([ String, Integer ]) -> bool } -> [ Set[[ String, Integer ]], Set[[ String, Integer ]] ]
+
+    # Whether the write of an instance variable on a line of a held def
+    # stores a value the def's collections cannot reach (apart?). A line
+    # that also holds another write of the variable keeps its hold.
+    # : (String, Integer, String) -> bool
+    def apart?: (String, Integer, String) -> bool
+
+    # A call on a line of a held def, with the type of each argument that the
+    # def's collections cannot reach given back from the call as the checker
+    # read it.
+    # @rbs held: Parameters::Call
+    # @rbs read: Parameters::Call
+    # : (Parameters::Call, Parameters::Call) -> Parameters::Call
+    def clear_arguments: (Parameters::Call, Parameters::Call) -> Parameters::Call
+
+    # : ([[String, Integer, String], Integer | String]) -> bool
+    def clear?: ([ [ String, Integer, String ], Integer | String ]) -> bool
+
+    # Whether the write of an instance variable on a line of a held def
+    # stores a new literal (fresh_value?). What the checker says of one comes
+    # from no collection of the def, so the write keeps its type where that
+    # names no elements. A line that also holds another write of the variable
+    # keeps its hold.
+    # : (String, Integer, String) -> bool
+    def fresh?: (String, Integer, String) -> bool
+
+    # In exposed, every instance variable: a read by a name the text does
+    # not give.
+    ANY_VARIABLE: String
+
+    # The calls that run a block or a string with their receiver as self.
+    EVALS: Array[Symbol]
+
+    # The calls that make a method from a block.
+    DEFINES: Array[Symbol]
+
+    # The calls that make a method public or protected by its name.
+    VISIBILITY: Array[Symbol]
+
+    # In named, every method: a send or a method object by a name the
+    # text does not give.
+    ANY_NAME: String
+
+    # The name a symbol or string literal gives, nil for any other node.
+    # A string of bytes that are not valid in its encoding, such as a
+    # file's magic number, names no method, and String#to_sym raises on it.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.literal_name: (Prism::Node?) -> Symbol?
+
+    # The method names the texts give as a literal symbol or string, or as
+    # the old name of an alias, with ANY_NAME for a send or a method object
+    # by a name they do not give: a private method that one of them names
+    # may be called from anywhere, as `q.send(:table)` or a public alias.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[String]
+    def self.named: (Array[String]) -> Set[String]
+
+    # Adds the names a def of a module, or code outside every class, calls
+    # with no receiver: a module can be mixed into any object, and code at
+    # the top runs on main, whose private methods every object answers, so
+    # such a call can reach a private method of any class.
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # @rbs found: Set[String]
+    # : (Prism::Node, bool, Set[String]) -> void
+    def self.module_calls: (Prism::Node, bool, Set[String]) -> void
+
+    # The calls on a hash that return an element, a count, a truth, or a
+    # new collection, and never the hash itself or a change of it.
+    HASH_READS: Array[Symbol]
+
+    # Forwardable's definers, which read their accessor by its name.
+    DELEGATORS: Set[Symbol]
+
+    # The names that reach an instance variable by reflection or run code
+    # the text does not show: a call of one, a symbol of one (a method
+    # object, a send), or a send by a name the text does not give.
+    REFLECTION: Array[Symbol]
+
+    # The instance variables that hold a hash literal and that the texts
+    # touch only in the shapes listed here, so no code can change or
+    # hand out the hash: every write is a hash literal of literal keys and
+    # values, and every read is the receiver of one of HASH_READS. A text
+    # that names a REFLECTION or sends a name it does not give leaves no
+    # variable listed. Every other variable that holds a hash literal is
+    # taken as changed, whatever the scan finds.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> [Set[String], Set[String]]
+    def self.held_hashes: (Array[String]) -> [ Set[String], Set[String] ]
+
+    # In exposed, the variables of every owner.
+    ANY_OWNER: String
+
+    # The instance variables the texts read by name from outside the
+    # object's own methods' text, as `instance_variable_get(:@x)`, with
+    # ANY_VARIABLE for a name the text does not give. Code outside the
+    # texts reading a variable by reflection is outside what sigfactory
+    # sees, as a write by reflection there is. A text that is run, as
+    # `instance_eval("@x")`, reads the variables it spells.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[String]
+    def self.reflected: (Array[String]) -> Set[String]
+
+    # Whether a send by a name the text does not give may read a variable by
+    # name. instance_variable_get, and each call that runs a text, asks for an
+    # argument, so `send(name)` alone is none of them: Ruby raises there.
+    # : (Array[Prism::Node]) -> bool
+    def self.hands_name?: (Array[Prism::Node]) -> bool
+
+    # The variables that the text a call runs may read. A class_eval mostly
+    # defines methods, and one that only fills in their names reads the
+    # variables it spells.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Set[String]
+    def self.spelled_in: (Prism::CallNode) -> Set[String]
+
+    # exposed holds, by owner, the instance variables an attribute reader
+    # hands out or the texts read by reflection (ANY_OWNER for every
+    # owner): code outside the texts may change the collection one holds.
+    # @rbs code: Assigned::Code
+    # @rbs exposed: Hash[String, Set[String]]
+    # @rbs related: Hash[String, Array[String]]
+    # @rbs named: Set[String]
+    # @rbs unheld: Set[String]
+    # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
+    # @rbs typed: Typed
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?typed: Typed) -> void
+
+    # @rbs methods: Array[Assigned::Def]
+    # @rbs exposed: Set[String]
+    # : (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    def scan: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+
+    # A class is scanned twice, and two defs may open on one line, which no
+    # row of the checker tells apart.
+    # : (Assigned::Def, Set[String], bool) -> void
+    def doubt: (Assigned::Def, Set[String], bool) -> void
+
+    # : (Widened::Held) -> Array[[String, Integer]]
+    def lines_of: (Widened::Held) -> Array[[ String, Integer ]]
+
+    # How many calls of a name each line has. What the checker said of a call
+    # is known by its line and name alone, so it counts where it said it of
+    # each of them.
+    # : (Array[Assigned::Def]) -> Hash[[String, Integer, String], Integer]
+    def alike: (Array[Assigned::Def]) -> Hash[[ String, Integer, String ], Integer]
+
+    # Whether a call gives no collection that a name in its receiver holds: a
+    # query may give the list of its records, and a block of `then` anything.
+    # : (String, Prism::CallNode) -> bool
+    def apiece?: (String, Prism::CallNode) -> bool
+
+    # The writes that keep an old value: `x ||= value` and `x &&= value`.
+    KEEPS: Array[untyped]
+
+    # The nodes of the defs where the checker's type of a value says nothing:
+    # it takes the type of `x ||= value` from the value written and leaves out
+    # the old one, which may be a list, and any other name may carry it on. A
+    # method that such a def hands one of those to is one of them, and one with
+    # no parameters, as an action has none, is handed nothing. The memo a
+    # def ends with is none, since its result is joined with the variable's
+    # type (MemoEnds).
+    # : (Array[Assigned::Def]) -> Set[Prism::Node]
+    def unsure: (Array[Assigned::Def]) -> Set[Prism::Node]
+
+    # The nodes that ask a value which part of them runs.
+    BRANCHES: Array[untyped]
+
+    # The nodes that hand a value on to another name, beside the writes.
+    HANDS: Array[untyped]
+
+    # The nodes and the calls that leave a branch.
+    LEAVES: Array[untyped]
+
+    STOPS: Array[Symbol]
+
+    # The nodes of a def that carry a local that `||=` writes on: the ones
+    # around a name of it, and around each name that one of those writes,
+    # fills, or hands to a block. The checker may take a branch that asks it
+    # for one that never runs, so a name written there is one too. Nil where
+    # that cannot be told by names: another kind of memo, a frame handed
+    # out, or such a branch that leaves.
+    # : (Array[Prism::Node]) -> Set[Prism::Node]?
+    def self.carried: (Array[Prism::Node]) -> Set[Prism::Node]?
+
+    # The names of the variables that a node reads or writes itself.
+    # : (Prism::Node) -> Array[Symbol]
+    def self.named_by: (Prism::Node) -> Array[Symbol]
+
+    # The names of the variables that a node writes itself, the parameters of
+    # a block among them.
+    # : (Prism::Node) -> Array[Symbol]
+    def self.written_by: (Prism::Node) -> Array[Symbol]
+
+    # The calls on a value that holds no collection. What one gives comes
+    # from no name its receiver is written with.
+    # : (Array[Assigned::Def]) -> Set[Prism::Node]
+    def apiece: (Array[Assigned::Def]) -> Set[Prism::Node]
+
+    # Whether the checker said of a value of a call that it holds no
+    # collection, or of its receiver that it is none.
+    # : (String, Prism::CallNode, Symbol | Integer | String) -> bool
+    def says?: (String, Prism::CallNode, Symbol | Integer | String) -> bool
+
+    # The arguments of a call that hold no collection.
+    # : (String, Prism::CallNode) -> Set[Prism::Node]
+    def flat_arguments: (String, Prism::CallNode) -> Set[Prism::Node]
+
+    # The names whose collection, or a part of it, a write puts where no name
+    # of this scan stands for it: a global, a constant, an attribute of
+    # another object, the default of a lambda's parameter.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    # : (Prism::DefNode, Prism::Node) -> Array[String]
+    def kept_elsewhere: (Prism::DefNode, Prism::Node) -> Array[String]
+
+    # The nodes that hold a collection which a call reaches in what it is
+    # made on or given. An argument that the checker said holds none leads to
+    # none, whatever names it is written with, as `where(user_id: id).tap { }`.
+    # @rbs path: String
+    # @rbs parts: Array[Prism::Node]
+    # @rbs flats: Set[Prism::Node] -- the call's own arguments that hold none
+    # : (String, Array[Prism::Node], Set[Prism::Node]) -> Array[Prism::Node]
+    def leading: (String, Array[Prism::Node], Set[Prism::Node]) -> Array[Prism::Node]
+
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]
+    def parameter_names: (Prism::DefNode) -> Array[Symbol]
+
+    # @rbs names: Set[String]
+    # @rbs edges: Array[[String, String]]
+    # : (Set[String], Array[[String, String]]) -> void
+    def grow: (Set[String], Array[[ String, String ]]) -> void
+
+    # The variables that hold a tuple or a record whose value the texts let
+    # go of somewhere, where any code may move its elements, and the ones
+    # that hold another collection whose value ends a block or a case takes;
+    # and every variable that holds a tuple or another collection.
+    # @rbs methods: Array[Assigned::Def]
+    # : (Array[Assigned::Def]) -> [Set[String], Set[String]]
+    def let_go: (Array[Assigned::Def]) -> [ Set[String], Set[String] ]
+
+    # Whether a call is an iterator of Ruby's own that takes no notice of what
+    # its block ends with. A def of the name in the texts may be one of a
+    # subclass, or take the place of Ruby's.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    # : (Assigned::Def, Prism::CallNode) -> bool
+    def drops?: (Assigned::Def, Prism::CallNode) -> bool
+
+    # The name a scan gives the variable a node reads or writes.
+    # @rbs entry: Assigned::Def
+    # @rbs node: Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode
+    # : (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
+    def named_value: (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
+
+    # The locals and instance variables a multiple assignment writes, each
+    # with the element it takes, or nil where the text does not show which:
+    # the value is no array literal, or a splat stands in the way.
+    # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
+    # @rbs value: Prism::Node?
+    # : (Prism::MultiWriteNode | Prism::MultiTargetNode, ?Prism::Node?) -> Array[[Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?]]
+    def self.written_targets: (Prism::MultiWriteNode | Prism::MultiTargetNode, ?Prism::Node?) -> Array[[ Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node? ]]
+
+    # The name a scan gives the variable a target writes.
+    # @rbs fn: Prism::DefNode
+    # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
+    # : (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
+    def target_name: (Prism::DefNode, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode) -> String
+
+    # The values that hold no collection by their text, and the reads, which
+    # say through the edges what they hold.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # Whether a target may take a collection. The checkers say no type of a
+    # local's, so there the value it takes says it.
+    # @rbs path: String
+    # @rbs target: Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode
+    # @rbs value: Prism::Node?
+    # @rbs whole: Prism::Node
+    # : (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?, Prism::Node) -> bool
+    def listed?: (String, Prism::LocalVariableTargetNode | Prism::InstanceVariableTargetNode, Prism::Node?, Prism::Node) -> bool
+
+    # The names whose collection a value may be: the branches of a
+    # condition, the sides of an `||`, and the value of a write.
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> Array[String]
+    def references: (Symbol, Prism::Node?) -> Array[String]
+
+    # What a call may give back that a block or a lambda handed to it, or to
+    # a call it is made on, ends with, as `fetch(:key) { list }` does, or
+    # leaves with by a `next`, a `break`, or a lambda's `return`. What a block
+    # ends with of its own parameters is the receiver's already.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def yielded_back: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Sorts the instance variable writes of a held def into the ones that
+    # stand apart from its collections and the ones that keep the hold.
+    # Every node that names a variable and is no plain write is held.
+    # @rbs entry: Assigned::Def
+    # @rbs arrays: Set[String]
+    # @rbs unsafe: Set[String]
+    # : (Assigned::Def, Set[String], Set[String]) -> void
+    def part_writes: (Assigned::Def, Set[String], Set[String]) -> void
+
+    # Sorts the arguments of a call of a held def as part_writes sorts its
+    # writes. The checker's row says a call's line and name, and the place
+    # or the keyword of each argument, so one that is not clear in any call
+    # of the name on the line holds the place, and so does each one after a
+    # splat, whose place the text does not say.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    # : (Assigned::Def, Prism::CallNode) { (Prism::Node) -> bool } -> void
+    def part_arguments: (Assigned::Def, Prism::CallNode) { (Prism::Node) -> bool } -> void
+
+    # A literal that holds nothing has its type whatever the def does. A
+    # parameter does where the def names it and the variable at this write
+    # alone: the write then says what it would say in a def of its own.
+    # @rbs fn: Prism::DefNode
+    # @rbs write: Prism::InstanceVariableWriteNode
+    # @rbs named: Hash[Symbol, Integer]
+    # @rbs required: Set[Symbol]
+    # @rbs arrays: Set[String]
+    # : (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+    def apart_value?: (Prism::DefNode, Prism::InstanceVariableWriteNode, Hash[Symbol, Integer], Set[Symbol], Set[String]) -> bool
+
+    # Whether a value reads nothing that one of the unsafe collections can
+    # reach (carries?), so the checker types it as in a def that changes
+    # none. What a frame handed out or a name sent may write in a local is
+    # not known, so a value that reads one is not clear in such a def. A new
+    # list or hash takes its type from its elements, which later code may
+    # change, wherever in the value it stands.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # @rbs open: bool
+    # : (Prism::DefNode, Prism::Node, Set[String], Set[String], bool) -> bool
+    def clear_value?: (Prism::DefNode, Prism::Node, Set[String], Set[String], bool) -> bool
+
+    # Whether a value is a literal that holds nothing of the def: a scalar,
+    # an empty list or hash, or a new Hash, whose block makes elements and
+    # never the class.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def fresh_value?: (Prism::Node) -> bool
+
+    # The parameters a caller always gives, so the value is the caller's.
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def plain_parameters: (Prism::DefNode) -> Set[Symbol]
+
+    # The local or instance variable a node reads, writes, or binds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def naming: (Prism::Node) -> Symbol?
+
+    # Whether a value the def ends with or returns may carry one of the
+    # unsafe collections: it reads one, a local written from such a value,
+    # a block's parameter, or yield or super, which hand over values the
+    # text does not show, or it sends a name or reflects. Everything else
+    # is a value the checker types without the collection.
+    # @rbs path: String
+    # @rbs fn: Prism::DefNode
+    # @rbs unsafe: Set[String]
+    # : (String, Prism::DefNode, Set[String]) -> bool
+    def carried?: (String, Prism::DefNode, Set[String]) -> bool
+
+    # The locals of a def that may hold one of the unsafe collections or a
+    # value from one, as references: each that a block's parameters, a rescue,
+    # a for, or a multiple write names, and each written from such a value.
+    # @rbs path: String
+    # @rbs fn: Prism::DefNode
+    # @rbs unsafe: Set[String]
+    # : (String, Prism::DefNode, Set[String]) -> Set[String]
+    def tainted_by: (String, Prism::DefNode, Set[String]) -> Set[String]
+
+    # The values that meet in a call, the ones among them that may keep
+    # another, and the block. The receiver or an argument that the checker
+    # says holds no collection keeps nothing: the types of its methods are
+    # the same whatever it was given. The checker may say so of an element
+    # that is wrong, so such a value still counts among the first.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # : (String, Prism::Node) -> [Array[Prism::Node], Array[Prism::Node], Prism::Node?]
+    def meeting: (String, Prism::Node) -> [ Array[Prism::Node], Array[Prism::Node], Prism::Node? ]
+
+    # Whether the body of a block reads a value of an unsafe collection by a
+    # name from outside it. What it reads by a name that a block's
+    # parameters alone bind came from a call, whose own values are met there.
+    # @rbs fn: Prism::DefNode
+    # @rbs block: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # @rbs bound: Hash[Symbol, Integer]
+    # : (Prism::DefNode, Prism::Node, Set[String], Set[String], Hash[Symbol, Integer]) -> bool
+    def lends?: (Prism::DefNode, Prism::Node, Set[String], Set[String], Hash[Symbol, Integer]) -> bool
+
+    # The locals and instance variables that a node reads, as references.
+    # @rbs fn: Prism::DefNode
+    # @rbs node: Prism::Node
+    # : (Prism::DefNode, Prism::Node) -> Array[String]
+    def names_in: (Prism::DefNode, Prism::Node) -> Array[String]
+
+    # @rbs fn: Prism::DefNode
+    # @rbs node: Prism::Node?
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # : (Prism::DefNode, Prism::Node?, Set[String], Set[String]) -> bool
+    def carries?: (Prism::DefNode, Prism::Node?, Set[String], Set[String]) -> bool
+
+    # @rbs fn: Prism::DefNode
+    # @rbs part: Prism::Node
+    # @rbs unsafe: Set[String]
+    # @rbs tainted: Set[String]
+    # : (Prism::DefNode, Prism::Node, Set[String], Set[String]) -> bool
+    def carrier?: (Prism::DefNode, Prism::Node, Set[String], Set[String]) -> bool
+
+    # A hash literal is typed by its elements as an array literal is. An
+    # empty one is `::Hash[untyped, untyped]` to the checker, which no
+    # later write can make wrong.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def container?: (Prism::Node?) -> bool
+
+    # Every name a block's parameters bind.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Symbol]
+    def block_names: (Prism::BlockNode) -> Array[Symbol]
+
+    # The name a send gives as a literal, nil for any other.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Symbol?
+    def sent_name: (Prism::CallNode) -> Symbol?
+
+    # The names of a scan whose every write is a collection literal of
+    # scalars, keys and values alike: an element read from one is no
+    # collection that the reader shares.
+    # @rbs methods: Array[Assigned::Def]
+    # : (Array[Assigned::Def]) -> Set[String]
+    def flat_literals: (Array[Assigned::Def]) -> Set[String]
+
+    # Whether a node is a collection literal whose every key and value is
+    # a scalar literal.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def scalars?: (Prism::Node) -> bool
+
+    # The names whose collection a value may be, or hold, as a method hands
+    # it out: the variable itself, a call on it that can give back its
+    # receiver, or an element of one not known to hold only scalars.
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # @rbs flat: Set[String]
+    # : (Symbol, Prism::Node?, Set[String]) -> Array[String]
+    def handed: (Symbol, Prism::Node?, Set[String]) -> Array[String]
+
+    # What a def may give back: what its body ends with, and what each
+    # `return` gives.
+    # @rbs fn: Prism::DefNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+    def given_out: (Prism::DefNode, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The parts that a value may be: the last statement of a body, each
+    # branch of a condition, both sides of an `||`, what a rescue gives in
+    # place of the body, and what a `break` leaves a loop with.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?) -> Array[Prism::Node]
+
+    # Whether a send may store in its receiver. The checker looks at nothing
+    # a send passes on, and the class of the receiver may be a library's,
+    # whose stores have any name, so a send that passes a value counts.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def mutating_send?: (Prism::CallNode) -> bool
+
+    # Whether a call hands its receiver to a block that gives it no name of
+    # its own: `instance_eval` as self, and `tap` as `it`, to several
+    # parameters, or to a block given by name, whose name says what it does.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def takes_whole?: (Prism::CallNode) -> bool
+
+    # @rbs block: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def yielded: (Prism::Node) -> Symbol?
+
+    # @rbs call: Prism::CallNode
+    # @rbs params: Prism::ParametersNode
+    # : (Prism::CallNode, Prism::ParametersNode) -> Array[[String, Prism::Node]]
+    def bindings: (Prism::CallNode, Prism::ParametersNode) -> Array[[ String, Prism::Node ]]
+
+    # @rbs method: Symbol
+    # @rbs node: Prism::Node?
+    # : (Symbol, Prism::Node?) -> String?
+    def reference: (Symbol, Prism::Node?) -> String?
+
+    # Only a prefix of distinct assignments to fresh locals, before any
+    # branch or call. A hash with any other value is still uncertain.
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> void
+    def literals: (Prism::DefNode) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def scalar?: (Prism::Node) -> bool
+
+    # An untyped value can disappear from the inferred union of a hash.
+    # Preserve unrelated arguments and independently typed scalar literals.
+    # @rbs path: String
+    # @rbs nodes: Array[Prism::Node]
+    # : (String, Array[Prism::Node]) -> void
+    def hashes: (String, Array[Prism::Node]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs sources: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def uncertain?: (Prism::Node, Set[Symbol]) -> bool
+
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Parameters::Call
+    def arguments: (Parameters::Call) -> Parameters::Call
+  end
+end

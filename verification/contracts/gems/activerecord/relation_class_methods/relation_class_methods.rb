@@ -34,9 +34,12 @@ module Contracts
         "ActiveRecord::Relation#_scoping: yield"
       ],
       "lib/active_record/relation/delegation.rb" => [
-        "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.\#{method}(...) }",
-        "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.public_send(method, *args, **kwargs, &block) }",
-        "ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { model.public_send(method, ...) }"
+        ["ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.\#{method}(...) }",
+         "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { klass.\#{method}(...) }"],
+        ["ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { model.public_send(method, *args, **kwargs, &block) }",
+         "ActiveRecord::Delegation::GeneratedRelationMethods#generate_method: scoping { klass.public_send(method, *args, **kwargs, &block) }"],
+        ["ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { model.public_send(method, ...) }",
+         "ActiveRecord::Delegation::ClassSpecificRelation#method_missing: scoping { @klass.public_send(method, ...) }"]
       ]
     at_run_time "model.scope_registry",
       assumed: "Active Record scopes the relation's class method call through its own scope registry without overriding _scoping"

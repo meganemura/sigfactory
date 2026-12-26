@@ -17,7 +17,12 @@ module Sigfactory
   # call on self that can write it since. A def starts guarded when it is
   # an action and every before_action that each controller runs for it
   # with a method ends guarded on each path that reaches the action, at
-  # least one without a condition; or when it is private or protected,
+  # least one without a condition, no around_action can write the variable,
+  # and no call on self runs the action where the variable is not guarded;
+  # or when it is a before_action itself, which no other code names, and the
+  # callbacks that run ahead of it for each of its actions leave the variable
+  # guarded in the same way;
+  # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
   # write starts a guard only where the checker typed its value without
@@ -68,9 +73,17 @@ module Sigfactory
     # path, the lines that have a note already. seen holds the public
     # methods, by owner and name, that no call the caller cannot see may
     # reach: each call of one is a call on self that the walk reads.
+    # truths holds the calls with no receiver, by path, line, column, and
+    # name, whose value is never nil or false, so `render(:new) and return`
+    # always returns. others holds the app's files with code that files
+    # leaves out, such as an initializer, which may define the call again.
     # written holds the writes, by path, line, and name, whose value the
     # checker typed without nil. writes holds the values themselves, so
-    # a def can exclude types written only in another action.
+    # a def can exclude types written only in another action. replaced
+    # holds the calls that end a request which a file of the app, checked or
+    # not, may define again. built holds the variables, by owner and name,
+    # that every object `new` makes holds with a value from the start: each
+    # def that reads one gets a note.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
@@ -78,15 +91,311 @@ module Sigfactory
     # @rbs taken: Hash[String, Set[Integer]]
     # @rbs seen: Set[[String, Symbol]]
     # @rbs written: Set[[String, Integer, String]]
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment]) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment]) -> Array[Note]
+    # @rbs truths: Set[[String, Integer, Integer, String]]
+    # @rbs others: Hash[String, String]
+    # @rbs replaced: Set[Symbol]?
+    # @rbs built: Set[[String, String]]
+    # @rbs typing: bool -- whether types will stand on the notes, so that a write by other code between a guard and a read counts
+    # @rbs replaceable: Set[[String, Integer]] -- the defs that other code may put another in the place of, by path and line
+    # @rbs made: ^(String, Symbol) -> bool -- whether a controller, or a class below it, may get a method of the name in another way than by a def
+    # @rbs published: bool -- whether code that the texts do not show calls the public methods
+    # @rbs ways_known: (^(String, Symbol, String) -> bool)? -- whether nothing runs a controller's def of the name but what the booted app and the controller's own defs show (WrittenFirst), for a variable; nil where nobody can say
+    # @rbs pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])? -- the places that render each template of a view that reads a variable (ViewVariables::Decision#pages)
+    # @rbs above: ^(String, String) -> bool -- whether a library answers the method on the controller, under the def of the app; true for each where nobody can say
+    # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises, whatever runs
+    # @rbs sets: Hash[[Integer, Array[String]], Array[String]] -- the variables that a call of instance_variable_set by a computed name writes (ClassNamed), by its offset and the lines of its text
+    # @rbs hosts: Set[String]? -- the last names of the controllers and of every class above them (ForeignDefs), nil where one is not known
+    # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]], ?typing: bool, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
+
+    # What gives, for a path, the first lines of the defs whose locals code
+    # may write by their names. It reads the texts when it is first asked.
+    # @rbs files: Hash[String, String]
+    # @rbs framed: ^() -> FrameWrites::Place?
+    # : (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
+    def self.named_frames: (Hash[String, String], ^() -> FrameWrites::Place?) -> ^(String) -> Array[Integer]
+
+    # The variables that a template reads and that may hold nil, with what the
+    # walks of the controllers say of each place that renders it. A controller
+    # hands its variables to the view as it renders, so a template reads a
+    # value where each such place is guarded. A note names the template, and
+    # its line only tells the template's variables apart.
+    class Rendered
+      class Asked < Data
+        attr_reader path(): String
+
+        attr_reader view(): String
+
+        attr_reader name(): String
+
+        attr_reader type(): String
+
+        attr_reader places(): Array[ViewVariables::Page]
+
+        def self.new: (String path, String view, String name, String type, Array[ViewVariables::Page] places) -> instance
+                    | (path: String, view: String, name: String, type: String, places: Array[ViewVariables::Page]) -> instance
+
+        def self.members: () -> [ :path, :view, :name, :type, :places ]
+
+        def members: () -> [ :path, :view, :name, :type, :places ]
+      end
+
+      @asked: Array[Asked]
+
+      @said: Hash[[ String, ViewVariables::Page ], bool]
+
+      # : (Array[[String, String, String]], ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]) -> void
+      def initialize: (Array[[ String, String, String ]], ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]) -> void
+
+      # Asks the walk of a variable about the places in its controllers. Two
+      # classes of one line may each hold a row of the name, and all have to
+      # agree.
+      # : (String, Array[String]) { (ViewVariables::Page) -> bool } -> void
+      def ask: (String, Array[String]) { (ViewVariables::Page) -> bool } -> void
+
+      # : () -> Array[Note]
+      def notes: () -> Array[Note]
+    end
+
+    # What the defs of the class that no walk reads call on self, as those of
+    # a class below a constant that holds the class.
+    # @rbs code: Assigned::Code
+    # @rbs kin: KinDefs
+    # @rbs owner: String
+    # : (Assigned::Code, KinDefs, String) -> Set[Symbol?]
+    def self.unread: (Assigned::Code, KinDefs, String) -> Set[Symbol?]
+
+    # The errors of Active Record that only a store of a record raises, so
+    # the call that builds one never does.
+    STORE_ERRORS: Set[String]
+
+    # The calls of Ruby and Rails that run their block before they end: the
+    # ones that run it once at most, and the ones that may run it again.
+    ONCE: Set[Symbol]
+
+    IN_PLACE: Set[Symbol]
+
+    # The macros of a callback that runs after the action, and so inside each
+    # around callback that was given before it.
+    AFTER: Regexp
+
+    # Whether the def runs the block it was given one time at most. A yield in
+    # a loop, or in a block that is not known to run once, may run it again,
+    # and so may a retry, or a second yield where an error of the first one
+    # leads to it. A def that names its block can hand it on, so its text does
+    # not say.
+    # @rbs node: Prism::DefNode
+    # @rbs own: ^(Symbol) -> bool -- whether a text of the app defines a method of the name
+    # : (Prism::DefNode, ^(Symbol) -> bool) -> bool
+    def self.yields_once?: (Prism::DefNode, ^(Symbol) -> bool) -> bool
+
+    # The calls that take the names of before callbacks, or take one away.
+    CALLBACKS: Array[Symbol]
+
+    # The names that the texts spell as a before callback and in no other
+    # place, so nothing but the chain of an action runs a def by the name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.callback_names: (Array[String]) -> Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # @rbs given: Set[Symbol]
+    # @rbs beside: Set[Symbol]
+    # : (Prism::Node, Set[Symbol], Set[Symbol]) -> void
+    def self.spelled: (Prism::Node, Set[Symbol], Set[Symbol]) -> void
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
     # defines may reach one.
     # @rbs files: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
-    def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[Prism::DefNode]]
+    # : (Hash[String, String]) -> Hash[Symbol, Array[[String, Prism::DefNode]]]
+    def self.module_defs: (Hash[String, String]) -> Hash[Symbol, Array[[ String, Prism::DefNode ]]]
+
+    # The defs that a class's own table and module_defs leave out, by name,
+    # and the names that an alias gives a def, each with the defs' own names:
+    # a def under a condition, one of a single object, or one in a block or
+    # another def. A nil name is an alias whose text does not give it.
+    class Strays < Data
+      attr_reader defs(): Hash[Symbol, Array[Prism::DefNode]]
+
+      attr_reader aliases(): Hash[Symbol?, Array[Symbol]]
+
+      attr_reader blocks(): Set[Symbol?]
+
+      attr_reader called(): Hash[Symbol, bool]
+
+      def self.new: (Hash[Symbol, Array[Prism::DefNode]] defs, Hash[Symbol?, Array[Symbol]] aliases, Set[Symbol?] blocks, Hash[Symbol, bool] called) -> instance
+                  | (defs: Hash[Symbol, Array[Prism::DefNode]], aliases: Hash[Symbol?, Array[Symbol]], blocks: Set[Symbol?], called: Hash[Symbol, bool]) -> instance
+
+      def self.members: () -> [ :defs, :aliases, :blocks, :called ]
+
+      def members: () -> [ :defs, :aliases, :blocks, :called ]
+    end
+
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs code: Assigned::Code
+    # @rbs modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
+    # @rbs controllers: Array[Facts::Controller]
+    # @rbs hosts: Set[String]?
+    # : (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], Set[String]?) -> Strays
+    def self.strays: (Hash[String, String], Hash[String, String], Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], Set[String]?) -> Strays
+
+    # The names that the defs of the texts call on another object, by a call, a
+    # send that spells the name, or a block made of it. An initializer may open
+    # a class of Rails that has the controller at hand, and run
+    # `controller.wipe` there between the action and its page. The rest of an
+    # initializer has run before any request, and a script that a shell starts,
+    # or a Rake file, answers none, unless another text names the file.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[Symbol, bool]
+    def self.called_elsewhere: (Hash[String, String]) -> Hash[Symbol, bool]
+
+    # What a call runs on an object other than self, each with whether it may
+    # pass no argument.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[[Symbol, bool]]
+    def self.called_on: (Prism::CallNode) -> Array[[ Symbol, bool ]]
+
+    # The variables that the blocks of a text outside its defs write, and the
+    # calls they make on self: a library may run one on an object at any time,
+    # as `etag { ... }` does before the page. What the block of a callback does
+    # the walk of the callbacks says. A block that the body of another class
+    # hands to its own macro, as `scope :paid, -> { ... }` in a model does, runs
+    # on no controller.
+    # @rbs root: Prism::Node
+    # @rbs found: Set[Symbol?]
+    # @rbs above: Set[String] -- the last names of the controllers and the classes above them
+    # : (Prism::Node, Set[Symbol?], Set[String]) -> void
+    def self.in_blocks: (Prism::Node, Set[Symbol?], Set[String]) -> void
+
+    # Whether the class is one that no controller descends from: it names a
+    # class above it, and neither is one of theirs by its last name.
+    # @rbs node: Prism::ClassNode
+    # @rbs above: Set[String]
+    # : (Prism::ClassNode, Set[String]) -> bool
+    def self.apart?: (Prism::ClassNode, Set[String]) -> bool
+
+    # @rbs aliases: Hash[Symbol?, Array[Symbol]]
+    # @rbs new_name: Prism::Node?
+    # @rbs old_name: Prism::Node?
+    # : (Hash[Symbol?, Array[Symbol]], Prism::Node?, Prism::Node?) -> void
+    def self.renames: (Hash[Symbol?, Array[Symbol]], Prism::Node?, Prism::Node?) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Symbol?
+    def self.literal_name: (Prism::Node?) -> Symbol?
+
+    # The calls that can run a def on self with a state no walk of a class's
+    # defs follows: a call with no receiver, or on self, in a module's def, in
+    # a block outside any def, or anywhere in a file the check leaves out, by
+    # its name. A super in such a def runs the def of its own name. A send
+    # counts by the name it spells, on any receiver, and nil stands for one on
+    # self that spells none. Given the controllers, the calls are those that
+    # can run a def of one, so the modules that stand in none are left out
+    # (AwayModules): `public_send(name)` in a concern of a model runs no
+    # action.
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs controllers: Array[Facts::Controller]
+    # : (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+    def self.unwalked: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+
+    # The names that a call with arguments may run a def of: some def of the
+    # name takes parameters, or `define_method` writes one. Ruby refuses the
+    # arguments of any other call before the body runs, so `create(:order)` in
+    # a test reaches no action `def create`. nil among them stands for every
+    # name: a method that is made under a computed name calls super, which hands
+    # the def of that name what super spells.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Symbol?]
+    def self.takers: (Array[Prism::Node]) -> Set[Symbol?]
+
+    # Whether the call surely passes a value, whatever its splats hold.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.passes?: (Prism::CallNode) -> bool
+
+    # The calls whose block runs on self, or on what a concern stands in.
+    WITHIN: Array[Symbol]
+
+    # Adds the names of the methods the node calls on self: by name, through
+    # super in the def of the name within, and through a send or a method
+    # object. A class method runs with its class as self, which is no
+    # controller's object: `new` in `def self.parse` is not the action. A
+    # block in it may run on any object. The nodes of without are not read.
+    # Given the takers, a call that passes a value counts only where its name
+    # is among them.
+    # @rbs node: Prism::Node
+    # @rbs within: Symbol?
+    # @rbs found: Set[Symbol?]
+    # @rbs without: Array[Prism::Node]
+    # @rbs takers: Set[Symbol?]
+    # : (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node], ?takers: Set[Symbol?]) -> void
+    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node], ?takers: Set[Symbol?]) -> void
+
+    # Whether a call makes a class and runs its block as the class's body.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.class_made?: (Prism::CallNode) -> bool
+
+    # Adds the names a def may call through a send or a method object, as
+    # unwalked does: no walk of the def sees those calls.
+    # @rbs node: Prism::Node
+    # @rbs found: Set[Symbol?]
+    # : (Prism::Node, Set[Symbol?]) -> void
+    def self.sent_on_self: (Prism::Node, Set[Symbol?]) -> void
+
+    # The name the call sends, if any, nil in it where a send on self spells
+    # none.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol?]
+    def self.sent_name: (Prism::CallNode) -> Array[Symbol?]
+
+    # The calls of the truths that hold for every object. The checker reads a
+    # call on self with the class the text is in, and a subclass of it may
+    # define the method again and return nil. So only the two calls an action
+    # ends with count, and only where the texts show that they leave both to
+    # the library: no text defines or spells the name, defines a method under
+    # a name it does not spell, or runs a string as code.
+    # @rbs truths: Set[[String, Integer, Integer, String]]
+    # @rbs files: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # : (Set[[String, Integer, Integer, String]], Hash[String, String], ?Hash[String, String]) -> Set[[String, Integer, Integer, String]]
+    def self.library_only: (Set[[ String, Integer, Integer, String ]], Hash[String, String], ?Hash[String, String]) -> Set[[ String, Integer, Integer, String ]]
+
+    # The calls that end an action, as `render(:new) and return` does.
+    ENDERS: Set[String]
+
+    # The calls that define a method by a name they are given, of Ruby, of
+    # Forwardable, and of Active Support.
+    DEFINER: Regexp
+
+    # The calls that run a string as code.
+    EVALS: Set[Symbol]
+
+    # The calls that call a method by a name they are given.
+    SENDS: Set[Symbol]
+
+    # Whether the node may define a method under a name the text does not
+    # spell. A computed send with no other argument defines none, since
+    # every call that defines a method takes the name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.unnamed?: (Prism::Node) -> bool
+
+    # Whether an argument spells the names it gives: a symbol, a string, or
+    # options that put no prefix before a name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
+
+    # The values of a hash and of each hash in it, and its keys that are no
+    # plain symbol.
+    # @rbs hash: Prism::HashNode
+    # : (Prism::HashNode) -> Array[Prism::Node]
+    def self.values: (Prism::HashNode) -> Array[Prism::Node]
 
     # The type without nil, or nil when nil is all it holds or it holds
     # no nil.
@@ -119,36 +428,129 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.heredoc?: (Prism::Node) -> bool
 
+    # What runs a method of a value with no call in the text: `to_s` in a
+    # string, `===` of a branch, `to_a` of a splat, `to_ary` of the right side,
+    # `to_proc` of a block, and an operator with its assignment.
+    IMPLICIT: Array[singleton(Prism::Node)]
+
     # The defs of one variable of one class and its subclasses, and which
     # of them read it only where it is guarded.
     class Walk
-      @written: Set[[ String, Integer, String ]]
-
-      @seen: Set[[ String, Symbol ]]
-
-      @writers: Hash[[ String, Symbol ], bool]
-
-      @ends: Hash[[ String, Symbol ], bool]
-
-      @calls: Hash[[ String, Symbol ], Array[bool]]
-
-      @name: Symbol
-
-      @owner: String
-
-      @controllers: Array[Facts::Controller]
-
-      @modules: Hash[Symbol, Array[Prism::DefNode]]
+      # Whether the rounds ask, and types stand on the answer.
+      attr_reader typing: bool
 
       @code: Assigned::Code
 
-      # : (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]]) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]]) -> void
+      @modules: Hash[Symbol, Array[[ String, Prism::DefNode ]]]
+
+      @replaceable: Set[[ String, Integer ]]
+
+      @made: ^(String, Symbol) -> bool
+
+      @kin: KinDefs?
+
+      @ways_known: (^(String, Symbol, String) -> bool)?
+
+      @after: bool
+
+      @strays: Strays?
+
+      @sets: Hash[[ Integer, Array[String] ], Array[String]]
+
+      @cleared: Hash[String, bool]?
+
+      @controllers: Array[Facts::Controller]
+
+      @owner: String
+
+      @name: Symbol
+
+      @calls: Hash[[ String, Symbol ], Array[bool]]
+
+      @ends: Hash[[ String, Symbol ], bool]
+
+      @passes: Hash[[ String, Symbol, Integer ], bool]
+
+      @by_name: ^(String) -> Array[Integer]
+
+      @writers: Hash[[ String, Symbol ], bool]
+
+      @seen: Set[[ String, Symbol ]]
+
+      @written: Set[[ String, Integer, String ]]
+
+      @truths: Set[[ String, Integer, Integer, String ]]
+
+      @unwalked: Set[Symbol?]
+
+      @sent: Set[Symbol?]
+
+      @callbacks: Set[Symbol]
+
+      @blocks: HeldBlocks?
+
+      @moved: bool
+
+      @loose: bool
+
+      @outside: OutsideWrites?
+
+      @all_defs: Array[[ String, Symbol, Assigned::Def ]]?
+
+      @entries: Hash[[ String, Symbol ], bool]?
+
+      # Whether other code may take the value away between a guard and a read
+      # (OutsideWrites), so that whatever may run other code ends a guard.
+      attr_reader open: bool
+
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?by_name: ^(String) -> Array[Integer]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
       # : () -> Array[Assigned::Def]
       def guarded: () -> Array[Assigned::Def]
+
+      # Whether the variable is guarded wherever the action renders the page:
+      # at each call that does, before it and after it, since a block of
+      # `respond_to` runs before the page does, and at the end of the action,
+      # if it gets there with nothing rendered.
+      # A call that nil does not answer raises there, so what comes after it has
+      # a value; what renders a page after the error is no action, and
+      # ViewVariables names such a page to nobody.
+      # @rbs page: ViewVariables::Page
+      # @rbs raising: ^(String) -> bool -- whether a call of the name on nil raises
+      # : (ViewVariables::Page, ^(String) -> bool) -> bool
+      def rendered?: (ViewVariables::Page, ^(String) -> bool) -> bool
+
+      # Whether a def of the app that can write the variable stands in place
+      # of a method that a library answers on the controller, such as
+      # `def default_render = (@grant = nil; super)`: Rails calls such a method
+      # between the action and the page, where no walk of a def comes. strays
+      # gives the names that the booted app may not list: those of one object,
+      # or of a class that opens later.
+      # @rbs controller: String
+      # @rbs strays: Strays
+      # @rbs above: ^(String, String) -> bool
+      # : (String, Strays, ^(String, String) -> bool) -> bool
+      def cleared?: (String, Strays, ^(String, String) -> bool) -> bool
+
+      # Whether the controller's def of the name takes an argument. A call that
+      # passes one to a def with none raises before the def runs.
+      # : (String, Symbol) -> bool
+      def takes?: (String, Symbol) -> bool
+
+      # The defs of the class and its subclasses, each with its class and name.
+      # : () -> Array[[String, Symbol, Assigned::Def]]
+      def all_defs: () -> Array[[ String, Symbol, Assigned::Def ]]
+
+      # Whether each def starts guarded.
+      # : () -> Hash[[String, Symbol], bool]
+      def entries: () -> Hash[[ String, Symbol ], bool]
+
+      # The defs of the class and its subclasses that read the variable.
+      # : () -> Array[Assigned::Def]
+      def reading: () -> Array[Assigned::Def]
 
       # A note covers a whole def. A direct write must precede every
       # read, with no other write or call that can change it afterwards.
@@ -171,28 +573,59 @@ module Sigfactory
       def callback_type: (Facts::Controller, String, Array[Results::Assignment]) -> String?
 
       # Whether a call on self from the class can write the variable: the
-      # def it reaches in the class or in a module of the app clears the
-      # guard, or it is the writer attr_writer makes. A name no text of
+      # def it reaches in the class, in a subclass, or in a module of the app
+      # clears the guard, or it is the writer attr_writer makes. A name no text of
       # the app defines is a library's, and a library writes no variable
       # that the app names but through instance_variable_set, which clears
       # wherever it is called on self.
       # : (String, Symbol) -> bool
       def writes?: (String, Symbol) -> bool
 
+      # Whether a call runs the block it is given before it ends, and keeps
+      # it nowhere. A lazy list runs a block when something reads it, and a
+      # variable may hold one, so a text that makes one ends this for all.
+      # : (Prism::CallNode) -> bool
+      def in_place?: (Prism::CallNode) -> bool
+
+      # Whether the value of a call with no receiver is never nil or false.
+      # A block can end the call with a break, whatever the method returns.
+      # The checker counts a column in characters, and Prism in bytes.
+      # : (String, Prism::CallNode) -> bool
+      def true?: (String, Prism::CallNode) -> bool
+
       # Whether running the node can leave the variable with another
       # value: it writes it, yields or calls a block (which may write it
       # through self), calls super, or makes a call on self that can.
-      # : (String, Prism::Node) -> bool
-      def clears?: (String, Prism::Node) -> bool
+      # An around callback's own yield runs the action, which yields leaves
+      # out.
+      # : (String, Prism::Node, ?yields: bool) -> bool
+      def clears?: (String, Prism::Node, ?yields: bool) -> bool
 
       # Whether the call alone can write the variable: a call of a block
       # held in a local, self handed to any call, instance_variable_set,
-      # binding, a string run as Ruby, a block held elsewhere run with self,
-      # a send or a method object of a name the text does not give on self
-      # (the lists of ClosedWorld), or a call on self that can write it. A
-      # call on another receiver that is not handed self cannot.
+      # remove_instance_variable, which leaves the variable nil, binding, a
+      # string run as Ruby, a block held elsewhere run with self, a send or a
+      # method object of a name the text does not give on self (the lists of
+      # ClosedWorld), or a call on self that can write it. A call on another
+      # receiver that is not handed self cannot, unless other code can reach a
+      # method that takes the value away (OutsideWrites). Then a call that a
+      # library answers on self may run that code too, as `save` does.
       # : (String, Prism::CallNode) -> bool
       def clearing?: (String, Prism::CallNode) -> bool
+
+      # Whether the call may write the variable: the text spells the name of
+      # another one, or the booted app gives the name for each class (sets).
+      # : (Prism::CallNode) -> bool
+      def sets?: (Prism::CallNode) -> bool
+
+      # Whether the node alone writes through a method of self's, as
+      # `self.parcel, found = nil, true` and `self.parcel &&= nil` do.
+      # : (String, Prism::Node) -> bool
+      def assigning?: (String, Prism::Node) -> bool
+
+      # Whether a block that a local holds can write the variable.
+      # : (String) -> bool
+      def held_block?: (String) -> bool
 
       # : (Symbol, bool) -> bool
       def ends?: (Symbol, bool) -> bool
@@ -206,34 +639,117 @@ module Sigfactory
       # : (String, Integer) -> bool
       def holds?: (String, Integer) -> bool
 
-      # A call site of a def, with whether the variable is guarded there.
-      # : ([String, Symbol], bool) -> void
-      def called: ([ String, Symbol ], bool) -> void
-
-      private
-
-      # Whether each def starts guarded, read again until nothing changes:
-      # a written start never makes a call less guarded.
-      # : (Array[[String, Symbol, Assigned::Def]]) -> Hash[[String, Symbol], bool]
-      def settle: (Array[[ String, Symbol, Assigned::Def ]]) -> Hash[[ String, Symbol ], bool]
-
-      # An action that each controller running it reaches only through
-      # before_actions that leave the variable guarded.
-      # : (String, Symbol, Assigned::Def) -> bool
-      def action?: (String, Symbol, Assigned::Def) -> bool
-
-      # Whether the before_actions that run for the action leave the
-      # variable guarded: each one that can write it ends guarded, and one
-      # without a condition does. A block callback may write it, and the
-      # text of a block is not read here.
-      # : (Facts::Controller, String) -> bool
-      def guards?: (Facts::Controller, String) -> bool
+      # The def that super in the class's def of the name reaches.
+      # : (String, Symbol) -> [String, Symbol]?
+      def above: (String, Symbol) -> [ String, Symbol ]?
 
       # Whether the def a callback names ends with the variable guarded on
       # each path that goes on to the action.
       # : (String, Symbol) -> bool
       def ends_guarded?: (String, Symbol) -> bool
 
+      # Whether the def that a call on self runs lets the request go on only
+      # where its parameter at the place holds a value, as `refuse(client)`
+      # does that renders unless the client is one. Nothing in the def, a
+      # default of another parameter among it, may give the parameter another
+      # value, and no code that takes a Binding of it.
+      # : (String, Symbol, Integer) -> bool
+      def passes_held?: (String, Symbol, Integer) -> bool
+
+      # Whether a part may give the local another value: a write of any form,
+      # a parameter of a block with its name, or code that takes the Binding.
+      # : (Prism::Node?, Symbol) -> bool
+      def rewritten?: (Prism::Node?, Symbol) -> bool
+
+      # A call site of a def, with whether the variable is guarded there.
+      # : ([String, Symbol], bool) -> void
+      def called: ([ String, Symbol ], bool) -> void
+
+      private
+
+      # Whether each def starts guarded, read again until nothing changes.
+      # Every def starts as not guarded and only gains the guard, so the
+      # rounds end at the least set of guarded starts the calls agree on.
+      # : (Array[[String, Symbol, Assigned::Def]]) -> Hash[[String, Symbol], bool]
+      def settle: (Array[[ String, Symbol, Assigned::Def ]]) -> Hash[[ String, Symbol ], bool]
+
+      # Whether each way into the def leaves the variable guarded: the
+      # requests that run it as an action, and the calls on self that run it
+      # with no callback before it, given by whether each is guarded. action
+      # is nil where no controller runs the def.
+      # : (String, Symbol, bool, bool?, Array[bool]) -> bool
+      def starts_guarded?: (String, Symbol, bool, bool?, Array[bool]) -> bool
+
+      # Whether each controller that runs the class's def of the name shows
+      # every way into it, where types stand on the answer.
+      # : (String, Symbol) -> bool
+      def ways_known?: (String, Symbol) -> bool
+
+      # Whether a call no walk follows can run the def of the name.
+      # : (Symbol) -> bool
+      def unwalked?: (Symbol) -> bool
+
+      # An action that each controller running it reaches only through
+      # before_actions that leave the variable guarded, under each name that an
+      # alias gives it. nil when no controller runs it.
+      # : (String, Symbol, Assigned::Def) -> bool?
+      def action?: (String, Symbol, Assigned::Def) -> bool?
+
+      # Whether each chain that runs the def as a before callback has left
+      # the variable guarded where the def's turn comes. nil when nothing but
+      # a chain is not sure to run it, or no chain does.
+      # : (String, Symbol) -> bool?
+      def callback?: (String, Symbol) -> bool?
+
+      # The same of the chains alone, nil when none runs the def.
+      # : (String, Symbol) -> bool?
+      def chained?: (String, Symbol) -> bool?
+
+      # Whether the before_actions that run for the action leave the
+      # variable guarded: one without a condition ends guarded, whatever ran
+      # before it did, and each one after it that can write the variable
+      # does too. A block callback may write it, and the text of a block is
+      # not read here; the one of `allow_browser`, which a new application
+      # calls, runs ahead of what its controllers add. An around callback can
+      # write it on its way to the action too, wherever it stands in the
+      # chain. With a name, only the callbacks ahead of the one of that name
+      # are asked.
+      # : (Facts::Controller, String, ?ahead: String?) -> bool
+      def guards?: (Facts::Controller, String, ?ahead: String?) -> bool
+
+      # Whether the def that the classes' texts give the callback's name is the
+      # one that the booted app runs: a module put in front of the class may
+      # have its own.
+      # : (Facts::Controller, String) -> bool
+      def answered?: (Facts::Controller, String) -> bool
+
+      # Whether an around callback of the action can write the variable
+      # beside what its yield runs.
+      # : (Facts::Controller, String) -> bool
+      def wrapped?: (Facts::Controller, String) -> bool
+
+      # Whether the variable is still guarded where an around callback of the
+      # action runs what it wraps a second time, as one does that tries the
+      # action again after an error. The first run may then have taken the
+      # value away, and a before callback ahead of the around one does not run
+      # again. Only a type asks, given the callbacks that run from the def
+      # that is asked about on.
+      # : (Facts::Controller, String, Array[Facts::ActionCallback]) -> bool
+      def same_again?: (Facts::Controller, String, Array[Facts::ActionCallback]) -> bool
+
+      # Whether each def that may answer the name on the controller runs its
+      # block one time at most.
+      # : (String, Symbol) -> bool
+      def once?: (String, Symbol) -> bool
+
+      # The def that a callback's name runs on a controller, with its file: the
+      # class's own, or the one of a module that the booted app says answers,
+      # as in the concern where an app keeps `require_login`.
+      # : (String, Symbol) -> [String, Prism::DefNode]?
+      def answering: (String, Symbol) -> [ String, Prism::DefNode ]?
+
+      # Whether something may run the method with no call of it in the text:
+      # a symbol names it, or Ruby calls a method of that name itself.
       # : (Symbol) -> bool
       def named?: (Symbol) -> bool
     end
@@ -243,11 +759,21 @@ module Sigfactory
     class Path
       type state = bool | :gone
 
+      # The nodes, beside the ones that step names, whose every part runs
+      # once. Any other, as `x ||= value` or a `for`, may leave a part out.
+      RUNS: Array[singleton(Prism::Node)]
+
       # The reads that need a value and are not guarded.
       attr_reader bare: Array[Prism::Location]
 
       # How many reads need a value.
       attr_reader needed: Integer
+
+      @raising: ^(String) -> bool
+
+      @asked: Set[Integer]
+
+      @within: Symbol?
 
       @path: String
 
@@ -261,8 +787,11 @@ module Sigfactory
 
       @walk: Walk
 
-      # : (Walk, String, Symbol, String, halts: bool) -> void
-      def initialize: (Walk, String, Symbol, String, halts: bool) -> void
+      # Whether the variable is guarded at each asked call, by its place.
+      attr_reader answers: Hash[Integer, bool]
+
+      # : (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer], ?raising: ^(String) -> bool) -> void
+      def initialize: (Walk, String, Symbol, String, halts: bool, ?within: Symbol?, ?asked: Set[Integer], ?raising: ^(String) -> bool) -> void
 
       # : (Prism::Node?, bool) -> state
       def run: (Prism::Node?, bool) -> state
@@ -273,9 +802,16 @@ module Sigfactory
       def meet: (state, state) -> state
 
       # The state after a part that may not run, or may run more than
-      # once: a write there, or a call that can write, ends the guard.
+      # once: a write there, or a call that can write, ends the guard, and
+      # the part itself may find what its own write left.
       # : (Prism::Node?, state) -> state
       def maybe: (Prism::Node?, state) -> state
+
+      # The state after a call with a block. A block that runs again comes
+      # back to its first line with what its last one left, and one that the
+      # call may keep runs after any other method of the object.
+      # : (Prism::CallNode, Prism::Node, state) -> state
+      def blocked: (Prism::CallNode, Prism::Node, state) -> state
 
       # : (Prism::Node) -> bool
       def writes?: (Prism::Node) -> bool
@@ -295,8 +831,9 @@ module Sigfactory
       # : (Prism::Node?) -> Prism::Node?
       def negated: (Prism::Node?) -> Prism::Node?
 
-      # Steps a condition that test reads: only the value of a write in it
-      # runs code; the test itself reads the variable as guarded.
+      # Steps a condition that test reads: only the value of a write in it and
+      # what a safe call is given run code; the test itself reads the variable
+      # as guarded.
       # : (Prism::Node?, state) -> state
       def tested: (Prism::Node?, state) -> state
 
@@ -311,15 +848,70 @@ module Sigfactory
       # : (Prism::Node?, state) -> state
       def step: (Prism::Node?, state) -> state
 
+      # : (Prism::Node?, state) -> state
+      def walked: (Prism::Node?, state) -> state
+
+      # : (Prism::Node?, state) -> state
+      def stepped: (Prism::Node?, state) -> state
+
       # A read of the variable: one that only tests it needs no value.
       # : (Prism::InstanceVariableReadNode, state) -> void
       def read: (Prism::InstanceVariableReadNode, state) -> void
+
+      # Whether a rescue finds the object that the first statement builds:
+      # `@book = Book.new(...)` stores nothing, so an error that only a
+      # store raises comes from a statement after it.
+      # : (Prism::BeginNode) -> bool
+      def made?: (Prism::BeginNode) -> bool
+
+      # Whether a break may leave the loop from the part. One of a loop in it
+      # counts too, and one of a block or a def does not.
+      # : (Prism::Node?) -> bool
+      def broken?: (Prism::Node?) -> bool
+
+      # Whether a clause runs the body again.
+      # : (Prism::Node?) -> bool
+      def retried?: (Prism::Node?) -> bool
+
+      # Whether each clause names errors that only a store raises.
+      # : (Prism::RescueNode?) -> bool
+      def stores_only?: (Prism::RescueNode?) -> bool
 
       # : (Prism::RescueNode?, state) -> state
       def rescues: (Prism::RescueNode?, state) -> state
 
       # : (Prism::CallNode, state) -> state
       def call: (Prism::CallNode, state) -> state
+
+      # : ([String, Symbol], bool) -> void
+      def reached: ([ String, Symbol ], bool) -> void
+
+      # Whether the call on self goes on to the action only where the
+      # variable holds a value.
+      # : (Prism::CallNode) -> bool
+      def leads_held?: (Prism::CallNode) -> bool
+
+      # Whether the call on self is given the variable's value and goes on to
+      # the action only where that is one.
+      # : (Prism::CallNode) -> bool
+      def passes_held?: (Prism::CallNode) -> bool
+    end
+
+    # The walk of a def for the value of one of its parameters, which no line
+    # of the def writes. What the def does to the variable that was passed is
+    # the caller's to ask.
+    class PassedPath < Path
+      private
+
+      # : (Prism::Node?) -> bool
+      def ours?: (Prism::Node?) -> bool
+
+      # The sites say whether the variable is guarded, not the parameter.
+      # : ([String, Symbol], bool) -> void
+      def reached: ([ String, Symbol ], bool) -> void
+
+      # : (Prism::CallNode) -> bool
+      def leads_held?: (Prism::CallNode) -> bool
     end
   end
 end

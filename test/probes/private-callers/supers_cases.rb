@@ -1,0 +1,24 @@
+# [name, source, run-time expression, target]: the type written for the target must hold the value.
+# A super in front of a private method or an initialize hands it values that
+# no call of its name shows: from a prepended module, a class made at run
+# time, or a singleton. A computed send reaches it from code that runs on
+# every object, or on this one.
+CASES = [
+  ["PS0 control", "class Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\n", "c = Cart.new; c.show; c.title", "Cart#title"],
+  ["PS1 a computed send in the superclass", "class Base\n  def run(n, v) = send(n, v)\nend\nclass Cart < Base\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\n", "c = Cart.new; c.show; c.run(['lo','ud'].join, 5); c.title", "Cart#title"],
+  ["PS2 a computed send in an included module", "module Runs\n  def run(n, v) = send(n, v)\nend\nclass Cart\n  include Runs\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\n", "c = Cart.new; c.show; c.run(['lo','ud'].join, 5); c.title", "Cart#title"],
+  ["PS3 a computed send in Object", "class Object\n  def run(n, v) = send(n, v)\nend\nclass Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\n", "c = Cart.new; c.show; c.run(['lo','ud'].join, 5); c.title", "Cart#title"],
+  ["PS4 a computed send at the top", "def run(n, v) = send(n, v)\nclass Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\n", "c = Cart.new; c.show; c.send(:run, ['lo','ud'].join, 5); c.title", "Cart#title"],
+  ["PS5 a prepended module's super", "module Loud\n  def loud(x) = super(5)\nend\nclass Cart\n  prepend Loud\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\n", "c = Cart.new; c.show; c.title", "Cart#title"],
+  ["PS6 a singleton method's super", "class Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\nclass Other\n  def go(c)\n    def c.loud(x) = super(5)\n    c\n  end\nend\n", "c = Cart.new; Other.new.go(c); c.show; c.title", "Cart#title"],
+  ["PS7 a computed send in a module's block", "class Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\nclass Other\n  def go(c, n) = c.instance_eval { send(n, 5) }\nend\n", "c = Cart.new; c.show; Other.new.go(c, ['lo','ud'].join); c.title", "Cart#title"],
+  ["PS8 a class made at run time", "class Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\nclass Other\n  def go = Class.new(Cart) { def loud(x) = super(5) }\nend\n", "c = Other.new.go.new; c.show; c.title", "Cart#title"],
+  ["PS9 control", "class Cart\n  def initialize(text) = @title = text\n  def title = @title\n  def self.open = new(\"a\")\nend\n", "Cart.open.title", "Cart#title"],
+  ["PS10 a class made at run time", "class Cart\n  def initialize(text) = @title = text\n  def title = @title\n  def self.open = new(\"a\")\nend\nclass Other\n  def go = Class.new(Cart) { def initialize(x) = super(5) }\nend\n", "Other.new.go.new('a').title", "Cart#title"],
+  ["PS11 a prepended module", "module Loud\n  def initialize(x) = super(5)\nend\nclass Cart\n  prepend Loud\n  def initialize(text) = @title = text\n  def title = @title\n  def self.open = new(\"a\")\nend\n", "Cart.open.title", "Cart#title"],
+  ["PS12 a named subclass", "class Cart\n  def initialize(text) = @title = text\n  def title = @title\n  def self.open = new(\"a\")\nend\nclass Box < Cart\n  def initialize(x) = super(5)\nend\n", "Box.new('a').title", "Cart#title"],
+  ["PS13 a prepend from elsewhere", "class Cart\n  def initialize(text) = @title = text\n  def title = @title\n  def self.open = new(\"a\")\nend\nmodule Loud\n  def initialize(x) = super(5)\nend\nCart.prepend(Loud)\n", "Cart.open.title", "Cart#title"],
+  ["PS14 a prepended module's bare super", "module Loud\n  def initialize(x)\n    x = 5\n    super\n  end\nend\nclass Cart\n  prepend Loud\n  def initialize(text) = @title = text\n  def title = @title\n  def self.open = new(\"a\")\nend\n", "Cart.open.title", "Cart#title"],
+  ["PS15 define_method of a computed name", "class Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\nclass Box < Cart\n  def self.make(n) = define_method(n) { |x| super(5) }\nend\n", "Box.make(['lo','ud'].join); c = Box.new; c.show; c.title", "Cart#title"],
+  ["PS16 a subclass under a computed superclass", "class Cart\n  def show = loud(\"a\")\n  def title = @title\n  private def loud(text) = @title = text\nend\nclass Box < Cart.itself\n  def loud(x) = super(5)\nend\n", "c = Box.new; c.show; c.title", "Cart#title"]
+].freeze

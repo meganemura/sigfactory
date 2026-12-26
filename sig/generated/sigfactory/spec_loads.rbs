@@ -1,0 +1,127 @@
+# Generated from lib/sigfactory/spec_loads.rb with RBS::Inline
+
+module Sigfactory
+  # Which files run ahead of the groups of a spec file, and which libraries
+  # those files require, when RSpec runs that file alone. A module that one
+  # spec file's require registers is not there for another file's groups,
+  # and a helper's configuration counts only for a file that loads the
+  # helper. It is pure: the paths of the app's Ruby files, a reader of
+  # their text, and the text of `.rspec` in. It knows Prism and nothing of
+  # Steep or files.
+  #
+  # Only what a text says for sure counts: a require at the top of a file,
+  # of a literal name, or of each file of a literal pattern. A require in a
+  # condition, after a line that may return, or, in the spec file itself,
+  # after its first group, is left out, so a group may have less than it
+  # has at run time and never more.
+  class SpecLoads
+    # The calls between a pattern and the each that change only the order.
+    ORDERS: Set[Symbol]
+
+    @reached: Hash[String, [ Set[String], Set[String] ]]
+
+    @own: Hash[[ String, bool ], [ Array[String], Array[String] ]]
+
+    @first: Array[String]
+
+    @read: ^(String) -> String
+
+    @known: Set[String]
+
+    @paths: Array[String]
+
+    # @rbs paths: Array[String] -- from the root
+    # @rbs options: String -- the text of .rspec
+    # @rbs &read: (String) -> String
+    # : (Array[String], options: String) { (String) -> String } -> void
+    def initialize: (Array[String], options: String) { (String) -> String } -> void
+
+    # The names .rspec has RSpec require before any spec file. RSpec runs
+    # the file as ERB first, and a tag may drop or repeat the lines after
+    # it, so a file with one says nothing here.
+    # @rbs options: String
+    # : (String) -> Array[String]
+    def self.required: (String) -> Array[String]
+
+    # The files whose code runs with the groups of the spec file, with the
+    # file itself.
+    # @rbs path: String
+    # : (String) -> Set[String]
+    def files: (String) -> Set[String]
+
+    # The libraries' files that those require, by the names they give.
+    # @rbs path: String
+    # : (String) -> Set[String]
+    def features: (String) -> Set[String]
+
+    private
+
+    # @rbs path: String
+    # : (String) -> [Set[String], Set[String]]
+    def reached: (String) -> [ Set[String], Set[String] ]
+
+    # The app's files a file requires, and the other names it requires.
+    # @rbs path: String
+    # @rbs top: String -- the folder RSpec puts on the load path
+    # @rbs spec: bool -- whether to stop at the file's first group
+    # : (String, String, spec: bool) -> [Array[String], Array[String]]
+    def own: (String, String, spec: bool) -> [ Array[String], Array[String] ]
+
+    # The app's files that a name on the load path can mean. RSpec adds
+    # the folder of the specs and lib/. Which of two files loads is not
+    # read, so such a name gives neither, and it is no library's.
+    # @rbs name: String
+    # @rbs top: String
+    # : (String, String) -> Array[String]
+    def local: (String, String) -> Array[String]
+
+    # The app's file at a path from the root, where there is one.
+    # @rbs path: String
+    # : (String) -> Array[String]
+    def ruby: (String) -> Array[String]
+
+    # The files that `Dir[...].each { |file| require file }` loads.
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> Array[String]
+    def pattern: (Prism::CallNode, String) -> Array[String]
+
+    # The list a chain of calls that only order it starts from.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::CallNode?
+    def unordered: (Prism::Node?) -> Prism::CallNode?
+
+    # Whether an each requires each value it is given and does nothing else.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def requires_each?: (Prism::CallNode) -> bool
+
+    # The path from the root that an argument spells: a literal from the
+    # folder RSpec runs in, which is the root, or one joined to Rails.root
+    # or to the file's own folder.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> String?
+    def place: (Prism::Node, String) -> String?
+
+    # What a folder argument means: `__dir__`, or `__FILE__`, which
+    # File.expand_path takes as a folder too.
+    # @rbs node: Prism::Node?
+    # @rbs path: String
+    # : (Prism::Node?, String) -> String?
+    def folder: (Prism::Node?, String) -> String?
+
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[String]?
+    def strings: (Array[Prism::Node]) -> Array[String]?
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def only: (Prism::CallNode) -> Prism::Node?
+
+    # Whether the statement may end the file before its last line.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def leaves?: (Prism::Node) -> bool
+  end
+end

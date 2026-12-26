@@ -1,0 +1,1 @@
+- A number of a library's object that some code gives a length of time, as in `http.open_timeout = 1.hour`, was typed `Integer` where another method, a symbol such as `map(&:open_timeout)`, or a second name read it, though it gives the length of time back. Such a read is now untyped. The method that only writes it keeps its type.

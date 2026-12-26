@@ -11,7 +11,7 @@ CASES = [
   ["k9 binding get", "class Q\n  def get\n    h = { \"a\" => 1 }\n    binding.local_variable_get(:h)[\"b\"] = \"s\"\n    h[\"b\"]\n  end\nend\n", "Q.new.get"],
   ["k10 default proc", "class Q\n  def get\n    h = { \"a\" => 1 }\n    h.default_proc = proc { |hh, k| hh[k] = \"s\" }\n    h[\"b\"]\n    h.fetch(\"b\")\n  end\nend\n", "Q.new.get"],
   ["k11 ivar hash returned", "class Q\n  def initialize = @h = { \"a\" => 1 }\n  def table = @h\n  def get = @h[\"b\"]\nend\n", "q = Q.new; q.table[\"b\"] = \"s\"; q.get"],
-  ["k12 instance_variable_get", "class Q\n  def initialize = @h = { \"a\" => 1 }\n  def get = @h[\"b\"]\nend\n", "q = Q.new; q.instance_variable_get(:@h)[\"b\"] = \"s\"; q.get"],
+  ["k12 instance_variable_get", "class Q\n  def initialize = @h = { \"a\" => 1 }\n  def get = @h[\"b\"]\nend\nclass Poke\n  def self.go(q)\n    q.instance_variable_get(:@h)[\"b\"] = \"s\"\n  end\nend\n", "q = Q.new; Poke.go(q); q.get"],
   ["k13 merge! self chain", "class Q\n  def get\n    h = { \"a\" => 1 }\n    h.merge!({}).store(\"b\", \"s\")\n    h[\"b\"]\n  end\nend\n", "Q.new.get"],
   ["k14 values alias of nested", "class Q\n  def get\n    h = { \"a\" => { \"x\" => 1 } }\n    h.values.first[\"y\"] = \"s\"\n    h[\"a\"][\"y\"]\n  end\nend\n", "Q.new.get"],
   ["k15 fetch nested alias", "class Q\n  def get\n    h = { \"a\" => { \"x\" => 1 } }\n    inner = h.fetch(\"a\")\n    inner[\"y\"] = \"s\"\n    h[\"a\"][\"y\"]\n  end\nend\n", "Q.new.get"],

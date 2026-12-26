@@ -1,0 +1,130 @@
+# Generated from lib/sigfactory/reading/compiled.rb with RBS::Inline
+
+module Sigfactory
+  module Reading
+    # What the compiled files of the libraries may do that no Ruby text shows:
+    # write an instance variable, or build an object with no `initialize`. C
+    # and Rust name a variable and a class by strings, which the compiled file
+    # keeps, so this asks for the strings and never for the source, which a
+    # gem built for a platform does not ship.
+    #
+    # A compiled file is taken to write on the classes of its own gem and on
+    # those it names. Ruby's own classes made in Ruby's binary are Signed's:
+    # their signatures come with Ruby.
+    class Compiled
+      # The functions of Ruby's API that write a variable, and the method.
+      WRITES: Regexp
+
+      # The functions that make a name from a value, and a format that makes
+      # one: a file that has one of these may write a variable that it does not spell.
+      MAKES: Regexp
+
+      # The functions that build an object without `initialize`, and the method.
+      BUILDS: Regexp
+
+      # Rust keeps its strings with nothing between them, so there a name may
+      # stand in the middle of a word.
+      RUNS_ON: String
+
+      # The folder of a gem, as RubyGems and Bundler lay it out: a compiled
+      # file may lie in a folder of extensions, under the same name.
+      GEM: Regexp
+
+      # The bytes of a word, of a number, and the one a variable starts with.
+      WORD: Set[Integer?]
+
+      DIGITS: Range[Integer]
+
+      AT: Integer
+
+      # One compiled file: `root` names its gem with its version, nil where no
+      # layout shows it. `text` is nil where no one can read the file. `words`
+      # keeps which names were asked for and whether the text spells them.
+      class Library < Data
+        attr_reader root(): String?
+
+        attr_reader writes(): bool
+
+        attr_reader makes(): bool
+
+        attr_reader builds(): bool
+
+        attr_reader runs_on(): bool
+
+        attr_reader words(): Hash[String, bool]
+
+        attr_reader text(): String?
+
+        def self.new: (String? root, bool writes, bool makes, bool builds, bool runs_on, Hash[String, bool] words, String? text) -> instance
+                    | (root: String?, writes: bool, makes: bool, builds: bool, runs_on: bool, words: Hash[String, bool], text: String?) -> instance
+
+        def self.members: () -> [ :root, :writes, :makes, :builds, :runs_on, :words, :text ]
+
+        def members: () -> [ :root, :writes, :makes, :builds, :runs_on, :words, :text ]
+      end
+
+      @reached: Hash[String, Array[Library]]
+
+      @roots: Hash[String, Set[String]]
+
+      @shared: Set[String]
+
+      @libraries: Array[Library]?
+
+      @classes: Classes
+
+      # @rbs classes: Classes
+      # : (Classes) -> void
+      def initialize: (Classes) -> void
+
+      # Whether a compiled file may write the variable on an object with these
+      # ancestors. A name in angle brackets is the class itself.
+      # @rbs name: Symbol
+      # @rbs line: Enumerable[String]
+      # : (Symbol, Enumerable[String]) -> bool
+      def writes?: (Symbol, Enumerable[String]) -> bool
+
+      # Whether a compiled file may build an object of the class, or of one
+      # above it, and so run no `initialize`.
+      # @rbs name: String
+      # : (String) -> bool
+      def builds?: (String) -> bool
+
+      private
+
+      # The compiled files that may hold an object of the class: those of a
+      # gem that defines a method of it, and those that spell its name.
+      # @rbs name: String
+      # : (String) -> Array[Library]
+      def reaching: (String) -> Array[Library]
+
+      # @rbs library: Library
+      # @rbs word: String
+      # : (Library, String) -> bool
+      def spells?: (Library, String) -> bool
+
+      # Whether the name stands in the text as a word of its own. Taking every
+      # word out of the files once was refused: they hold some 330,000, which
+      # took over two seconds of each run, and an app asks for about a hundred.
+      # A pattern with what may stand around the name took longer still. A
+      # digit starts no word, so what stands behind one is a word, unless the
+      # digit ends another.
+      # @rbs text: String
+      # @rbs word: String
+      # : (String, String) -> bool
+      def apart?: (String, String) -> bool
+
+      # The gems whose text defines a method of the class.
+      # @rbs name: String
+      # : (String) -> Set[String]
+      def roots: (String) -> Set[String]
+
+      # : () -> Array[Library]
+      def libraries: () -> Array[Library]
+
+      # @rbs path: String
+      # : (String) -> Library
+      def read: (String) -> Library
+    end
+  end
+end

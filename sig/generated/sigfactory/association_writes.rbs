@@ -1,0 +1,138 @@
+# Generated from lib/sigfactory/association_writes.rb with RBS::Inline
+
+module Sigfactory
+  # What Active Record takes for the target of a belongs_to: its writer
+  # raises AssociationTypeMismatch for a value that is no object of the
+  # class, other than nil and false, before it writes anything. So a method
+  # whose every run hands a parameter there, as `create!(user: user)` does,
+  # never comes back with another value. It is pure: the associations, the
+  # definitions of the app's code, and what a call reaches in; the class
+  # that each place of the call takes out. It knows Prism and Active
+  # Record's names, and nothing of the checker or files. Whether the app
+  # holds the bodies that raise is a shipped contract's to say
+  # (Contracts.unraised), and the caller asks it first.
+  #
+  # Only a belongs_to of one class counts. A polymorphic one takes any
+  # record, and a has_one may go through another association, which raises
+  # elsewhere or not at all.
+  class AssociationWrites
+    # The method that raises, as the contract names it.
+    RAISES: String
+
+    # The class methods that hand their keywords to a new record's writers,
+    # and the instance methods that hand them to the record's own.
+    MAKES: Array[String]
+
+    ASSIGNS: Array[String]
+
+    # What a text holds that may make an object with none of Ruby's methods,
+    # which may answer `is_a?` as another one does. `undef: :replace` is a
+    # key, as String#encode takes it. A mock of Minitest is such an object
+    # that a boot need not load.
+    BARE: Regexp
+
+    # What runs between such a call and the writer, on the record.
+    BETWEEN: Array[String]
+
+    @given: Hash[[ String, String, bool ], Integer]
+
+    @modules: Set[String]
+
+    @definitions: Array[Redefined::Definition]
+
+    @related: ^(String) -> Array[String]
+
+    @columns: Hash[String, Set[String]]
+
+    @models: Hash[String, Hash[String, String]]
+
+    # Whether the app's code may make an object that passes for one of
+    # another class: a text writes such a class, or names one that the
+    # booted app holds (StandIns).
+    # @rbs texts: Hash[String, String]
+    # @rbs stand_ins: Array[String] -- the classes of the booted app whose objects do not have Ruby's own is_a?
+    # : (Hash[String, String], Array[String]) -> bool
+    def self.stood_in?: (Hash[String, String], Array[String]) -> bool
+
+    # The names that a text gives a method on one object: a `def self.tag` or a
+    # `class << self` in a block or in another def, where self is the object
+    # that the code runs on, a `def order.tag` anywhere, and what
+    # define_singleton_method makes, called or named. nil among them is a
+    # name that the text does not write.
+    # @rbs text: String
+    # : (String) -> Array[String?]
+    def self.on_objects: (String) -> Array[String?]
+
+    # The method of Ruby's that gives one object a method.
+    ONE_OBJECT: Symbol
+
+    # The name that a symbol or a string writes, or nil.
+    # @rbs node: Prism::node?
+    # : (Prism::node?) -> String?
+    def self.written: (Prism::node?) -> String?
+
+    # models gives each model's belongs_to associations with the class each
+    # takes, and columns the names whose writers Active Record makes for it,
+    # all by the model's name as the checker spells it. related gives the
+    # classes and modules that may answer for a model: those above it and
+    # those below. modules names the modules of the app.
+    # @rbs models: Hash[String, Hash[String, String]]
+    # @rbs columns: Hash[String, Set[String]]
+    # @rbs related: ^(String) -> Array[String]
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs modules: Set[String]
+    # : (Hash[String, Hash[String, String]], Hash[String, Set[String]], ^(String) -> Array[String], Array[Redefined::Definition], Set[String]) -> void
+    def initialize: (Hash[String, Hash[String, String]], Hash[String, Set[String]], ^(String) -> Array[String], Array[Redefined::Definition], Set[String]) -> void
+
+    # The class that each place of a call takes, with whether Active Record
+    # asks for it before code of the app may end the run; nothing where one
+    # of the methods it may reach is no such writer.
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Array[String] -- the methods the call may reach, as the checker names them
+    # : (Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]]
+    def of: (Prism::CallNode, Array[String]) -> Hash[Needs::place, [ String, bool ]]
+
+    # How many places of the app's texts may give the model a method of the
+    # name in place of Active Record's: on the model, on a class or a module
+    # above or below it, on a module that code may mix into it later, or on
+    # an owner that the text does not show.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> Integer
+    def givers: (String, String, bool) -> Integer
+
+    private
+
+    # @rbs call: Prism::CallNode
+    # @rbs key: String
+    # : (Prism::CallNode, String) -> Hash[Needs::place, [String, bool]]
+    def places: (Prism::CallNode, String) -> Hash[Needs::place, [ String, bool ]]
+
+    # The associations among the keywords of a call. Rails assigns them in
+    # the order they are written, so a writer of the app's own that comes
+    # earlier may end the run first.
+    # @rbs call: Prism::CallNode
+    # @rbs owner: String
+    # @rbs targets: Hash[String, String]
+    # : (Prism::CallNode, String, Hash[String, String]) -> Hash[Needs::place, [String, bool]]
+    def keywords: (Prism::CallNode, String, Hash[String, String]) -> Hash[Needs::place, [ String, bool ]]
+
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # : (String, String, bool) -> bool
+    def given?: (String, String, bool) -> bool
+
+    # @rbs definition: Redefined::Definition
+    # @rbs related: Set[String]
+    # @rbs singleton: bool
+    # : (Redefined::Definition, Set[String], bool) -> bool
+    def reaches?: (Redefined::Definition, Set[String], bool) -> bool
+
+    # The last part of a name, since a text may write less of it.
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+  end
+end

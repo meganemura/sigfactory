@@ -1,0 +1,124 @@
+# Generated from lib/sigfactory/ends/text_ends.rb with RBS::Inline
+
+module Sigfactory
+  # The defs whose text alone says what they give: every way out ends with a
+  # literal, or with a local that only literals write. It is pure: a Ruby text
+  # in, the type of each such def by its line out. It knows Prism and nothing
+  # of Steep, Rails, or files.
+  #
+  # A rule that doubts what the checker says of a line, since another method
+  # may answer a call there or a list may hold something else, takes the type
+  # of the whole def away: the value of the line may go on in a local. A list
+  # that the last line writes is an Array whatever the lines above it did, so
+  # such a def needs nothing of the checker. What a container holds is
+  # untyped here, as the lines above decide that.
+  #
+  # Code that replaces the def is no matter of this file: the caller asks for
+  # it as for any other def.
+  module TextEnds
+    LITERALS: Hash[singleton(Prism::Node), String]
+
+    # The calls that run code which may leave the def or write its locals
+    # with no word of it in the text.
+    UNSEEN: Set[Symbol]
+
+    # The calls whose block is a body of its own, which a return may leave
+    # and not the def.
+    BODIES: Array[Symbol]
+
+    # What an operator that writes a local again gives, by the type that the
+    # local had. An Array's `+` is an Array whatever it is given.
+    KEPT: Hash[String, Array[Symbol]]
+
+    # The type of each def of the text that its ways out settle, by the line
+    # it starts on. Two defs on one line say nothing. defined has the names of
+    # the operators that the texts define, which may answer in place of
+    # Ruby's own.
+    # @rbs text: String
+    # @rbs defined: Set[Symbol]
+    # : (String, ?Set[Symbol]) -> Hash[Integer, String]
+    def self.of: (String, ?Set[Symbol]) -> Hash[Integer, String]
+
+    # The ways out of one def.
+    class Ends
+      @asked: Set[Symbol]
+
+      @nodes: Array[Prism::Node]
+
+      @defined: Set[Symbol]
+
+      @def: Prism::DefNode
+
+      # @rbs node: Prism::DefNode
+      # @rbs defined: Set[Symbol]
+      # : (Prism::DefNode, Set[Symbol]) -> void
+      def initialize: (Prism::DefNode, Set[Symbol]) -> void
+
+      # nil where a way out has a value that the text does not settle, or where
+      # each gives nil.
+      # : () -> String?
+      def found: () -> String?
+
+      private
+
+      # Whether the def runs code that no node of it shows.
+      # : () -> bool
+      def hidden?: () -> bool
+
+      # A node and what is below it, but for what is below one that the block
+      # passes over. The body of a def is not run here, and its receiver is:
+      # `def (count = given).label = 1` writes the local.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) { (Prism::Node) -> boolish } -> Array[Prism::Node]
+      def below: (Prism::Node?) { (Prism::Node) -> boolish } -> Array[Prism::Node]
+
+      # Whether a call may run code that no node here shows: by its own name,
+      # or by the name it is given.
+      # : (Prism::CallNode) -> bool
+      def unseen?: (Prism::CallNode) -> bool
+
+      # The types of what a node gives: nil among them for a value that the
+      # text does not settle, and none where control goes elsewhere.
+      # : (Prism::Node?) -> Array[String?]
+      def of: (Prism::Node?) -> Array[String?]
+
+      # The body gives nothing where an else runs after it. An ensure gives
+      # nothing: a return in it is a way out of its own.
+      # : (Prism::BeginNode) -> Array[String?]
+      def body: (Prism::BeginNode) -> Array[String?]
+
+      # : (Prism::RescueNode) -> Array[String?]
+      def rescued: (Prism::RescueNode) -> Array[String?]
+
+      # An assignment by a method, as in `card.name = "a"`, gives the value on
+      # its right. A call of `raise` settles nothing: any class may have a
+      # method of the name.
+      # : (Prism::CallNode) -> Array[String?]
+      def called: (Prism::CallNode) -> Array[String?]
+
+      # A local that a statement of the def's own body writes before the read
+      # holds what one of its writes gave, so those must agree.
+      # : (Prism::LocalVariableReadNode) -> Array[String?]
+      def local: (Prism::LocalVariableReadNode) -> Array[String?]
+
+      # Whether anything but a write with a value of its own binds the name:
+      # a parameter, one of a block's, a multiple write, a pattern, a rescue.
+      # : (Symbol) -> bool
+      def bound?: (Symbol) -> bool
+
+      # Whether a statement of the def's own body writes the local before the
+      # read. What a rescue reads may come before each of them.
+      # : (Prism::LocalVariableReadNode) -> bool
+      def written_before?: (Prism::LocalVariableReadNode) -> bool
+
+      # Whether the statement is a write of the name, also through another:
+      # `a = b = []`.
+      # : (Prism::Node?, Symbol) -> bool
+      def writes?: (Prism::Node?, Symbol) -> bool
+    end
+
+    WRITES: Array[singleton(Prism::Node)]
+
+    BINDS: Array[singleton(Prism::Node)]
+  end
+end

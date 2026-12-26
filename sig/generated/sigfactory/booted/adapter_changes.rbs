@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/booted/adapter_changes.rb with RBS::Inline
+
+module Sigfactory
+  module AdapterChanges
+    # The gems whose definitions are Rails's own.
+    GEMS: Array[String]
+
+    # What Active Record runs on each new connection.
+    CONFIGURE: Symbol
+
+    # What only bin/rails dbconsole calls. It hands the process to the
+    # shell of the database and opens no connection.
+    CONSOLE: Array[Symbol]
+
+    # The first change found, as the end of a sentence, nil for none.
+    # @rbs pool: untyped
+    # : (untyped) -> String?
+    def self.of: (untyped) -> String?
+
+    # The app's own set-up of a SQLite connection where its text does not
+    # show that it leaves the types alone. Each override that super reaches
+    # is read, down to Active Record's own.
+    # @rbs owner: untyped
+    # : (untyped) -> String?
+    def self.configured: (untyped) -> String?
+
+    # Whether no one but Ruby answers the name for the objects of the class.
+    # @rbs owner: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.ruby?: (untyped, Symbol) -> bool
+
+    # A method of Active Record's that another definition answers for the
+    # objects of the class, or one written into a class of Active Record's.
+    # @rbs owner: untyped
+    # @rbs except: Array[Symbol]
+    # : (untyped, Array[Symbol]) -> String?
+    def self.displaced: (untyped, Array[Symbol]) -> String?
+
+    # Whether the module is Active Record's, by its name. A singleton class
+    # has none and counts as the class it belongs to.
+    # @rbs owner: untyped
+    # : (untyped) -> bool
+    def self.rails?: (untyped) -> bool
+
+    # Whether the text of the method stands in a file of Rails. Ruby gives a
+    # method made from a string the place of the call that made it.
+    # @rbs method: UnboundMethod
+    # : (UnboundMethod) -> bool
+    def self.written_by_rails?: (UnboundMethod) -> bool
+
+    self.@folders: Array[String]?
+
+    # : () -> Array[String]
+    def self.folders: () -> Array[String]
+  end
+end

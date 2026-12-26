@@ -22,6 +22,16 @@ class DeclarationsTest < Minitest::Test
       repo_dir: gems
   YAML
 
+  # A file of the app's that opens a module for one method makes it no
+  # library's, and it may open a library's too.
+  def test_a_module_that_the_app_alone_declares_is_no_librarys
+    Dir.mktmpdir do |dir|
+      Probe.write(dir, "sig/app.rbs", "module Stamped\n  def code: () -> String\nend\nmodule Comparable\n  def code: () -> String\nend\nmodule Ordered = Comparable\nmodule Marked = Stamped\nclass Shelf\nend\n")
+      declared = Sigfactory::Declarations.read(dir, [RBS::EnvironmentLoader.new])
+      assert_equal %w[Comparable Ordered], %w[Stamped Comparable Ordered Marked Shelf String Nowhere].select { declared.library_module?(_1) }
+    end
+  end
+
   # A collection of one invented gem in two versions, and a lock that picks
   # one of them, as `rbs collection install` leaves it: each version beside
   # the metadata Steep checks it against.
@@ -60,6 +70,18 @@ class DeclarationsTest < Minitest::Test
     declarations
   end
 
+  # Some readers empty the list they get as they read it.
+  def test_the_kept_declarations_of_a_text_are_each_callers_own_list
+    text = "class Crate\nend\nclass Lid\nend\n"
+    first = Sigfactory::Declarations.kept("sig/crate.rbs", text)
+    names = first.map { _1.name.to_s }
+    first.clear
+    again = Sigfactory::Declarations.kept("sig/crate.rbs", text)
+    assert_equal %w[Crate Lid], names
+    assert_equal names, again.map { _1.name.to_s }
+    assert_equal ["Lid"], Sigfactory::Declarations.kept("sig/crate.rbs", "class Lid\nend\n").map { _1.name.to_s }
+  end
+
   def test_the_cache_holds_what_the_loaders_read
     Shop.require!(self)
     Dir.mktmpdir do |dir|
@@ -73,6 +95,32 @@ class DeclarationsTest < Minitest::Test
       assert File.file?(cache)
       assert expected == Sigfactory::Declarations.read(dir, libraries, cache: cache), "the read from the cache differs"
     end
+  end
+
+  # The names of the numbers that code may write, which a length of time
+  # may take the place of (DurationSums.given).
+  def test_the_numbers_with_a_writer
+    declared = Sigfactory::Declarations.new
+    declared.add(RBS::Parser.parse_signature(<<~RBS).last)
+      class LanternLedger
+        attr_accessor oil: Integer
+        attr_reader wicks: Integer
+        attr_accessor glass: String
+        attr_accessor self.shelf: Integer
+        def height: () -> (Float | Integer)
+        def height=: (Float) -> Float
+        def name: () -> String
+        def name=: (String) -> String
+        def total: () -> Integer
+      end
+      class LanternPole
+        attr_writer wicks: Integer
+        def height: () -> Integer
+        alias depth height
+        alias depth= height=
+      end
+    RBS
+    assert_equal %w[depth height oil wicks], declared.written_numbers.sort
   end
 
   def test_a_read_with_the_same_files_takes_the_cache
@@ -90,6 +138,80 @@ class DeclarationsTest < Minitest::Test
   # A type alias is a member of the class or module it is written in, so
   # sigfactory names it only where a signature has it. The cache keeps it
   # as it keeps a method. An alias at the top level belongs to none.
+  def test_the_methods_that_take_a_block_in_every_overload
+    text = <<~RBS
+      class Lantern
+        def burn: [A] (?Integer hours) { (Lantern) -> A } -> A
+        def dim: () { () -> void } -> void | (Integer) { () -> void } -> void
+        def each: () { () -> void } -> void | () -> Enumerator[Integer, void]
+        def self.lit: () { () -> void } -> void
+        def wait: () ?{ () -> void } -> void
+        def wick: () -> String
+        alias glow burn
+        alias cord wick
+      end
+    RBS
+    read = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(RBS::Buffer.new(name: "a.rbs", content: text)).last)
+    assert_equal Set["burn", "dim", "lit", "glow"], read.taking_blocks
+  end
+
+  def test_the_pure_readers_are_the_attributes_and_the_marked_methods
+    text = <<~RBS
+      class Lantern::Post
+        attr_reader wick: String?
+        attr_writer oil: Integer
+        attr_accessor self.lit: bool?
+        %a{pure} def glass: () -> String?
+        def glow: %a{pure} () -> String?
+        def wind: () -> String?
+        alias cord wick
+        alias gust wind
+        interface _Lamp
+          %a{pure} def shade: () -> Integer?
+        end
+      end
+    RBS
+    buffer = RBS::Buffer.new(name: Pathname("a.rbs"), content: text)
+    declared = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(buffer).last)
+    assert_equal Set["::Lantern::Post#wick", "::Lantern::Post.lit", "::Lantern::Post#glass", "::Lantern::Post#glow", "::Lantern::Post#cord", "::Lantern::Post::_Lamp#shade"], declared.pure
+  end
+
+  # RBS takes no second declaration of an alias, so sigfactory asks for the
+  # name an alias stands for, read where the alias is written: a neighbor
+  # first, through another alias, and never the alias itself.
+  def test_an_alias_answers_for_what_it_stands_for
+    text = <<~RBS
+      module Lantern
+        class Glass[T]
+          def shine: () -> T
+        end
+        class Pane = Glass
+        class Lamp = Pane
+        class Glow = ::Glow
+        class Wick = Oil
+      end
+      class Glow
+        include Lamps
+      end
+      module Lamps
+        def burn: () -> void
+      end
+      class Loop = Round
+      class Round = Loop
+      class Glass
+      end
+    RBS
+    entries = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(RBS::Buffer.new(name: "a.rbs", content: text)).last).entries
+    # As a library's come, from the cache or not.
+    read = Sigfactory::Declarations.new.absorb(entries)
+    assert_equal %w[Lantern::Glass Lantern::Glass Lantern::Glass Glow], %w[Lantern::Glass Lantern::Pane Lantern::Lamp Lantern::Glow].map { read.real_name(_1) }
+    assert_equal ["T"], read.type_params("Lantern::Lamp")
+    assert read.member?("Lantern::Lamp", :instance, "shine")
+    assert read.answers?("Lantern::Glow", :instance, "burn")
+    assert_equal "Lantern::Wick", read.real_name("Lantern::Wick")
+    assert read.alias?(read.real_name("Loop"))
+  end
+
   def test_a_type_alias_is_a_member_of_where_it_is_written
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")
@@ -243,11 +365,11 @@ class DeclarationsClaimsTest < Minitest::Test
                  claims({ "sig/crate.rbs" => CRATE }).namespaces.map { [_1.name, _1.kind, _1.at] }
   end
 
-  # An interface is no module. An alias's name is not its class's, and a
+  # An interface is no module, an alias's name is not its class's, and a
   # name that resolves to nothing declared names nothing to hold against
-  # the app, so neither has a name.
+  # the app, so none of them has a name.
   def test_a_superclass_and_a_mixin_are_claimed_by_the_name_rbs_resolves
-    assert_equal [["Crate", "superclass", "Box"], ["Crate", "include", "Stackable"], ["Crate", "extend", "Ordering"],
+    assert_equal [["Crate", "superclass", "Box"], ["Crate", "include", "Stackable"], ["Crate", "include", nil], ["Crate", "extend", "Ordering"],
                   ["Crate::Lid", "superclass", "Box"], ["Pallet", "superclass", nil], ["Bin", "superclass", nil]],
                  claims({ "sig/crate.rbs" => CRATE }).relations.map { [_1.owner, _1.how, _1.name] }
   end
@@ -301,5 +423,22 @@ class DeclarationsClaimsTest < Minitest::Test
   def test_a_mixin_asks_for_its_owners_ancestors_whatever_it_names
     request = claims({ "sig/depot.rbs" => "class Crate\n  include Unknown\nend\nclass Lid < Unknown\nend\n" }).request
     assert_equal [true, false], [request["Crate"].ancestors, request["Lid"].ancestors]
+  end
+
+  def test_the_names_that_some_text_declares_never_to_return
+    texts = ["module Kernel\n  def stop!: () -> bot\n  alias halt stop!\n  def go: () -> void\nend\n", "class Box\n  def self.fail: (Integer) -> bot | () -> nil\n  alias size length\nend\n", "class Crate\n  alias quit halt\n  def each: () { () -> bot } -> void\nend\n"]
+    assert_equal Set[:stop!, :halt, :fail, :quit], Sigfactory::Declarations.stopping(texts)
+    assert_empty Sigfactory::Declarations.stopping(["class Box\n  def go: () -> void\nend\n"])
+  end
+
+  def test_an_answer_is_asked_again_once_another_declaration_comes
+    read = Sigfactory::Declarations.new
+    read.add(Sigfactory::Declarations.kept("sig/a.rbs", "class Crate\n  include Lids\nend\nmodule Lids\nend\n"))
+    refute read.answers?("Crate", :instance, "seal")
+    read.add(Sigfactory::Declarations.kept("sig/b.rbs", "module Lids\n  def seal: () -> void\nend\n"))
+    assert read.answers?("Crate", :instance, "seal")
+    refute read.answers?("Crate", :instance, "open")
+    read.absorb(Sigfactory::Declarations.new.add(Sigfactory::Declarations.kept("sig/c.rbs", "module Lids\n  def open: () -> void\nend\n")).entries)
+    assert read.answers?("Crate", :instance, "open")
   end
 end

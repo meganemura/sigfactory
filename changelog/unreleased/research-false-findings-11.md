@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a call that hands on a block which may not be there, such as `def rows(&block) = File.open(path, &block)` or `File.open(path, &)`, where the method also runs without a block. One that has to have a block, such as `tap(&block)`, is still reported. A Proc handed on as a block (`rows.map(&label)`) is no longer refused either.

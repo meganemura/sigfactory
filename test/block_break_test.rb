@@ -41,12 +41,12 @@ class BlockBreakTest < Minitest::Test
       SOURCE
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       rbs = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
       refute_includes rbs, "@a:"
-      assert_includes rbs, "accept: (untyped v)"
+      assert_includes rbs, "accept: [Value] (Value v)"
       %w[init read bare reverse direct param wrapper].each do |name|
         assert_match(/def #{name}: .* -> untyped$/, rbs)
       end

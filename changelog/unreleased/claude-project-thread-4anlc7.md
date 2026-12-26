@@ -1,0 +1,1 @@
+- One bad place in an app no longer ends the whole run. A `has_many through:` whose `source:` names no association, or whose class does not load, is untyped with its reason, as one whose `through:` names none already was. A Ruby file with bytes that are no valid UTF-8, a file that names another encoding, and a string such as `"\xFF"` are read like any other.

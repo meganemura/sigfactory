@@ -1,0 +1,256 @@
+# Generated from lib/sigfactory/booted/schema_file.rb with RBS::Inline
+
+module Sigfactory
+  class SchemaFile
+    # The adapters whose types can be decided with no connection. A subclass
+    # of one, such as PostGIS's, may give a column another type.
+    ADAPTERS: Array[String]
+
+    # The statements of a schema file that change no column of a table.
+    SILENT: Set[Symbol]
+
+    # The statements whose first argument names the one thing they make or
+    # change. Any other statement, such as execute, may do anything.
+    NAMED: Set[Symbol]
+
+    # What the versions of a schema file ask the connection about itself.
+    QUESTIONS: Set[Symbol]
+
+    # PostgreSQL's own name of each type that a definition spells another
+    # way. Active Record looks a type up by PostgreSQL's name.
+    POSTGRESQL: Hash[String, String]
+
+    # The type of the values of each of PostgreSQL's range types.
+    RANGES: Hash[String, String]
+
+    # A column whose type the file does not settle.
+    class Unsettled < StandardError
+    end
+
+    # Gives each pool of the app, and each that a model opens from now on,
+    # what its schema file says. The handler alone is changed, and no class
+    # of Active Record: the app is asked later which of its methods another
+    # definition displaced.
+    # : () -> void
+    def self.install: () -> void
+
+    # @rbs pool: untyped
+    # : (untyped) -> void
+    def self.give: (untyped) -> void
+
+    # The schema file of the pool's database, nil where it has none that
+    # can be read here.
+    # @rbs pool: untyped
+    # : (untyped) -> SchemaFile?
+    def self.read: (untyped) -> SchemaFile?
+
+    # The foreign keys of the table as the file gives them, nil where only
+    # the database can say.
+    # @rbs pool: untyped
+    # @rbs table: String
+    # : (untyped, String) -> Array[untyped]?
+    def self.foreign_keys: (untyped, String) -> Array[untyped]?
+
+    @reached: bool?
+
+    @types: untyped
+
+    @absent: Set[String]
+
+    @domains: Hash[String, String]
+
+    @enums: Set[String]
+
+    @adapter: untyped
+
+    @config: untyped
+
+    attr_reader path: String
+
+    attr_reader columns: Hash[String, Array[untyped]]
+
+    attr_reader primary_keys: Hash[String, untyped]
+
+    attr_reader foreign_keys: Hash[String, Array[untyped]]
+
+    # Why each table that the file names and does not settle is not taken
+    # from it.
+    attr_reader unsettled: Hash[String, String]
+
+    # Why nothing is taken from the file, nil where something may be.
+    attr_reader unread: String?
+
+    # @rbs config: untyped
+    # @rbs path: String
+    # @rbs changed: String?
+    # : (untyped, String, ?String?) -> void
+    def initialize: (untyped, String, ?String?) -> void
+
+    # Raises where the database holds nothing to ask about. One with no
+    # table was made and never loaded, and Rails makes such a file itself
+    # when it is asked for its own version: every table would read as gone.
+    # : () -> void
+    def reach_database: () -> void
+
+    # Whether the database is a SQLite file that is not there. It is not
+    # asked, since Active Record would make an empty one and answer from it.
+    # : () -> bool
+    def missing_database?: () -> bool
+
+    # The schema cache of a pool, which starts from the file. For a table
+    # the file does not settle it asks the database, as Active Record's does.
+    # : () -> untyped
+    def cache: () -> untyped
+
+    # Whether there is a table of the name. Where the database is not there
+    # to say more, one that the file does not name does not exist.
+    # @rbs name: String
+    # : (String) { () -> bool? } -> bool?
+    def exists?: (String) { () -> bool? } -> bool?
+
+    # Asks for a table, and says why the database was needed where it does
+    # not answer.
+    # @rbs name: String
+    # : [T] (String) { () -> T } -> T
+    def asking: [T] (String) { () -> T } -> T
+
+    # Answers a statement of the schema file, as the connection would.
+    # @rbs name: Symbol
+    # : (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
+    def statement: (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
+
+    # @rbs name: Symbol
+    # @rbs args: Array[untyped]
+    # : (Symbol, Array[untyped]) -> untyped
+    def question: (Symbol, Array[untyped]) -> untyped
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def answers?: (Symbol) -> bool
+
+    # What Schema.define asks for a connection while the file runs: every
+    # statement goes to the file's reader.
+    class Statements < BasicObject
+      @file: SchemaFile
+
+      # @rbs file: SchemaFile
+      # : (SchemaFile) -> void
+      def initialize: (SchemaFile) -> void
+
+      # A connection that answers revert would be a recorder of Rails's own.
+      # : (Symbol, ?bool) -> bool
+      def respond_to?: (Symbol, ?bool) -> bool
+
+      # : (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
+      def send: (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
+
+      # : (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
+      def method_missing: (Symbol, *untyped, **untyped) ?{ (untyped) -> void } -> untyped
+    end
+
+    private
+
+    # Runs the file. Its one call, ActiveRecord::Schema[version].define,
+    # is answered here for as long as the file runs, and the method Rails
+    # defines is put back after it. The class it is called on stays Rails's,
+    # so a file of an older version keeps that version's defaults.
+    # : () -> void
+    def run: () -> void
+
+    # : () -> bool
+    def postgresql?: () -> bool
+
+    # Reads the SQL that pg_dump wrote. Its names are those the default
+    # search path finds, so an app that sets another is not read.
+    # : () -> void
+    def read_structure: () -> void
+
+    # @rbs name: String
+    # @rbs table: StructureSql::Table
+    # @rbs structure: StructureSql
+    # : (String, StructureSql::Table, StructureSql) -> void
+    def take: (String, StructureSql::Table, StructureSql) -> void
+
+    # A column of pg_dump's, read as the adapter reads what PostgreSQL lists.
+    # @rbs column: StructureSql::Column
+    # : (StructureSql::Column) -> untyped
+    def structure_column: (StructureSql::Column) -> untyped
+
+    # Runs the SQL of a SQLite schema on a database in memory, which the
+    # adapter then lists as it lists a file.
+    # : () -> void
+    def load_structure: () -> void
+
+    # @rbs reason: String
+    # : (String) -> void
+    def give_up: (String) -> void
+
+    # @rbs table: String
+    # @rbs reason: String
+    # : (String, String) -> void
+    def leave: (String, String) -> void
+
+    # @rbs table: String
+    # @rbs options: Hash[Symbol, untyped]
+    # : (String, Hash[Symbol, untyped]) ?{ (untyped) -> void } -> void
+    def create_table: (String, Hash[Symbol, untyped]) ?{ (untyped) -> void } -> void
+
+    # @rbs table: String
+    # @rbs to: untyped
+    # @rbs options: Hash[Symbol, untyped]
+    # : (String, untyped, Hash[Symbol, untyped]) -> void
+    def add_foreign_key: (String, untyped, Hash[Symbol, untyped]) -> void
+
+    # A foreign key as the database lists it, which names the column it
+    # refers to where the file leaves the usual one out.
+    # @rbs table: String
+    # @rbs to: String
+    # @rbs options: Hash[Symbol, untyped]
+    # : (String, String, Hash[Symbol, untyped]) -> untyped
+    def foreign_key: (String, String, Hash[Symbol, untyped]) -> untyped
+
+    # @rbs table: String
+    # @rbs definition: untyped
+    # @rbs keys: Array[String]
+    # : (String, untyped, Array[String]) -> untyped
+    def column: (String, untyped, Array[String]) -> untyped
+
+    # @rbs name: String
+    # @rbs sql: String
+    # @rbs value: String?
+    # @rbs null: bool
+    # @rbs function: String?
+    # : (String, String, String?, bool, String?, **untyped) -> untyped
+    def postgresql_column: (String, String, String?, bool, String?, **untyped) -> untyped
+
+    # @rbs sql: String
+    # @rbs type: untyped
+    # : (String, untyped) -> untyped
+    def metadata: (String, untyped) -> untyped
+
+    # The default as text, the way a database lists it.
+    # @rbs type: untyped
+    # @rbs value: untyped
+    # : (untyped, untyped) -> String?
+    def default: (untyped, untyped) -> String?
+
+    # The type the adapter gives a column of PostgreSQL: the entry of the
+    # adapter's own map that PostgreSQL's name of the type leads to. The
+    # database adds to that map the types an app or an extension made; of
+    # those, only an enum the file itself makes is known here.
+    # @rbs name: String
+    # @rbs sql: String
+    # : (String, String) -> untyped
+    def postgresql_type: (String, String) -> untyped
+
+    # @rbs word: String
+    # @rbs sql: String
+    # : (String, String) -> untyped
+    def named_type: (String, String) -> untyped
+
+    # The adapter's map of types by name, filled as on a new connection,
+    # with what a gem adds to it, less what it asks the database for.
+    # : () -> untyped
+    def types: () -> untyped
+  end
+end

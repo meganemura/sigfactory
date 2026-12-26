@@ -5,7 +5,10 @@ module Sigfactory
   # .sigfactory/baseline.json holds them, and what a run prints once they are
   # set aside. An entry is a path, a diagnostic id, a message, and how many
   # times the three occur together, with no line, so an edit above a
-  # diagnostic leaves it on the shelf. A diagnostic sigfactory rewrote
+  # diagnostic leaves it on the shelf. The message is held in its shape
+  # (MessageShape), since two runs over the same code can print one type in
+  # two ways, and the shelf would then print a diagnostic it holds. A
+  # diagnostic sigfactory rewrote
   # names what a model does not have, so it never goes on the shelf and is
   # always printed. A read that can be nil before the record is saved is
   # the checker's own finding in the model's words, and code that an app
@@ -86,9 +89,10 @@ module Sigfactory
     # : (untyped, String) -> Entry
     def self.entry_of: (untyped, String) -> Entry
 
-    # @rbs entries: Array[Entry]
-    # : (Array[Entry]) -> Baseline
-    def self.sorted: (Array[Entry]) -> Baseline
+    # The shelf of the keys, each held as often as its counts add up to.
+    # @rbs counts: Array[[[String, String, String], Integer]]
+    # : (Array[[[String, String, String], Integer]]) -> Baseline
+    def self.counted: (Array[[ [ String, String, String ], Integer ]]) -> Baseline
 
     # What a diagnostic is on the shelf by. A line is not part of it.
     # @rbs diagnostic: Diagnostic
@@ -107,7 +111,9 @@ module Sigfactory
     # them more often below what was there than above it. paths names the
     # files the run checked, or nil for all of them; an entry of a file the
     # run did not check is neither hidden nor stale, because the run cannot
-    # know whether it still occurs.
+    # know whether it still occurs. A finding may stand in such a file all the
+    # same, as one on a signature that a checked file contradicts: its entry
+    # hides it, and says nothing of what else the shelf holds there.
     # @rbs diagnostics: Array[Diagnostic]
     # @rbs paths: Array[String]?
     # : (Array[Diagnostic], ?paths: Array[String]?) -> Result

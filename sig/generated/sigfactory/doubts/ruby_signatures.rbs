@@ -1,0 +1,84 @@
+# Generated from lib/sigfactory/doubts/ruby_signatures.rb with RBS::Inline
+
+module Sigfactory
+  # The calls of Ruby's own methods whose signature in RBS says less than what
+  # Ruby gives there: `[].inject { ... }` gives nil, which its signature leaves
+  # out, and `rows.lazy.map { ... }` gives another Lazy, where the signature
+  # says Array. A type that stands on such a call would be wrong, so its def
+  # stays untyped. The checkers go on reading the signature as it is, since a
+  # nil that a list with elements never gives is no news to the code that calls
+  # `inject`. Pure: the checker's calls in, the wrong ones out. It knows
+  # nothing of files, Rails, or Steep.
+  #
+  # The list is what `verification/block_ends` and a run of Ruby's methods by
+  # hand found wrong in rbs 4.2; a signature that RBS corrects leaves it.
+  module RubySignatures
+    # By what the checkers name as reached.
+    LEFT_OUT: Hash[String, String]
+
+    # What a number does with another object that has a `coerce`: Ruby gives
+    # what the operator gives on the two objects of the pair.
+    COERCING: Regexp
+
+    # A number of Ruby's own, by the class or as a literal.
+    NUMBER: Regexp
+
+    # A fold with a block and no start gives nil on what holds nothing. One
+    # with arguments has a start, or names a method and is untyped.
+    FOLDS: Array[String]
+
+    # What Lazy defines again to give another Lazy, and RBS leaves to Enumerable
+    # and Enumerator, which give an Array or what `each` gives.
+    LAZY: Set[String]
+
+    # What an Enumerator hands on from the `each` it was made of, where the
+    # signature names the enumerator.
+    HANDED: Set[String]
+
+    # The class that gives each of them.
+    GIVEN: Hash[String, String]
+
+    ENUMERATORS: Array[String]
+
+    # A type that holds an enumerator: the checkers do not list what `&:uniq`
+    # calls on each.
+    HOLDS: Regexp
+
+    # A type that a signature file gives a name of its own (`type rows =
+    # Enumerator::Lazy[Row]`): the text does not show what it is.
+    NAMED: Regexp
+
+    # `Array(order)` gives what the value's to_a gives, and [] for nil. The
+    # signature says a list of one where the type of the value does not show
+    # a to_a, as a union does not where one part has none.
+    LISTED: Array[String]
+
+    # A type whose to_a the signatures show, so they say a list of any size.
+    LISTS: Regexp
+
+    # A value that has no to_a: a literal, or an object of such a class.
+    SINGLE: Regexp
+
+    # The calls with the place and the reason. A class of the project below
+    # one of the two answers these names as it does, and the checkers print
+    # its name, or `self`, as the receiver, so every such name is held where
+    # the project has one. lists says that the project gives some object a
+    # to_a or a to_ary, and coerces that it gives some object a coerce.
+    # written holds the names of the writers that NilReaders finds in the texts.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs lists: bool
+    # @rbs coerces: bool
+    # @rbs written: Set[String]
+    # : (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[String, Integer, String]]
+    def self.wrong: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool, ?written: Set[String]) -> Array[[ String, Integer, String ]]
+
+    # @rbs call: Parameters::Call
+    # @rbs own: Array[String]
+    # @rbs lists: bool
+    # @rbs coerces: bool
+    # @rbs readers: Set[String]
+    # : (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
+    def self.why: (Parameters::Call, Array[String], bool, bool, Set[String]) -> String?
+  end
+end

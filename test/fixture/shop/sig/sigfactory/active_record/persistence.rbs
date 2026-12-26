@@ -24,15 +24,15 @@ module ::ActiveRecord::Persistence
   def destroy!: () ?{ (untyped) -> untyped } -> untyped
   private def destroy_associations: () ?{ (untyped) -> untyped } -> untyped
   private def destroy_row: () ?{ (untyped) -> untyped } -> untyped
-  def destroyed?: () ?{ (untyped) -> untyped } -> untyped
+  def destroyed?: () -> bool
   def increment: (untyped attribute, ?untyped by) ?{ (untyped) -> untyped } -> untyped
   def increment!: (untyped attribute, ?untyped by, ?touch: untyped) ?{ (untyped) -> untyped } -> untyped
   private def init_internals: () ?{ (untyped) -> untyped } -> untyped
-  def new_record?: () ?{ (untyped) -> untyped } -> untyped
-  def persisted?: () ?{ (untyped) -> untyped } -> untyped
-  def previously_new_record?: () ?{ (untyped) -> untyped } -> untyped
-  def previously_persisted?: () ?{ (untyped) -> untyped } -> untyped
-  def reload: (?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def new_record?: () -> bool
+  def persisted?: () -> bool
+  def previously_new_record?: () -> bool
+  def previously_persisted?: () -> bool
+  def reload: (?untyped) -> self
   def save: (**untyped options) ?{ (untyped) -> untyped } -> untyped
   def save!: (**untyped options) ?{ (untyped) -> untyped } -> untyped
   private def strict_loaded_associations: () ?{ (untyped) -> untyped } -> untyped

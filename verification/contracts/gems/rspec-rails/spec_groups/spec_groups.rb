@@ -48,6 +48,39 @@ module Contracts
       AbstractController::Helpers::Resolution#modules_for_helpers AbstractController::Helpers::ClassMethods#helper]
     routed_tests HELPER, by: %w[ActionView::TestCase::Behavior#setup_with_controller ActionView::TestCase::Behavior#method_missing]
 
+    # `helper` gives the view of the group's test controller, which stands
+    # below Action Controller's base as the app's own controllers do.
+    stands_on "rspec-rails", "lib/rspec/rails/example/helper_example_group.rb" => [
+      "RSpec::Rails::HelperExampleGroup#helper: _view.tap do |v|",
+      "RSpec::Rails::HelperExampleGroup#helper: v.extend(ApplicationHelper) if defined?(ApplicationHelper)"
+    ]
+    stands_on "actionview",
+      "lib/action_view/test_case.rb" => [
+        "ActionView::TestCase::Behavior#view: view = @controller.view_context",
+        "ActionView::TestCase::Behavior#view: view.singleton_class.include(_helpers)",
+        "ActionView::TestCase::Behavior#setup_with_controller: controller_class = Class.new(ActionView::TestCase::TestController)"
+      ],
+      "lib/action_view/rendering.rb" => [
+        "ActionView::Rendering#view_context: view_context_class.new(lookup_context, view_assigns, self)",
+        "ActionView::Rendering#view_context_class: self.class.view_context_class",
+        "ActionView::Rendering::ClassMethods#view_context_class: @view_context_class ||= build_view_context_class(klass, supports_path?, _routes, _helpers)",
+        "ActionView::Rendering::ClassMethods#build_view_context_class: include helpers"
+      ]
+    stands_on "actionpack",
+      "lib/action_controller/railties/helpers.rb" => ["ActionController::Railties::Helpers#inherited: klass.helper :all"],
+      "lib/action_controller/metal/helpers.rb" => [
+        "ActionController::Helpers::ClassMethods#modules_for_helpers: args += all_application_helpers if args.delete(:all)",
+        "ActionController::Helpers::ClassMethods#all_application_helpers: all_helpers_from_path(helpers_path)"
+      ]
+    at_run_time "the helpers of the test's view", guarded: "the facts name each module that Rails puts on the view of a class right below Action Controller's base, " \
+      "where each method that makes the view is Rails' own"
+    at_run_time "a method that a spec puts on the view", guarded: "a spec that puts one there, or names a helper that the view of every test does not hold, takes the type away"
+    tested_views HELPER, by: %w[RSpec::Rails::HelperExampleGroup#helper ActionView::TestCase::Behavior#view ActionView::TestCase::Behavior#setup_with_controller
+      ActionView::Rendering#view_context ActionView::Rendering#view_context_class
+      ActionView::Rendering::ClassMethods#view_context_class ActionView::Rendering::ClassMethods#build_view_context_class
+      ActionController::Railties::Helpers#inherited ActionController::Helpers::ClassMethods#modules_for_helpers
+      ActionController::Helpers::ClassMethods#all_application_helpers]
+
     stands_on "rspec-rails", "lib/rspec/rails/adapters.rb" => [
       "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#assertion_method_names: m.to_s =~ /^(assert|flunk|refute)/",
       "RSpec::Rails::MinitestAssertionAdapter::ClassMethods#define_assertion_delegators: assertion_delegator.send(m.to_sym, *args, &block)",

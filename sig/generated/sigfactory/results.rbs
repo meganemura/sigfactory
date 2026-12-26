@@ -113,14 +113,11 @@ module Sigfactory
     # declared is true when a signature the app reads, or one of the app's
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
-    # method of the name overrides this one or is overridden by it, and
+    # method of the name may answer on an object that has this one, and
     # library the owner of a method of the name this one overrides that a
     # signature declares, or that sigfactory writes from elsewhere than
-    # the method's body. bounds holds, where the caller read the library's
-    # declaration (a switch, `SIGFACTORY_OVERRIDES_ALIASES=1`, off by default),
-    # the arms of the result of each of its overloads, as Steep prints
-    # them; nil where it did not, or where an overload's result names
-    # what the arms cannot hold, such as self or a type parameter.
+    # the method's body.
+    # and that may answer ahead of this one (Overrides).
     class Method < Data
       attr_reader owner(): String
 
@@ -136,14 +133,20 @@ module Sigfactory
 
       attr_reader library(): String?
 
-      attr_reader bounds(): Array[Array[String]]?
+      attr_reader replaced(): String?
 
-      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, Array[Array[String]]? bounds) -> instance
-                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, bounds: Array[Array[String]]?) -> instance
+      attr_reader taken(): String?
 
-      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds ]
+      attr_reader over(): String?
 
-      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :bounds ]
+      attr_reader ahead(): Array[String]
+
+      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, String? replaced, String? taken, String? over, Array[String] ahead) -> instance
+                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, replaced: String?, taken: String?, over: String?, ahead: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :replaced, :taken, :over, :ahead ]
+
+      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :replaced, :taken, :over, :ahead ]
     end
 
     class Method
@@ -154,9 +157,12 @@ module Sigfactory
       # @rbs declared: bool
       # @rbs family: Array[String]
       # @rbs library: String?
-      # @rbs bounds: Array[Array[String]]?
-      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
-      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
+      # @rbs replaced: String?
+      # @rbs taken: String?
+      # @rbs over: String?
+      # @rbs ahead: Array[String]
+      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?over: String?, ?ahead: Array[String]) -> void
+      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?over: String?, ?ahead: Array[String]) -> void
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -185,7 +191,10 @@ module Sigfactory
     # What the pure step decided for a method: its result type, or nil
     # with the reason it stays untyped. pure says that two calls in a row
     # give the same value, as a delegate to a reader gives through a
-    # reader, so Signatures writes it as such.
+    # reader, so Signatures writes it as such. steady says that
+    # SteadyResults read so from the body. takes names the method whose
+    # parameters a delegate has, `::User#name` or `::Issue.open`, since the
+    # delegate hands its arguments on as they came.
     class Decision < Data
       attr_reader owner(): String
 
@@ -199,12 +208,29 @@ module Sigfactory
 
       attr_reader pure(): bool
 
-      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure) -> instance
-                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool) -> instance
+      attr_reader steady(): bool
 
-      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure ]
+      attr_reader takes(): String?
 
-      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure ]
+      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure, bool steady, String? takes) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, steady: bool, takes: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes ]
+
+      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady, :takes ]
+    end
+
+    class Decision
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs type: String?
+      # @rbs reason: String?
+      # @rbs pure: bool
+      # @rbs steady: bool
+      # @rbs takes: String?
+      # : (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
+      def initialize: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
     end
 
     # The same for an instance variable of a class.
@@ -225,8 +251,31 @@ module Sigfactory
       def members: () -> [ :owner, :name, :type, :reason ]
     end
 
+    # What a method hands its block, a type for each place.
+    class Block < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader types(): Array[String]
+
+      def self.new: (String owner, String name, bool singleton, Array[String] types) -> instance
+                  | (owner: String, name: String, singleton: bool, types: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :types ]
+
+      def members: () -> [ :owner, :name, :singleton, :types ]
+    end
+
     # What Signatures writes from: every decision of a round. parameters
-    # are Parameters' decisions, each for a parameter of a method.
+    # are Parameters' decisions, each for a parameter of a method, and
+    # interfaces those of Interfaces, made after the last round for the
+    # parameters that have none, and blocks what the blocks of the methods
+    # take (BlockTypes), and answers the methods whose result their argument
+    # decides (ArgumentAnswers), made last. library holds the methods of
+    # libraries that no signature types and whose own bodies do (Reading).
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -234,12 +283,35 @@ module Sigfactory
 
       attr_reader parameters(): Array[Parameters::Decision]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision]) -> instance
+      attr_reader interfaces(): Array[Interfaces::Decision]
 
-      def self.members: () -> [ :methods, :variables, :parameters ]
+      attr_reader blocks(): Array[Block]
 
-      def members: () -> [ :methods, :variables, :parameters ]
+      attr_reader answers(): Array[ArgumentAnswers::Row]
+
+      attr_reader library(): Array[Decision]
+
+      attr_reader read(): Array[[ String, String, bool ]]
+
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers, Array[Decision] library, Array[[ String, String, bool ]] read) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row], library: Array[Decision], read: Array[[ String, String, bool ]]) -> instance
+
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers, :library, :read ]
+    end
+
+    class Decisions
+      # @rbs methods: Array[Decision]
+      # @rbs variables: Array[Variable]
+      # @rbs parameters: Array[Parameters::Decision]
+      # @rbs interfaces: Array[Interfaces::Decision]
+      # @rbs blocks: Array[Block]
+      # @rbs answers: Array[ArgumentAnswers::Row]
+      # @rbs library: Array[Decision]
+      # @rbs read: Array[[String, String, bool]]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[ String, String, bool ]]) -> void
     end
 
     NONE: Decisions
@@ -263,11 +335,17 @@ module Sigfactory
     # untyped (Reassigned.loose), which a reason names apart: that local is
     # written once, and it is the untyped part that a fix must reach.
     #
-    # A family of overrides gets one result type or none: the checker
-    # does not hold an override to the method it overrides, so a caller
-    # that reaches a subclass's method through the superclass's type would
-    # get a value of another type. Each member gets its type only when
-    # every member gets the same one.
+    # A method answers for every method that may answer in its place: the
+    # checker does not hold an override to the method it overrides, so a
+    # caller that reaches a subclass's method through the superclass's type
+    # gets the subclass's value. The type of each is the union of what its
+    # own body gives and what those ahead of it give, and none where one of
+    # them has no type (answered). An override of a library's method gets
+    # its body's type too, whatever the library declares: that body is what
+    # runs on the app's class, and a call that names the library's method
+    # is not taken at its word (OverriddenCalls). supers holds the places of
+    # the defs of a module that call `super`, which the checker reads as the
+    # library's method and Ruby may run as one of the class's.
     # @rbs methods: Array[Method]
     # @rbs results: Array[Result]
     #
@@ -304,11 +382,10 @@ module Sigfactory
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
     # @rbs loose: Array[String]
-    # memos holds, where the caller gives it (a research switch,
-    # `SIGFACTORY_IVAR_MEMO=1`), the defs ("path:line") whose body ends with
+    # memos holds the defs ("path:line" and the name) whose body ends with
     # `@x ||= value`, each with the variable and the type the checker gave
     # that write's value.
-    # @rbs memos: Hash[String, [String, String]]
+    # @rbs memos: Hash[[String, String], [String, String]]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -325,16 +402,71 @@ module Sigfactory
     # it copies, where the text settles that (Outline.aliases). It has no
     # def for the checker to read, and returns what that def returns.
     # @rbs aliases: Hash[[String, String, bool], String]
-    # mattr_writers holds the writers Active Support's class-attribute
-    # macros define, where the texts settle that (MattrWriters). Each
-    # returns the argument it stores.
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?mattr_writers: Set[[ String, String, bool ]]) -> Array[Decision]
+    # writers holds the attribute writers that give back what they are
+    # handed (KeptArguments).
+    # @rbs writers: Set[[String, String, bool]]
+    # away holds the places of the defs with a `return` in a block, where
+    # self may be another object than the one the def runs on
+    # (CapturedSelf).
+    # @rbs away: Array[String]
+    # raising holds the places of the defs whose every way through the body
+    # ends in Kernel's raise.
+    # @rbs raising: Array[String]
+    # @rbs supers: Array[String]
+    # @rbs under: Array[String]
+    # @rbs early: Array[String]
+    # viewed gives what a view answers under a name, where a delegate's
+    # target is a view that the code hands on as one of its helper modules.
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[ String, String, bool ], Decision]) -> ViewAnswer?) -> Array[Decision]
+
+    # @rbs decisions: Array[Decision]
+    # : (Array[Decision]) -> Hash[[String, String, bool], String?]
+    def self.own_types: (Array[Decision]) -> Hash[[ String, String, bool ], String?]
+
+    # The decision with the type of every value a call of the method can
+    # give: what its own body gives, joined with what each method gives that
+    # may answer ahead of it on an object that has it. The checker finds a
+    # method from the type of the receiver, and Ruby finds that one or one
+    # ahead of it from the object. A method behind it answers through
+    # `super` alone, where the checker finds that one itself. A body that
+    # always raises gives no value, so it adds none (stops), unless a body
+    # that no namespace lists may answer in its place.
+    # @rbs decision: Decision
+    # @rbs types: Hash[[String, String, bool], String?]
+    # @rbs methods: Hash[[String, String, bool], Method]
+    # @rbs stops: Set[[String, String, bool]]
+    # : (Decision, Hash[[String, String, bool], String?], Hash[[String, String, bool], Method], Set[[String, String, bool]]) -> Decision
+    def self.answered: (Decision, Hash[[ String, String, bool ], String?], Hash[[ String, String, bool ], Method], Set[[ String, String, bool ]]) -> Decision
 
     # One class named from the root, as a type prints it, with whether nil
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
     TARGET: Regexp
+
+    # What a call gives that any of the owners' methods of the name may answer:
+    # the union of what is decided for each. nil where one of them is not
+    # decided, gives back what it takes, or gives nothing to read.
+    # @rbs owners: Array[String]
+    # @rbs name: String
+    # @rbs decisions: Hash[[String, String, bool], Decision]
+    # : (Array[String], String, Hash[[String, String, bool], Decision]) -> String?
+    def self.answered_by: (Array[String], String, Hash[[ String, String, bool ], Decision]) -> String?
+
+    # What a view answers under a name: the type, or, where that depends on the
+    # arguments, the method of the library that answers.
+    class ViewAnswer < Data
+      attr_reader type(): String?
+
+      attr_reader takes(): String?
+
+      def self.new: (String? type, String? takes) -> instance
+                  | (type: String?, takes: String?) -> instance
+
+      def self.members: () -> [ :type, :takes ]
+
+      def members: () -> [ :type, :takes ]
+    end
 
     # What a delegate returns: what the method it calls returns on its
     # target's class, or untyped with why.
@@ -344,8 +476,9 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String]) -> Decision
-    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String], ?Hash[[ String, String ], String]) -> Decision
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    # : (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Decision
+    def self.delegated: (Decision, Delegation, Hash[[ String, String, bool ], Decision], Hash[[ String, String ], Variable], Set[String], ?Hash[[ String, String ], String], ?viewed: ^(String, String, Hash[[ String, String, bool ], Decision]) -> ViewAnswer?) -> Decision
 
     # A method that calls another and returns its result gets the type of
     # the one it calls, or untyped for that one's reason.
@@ -371,10 +504,14 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
-    # @rbs memos: Hash[String, [String, String]]
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[String, [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[String, [ String, String ]], ?mattr_writers: Set[[ String, String, bool ]]) -> [ String?, String? ]
+    # @rbs memos: Hash[[String, String], [String, String]]
+    # @rbs writers: Set[[String, String, bool]]
+    # @rbs away: Set[String]
+    # @rbs supers: Set[String]
+    # @rbs under: Set[String]
+    # @rbs early: Set[String]
+    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], [ String, String ]], ?writers: Set[[ String, String, bool ]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [ String?, String? ]
 
     # The type of `@x ||= value` from the variable's decided type and the
     # type of the value: the variable's arms that are truthy, with the
@@ -435,10 +572,10 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
     # hosted, where the caller gives it, is what is known of the classes
-    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
-    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # object (Receivers.lands?), the module's own and its hosts' alike,
     # with nil, since a host may read it before any write. A class's
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.
@@ -447,14 +584,8 @@ module Sigfactory
     # in: a def of such a module, or of a module it mixes in, writes on the
     # class's objects, so a class's variable takes those writes too.
     # @rbs mixins: Receivers::Hierarchy?
-    # counted, where the caller gives it (a research switch,
-    # `SIGFACTORY_WRITER_READS=1`), holds each variable whose every store
-    # through an attribute writer is a call the checker saw. The writer
-    # then stores no value those calls do not, and the variable is not
-    # left untyped for the writer.
-    # @rbs counted: Array[[String, String]]
-    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?, ?counted: Array[[String, String]]) -> Array[Variable]
-    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?, ?counted: Array[[ String, String ]]) -> Array[Variable]
+    # : (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?) -> Array[Variable]
+    def self.variables: (Array[Assignment], ?declared: Array[[ String, String ]], ?modules: Array[String], ?settled: Array[[ String, String ]], ?related: Hash[String, Array[String]], ?attributes: Array[[ String, String ]], ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?) -> Array[Variable]
 
     # Whether RBS can hold a variable the module declares. RBS raises
     # InstanceVariableDuplicationError where a class or a module reaches the
@@ -462,9 +593,12 @@ module Sigfactory
     # Ruby keeps one; any number of classes that each reach it once is
     # fine. Paths count superclasses, includes, prepends, and extends alike,
     # so a class that both includes and extends the module is refused,
-    # though RBS keeps those two apart. Every class the module lands on must
-    # be one the hierarchy holds: a library class that mixes it in, or a
-    # module that code outside the app may mix in, leaves the paths unknown.
+    # though RBS keeps those two apart. Every class known to mix it in must
+    # be one the hierarchy holds, since the paths above a library's class are
+    # unknown. A module that code outside the hierarchy may mix in
+    # (Hierarchy.open) is no such case: RBS reads the signatures alone, which
+    # hold no mixin that nobody knows, and Placed.settle takes in the writes
+    # that may land on its variables.
     # Rails mixes a view's helpers in through modules of its own, so a
     # module that lands on a view keeps the narrower rule (lone_path?).
     # @rbs hierarchy: Receivers::Hierarchy
@@ -492,7 +626,23 @@ module Sigfactory
     # : (Receivers::Hierarchy, String, ?Set[String]) -> bool
     def self.lone_path?: (Receivers::Hierarchy, String, ?Set[String]) -> bool
 
-    # The modules the classes mix in, and the modules those mix in.
+    # The modules of Ruby and its standard libraries that every object has.
+    EVERYWHERE: Set[String]
+
+    # Whether a module of the texts is mixed into nothing they show, so its
+    # attribute writer runs on no object of the reader's class. The class's
+    # superclasses must all be known, since a library's class may mix in a
+    # module that the texts only reopen. Workspace.mixed_writes counts a
+    # writer whose module a text may mix in unseen.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    # : (Receivers::Hierarchy, String, String) -> bool
+    def self.unmixed?: (Receivers::Hierarchy, String, String) -> bool
+
+    # The modules the classes mix in, those that a class of a library above
+    # them does because the project's code told it to, and the modules those
+    # mix in.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs classes: Array[String]
     # : (Receivers::Hierarchy, Array[String]) -> Set[String]
@@ -514,9 +664,8 @@ module Sigfactory
     # @rbs ancestors: Hash[String, Array[String]]?
     # @rbs reads: Array[[String, Integer, String, String]]
     # @rbs before: Array[Variable]
-    # @rbs counted: Array[[String, String]]
-    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?counted: Array[[String, String]]) -> Array[Variable]
-    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable], ?counted: Array[[ String, String ]]) -> Array[Variable]
+    # : (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable]) -> Array[Variable]
+    def self.with_concerns: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[ String, String ]], ?attributes: Array[[ String, String ]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[ String, Integer, String, String ]], ?before: Array[Variable]) -> Array[Variable]
 
     # The variables each write reads, by path, line, and the name written.
     # @rbs reads: Array[[String, Integer, String, String]]
@@ -534,8 +683,61 @@ module Sigfactory
     # : (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
     def self.waiting: (Array[Assignment], Array[String], Hash[[ String, Integer, String ], Array[String]], Hash[String, Set[String]], Hash[[ String, String ], Variable]) -> Array[Assignment]
 
+    # The rows of a cycle that lost their type for another reason than the
+    # wait for the cycle's own variables, though a write of the variable has
+    # a type. A write that reads something an earlier round had no type for
+    # yet, such as the result of a method, keeps its variable untyped, and
+    # the rest of the cycle then reads an untyped value for good. Once all
+    # else has settled, the rounds may look for the cycle's fixpoint again
+    # without these rows, as if no write had been read.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    # : (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable]) -> Array[Variable]
+    def self.stuck: (Array[Assignment], Array[[ String, Integer, String, String ]], Array[Variable]) -> Array[Variable]
+
+    # The variables that no write ever typed (NO_WRITE_TYPED), where another
+    # variable has a type and a write of it still waits for one of them. A
+    # write waits because its cycle may type what it reads later. Once the
+    # rounds have settled nothing will, and the type leaves out what that
+    # write gives: with `@tag = one ? @other : :plain`, the symbol.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable], Hash[String, Array[String]]) -> Array[Variable]
+    def self.never_typed: (Array[Assignment], Array[[ String, Integer, String, String ]], Array[Variable], Hash[String, Array[String]]) -> Array[Variable]
+
+    # The variables that have a type in one of two rounds and none in the
+    # other, each with its type.
+    # @rbs before: Array[Variable]
+    # @rbs after: Array[Variable]
+    # : (Array[Variable], Array[Variable]) -> Array[Variable]
+    def self.taking_turns: (Array[Variable], Array[Variable]) -> Array[Variable]
+
+    # The last round's variables, where one whose type came a round late
+    # waits again (NO_WRITE_TYPED). `@copy` had no type while the method that
+    # its write calls had no result. Now the write has its type, but what
+    # `@user = @copy` gave was read before that, so it is untyped once more.
+    # Counting it would take the type of @user, and the one of `@copy` along
+    # in the round after, and so on for good. The write that a row's reason
+    # names says that it is such a one: it has a type by now, or it reads
+    # another such variable. A write that is untyped by itself keeps its
+    # variable untyped, and all that read it. In a round that changes nothing
+    # no row is such a one, so the rounds end where they would without this.
+    # @rbs rows: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Variable], Array[Assignment], Array[[String, Integer, String, String]], Hash[String, Array[String]]) -> Array[Variable]
+    def self.waiting_rows: (Array[Variable], Array[Assignment], Array[[ String, Integer, String, String ]], Hash[String, Array[String]]) -> Array[Variable]
+
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED: String
+
+    # The reason of such a variable once the rounds have settled without a
+    # type for it, so the writes that read it wait no longer.
+    NEVER_TYPED: String
 
     # For each variable name, the names of the variables in its cycle: the
     # ones its writes read, directly or through other writes, that read it
@@ -544,17 +746,6 @@ module Sigfactory
     # @rbs reading: Hash[[String, Integer, String], Array[String]]
     # : (Array[Assignment], Hash[[String, Integer, String], Array[String]]) -> Hash[String, Set[String]]
     def self.cycles_of: (Array[Assignment], Hash[[ String, Integer, String ], Array[String]]) -> Hash[String, Set[String]]
-
-    # Whether every class of the family that has the attribute writer is
-    # one whose writer calls were counted. A related class whose writer
-    # was not counted can store a value the counted calls do not.
-    # @rbs owner: String
-    # @rbs name: String
-    # @rbs related: Hash[String, Array[String]]
-    # @rbs attributes: Array[[String, String]]
-    # @rbs counted: Array[[String, String]]
-    # : (String, String, Hash[String, Array[String]], Array[[String, String]], Array[[String, String]]) -> bool
-    def self.counted_writer?: (String, String, Hash[String, Array[String]], Array[[ String, String ]], Array[[ String, String ]]) -> bool
 
     # @rbs writes: Array[Assignment]
     # @rbs in_module: bool
@@ -583,6 +774,28 @@ module Sigfactory
     # : (Decisions, Decisions) -> bool
     def self.settled?: (Decisions, Decisions) -> bool
 
+    # Whether a round kept each type and gave one to a row that had none. As
+    # many such rounds can follow each other as there are rows, so a chain of
+    # them ends by itself, where a type that grows or comes and goes may never.
+    # Rows that come and go with no type say nothing.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    # : (Decisions, Decisions) -> bool
+    def self.grew?: (Decisions, Decisions) -> bool
+
+    # The rows with a type, each with it.
+    # : (Decisions) -> Set[Array[String | bool | nil]]
+    def self.with_types: (Decisions) -> Set[Array[String | bool | nil]]
+
+    # Whether a round only gave types to rows that had none, or more classes
+    # to rows that had one, as where a method that several others read gains
+    # one of theirs a round. A list that is built in itself (`@rows =
+    # [@rows]`) never ends that way, so the caller holds the number.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    # : (Decisions, Decisions) -> bool
+    def self.grown?: (Decisions, Decisions) -> bool
+
     # The type, or nil and the reason when RBS cannot read it: the checker
     # prints some types it keeps for itself.
     # @rbs type: String
@@ -603,17 +816,36 @@ module Sigfactory
     # : (String) -> bool
     def self.keys_lost?: (String) -> bool
 
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String?
+    def self.lost_hash: (Array[String]) -> String?
+
     # Why the type may not be written, as the words a reason ends with, or
-    # nil when it may.
+    # nil when it may. selfs is true for a method's result, where
+    # self is written: it means the object that the method is called on.
     # @rbs type: String
-    # : (String) -> String?
-    def self.unwritten: (String) -> String?
+    # @rbs selfs: bool
+    # : (String, ?selfs: bool) -> String?
+    def self.unwritten: (String, ?selfs: bool) -> String?
 
     # The union of the types, the same whatever order they come in, with
     # each arm once and nil last.
     # @rbs types: Array[String]
     # : (Array[String]) -> String
     def self.union: (Array[String]) -> String
+
+    # The classes whose every object a condition takes as true, and which no
+    # module or class above nil and false stands for.
+    ALWAYS_TRUE: Set[String]
+
+    # Whether a condition takes every value of the type as true. Object,
+    # Kernel, and an interface can hold nil without naming it, so only these
+    # classes count.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.always_true?: (String?) -> bool
 
     # The arms of a union as Steep prints it, split where a bar stands
     # outside brackets, braces, parentheses, and string literals. A proc
@@ -622,20 +854,11 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.arms: (String) -> Array[String]
 
-    # Whether each arm of the type is one the arms of a declared result
-    # hold: the same arm, true or false where it holds bool, bool where it
-    # holds both, a literal where it holds the literal's class, or a
-    # generic class where it holds the class with each argument the same
-    # or untyped. A
-    # declared untyped holds anything. A subclass is not looked up, so an
-    # Integer under a Numeric does not count.
-    # @rbs type: String
-    # @rbs bound: Array[String]
-    # : (String, Array[String]) -> bool
-    def self.fits?: (String, Array[String]) -> bool
-
     # The class of a literal type, by its text.
     LITERAL_CLASSES: Array[[ Regexp, String ]]
+
+    # What a generic class or a tuple holds, in a type's text.
+    HELD: Regexp
 
     # The type arguments of a generic class's text, split where a comma
     # stands outside brackets.

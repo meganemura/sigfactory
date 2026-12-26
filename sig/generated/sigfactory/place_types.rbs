@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/place_types.rb with RBS::Inline
+
+module Sigfactory
+  # What each place of a call takes, where the method has more than one
+  # overload: the checker then says that none fits, and not what it wanted.
+  # It is pure: the overloads of the method and the shape of a call in, the
+  # type of each place out, as the checker prints it. It knows RBS and
+  # nothing of the checker, files, or Rails.
+  #
+  # A value that the call takes, it takes through one of the overloads. So
+  # the type of a place is the union over every overload that the shape may
+  # fit, and an overload is left out only where no value at all makes the
+  # call fit it.
+  module PlaceTypes
+    # The classes that keywords surely are none of: they reach a positional
+    # parameter as a Hash with symbol keys.
+    NO_HASH: Array[String]
+
+    # Nothing where a call has both positional arguments and keywords that an
+    # overload takes as one more argument, or where an overload does not say
+    # what it takes there.
+    # @rbs overloads: Array[RBS::MethodType]
+    # @rbs positionals: Integer -- how many the call passes
+    # @rbs keywords: Array[String]
+    # : (Array[RBS::MethodType], Integer, Array[String]) -> Hash[Needs::place, String]
+    def self.of: (Array[RBS::MethodType], Integer, Array[String]) -> Hash[Needs::place, String]
+
+    # @rbs function: RBS::Types::Function
+    # @rbs positionals: Integer
+    # @rbs keywords: Array[String]
+    # : (RBS::Types::Function, Integer, Array[String]) -> (Hash[Needs::place, RBS::Types::t] | :unfit | :unknown)
+    def self.taken: (RBS::Types::Function, Integer, Array[String]) -> (Hash[Needs::place, RBS::Types::t] | :unfit | :unknown)
+
+    # The types of the positional parameters that so many arguments fill, nil
+    # where the method takes more or fewer.
+    # @rbs function: RBS::Types::Function
+    # @rbs count: Integer
+    # : (RBS::Types::Function, Integer) -> Array[RBS::Types::t]?
+    def self.placed: (RBS::Types::Function, Integer) -> Array[RBS::Types::t]?
+
+    # What keywords may hold that a method takes as one positional Hash.
+    # @rbs type: RBS::Types::t
+    # @rbs keywords: Array[String]
+    # : (RBS::Types::t, Array[String]) -> (Hash[Needs::place, RBS::Types::t] | :unfit | :unknown)
+    def self.gathered: (RBS::Types::t, Array[String]) -> (Hash[Needs::place, RBS::Types::t] | :unfit | :unknown)
+
+    # The types as one, spelled as the checker spells it: nil and the arms of
+    # a union stand beside one another.
+    # @rbs types: Array[RBS::Types::t]
+    # : (Array[RBS::Types::t]) -> String?
+    def self.union: (Array[RBS::Types::t]) -> String?
+
+    # @rbs type: RBS::Types::t
+    # : (RBS::Types::t) -> Array[String?]
+    def self.arms: (RBS::Types::t) -> Array[String?]
+  end
+end

@@ -12,12 +12,14 @@ module Sigfactory
 
     attr_reader files(): Hash[String, String]
 
-    def self.new: (String digest, Array[String] patterns, Hash[String, String] files) -> instance
-                | (digest: String, patterns: Array[String], files: Hash[String, String]) -> instance
+    attr_reader rendering(): Hash[String, String]?
 
-    def self.members: () -> [ :digest, :patterns, :files ]
+    def self.new: (String digest, Array[String] patterns, Hash[String, String] files, Hash[String, String]? rendering) -> instance
+                | (digest: String, patterns: Array[String], files: Hash[String, String], rendering: Hash[String, String]?) -> instance
 
-    def members: () -> [ :digest, :patterns, :files ]
+    def self.members: () -> [ :digest, :patterns, :files, :rendering ]
+
+    def members: () -> [ :digest, :patterns, :files, :rendering ]
   end
 
   class Inputs
@@ -45,6 +47,9 @@ module Sigfactory
 
     SIGNATURES: Array[String]
 
+    # Folders at the top that hold no code that renders a page.
+    ASIDE: Array[String]
+
     # The Ruby a process runs on, as far as it decides what the facts say:
     # with no signature of a library to go by, the facts hold what Ruby's
     # own classes define where a gem adds to them, and a new minor Ruby
@@ -53,13 +58,44 @@ module Sigfactory
     # committed facts that failed there would be read again for nothing.
     RUBY: String
 
+    # A pattern that begins so names files of a library that no lock pins,
+    # from the app's root: a gem of a path, or a file that is in no gem.
+    LIBRARY: String
+
     # sigfactory's own output is never an input.
     OUTPUT: String
 
+    # The comment, on one of the first two lines, that names the encoding of
+    # a Ruby file.
+    ENCODING: Regexp
+
+    # The text of a file, in UTF-8. Ruby runs a file with other bytes in a
+    # comment, or behind __END__, and one that names another encoding, while
+    # a match against such a text raises, so one byte would end the whole
+    # run. A byte that stands for no character is written as U+FFFD, and
+    # each line stays where it is. A text in an encoding it names is
+    # written in UTF-8, name and all: there the second byte of a character
+    # can be a backslash, which would hide the end of a string.
+    # @rbs path: String
+    # : (String) -> String
+    def self.text: (String) -> String
+
     # @rbs root: String
     # @rbs patterns: Array[String]
-    # : (String, Array[String]) -> Inputs
-    def self.read: (String, Array[String]) -> Inputs
+    # @rbs rendering: bool
+    # : (String, Array[String], ?rendering: bool) -> Inputs
+    def self.read: (String, Array[String], ?rendering: bool) -> Inputs
+
+    # @rbs root: String
+    # @rbs paths: Array[String]
+    # : (String, Array[String]) -> Hash[String, String]
+    def self.digests: (String, Array[String]) -> Hash[String, String]
+
+    # Every Ruby file that may render a page: the ones at the top of the app
+    # and the ones below its folders, less the folders that hold none.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.code: (String) -> Array[String]
 
     # @rbs files: Hash[String, String]
     # : (Hash[String, String]) -> String
@@ -82,6 +118,12 @@ module Sigfactory
     # @rbs root: String
     # : (String) -> Inputs
     def reread: (String) -> Inputs
+
+    # The same with the files of more patterns.
+    # @rbs root: String
+    # @rbs more: Array[String]
+    # : (String, Array[String]) -> Inputs
+    def and: (String, Array[String]) -> Inputs
 
     # Every file, in path order, that the two disagree on: changed, added,
     # or removed.

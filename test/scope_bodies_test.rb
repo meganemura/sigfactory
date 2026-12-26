@@ -55,6 +55,17 @@ class ScopeBodiesTest < Minitest::Test
     end
   end
 
+  # Rails makes an enum's scopes with a call on the model, in its own file.
+  # Where Rails was seen to take the block for the scope, the object the
+  # call is on does not matter. Where only the text says so, it does.
+  def test_a_body_that_rails_was_given_may_be_in_a_call_on_another_object
+    text = "klass.scope name, -> { where(name => value) }\nklass.scope name, -> { [value] }\n"
+    seen = ->(line) { Sigfactory::ScopeBodies.read(text, line, "paid", seen: true).reason }
+    assert_nil seen.call(1)
+    assert_match(/ends with `\[value\]`/, seen.call(2))
+    assert_match(/not written as the body/, Sigfactory::ScopeBodies.read(text, 1, "paid").reason)
+  end
+
   # merge groups only where its argument does, so it is read as one of
   # the model itself or one written from another model's constant.
   def test_a_merge_leans_on_what_it_merges
@@ -182,8 +193,8 @@ class ScopeBodiesTest < Minitest::Test
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
-      assert_includes out, "its default scope is not shown to give a relation that nothing groups (its body ends with `group(:code)`"
-      assert_includes out, "the scope of Customer#grouped_orders is not shown to give a relation that nothing groups (its body ends with `group(:status)`"
+      assert_includes out, "its default scope is not shown to give a relation of whole records that nothing groups (its body ends with `group(:code)`"
+      assert_includes out, "the scope of Customer#grouped_orders is not shown to give a relation of whole records that nothing groups (its body ends with `group(:status)`"
     end
   end
   # A has_many :through whose through association the model does not

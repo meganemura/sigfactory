@@ -33,6 +33,10 @@ module Sigfactory
   # finds. A library method called on self counts as reading none of the
   # app's variables, as Assigned counts it, apart from EXPOSES.
   #
+  # Nor may any of it leave the statements before the second write, as
+  # `return unless params[:order]` does: the nil then stays for whoever
+  # reads the variable next.
+  #
   # It is pure: the app's Ruby texts, read by Assigned::Code, and the
   # facts' controllers in, the places of those writes out. It knows Prism
   # and nothing of Steep or files.
@@ -132,30 +136,35 @@ module Sigfactory
       # @rbs host: Facts::Controller
       # @rbs name: Symbol
       # @rbs seen: Set[String]
-      #: (Prism::Node, Prism::Node?, Facts::Controller, Symbol, Set[String]) -> bool
-      def quiet?(node, parent, host, name, seen)
+      # @rbs left: bool -- whether an exit of the node leaves the statements
+      #: (Prism::Node, Prism::Node?, Facts::Controller, Symbol, Set[String], ?left: bool) -> bool
+      def quiet?(node, parent, host, name, seen, left: true)
         case node
         when Prism::InstanceVariableReadNode, Prism::InstanceVariableOrWriteNode,
              Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableAndWriteNode
           return false if node.name == name
         when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
           return false
+        when Prism::ReturnNode, Prism::NextNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode
+          return false if left
         when Prism::SelfNode
           return parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
         when Prism::CallNode
           return false unless self_call_quiet?(node, host, name, seen)
         end
-        node.compact_child_nodes.all? { quiet?(_1, node, host, name, seen) }
+        node.compact_child_nodes.all? { quiet?(_1, node, host, name, seen, left:) }
       end
 
       # A call on self reads the variable when it is one of EXPOSES, or when
-      # the def the controller finds for it may.
+      # the def the controller finds for it may. `throw` leaves every def up to
+      # its `catch`.
       # @rbs node: Prism::CallNode
       # @rbs host: Facts::Controller
       # @rbs name: Symbol
       # @rbs seen: Set[String]
       #: (Prism::CallNode, Facts::Controller, Symbol, Set[String]) -> bool
       def self_call_quiet?(node, host, name, seen)
+        return false if node.name == :throw
         return true unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         return false if EXPOSES.include?(node.name)
 
@@ -166,7 +175,8 @@ module Sigfactory
         found = (@code.classes.values + @code.modules.values).filter_map { _1.defs[node.name] }.find do |entry|
           entry.path == place.path && entry.node.location.start_line == place.line
         end
-        found ? quiet?(found.node, nil, host, name, seen) : false
+        # A `return` in that def comes back to the call.
+        found ? quiet?(found.node, nil, host, name, seen, left: false) : false
       end
     end
 

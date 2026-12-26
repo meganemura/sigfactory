@@ -7,7 +7,7 @@ module ::ActionView::Helpers::ControllerHelper
   def controller=: (untyped) ?{ (untyped) -> untyped } -> untyped
   def controller_name: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def controller_path: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def cookies: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def cookies: () -> ::ActionDispatch::Cookies::CookieJar
   def flash: () -> ::ActionDispatch::Flash::FlashHash
   def headers: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def logger: () ?{ (untyped) -> untyped } -> untyped

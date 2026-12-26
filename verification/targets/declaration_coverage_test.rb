@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require_relative "declaration_coverage"
+require_relative "slots"
 
 class DeclarationCoverageTest < Minitest::Test
   def test_sources_hold_the_folders_the_app_autoloads_from
@@ -16,7 +17,7 @@ class DeclarationCoverageTest < Minitest::Test
   end
 
   def inventory(text)
-    DeclarationCoverage.new("app/one.rb" => text)
+    Sigfactory::TypeBreakdown.new("app/one.rb" => text)
   end
 
   def test_shared_denominator_includes_missing_methods_and_deduplicates_writes
@@ -46,11 +47,62 @@ class DeclarationCoverageTest < Minitest::Test
         end
       end
     RBS
-    assert_equal({ typed: 0, total: 8, percentage: 0.0 }, default[:total])
-    assert_equal({ typed: 5, total: 8, percentage: 62.5 }, full[:total])
+    assert_equal({ typed: 0, interface: 0, total: 8, percentage: 0.0, void: 0, hinted: 0 }, default[:total])
+    assert_equal({ typed: 5, interface: 0, total: 8, percentage: 62.5, void: 0, hinted: 0 }, full[:total])
     assert_equal 3, full[:parameters][:typed]
     assert_equal 1, full[:ivars][:total]
     assert_equal 3, full[:results][:total]
+  end
+
+  def test_a_slot_known_by_its_needs_is_counted_apart
+    report = inventory("class A; def f(x, y, z); @a = x; @b = y; end; end").measure([<<~RBS])
+      class A
+        interface _Needs_label
+          def label: (?) -> untyped
+        end
+        @a: _Needs_label
+        @b: ::Integer
+        def f: (_Needs_label, ::Integer, ::Array[_Needs_label]) -> untyped
+      end
+    RBS
+    assert_equal [1, 2, 3], report[:parameters].values_at(:typed, :interface, :total)
+    assert_equal [1, 1, 2], report[:ivars].values_at(:typed, :interface, :total)
+    assert_equal [2, 3, 6], report[:total].values_at(:typed, :interface, :total)
+  end
+
+  # The overload whose block never returns is there for the body, and a call
+  # fits it only where the method takes a block.
+  def test_an_overload_for_the_body_alone_leaves_the_parameter_its_interface
+    alone = "(untyped x, ?y: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped"
+    signature = "class A\n  def f: (_Needs_label x, ?y: false) -> untyped | (_Needs_title x, y: true) -> untyped | #{alone}\nend\n"
+    count = ->(body) { inventory("class A; def f(x, y: false) = #{body}; end").measure([signature])[:parameters].values_at(:typed, :interface, :total) }
+    assert_equal [1, 1, 2], count.call("x.label")
+    assert_equal [0, 0, 2], count.call("yield(x)")
+  end
+
+  # Slots reads the same slots from the rows of results.json.
+  def test_the_signatures_and_the_rows_count_the_same
+    data = inventory("class Item\n  def read(x) = @x = x\nend\n")
+    { "String" => [3, 0], "untyped" => [0, 0], "_Needs_title" => [0, 3], "Item::_Needs_title?" => [0, 3], ":_Needs_title" => [3, 0],
+      "\"_Needs_title\"" => [3, 0], "{ _Needs_title: String }" => [3, 0], "_NeedsReview" => [3, 0] }.each do |type, expected|
+      row = { "owner" => "::Item", "type" => type }
+      slots = Slots.slots("methods" => [row.merge("name" => "read")], "parameters" => [row.merge("method" => "read", "parameter" => "x")], "variables" => [row.merge("name" => "@x")])
+      total = data.measure(["class Item\n  @x: #{type}\n  def read: (#{type}) -> #{type}\nend\n"]).fetch(:total)
+
+      assert_equal expected, [slots.count(&:typed), slots.count(&:interface)], type
+      assert_equal expected, total.values_at(:typed, :interface), type
+    end
+  end
+
+  def test_a_void_result_is_counted_apart_among_the_typed
+    report = inventory("class A; def f = nil; def g = nil; def h = nil; end").measure(["class A\n  def f: () -> void\n  def g: () -> void | (Integer) -> ::Integer\n  def h: () -> untyped\nend\n"])
+    assert_equal [2, 1, 3], report[:results].values_at(:typed, :void, :total)
+    assert_equal [2, 1], report[:total].values_at(:typed, :void)
+  end
+
+  def test_a_result_with_one_class_among_its_overloads_counts_once
+    report = inventory("class A; def f(x) = x; end").measure(["class A\n  def f: (untyped) -> _Needs_label | (untyped) -> ::Integer\nend\n"])
+    assert_equal [1, 0, 1], report[:results].values_at(:typed, :interface, :total)
   end
 
   def test_binding_shapes_and_overloads
@@ -69,7 +121,7 @@ class DeclarationCoverageTest < Minitest::Test
   end
 
   def test_reopenings_and_different_keyword_names_do_not_supply_parameter_evidence
-    data = DeclarationCoverage.new(
+    data = Sigfactory::TypeBreakdown.new(
       "app/a.rb" => "class A; def f(x); end; def g(a:); end; end",
       "lib/a.rb" => "class A; def f(x, y); end; end"
     )
@@ -78,11 +130,24 @@ class DeclarationCoverageTest < Minitest::Test
     assert_equal 0, report[:parameters][:typed]
   end
 
+  def test_a_delegate_has_the_parameters_that_its_signature_gives
+    data = inventory("class A; delegate :name, :find, to: :user; def pass(...) = user.name(...); end")
+    count = ->(name, pass) { data.measure(["class A\n  def name: #{name} -> untyped\n  def find: (::Integer id) -> untyped\n  def pass: #{pass} -> untyped\nend\n"])[:parameters].values_at(:typed, :total) }
+    assert_equal [1, 5], count.("(*untyped, **untyped)", "(*untyped, **untyped)")
+    assert_equal [1, 3], count.("()", "(*untyped, **untyped)")
+    # Only a line of `delegate` says that the parameters are another method's.
+    assert_equal [1, 3], count.("()", "()")
+  end
+
   def test_unknown_is_distinct_from_zero
     data = inventory("class A; def f; end; end")
     assert_nil data.measure(["class A\nend"])[:parameters][:percentage]
     assert_match(/no generated/, data.measure([])[:reason])
     assert_match(/invalid generated/, data.measure(["class A\nend", "class"])[:reason])
-    assert_raises(ArgumentError) { inventory("def") }
+    Dir.mktmpdir do |app|
+      FileUtils.mkdir_p(File.join(app, "app"))
+      File.write(File.join(app, "app/a.rb"), "def")
+      assert_raises(ArgumentError) { DeclarationCoverage.sources(app) }
+    end
   end
 end

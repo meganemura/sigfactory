@@ -30,7 +30,8 @@ module Contracts
         "ActiveRecord::ReadonlyAttributes::HasReadonlyAttributes#_write_attribute: raise ReadonlyAttributeError.new(attr_name)"
       ],
       "lib/active_record/associations/builder/association.rb" => [
-        "ActiveRecord::Associations::Builder::Association.define_readers: association.reader"
+        ["ActiveRecord::Associations::Builder::Association.define_readers: association.reader",
+         "ActiveRecord::Associations::Builder::Association.define_readers: association(:\#{name}).reader"]
       ],
       "lib/active_record/associations/singular_association.rb" => [
         "ActiveRecord::Associations::SingularAssociation#reader: reload"
@@ -39,7 +40,8 @@ module Contracts
         "ActiveRecord::Associations::Association#stale_target?: loaded? && @stale_state != stale_state"
       ],
       "lib/active_record/associations/belongs_to_association.rb" => [
-        "ActiveRecord::Associations::BelongsToAssociation#stale_state: owner._read_attribute(foreign_key) { |n| owner.send(:missing_attribute, n, caller) }"
+        ["ActiveRecord::Associations::BelongsToAssociation#stale_state: owner._read_attribute(foreign_key) { |n| owner.send(:missing_attribute, n, caller) }",
+         "ActiveRecord::Associations::BelongsToAssociation#stale_state: owner._read_attribute(reflection.foreign_key) { |n| owner.send(:missing_attribute, n, caller) }"]
       ]
     stands_on "activemodel",
       "lib/active_model/attribute_set.rb" => [

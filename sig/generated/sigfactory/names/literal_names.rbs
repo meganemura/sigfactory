@@ -1,0 +1,72 @@
+# Generated from lib/sigfactory/names/literal_names.rb with RBS::Inline
+
+module Sigfactory
+  # Says whether a place that makes or calls a method by a computed name, as
+  # `public_send(operation, path)` or a string of code with `#{name}` in it,
+  # runs with names that the texts write out: the name is a parameter of the
+  # def around it, and every call of that def in the texts hands a symbol or a
+  # string there. `has_markdown :body` settles the name in has_markdown.
+  #
+  # Pure: the texts in, an answer for a place and the asked names out. It
+  # lists what settles a name, so anything else leaves the place open. It
+  # knows Prism and nothing of files, Rails, or the checker.
+  class LiteralNames
+    @texts: Hash[String, String]
+
+    @trees: Hash[String, Array[Prism::Node]]
+
+    # The methods that make a method, run a text, or call another by its name.
+    MAKERS: Array[String]
+
+    SENDS: Array[Symbol]
+
+    EVALS: Array[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # Whether each call on the line that computes a name gets one that is
+    # none of the asked ones and makes none of them.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs asked: Array[String]
+    # : (String, Integer, Array[String]) -> bool
+    def settled?: (String, Integer, Array[String]) -> bool
+
+    private
+
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs call: Prism::CallNode
+    # @rbs asked: Array[String]
+    # : (Array[Prism::Node], Prism::CallNode, Array[String]) -> bool
+    def call?: (Array[Prism::Node], Prism::CallNode, Array[String]) -> bool
+
+    # The local that a computed name, or a part of one, is read from.
+    # @rbs part: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def read: (Prism::Node) -> Symbol?
+
+    # The symbols and strings that the calls of a def hand to a parameter,
+    # nil where a call may hand it anything else.
+    # @rbs node: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> Array[String]?
+    def handed: (Prism::DefNode, Symbol) -> Array[String]?
+
+    # Whether a text of code makes no method by an asked name, and none by a
+    # name that it computes itself.
+    # @rbs text: String
+    # @rbs asked: Array[String]
+    # : (String, Array[String]) -> bool
+    def harmless?: (String, Array[String]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def spelled: (Prism::Node?) -> String?
+
+    # @rbs path: String
+    # : (String) -> Array[Prism::Node]
+    def tree: (String) -> Array[Prism::Node]
+  end
+end

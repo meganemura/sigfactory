@@ -1,0 +1,592 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "turbo-rails/turbo_elements: Turbo::FramesHelper#turbo_frame_tag",
+      "premises": [
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/frames_helper.rb",
+          "key": "Turbo::FramesHelper#turbo_frame_tag@0",
+          "bodies": [
+            "7f406ceff344500b44ab0fb22823942d135ba42e5e09bc97efd136527acf7397",
+            "ac1a3242e5cb323d6450f3222573d62d221c79ff99d01ad0d7bf9b23d8be3dfe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#method_missing@0",
+          "bodies": [
+            "5ad0223e627ab6cf21ff11c5aec9f4b60626f09a9f1f79f90428e0a7e4642390",
+            "77b1a8656be8db4b0a0f45f4280e0858dcd4729634d85a80ed262389e07fe376"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+          "bodies": [
+            "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
+            "f290bc8c245c9bd329e31c99676ca99d32cf22113610b0f23f526984eaf4c8fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Turbo::FramesHelper",
+          "name": "turbo_frame_tag",
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/frames_helper.rb",
+          "shape": "(*untyped ids, ?src: untyped, ?target: untyped, **untyped attributes)",
+          "type": "(*untyped ids, ?src: untyped, ?target: untyped, **untyped attributes) ?{ (*untyped) -> untyped } -> ::ActiveSupport::SafeBuffer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Turbo::FramesHelper#turbo_frame_tag",
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder",
+            "ActionView::Helpers::TagHelper::TagBuilder#method_missing",
+            "ActionView::Helpers::TagHelper::TagBuilder#tag_string",
+            "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder"
+          ],
+          "closed": false,
+          "makes": [
+            "ActiveSupport::SafeBuffer"
+          ],
+          "variables": [
+            "@tag_builder"
+          ],
+          "kept_names": [
+            "turbo_frame",
+            "tag",
+            "tag_builder",
+            "method_missing",
+            "tag_string",
+            "content_tag_string",
+            "html_safe"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives the tag builder, or Object, a method named turbo_frame, turbo_stream, or turbo_cable_stream_source",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_action_tag",
+      "premises": [
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams/action_helper.rb",
+          "key": "Turbo::Streams::ActionHelper#turbo_stream_action_tag@0",
+          "bodies": [
+            "356044603ae5cf873f3dd902d90e4fefb10a32f367b6a3e4fe01c9d00048871a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#method_missing@0",
+          "bodies": [
+            "5ad0223e627ab6cf21ff11c5aec9f4b60626f09a9f1f79f90428e0a7e4642390",
+            "77b1a8656be8db4b0a0f45f4280e0858dcd4729634d85a80ed262389e07fe376"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+          "bodies": [
+            "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
+            "f290bc8c245c9bd329e31c99676ca99d32cf22113610b0f23f526984eaf4c8fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Turbo::Streams::ActionHelper",
+          "name": "turbo_stream_action_tag",
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams/action_helper.rb",
+          "shape": "(untyped action, ?target: untyped, ?targets: untyped, ?template: untyped, **untyped attributes)",
+          "type": "(untyped action, ?target: untyped, ?targets: untyped, ?template: untyped, **untyped attributes) -> ::ActiveSupport::SafeBuffer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Turbo::Streams::ActionHelper#turbo_stream_action_tag",
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder",
+            "ActionView::Helpers::TagHelper::TagBuilder#method_missing",
+            "ActionView::Helpers::TagHelper::TagBuilder#tag_string",
+            "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder"
+          ],
+          "closed": false,
+          "makes": [
+            "ActiveSupport::SafeBuffer"
+          ],
+          "variables": [
+            "@tag_builder"
+          ],
+          "kept_names": [
+            "turbo_stream",
+            "tag",
+            "tag_builder",
+            "method_missing",
+            "tag_string",
+            "content_tag_string",
+            "html_safe"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives the tag builder, or Object, a method named turbo_frame, turbo_stream, or turbo_cable_stream_source",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "turbo-rails/turbo_elements: Turbo::Streams::ActionHelper#turbo_stream_refresh_tag",
+      "premises": [
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams/action_helper.rb",
+          "key": "Turbo::Streams::ActionHelper#turbo_stream_refresh_tag@0",
+          "bodies": [
+            "15305351d2ac303248bf09ad7d9ef4dca0f0084155998dc708d4e64a22cb15d5",
+            "dc5221a71894d09b02c5767440500f7546975f40e10435c058440eb9887178ce"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams/action_helper.rb",
+          "key": "Turbo::Streams::ActionHelper#turbo_stream_action_tag@0",
+          "bodies": [
+            "356044603ae5cf873f3dd902d90e4fefb10a32f367b6a3e4fe01c9d00048871a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#method_missing@0",
+          "bodies": [
+            "5ad0223e627ab6cf21ff11c5aec9f4b60626f09a9f1f79f90428e0a7e4642390",
+            "77b1a8656be8db4b0a0f45f4280e0858dcd4729634d85a80ed262389e07fe376"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+          "bodies": [
+            "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
+            "f290bc8c245c9bd329e31c99676ca99d32cf22113610b0f23f526984eaf4c8fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Turbo::Streams::ActionHelper",
+          "name": "turbo_stream_refresh_tag",
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams/action_helper.rb",
+          "shape": "(?request_id: untyped, **untyped attributes)",
+          "type": "(?request_id: untyped, **untyped attributes) -> ::ActiveSupport::SafeBuffer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Turbo::Streams::ActionHelper#turbo_stream_refresh_tag",
+            "Turbo::Streams::ActionHelper#turbo_stream_action_tag",
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder",
+            "ActionView::Helpers::TagHelper::TagBuilder#method_missing",
+            "ActionView::Helpers::TagHelper::TagBuilder#tag_string",
+            "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Turbo::Streams::ActionHelper#turbo_stream_action_tag",
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder"
+          ],
+          "closed": false,
+          "makes": [
+            "ActiveSupport::SafeBuffer"
+          ],
+          "variables": [
+            "@tag_builder"
+          ],
+          "kept_names": [
+            "turbo_stream",
+            "tag",
+            "tag_builder",
+            "method_missing",
+            "tag_string",
+            "content_tag_string",
+            "html_safe"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives the tag builder, or Object, a method named turbo_frame, turbo_stream, or turbo_cable_stream_source",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "turbo-rails/turbo_elements: Turbo::StreamsHelper#turbo_stream_from",
+      "premises": [
+        {
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams_helper.rb",
+          "key": "Turbo::StreamsHelper#turbo_stream_from@0",
+          "bodies": [
+            "d78aefef946ba09f5d9744b8c450470a83fd3dab4259cd34ff30f58b1fead31b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#method_missing@0",
+          "bodies": [
+            "5ad0223e627ab6cf21ff11c5aec9f4b60626f09a9f1f79f90428e0a7e4642390",
+            "77b1a8656be8db4b0a0f45f4280e0858dcd4729634d85a80ed262389e07fe376"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+          "bodies": [
+            "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
+            "f290bc8c245c9bd329e31c99676ca99d32cf22113610b0f23f526984eaf4c8fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Turbo::StreamsHelper",
+          "name": "turbo_stream_from",
+          "gem": "turbo-rails",
+          "path": "app/helpers/turbo/streams_helper.rb",
+          "shape": "(*untyped streamables, **untyped attributes)",
+          "type": "(*untyped streamables, **untyped attributes) -> ::ActiveSupport::SafeBuffer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Turbo::StreamsHelper#turbo_stream_from",
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder",
+            "ActionView::Helpers::TagHelper::TagBuilder#method_missing",
+            "ActionView::Helpers::TagHelper::TagBuilder#tag_string",
+            "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::Helpers::TagHelper#tag",
+            "ActionView::Helpers::TagHelper#tag_builder"
+          ],
+          "closed": false,
+          "makes": [
+            "ActiveSupport::SafeBuffer"
+          ],
+          "variables": [
+            "@tag_builder"
+          ],
+          "kept_names": [
+            "turbo_cable_stream_source",
+            "tag",
+            "tag_builder",
+            "method_missing",
+            "tag_string",
+            "content_tag_string",
+            "html_safe"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives the tag builder, or Object, a method named turbo_frame, turbo_stream, or turbo_cable_stream_source",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

@@ -82,7 +82,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 150
+    # The gem run of Lobsters took 146 minutes on 2026-12-25 and was cut at 150
+    # in the next run, with the same steps in the same order, so its numbers
+    # were lost.
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -114,7 +117,7 @@ jobs:
     env:
       # renamable.rb asks tydy at a pinned commit, so a change in the
       # numbers comes from sigfactory or the target, not from tydy.
-      TYDY_COMMIT: d0a028ce3bc9ca2b19343d32ba2a7df078c0b221
+      TYDY_COMMIT: 00f6129f4d50f72bae6822a6e5f905e3d9096124
       SIGFACTORY_TARGET_WORK: /home/runner/sigfactory-targets
       SIGFACTORY_POSTGRES_URL: postgres://postgres:password@localhost:5432/postgres
       CONFORMANCE_RESULTS: /home/runner/sigfactory-conformances/${{ inputs.target }}
@@ -169,12 +172,12 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       # run.sh keeps the target's static copy, its booted copy with the
       # bundle installed, and the gem archives here, and makes them again
-      # only when the pinned commit moves. So a run is the measuring and
-      # not the installing.
+      # only when the pinned commit or the target's patch moves. So a run is
+      # the measuring and not the installing.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_TARGET_WORK }}/${{ inputs.target }}
-          key: targets-${{ inputs.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', inputs.target), 'test/fixture/shop/Gemfile.lock') }}
+          key: targets-${{ inputs.target }}-ruby3.4-${{ hashFiles(format('verification/targets/{0}/Gemfile.lock', inputs.target), format('verification/targets/{0}.patch', inputs.target), 'test/fixture/shop/Gemfile.lock') }}
           restore-keys: targets-${{ inputs.target }}-ruby3.4-
       # The conformance results of the last run that had the same inputs,
       # or of the last run at all; conformance_cache.rb keys each result
@@ -203,6 +206,13 @@ jobs:
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
       # Record the common fixture once per scheduled matrix, on CodeTriage.
+      # The measurement boots the shop once for its facts.
+      - name: Install the fixture's bundle
+        if: matrix.part == 'run' && inputs.target == 'codetriage' && inputs.results == 'kept' && matrix.mode == 'shipped-off'
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
       - name: Measure shop verification coverage
         if: matrix.part == 'run' && inputs.target == 'codetriage' && inputs.results == 'kept' && matrix.mode == 'shipped-off'
         run: bash verification/metrics/coverage.sh "$RUNNER_TEMP/shop_rbs.json"
@@ -345,6 +355,8 @@ jobs:
                 # leaves the measure as it is, and the KPI says why.
                 gamma_app=$RUNNER_TEMP/gamma-app
                 if [[ -d $RUNNER_TEMP/own ]] && cp -a "$app" "$gamma_app"; then
+                  # A commit from before infer_types knows the switch by its old
+                  # name only, and every later one still takes it.
                   printf '\nSigfactory.types_from_bodies = true\n' >> "$gamma_app/config/sigfactory.rb"
                   timed gamma_split ruby verification/targets/gamma_split.rb "$gamma_app" "$RUNNER_TEMP/own/gamma" >> "$RUNNER_TEMP/own.log" 2>&1 ||
                     echo "gamma_split.rb failed; see own.log"
@@ -389,8 +401,8 @@ jobs:
                 if [[ $fullstatus == 0 ]]; then
                   split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
                   if [[ -f $app/.sigfactory/ledger.tsv ]]; then split+=(--ledger "$app/.sigfactory/ledger.tsv"); fi
-                  # A writer a switch types in the signatures alone has no row in results.json.
-                  if [[ -d $app/sig/sigfactory ]]; then split+=(--signatures "$app/sig/sigfactory"); fi
+                  # A commit from before --app checks no db/ on its own.
+                  if grep -q -e '--app DIR' verification/targets/slots.rb; then split+=(--app "$app"); fi
                   timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||
                     echo "slots.rb failed; see own.log"
                 fi

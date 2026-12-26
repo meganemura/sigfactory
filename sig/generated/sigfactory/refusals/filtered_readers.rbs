@@ -1,0 +1,192 @@
+# Generated from lib/sigfactory/refusals/filtered_readers.rb with RBS::Inline
+
+module Sigfactory
+  # What a reader gives for the elements that a list has kept for it:
+  #
+  #     orders.select(&:note).map { |order| order.note.upcase }
+  #     orders.reject { |order| order.placed_at.nil? }.sort_by(&:placed_at)
+  #     Order.where.not(note: nil).find_each { |order| puts order.note.upcase }
+  #
+  # The first block has asked each element, or the query has, and the checker
+  # forgets it with the end of the block. `edits` writes the same question at
+  # the head of the next block, as `raise unless(order.note);`, where the
+  # checker follows it for a reader that gives one value.
+  #
+  # Only a question whose answer the text shows counts: a reader, or a chain
+  # of them, alone or with `nil?`, `present?`, or `blank?`. Between the two
+  # blocks only calls stand that hand on some of the same elements (KEEPS).
+  # A query for a column that is no nil says nothing of an association of the
+  # name, whose row may be gone, and a `joins` or a `where.associated` of the
+  # association says that the row is there. A scope that the project's texts
+  # write once stands for the query it is written with (`scopes`).
+  #
+  # It is pure: a call, the names of the associations, and what the calls of
+  # the text reach in, the places of its text and what to write there out
+  # (LiteralShapes). It knows Prism and nothing of Steep or files.
+  module FilteredReaders
+    PICKS: Array[Symbol]
+
+    # Ruby's methods and those of a query that hand on some of the elements
+    # in some order, each as it is.
+    KEEPS: Array[Symbol]
+
+    # The queries that leave the rows out whose association is not there. A
+    # `left_joins` of the same one next to them changes nothing of it.
+    JOINS: Array[Symbol]
+
+    # The methods whose block takes an element first.
+    TAKES: Array[Symbol]
+
+    # Who answers these calls: Ruby's lists, and the queries of Active Record
+    # and of a model.
+    OWNERS: Regexp
+
+    # A scope's body runs on a query, where the project has no method of its
+    # own under the names above (`scopes`).
+    IN_A_SCOPE: ^(Prism::CallNode) -> Array[String]
+
+    ELEMENT: String
+
+    # What the facts and the texts say of the models: the names of their
+    # associations, the methods of each class that are Active Record's own
+    # (`::Order.where`, where no class or module of the app has its own), and
+    # the query of each scope (`scopes`), and the names of the columns whose
+    # `placed_at?` is Rails' own.
+    class Queries < Data
+      attr_reader associations(): Set[String]
+
+      attr_reader starts(): Set[String]
+
+      attr_reader scopes(): Hash[Symbol, Prism::CallNode]
+
+      attr_reader columns(): Set[String]
+
+      def self.new: (Set[String] associations, Set[String] starts, Hash[Symbol, Prism::CallNode] scopes, Set[String] columns) -> instance
+                  | (associations: Set[String], starts: Set[String], scopes: Hash[Symbol, Prism::CallNode], columns: Set[String]) -> instance
+
+      def self.members: () -> [ :associations, :starts, :scopes, :columns ]
+
+      def members: () -> [ :associations, :starts, :scopes, :columns ]
+    end
+
+    NO_QUERIES: Queries
+
+    # The class methods of the models that start a query, by the names of the
+    # models and of the methods that some class or module of the app defines.
+    # @rbs models: Array[String]
+    # @rbs own: Set[String]
+    # : (Array[String], Set[String]) -> Set[String]
+    def self.starts: (Array[String], Set[String]) -> Set[String]
+
+    # The query of each scope that the texts write once, by its name:
+    #
+    #     scope :placed, -> { where.not(placed_at: nil) }
+    #
+    # defines says whether a method of the name is written somewhere, which
+    # may answer in its place.
+    # @rbs texts: Hash[String, String]
+    # @rbs &defines: (String) -> bool
+    # : (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
+    def self.scopes: (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
+
+    # The one call a lambda's body holds.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def self.query: (Prism::Node?) -> Prism::Node?
+
+    # The names of a chain of calls.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[String]
+    def self.names: (Prism::Node?) -> Array[String]
+
+    # Each place is as FilteredLists gives it.
+    # @rbs call: Prism::CallNode
+    # @rbs queries: Queries
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Queries) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::CallNode, Queries) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # @rbs asked: Array[String]
+    # @rbs name: String
+    # : (Array[String], String) -> String
+    def self.head: (Array[String], String) -> String
+
+    # `Order.where.not(note: nil).pluck(:note)` holds no nil, so `compact`
+    # behind it changes nothing.
+    # @rbs call: Prism::CallNode
+    # @rbs asked: Array[String]
+    # @rbs queries: Queries
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Array[String], Queries, ^(Prism::CallNode) -> Array[String]) -> Array[FilteredLists::place]
+    def self.plucked: (Prism::CallNode, Array[String], Queries, ^(Prism::CallNode) -> Array[String]) -> Array[FilteredLists::place]
+
+    # What the calls in front have asked of each element, each question with
+    # "\0" for the element.
+    # @rbs node: Prism::Node?
+    # @rbs queries: Queries
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::Node?, Queries, ^(Prism::CallNode) -> Array[String]) -> Array[String]
+    def self.questions: (Prism::Node?, Queries, ^(Prism::CallNode) -> Array[String]) -> Array[String]
+
+    # @rbs node: Prism::CallNode
+    # @rbs queries: Queries
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Queries, ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.known?: (Prism::CallNode, Queries, ^(Prism::CallNode) -> Array[String]) -> bool
+
+    # Whether a model or a query answers a call by a scope's name, and none of
+    # Ruby's own classes.
+    # @rbs node: Prism::CallNode
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.of_model?: (Prism::CallNode, ^(Prism::CallNode) -> Array[String]) -> bool
+
+    # The associations that `joins(:customer)` or `where.associated(:customer)`
+    # names, whose rows are there.
+    # @rbs node: Prism::CallNode
+    # @rbs associations: Set[String]
+    # : (Prism::CallNode, Set[String]) -> Array[String]
+    def self.joined: (Prism::CallNode, Set[String]) -> Array[String]
+
+    # The column that `where.not(note: nil)` asks for. With two of them, a row
+    # may still lack one.
+    # @rbs node: Prism::CallNode
+    # @rbs associations: Set[String]
+    # : (Prism::CallNode, Set[String]) -> Array[String]
+    def self.columns: (Prism::CallNode, Set[String]) -> Array[String]
+
+    # The questions with the column in place of `order.placed_at?`, which
+    # finds it filled.
+    # @rbs asked: Array[String]
+    # @rbs columns: Set[String]
+    # : (Array[String], Set[String]) -> Array[String]
+    def self.filled: (Array[String], Set[String]) -> Array[String]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.picked: (Prism::CallNode) -> Array[String]
+
+    # The questions that a test has answered with yes, or with no.
+    # @rbs test: Prism::Node
+    # @rbs name: String
+    # @rbs yes: bool
+    # : (Prism::Node, String, bool) -> Array[String]
+    def self.asked: (Prism::Node, String, bool) -> Array[String]
+
+    # The text of a chain of readers on the element.
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> String?
+    def self.reader: (Prism::Node?, String) -> String?
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.element?: (Prism::Node, String) -> bool
+
+    # The name of a block's first parameter, where it is a plain one.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> String?
+    def self.first_name: (Prism::BlockNode) -> String?
+  end
+end

@@ -2,7 +2,7 @@
 module ::AbstractController::Caching::Fragments
   extend ::ActiveSupport::Concern
 
-  def combined_fragment_cache_key: (untyped key) ?{ (untyped) -> untyped } -> untyped
+  def combined_fragment_cache_key: (untyped key) -> ::Array[untyped]
   def expire_fragment: (untyped key, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def fragment_exist?: (untyped key, ?untyped options) ?{ (untyped) -> untyped } -> untyped
   def instrument_fragment_cache: (untyped name, untyped key) ?{ (untyped) -> untyped } -> untyped

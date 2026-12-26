@@ -14,7 +14,7 @@ class ::ActionController::Parameters
   def always_permitted_parameters=: (untyped val) ?{ (untyped) -> untyped } -> untyped
   private def array_filter?: (untyped filter) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def compact: () ?{ (untyped) -> untyped } -> untyped
+  def compact: () -> ::ActionController::Parameters
   def compact!: () ?{ (untyped) -> untyped } -> untyped
   def compact_blank: () ?{ (untyped) -> untyped } -> untyped
   def compact_blank!: () ?{ (untyped) -> untyped } -> untyped
@@ -38,27 +38,27 @@ class ::ActionController::Parameters
   def empty?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def encode_with: (untyped coder) ?{ (untyped) -> untyped } -> untyped
   def eql?: (untyped other) ?{ (untyped) -> untyped } -> untyped
-  def except: (*untyped keys) ?{ (untyped) -> untyped } -> untyped
+  def except: (*untyped) -> ::ActionController::Parameters
   def exclude?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def expect: (*untyped filters) ?{ (untyped) -> untyped } -> untyped
   def expect!: (*untyped filters) ?{ (untyped) -> untyped } -> untyped
   def extract!: (*untyped keys) ?{ (untyped) -> untyped } -> untyped
   def extract_value: (untyped key, ?delimiter: untyped) ?{ (untyped) -> untyped } -> untyped
   def fetch: (untyped key, *untyped args) ?{ (untyped) -> untyped } -> untyped
-  def has_key?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def has_key?: (untyped) -> bool
   def has_value?: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def hash: () ?{ (untyped) -> untyped } -> untyped
   private def hash_filter: (untyped params, untyped filter, ?on_unpermitted: untyped, ?explicit_arrays: untyped) ?{ (untyped) -> untyped } -> untyped
-  def include?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def include?: (untyped) -> bool
   def init_with: (untyped coder) ?{ (untyped) -> untyped } -> untyped
   def initialize: (?untyped parameters, ?untyped logging_context) ?{ (untyped) -> untyped } -> void
   private def initialize_copy: (untyped source) ?{ (untyped) -> untyped } -> untyped
   def inspect: () ?{ (untyped) -> untyped } -> untyped
   def keep_if: () ?{ (untyped) -> untyped } -> untyped
-  def key?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def key?: (untyped) -> bool
   def keys: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def member?: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def merge: (untyped) -> ::ActionController::Parameters
+  def member?: (untyped) -> bool
+  def merge: (*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters
   def merge!: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
   def nested_attributes?: () ?{ (untyped) -> untyped } -> untyped
   private def new_instance_with_inherited_permitted_status: (untyped hash) ?{ (untyped) -> untyped } -> untyped
@@ -86,15 +86,15 @@ class ::ActionController::Parameters
   def reverse_merge!: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
   def select: () ?{ (untyped) -> untyped } -> untyped
   def select!: () ?{ (untyped) -> untyped } -> untyped
-  def slice: (*untyped keys) ?{ (untyped) -> untyped } -> untyped
+  def slice: (*untyped) -> ::ActionController::Parameters
   def slice!: (*untyped keys) ?{ (untyped) -> untyped } -> untyped
   private def specify_numeric_keys?: (untyped filter) ?{ (untyped) -> untyped } -> untyped
   def stringify_keys: () ?{ (untyped) -> untyped } -> untyped
-  def to_h: () ?{ (untyped) -> untyped } -> untyped
+  def to_h: () ?{ (untyped, untyped) -> untyped } -> ::ActiveSupport::HashWithIndifferentAccess
   def to_hash: () ?{ (untyped) -> untyped } -> untyped
   def to_param: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def to_query: (*untyped args) ?{ (untyped) -> untyped } -> untyped
-  def to_s: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def to_s: () -> ::String
   def to_unsafe_h: () ?{ (untyped) -> untyped } -> untyped
   def to_unsafe_hash: () ?{ (untyped) -> untyped } -> untyped
   def transform_keys: () ?{ (untyped) -> untyped } -> untyped

@@ -1,0 +1,68 @@
+# Generated from lib/sigfactory/trees.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a text in, what Prism makes of it out, parsed once however many
+  # rules read the text. A run on an app asks some hundred questions of the
+  # same few hundred texts, and each rule stands alone, so each parsed them.
+  #
+  # The text is known by its object and not by what it says: two files that
+  # say the same have two trees, since the rules keep what they know of a
+  # node by the node itself, with the file it stands in. A reader changes no
+  # tree. It knows Prism and nothing of files.
+  module Trees
+    # A shorter text costs less to parse than to keep: most are strings in
+    # the code that may be code themselves.
+    SHORT: Integer
+
+    # The trees kept at most, the last ones made.
+    KEPT: Integer
+
+    # After how many new trees the ones of dropped texts go.
+    SWEPT: Integer
+
+    # What an escape of a byte looks like in a text. Only a text with one, or
+    # one with bytes that are no text, can give a string that is not valid.
+    ESCAPED: Regexp
+
+    # The tree of a text, in which each string literal is valid text. Ruby
+    # takes "\xFF" as it is, and a pattern held against such a string raises,
+    # so one literal of a picture's first bytes would end the whole run. The
+    # bytes that are no text read as U+FFFD, which stands in no name that a
+    # rule looks for. Every rule gets its tree here. Asking each rule to look
+    # at the encoding first was refused: hundreds of places read a literal,
+    # and the next one would forget it. A digest of a body reads Prism itself,
+    # since there each byte counts.
+    # @rbs text: String
+    # @rbs **options: untyped
+    # : (String, **untyped) -> Prism::ParseResult
+    def self.parse: (String, **untyped) -> Prism::ParseResult
+
+    type kept = [ String, Prism::ParseResult, Hash[Symbol, untyped] ]
+
+    self.@found: ObjectSpace::WeakMap[String, kept]
+
+    self.@told: ObjectSpace::WeakMap[Prism::Node, Hash[Symbol, untyped]]
+
+    self.@kept: Array[kept]
+
+    # The rounds write notes into the texts, so each round has new ones and
+    # drops the last. Nobody can ask for the tree of a dropped text, and a
+    # tree is many times as large as its text. So the text is held weakly
+    # here, and @kept alone keeps a tree, until a sweep finds its text gone.
+    # @rbs text: String
+    # : (String) -> Prism::ParseResult
+    def self.of: (String) -> Prism::ParseResult
+
+    # What the block says of a tree, asked once for each tree that `of`
+    # keeps: the same files are read again with a few others beside them for
+    # each question. The answer must follow from the tree alone, and it is
+    # shared, so no reader changes it.
+    # : [Answer] (Prism::Node, Symbol) { () -> Answer } -> Answer
+    def self.once: [Answer] (Prism::Node, Symbol) { () -> Answer } -> Answer
+
+    # Every node of a tree, a parent before its children, and the nodes that
+    # stand less deep first.
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
+  end
+end

@@ -1,0 +1,92 @@
+# Generated from lib/sigfactory/default_values.rb with RBS::Inline
+
+module Sigfactory
+  # The type of the default of a parameter that is no literal, as in
+  # `def rows(user: Current.user)`. It is pure: the defs of the texts in, a
+  # page for the checker out, in which each such default is the argument of a
+  # call in a method of the same class, and, from what the checker found in
+  # that page, the type of each default out.
+  #
+  # Ruby runs a default on the object of the call, in the scope of the def, as
+  # it runs the first line of the body, so a method of the class around that
+  # holds nothing else gives the expression the same names. What could tell the
+  # two apart is left out: a local (another parameter), a block that the
+  # method takes, `super`, an instance variable, which a call from
+  # `initialize` may read before its write, and a def that stands in another
+  # def. The page is read like a template's (PageHolds), so a value that the
+  # checker may be wrong about, a list, a hash, and `self` have no type.
+  #
+  # A def in a block, as in a concern's `class_methods do`, is a method of an
+  # object that the text does not say. Ruby still finds a constant by the
+  # classes that the text stands in, so such a default has a type where it asks
+  # nothing of self, as `Current.user` does.
+  #
+  # A parameter still takes the default only where a call leaves it out, and
+  # its type is the union with what the other calls pass.
+  #
+  # It knows Prism and nothing of the checker or files.
+  class DefaultValues
+    # Follows the path of the file, so that the checker's patterns take it.
+    SUFFIX: String
+
+    # Takes a value and gives another, whatever the value is.
+    CARRIER: String
+
+    # What reads the call or the def around it, not the object alone.
+    AROUND: Array[singleton(Prism::Node)]
+
+    CALLS_AROUND: Array[Symbol]
+
+    @pages: Array[Templates::Read]
+
+    @places: Hash[[ String, Integer ], [ String, Integer ]]
+
+    attr_reader pages: Array[Templates::Read]
+
+    # texts holds the checked texts by path. A line of `held` holds a value
+    # that the checker may be wrong about in the file itself.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The type of each default that the calls of the pages settle, by the
+    # path and the offset of the expression.
+    # @rbs calls: Array[Parameters::Call] -- as PageHolds gives them
+    # : (Array[Parameters::Call]) -> Hash[[String, Integer], String]
+    def types: (Array[Parameters::Call]) -> Hash[[ String, Integer ], String]
+
+    # Whether the call stands in one of the pages.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def own?: (Parameters::Call) -> bool
+
+    private
+
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Templates::Read?
+    def page: (String, String) -> Templates::Read?
+
+    # Each default with the classes around its def and whether the def is the
+    # class's own.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[[Array[Prism::ClassNode | Prism::ModuleNode], bool, Prism::Node]]
+    def defaults: (Prism::Node) -> Array[[ Array[Prism::ClassNode | Prism::ModuleNode], bool, Prism::Node ]]
+
+    # Whether the expression reads nothing but the object, constants, and
+    # what it makes itself.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def alone?: (Prism::Node) -> bool
+
+    # Whether the expression reads self, by its name or by a call on it.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def of_self?: (Prism::Node) -> bool
+
+    # The text of a heredoc stands apart from the expression.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def heredoc?: (Prism::Node) -> bool
+  end
+end

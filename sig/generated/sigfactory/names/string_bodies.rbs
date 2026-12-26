@@ -1,0 +1,150 @@
+# Generated from lib/sigfactory/names/string_bodies.rb with RBS::Inline
+
+module Sigfactory
+  # A string that a class runs as its own body, written as the block that does
+  # the same:
+  #
+  #     class PlainFormBuilder < ActionView::Helpers::FormBuilder
+  #       %i[text_field email_field].each do |field|
+  #         class_eval <<~RUBY, __FILE__, __LINE__ + 1
+  #           def #{field}(name, options = {})
+  #             super(name, options.reverse_merge(class: "plain"))
+  #           end
+  #         RUBY
+  #       end
+  #     end
+  #
+  # reads as `class_eval { define_method("#{field}") do |name, options = {}|`.
+  # A string with a value in it may hold any code, such as `def Order.total`,
+  # so the readers that ask what the app may replace must take it for a
+  # definition of every name. But a class body has run by the time the app has
+  # booted, and Ruby says which class each method made on these lines belongs
+  # to (Facts#evaluations). Where that is the class around the string alone,
+  # the readers get the block, and take from it what they take from any other
+  # define_method with a name the text does not give.
+  #
+  # A string in a def or a lambda stays, since it may run again with another
+  # value, and so does one with a value anywhere but in a name.
+  #
+  # It is pure: texts and places in, texts out, each line where it was. It
+  # knows Prism and nothing of Steep, files, or Rails.
+  class StringBodies
+    HINT: Regexp
+
+    RUNNERS: Array[Symbol]
+
+    # A slot of the string is this word until its place in the code is known.
+    SLOT: Regexp
+
+    # The nodes whose code runs later, or on another object.
+    LATER: Array[Class]
+
+    # A change of a text: the bytes from start to stop become text.
+    class Edit < Data
+      attr_reader start(): Integer
+
+      attr_reader stop(): Integer
+
+      attr_reader text(): String
+
+      def self.new: (Integer start, Integer stop, String text) -> instance
+                  | (start: Integer, stop: Integer, text: String) -> instance
+
+      def self.members: () -> [ :start, :stop, :text ]
+
+      def members: () -> [ :start, :stop, :text ]
+    end
+
+    @made: Hash[String, Array[String]]
+
+    # Takes the classes that hold the methods each string made, by the place
+    # the string opens at.
+    # @rbs made: Hash[String, Array[String]]
+    # : (Hash[String, Array[String]]) -> void
+    def initialize: (Hash[String, Array[String]]) -> void
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def plain: (Hash[String, String]) -> Hash[String, String]
+
+    # The code of the strings alone, by a name for them, each line where it
+    # was, in the class that runs it. The checker reads no string, so of a
+    # file that it checks, what this code calls is known as little as in a
+    # file that the check leaves out.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def apart: (Hash[String, String]) -> Hash[String, String]
+
+    private
+
+    # Each text that changes, as it reads then and as the code of its strings.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, [String, String]]
+    def rewritten: (Hash[String, String]) -> Hash[String, [ String, String ]]
+
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> [String, String]?
+    def written: (String, String) -> [ String, String ]?
+
+    # The calls that run a string in a class body as the class is read, each
+    # with the class and the locals that the string could see.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs locals: Array[Symbol]
+    # : (Prism::Node, Array[String], Array[Symbol]) -> Array[[Prism::CallNode, String, Array[Symbol]]]
+    def strings: (Prism::Node, Array[String], Array[Symbol]) -> Array[[ Prism::CallNode, String, Array[Symbol] ]]
+
+    # The edits that make the call one with a block, or nil where the string
+    # is no heredoc that stands alone on its line, or holds what a block
+    # would do another way.
+    # @rbs call: Prism::CallNode
+    # @rbs text: String
+    # @rbs locals: Array[Symbol]
+    # : (Prism::CallNode, String, Array[Symbol]) -> Array[Edit]?
+    def block: (Prism::CallNode, String, Array[Symbol]) -> Array[Edit]?
+
+    # The code of the string as a block holds it, or nil.
+    # @rbs string: Prism::InterpolatedStringNode
+    # @rbs written: String
+    # @rbs from: Integer
+    # @rbs locals: Array[Symbol]
+    # : (Prism::InterpolatedStringNode, String, Integer, Array[Symbol]) -> String?
+    def code: (Prism::InterpolatedStringNode, String, Integer, Array[Symbol]) -> String?
+
+    # Whether a node of the string does in the block what it did in the
+    # string, with an edit for each slot in it.
+    # @rbs node: Prism::Node
+    # @rbs values: Array[String]
+    # @rbs slots: Array[Prism::Node]
+    # @rbs locals: Array[Symbol]
+    # @rbs edits: Array[Edit]
+    # : (Prism::Node, Array[String], Array[Prism::Node], Array[Symbol], Array[Edit]) -> bool
+    def moved: (Prism::Node, Array[String], Array[Prism::Node], Array[Symbol], Array[Edit]) -> bool
+
+    # Writes a def whose name holds a slot as a define_method.
+    # @rbs node: Prism::DefNode
+    # @rbs values: Array[String]
+    # @rbs edits: Array[Edit]
+    # : (Prism::DefNode, Array[String], Array[Edit]) -> bool
+    def defined: (Prism::DefNode, Array[String], Array[Edit]) -> bool
+
+    # Writes a call whose name holds a slot as a send of it. A slot alone may
+    # hold any code, such as a constant or two calls.
+    # @rbs node: Prism::CallNode
+    # @rbs values: Array[String]
+    # @rbs edits: Array[Edit]
+    # : (Prism::CallNode, Array[String], Array[Edit]) -> bool
+    def sent: (Prism::CallNode, Array[String], Array[Edit]) -> bool
+
+    # @rbs text: String
+    # @rbs values: Array[String]
+    # : (String, Array[String]) -> String
+    def filled: (String, Array[String]) -> String
+
+    # The locals that a slot reads.
+    # @rbs slot: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def reads: (Prism::Node) -> Array[Symbol]
+  end
+end

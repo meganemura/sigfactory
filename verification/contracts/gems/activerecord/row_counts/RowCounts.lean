@@ -63,7 +63,7 @@ theorem delete_counts_the_matches (cond : Row → Bool) (table : List Row) :
 /-- The statements the conformance runs, in order. -/
 inductive Statement where
   | relationUpdate | relationUpdateSql | relationUpdateUnchanged | noneUpdate | collectionUpdate
-  | emptyCollectionUpdate | classUpdate | noneDelete | relationDeleteUnchanged | relationDelete
+  | emptyCollectionUpdate | associationUpdate | associationDelete | classUpdate | noneDelete | relationDeleteUnchanged | relationDelete
   | unpreparedUpdate | unpreparedDelete | classDelete
   deriving DecidableEq, Repr
 
@@ -84,7 +84,9 @@ def run : List (Statement × Nat) :=
   let (d, t4) := updateAll none 20 t3
   let (e, t5) := updateAll (some stocked) 22 t4
   let (f, t6) := updateAll (some bare) 22 t5
-  let (g, t7) := updateAll (some fun _ => true) 23 t6
+  let (n, u1) := updateAll (some fun row => stocked row && labelled 22 row) 25 t6
+  let (o, u2) := deleteAll (some fun row => stocked row && labelled 0 row) u1
+  let (g, t7) := updateAll (some fun _ => true) 23 u2
   let (h, t8) := deleteAll none t7
   let (i, t9) := deleteAll (some (labelled 0)) t8
   let (j, t10) := deleteAll (some fun row => row.id == 1) t9
@@ -92,7 +94,8 @@ def run : List (Statement × Nat) :=
   let (l, t12) := deleteAll (some (labelled 24)) t11
   let (m, _) := deleteAll (some fun _ => true) (t12 ++ [⟨4, 2, 30⟩, ⟨5, 2, 31⟩, ⟨6, 2, 32⟩])
   [(.relationUpdate, a), (.relationUpdateSql, b), (.relationUpdateUnchanged, c), (.noneUpdate, d),
-   (.collectionUpdate, e), (.emptyCollectionUpdate, f), (.classUpdate, g), (.noneDelete, h),
+   (.collectionUpdate, e), (.emptyCollectionUpdate, f),
+   (.associationUpdate, n), (.associationDelete, o), (.classUpdate, g), (.noneDelete, h),
    (.relationDeleteUnchanged, i), (.relationDelete, j), (.unpreparedUpdate, k), (.unpreparedDelete, l),
    (.classDelete, m)]
 

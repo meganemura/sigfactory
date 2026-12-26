@@ -44,9 +44,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see",
+        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; and the app never writes @mail of an inbound email",
         "Action Mailbox makes each mailbox with the inbound email it routes",
-        "no file of the application defines mail or inbound_email again on a mailbox or an inbound email"
+        "no file of the application defines mail or inbound_email again on a mailbox or an inbound email",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -76,6 +77,7 @@
           "path": "lib/active_support/delegation.rb",
           "key": "ActiveSupport::Delegation::<<self#generate@0",
           "bodies": [
+            "0cb75fc05fb6ec45bc4c85259e62cc39ba61bb2e4e7bd60433b11238d0e4cfed",
             "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
           ],
           "where_loaded": false,
@@ -144,9 +146,10 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; the app never writes @mail of an inbound email; and it never calls show of the conductor's controller or writes @inbound_email through a name built at run time, which sigfactory cannot see",
+        "a mailbox is made by Action Mailbox, by its router or its test helper, with an ActionMailbox::InboundEmail; a mailbox that the app makes with new holds whatever it was given; and the app never writes @mail of an inbound email",
         "Action Mailbox makes each mailbox with the inbound email it routes",
-        "no file of the application defines mail or inbound_email again on a mailbox or an inbound email"
+        "no file of the application defines mail or inbound_email again on a mailbox or an inbound email",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

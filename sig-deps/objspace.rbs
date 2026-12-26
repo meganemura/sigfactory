@@ -1,0 +1,10 @@
+# The parts of objspace, which Ruby ships, that lib/ calls: what an object
+# refers to, Ruby's own entries among it.
+module ObjectSpace
+  def self.reachable_objects_from: (untyped) -> (Array[untyped] | nil)
+
+  class InternalObjectWrapper
+    def type: () -> Symbol
+    def internal_object_id: () -> Integer
+  end
+end

@@ -1,0 +1,109 @@
+# Generated from lib/sigfactory/doubts/shared_collections.rb with RBS::Inline
+
+module Sigfactory
+  # Holds the defs that read a constant or a global whose collection some
+  # other code may have changed, as `args = ARGV; args << 1` changes what
+  # `ARGV.last` gives in every other def. The signatures type such a name by
+  # itself, and CollectionFlow follows the names of one def and the variables
+  # of one class, so a change under another name stayed unseen.
+  #
+  # The question is asked of the name: each read of it, in any text, goes
+  # only to a listed call, or the name's elements are in doubt everywhere. A
+  # name is only its last part, so two constants of one name count as one.
+  #
+  # It is pure: texts and what the checker said in, the defs and lines out.
+  # It knows Prism, and nothing of files or Rails.
+  class SharedCollections
+    @computed: bool
+
+    @named: Set[Symbol]
+
+    @nested: Set[String]
+
+    @known: Set[String]
+
+    @spelled: Set[String]
+
+    @reads: Hash[String, Array[Read]]
+
+    @held: HeldLines
+
+    @texts: Hash[String, Prism::Node]
+
+    # One read of a constant or a global: where it is, whether the check
+    # reads the text, the call it is the receiver of, the arguments' call it
+    # is given to, and the nodes from it outward.
+    class Read < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader checked(): bool
+
+      attr_reader node(): Prism::Node
+
+      attr_reader above(): Hash[Prism::Node, Prism::Node]
+
+      def self.new: (String path, Integer line, bool checked, Prism::Node node, Hash[Prism::Node, Prism::Node] above) -> instance
+                  | (path: String, line: Integer, checked: bool, node: Prism::Node, above: Hash[Prism::Node, Prism::Node]) -> instance
+
+      def self.members: () -> [ :path, :line, :checked, :node, :above ]
+
+      def members: () -> [ :path, :line, :checked, :node, :above ]
+    end
+
+    # The names Ruby gives one list by.
+    SAME: Hash[String, String]
+
+    # The calls that take elements away or move them, and add none. The ones
+    # of WHOLE give the list back.
+    REMOVES: Array[Symbol]
+
+    WHOLE: Array[Symbol]
+
+    # The calls that give a method as an object.
+    METHODS: Array[Symbol]
+
+    # How the checkers name the node of a constant and of a global.
+    NAMES: Array[String]
+
+    # checked are the texts the checker reads, others the rest of the
+    # project's code.
+    # @rbs checked: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # : (Hash[String, String], Hash[String, String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String]) -> void
+
+    # The defs that read such a name, each with the reason, and the lines
+    # around the reads.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs results: Array[Results::Result]
+    # @rbs stores: Set[[String, Integer, String]] -- the calls whose every store the checker accepted
+    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result], Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result], Set[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    private
+
+    # The place that may change what a name holds, nil where none may.
+    # : (String, Array[Read], Set[[String, Integer, String]]) -> String?
+    def change: (String, Array[Read], Set[[ String, Integer, String ]]) -> String?
+
+    # : (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result]) -> void
+    def learn: (Array[Parameters::Call], Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Results::Result]) -> void
+
+    # Whether a read hands the collection to nothing that may change it.
+    # @rbs read: Read
+    # @rbs stores: Set[[String, Integer, String]]
+    # @rbs nested: bool
+    # : (Read, Set[[String, Integer, String]], bool) -> bool
+    def kept?: (Read, Set[[ String, Integer, String ]], bool) -> bool
+
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    # @rbs checked: bool
+    # : (String, Prism::Node, bool) -> void
+    def scan: (String, Prism::Node, bool) -> void
+  end
+end

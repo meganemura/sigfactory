@@ -21,8 +21,16 @@ Contracts::Conformance.run("zone_times", plan: :required) do |check|
       end
       [name, Time.zone.name]
     end
-    called = { "zone" => Time.zone, "current" => Time.current, "now" => Time.zone.now, "at" => Time.zone.at(0) }
+    called = { "zone" => Time.zone, "current" => Time.current, "now" => Time.zone.now, "at" => Time.zone.at(0), "local" => Time.zone.local(2024, 3, 10, 2, 30), "today" => Time.zone.today, "tomorrow" => Time.zone.tomorrow, "yesterday" => Time.zone.yesterday,
+      "Date.current" => Date.current, "Date.tomorrow" => Date.tomorrow, "Date.yesterday" => Date.yesterday, "DateTime.current" => DateTime.current }
     [zones, called.transform_values { Module.instance_method(:name).bind_call(Kernel.instance_method(:class).bind_call(_1)) }]
+  ensure
+    ActiveSupport::IsolatedExecutionState[:time_zone] = own
+    Time.zone_default = default
+  end
+  check.holds("the day is a Date with no zone at all") do
+    Time.zone_default = Time.zone = nil
+    [Date.current, Date.tomorrow, Date.yesterday].all? { _1.instance_of?(Date) }
   ensure
     ActiveSupport::IsolatedExecutionState[:time_zone] = own
     Time.zone_default = default

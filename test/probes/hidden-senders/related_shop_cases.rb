@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+
+# A library outside a booted app whose class runs a private method of the app
+# by a computed name, on its own self. The app reads its crate's weight, which
+# is nil once the library has made one by `allocate`. One form may hold the
+# type of another, so ONLY picks one. The methods take six values, as no call
+# in the gems of the shop does, so the library here decides alone.
+LIBRARY = "def go(kind) = send(TABLE[:pack], kind, :allocate, 1, 2, 3, 4)"
+TABLE = "TABLE = { pack: [\"pack\", \"by\"].join(\"_\").to_sym }\n"
+PACK = "  def one = pack_by(NamedCrate, :new, 1, 2, 3, 4)\n  private\n  def pack_by(kind, side, _a, _b, _c, _d) = kind.public_send(side)\n"
+FORMS = {
+  "control" => ["class OutsidePacker; #{LIBRARY}; end", "class NamedPacker\n#{PACK}end\n"],
+  "above" => ["class OutsidePacker; #{LIBRARY}; end", "class NamedPacker < OutsidePacker\n#{PACK}end\n"],
+  "below" => ["class OutsidePacker < NamedPacker; #{LIBRARY}; end", "class NamedPacker\n#{PACK}end\n"],
+  "below a parent that is set" => ["class OutsidePacker < Object.const_get(\"NamedPacker\"); #{LIBRARY}; end", "class NamedPacker\n#{PACK}end\n"],
+  "second name" => ["class OutsidePacker; end\nOutsideWalker = OutsidePacker\nclass OutsideWalker; #{LIBRARY}; end", "class NamedPacker < OutsidePacker\n#{PACK}end\n"]
+}.freeze
+name = FORMS.keys.grep(Regexp.new(ENV["ONLY"] || "\\Abelow\\z")).first
+library, app = FORMS.fetch(name)
+path = File.join(Dir.tmpdir, "sigfactory_probe_#{name.tr(" ", "_")}.rb")
+File.write(path, "#{TABLE}#{library}\n")
+start = library.include?("NamedPacker") ? "Rails.application.config.to_prepare { require #{path.inspect} }\n" : "require #{path.inspect}\n"
+SHOP = { "config" => "Sigfactory.infer_types = true\n",
+         "write" => { "config/initializers/packer.rb" => start, "app/models/named_packer.rb" => app,
+                      "app/models/named_crate.rb" => "class NamedCrate\n  def initialize = @weight = 1\n  def weight = @weight\nend\n" } }.freeze
+CASES = [[name, nil, name == "control" ? "1" : "nil", "NamedCrate#weight"]].freeze

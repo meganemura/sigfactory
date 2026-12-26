@@ -1,0 +1,298 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activejob/enqueued_jobs: ActiveJob::ConfiguredJob#perform_later",
+      "premises": [
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#perform_later@0",
+          "bodies": [
+            "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+            "64526058a18f0f1ad40ebe813581796857182e6c49d030fe49c9687b53e7a539"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "key": "ActiveJob::ConfiguredJob#initialize@0",
+          "bodies": [
+            "73927156ccda17cf3cd0b7a83d26996426620a9ce38d1d07ef29b409c173254a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing#enqueue@0",
+          "bodies": [
+            "151e65f6718db1aa1f367247d305eda3bfb68fc1beb8ba7287b095b2e9b6ccb7",
+            "845e13e98c785ef6583359b385c7e69888b3168e7a85118890a43b9d71e8ad6e",
+            "c7a2d698bba8cdf155c4b285b0614e24fb1ad334ca91b4b747ec741f20043df8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveJob::ConfiguredJob",
+          "name": "perform_later",
+          "gem": "activejob",
+          "path": "lib/active_job/configured_job.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped, **untyped) ?{ (::ActiveJob::Base) -> untyped } -> (::ActiveJob::Base | false)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveJob::ConfiguredJob#perform_later",
+            "ActiveJob::ConfiguredJob#initialize",
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveJob::Base"
+          ],
+          "kept_names": [
+            "is_a?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activejob/enqueued_jobs: ActiveJob::Core::ClassMethods#set",
+      "premises": [
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "key": "ActiveJob::Core::ClassMethods#set@0",
+          "bodies": [
+            "21bbbed7f0eaeff2ec3de52e2c6e77c09f76cd0255026d20df97daa73ef34f51"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveJob::Core::ClassMethods",
+          "name": "set",
+          "gem": "activejob",
+          "path": "lib/active_job/core.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped options) -> ::ActiveJob::ConfiguredJob",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveJob::Core::ClassMethods#set"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveJob::ConfiguredJob"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activejob/enqueued_jobs: ActiveJob::Enqueuing#enqueue",
+      "premises": [
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing#enqueue@0",
+          "bodies": [
+            "151e65f6718db1aa1f367247d305eda3bfb68fc1beb8ba7287b095b2e9b6ccb7",
+            "845e13e98c785ef6583359b385c7e69888b3168e7a85118890a43b9d71e8ad6e",
+            "c7a2d698bba8cdf155c4b285b0614e24fb1ad334ca91b4b747ec741f20043df8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveJob::Enqueuing",
+          "name": "enqueue",
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "shape": "(?untyped options)",
+          "type": "(?untyped options) -> (self | false)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later",
+      "premises": [
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing::ClassMethods#perform_later@0",
+          "bodies": [
+            "c32ab15a00a02d5b10ae7a2bbe09001394b6ec636b9fbed363a0c7e521629d4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate@0",
+          "bodies": [
+            "2d96107dd0669f68b19408ba338db461efea70d4b24196fe0349b55cf91ecfd3",
+            "994f2aff2dc71cb7860595dd58d009eabda5573717f21c426ec2660b5f3bdf42",
+            "e32e8578a9812a21d200e04d257f4aa361ec67cbad9e2749a0ede9bea1d970d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "key": "ActiveJob::Enqueuing#enqueue@0",
+          "bodies": [
+            "151e65f6718db1aa1f367247d305eda3bfb68fc1beb8ba7287b095b2e9b6ccb7",
+            "845e13e98c785ef6583359b385c7e69888b3168e7a85118890a43b9d71e8ad6e",
+            "c7a2d698bba8cdf155c4b285b0614e24fb1ad334ca91b4b747ec741f20043df8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveJob::Enqueuing::ClassMethods",
+          "name": "perform_later",
+          "gem": "activejob",
+          "path": "lib/active_job/enqueuing.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped, **untyped) ?{ (instance) -> untyped } -> (instance | false)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveJob::Enqueuing::ClassMethods#perform_later",
+            "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate",
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate",
+            "ActiveJob::Enqueuing#enqueue"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveJob::Base"
+          ],
+          "kept_names": [
+            "is_a?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

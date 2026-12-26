@@ -1,0 +1,89 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "railties/application_routes: %{application}#routes",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "key": "Rails::Engine#routes@0",
+          "bodies": [
+            "3d96d1aa8579d17eb934743e71c50ffe8f301c2407550755144fd5e012ebe0f7",
+            "a9802c4547fd80cbdad8212197e5c3a0607f59c153ec5bd37195ab6a688372bd",
+            "bb33e6278541462ac343821a6268eb4d779a43eecd73f169598c3dfd2de5fcda"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#url_helpers@0",
+          "bodies": [
+            "02cda82577bd7fb8bacf9d793ed813a9225617269af959a3d809be6cfe7a261f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/routing/route_set.rb",
+          "key": "ActionDispatch::Routing::RouteSet#generate_url_helpers@0",
+          "bodies": [
+            "0a9a617673ecbcada8cb0ca8f393ec484a20961364b615e5833cca192541c230",
+            "f5f79acfc97ad2f7ff8ba61cba517f355cc15186de60f1ee702320d1877bfbd8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{application}",
+          "name": "routes",
+          "gem": "railties",
+          "path": "lib/rails/engine.rb",
+          "shape": "()",
+          "type": "() -> ::Sigfactory::ApplicationRoutes | () { (?) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "application_routes",
+          "answered_by": "Rails::Engine",
+          "by": [
+            "Rails::Engine#routes",
+            "ActionDispatch::Routing::RouteSet#url_helpers",
+            "ActionDispatch::Routing::RouteSet#generate_url_helpers"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActionDispatch::Routing::RouteSet"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only Rails and the routes put a method in the module",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

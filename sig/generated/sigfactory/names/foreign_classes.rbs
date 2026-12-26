@@ -1,0 +1,87 @@
+# Generated from lib/sigfactory/names/foreign_classes.rb with RBS::Inline
+
+module Sigfactory
+  # The calls of `new` on a constant that no class of the app has:
+  #
+  #     task :play do
+  #       Printer::Runner.new("ruby/rdoc", "4.0.0").print
+  #     end
+  #
+  # Where nothing declares `Printer::Runner`, the checker gives the call no
+  # type, and each `initialize` of the app that takes two arguments would
+  # count it as one of its own. But a constant gives a class of the app only
+  # under a name that some text gives it. So such a call builds an object of
+  # a library's class, or raises a NameError.
+  #
+  # The last name of the constant decides, since the text does not say which
+  # module Ruby finds it in. It must be the name of no class, module, or
+  # constant that the app writes, and of no superclass of one: a class of a
+  # library may build one that inherits from it. Nor may a text spell it in a
+  # string or a symbol, since a macro may give a class a name by one, as
+  # Active Support's `deprecate_constant "Runner", "::Order"` does.
+  #
+  # It is pure: the app's texts and the names the booted app gives in, the
+  # places of those calls out. It knows Prism and nothing of Steep or files.
+  class ForeignClasses
+    @own: Set[String]
+
+    @any: bool
+
+    # Calls that give a constant another value, or make one, by a name that
+    # the text may compute.
+    GIVERS: Array[Symbol]
+
+    # A name of a constant in a string or a symbol.
+    SPELLED: Regexp
+
+    # Code in a string that gives a constant a value, as
+    # `eval("class Tool < Order; end")` does, and the front of code whose
+    # name another part of the string gives.
+    CODE: Regexp
+
+    CODE_FRONT: Regexp
+
+    # What a call is said to be made on, by the constant's name.
+    # @rbs written: String
+    # : (String) -> String
+    def self.type: (String) -> String
+
+    # texts are all of the app's, checked or not, and names the classes and
+    # modules of the app that the boot gives, with the library's classes that
+    # the app's stand below. A library's module builds nothing, so
+    # `ActionDispatch::Integration::Runner` says nothing of a `Runner.new`.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    # : (Array[String], Array[String]) -> void
+    def initialize: (Array[String], Array[String]) -> void
+
+    # The places in a text of each `new` on such a constant, with the
+    # constant as it is written: a line and the constant, where each `new` on
+    # a constant in that line is one.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, String]
+    def calls: (String) -> Hash[Integer, String]
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # Whether the node is a constant with nothing but constants in front.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def named?: (Prism::Node?) -> bool
+
+    # The names that a tree gives a class, or that a class stands below, and
+    # whether it answers for a constant that is missing.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> void
+    def gather: (Prism::Node) -> void
+
+    # The last name of each constant in the node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def constants: (Prism::Node) -> void
+  end
+end

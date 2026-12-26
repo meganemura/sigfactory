@@ -23,5 +23,5 @@ Gem::Specification.new do |spec|
   # `sigfactory check` reads Steep's type check service in process, and that
   # service is not a public API, so one minor version is allowed. rbs and
   # prism come with it.
-  spec.add_dependency "steep", ">= 2.1.0", "< 2.2"
+  spec.add_dependency "steep", ">= 2.2.0", "< 2.3"
 end

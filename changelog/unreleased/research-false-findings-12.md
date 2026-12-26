@@ -1,0 +1,1 @@
+- `sigfactory check` knows that a group of a match is there also where it is an argument, as in `return unless line =~ /(\w+)/` and `File.exist?($1)`, and behind `return if line !~ /(\w+)/` and `line =~ /(\w+)/ or raise`. A line between the match and the group that matches nothing, such as `puts "found"` or a call of a method of the project's own, no longer brings the nil back.

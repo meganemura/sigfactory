@@ -2,5 +2,5 @@
 module ::ActiveRecord::TokenFor
   extend ::ActiveSupport::Concern
 
-  def generate_token_for: (untyped purpose) ?{ (untyped) -> untyped } -> untyped
+  def generate_token_for: (untyped purpose) -> ::String
 end

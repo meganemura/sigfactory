@@ -3,22 +3,41 @@
   "lang": "en",
   "theme": "blue",
   "episodes": [
-    "01-the-typo.md",
-    "02-your-app.md",
-    "03-unknowns.md",
-    "04-the-running-app.md",
-    "05-rails-methods.md",
-    "06-your-own-code.md",
-    "07-lean.md",
-    "08-how-far.md"
+    "the-typo.md",
+    "what-is-a-type.md",
+    "reading-rbs.md",
+    "your-app.md",
+    "unknowns.md",
+    "the-running-app.md",
+    "rails-methods.md",
+    "your-own-code.md",
+    "what-it-needs.md",
+    "test-and-proof.md",
+    "reading-lean.md",
+    "what-is-proved.md",
+    "how-far.md",
+    "the-road.md",
+    "bot-and-top.md",
+    "anything.md",
+    "interfaces.md",
+    "self.md",
+    "tuples-and-records.md",
+    "prove-a-contract.md",
+    "take-types-back.md",
+    "check-the-answer.md",
+    "pass-it-on.md",
+    "your-code-in-lean.md",
+    "what-proofs-rest-on.md"
   ],
+  "articles": ["for-rbs-users.md"],
   "cast": {
     "Sora": {
       "side": "right"
     },
     "Haru": {
       "side": "left",
-      "color": "#5856d6"
+      "color": "#5856d6",
+      "stickers": "foreman"
     }
   }
 }

@@ -5,7 +5,8 @@ What a view reads through a controller's helper method: `current_cart`, `store_n
 ## What it gives
 
 - `helper_method :name` writes a def of the name into the controller's `HelperMethods` module, which the controller's views mix in. The def passes every argument and the block to the controller's method of the name, with `send`, and returns what that returns.
-- So the def returns what the controller's method returns. The gem types it by that method, with the methods that override it, in the rounds that read the app's own methods (`Sigfactory.types_from_bodies = true`). Where that method stays untyped, so does the def, with its reason.
+- So the def returns what the controller's method returns. The gem types it by that method, with the methods that override it, in the rounds that read the app's own methods (`Sigfactory.infer_types = true`). Where that method stays untyped, so does the def, with its reason.
+- It raises for the arguments that the controller's method raises for. Where one def answers the name for the controller and every class below it, the gem writes the helper with that def's parameters.
 
 ## What the gem ships
 

@@ -15,6 +15,9 @@ class RenameAppTest < Minitest::Test
       FileUtils.mkdir_p(["#{pin}/sig", "#{pin}/app/views", "#{app}/config", "#{app}/sig"])
       FileUtils.touch(["#{pin}/sig/old.rbs", "#{pin}/app/views/order.html.erb"])
       %w[Gemfile Gemfile.lock Steepfile config/sigfactory.rb sig/order.rbs].each { FileUtils.touch("#{app}/#{_1}") }
+      FileUtils.mkdir_p("#{pin}/lib")
+      File.write("#{pin}/lib/orders.rb", "YAML.load_stream(file)\n")
+      File.write("#{pin}.patch", "--- a/lib/orders.rb\n+++ b/lib/orders.rb\n@@ -1 +1 @@\n-YAML.load_stream(file)\n+YAML.safe_load_stream(file)\n")
       system("git", "init", "-q", pin, exception: true)
       system("git", "-C", pin, "add", ".", exception: true)
       system("git", "-C", pin, "-c", "user.name=Shop", "-c", "user.email=shop@localhost", "commit", "-qm", "Set up shop", exception: true)
@@ -35,6 +38,7 @@ class RenameAppTest < Minitest::Test
       assert_equal ["order.rbs"], Dir.children("#{checked}/sig")
       assert File.file?("#{checked}/app/views/order.html.erb")
       assert_includes IO.popen(["git", "-C", checked, "ls-files"], &:read), "app/views/order.html.erb"
+      assert_equal "YAML.safe_load_stream(file)\n", File.read("#{checked}/lib/orders.rb"), "tydy reads the app with the target's patch"
       # Every setting writes the texts the gem's checker reads.
       assert_equal ["#{dir}/run/compiled default default"], File.readlines("#{app}/calls", chomp: true)
 
@@ -44,8 +48,8 @@ class RenameAppTest < Minitest::Test
       assert_equal 'check "test", "spec"', File.read("#{dir}/tests/checked/Steepfile").chomp
       assert_empty File.read("#{app}/Steepfile")
 
-      switches = { "shipped-on" => %w[types_from_bodies], "bare-on" => %w[types_from_bodies], "bare-off" => [],
-                   "templates" => %w[check_templates], "templates-on" => %w[check_templates types_from_bodies] }
+      switches = { "shipped-on" => %w[infer_types], "bare-on" => %w[infer_types], "bare-off" => [],
+                   "templates" => %w[check_templates], "templates-on" => %w[check_templates infer_types] }
       switches.each do |mode, on|
         File.write("#{app}/calls", "")
         File.write("#{app}/config/sigfactory.rb", "")

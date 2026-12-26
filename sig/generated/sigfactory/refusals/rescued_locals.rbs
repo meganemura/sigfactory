@@ -1,0 +1,58 @@
+# Generated from lib/sigfactory/refusals/rescued_locals.rb with RBS::Inline
+
+module Sigfactory
+  # The locals that hold a value by the time a `rescue` runs:
+  #
+  #     def charge
+  #       tries ||= 0
+  #       pay
+  #     rescue Timeout::Error
+  #       tries += 1
+  #       retry if tries < 3
+  #     end
+  #
+  # The checker takes every local that the body writes for one that may be nil
+  # in the `rescue`, since any line of the body may have raised. A line that
+  # writes a number out cannot, and the first lines run each time. `edits`
+  # writes `raise unless(tries);` at the head of the clause, and the checker
+  # then says what is left of its refusals.
+  #
+  # Every write of the local in the def has to give it such a value, or to go
+  # on from it as `+=` does.
+  #
+  # It is pure: a node in, the places of the text and what to write there out
+  # (LiteralShapes). It knows Prism and nothing of Steep or files.
+  module RescuedLocals
+    # A value that is written out, neither nil nor false, and made with no
+    # method of the app.
+    VALUES: Array[singleton(Prism::Node)]
+
+    LISTS: Array[singleton(Prism::Node)]
+
+    STEPS: Array[Symbol]
+
+    # The places for a `begin`, or the body of a def, each as FilteredLists
+    # gives it. scope is the def, class, or file around it.
+    # @rbs node: Prism::BeginNode
+    # @rbs scope: Prism::Node
+    # : (Prism::BeginNode, Prism::Node) -> Array[FilteredLists::place]
+    def self.edits: (Prism::BeginNode, Prism::Node) -> Array[FilteredLists::place]
+
+    # The locals that the first lines write, which nothing can keep from it.
+    # @rbs body: Prism::StatementsNode?
+    # : (Prism::StatementsNode?) -> Array[Symbol]
+    def self.first_writes: (Prism::StatementsNode?) -> Array[Symbol]
+
+    # The local that a statement writes such a value to.
+    # @rbs line: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.written: (Prism::Node) -> Symbol?
+
+    # The locals among them that a line gives another value, or that are
+    # another variable in a block.
+    # @rbs scope: Prism::Node
+    # @rbs names: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.other_writes: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+  end
+end

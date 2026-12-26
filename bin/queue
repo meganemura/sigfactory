@@ -572,7 +572,7 @@ if $PROGRAM_NAME == __FILE__
         changes = options[:changes].flat_map do |path|
           File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "now" => { "verdict" => "ok" } }]
         end
-        diff, status = Open3.capture2("git", "diff", base, options[:head], "--", "test/fixture/shop/sig/sigfactory", "test/fixture/collection/facts.json", "lib/sigfactory/contracts")
+        diff, status = Open3.capture2("git", "diff", base, options[:head], "--", "test/fixture/shop/sig/sigfactory", "lib/sigfactory/contracts")
         abort "git diff #{base} #{options[:head]} failed" unless status.success?
         typed, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
         switches = WorkQueue.new_switches(base, options[:head])

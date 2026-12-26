@@ -1,0 +1,1 @@
+- The check of the written types against their evidence no longer stops on an app whose model has a default scope or an `all` of its own that may extend its relation, or that a collection with `disable_joins` holds. The types were written untyped before and still are; `sigfactory untyped` now gives the reason per method.

@@ -46,7 +46,7 @@ class ContractsPropertyTest < Minitest::Test
       standing.each do |found|
         holds = found.contract.premises.select do |premise|
           answer = by_key[[premise.gem, premise.path, premise.key]]
-          next true if premise.where_loaded && answer&.state == "unloaded"
+          next true if premise.where_loaded && %w[unloaded missing].include?(answer&.state)
 
           answer && answer.state == "active" && premise.bodies.include?(answer.digest)
         end

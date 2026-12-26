@@ -1,0 +1,174 @@
+# Generated from lib/sigfactory/class_tests.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text and the calls the checker found in it in, the defs that
+  # test a value with no type for a class, or for nil, where an object of
+  # another class passes the test too out, with the lines of the calls and
+  # instance variable writes in each. `v.is_a?(Time) ? v : 1` reads as
+  # `Time | Integer`, and Time.current gives an ActiveSupport::TimeWithZone,
+  # which says that it is a Time. Results leaves such a def untyped, and
+  # Workspace a value written or passed on one of those lines.
+  #
+  # The whole def counts, whatever the value goes to: such tests are rare. A
+  # test for nil is not, so it counts only where the def reads the value
+  # again where the test says that it is nil. A value that the checker typed
+  # keeps its type, since its class is known without the test, but for one
+  # typed as a TimeWithZone or a Duration: the checker takes the branch where
+  # `5.minutes.is_a?(Integer)` holds for one of an Integer.
+  #
+  # Which objects do so is read from Active Support (PASSES), and any class
+  # counts where a text names another class of the booted app whose objects
+  # answer `is_a?` for themselves (Facts#stand_ins), or gives a test itself.
+  # It knows Prism and nothing of Steep or files.
+  class ClassTests
+    # The questions that Ruby asks the object.
+    ASKS: Array[Symbol]
+
+    # The last names of the classes and modules that an object of another
+    # class says it is one of: a TimeWithZone a Time, and a Duration what its
+    # number is.
+    PASSES: Set[String]
+
+    # Those whose own `===` says so too, which `when` and `in` ask.
+    EQUALS: Set[String]
+
+    # The classes whose answers PASSES holds.
+    READ: Array[String]
+
+    # The nodes whose text may be just a value's though they read nothing.
+    SAID: Array[singleton(Prism::Node)]
+
+    # A mock with nothing behind it. Asked for its class, it raises, but
+    # where it is told to expect the question (TOLD).
+    MOCK: Regexp
+
+    TOLD: Regexp
+
+    # A text of a project that nothing boots which may load Active Support.
+    TIMED: Regexp
+
+    # The types that the checker writes for an object of one of them. A
+    # TimeWithZone says of Time alone that it is one, and a Duration of
+    # whatever its number is, a module of the app's own among them.
+    ZONED: Regexp
+
+    LENGTH: Regexp
+
+    # A text that may hold such a test.
+    MAY: Regexp
+
+    @others: Hash[String, Set[String]]
+
+    @timed: bool
+
+    @equal: bool
+
+    @any: bool
+
+    # names gives each constant that a text writes with the constant it
+    # gives it: `Moment = Time` is a Time too.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # @rbs stand_ins: Array[String]
+    # @rbs given: ^(Symbol) -> bool -- whether the app gives a method of the name to anything
+    # : (Hash[String, String], Array[String], ^(Symbol) -> bool) -> void
+    def initialize: (Hash[String, String], Array[String], ^(Symbol) -> bool) -> void
+
+    # Whether a text may hold such a test. One with no call in it may.
+    # @rbs text: String
+    # : (String) -> bool
+    def may?: (String) -> bool
+
+    # Whether Active Support may be loaded.
+    # : () -> bool
+    def timed?: () -> bool
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> NextValues::Found
+    def scan: (String, Array[Parameters::Call]) -> NextValues::Found
+
+    private
+
+    # The texts without the mocks that answer for no class.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def unmocked: (Hash[String, String]) -> Hash[String, String]
+
+    # Notes each constant a text writes with another constant.
+    # : (String) -> void
+    def constants: (String) -> void
+
+    # Whether the node tests a value with no type for a class that another
+    # object passes for.
+    # @rbs node: Prism::Node
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::Node, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def passes?: (Prism::Node, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # @rbs pattern: Prism::Node
+    # : (Prism::Node) -> bool
+    def pattern?: (Prism::Node) -> bool
+
+    # Whether the node is a constant that may name one of the classes, or,
+    # where any counts, a constant at all.
+    # @rbs node: Prism::Node?
+    # @rbs classes: Set[String]
+    # @rbs any: bool
+    # : (Prism::Node?, Set[String], bool) -> bool
+    def among?: (Prism::Node?, Set[String], bool) -> bool
+
+    # Whether the checker gave no class to what the block reads from a row
+    # of the call, or has no row of it. Where asked is given, a type that
+    # does not name that class does not say it either.
+    # @rbs node: Prism::CallNode
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs asked: Prism::Node?
+    # @rbs &type: (Parameters::Call) -> String?
+    # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
+    def untyped?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]], ?Prism::Node?) { (Parameters::Call) -> String? } -> bool
+
+    # Whether a value that may be a Duration is asked for any class but that.
+    # @rbs node: Prism::CallNode
+    # @rbs asked: Prism::Node?
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::CallNode, Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def length?: (Prism::CallNode, Prism::Node?, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # Whether the def reads a value with no type where a `nil?` on it said
+    # yes: an object of a library may say so of itself, as Mime::NullType
+    # does, and the checker takes it for nil there.
+    # @rbs node: Prism::Node
+    # @rbs scope: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::Node, Prism::Node, Array[Prism::Node], Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def told_nil?: (Prism::Node, Prism::Node, Array[Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # The parts of the scope that run only where the test said yes. `said`
+    # is what the expression around the test gives there.
+    # @rbs test: Prism::CallNode
+    # @rbs scope: Prism::Node
+    # @rbs above: Array[Prism::Node]
+    # : (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> Array[Prism::Node]
+    def where_nil: (Prism::CallNode, Prism::Node, Array[Prism::Node]) -> Array[Prism::Node]
+
+    # The largest parts of the scope that hold nothing of the node.
+    # @rbs scope: Prism::Node
+    # @rbs node: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def beside: (Prism::Node, Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def leaves?: (Prism::Node) -> bool
+
+    # Whether a part reads the value for anything but a `nil?` of it.
+    # @rbs part: Prism::Node
+    # @rbs value: String
+    # : (Prism::Node, String) -> bool
+    def reads?: (Prism::Node, String) -> bool
+
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+  end
+end

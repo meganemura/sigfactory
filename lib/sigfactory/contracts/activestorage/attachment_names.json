@@ -31,8 +31,8 @@
           "path": "lib/active_support/class_attribute.rb",
           "key": "ActiveSupport::ClassAttribute::<<self#redefine@0",
           "bodies": [
-            "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0",
-            "dee95d3dd7f04fdc25afbc7cda3ca845c9b48c7abbed238a1195a41f26cd97e5"
+            "0ef49d7298585656a1600479b55c7d36a217b506a5e0161740e18522fabf4107",
+            "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0"
           ],
           "where_loaded": false,
           "where_written": false
@@ -68,7 +68,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there",
+        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code asks it on each run for any write of its own in a method or a block and settles nothing there",
         "no code changes the hash attachment_reflections gives in place"
       ],
       "string_ids": false,
@@ -110,8 +110,8 @@
           "path": "lib/active_support/class_attribute.rb",
           "key": "ActiveSupport::ClassAttribute::<<self#redefine@0",
           "bodies": [
-            "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0",
-            "dee95d3dd7f04fdc25afbc7cda3ca845c9b48c7abbed238a1195a41f26cd97e5"
+            "0ef49d7298585656a1600479b55c7d36a217b506a5e0161740e18522fabf4107",
+            "b6b440db3c2aa4b47e41e788ed8cc536a27cf00cf8a23ec51443a58e18a96ce0"
           ],
           "where_loaded": false,
           "where_written": false
@@ -147,7 +147,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there",
+        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code asks it on each run for any write of its own in a method or a block and settles nothing there",
         "no code changes the hash attachment_reflections gives in place"
       ],
       "string_ids": false,

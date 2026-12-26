@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # What the row count contract gives the gem: update_all on a model's
-# relation, collection, and own object, and delete_all on its relation
-# and own object, give an Integer, filled with the models whose adapter
+# relation, collection, relation of a collection, and own object, and
+# delete_all on its two relations and own object, give an Integer, filled with the models whose adapter
 # is SQLite3's; it puts nothing on the pipeline's sheets.
 
 require "minitest/autorun"
@@ -14,12 +14,11 @@ class RowCountsTest < Minitest::Test
 
   def test_the_gem_gets_the_counts_for_each_model_on_sqlite
     given = Contracts::RowCounts.gives
-    assert_equal ["%{model}::ActiveRecord_Relation#update_all", "%{model}::ActiveRecord_Associations_CollectionProxy#update_all", "%{model}::<<self#update_all",
-                  "%{model}::ActiveRecord_Relation#delete_all", "%{model}::<<self#delete_all"], given.map { _1.fetch(:method) }
+    assert_equal ["%{model}::ActiveRecord_Relation#update_all", "%{model}::ActiveRecord_Associations_CollectionProxy#update_all", "%{model}::ActiveRecord_AssociationRelation#update_all",
+                  "%{model}::ActiveRecord_AssociationRelation#delete_all", "%{model}::<<self#update_all", "%{model}::ActiveRecord_Relation#delete_all", "%{model}::<<self#delete_all"], given.map { _1.fetch(:method) }
     assert(given.all? { _1.fetch(:expands) == "sqlite_models" })
-    assert_equal ["(untyped) -> ::Integer"] * 3 + ["() -> ::Integer"] * 2, given.map { _1.fetch(:type) }
-    assert_equal ["ActiveRecord::Relation", "ActiveRecord::Relation", "ActiveRecord::Querying", "ActiveRecord::Relation", "ActiveRecord::Querying"],
-                 given.map { _1.fetch(:answered_by) }
+    assert(given.all? { _1.fetch(:type) == (_1.fetch(:method).end_with?("#update_all") ? "(untyped) -> ::Integer" : "() -> ::Integer") })
+    assert(given.all? { _1.fetch(:answered_by) == (_1.fetch(:method).include?("<<self") ? "ActiveRecord::Querying" : "ActiveRecord::Relation") })
     # Each stands on the adapter's own count, so a change of SQLite3's
     # affected_rows withdraws every one of them.
     assert(given.all? { _1.fetch(:by).include?("ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#affected_rows") })

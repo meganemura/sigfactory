@@ -1,0 +1,3 @@
+- Fixed a call of an app's class method that sigfactory did not see in a library:
+  - a library keeps a list or a hash of names in a constant and changes it through another name, as `def self.options = DEFAULT` allows
+  - a library sends the default of `DEFAULT.fetch(:key, name)`

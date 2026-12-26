@@ -1,0 +1,46 @@
+# Generated from lib/sigfactory/rails/earlier_values.rb with RBS::Inline
+
+module Sigfactory
+  # The models of which some text reads a value from before a change, as
+  # `order.status_was`. A record that a query loads with chosen columns
+  # raises for a column that is left out, but these readers give a bare
+  # Object there, and the ones of a belongs_to give nil for a yes or no, so
+  # the signatures type no such query of the model.
+  #
+  # The name alone counts, wherever a text spells it: a receiver that the
+  # text does not show may be such a record. A name that a text computes
+  # needs no place here, since the checker gives such a call no type.
+  #
+  # A relation of chosen columns also hands out its own list of them, as
+  # `relation.select_values`, and code that changes that list changes what
+  # the records hold with no writer of the relation (chosen_list). No text
+  # shows whose relation it is, so such a place counts for every model.
+  #
+  # Pure: the texts and the models in, each model with the first place out.
+  # Knows nothing of Prism, files, Rails, or Steep.
+  module EarlierValues
+    READS: Regexp
+
+    LINKS: Regexp
+
+    # What reads the list by the relation's reader, also by a name with a
+    # computed start, or out of the Hash that holds it (`relation.values`).
+    LIST: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # : (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
+
+    # The first place where a text may read the list of a relation's columns.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.chosen_list: (Hash[String, String]) -> String?
+
+    # The first place of each name that the pattern takes out of the texts.
+    # @rbs texts: Hash[String, String]
+    # @rbs pattern: Regexp
+    # : (Hash[String, String], Regexp) -> Hash[String, String]
+    def self.places: (Hash[String, String], Regexp) -> Hash[String, String]
+  end
+end

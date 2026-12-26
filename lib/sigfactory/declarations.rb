@@ -2,11 +2,12 @@
 # rbs_inline: enabled
 
 require "digest"
-require "fileutils"
 require "json"
 require "rbs"
+require_relative "cache_file"
 require_relative "false_signatures"
 require_relative "inputs"
+require_relative "doubts/spread_blocks"
 
 module Sigfactory
   # What the signatures outside sig/sigfactory/ already declare, by class or
@@ -23,7 +24,10 @@ module Sigfactory
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
+    # @rbs @interface_names: Hash[String, Array[String]]?
     # @rbs @method_names: Set[String]?
+    # @rbs @library: Set[String]
+    # @rbs @answers: Hash[[String, Symbol, String], bool]?
 
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
@@ -36,16 +40,51 @@ module Sigfactory
     # How the cache spells a member's kind.
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
-    # name written.
+    # name written. A pure one is a reader that the checker takes to give the
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one. An aliased one is no member but
+    # the name that a class or module alias stands for, as written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "number" => :number, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
     #: (String) -> Array[String]
     def self.app_files(root)
       Dir.glob(Inputs::APP_SIGNATURES, base: root).reject { _1.start_with?(Inputs::OUTPUT) }.sort
+    end
+
+    # The generated interfaces that the app's own signature files name, each
+    # by its methods, as the file of the interfaces has them now. The name
+    # does not say the methods for sure ("_Needs_index" may be `[]` or
+    # `index`), so where that file is gone or does not parse, there is none,
+    # and the checker says that the name is unknown.
+    # @rbs root: String
+    #: (String) -> Hash[Array[String], String]
+    def self.held_interfaces(root)
+      path = File.join(root, Inputs::OUTPUT, Signatures::NEEDS_PATH)
+      return {} unless File.file?(path)
+
+      texts = app_files(root).map { Inputs.text(File.join(root, _1)) }
+      named = texts.flat_map { _1.scan(/\b#{Interfaces::PREFIX}\w+/) }.to_set(&:to_s)
+      # One that the app declares itself is not generated.
+      named -= texts.flat_map { _1.scan(/\binterface\s+(?:\S*::)?\K#{Interfaces::PREFIX}\w+/) }.map(&:to_s)
+      return {} if named.empty?
+
+      held = {} #: Hash[Array[String], String]
+      parse(RBS::Buffer.new(name: Pathname(path), content: Inputs.text(path))).last.each do |outer|
+        next unless outer.is_a?(RBS::AST::Declarations::Module)
+
+        outer.members.each do |each|
+          next unless each.is_a?(RBS::AST::Declarations::Interface) && named.include?(each.name.name.to_s)
+
+          held[each.members.filter_map { _1.name.to_s if _1.is_a?(RBS::AST::Members::MethodDefinition) }] = each.name.name.to_s
+        end
+      end
+      held
+    rescue Invalid
+      {}
     end
 
     # Parses the app's own signature files first, so that one that does not
@@ -60,12 +99,16 @@ module Sigfactory
     def self.read(root, libraries, cache: nil)
       declarations = new
       app_files(root).each do |path|
-        buffer = RBS::Buffer.new(name: Pathname(path), content: File.read(File.join(root, path), encoding: "UTF-8"))
+        buffer = RBS::Buffer.new(name: Pathname(path), content: Inputs.text(File.join(root, path)))
         directives, decls = parse(buffer)
         declarations.add(decls, app: true, directives: !directives.empty?)
       end
+      declarations.held_interfaces = held_interfaces(root)
       declarations.absorb(library(libraries, cache))
     end
+
+    # The interfaces that Signatures writes whatever the parameters ask for.
+    attr_accessor :held_interfaces #: Hash[Array[String], String]
 
     # What the library files declare, from the cache when the files are the
     # ones it was written from.
@@ -124,9 +167,7 @@ module Sigfactory
     # @rbs key: String
     #: (String, String) -> Hash[String, Hash[Symbol, untyped]]?
     def self.cached(path, key)
-      return unless File.file?(path)
-
-      data = JSON.parse(File.read(path, encoding: "UTF-8"))
+      data = CacheFile.read(path)
       return unless data.is_a?(Hash) && data["key"] == key && data["entries"].is_a?(Hash)
 
       entries = {} #: Hash[String, Hash[Symbol, untyped]]
@@ -135,8 +176,6 @@ module Sigfactory
         entries[name] = revived
       end
       entries
-    rescue JSON::ParserError
-      nil
     end
 
     # One entry as the cache keeps it, or nil when it is not one.
@@ -154,26 +193,204 @@ module Sigfactory
         members: Set.new(members.map { [KINDS.fetch(_1), _2] }) }
     end
 
-    # Writes the cache beside a .gitignore that keeps the folder out of the
-    # app's history: the key names files by their place on this machine. A
-    # cache that cannot be written costs the next read its speed only, so a
-    # failure to write it never stops sigfactory.
     # @rbs path: String
     # @rbs key: String
     # @rbs entries: Hash[String, Hash[Symbol, untyped]]
     #: (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
     def self.store(path, key, entries)
-      folder = File.dirname(path)
-      FileUtils.mkdir_p(folder)
-      ignore = File.join(folder, ".gitignore")
-      File.write(ignore, "*\n") unless File.file?(ignore)
-      written = entries.transform_values { |entry| entry.merge(members: entry[:members].to_a) }
-      scratch = "#{path}.#{Process.pid}"
-      File.write(scratch, JSON.generate({ key: key, entries: written }), encoding: "UTF-8")
-      File.rename(scratch, path)
-    rescue SystemCallError
-      nil
+      CacheFile.write(path, { key: key, entries: entries.transform_values { |entry| entry.merge(members: entry[:members].to_a) } })
     end
+
+    # A text with a type that gives a block another self, as `[self: Other]`.
+    OTHER_SELF = /\[\s*self\s*:/ #: Regexp
+
+    # The methods that some text declares with a block, or a proc, that runs
+    # on another self, by name: the caller knows no more of a call than its
+    # name. An alias of one counts, in whatever text it stands.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.other_selves(texts)
+      names = Set.new #: Set[Symbol]
+      texts.each do |text|
+        next unless text.match?(OTHER_SELF)
+
+        queue = kept(UNNAMED, text) #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { other_self?(_1.method_type) }
+        end
+      end
+      with_aliases(names, texts)
+    end
+
+    # The names with those that some text declares as an alias of one.
+    # @rbs names: Set[Symbol]
+    # @rbs texts: Array[String]
+    #: (Set[Symbol], Array[String]) -> Set[Symbol]
+    def self.with_aliases(names, texts)
+      return names if names.empty?
+
+      pairs = texts.flat_map { _1.scan(/^\s*alias\s+(?:self\.)?`?([^\s`]+)`?\s+(?:self\.)?`?([^\s`]+)`?/) }.map { |pair| Array(pair).map { _1.to_s.to_sym } }
+      nil while pairs.reject! { |pair| names.include?(pair.last) && names.add(pair.first) }
+      names
+    end
+
+    # A text with a method that never returns.
+    STOPPING = /->\s*bot\b/ #: Regexp
+
+    # The methods that some text declares never to return, by name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.stopping(texts)
+      names = Set.new #: Set[Symbol]
+      texts.each do |text|
+        next unless text.match?(STOPPING)
+
+        queue = kept(UNNAMED, text) #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { _1.method_type.type.return_type.is_a?(RBS::Types::Bases::Bottom) }
+        end
+      end
+      with_aliases(names, texts)
+    end
+
+    # A text with a block that may be handed an Array or something else.
+    MIXED_BLOCK = /\{\s*\([^{}]*\[[^{}]*\][^{}]*[|?]|\{\s*\([^{}]*[|?][^{}]*\[/ #: Regexp
+
+    # The methods that some text declares with a block that is handed an
+    # Array or something else, as `String#scan` hands one, by name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.mixed_blocks(texts)
+      texts.each_with_object(Set.new) do |text, names|
+        next unless text.match?(MIXED_BLOCK)
+
+        queue = kept(UNNAMED, text) #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          next unless row.is_a?(RBS::AST::Members::MethodDefinition)
+
+          names << row.name if row.overloads.any? { |each| (block = each.method_type.block) && [*block.type.each_param].any? { SpreadBlocks.mixed?(_1.type) } }
+        end
+      end
+    end
+
+    # A type that is a list, a hash, a set, a tuple, or a record whose
+    # elements have a type, and one that holds another.
+    LISTED = /(?<!\w)(?:Array|Hash|Set)\[(?!untyped(?:, untyped)*\])|(?<!\w)(?:\[(?!\])|\{ )/ #: Regexp
+    LISTS = /[\[{].*(?:#{LISTED})/ #: Regexp
+
+    # The methods whose type in some text gives a collection, by name, each
+    # with whether that one may hold another, and by their full names, as the
+    # checker writes what a call reached. A name that says nothing of its
+    # elements, as an alias and a class below Array do, counts as one of both.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> [Hash[Symbol, bool], Set[String]]
+    def self.listing(texts)
+      names = {} #: Hash[Symbol, bool]
+      full = Set.new #: Set[String]
+      queue = texts.flat_map { |text| kept(UNNAMED, text).map { ["", _1] } } #: Array[[String, untyped]]
+      members = [] #: Array[[String, untyped]]
+      below = Set.new(%w[number Array Hash Set]) #: Set[String]
+      aliases = Set.new #: Set[String]
+      above = [] #: Array[[String, String]]
+      queue.each do |owner, row|
+        case row
+        when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module, RBS::AST::Declarations::Interface
+          name = row.name.absolute? ? row.name.to_s : "#{owner}::#{row.name}"
+          row.members.each { queue << [name, _1] }
+          above << [row.name.name.to_s, row.super_class.name.name.to_s] if row.is_a?(RBS::AST::Declarations::Class) && row.super_class
+        when RBS::AST::Declarations::TypeAlias then aliases << row.name.name.to_s
+        when RBS::AST::Members::MethodDefinition, RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor then members << [owner, row]
+        end
+      end
+      nil while above.reject! { |name, over| below.include?(over) && below.add(name) }
+      unsaid = /(?<!\w)(?:#{Regexp.union([*(below - %w[Array Hash Set]), *aliases].sort)})(?!\w)/
+      members.each do |owner, row|
+        given = row.is_a?(RBS::AST::Members::MethodDefinition) ? row.overloads.map { _1.method_type.type.return_type.to_s } : [row.type.to_s]
+        hidden = given.any? { _1.match?(unsaid) }
+        next unless hidden || given.any? { _1.match?(LISTED) }
+
+        names[row.name] = names.fetch(row.name, false) || hidden || given.any? { _1.match?(LISTS) }
+        full << "#{owner}##{row.name}" unless row.kind == :singleton
+        full << "#{owner}.#{row.name}" unless row.kind == :instance
+      end
+      [names, full]
+    end
+
+    # The methods that some text declares with type parameters of their own,
+    # or with a result that may be nil though its type does not say so: by
+    # name, the classes and modules that do, written `singleton(::IO)` for a
+    # method of the class itself. What a call of one gives does not stand in
+    # its type alone. An alias of a name that its own class does not declare
+    # may be of any other's.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Hash[String, Set[String]]
+    def self.unsaid(texts)
+      found = {} #: Hash[String, Set[String]]
+      declared = Set.new #: Set[[String, String]]
+      aliases = [] #: Array[[String, String, String]]
+      texts.each do |text|
+        next unless text.match?(/\[[^\]]*\]\s*[({]|implicitly-returns-nil|\balias\b/)
+
+        queue = kept(UNNAMED, text).map { [_1, ""] } #: Array[[untyped, String]]
+        while (pair = queue.shift)
+          row, space = pair
+          if row.respond_to?(:members)
+            inner = row.name.absolute? ? row.name.to_s : "#{space}::#{row.name}"
+            queue.concat(row.members.map { [_1, inner] })
+          elsif row.is_a?(RBS::AST::Members::MethodDefinition)
+            sides = row.kind == :singleton_instance ? %i[instance singleton] : [row.kind] #: Array[Symbol]
+            owners = sides.map { _1 == :singleton ? "singleton(#{space})" : space }
+            owners.each { declared << [_1, row.name.to_s] }
+            next unless row.overloads.any? { !_1.method_type.type_params.empty? } || [row, *row.overloads].any? { |each| each.annotations.any? { _1.string == "implicitly-returns-nil" } }
+
+            (found[row.name.to_s] ||= Set.new).merge(owners)
+          elsif row.is_a?(RBS::AST::Members::Alias)
+            aliases << [row.kind == :singleton ? "singleton(#{space})" : space, row.new_name.to_s, row.old_name.to_s]
+          end
+        end
+      end
+      aliases.each { |owner, name, _| declared << [owner, name] }
+      nil while aliases.reject! do |owner, name, old|
+        from = found.fetch(old, Set.new) #: Set[String]
+        next false unless declared.include?([owner, old]) ? from.include?(owner) : from.any?
+
+        (found[name] ||= Set.new) << owner
+      end
+      found
+    end
+
+    # Whether each method of the name that a text declares gives a String.
+    # @rbs texts: Array[String]
+    # @rbs name: Symbol
+    #: (Array[String], Symbol) -> bool
+    def self.text?(texts, name)
+      texts.select { _1.match?(/\b#{name}\b/) }.all? do |text|
+        queue = kept(UNNAMED, text) #: Array[untyped]
+        queue.each do |row|
+          queue.concat(row.members) if row.respond_to?(:members)
+        end
+        queue.none? do |row|
+          case row
+          when RBS::AST::Members::MethodDefinition then row.name == name && row.overloads.any? { !_1.method_type.type.return_type.to_s.match?(/\A(?:(?:::)?String|"[^"]*"|untyped)\z/) }
+          when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrAccessor then row.name == name
+          end
+        end
+      end
+    end
+
+    # Whether a type, or one in it, has a self of its own.
+    # @rbs type: untyped -- a method type, or a type
+    #: (untyped) -> bool
+    def self.other_self?(type)
+      return true if type.is_a?(RBS::Types::Proc) && type.self_type
+      return true if (type.is_a?(RBS::Types::Proc) || type.is_a?(RBS::MethodType)) && type.block&.self_type
+
+      type.each_type.any? { other_self?(_1) }
+    end
+    private_class_method :other_self?
 
     # The file's directives, such as `use`, and its declarations.
     # @rbs buffer: RBS::Buffer
@@ -185,11 +402,52 @@ module Sigfactory
       raise Invalid, "#{buffer.name} does not parse: #{e.message}"
     end
 
+    # @rbs!
+    #   self.@kept: Hash[String, Array[RBS::AST::Declarations::t]]?
+    #   self.@latest: Hash[String, String]?
+
+    # How many texts `kept` holds: twice what the rounds of a small app ask
+    # about, so a run finds each again and a long process does not grow.
+    KEPT = 2_000 #: Integer
+
+    # The name of a text whose file the caller does not say.
+    UNNAMED = "signatures" #: String
+    private_constant :KEPT, :UNNAMED
+
+    # The declarations of a text, parsed once however many readers ask and
+    # under whatever name. The rounds ask several questions, one after the
+    # other, of the same signatures, and most of these change in no round.
+    # Where a file has a new text, the one before goes: a model's file is
+    # large, and its declarations are many times as large as the text. The
+    # text that nobody asked about for the longest time goes too, once there
+    # are KEPT.
+    #
+    # A place in a declaration names the file that asked first, so a caller
+    # that needs places parses the file itself. The list is the caller's own,
+    # which some empty as they read it. The declarations in it are
+    # everyone's, and nothing changes one.
+    # @rbs name: String
+    # @rbs text: String
+    #: (String, String) -> Array[RBS::AST::Declarations::t]
+    def self.kept(name, text)
+      kept = @kept ||= {} #: Hash[String, Array[RBS::AST::Declarations::t]]
+      latest = @latest ||= {} #: Hash[String, String]
+      found = kept.delete(text) || parse(RBS::Buffer.new(name: Pathname(name), content: text)).last
+      before = latest[name] unless name == UNNAMED
+      kept.delete(before) if before && before != text
+      latest[name] = text
+      kept[text] = found
+      kept.shift if kept.size > KEPT
+      found.dup
+    end
+
     # Each class or module as all of its declarations together say: its
     # type parameters, whether one names a superclass or a self type,
     # whether it is an alias, and its members.
     def initialize #: void
       @entries = {} #: Hash[String, Hash[Symbol, untyped]]
+      @library = Set.new #: Set[String]
+      @held_interfaces = {}
       @namespaces = [] #: Array[FalseSignatures::Claims::Namespace]
       @constants = [] #: Array[FalseSignatures::Claims::Constant]
       @methods = [] #: Array[FalseSignatures::Claims::Method]
@@ -215,6 +473,9 @@ module Sigfactory
     #: (Hash[String, Hash[Symbol, untyped]]) -> self
     def absorb(others)
       @method_names = nil
+      @interface_names = nil
+      @answers = nil
+      @library.merge(others.keys)
       others.each do |name, other|
         params = [] #: Array[String]
         entry = @entries[name] ||= { type_params: params, superclass: false, self_type: false, alias: false, module: false, members: Set.new }
@@ -237,6 +498,8 @@ module Sigfactory
     #: (Array[RBS::AST::Declarations::t], ?app: bool, ?directives: bool) -> self
     def add(decls, app: false, directives: false)
       @method_names = nil
+      @interface_names = nil
+      @answers = nil
       decls.each { walk(_1, RBS::Namespace.root) }
       return self unless app
 
@@ -251,20 +514,37 @@ module Sigfactory
     # what other signatures declare, such as sigfactory's own, which are not
     # among these declarations. A name that resolves to nothing, or to a
     # class or module alias, whose name is not the class's own, is claimed
-    # with no name, and so is every one in a file with directives.
+    # with no name, and so is one in a file with directives unless it is
+    # written from the top, as `::Order`, which no directive changes.
     # @rbs known: ^(String) -> bool
     #: (?^(String) -> bool) -> FalseSignatures::Claims
     def claims(known = ->(_) { false })
       relations = @written.map do |owner, how, written, context, at, directives|
-        name = directives ? nil : resolve(written, context, known)
+        # An interface is no class or module of the app's, so its relation
+        # has no name: it says only that the one who includes it holds more.
+        name = written.interface? || (directives && !written.absolute?) ? nil : resolve(written, context, known)
         FalseSignatures::Claims::Relation.new(owner: owner, how: how, name: name, at: at)
       end
-      FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods)
+      FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods, unsaid: [])
     end
 
     # @rbs name: String
     #: (String) -> bool
     def declared?(name) = @entries.key?(name)
+
+    # Whether the signatures of a library declare the name, whatever the
+    # app's own files add to it.
+    # @rbs name: String
+    #: (String) -> bool
+    def library?(name) = @library.include?(name)
+
+    # Whether the app's own signature files alone declare the name, and no
+    # library's do. They often give a few methods of a gem's class that has
+    # no signature of its own, so where a library defines the class, its
+    # other methods are missing from the signatures and not from the class.
+    # @rbs name: String
+    #: (String) -> bool
+    def own?(name) = declared?(name) && !library?(name) && !alias?(name)
 
     # Every class and module the declarations name.
     #: () -> Array[String]
@@ -275,25 +555,54 @@ module Sigfactory
     #: (String) -> bool
     def alias?(name) = @entries.dig(name, :alias) || false
 
+    # The name of the class or module itself: what an alias stands for, and
+    # any other name as it is. RBS takes no second declaration of an alias,
+    # so whatever adds to such a class is written on this name. Ruby and the
+    # libraries move their classes and leave the old name as an alias, as
+    # rbs 4.4 does with Monitor, so a name may be an alias under one version
+    # and a class under another. An alias of a name that no signature
+    # declares stays as it is, and alias? still says so.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) -> String
+    def real_name(name, seen = Set.new)
+      return name unless alias?(name) && seen.add?(name)
+
+      members = @entries.fetch(name)[:members] #: Set[[Symbol, String]]
+      written = members.find { _1.first == :aliased }&.last or return name
+      spaces = written.start_with?("::") ? [] : name.split("::")[0...-1] || [] #: Array[String]
+      path = written.delete_prefix("::")
+      # RBS reads the name where the alias is written, never as the alias.
+      found = spaces.size.downto(0).map { [*spaces.first(_1), path].join("::") }.find { _1 != name && @entries.key?(_1) }
+      found ? real_name(found, seen) : name
+    end
+
     # The type parameters as RBS spells them, such as "out T < Integer".
     # @rbs name: String
     #: (String) -> Array[String]
-    def type_params(name) = @entries.dig(name, :type_params) || []
+    def type_params(name) = @entries.dig(real_name(name), :type_params) || []
 
     # @rbs name: String
     #: (String) -> bool
-    def superclass?(name) = @entries.dig(name, :superclass) || false
+    def superclass?(name) = @entries.dig(real_name(name), :superclass) || false
 
     # Whether a signature declares the name as a module. No class can name
     # it as its superclass then, whatever the name is in Ruby: RBS refuses a
     # class that inherits from a module.
     # @rbs name: String
     #: (String) -> bool
-    def module?(name) = @entries.dig(name, :module) || false
+    def module?(name) = @entries.dig(real_name(name), :module) || false
+
+    # Whether a library's signatures declare the name as a module, or an alias
+    # stands for one of theirs. A module of the app's own that its signature
+    # files open, for one method of it, is none.
+    # @rbs name: String
+    #: (String) -> bool
+    def library_module?(name) = module?(name) && library?(real_name(name))
 
     # @rbs name: String
     #: (String) -> bool
-    def self_type?(name) = @entries.dig(name, :self_type) || false
+    def self_type?(name) = @entries.dig(real_name(name), :self_type) || false
 
     # Whether the class or module declares the member: an :instance or a
     # :singleton method (an attribute or an alias declares its methods), a
@@ -302,7 +611,46 @@ module Sigfactory
     # @rbs kind: Symbol
     # @rbs member: String
     #: (String, Symbol, String) -> bool
-    def member?(name, kind, member) = @entries.dig(name, :members)&.include?([kind, member]) || false
+    def member?(name, kind, member) = @entries.dig(real_name(name), :members)&.include?([kind, member]) || false
+
+    # The readers whose value the checker takes to stand until it sees a
+    # change, as it names what a call reached (`::URI::Generic#host`), with
+    # their aliases.
+    #: () -> Set[String]
+    def pure
+      @entries.each_with_object(Set.new) do |(name, entry), found|
+        own = entry[:members].filter_map { |kind, member| member if kind == :pure }
+        next if own.empty?
+
+        renamed = entry[:members].filter_map { |kind, member| member.split(" ") if kind == :alias }
+        renamed.each { |given, kept| own << "##{given}" if own.include?("##{kept}") }
+        own.each { found << "::#{name.delete_prefix("::")}#{_1}" }
+      end
+    end
+
+    # The names of the objects' readers that some declaration says give a
+    # number and that some declaration has a writer for, as `open_timeout`.
+    #: () -> Set[String]
+    def written_numbers
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      written = members.filter_map { |kind, member| member.delete_suffix("=") if kind == :instance && member.match?(/\A[a-z_]\w*=\z/) }.to_set
+      numbers = members.filter_map { |kind, member| member if kind == :number }.to_set
+      renamed = members.filter_map { |kind, member| member.split(" ") if kind == :alias }
+      nil while renamed.reject! { |given, kept| numbers.include?(kept) && numbers.add(given.to_s) }
+      numbers & written
+    end
+
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    #: () -> Set[String]
+    def taking_blocks
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      names = members.filter_map { |kind, member| member if kind == :takes_block }.to_set
+      members.each { |kind, member| names << member.split(" ").fetch(0) if kind == :alias && names.include?(member.split(" ").fetch(1)) }
+      names
+    end
 
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any
@@ -317,28 +665,44 @@ module Sigfactory
       names.include?(method)
     end
 
+    # Whether an interface declares a method of the name. A library calls
+    # such a method on an object it is handed and reads what it gives, as
+    # `IO.copy_stream` does with `write`.
+    # @rbs method: String
+    #: (String) -> bool
+    def interface_method?(method) = interfaces_with(method).any?
+
+    # The names of the interfaces that declare a method of the name, with no
+    # leading colons.
+    # @rbs method: String
+    #: (String) -> Array[String]
+    def interfaces_with(method)
+      found = @interface_names ||= begin
+        names = {} #: Hash[String, Array[String]]
+        @entries.each do |name, entry|
+          next unless name.split("::").last.to_s.start_with?("_")
+
+          entry[:members].each { |kind, member| (names[member] ||= []) << name.delete_prefix("::") if kind == :instance }
+        end
+        names
+      end
+      found.fetch(method, [])
+    end
+
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or
     # extends, for a :singleton one, declares it as an instance method. A
     # written name is tried in the namespaces of the owner's name, innermost
-    # first, then at the top.
+    # first, then at the top. The answer is kept until another declaration
+    # comes, since the writer asks the same again for every class below.
     # @rbs name: String
     # @rbs kind: Symbol
     # @rbs method: String
-    # @rbs seen: Set[String]
-    #: (String, Symbol, String, ?Set[String]) -> bool
-    def answers?(name, kind, method, seen = Set.new)
-      return false unless seen.add?("#{kind} #{name}")
-      return true if member?(name, kind, method)
-
-      how = kind == :singleton ? :extend : :include
-      members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
-      members.any? do |member_kind, written|
-        next false unless member_kind == how
-
-        mixin = mixin_name(name, written) or next false
-        answers?(mixin, :instance, method, seen)
-      end
+    #: (String, Symbol, String) -> bool
+    def answers?(name, kind, method)
+      kept = @answers ||= {} #: Hash[[String, Symbol, String], bool]
+      key = [name, kind, method] #: [String, Symbol, String]
+      kept.fetch(key) { kept[key] = declares?(name, kind, method, Set.new) }
     end
 
     # Whether one of the classes or modules mixes the module in the way
@@ -351,6 +715,7 @@ module Sigfactory
     #: (Array[String], Symbol, String, ?Set[String]) -> bool
     def mixes?(names, how, mixin, seen = Set.new)
       names.any? do |name|
+        name = real_name(name)
         next false unless seen.add?("#{how} #{name}")
 
         members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
@@ -358,12 +723,34 @@ module Sigfactory
           next false unless kind == how
 
           found = mixin_name(name, written) or next false
-          found == mixin || mixes?([found], :include, mixin, seen)
+          real_name(found) == real_name(mixin) || mixes?([found], :include, mixin, seen)
         end
       end
     end
 
     private
+
+    # answers?, with the ones already looked in, since a module may include
+    # one that includes it.
+    # @rbs name: String
+    # @rbs kind: Symbol
+    # @rbs method: String
+    # @rbs seen: Set[String]
+    #: (String, Symbol, String, Set[String]) -> bool
+    def declares?(name, kind, method, seen)
+      name = real_name(name)
+      return false unless seen.add?("#{kind} #{name}")
+      return true if member?(name, kind, method)
+
+      how = kind == :singleton ? :extend : :include
+      members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
+      members.any? do |member_kind, written|
+        next false unless member_kind == how
+
+        mixin = mixin_name(name, written) or next false
+        declares?(mixin, :instance, method, seen)
+      end
+    end
 
     # @rbs owner: String
     # @rbs written: String
@@ -449,8 +836,6 @@ module Sigfactory
           # anywhere, so it claims only that the method is there.
           claim_method(owner, member.new_name.to_s, member.kind == :singleton, nil, [], member)
         when RBS::AST::Members::Include, RBS::AST::Members::Extend, RBS::AST::Members::Prepend
-          next if member.name.interface?
-
           how = { RBS::AST::Members::Include => "include", RBS::AST::Members::Extend => "extend" }.fetch(member.class, "prepend")
           @written << [owner, how, member.name, context, place(member.location), directives]
         when RBS::AST::Declarations::Base
@@ -550,7 +935,9 @@ module Sigfactory
         name = decl.name.with_prefix(namespace)
         decl.members.each { member(entry(name), _1, name.to_namespace) }
       when RBS::AST::Declarations::ClassAlias, RBS::AST::Declarations::ModuleAlias
-        entry(decl.new_name.with_prefix(namespace))[:alias] = true
+        entry = entry(decl.new_name.with_prefix(namespace))
+        entry[:alias] = true
+        entry[:members] << [:aliased, decl.old_name.to_s]
       when RBS::AST::Declarations::Constant
         name = decl.name.with_prefix(namespace)
         # A constant at the top is Object's, as Ruby sets it.
@@ -579,12 +966,17 @@ module Sigfactory
         # method its own parameters with the receiver read as the record:
         # RBS::Test asks that Ruby's parameter list can take each overload.
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
+        members << [:takes_block, member.name.to_s] if !member.overloading? && !member.overloads.empty? && member.overloads.all? { _1.method_type.block&.required }
+        kinds.each { members << [:typed_block, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if member.overloads.any? { typed_block?(_1.method_type.block) }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
+        members << [:number, member.name.to_s] if member.kind == :instance && member.overloads.any? { number?(_1.method_type.type.return_type) }
+        kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
-        members << [member.kind, name] unless member.is_a?(RBS::AST::Members::AttrWriter)
+        members << [member.kind, name] << [:pure, "#{member.kind == :singleton ? "." : "#"}#{name}"] unless member.is_a?(RBS::AST::Members::AttrWriter)
         members << [member.kind, "#{name}="] unless member.is_a?(RBS::AST::Members::AttrReader)
+        members << [:number, name] if member.kind == :instance && !member.is_a?(RBS::AST::Members::AttrWriter) && number?(member.type)
         # An attribute declares its instance variable too, unless it says
         # it has none.
         members << [:variable, (member.ivar_name || "@#{name}").to_s] if member.kind == :instance && member.ivar_name != false
@@ -605,6 +997,21 @@ module Sigfactory
       when RBS::AST::Declarations::Base
         walk(member, namespace)
       end
+    end
+
+    # Whether a type names one of Ruby's numbers.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def number?(type) = type.to_s.match?(/\b(?:Integer|Float|Numeric|Rational|int|float|real)\b/)
+
+    # Whether a block's type says more than that there is one, as
+    # `(untyped) -> untyped` does.
+    # @rbs block: untyped
+    #: (untyped) -> bool
+    def typed_block?(block)
+      return false unless block
+
+      !block.self_type.nil? || [*block.type.each_type].any? { !_1.is_a?(RBS::Types::Bases::Any) }
     end
 
     # Whether an instance method can hand its receiver on, as `tap` and
@@ -636,6 +1043,21 @@ module Sigfactory
 
     public
 
+    # The modules that the declarations of a class or module include or
+    # prepend, and those of these.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) -> Set[String]
+    def mixed_into(name, seen = Set.new)
+      (@entries.dig(real_name(name), :members) || Set.new).each do |kind, written|
+        next unless %i[include prepend].include?(kind)
+
+        mixin = mixin_name(name, written)
+        mixed_into(mixin, seen) if mixin && seen.add?(mixin)
+      end
+      seen
+    end
+
     # The instance methods the class or module declares, then those of the
     # modules its declarations include, latest first as Ruby looks there,
     # each with whether its result can be the receiver (Declarations#self_result):
@@ -645,6 +1067,7 @@ module Sigfactory
     # @rbs seen: Set[String]
     #: (String, ?Set[String]) -> Hash[String, Symbol]
     def instance_results(name, seen = Set.new)
+      name = real_name(name)
       return {} unless seen.add?(name)
 
       members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]
@@ -677,6 +1100,7 @@ module Sigfactory
     # @rbs seen: Set[String]
     #: (String, ?Set[String]) -> Hash[String, String?]
     def instance_overloads(name, seen = Set.new)
+      name = real_name(name)
       return {} unless seen.add?(name)
 
       members = @entries.dig(name, :members) || Set.new #: Set[[Symbol, String]]

@@ -1,0 +1,65 @@
+# Generated from lib/sigfactory/refusals/wrapped_lists.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a call on an element of `Array(value)` where value is
+  # untyped:
+  #
+  #     ids = Array(params[:ids])
+  #     ids.each { |id| puts id.upcase }
+  #
+  # The checker takes the first overload that fits, the one that makes `[]` of
+  # nil, so the elements have the type `bot`, which no object has, and it
+  # refuses every call on them, a right one and a misspelled one alike. The
+  # elements are as untyped as the value. `written` puts `[*(value)]` in place
+  # of each such call, the same list in Ruby, which the checker takes for one
+  # of untyped elements, and it says what is left of its refusals of a `bot`.
+  #
+  # A misspelled call on the list itself, on an element of an `Array(order)`,
+  # or on any other value stays refused. So does every call on what `raise`
+  # gives, which is a `bot` too.
+  #
+  # It is pure: a text, the calls the checker found in it, and the diagnostics
+  # in. It knows Prism and nothing of Steep or files.
+  class WrappedLists
+    # What the checker says of an element, of a block that takes one, and of a
+    # value that goes to the list.
+    SPEAKS: Regexp
+
+    WRAPS: Symbol
+
+    REACHED: String
+
+    @text: String
+
+    @places: Array[Prism::Location]
+
+    # Whether the diagnostic may be one of these, by its words alone.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.speaks?: (Diagnostic) -> bool
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> void
+    def initialize: (String, Array[Parameters::Call]) -> void
+
+    # The text the checker is to read, or nil where it holds no such list.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals of a `bot` that the checker takes back once it reads that
+    # text: before is what it said of the file, and after of the written text.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # Where a column of the text stands in the written one.
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # : (Integer, Integer) -> Integer
+    def moved: (Integer, Integer) -> Integer
+  end
+end

@@ -13,17 +13,18 @@ end
 CrateReader.any_instance.stubs(:own).returns(3) # held gives 3 in this test
 ```
 
-[The goals](../goals.md) ask that a type holds for each value the code gives. They do not say whether a value that a test puts there counts.
+[The goals](../goals.md) ask that the checker reads the application's tests too, and that a type holds for each value. They do not say whether a value that a test puts there for a while counts.
 
 ## What the code does now
 
-`held` and `own` are `::String`, also where a test in sight spells `:own` in `stub`, `stubs`, or `receive`. This is not the safe side. The definition is in the library that makes the stub, under a name it was handed, so no reading of the application's files counts it. For a value of a library, such as `Rails.env`, the premise on hidden names covers the same form.
+Nothing: a stub is not read. `own` keeps the type of its body, `String`, and so does `held`, so in that test both types are wrong for a while.
+
+A rule on the safe side was built and measured, and it is not merged: a stub in sight counts as one more definition of its name, but for a stub that can only raise and one that calls the method it stands for.
 
 ## Size
 
-Not measured on the four applications. The forms are in `verification/application_values/stub_cases.rb`.
+On three applications of the targets the rule takes the types of 66 of 3,086 places: CodeTriage 16, Campfire 50, Writebook none. Findings stay about the same. Few lines hold most of them: `Time.stub(:now, ...)`, `ResponseCache.instance.expects(:write)`, and `other.expects(:request).returns(:sent)`.
 
 ## What would settle it
 
-- A sentence in the goals: a type holds for the application's code as it runs outside of a stub.
-- Or a count of the methods that the tests of the four applications stub, and the types that go when each of these names counts as defined again.
+A sentence in the goals. If a type holds for the application's code as it runs outside of a stub, the code stays as it is. If it holds in the tests too, the rule is merged and these types go.

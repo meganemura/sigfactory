@@ -7,7 +7,7 @@ class PlainDependencyTest < Minitest::Test
     Dir.mktmpdir do |root|
       %w[lib vendor/types config].each { FileUtils.mkdir_p(File.join(root, _1)) }
       File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       File.write(File.join(root, "Steepfile"), <<~STEEP)
         target :lib do
           signature "sig"

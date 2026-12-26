@@ -2,7 +2,7 @@
 
 # Runs update_all and delete_all on the bundle's own Active Record and
 # SQLite3, on tables of its own in memory: on a relation, a relation made
-# with none, a has_many collection (update_all only), and the model's
+# with none, a has_many collection (update_all only), a relation of it, and the model's
 # class, on rows and on none, with prepared statements and without, and
 # hands the contract each count with its class. It also checks that each
 # receiver and the connection answer every method on the way with the
@@ -42,6 +42,12 @@ Contracts::Conformance.run("row_counts", database: :memory, plan: :required) do 
     method = shelf.new.rows.class.instance_method(:update_all)
     method.owner == ActiveRecord::Relation && method.source_location&.first == relation_file
   end
+  %i[update_all delete_all].each do |name|
+    check.holds("a relation of a collection answers #{name} with Relation of the locked file") do
+      method = shelf.new.rows.where(label: nil).class.instance_method(name)
+      method.owner == ActiveRecord::Relation && method.source_location&.first == relation_file
+    end
+  end
   # Each method a statement goes through on the connection, with the
   # module that answers it and the file of its def.
   statements = "lib/active_record/connection_adapters/abstract/database_statements.rb"
@@ -50,15 +56,23 @@ Contracts::Conformance.run("row_counts", database: :memory, plan: :required) do 
   owners = {
     update: ["ActiveRecord::ConnectionAdapters::AbstractAdapter", "lib/active_record/connection_adapters/abstract/query_cache.rb"],
     delete: ["ActiveRecord::ConnectionAdapters::AbstractAdapter", "lib/active_record/connection_adapters/abstract/query_cache.rb"],
-    exec_update: ["ActiveRecord::ConnectionAdapters::DatabaseStatements", statements],
-    exec_delete: ["ActiveRecord::ConnectionAdapters::DatabaseStatements", statements],
-    internal_execute: ["ActiveRecord::ConnectionAdapters::DatabaseStatements", statements],
-    raw_execute: ["ActiveRecord::ConnectionAdapters::DatabaseStatements", statements],
-    log: ["ActiveRecord::ConnectionAdapters::AbstractAdapter", adapter],
-    with_raw_connection: ["ActiveRecord::ConnectionAdapters::AbstractAdapter", adapter],
     perform_query: ["ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements", sqlite],
     affected_rows: ["ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements", sqlite]
   }
+  # Rails 8.2 hands each statement over as a QueryIntent, and the versions
+  # before it run it through exec_update and exec_delete.
+  intents = File.join(root, "lib/active_record/connection_adapters/query_intent.rb")
+  path = File.exist?(intents) ? %i[execute_intent perform_sync_attempt] : %i[exec_update exec_delete internal_execute raw_execute]
+  path.each { owners[_1] = ["ActiveRecord::ConnectionAdapters::DatabaseStatements", statements] }
+  if File.exist?(intents)
+    %i[execute! run_query! write_query? deliver_result ensure_result affected_rows].each do |name|
+      check.holds("a query intent answers #{name} with the def of the locked file") do
+        ActiveRecord::ConnectionAdapters::QueryIntent.instance_method(name).source_location&.first == intents
+      end
+    end
+  else
+    %i[log with_raw_connection].each { owners[_1] = ["ActiveRecord::ConnectionAdapters::AbstractAdapter", adapter] }
+  end
   row.with_connection do |connection|
     check.holds("the connection is SQLite3's adapter itself") { connection.instance_of?(ActiveRecord::ConnectionAdapters::SQLite3Adapter) }
     owners.each do |name, (owner, file)|
@@ -81,6 +95,8 @@ Contracts::Conformance.run("row_counts", database: :memory, plan: :required) do 
     count.(:none_update, row.none.update_all(label: "seen"))
     count.(:collection_update, stocked.rows.update_all(label: "shelved"))
     count.(:empty_collection_update, bare.rows.update_all(label: "shelved"))
+    count.(:association_update, stocked.rows.where(label: "shelved").update_all(label: "associated"))
+    count.(:association_delete, stocked.rows.where(label: "missing").delete_all)
     count.(:class_update, row.update_all(label: "all"))
     count.(:none_delete, row.none.delete_all)
     count.(:relation_delete_unchanged, row.where(label: "missing").delete_all)

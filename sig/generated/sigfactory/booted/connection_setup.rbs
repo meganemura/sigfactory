@@ -1,0 +1,91 @@
+# Generated from lib/sigfactory/booted/connection_setup.rb with RBS::Inline
+
+module Sigfactory
+  # Whether the text of an app's configure_connection shows that it gives
+  # no column of SQLite another type. An app often has one, to set a pragma
+  # or to add a function to SQL. Running it proves nothing: it may do one
+  # thing on the database it is tried on and another on the app's.
+  #
+  # So the body may hold only what is listed here, in every branch of it:
+  # super, a PRAGMA, and the calls that set up SQLite's own connection, with
+  # literals, constants, and values of the configuration. A block handed to
+  # SQLite runs later and may compute what it likes, as long as nothing in
+  # it can reach the adapter it was written in.
+  #
+  # Knows Prism and nothing of Rails or files: a text and the line of the
+  # def in, a reason or nil out.
+  module ConnectionSetup
+    # The methods of SQLite3::Database that set it up and run no SQL.
+    CONNECTION: Array[Symbol]
+
+    # The calls that run one statement of SQL, on the adapter or on
+    # SQLite's connection. Only a PRAGMA is read: a temporary table, for
+    # one, would stand in front of the app's.
+    SQL: Array[Symbol]
+
+    # The methods of Active Record's adapter class that read a value of the
+    # configuration.
+    CASTS: Array[Symbol]
+
+    # What a value of the configuration, a literal, or a local is asked.
+    VALUES: Array[Symbol]
+
+    # The calls with no receiver that a block may make: Ruby's own, and what
+    # the block of create_aggregate says to SQLite's builder. The caller
+    # makes sure that the adapter answers none of them in its own way.
+    BLOCK: Array[Symbol]
+
+    # The names from which a block could find the adapter again.
+    ROOTS: Array[Symbol]
+
+    # The nodes of a block that name the object the block was written in, or
+    # change its class. Ruby has no other way to it but a call with no
+    # receiver, which is read apart.
+    INSIDE: Array[untyped]
+
+    # Why the def on the line is not shown to leave the types alone, nil
+    # where it is.
+    # : (String, Integer, Symbol) -> String?
+    def self.reason: (String, Integer, Symbol) -> String?
+
+    # The first node of a statement, or of a value in one, that is not on
+    # the list, nil where all of it is.
+    # : (Prism::node?) -> Prism::node?
+    def self.refused: (Prism::node?) -> Prism::node?
+
+    # : (Array[Prism::node]) -> Prism::node?
+    def self.first: (Array[Prism::node]) -> Prism::node?
+
+    # : (Prism::CallNode) -> Prism::node?
+    def self.call: (Prism::CallNode) -> Prism::node?
+
+    # SQLite's connection may be given a constant, such as a set of flags
+    # or a class that computes an aggregate. Nothing calls a method of the
+    # constant here.
+    # : (Prism::node) -> Prism::node?
+    def self.refused_argument: (Prism::node) -> Prism::node?
+
+    # The first node in a block that could reach the adapter.
+    # : (Prism::node) -> Prism::node?
+    def self.reaching: (Prism::node) -> Prism::node?
+
+    # SQLite's own connection, as Active Record holds it.
+    # : (Prism::node) -> bool
+    def self.connection?: (Prism::node) -> bool
+
+    # self.class, as Active Record's own set-up writes it.
+    # : (Prism::node) -> bool
+    def self.adapter_class?: (Prism::node) -> bool
+
+    # : (Prism::node) -> bool
+    def self.environment?: (Prism::node) -> bool
+
+    # Whether the text is one PRAGMA, as far as it is written out. A value
+    # put into it cannot start another statement: SQLite runs the first.
+    # : (Prism::node?) -> bool
+    def self.pragma?: (Prism::node?) -> bool
+
+    # : (Prism::node) { (Prism::node) -> void } -> void
+    def self.each: (Prism::node) { (Prism::node) -> void } -> void
+  end
+end

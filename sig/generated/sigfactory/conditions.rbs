@@ -1,0 +1,48 @@
+# Generated from lib/sigfactory/conditions.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the nodes from a def down to a call in, the outermost first, the
+  # tests that hold where the call runs out: on the right of `&&`, in the
+  # branch of an `if`, or after a `return unless`. It says what the text
+  # shows and nothing of what runs between the test and the call. It knows
+  # Prism and nothing of Steep or files.
+  module Conditions
+    # A test, whether it came out as true, and whether the call is in a block
+    # that does not hold the test, which may run later or on another object.
+    class Held < Data
+      attr_reader test(): Prism::Node
+
+      attr_reader truth(): bool
+
+      attr_reader outside(): bool
+
+      def self.new: (Prism::Node test, bool truth, bool outside) -> instance
+                  | (test: Prism::Node, truth: bool, outside: bool) -> instance
+
+      def self.members: () -> [ :test, :truth, :outside ]
+
+      def members: () -> [ :test, :truth, :outside ]
+    end
+
+    BLOCKS: Array[singleton(Prism::Node)]
+
+    # @rbs path: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Held]
+    def self.holding: (Array[Prism::Node]) -> Array[Held]
+
+    # What holds after a statement that leaves the code otherwise.
+    # @rbs statement: Prism::Node
+    # : (Prism::Node) -> Array[Held]
+    def self.after: (Prism::Node) -> Array[Held]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.leaves?: (Prism::Node?) -> bool
+
+    # What the condition says where it is true, or where it is false.
+    # @rbs condition: Prism::Node
+    # @rbs holds: bool
+    # : (Prism::Node, bool) -> Array[Held]
+    def self.said: (Prism::Node, bool) -> Array[Held]
+  end
+end

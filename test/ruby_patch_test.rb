@@ -69,4 +69,99 @@ class RubyPatchTest < Minitest::Test
                   "app/probe.rb:8:8: [error] Type `::String` does not have method `shot`",
                   "app/probe.rb:9:8: [error] Type `::Array[::Integer]` does not have method `excludng`"], found
   end
+
+  # Active Support's Kernel#suppress and ERB::Util's json_escape are private
+  # methods that code calls with no receiver.
+  def test_a_library_method_that_module_function_made_is_called_with_no_receiver
+    kernel = Shop.facts.patches.find { _1.name == "Kernel" }
+    assert_equal %w[private], kernel.library_methods.select { _1.name == "suppress" && !_1.singleton }.map(&:visibility)
+    found = Probe.check(<<~PROBE, rbs: "class Probe\n  include ERB::Util\n  def run: () -> untyped\nend\n", facts: Shop.facts).map(&:to_s)
+      class Probe
+        def run
+          suppress(ArgumentError) { 1 }
+          silence_warnings { 1 }
+          json_escape("a")
+          supress(ArgumentError) { 1 }
+          jsn_escape("a")
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:6:4: [error] Type `::Probe` does not have method `supress`",
+                  "app/probe.rb:7:4: [error] Type `::Probe` does not have method `jsn_escape`"], found
+  end
+
+  # Signatures that give a class under its old name as an alias, as rbs 4.4
+  # gives Monitor. The booted app still calls the class by the old name.
+  MOVED = <<~RBS
+    module Lantern
+      class Glass
+        def shine: () -> Integer
+      end
+    end
+    class Lamp = Lantern::Glass
+    module Wicks = Lantern
+    class Probe
+      def run: (Lamp lamp) -> untyped
+    end
+  RBS
+
+  # RBS refuses a second declaration of an alias, and the checker then reads
+  # no file at all, so what a library adds is on the class itself. The
+  # method that the class declares under its new name is not written again.
+  def test_what_a_library_adds_to_an_aliased_class_is_on_the_class_itself
+    found = Probe.check(<<~PROBE, rbs: MOVED, facts: patched_with(patch("Lamp", "class", [], %w[shine flicker]), patch("Wicks", "module", [], %w[trim]))).map(&:to_s)
+      class Probe
+        def run(lamp)
+          lamp.flicker
+          lamp.shine.succ
+          lamp.shine.sucd
+          lamp.flickr
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:5:15: [error] Type `::Integer` does not have method `sucd`",
+                  "app/probe.rb:6:9: [error] Type `::Lantern::Glass` does not have method `flickr`"], found
+  end
+
+  # The app's own code may open the class by its old name too.
+  def test_the_apps_own_methods_on_an_aliased_class_are_on_the_class_itself
+    found = Probe.check(<<~PROBE, rbs: MOVED, facts: patched_with, outlined: true).map(&:to_s)
+      class Lamp
+        def glow = 1
+      end
+      class Probe
+        def run(lamp)
+          lamp.glow
+          lamp.glw
+        end
+      end
+    PROBE
+    assert_equal ["app/probe.rb:7:9: [error] Type `::Lantern::Glass` does not have method `glw`"], found
+  end
+
+  # An alias of a class that no signature declares names nothing to add to.
+  def test_an_alias_of_an_undeclared_class_takes_nothing_and_says_why
+    declared = declarations("class Lamp = Lantern::Glass\n")
+    given = patched_with(patch("Lamp", "class", [], %w[flicker]))
+    refute Sigfactory::Signatures.of(given, declared, []).to_h.key?("lamp.rbs")
+    assert_equal ["a signature declares it as an alias of a class or module that no signature declares, so sigfactory writes nothing for it"],
+                 Sigfactory::Signatures.untyped(given, declared, []).filter_map { |entry| entry.last.reason if entry.first == "Lamp" }
+  end
+
+  # The app cannot change a line that sigfactory writes, and its own line on
+  # a deprecated class is still a finding.
+  def test_a_deprecated_class_is_reported_where_the_app_names_it_alone
+    rbs = "%a{deprecated: Use Lantern}\nclass Candle\nend\nclass Probe\n  def run: (Candle candle) -> untyped\nend\n"
+    found = Probe.check(<<~PROBE, rbs: rbs, facts: patched_with(patch("Candle", "class", [], %w[melt]))).map(&:to_s)
+      class Probe
+        def run(candle) = candle.melt
+      end
+    PROBE
+    assert_equal ["sig/probe.rbs"], found.map { _1[/\A[^:]+/] }.uniq
+    assert(found.all? { _1.include?("Type `::Candle` is deprecated: Use Lantern") })
+  end
+
+  def patched_with(*patches) = Shop.facts.with(patches: (Shop.facts.patches + patches).sort_by(&:name))
+
+  def declarations(text) = Sigfactory::Declarations.new.absorb(Shop.declarations.entries).add(Sigfactory::Declarations.parse(RBS::Buffer.new(name: "a.rbs", content: text)).last)
 end

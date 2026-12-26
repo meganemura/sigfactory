@@ -14,10 +14,11 @@ class IntegerLookupTest < Minitest::Test
       LineItem.find("1").bad_sku
       LineItem.where(id: "2").find("2").bad_sku
       LineItem.find_by(id: "3")&.bad_sku
+      Order.new.line_items.find("4").bad_sku
       LineItem.find(:wrong)
     SOURCE
-    assert_equal 4, errors.size, errors.join("\n")
-    assert_equal 3, errors.count { _1.match?(/::LineItem.*bad_sku/) }, errors.join("\n")
+    assert_equal 5, errors.size, errors.join("\n")
+    assert_equal 4, errors.count { _1.match?(/::LineItem.*bad_sku/) }, errors.join("\n")
     assert_match(/find|Symbol/, errors.last)
   end
 
@@ -26,7 +27,7 @@ class IntegerLookupTest < Minitest::Test
       LineItem.find(["1"])
       LineItem.find("1", "2")
       LineItem.where(id: ["1"])
-      Order.new.line_items.find("1")
+      Order.new.line_items.find(["1"])
       LineItem.new.id = "1"
     SOURCE
     assert_equal [1, 2, 3, 4, 5], errors.map { _1.split(":").fetch(1).to_i }.uniq.sort, errors.join("\n")
@@ -40,7 +41,7 @@ class IntegerLookupTest < Minitest::Test
       Sigfactory::Signatures.of(data, Shop.declarations, Shop.outlines, contracts).fetch("line_item.rbs")
     end
     before = signatures.call(facts)
-    assert_equal 3, before.scan(/def (?:self\.)?find: \(\(::Integer \| ::String\) id\)/).size
+    assert_equal 4, before.scan(/def (?:self\.)?find: \(\(::Integer \| ::String\) id\)/).size
     refute_match(/def id=: .*::String/, before)
     Hegel.test(test_cases: 12, seed: 18) do |tc|
       key = tc.draw(sampled_from(keys))

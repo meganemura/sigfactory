@@ -1,0 +1,181 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actiontext/rich_text_readers: %{model}#%{reader}",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/attribute.rb",
+          "key": "ActionText::Attribute#has_rich_text@0",
+          "bodies": [
+            "42bdb793c6ff74e026a851da2d30692477b02d8555e4da5fac563745a2d35df6",
+            "b38c6dbd540636cf879369e45d7e9b047f4f5d8010050231659e2373d34248f3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#target=@0",
+          "bodies": [
+            "ec559108973a31ac1b1655b873e884c47d939feaa86f4b595ee9b52fd8aa9bb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#inversed_from@0",
+          "bodies": [
+            "0a3d2a9d93a670fa61a2403dfd4c29c5cd51ff0e0259aec024961b67a8dbfaaf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{reader}",
+          "gem": "actiontext",
+          "path": "lib/action_text/attribute.rb",
+          "shape": "()",
+          "type": "() -> ::%{text}",
+          "defined_by": null,
+          "statement": "def #{name}",
+          "reads": null,
+          "reaches": null,
+          "writers": [
+            "target=",
+            "inversed_from"
+          ],
+          "generator": "ActionText::Attribute#has_rich_text@0",
+          "expands": "rich_texts",
+          "answered_by": null,
+          "by": [
+            "ActionText::Attribute#has_rich_text",
+            "ActiveRecord::Associations::Association#target=",
+            "ActiveRecord::Associations::Association#inversed_from"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "rich_text_%{reader}",
+            "build_rich_text_%{reader}"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actiontext/rich_text_readers: %{model}#%{reader}?",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/attribute.rb",
+          "key": "ActionText::Attribute#has_rich_text@0",
+          "bodies": [
+            "42bdb793c6ff74e026a851da2d30692477b02d8555e4da5fac563745a2d35df6",
+            "b38c6dbd540636cf879369e45d7e9b047f4f5d8010050231659e2373d34248f3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/object/blank.rb",
+          "key": "Object#present?@0",
+          "bodies": [
+            "f2ef1fffce869786b21f2d2d91647d92c6f62a53e61ae09f13c88354aad8b86c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#target=@0",
+          "bodies": [
+            "ec559108973a31ac1b1655b873e884c47d939feaa86f4b595ee9b52fd8aa9bb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#inversed_from@0",
+          "bodies": [
+            "0a3d2a9d93a670fa61a2403dfd4c29c5cd51ff0e0259aec024961b67a8dbfaaf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "%{reader}?",
+          "gem": "actiontext",
+          "path": "lib/action_text/attribute.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": "def #{name}?",
+          "reads": null,
+          "reaches": null,
+          "writers": [
+            "target=",
+            "inversed_from"
+          ],
+          "generator": "ActionText::Attribute#has_rich_text@0",
+          "expands": "rich_texts",
+          "answered_by": null,
+          "by": [
+            "ActionText::Attribute#has_rich_text",
+            "Object#present?",
+            "ActiveRecord::Associations::Association#target=",
+            "ActiveRecord::Associations::Association#inversed_from"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "kept_names": [
+            "rich_text_%{reader}",
+            "present?"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

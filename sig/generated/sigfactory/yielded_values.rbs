@@ -1,0 +1,129 @@
+# Generated from lib/sigfactory/yielded_values.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the blocks that name one of the two values Ruby hands them, as in
+  # `words.each_with_index.map { |word| word.upcase }`. The enumerator yields
+  # the word and its index, and a block with one parameter takes the first.
+  # The signature can say only that the element is `[String, Integer]`, so the
+  # checker takes the parameter for that pair and refuses a right call.
+  #
+  # `written` gives a text that says the same in a form the checker follows,
+  # every line and column kept: `|word,|`, which takes the first of two values
+  # in Ruby too, and for a block with `_1` or `it` `each_entry` in place of
+  # `each_with_index`, which hands on the words alone. A misspelled call is
+  # then refused on the word, and so is `pair.join`, which Ruby calls on the
+  # word as well.
+  #
+  # Only a call written on the call that makes the pairs counts, where the
+  # checker found that both are Ruby's own, and a block of one plain
+  # parameter. `select`, `find`, `sort_by`, and `group_by` hand the pair on as
+  # an Array, as the signature says, and a Lazy differs by the method.
+  #
+  # It is pure: a text and the calls the checker found in it in. It knows
+  # Prism and nothing of Steep or files.
+  class YieldedValues
+    # The calls that make an enumerator that yields two values.
+    PAIRS: Array[String]
+
+    # The calls that hand the block what the enumerator yields as it is.
+    HANDS: Array[String]
+
+    # Those that give back what the enumerator yielded: the pairs, where
+    # `each_entry` would give the words alone.
+    KEEPS: Array[Symbol]
+
+    # Who defines them among Ruby's own classes, each with the names asked.
+    OWNERS: Array[String]
+
+    ASKED: Hash[String, Array[String]]
+
+    # What an argument of theirs may hold where nothing is lost with it.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # A text that may hold such a block.
+    MAY: Regexp
+
+    # The type of an enumerator of pairs, which a Lazy does not have.
+    TYPE: Regexp
+
+    # The same, or a Lazy of pairs.
+    READS: Regexp
+
+    # What a `for` goes through that yields one value at a time.
+    LISTS: Array[singleton(Prism::Node)]
+
+    @calls: Hash[[ Integer, String ], Array[Parameters::Call]]
+
+    @text: String
+
+    # Whether every place of the texts leaves Ruby's own methods in place. A
+    # load of a path the text does not say is no such place: the texts hold
+    # every file of the app, and what a file defines is read there.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.own?: (Hash[String, String]) -> bool
+
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # : (String, Array[Parameters::Call]) -> void
+    def initialize: (String, Array[Parameters::Call]) -> void
+
+    # The defs that hold a block that may take the pair for one value, each
+    # with the reason, and the lines of the calls and the instance variable
+    # writes in each: what the checker says of the parameter goes on into
+    # the block's value and every local. The rounds of body inference ask
+    # this, where a right call is no question and a wrong type is. So a call
+    # counts here on any enumerator of pairs, held in a local too, whoever
+    # defines its method, but one a Hash gives of its own, which hands on
+    # one Array.
+    # : () -> [Hash[Integer, String], Set[Integer]]
+    def misread: () -> [ Hash[Integer, String], Set[Integer] ]
+
+    # The text the checker is to read, or nil where it holds no such block.
+    # : () -> String?
+    def written: () -> String?
+
+    private
+
+    # Whether a block has one parameter, of any form, so that Ruby gives it
+    # the first of two values, or takes that one apart.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def takes_one?: (Prism::Node?) -> bool
+
+    # Whether the checker reads an enumerator of pairs as the receiver of
+    # the call, other than one that a Hash gives of its own.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def gives_pairs?: (Prism::CallNode) -> bool
+
+    # The blocks on such an enumerator, each with the call that makes it and
+    # the name of the call that takes the block.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[[Prism::CallNode, Prism::BlockNode, Symbol]]
+    def blocks: (Prism::Node) -> Array[[ Prism::CallNode, Prism::BlockNode, Symbol ]]
+
+    # Whether the checker found Ruby's own method there, on a receiver of the
+    # type.
+    # @rbs node: Prism::CallNode
+    # @rbs type: Regexp?
+    # : (Prism::CallNode, Regexp?) -> bool
+    def own?: (Prism::CallNode, Regexp?) -> bool
+
+    # What to write: a byte offset, how many bytes go, and the words.
+    # @rbs pairs: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs name: Symbol
+    # : (Prism::CallNode, Prism::BlockNode, Symbol) -> [Integer, Integer, String]?
+    def edit_of: (Prism::CallNode, Prism::BlockNode, Symbol) -> [ Integer, Integer, String ]?
+
+    # `each_entry` over the call that makes the pairs, up to its end. `each`
+    # gives back what the enumerator was made from, which is another value
+    # after `with_index` and `each_with_object`, and a call that gives back what
+    # it was handed would give other values.
+    # @rbs pairs: Prism::CallNode
+    # @rbs name: Symbol
+    # : (Prism::CallNode, Symbol) -> [Integer, Integer, String]?
+    def by_entry: (Prism::CallNode, Symbol) -> [ Integer, Integer, String ]?
+  end
+end

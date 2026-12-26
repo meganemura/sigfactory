@@ -3,7 +3,9 @@
 
 require "json"
 require "rbs"
+require_relative "facts_files"
 require_relative "inputs"
+require_relative "name_definers"
 
 module Sigfactory
   # What Reflect read from a booted app, or what the text of a project
@@ -13,6 +15,16 @@ module Sigfactory
   # read_from says which: "app" for a booted app, "text" for a project
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
+  # held_constants are the constants of the app's classes that hold a plain
+  # value, or an object that Ruby's own `new` made, each with the value's
+  # class, where no read that finds it can find
+  # a library's constant of the name. beside_constants names, for each, the
+  # modules that would bring one with a later mixin. held_elements has the
+  # classes of the objects in each list and table among them that hold any,
+  # and each class or module that is an element itself, as `singleton(Shop)`.
+  # The class is no type yet: Workspace#with_checked puts the type
+  # the texts settle in its place for a run (LiteralConstants), and drops
+  # the rest.
   Facts = Data.define(
     :read_from, #: String
     :ruby, #: String
@@ -20,16 +32,22 @@ module Sigfactory
     :inputs, #: Inputs
     :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
+    :route_overrides, #: Hash[String, Array[String]]
+    :named_route_helpers, #: Array[String]
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
+    :held_constants, #: Hash[String, String]
+    :beside_constants, #: Hash[String, Array[String]]
+    :held_elements, #: Hash[String, Array[String]]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
+    :required, #: Array[String]
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
-    :delegate_links, #: Hash[String, String]
+    :lineages, #: Hash[String, Array[String]]
     :installations, #: Hash[String, String]
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
@@ -37,29 +55,55 @@ module Sigfactory
     :expansions, #: Hash[String, Array[Hash[String, String]]]?
     :patches, #: Array[Facts::Patch]
     :views, #: Array[Facts::View]
+    :tested_view, #: Facts::View?
     :controllers, #: Array[Facts::Controller]
     :templates, #: Array[Facts::Template]
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
+    :binding_writer, #: String?
+    :block_binding_writer, #: String?
+    :other_raises, #: Array[String]
+    :class_named, #: Array[Facts::ClassNamedWrite]
+    :association_targets, #: Hash[String, Hash[String, String]]
+    :stand_ins, #: Array[String]
+    # What a test of a class may take for granted (ClassChecks), by "apart",
+    # "shadowed", "inside", and "nils". nil where no app was booted.
+    :class_checks, #: Hash[String, Array[String]]?
+    :core_places, #: Facts::CorePlaces?
+    :every_answers, #: Hash[String, Facts::EveryAnswer]?
+    :name_definers, #: Array[NameDefiners::Definer]
+    # For each string that a class body runs as code (StringBodies), by the
+    # place it opens at, the classes whose methods Ruby says are written in
+    # it. A method of a class's own object has a dot after the class.
+    :evaluations, #: Hash[String, Array[String]]
+    :nil_answers, #: Array[String]?
+    :class_answers, #: Array[String]?
+    :other_holders, #: Array[String]
+    :odd_defaults, #: Array[String]?
+    :library_writes, #: Hash[String, String]?
     :answers, #: Array[Facts::Answer]
-    :types_from_bodies, #: bool
+    :infer_types, #: bool
     :check_templates, #: bool
     :check_tests, #: bool
     :check_db, #: bool
-    :check_tasks, #: bool
     :check_scripts, #: bool
-    :check_config, #: bool
-    :spec_constants, #: bool
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
+    :endpoints, #: Facts::Endpoints?
+    :forms, #: Array[Facts::Form]?
+    :graphql, #: Facts::Graphql?
     :test_libraries, #: Array[Facts::TestLibrary]?
-    :rake_files #: Facts::RakeFiles?
+    :rake_files, #: Facts::RakeFiles?
+    :required_constants, #: Hash[String, Array[String]]
+    :library_files, #: Facts::LibraryFiles?
+    :library_calls, #: Hash[String, Array[Array[String?]?]]
+    :library_runs #: Array[Facts::LibraryRun]?
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 78 #: Integer
+    FORMAT = 145 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -139,7 +183,10 @@ module Sigfactory
     # no library signature can know, and mailer_actions are a mailer's
     # actions, which the class answers too. delivered_later is, for a
     # mailer, "exact" where deliver_later gives its action the arguments
-    # of the class call as Active Job gives them back, else why not.
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
+    # runs_around holds the place of each block of around_perform that a job
+    # runs around its perform every time.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String
@@ -156,7 +203,8 @@ module Sigfactory
       :mailer_prefixes, #: Array[String]
       :prepends, #: Array[String]
       :gem_methods, #: Array[String]
-      :delivered_later #: String?
+      :delivered_later, #: String?
+      :runs_around #: Array[String]
     )
 
     class Namespace
@@ -176,9 +224,10 @@ module Sigfactory
       # @rbs prepends: Array[String]
       # @rbs gem_methods: Array[String]
       # @rbs delivered_later: String?
-      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?) -> void
+      # @rbs runs_around: Array[String]
+      #: (name: String, kind: String, superclass: String?, includes: Array[String], extends: Array[String], self_type: String?, constants: Array[String], defined_methods: Array[Method], record: Record?, url_helpers: String?, generated_methods: Array[Method], mailer_actions: Array[Method], mailer_prefixes: Array[String], prepends: Array[String], gem_methods: Array[String], ?delivered_later: String?, ?runs_around: Array[String]) -> void
       def initialize(name:, kind:, superclass:, includes:, extends:, self_type:, constants:, defined_methods:, record:, url_helpers:, generated_methods:, mailer_actions:, mailer_prefixes:,
-                     prepends:, gem_methods:, delivered_later: nil)
+                     prepends:, gem_methods:, delivered_later: nil, runs_around: [])
         super
       end
 
@@ -220,6 +269,8 @@ module Sigfactory
     # so Rails defines no build_ or create_ method for it. disable_joins
     # says a collection reads its records with a query per step of its
     # through chain, so its queries do not give the association relation.
+    # extended says that a module its proxy extends may do more than add
+    # names that no relation and no model answers.
     Association = Data.define(
       :name, #: String
       :macro, #: String
@@ -234,7 +285,8 @@ module Sigfactory
       :polymorphic, #: bool
       :disable_joins, #: bool
       :ids, #: String?
-      :extensions #: Array[String]
+      :extensions, #: Array[String]
+      :extended #: bool
     )
 
     # plural is the class method that returns the mapping.
@@ -334,8 +386,9 @@ module Sigfactory
     # the digest of its body, and whether Ruby runs it.
     #   active     the owner answers the name with this def
     #   displaced  another definition answers: a prepended module, a def
-    #              of another file, or another def of the name in the file
-    #   missing    the bundle has no such gem, or the app no such value
+    #              of another file, or another def of the name in the file,
+    #              or an owner the app holds without the gem
+    #   missing    the bundle has no such gem and the app no owner, or the app no such value
     #   unwritten  the gem has no such file, or the file no such def
     #   unloaded   the app cannot load the owner
     #   unread     the def holds syntax the digest form does not know
@@ -355,6 +408,32 @@ module Sigfactory
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
 
+    # The variable that a method writes on an object of each class, where
+    # it makes the variable's name from the name of the class (ClassNamed).
+    # owner is the class or module of the method, and wording says how the
+    # name is made. names holds every class of the booted app that answers
+    # the method and gives a name.
+    ClassNamedWrite = Data.define(
+      :owner, #: String
+      :wording, #: String
+      :names #: Hash[String, String]
+    )
+
+    # The public methods of the app's own that have one name and take the
+    # same, with the first place where a library may run them with what it
+    # passes, as "gem path:line" (LibraryNames). place is nil where none does.
+    LibraryRun = Data.define(
+      :name, #: String
+      :parameters, #: Array[Parameter]
+      :place #: String?
+    )
+
+    class LibraryRun
+      # Each parameter as Method#parameters gives it.
+      #: () -> Hash[Symbol, untyped]
+      def to_h = super().merge(parameters: parameters.map { [_1.kind, _1.name].compact })
+    end
+
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name
     # itself, "absent" where it does not, and "unloaded" where the app
@@ -368,9 +447,16 @@ module Sigfactory
     # "generated" for a line inside the body of a def that defines the
     # method when it runs, as `class_eval` with `__FILE__` and `__LINE__`
     # names such a line, with that def's key (as Bodies writes it) in
-    # defined_by,
+    # defined_by, "batch" for a method a library makes from text in a
+    # batch, whose compiled code returns what the calls the contract names
+    # give (Definitions.compiled?),
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name. reads is the instance variable the method
+    # does not define the name. Where a contract asks who answers a method of
+    # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
+    # "ruby" for a method that Ruby itself defines under that name,
+    # "compiled" for another with no file, as a library's alias of `<`, and
+    # "library" for any other, and defined_by is the method that runs, as
+    # `Owner#name` with the name it was defined with. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
     # attr_internal make one, and nil for any other method. parameters
     # are the def's, as Method#parameters gives them, for a class the
@@ -407,7 +493,7 @@ module Sigfactory
       # answer has them.
       #: () -> Hash[Symbol, untyped]
       def to_json_value
-        written = to_h.merge(ahead: ahead.map(&:to_h)) #: Hash[Symbol, untyped]
+        written = to_h.merge(ahead: ahead.map { |found| found.within ? found.to_h : found.to_h.except(:within) }) #: Hash[Symbol, untyped]
         given = parameters
         given ? written.merge(parameters: given.map { [_1.kind, _1.name].compact }) : written.except(:parameters)
       end
@@ -416,7 +502,10 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement generated unread none].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated batch unread none ruby compiled library].freeze #: Array[String]
+    # The answers to the question who answers a method, and not what a
+    # class defines (TypedMethod#defined_as).
+    RUNS = %w[ruby compiled library].freeze #: Array[String]
 
     # The keys a value the booted app gave for a template of a contract
     # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a
@@ -424,23 +513,40 @@ module Sigfactory
     # class are class names, as is an application. A value holds the keys
     # of its expansion.
     EXPANSION_KEYS = {
-      "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "attribute" => /\A[a-z_]\w*\z/, "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
+      "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "above" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/, "told" => /\A(?:plain|own)\z/,
+      "beside" => /\A[A-Z]\w*(?:::[A-Z]\w*)*(?: [A-Z]\w*(?:::[A-Z]\w*)*)*\z/,
+      "apart" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/, "hooked" => /\A(?:[A-Z]\w*(?: [A-Z]\w*)*)?\z/
     }.freeze #: Hash[String, Regexp]
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is
-    # "class", "module", or "singleton".
+    # "class", "module", or "singleton". within says, of a module, in which
+    # classes and modules it answers ahead, with each class above one of
+    # them that has the owner too; nil where one of them has no name, and
+    # for the other kinds, whose name says it.
     Ahead = Data.define(
       :name, #: String?
-      :kind #: String
+      :kind, #: String
+      :within #: Array[String]?
     )
+
+    class Ahead
+      # @rbs name: String?
+      # @rbs kind: String
+      # @rbs within: Array[String]?
+      #: (name: String?, kind: String, ?within: Array[String]?) -> void
+      def initialize(name:, kind:, within: nil) = super
+    end
 
     AHEAD_KINDS = %w[class module singleton].freeze #: Array[String]
 
@@ -474,11 +580,12 @@ module Sigfactory
       def app_method?(singleton, name) = app_methods.any? { _1.singleton == singleton && _1.name == name }
     end
 
-    # A name ActiveSupport.on_load takes, with the one class or module it
-    # ran its blocks on, which is their self.
+    # A name ActiveSupport.on_load ran its blocks for, with the one class or
+    # module it ran them on, which is their self, or nil where it ran them on
+    # several or on an object.
     LoadHook = Data.define(
       :name, #: String
-      :base #: String
+      :base #: String?
     )
 
     # A module with no name that extends ActiveSupport::Concern, such as one
@@ -519,6 +626,12 @@ module Sigfactory
     # include puts them in, the nearest last (group_dependencies).
     # The patch bodies and method answers are from the child, after all
     # the helper requires. They cannot replace a method the app boot saw.
+    # includes is what the require registered in RSpec's configuration:
+    # the modules every spec group includes, and the ones each group of a
+    # type does, whatever library registers them. changed holds the
+    # classes and modules of libraries that a later require gave other
+    # methods or mixins, as they stand once the last one has run; they are
+    # with the last library.
     TestLibrary = Data.define(
       :feature, #: String
       :helper, #: String
@@ -533,20 +646,27 @@ module Sigfactory
       :group_dependencies, #: Hash[String, Array[String]]
       :outside, #: Array[Outside]
       :named, #: Array[Outside]
-      :patches #: Array[Patch]
+      :patches, #: Array[Patch]
+      :includes, #: Array[Specs::Included]
+      :changed #: Array[Outside]
     )
 
     # The facts with the outside classes and modules of the test libraries
     # among the outside ones, less the ones the boot read already: the
     # ones the checked code names, and the modules asked about where a
-    # spec group can include them.
+    # spec group can include them. While an app waits for the collection it
+    # names, it holds no class outside it, and none is added.
     # @rbs groups: bool
     #: (groups: bool) -> Facts
     def tested(groups:)
       libraries = test_libraries or return self
-      known = (outside || []).to_set { _1.namespace.name }
+      held = outside or return self
+      known = held.to_set { _1.namespace.name }
       added = libraries.flat_map { groups ? [*_1.outside, *_1.named] : _1.named }.reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
-      added.empty? ? self : with(outside: [*outside, *added])
+      changed = libraries.flat_map(&:changed).to_h { [_1.namespace.name, _1] }
+      return self if added.empty? && changed.empty?
+
+      with(outside: (held + added).map { changed.fetch(_1.namespace.name, _1) })
     end
 
 # How the app's Rake files run, where the checked files hold one (a
@@ -560,6 +680,29 @@ module Sigfactory
 # gem is the gem that holds the file, nil where none does, and skipped
 # or error say why Reflect did not require it, or what the require
 # raised; then extends and outside are empty.
+# Which of Ruby's own methods that LibraryPlaces has a row for something
+# outside Ruby wrote again, on the class or on one below it, with what
+# answers in its place. asked is the digest of the methods the app was
+# asked about, so a new row is asked for before it stands.
+CorePlaces = Data.define(
+  :asked, #: String
+  :replaced #: Hash[String, Array[String]]
+)
+
+# What a name such as `nil?` gives for any value of the booted app: "bool",
+# "bool?" (true, false, or nil), or nil where a body that answers it is not
+# known to give one, with that body. apart names the libraries whose bodies
+# the answer leaves out, leans the methods with other names that a body ends
+# with, and bare the last names of the classes that answer the name by
+# method_missing alone (EveryValue).
+EveryAnswer = Data.define(
+  :gives, #: String?
+  :held, #: String?
+  :apart, #: Array[String]
+  :leans, #: Array[String]
+  :bare #: Array[String]
+)
+
 RakeFiles = Data.define(
   :gem, #: String?
   :skipped, #: String?
@@ -568,14 +711,38 @@ RakeFiles = Data.define(
   :outside #: Array[Outside]
 )
 
-# The facts with the outside classes and modules Rake's load gives
-# among the outside ones, less the ones the boot read already.
+# A file a library reads as text and runs on an object of its own
+# (LibraryFiles), with the class of that object, or the reason the
+# checker reads the file as it is.
+LibraryFile = Data.define(
+  :path, #: String
+  :owner, #: String?
+  :reason #: String?
+)
+
+# What the libraries said of each such file the checker reads, with the
+# classes and modules they run on that the boot did not read (outside).
+LibraryFiles = Data.define(
+  :files, #: Array[LibraryFile]
+  :outside #: Array[Outside]
+)
+
+# The class each such file runs on, by the file's path.
+#: () -> Hash[String, String]
+def file_owners = (library_files&.files || []).filter_map { |file| (owner = file.owner) && [file.path, owner] }.to_h
+
+# The facts with the outside classes and modules that Rake's load and
+# the libraries that run a file of the app give among the outside ones.
+# A row of an owner of such a file stands in the place of the boot's own,
+# since it says which route helpers the class answers too.
 #: () -> Facts
 def raked
-  found = rake_files or return self
-  known = (outside || []).to_set { _1.namespace.name }
-  added = found.outside.reject { known.include?(_1.namespace.name) }.uniq { _1.namespace.name }
-  added.empty? ? self : with(outside: [*outside, *added])
+  owners = file_owners.values
+  files = library_files&.outside || [] #: Array[Outside]
+  known = (outside || []).reject { |found| owners.include?(found.namespace.name) && files.any? { _1.namespace.name == found.namespace.name } }
+  names = known.to_set { _1.namespace.name }
+  added = (files + (rake_files&.outside || [])).reject { names.include?(_1.namespace.name) }.uniq { _1.namespace.name }
+  added.empty? ? self : with(outside: [*known, *added])
 end
 
     # The modules the test libraries answer for, in their order.
@@ -622,15 +789,145 @@ end
       end
     end
     
+    # The endpoints of the app's Grape APIs: the distinct sets of helpers
+    # they answer, each place in the app's files where a block or a def
+    # opens that runs on an endpoint, the files that define an API or its
+    # helpers, and those of the APIs and helper modules whose `params` is
+    # Grape's own. answering lists the classes whose objects answer names
+    # in method_missing, where the app asks to check its entities.
+    Endpoints = Data.define(
+      :helpers, #: Array[EndpointHelpers]
+      :places, #: Array[EndpointPlace]
+      :files, #: Array[String]
+      :scopes, #: Array[String]
+      :inputs, #: Array[EndpointInput]
+      :entities, #: Array[Entity]
+      :answering #: Array[String]
+    )
+
+    # A class with attributes of ActiveModel::Attributes and no table, where
+    # the app asks for types from the code (infer_types): the
+    # classes and modules it stands under, the classes below it, and its
+    # attributes.
+    Form = Data.define(
+      :name, #: String
+      :ancestors, #: Array[String]
+      :below, #: Array[String]
+      :attributes #: Array[FormAttribute]
+    )
+
+    # An attribute with what its reader gives where it is not nil, or the
+    # reason that is not known, and the name of the type class it casts with.
+    FormAttribute = Data.define(
+      :name, #: String
+      :reads, #: String?
+      :cast, #: String?
+      :reason #: String?
+    )
+
+    # A keyword of the `resolve` that a class or module of the app defines,
+    # or a reader of an input object: the classes of what graphql-ruby hands
+    # it, whether a nil is among the values, and whether a query may leave
+    # it out; or the reason that is not known. enum says that a value of an
+    # enum is among them, since a schema may gain one. default says that the
+    # def gives the keyword a default, and ahead names the classes and
+    # modules whose own `resolve` answers before this one.
+    GraphqlArgument = Data.define(
+      :owner, #: String
+      :name, #: String
+      :reads, #: Array[String]?
+      :empty, #: bool
+      :absent, #: bool
+      :enum, #: bool
+      :default, #: bool
+      :ahead, #: Array[String]
+      :reason #: String?
+    )
+
+    # What the booted app holds of graphql-ruby (GraphqlArguments), where the
+    # app asks for types from the code (infer_types): why no argument has a
+    # type, why a query may run with no validation, the classes of its
+    # schemas, every class that a declaration sits on, and those of them
+    # whose objects are one.
+    Graphql = Data.define(
+      :broken, #: String?
+      :unchecked, #: String?
+      :schemas, #: Array[String]
+      :family, #: Array[String]
+      :declaring, #: Array[String]
+      :arguments, #: Array[GraphqlArgument]
+      :readers #: Array[GraphqlArgument]
+    )
+
+    # A Grape entity, where the app asks for types from the code (infer_types):
+    # the names it surely sends to its object, or why that is not known.
+    Entity = Data.define(
+      :name, #: String
+      :superclass, #: String?
+      :reason, #: String?
+      :reads #: Array[EntityRead]
+    )
+
+    # A name an entity sends to its object: the entity its value is
+    # presented with, the type its documentation gives, and whether each
+    # record of Active Record answers it.
+    EntityRead = Data.define(
+      :name, #: String
+      :using, #: String?
+      :type, #: String?
+      :record #: bool
+    )
+
+    # The params that the block of a route reads, where the app asks for
+    # their types (infer_types): the line the block opens on, why none of
+    # them has a type, where that is so, and each by name.
+    EndpointInput = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :reason, #: String?
+      :params #: Array[EndpointParam]
+    )
+
+    # A param with the type Grape converts it to, or the reason it has none.
+    EndpointParam = Data.define(
+      :name, #: String
+      :type, #: String?
+      :nil, #: bool
+      :reason #: String?
+    )
+
+    # The helpers of an endpoint: the modules by name, nearest first, and
+    # the methods `helpers do` defines, whose module has no name.
+    EndpointHelpers = Data.define(
+      :modules, #: Array[String]
+      :defined_methods #: Array[Method]
+    )
+
+    # The line a block or a def opens on, and the helpers of the endpoints
+    # that run it, by their index in Endpoints#helpers.
+    EndpointPlace = Data.define(
+      :path, #: String
+      :line, #: Integer
+      :helpers #: Integer
+    )
+
     # What the views of a controller or a mailer answer besides ActionView::Base:
     # the app's helper modules they mix in, by name, nearest first, and the
     # methods helper_method hands them from the controller. owner is the
     # controller or the mailer, as "::Name".
+    # The tested view of the facts is the one that Action View makes for a
+    # test, whose controller is ActionView::TestCase::TestController: nil
+    # where a method that makes it is not Rails's own.
     View = Data.define(
       :owner, #: String
       :helpers, #: Array[String]
       :helper_methods #: Array[Method]
     )
+
+    class View
+      #: () -> Hash[Symbol, untyped]
+      def to_json_value = { owner: owner, helpers: helpers, helper_methods: helper_methods.map(&:to_json_value) }
+    end
 
     # Something sigfactory leaves untyped, why, and what the app can do about
     # it. A class or module of a library that no signature the app reads
@@ -693,9 +990,16 @@ end
       :conditional #: bool
     )
 
+    class ActionCallback
+      # Whether the callback may run for the action.
+      #: (String) -> bool
+      def runs?(action) = (only.nil? || only.include?(action)) && !except.include?(action)
+    end
+
     # A controller or a mailer that the app defines: the actions Rails
     # runs on it, its before_action callbacks in the order the chain runs
-    # them, where each instance method is written in the app's code, and
+    # them, its around_action callbacks but for a library's own, where each
+    # instance method is written in the app's code, and
     # whether code of its own can run once an action has raised (a
     # rescue_from handler or an around callback). Left out, that is taken
     # to be so, which is what a caller that does not ask can assume.
@@ -703,18 +1007,22 @@ end
       :name, #: String
       :actions, #: Array[String]
       :callbacks, #: Array[ActionCallback]
+      :arounds, #: Array[ActionCallback]
       :defined, #: Hash[String, Place]
-      :after_raise #: bool
+      :after_raise, #: bool
+      :named #: Array[String]
     )
 
     class Controller
       # @rbs name: String
       # @rbs actions: Array[String]
       # @rbs callbacks: Array[ActionCallback]
+      # @rbs arounds: Array[ActionCallback]
       # @rbs defined: Hash[String, Place]
       # @rbs after_raise: bool
-      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?after_raise: bool) -> void
-      def initialize(name:, actions:, callbacks:, defined:, after_raise: true) = super
+      # @rbs named: Array[String]
+      #: (name: String, actions: Array[String], callbacks: Array[ActionCallback], defined: Hash[String, Place], ?arounds: Array[ActionCallback], ?after_raise: bool, ?named: Array[String]) -> void
+      def initialize(name:, actions:, callbacks:, defined:, arounds: [], after_raise: true, named: []) = super
     end
 
     # A template of the app, as its handler compiled it in the booted app:
@@ -760,7 +1068,7 @@ end
 
     class Template
       #: () -> Hash[Symbol, untyped]
-      def to_h = super.merge(streamed: streamed&.to_h, unrendered: unrendered&.to_h)
+      def to_h = super().merge(streamed: streamed&.to_h, unrendered: unrendered&.to_h)
 
       # The template as it is where the stream actions render in the view
       # they are called from.
@@ -822,7 +1130,10 @@ end
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
       :untyped, #: Array[Untyped]
-      :supers #: Hash[String, String]
+      :supers, #: Hash[String, String]
+      :replaced, #: Hash[String, String]
+      :takers, #: Hash[String, String]
+      :queries #: Hash[String, String]
     )
 
     class Model
@@ -830,9 +1141,18 @@ end
       # generates for a column ("attribute") or an association
       # ("association"), by name, as the booted class's lookup says. A
       # model built without it, as a test's is, holds none.
-      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      # replaced: each method Rails makes for a column, an association, or
+      # an enum that the booted class answers with another one, which is not
+      # a def of the model itself, by name, with what defines that one.
+      # takers: each method between the attributes a caller gives and their
+      # writers that is not Rails' and may give the writers something else,
+      # by name (`self.` before a class method), with what defines it.
+      # queries: each method of Active Record's on the model's relations or
+      # on its class (`self.` before it) that something else answers, with
+      # what defines that one.
+      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String], ?queries: Hash[String, String]) -> void
       def initialize(name:, superclass:, table:, primary_key:, path:, attributes:, virtual_attributes:, aliases:, associations:, enums:, scopes:, scope_extensions:, relation_methods:, proxy_methods:,
-                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {})
+                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {}, replaced: {}, takers: {}, queries: {})
         super
       end
 
@@ -843,17 +1163,66 @@ end
       end
     end
 
+    # The facts of one text that holds them all, as Reflect writes them and
+    # `sigfactory facts --json` prints them.
     # @rbs text: String
     #: (String) -> Facts
-    def self.parse(text)
-      Reader.new(JSON.parse(text), "facts").facts
-    rescue JSON::ParserError => e
-      raise Invalid, "facts: not JSON (#{e.message.lines.first&.strip})"
-    end
+    def self.parse(text) = read(document(text, "facts"), [])
 
+    # The facts of a file, with those of the gems it lists, which lie in
+    # the folder beside it (FactsFiles).
     # @rbs path: String
     #: (String) -> Facts
-    def self.load(path) = parse(File.read(path, encoding: "UTF-8"))
+    def self.load(path)
+      app = document(File.read(path, encoding: "UTF-8"), "facts")
+      # Another format may lay its files out in another way, and is refused
+      # by its number.
+      # In this one a file that names no gems is broken, not an app with none.
+      current = app.is_a?(Hash) && app["sigfactory"] == FORMAT
+      names = current ? Reader.new(app, "facts").names(FactsFiles::GEMS) : [] #: Array[String]
+      gems = names.map do |name|
+        raise Invalid, "facts.gems: #{name.inspect} names no gem" unless name.match?(FactsFiles::NAME)
+
+        file = "#{File.basename(FactsFiles.folder(path))}/#{name}.json"
+        text = begin
+          File.read(File.join(File.dirname(path), file), encoding: "UTF-8")
+        rescue Errno::ENOENT
+          raise Invalid, "facts.gems: #{file} is missing"
+        end
+        part = document(text, file)
+        given = Reader.new(part, file).fetch("gem", String)
+        raise Invalid, "#{file}.gem: expected #{name.inspect}, got #{given.inspect}" unless given == name
+
+        FactsFiles::SECTIONS.each_key { |section| Reader.new(part, file).each(section) { _1.as(Hash) } if part.key?(section) }
+        part
+      end
+      read(app, gems)
+    end
+
+    # The facts as the booted app writes them: one file that holds the rows
+    # of every gem itself and names none.
+    # @rbs path: String
+    #: (String) -> Facts
+    def self.given(path) = read(document(File.read(path, encoding: "UTF-8"), "facts"), [])
+    # @rbs text: String
+    # @rbs at: String
+    #: (String, String) -> untyped
+    def self.document(text, at)
+      JSON.parse(text)
+    rescue JSON::ParserError => e
+      raise Invalid, "#{at}: not JSON (#{e.message.lines.first&.strip})"
+    end
+    private_class_method :document
+
+    # @rbs app: untyped
+    # @rbs gems: Array[Hash[String, untyped]]
+    #: (untyped, Array[Hash[String, untyped]]) -> Facts
+    def self.read(app, gems)
+      # A text of another shape is the Reader's to refuse, with the place.
+      joined = app.is_a?(Hash) && app["sigfactory"] == FORMAT ? FactsFiles.join(app, gems) : app
+      Reader.new(joined, "facts").facts
+    end
+    private_class_method :read
 
     # @rbs found: Outside
     #: (Outside) -> Hash[Symbol, untyped]
@@ -882,9 +1251,14 @@ end
         inputs: inputs.to_h,
         route_extensions: route_extensions,
         route_helpers: route_helpers,
+        route_overrides: route_overrides,
+        named_route_helpers: named_route_helpers,
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
+        held_constants: held_constants,
+        beside_constants: beside_constants,
+        held_elements: held_elements,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -902,10 +1276,11 @@ end
         end,
         tableless: tableless.map(&:to_h),
         unloaded: unloaded,
+        required: required,
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
-        delegate_links: delegate_links,
+        lineages: lineages,
         installations: installations,
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
@@ -914,28 +1289,73 @@ end
         patches: patches.map(&:to_json_value),
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
-        views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
-        controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
+        binding_writer: binding_writer,
+        block_binding_writer: block_binding_writer,
+        other_raises: other_raises,
+        class_named: class_named.map(&:to_h),
+        association_targets: association_targets,
+        stand_ins: stand_ins,
+        class_checks: class_checks,
+        core_places: core_places&.to_h,
+        every_answers: every_answers&.transform_values(&:to_h),
+        name_definers: name_definers.map(&:to_h),
+        evaluations: evaluations,
+        nil_answers: nil_answers,
+        class_answers: class_answers,
+        other_holders: other_holders,
+        odd_defaults: odd_defaults,
+        library_writes: library_writes,
+        views: views.map(&:to_json_value),
+        tested_view: tested_view&.to_json_value,
+        controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
         answers: answers.map(&:to_json_value),
-        types_from_bodies: types_from_bodies,
+        infer_types: infer_types,
         check_templates: check_templates,
         check_tests: check_tests,
         check_db: check_db,
-        check_tasks: check_tasks,
         check_scripts: check_scripts,
-        check_config: check_config,
-        spec_constants: spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
-        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value) } },
-        rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } }
+        endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) }, entities: endpoints.entities.map { |entity| entity.to_h.merge(reads: entity.reads.map(&:to_h)) }, answering: endpoints.answering },
+        forms: forms&.map { |form| form.to_h.merge(attributes: form.attributes.map(&:to_h)) },
+        graphql: graphql && { **graphql.to_h, arguments: graphql.arguments.map(&:to_h), readers: graphql.readers.map(&:to_h) },
+        test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
+        required_constants: required_constants,
+        library_calls: library_calls,
+        library_runs: library_runs&.map(&:to_h),
+        rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
+        library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
     end
 
+    # The whole of the facts as one text.
     #: () -> String
-    def to_json = "#{JSON.pretty_generate(to_h)}\n"
+    def to_json = FactsFiles.text(FactsFiles.join(to_value))
+
+    # The files that hold the facts, each text by its path from the folder
+    # of facts.json. The app's own comes last.
+    #: () -> Hash[String, String]
+    def files
+      app, gems = FactsFiles.split(FactsFiles.join(to_value))
+      texts = gems.to_h { |name, part| ["facts/#{name}.json", FactsFiles.text(part)] }
+      texts.merge("facts.json" => FactsFiles.text(app))
+    end
+
+    # to_h as JSON reads it back, with text for each key.
+    #: () -> Hash[String, untyped]
+    def to_value = JSON.parse(JSON.generate(to_h))
+
+    # Whether the checker reads the app's tests: where the check reports on
+    # them, and where the rounds type the app's code from its calls, since a
+    # call in a test is a call too.
+    #: () -> bool
+    def reads_tests? = check_tests || infer_types
+
+    # The same for config/, the Rake tasks, and the scripts.
+    #: () -> bool
+    def reads_scripts? = check_scripts || infer_types
 
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }
@@ -986,20 +1406,27 @@ end
           inputs: Inputs.new(
             digest: inputs.fetch("digest", String),
             patterns: inputs.each("patterns") { _1.as(String) },
-            files: files.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.files[#{path.inspect}]").as(String)] }
+            files: files.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.files[#{path.inspect}]").as(String)] },
+            rendering: inputs.optional("rendering", Hash)&.to_h { |path, sha| [path, Reader.new(sha, "#{inputs.at}.rendering[#{path.inspect}]").as(String)] }
           ),
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
+          route_overrides: fetch("route_overrides", Hash).to_h { |name, held| [name, Reader.new(held, "facts.route_overrides[#{name.inspect}]").as(Array).map { |one| Reader.new(one, "facts.route_overrides[#{name.inspect}]").as(String) }] },
+          named_route_helpers: each("named_route_helpers") { _1.as(String) },
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
+          held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
+          beside_constants: fetch("beside_constants", Hash).to_h { |path, names| [path, Reader.new(names, "facts.beside_constants[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.beside_constants[#{path.inspect}]").as(String) }] },
+          held_elements: fetch("held_elements", Hash).to_h { |path, names| [path, Reader.new(names, "facts.held_elements[#{path.inspect}]").as(Array).map { |name| Reader.new(name, "facts.held_elements[#{path.inspect}]").as(String) }] },
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },
+          required: each("required") { _1.as(String) },
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },
-          delegate_links: fetch("delegate_links", Hash).to_h { |text, name| [text, Reader.new(name, "facts.delegate_links[#{text.inspect}]").as(String)] },
+          lineages: fetch("lineages", Hash).to_h { |name, above| [name, Reader.new(above, "facts.lineages[#{name.inspect}]").as(Array).map.with_index { |each, index| Reader.new(each, "facts.lineages[#{name.inspect}][#{index}]").as(String) }] },
           installations: fetch("installations", Hash).to_h { |text, name| [text, Reader.new(name, "facts.installations[#{text.inspect}]").as(String)] },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           bodies: self["bodies"].value.nil? ? nil : each("bodies") { _1.body },
@@ -1008,24 +1435,48 @@ end
           expansions: self["expansions"].value.nil? ? nil : expansions,
           patches: each("patches") { _1.patch },
           config_options: each("config_options") { _1.as(String) },
-          load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
-          views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
+          load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
+          binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
+          block_binding_writer: self["block_binding_writer"].value.nil? ? nil : fetch("block_binding_writer", String),
+          other_raises: each("other_raises") { _1.as(String) },
+          class_named: each("class_named") do |row|
+            ClassNamedWrite.new(owner: row.fetch("owner", String), wording: row.fetch("wording", String),
+                                names: row.fetch("names", Hash).to_h { |name, variable| [name, Reader.new(variable, "#{row.at}.names[#{name.inspect}]").as(String)] })
+          end,
+          association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
+          stand_ins: each("stand_ins") { _1.as(String) },
+          class_checks: self["class_checks"].value.nil? ? nil : %w[apart shadowed inside nils].to_h { |kind| [kind, self["class_checks"].names(kind)] },
+          core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
+          every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
+          name_definers: each("name_definers") { _1.name_definer },
+          evaluations: fetch("evaluations", Hash).to_h { |place, held| [place, Reader.new(held, "facts.evaluations[#{place.inspect}]").as(Array).map { |one| Reader.new(one, "facts.evaluations[#{place.inspect}]").as(String) }] },
+          nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
+          class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
+          other_holders: each("other_holders") { _1.as(String) },
+          odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
+          library_writes: self["library_writes"].value.nil? ? nil : self["library_writes"].then { |found| fetch("library_writes", Hash).keys.to_h { [_1, found.fetch(_1, String)] } },
+          views: each("views") { _1.view },
+          tested_view: self["tested_view"].value.nil? ? nil : self["tested_view"].view,
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
           answers: each("answers") { _1.answer },
-          types_from_bodies: boolean("types_from_bodies"),
+          infer_types: boolean("infer_types"),
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
           check_db: boolean("check_db"),
-          check_tasks: boolean("check_tasks"),
           check_scripts: boolean("check_scripts"),
-          check_config: boolean("check_config"),
-          spec_constants: boolean("spec_constants"),
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
-          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }) },
-          rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) }
+          endpoints: self["endpoints"].value.nil? ? nil : self["endpoints"].endpoints,
+          forms: self["forms"].value.nil? ? nil : each("forms") { _1.form },
+          graphql: self["graphql"].value.nil? ? nil : self["graphql"].graphql,
+          test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
+          required_constants: dependencies("required_constants"),
+          library_calls: passed("library_calls"),
+          library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
+          rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
+          library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )
       end
 
@@ -1084,6 +1535,20 @@ end
         Outside.new(library: optional("library", String), namespace: self["namespace"].namespace, app_methods: each("app_methods") { |method| method.defined_method })
       end
 
+      #: () -> EveryAnswer
+      def every_answer
+        gives = optional("gives", String)
+        raise Invalid, "#{@at}.gives: #{gives.inspect}" unless [nil, "bool", "bool?"].include?(gives)
+
+        EveryAnswer.new(gives: gives, held: optional("held", String), apart: names("apart"), leans: names("leans"), bare: names("bare"))
+      end
+
+      #: () -> NameDefiners::Definer
+      def name_definer
+        NameDefiners::Definer.new(owner: fetch("owner", String), name: fetch("name", String), kind: one_of("kind", %w[class core module singleton]), hidden: boolean("hidden"), keywords: boolean("keywords"),
+                                  within: boolean("within"), extended: boolean("extended"), places: names("places"))
+      end
+
       #: () -> Patch
       def patch
         Patch.new(name: fetch("name", String), kind: fetch("kind", String), library: optional("library", String), includes: names("includes"), extends: names("extends"), prepends: names("prepends"),
@@ -1109,8 +1574,14 @@ end
           mailer_prefixes: each("mailer_prefixes") { _1.as(String) },
           prepends: each("prepends") { _1.as(String) },
           gem_methods: each("gem_methods") { _1.as(String) },
-          delivered_later: optional("delivered_later", String)
+          delivered_later: optional("delivered_later", String),
+          runs_around: names("runs_around")
         )
+      end
+
+      #: () -> View
+      def view
+        View.new(owner: fetch("owner", String), helpers: each("helpers") { _1.as(String) }, helper_methods: each("helper_methods", &:defined_method))
       end
 
       #: () -> Method
@@ -1124,6 +1595,49 @@ end
         )
       end
 
+      #: () -> Form
+      def form
+        attributes = each("attributes") { |one| FormAttribute.new(name: one.fetch("name", String), reads: one.optional("reads", String), cast: one.optional("cast", String), reason: one.optional("reason", String)) }
+        Form.new(name: fetch("name", String), ancestors: names("ancestors"), below: names("below"), attributes: attributes)
+      end
+
+      #: () -> Graphql
+      def graphql
+        rows = %w[arguments readers].map do |key|
+          each(key) do |one|
+            GraphqlArgument.new(owner: one.fetch("owner", String), name: one.fetch("name", String), reads: one["reads"].value.nil? ? nil : one.names("reads"),
+                                empty: one.boolean("empty"), absent: one.boolean("absent"), enum: one.boolean("enum"), default: one.boolean("default"),
+                                ahead: one.names("ahead"), reason: one.optional("reason", String))
+          end
+        end
+        Graphql.new(broken: optional("broken", String), unchecked: optional("unchecked", String), schemas: names("schemas"), family: names("family"), declaring: names("declaring"),
+                    arguments: rows.fetch(0), readers: rows.fetch(1))
+      end
+
+      #: () -> Endpoints
+      def endpoints
+        helpers = each("helpers") { |set| EndpointHelpers.new(modules: set.names("modules"), defined_methods: set.each("methods") { _1.defined_method }) }
+        places = each("places") do |place|
+          index = place.fetch("helpers", Integer)
+          raise Invalid, "#{place.at}.helpers: no set #{index}" unless index.between?(0, helpers.size - 1)
+
+          EndpointPlace.new(path: place.fetch("path", String), line: place.fetch("line", Integer), helpers: index)
+        end
+        inputs = each("inputs") do |input|
+          params = input.each("params") do |param|
+            EndpointParam.new(name: param.fetch("name", String), type: param.optional("type", String), nil: param.boolean("nil"), reason: param.optional("reason", String))
+          end
+          EndpointInput.new(path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
+        end
+        entities = each("entities") do |entity|
+          reads = entity.each("reads") do |read|
+            EntityRead.new(name: read.fetch("name", String), using: read.optional("using", String), type: read.optional("type", String), record: read.boolean("record"))
+          end
+          Entity.new(name: entity.fetch("name", String), superclass: entity.optional("superclass", String), reason: entity.optional("reason", String), reads: reads)
+        end
+        Endpoints.new(helpers: helpers, places: places, files: each("files") { _1.as(String) }, scopes: each("scopes") { _1.as(String) }, inputs: inputs, entities: entities, answering: each("answering") { _1.as(String) })
+      end
+
       #: () -> Body
       def body
         Body.new(gem: fetch("gem", String), version: optional("version", String), path: fetch("path", String), key: fetch("key", String),
@@ -1135,7 +1649,8 @@ end
         TypedMethod.new(owner: fetch("owner", String), name: fetch("name", String), state: one_of("state", TYPED_STATES),
           gem: optional("gem", String), path: optional("path", String),
           defined_as: one_of("defined_as", DEFINITIONS), defined_by: optional("defined_by", String), reads: optional("reads", String),
-          ahead: each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) },
+          ahead: each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS),
+                                                   within: (found.each("within") { _1.as(String) } unless found.optional("within", Array).nil?)) },
           parameters: optional("parameters", Array) && each("parameters") { |found| found.parameter })
       end
 
@@ -1199,7 +1714,10 @@ end
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
           untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) },
-          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] }
+          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] },
+          replaced: fetch("replaced", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.replaced.#{name}").as(String)] },
+          takers: fetch("takers", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.takers.#{name}").as(String)] },
+          queries: fetch("queries", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.queries.#{name}").as(String)] }
         )
       end
 
@@ -1230,13 +1748,18 @@ end
         Controller.new(
           name: fetch("name", String),
           actions: each("actions") { _1.as(String) },
-          callbacks: each("callbacks") do |found|
-            only = found["only"].value.nil? ? nil : found.each("only") { _1.as(String) }
-            ActionCallback.new(method: found.optional("method", String), only:, except: found.each("except") { _1.as(String) }, conditional: found.boolean("conditional"))
-          end,
+          callbacks: each("callbacks", &:action_callback),
+          arounds: each("arounds", &:action_callback),
           defined: places,
-          after_raise: boolean("after_raise")
+          after_raise: boolean("after_raise"),
+          named: each("named") { _1.as(String) }
         )
+      end
+
+      #: () -> ActionCallback
+      def action_callback
+        only = self["only"].value.nil? ? nil : each("only") { _1.as(String) }
+        ActionCallback.new(method: optional("method", String), only:, except: each("except") { _1.as(String) }, conditional: boolean("conditional"))
       end
 
       # A template has its Ruby or the reason it has none, never both.
@@ -1316,7 +1839,8 @@ end
           polymorphic: boolean("polymorphic"),
           disable_joins: boolean("disable_joins"),
           ids: optional("ids", String),
-          extensions: each("extensions") { _1.as(String) }
+          extensions: each("extensions") { _1.as(String) },
+          extended: boolean("extended")
         )
       end
 
@@ -1368,6 +1892,19 @@ end
           raise Invalid, "#{@at}.#{key}: expected names with lists of names, got #{list.inspect}" unless name.is_a?(String) && list.is_a?(Array) && list.all?(String)
 
           [name, list]
+        end
+      end
+
+      # Names, each with what the calls of it pass: a list by place, or nil
+      # for a call that may pass anything.
+      # @rbs key: String
+      #: (String) -> Hash[String, Array[Array[String?]?]]
+      def passed(key)
+        found = fetch(key, Hash) #: Hash[untyped, untyped]
+        found.to_h do |name, calls|
+          raise Invalid, "#{@at}.#{key}: expected names with what calls pass, got #{calls.inspect}" unless name.is_a?(String) && calls.is_a?(Array) && calls.all? { |call| call.nil? || (call.is_a?(Array) && call.all? { _1.nil? || _1.is_a?(String) }) }
+
+          [name, calls]
         end
       end
 

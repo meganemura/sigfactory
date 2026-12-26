@@ -1,0 +1,116 @@
+# Generated from lib/sigfactory/names/mentions.rb with RBS::Inline
+
+module Sigfactory
+  # Where the texts of the app spell a name: each call, symbol, alias, word of
+  # a string of code, and read of an instance variable, with the def and the
+  # class around it. It is pure: the texts in, the places out. It knows Prism
+  # and nothing of the checker, files, or Rails.
+  #
+  # Stored asks it who may read a variable. A list of the ways to do so is never whole (an alias, a def in
+  # a block, a string of code), so it goes by the places: one that is not
+  # known to be harmless counts.
+  class Mentions
+    # What stands around a place: the class or module whose body the text
+    # writes it in, whether that is a module, and the def, by its file and
+    # offset, where the def stands in that body itself. A def in a block, on
+    # one object, or in another def has no such owner, since the text does
+    # not say on what objects it runs (loose).
+    class Around < Data
+      attr_reader owner(): String?
+
+      attr_reader module(): bool
+
+      attr_reader spot(): [ String, Integer ]?
+
+      attr_reader name(): Symbol?
+
+      attr_reader loose(): bool
+
+      def self.new: (String? owner, bool module, [ String, Integer ]? spot, Symbol? name, bool loose) -> instance
+                  | (owner: String?, module: bool, spot: [ String, Integer ]?, name: Symbol?, loose: bool) -> instance
+
+      def self.members: () -> [ :owner, :module, :spot, :name, :loose ]
+
+      def members: () -> [ :owner, :module, :spot, :name, :loose ]
+    end
+
+    # Calls that run a block, or a text, on another object.
+    ELSEWHERE: Set[Symbol]
+
+    # Calls that name an attribute or a method and run nothing.
+    ATTRIBUTES: Set[Symbol]
+
+    # Calls that make a method of the name they are given first.
+    DEFINERS: Set[Symbol]
+
+    # Calls that take a method away from who may call it.
+    HIDERS: Set[Symbol]
+
+    attr_reader bare: Hash[Symbol, Array[Around]]
+
+    attr_reader reads: Hash[Symbol, Array[Around]]
+
+    attr_reader variables: Set[Symbol]
+
+    attr_reader coded: Set[Symbol]
+
+    attr_reader made: Set[Symbol]
+
+    attr_reader hidden: Hash[String, Set[Symbol]]
+
+    attr_reader above: Hash[String, Set[String]]
+
+    attr_reader delegating: Set[String]
+
+    attr_reader modules: Set[String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The classes of the app that are, or may be, below one of the given ones
+    # or are one of them, by the last parts of their names.
+    # : (Enumerable[String] owners) -> Set[String]
+    def kin: (Enumerable[String] owners) -> Set[String]
+
+    # : (String name) -> String
+    def last: (String name) -> String
+
+    private
+
+    # : (Prism::node tree) -> void
+    def classes_in: (Prism::node tree) -> void
+
+    # static says that the node stands in the body of a class itself, where a
+    # def makes a method of that class.
+    # : (Prism::node node, String path, Around around, bool static) -> void
+    def walk: (Prism::node node, String path, Around around, bool static) -> void
+
+    # Whether an argument is a def, as in `private def total`.
+    # : (Prism::CallNode node) -> bool
+    def holds_def?: (Prism::CallNode node) -> bool
+
+    # : (Prism::CallNode node, Around around) -> void
+    def call: (Prism::CallNode node, Around around) -> void
+
+    # Whether an argument, or the value of a keyword, is no literal.
+    # : (Array[Prism::node] arguments) -> bool
+    def constant_in?: (Array[Prism::node] arguments) -> bool
+
+    # Whether a node is a list of words, or a splat of one.
+    # : (Prism::node node) -> bool
+    def words_alone?: (Prism::node node) -> bool
+
+    # : (Prism::AliasMethodNode node) -> void
+    def aliased: (Prism::AliasMethodNode node) -> void
+
+    # A symbol, or a string that may be a name.
+    # : (String word) -> void
+    def spell: (String word) -> void
+
+    # A string that defines a method, or names a variable, is code to someone.
+    # What `"#{@x}"` reads is a part of the code around it.
+    # : (Prism::StringNode | Prism::InterpolatedStringNode node) -> void
+    def text: (Prism::StringNode | Prism::InterpolatedStringNode node) -> void
+  end
+end

@@ -1,0 +1,1 @@
+- In a project that names `TracePoint` or `set_trace_func`, a method that a call on a local may define anew stays untyped, since a tracer may write the local.

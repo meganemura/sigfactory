@@ -2,8 +2,9 @@
 
 require "test_helper"
 
-# exe/sigfactory in a copy of the shop whose committed facts are fresh, so no
-# command here boots the app.
+# exe/sigfactory in a copy of the shop whose facts are fresh, so a
+# command here boots the app only where the test takes them away or changes
+# what they were read from.
 class CLITest < Minitest::Test
   def in_copy
     Dir.mktmpdir { yield Shop.copy(_1) }
@@ -27,37 +28,84 @@ class CLITest < Minitest::Test
     end
   end
 
-  def test_check_frozen_fails_when_a_model_changed_since_the_facts
+  # What git holds of the signatures, which a frozen check never changes.
+  def signatures(dir) = Dir.glob("sig/sigfactory/**/*.rbs", base: dir).to_h { [_1, File.binread(File.join(dir, _1))] }
+
+  # What a run makes again, and git leaves out of a new app.
+  def without_facts(dir)
+    FileUtils.rm_r(Dir.glob("{facts.json,facts,results.json,.gitattributes}", File::FNM_DOTMATCH, base: File.join(dir, ".sigfactory")).map { File.join(dir, ".sigfactory", _1) })
+  end
+
+  def refused(path) = "sigfactory: #{path} is not what sigfactory rbs writes here (Ruby #{Sigfactory::Inputs::RUBY}, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/\n"
+
+  # A fresh clone holds no facts, and says the same as one that has them.
+  def test_check_frozen_reads_the_app_again_where_there_are_no_facts
+    Shop.require!(self)
+    Shop.ruby!(self)
     in_copy do |dir|
-      File.write(File.join(dir, "app/models/order.rb"), "# a change\n", mode: "a")
-      assert_equal [2, "", "sigfactory: app/models/order.rb changed since .sigfactory/facts.json was written; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
+      with = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      without_facts(dir)
+      before = signatures(dir)
+      assert_equal with, Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      assert_equal before, signatures(dir)
+      assert_equal Sigfactory::Workspace::IGNORED, File.read(File.join(dir, ".sigfactory/.gitignore"))
+      assert File.exist?(File.join(dir, ".sigfactory/facts.json"))
+    end
+  end
+
+  # The rounds write their steps into sig/sigfactory/ for the checker to
+  # read. A frozen check leaves the files as they were, also where the
+  # rounds come out otherwise.
+  def test_check_frozen_runs_the_rounds_and_changes_no_signature
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      # The app is asked with the switch in mind, so it is read once.
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\nFile.write(Rails.root.join(\"tmp/reads\"), \"x\", mode: \"a\")\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "tmp"))
+      before = signatures(dir)
+      status, out, err = Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [2, ""], [status, out], err
+      assert_equal "x", File.read(File.join(dir, "tmp/reads"))
+      assert_match(/\Asigfactory: sig\/sigfactory\/\S+\.rbs is not what sigfactory rbs writes here /, err)
+      assert_equal before, signatures(dir)
+
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      with = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      before = signatures(dir)
+      FileUtils.rm(File.join(dir, ".sigfactory/results.json"))
+      assert_equal with, Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      assert_equal before, signatures(dir)
+    end
+  end
+
+  def test_check_frozen_fails_when_a_model_gained_a_method
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      File.write(File.join(dir, "app/models/refund_note.rb"), "class RefundNote\n  def text = 1\nend\n")
+      before = signatures(dir)
+      status, out, err = Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [2, ""], [status, out], err
+      assert_match(/ is not what sigfactory rbs writes here /, err)
+      assert_equal before, signatures(dir)
     end
   end
 
   def test_check_frozen_fails_when_a_signature_was_edited_by_hand
     in_copy do |dir|
       File.write(File.join(dir, "sig/sigfactory/order.rbs"), "\n", mode: "a")
-      assert_equal [2, "", "sigfactory: sig/sigfactory/order.rbs does not match .sigfactory/facts.json; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [2, "", refused("sig/sigfactory/order.rbs")], Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
-  def test_check_frozen_fails_when_one_of_the_apps_signature_files_changed
+  # A comment in one of the app's own signature files changes nothing that
+  # sigfactory writes, so there is nothing to commit.
+  def test_check_frozen_passes_a_change_that_leaves_the_signatures_as_they_are
     in_copy do |dir|
+      with = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
       File.write(File.join(dir, "sig/order.rbs"), "\n", mode: "a")
-      assert_equal [2, "", "sigfactory: sig/order.rbs changed since .sigfactory/facts.json was written; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
-    end
-  end
-
-  # Whether the app has what the signature names is something only a boot
-  # can answer, and --frozen never boots.
-  def test_check_frozen_fails_when_a_signature_names_what_the_facts_do_not_answer
-    in_copy do |dir|
-      File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () -> String\n  def total: () -> Integer\nend\n")
-      assert_equal [2, "", "sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal with, Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
     end
   end
 
@@ -81,6 +129,37 @@ class CLITest < Minitest::Test
 
   # What a signature file that does not parse declares cannot be known, so
   # sigfactory writes nothing rather than declare a member twice.
+  # A folder reports what each of its files would, and a path where nothing
+  # is stops the command, so neither reads as a clean file.
+  def test_a_path_names_a_file_a_folder_or_nothing
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      Probe.write(dir, "app/models/scope_probe.rb", "class ScopeProbe\n  def title = 1.no_such_method\nend\n")
+      Probe.write(dir, "NOTES.md", "Notes.\n")
+      found = "app/models/scope_probe.rb:2"
+      %w[app/models/scope_probe.rb app/models app/models/ ./app/models .].each do |path|
+        status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", path)
+        assert_equal 1, status, err
+        assert_includes out, found, path
+      end
+      status, out, = Shop.sigfactory(dir, "check", "--no-baseline", "app/services")
+      refute_includes out, found, status
+
+      %w[check unchecked assumed stats].each do |command|
+        status, out, err = Shop.sigfactory(dir, command, "app/models/missing.rb")
+        assert_equal [2, ""], [status, out], command
+        assert_includes err, "sigfactory: app/models/missing.rb: no such file or folder\n"
+      end
+
+      # A hook hands over every file of a commit.
+      status, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "NOTES.md")
+      assert_equal 0, status, err
+      refute_includes out, found
+      assert_includes err, "sigfactory: NOTES.md: the check reads no file here\n"
+    end
+  end
+
   def test_rbs_stops_on_an_app_signature_file_that_does_not_parse
     in_copy do |dir|
       File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () ->\nend\n")
@@ -89,32 +168,6 @@ class CLITest < Minitest::Test
       assert_equal [1, ""], [status, out]
       assert_match(%r{\Asigfactory: sig/order\.rbs does not parse: sig/order\.rbs:3:0\.\.\.3:3: Syntax error: }, err)
       refute File.exist?(File.join(dir, "sig/sigfactory/order.rbs"))
-    end
-  end
-
-  def test_check_frozen_fails_without_facts
-    in_copy do |dir|
-      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json is missing; run sigfactory rbs\n"], Shop.sigfactory(dir, "check", "--frozen")
-    end
-  end
-
-  def test_check_frozen_fails_on_facts_it_cannot_read
-    in_copy do |dir|
-      File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 78); run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
-    end
-  end
-
-  # The facts hold what Ruby itself defines where a library adds to it, so
-  # facts of another Ruby are stale, and no input file says so.
-  def test_check_frozen_fails_on_facts_that_another_ruby_wrote
-    in_copy do |dir|
-      path = File.join(dir, ".sigfactory/facts.json")
-      File.write(path, File.read(path).sub(%("ruby": "#{Sigfactory::Inputs::RUBY}"), %("ruby": "3.3")))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json was written on Ruby 3.3, and this is Ruby #{Sigfactory::Inputs::RUBY}; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
@@ -136,29 +189,32 @@ class CLITest < Minitest::Test
       assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
       assert File.file?(File.join(dir, ".sigfactory/cache/declarations.json"))
       listed, = Open3.capture2("git", "status", "--porcelain", "--untracked-files=all", chdir: dir)
-      assert_includes listed, ".sigfactory/facts.json"
+      assert_includes listed, "sig/sigfactory/order.rbs"
       refute_includes listed, ".sigfactory/cache/"
     end
   end
 
   # With no collection, no signature declares a class of Rails. The shop's
   # own entries come first, and the classes of each gem are counted after
-  # them, unless --all asks for each.
+  # them, and a reason that holds many entries is printed once, unless
+  # --all asks for each.
   def test_untyped_lists_the_shops_own_entries_and_counts_the_classes_no_signature_declares
+    Shop.ruby!(self)
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 130, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 97, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
-        activesupport: 53 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        activesupport: 65 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        loofah: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
-        rails-html-sanitizer: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rails-html-sanitizer: 20 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         railties: 11 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -166,18 +222,22 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 584, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 690, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
       assert_includes out, <<~TEXT
         Comment association commentable: a polymorphic association can hold a record of any model
-        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
+        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment method destroy: sigfactory has a type for it, and app/models/comment.rb:7 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on Comment in the app's own signature files if you know its type there
+        Comment method destroy!: its type reads through `Comment#destroy`, which stays untyped here, so it does not hold either
+          fix: give `Comment#destroy` its type, and this one follows
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
@@ -189,6 +249,7 @@ class CLITest < Minitest::Test
   # The shop with a collection: the Rails signatures declare the classes,
   # and the list is what they leave out.
   def test_untyped_lists_each_entry_with_its_fix
+    Shop.ruby!(self)
     Shop::Collection.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, collection: true)
@@ -201,6 +262,8 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActionCable::Connection::Base library methods: the library defines 6 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        ActionController::Base::HelperMethods method cookies: its type reads through `ActionController::Cookies#cookies`, which stays untyped here, so it does not hold either
+          fix: give `ActionController::Cookies#cookies` its type, and this one follows
         ActionMailer::Base library methods: the library defines 86 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so sigfactory writes its methods untyped, as the booted app reports them
@@ -209,6 +272,8 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        ActiveModel::Errors method full_messages: sigfactory types it only while ActiveModel::Errors#full_messages of activemodel is the method it checked, and here DistinctMessages is prepended and answers first, so it stays untyped
+          fix: leave ActiveModel::Errors#full_messages to activemodel, or declare this method in the app's own signature files if you know its type there
         ActiveModel::Errors method count_text: the app defines it on a library class, and sigfactory writes what the app defines untyped
         ActiveRecord::Base library methods: the library defines 34 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
@@ -217,30 +282,61 @@ class CLITest < Minitest::Test
         CGI::EscapeExt added methods: libraries add methods to Ruby's module, and no signature declares 5 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Comment association commentable: a polymorphic association can hold a record of any model
-        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
+        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment method destroy: sigfactory has a type for it, and app/models/comment.rb:7 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on Comment in the app's own signature files if you know its type there
+        Comment method destroy!: its type reads through `Comment#destroy`, which stays untyped here, so it does not hold either
+          fix: give `Comment#destroy` its type, and this one follows
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
         Customer store accessor theme: the store settings declares no type for its keys
-        Customer::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Customer::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Date method last_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare last_weekday on the app's class in the app's own signature files if you know its type there
+        Date method next_weekday: sigfactory has a type for it, and here Time#next_day, which it calls, is answered by Time#next_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare next_weekday on the app's class in the app's own signature files if you know its type there
+        Date method prev_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare prev_weekday on the app's class in the app's own signature files if you know its type there
+        Date method all_day, Date method all_month, Date method all_quarter, and 120 more (123 in all; --all lists each): its type reads through `ActiveSupport::Duration#since`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::Duration#since` its type, and this one follows
+        Date method self.current: its type reads through `ActiveSupport::TimeZone#today`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#today` its type, and this one follows
+        Date method self.tomorrow: its type reads through `ActiveSupport::TimeZone#today`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#today` its type, and this one follows
+        Date method self.yesterday: its type reads through `ActiveSupport::TimeZone#today`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#today` its type, and this one follows
+        DateTime method self.current: its type reads through `ActiveSupport::TimeZone#now`, which stays untyped here, so it does not hold either
+          fix: give `ActiveSupport::TimeZone#now` its type, and this one follows
         Fiber added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        GiftCoupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        GiftCoupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
-        LineItem::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        LineItem method destroy: sigfactory has a type for it, and app/models/line_item.rb:10 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on LineItem in the app's own signature files if you know its type there
+        LineItem method destroy!: its type reads through `LineItem#destroy`, which stays untyped here, so it does not hold either
+          fix: give `LineItem#destroy` its type, and this one follows
+        LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
+        LineItem::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Object method in?: activesupport's in? has a type only where nothing answers in? ahead of the method it read after the app booted, and app/services/shipping_quote.rb:7 may (a module mixed in where the boot does not run it, or a definition of in?), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare in? on the app's class in the app's own signature files if you know its type there
+        Object method presence: sigfactory has a type for it, and here ActiveSupport::Deprecation::DeprecatedConstantProxy answers the name ahead of Object, so it stays untyped
+          fix: declare presence on the app's class in the app's own signature files if you know its type there
+        Object method presence_in: sigfactory has a type for it, and here ActiveSupport::OptionMerger answers the name ahead of Object, so it stays untyped
+          fix: declare presence_in on the app's class in the app's own signature files if you know its type there
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
-        Order::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Order::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
-        Report table reports: it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column
+        Report table reports: neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
         Shop methods: the signatures the app reads do not declare Shop, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
@@ -250,6 +346,12 @@ class CLITest < Minitest::Test
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        Time method last_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare last_weekday on the app's class in the app's own signature files if you know its type there
+        Time method next_weekday: sigfactory has a type for it, and here Time#next_day, which it calls, is answered by Time#next_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare next_weekday on the app's class in the app's own signature files if you know its type there
+        Time method prev_weekday: sigfactory has a type for it, and here Time#prev_day, which it calls, is answered by Time#prev_day in activesupport/lib/active_support/core_ext/time/calculations.rb, so it stays untyped
+          fix: declare prev_weekday on the app's class in the app's own signature files if you know its type there
         Time method self.current: its type reads through `ActiveSupport::TimeZone#now`, which stays untyped here, so it does not hold either
           fix: give `ActiveSupport::TimeZone#now` its type, and this one follows
         Time added methods: libraries add methods to Ruby's class, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
@@ -268,13 +370,13 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         Tracking::Scan methods: the signatures the app reads do not declare Tracking::Scan, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Tracking::Scan::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Tracking::Scan::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Tracking::Scan::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Scan::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Shipment methods: the signatures the app reads do not declare Tracking::Shipment, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Tracking::Shipment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Tracking::Shipment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
-        actionpack: 1 class or module that no signature the app reads declares, written untyped as the booted app reports them
+        actionpack: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -283,6 +385,7 @@ class CLITest < Minitest::Test
   end
 
   def test_untyped_json_prints_one_object_per_entry
+    Shop.ruby!(self)
     in_copy do |dir|
       _, out, = Shop.sigfactory(dir, "untyped", "--json")
       entries = out.lines.map { JSON.parse(_1) }
@@ -291,7 +394,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 584, entries.size
+      assert_equal 690, entries.size
     end
   end
 
@@ -319,6 +422,35 @@ class CLITest < Minitest::Test
     assert_instance_of named, Sigfactory::Project.open(Shop::DIR)
   end
 
+  # rbs 4.3.0 ships signatures of weakref and more, and init writes the
+  # names the rbs of its day ships, once. An app that then takes an older
+  # rbs keeps those lines.
+  def test_a_library_of_ruby_that_this_rbs_does_not_ship_is_left_out_with_a_note
+    names = %w[english fcntl io-nonblock weakref].reject { RBS::EnvironmentLoader.new.has_library?(library: _1, version: nil) }
+    skip "this rbs ships them all" if names.empty?
+    in_copy do |dir|
+      path = File.join(dir, "Steepfile")
+      File.write(path, "#{File.read(path)}\nlibrary #{names.map(&:inspect).join(", ")}, \"json\"\n")
+      written = File.read(path)
+      status, out, err = Shop.sigfactory(dir, "check", "app/models/coupon.rb")
+      assert_equal [0, ""], [status, out], err
+      assert_equal "sigfactory: rbs #{RBS::VERSION} ships no signatures for #{names.map(&:inspect).join(", ")}, which Steepfile names as a library; " \
+                   "sigfactory reads the project without #{names.size == 1 ? "it" : "them"}\n0 diagnostics\n", err
+      assert_equal written, File.read(path)
+    end
+  end
+
+  # A misspelled name is no library of Ruby, so nothing is left out.
+  def test_every_library_no_signatures_are_found_for_is_named_at_once
+    in_copy do |dir|
+      File.write(File.join(dir, "Steepfile"), "\nlibrary \"jsonn\", \"tmpdirr\", \"json\"\n", mode: "a")
+      status, out, err = Shop.sigfactory(dir, "check")
+      assert_equal [2, ""], [status, out]
+      assert_equal "sigfactory: rbs #{RBS::VERSION} finds no signatures for \"jsonn\", \"tmpdirr\", which Steepfile names as a library; " \
+                   "run sigfactory in the app's bundle, or remove only those names from the library line\n", err
+    end
+  end
+
   def test_facts_refresh_when_old_facts_name_a_library_this_rbs_lacks
     # The refresh boots the app. A copy with no database boots to no
     # models, which is the refusal below, not this refresh.
@@ -340,9 +472,9 @@ class CLITest < Minitest::Test
   end
 
   def test_a_boot_that_finds_no_models_does_not_replace_the_facts
-    # The stale library name is what makes rbs boot again. A missing
-    # database makes that boot find no models. The facts and the model
-    # signature must stay, and check must not exit 0.
+    # The stale library name is what makes rbs boot again. With no
+    # database and no schema file, that boot finds no models. The facts and
+    # the model signature must stay, and check must not exit 0.
     Dir.mktmpdir do |tmp|
       dir = Shop.copy(tmp, database: true)
       facts_path = File.join(dir, Sigfactory::Workspace::FACTS)
@@ -353,6 +485,7 @@ class CLITest < Minitest::Test
       before_facts = File.read(facts_path)
       before_signature = File.read(signature)
       FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+      FileUtils.rm(File.join(dir, "db/schema.rb"))
 
       status, _, err = Shop.sigfactory(dir, "rbs")
       assert_equal 1, status
@@ -380,6 +513,7 @@ class CLITest < Minitest::Test
       File.write(facts_path, "{not json")
       before_signature = File.read(signature)
       FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+      FileUtils.rm(File.join(dir, "db/schema.rb"))
 
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 1, status
@@ -407,6 +541,7 @@ class CLITest < Minitest::Test
       File.delete(facts_path)
       before_signature = File.read(signature)
       FileUtils.rm(File.join(dir, "db/development.sqlite3"))
+      FileUtils.rm(File.join(dir, "db/schema.rb"))
 
       status, _, err = Shop.sigfactory(dir, "facts")
       assert_equal 1, status
@@ -423,17 +558,16 @@ class CLITest < Minitest::Test
     end
   end
 
-  def test_unknown_library_message_names_rbs_version_and_facts
+  # The Steepfile holds the name, so facts made again would change nothing.
+  def test_an_unknown_library_message_names_the_rbs_version_and_the_steepfile
     in_copy do |dir|
       steepfile = File.join(dir, "Steepfile")
       File.write(steepfile, File.read(steepfile).sub('signature "sig"', "signature \"sig\"\n  library \"not_a_real_stdlib\""))
 
       status, out, err = Shop.sigfactory(dir, "check")
       assert_equal [2, ""], [status, out]
-      assert_includes err, "not_a_real_stdlib"
-      assert_includes err, "(rbs #{RBS::VERSION})"
-      assert_includes err, "sigfactory facts"
-      assert_includes err, Sigfactory::Workspace::FACTS
+      assert_equal "sigfactory: rbs #{RBS::VERSION} finds no signatures for \"not_a_real_stdlib\", which Steepfile names as a library; " \
+                   "run sigfactory in the app's bundle, or remove only that name from the library line\n", err
     end
   end
 end

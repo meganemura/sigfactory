@@ -15,10 +15,10 @@ module ::ActiveRecord::AttributeMethods::Dirty
   def changes_to_save: () ?{ (untyped) -> untyped } -> untyped
   def has_changes_to_save?: () ?{ (untyped) -> untyped } -> untyped
   private def init_internals: () ?{ (untyped) -> untyped } -> untyped
-  def reload: (*untyped) ?{ (untyped) -> untyped } -> untyped
+  def reload: (?untyped) -> self
   def saved_change_to_attribute: (untyped attr_name) ?{ (untyped) -> untyped } -> untyped
   def saved_change_to_attribute?: (untyped attr_name, **untyped options) ?{ (untyped) -> untyped } -> untyped
-  def saved_changes: () ?{ (untyped) -> untyped } -> untyped
+  def saved_changes: () -> ::Hash[untyped, untyped]
   def saved_changes?: () ?{ (untyped) -> untyped } -> untyped
   def will_save_change_to_attribute?: (untyped attr_name, **untyped options) ?{ (untyped) -> untyped } -> untyped
 end

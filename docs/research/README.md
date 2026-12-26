@@ -16,10 +16,13 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [20 — When should a generated overload count as verified?](2026-12/20.md)
 - [December](2026-12/) · [20 — When does Ruby still call the reviewed definition?](2026-12/20.md#when-does-ruby-still-call-the-reviewed-definition)
 - [December](2026-12/) · [21 — Which initializer guarantees survive later calls?](2026-12/21.md)
+- [December](2026-12/) · [22 — When does a type have to go, instead of getting one more rule?](2026-12/22.md)
+- [December](2026-12/) · [23 — What can a signature say when the class is not known?](2026-12/23.md)
+- [December](2026-12/) · [25 — Places grew, names did not, and what an application keeps to](2026-12/25.md) · [24 — Which count is the number, and how far can one day go?](2026-12/24.md)
 
 ## How to add an entry
 
-Use the date of the observation in Japan (JST). Create `YYYY-MM/DD.md` on the first finding of the day. Append later findings under separate headings in the same file. Add a month link here on its first entry. Link follow-ups to the earlier experiment and keep the original observation intact.
+Use the date of the observation in Japan (JST). Create `YYYY-MM/DD.md` on the first finding of the day. Append later findings under separate headings in the same file. A finding that needs a page of its own goes in `YYYY-MM/DD-topic.md`, and the day's page links to it. Add a month link here on its first entry. Link follow-ups to the earlier experiment and keep the original observation intact.
 
 Start with the decision and the evidence that changed it. Include enough detail to repeat the comparison. Use the following outline for each question.
 

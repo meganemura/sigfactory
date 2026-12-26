@@ -20,6 +20,7 @@
           "path": "lib/active_support/delegation.rb",
           "key": "ActiveSupport::Delegation::<<self#generate@0",
           "bodies": [
+            "0cb75fc05fb6ec45bc4c85259e62cc39ba61bb2e4e7bd60433b11238d0e4cfed",
             "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31"
           ],
           "where_loaded": false,

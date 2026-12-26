@@ -1,0 +1,258 @@
+# Generated from lib/sigfactory/refusals/answering_classes.rb with RBS::Inline
+
+module Sigfactory
+  # The classes that answer names no signature can hold, since a
+  # method_missing of the app's own code, of `delegate_missing_to`, or of a
+  # delegator takes them: `Row.new(order).total` runs where Row has
+  # `delegate_missing_to :order`. A refusal of a name on such a class is no
+  # finding, on the side, the class or its objects, that has the
+  # method_missing. Which names it raises for is not read, so a misspelled
+  # one is not reported there either.
+  #
+  # A model hands the names on to the model of an association, and the
+  # signatures declare those, so a refusal on a model stays, unless the
+  # target is not one model or the app writes the method_missing itself.
+  #
+  # It is pure: a diagnostic, the text of its file, the facts, and the
+  # outlines of the code the autoloaders do not load in. It knows Prism and
+  # nothing of Steep or files.
+  class AnsweringClasses
+    REFUSED: Regexp
+
+    # What the checker says of `rows.map(&:total)` where Row has no `total`.
+    PASSED: Regexp
+
+    MISSING: String
+
+    DELEGATES: String
+
+    # Ruby's own classes that hand every name to another object, and Active
+    # Support's Hashes that read every name as a key.
+    DELEGATORS: Array[String]
+
+    # Action View's tag builder makes an element of any name, and Jbuilder a
+    # key.
+    BUILDERS: Array[String]
+
+    # Active Support's texts that answer a question about any other text, as
+    # `Rails.env.staging?`.
+    INQUIRERS: Array[String]
+
+    # Rails' configurations keep a value under any name. One that was not
+    # written raises when it is read.
+    SETTINGS: Array[String]
+
+    # Active Model's method_missing answers the names of the Hash that
+    # `attributes` gives, so a class with no method `attributes` answers none
+    # but its own. With ActiveModel::Attributes those are declared.
+    HASHED: Array[String]
+
+    DECLARED: String
+
+    # An integration test hands the public methods of its session on, as in
+    # `host! "shop.example"`.
+    INTEGRATION: String
+
+    SESSION: Array[String]
+
+    # The classes and modules of libraries that say something here.
+    LIBRARY: Array[String]
+
+    # What a class or a module says of itself: its superclass and mixins by
+    # every name each may stand for, and whether it takes any name, on its
+    # objects and on itself.
+    class Side < Data
+      attr_reader supers(): Array[String]
+
+      attr_reader includes(): Array[String]
+
+      attr_reader extends(): Array[String]
+
+      attr_reader instance(): bool
+
+      attr_reader singleton(): bool
+
+      attr_reader hashed(): bool
+
+      attr_reader methods(): Array[String]
+
+      attr_reader own(): Array[String]
+
+      def self.new: (Array[String] supers, Array[String] includes, Array[String] extends, bool instance, bool singleton, bool hashed, Array[String] methods, Array[String] own) -> instance
+                  | (supers: Array[String], includes: Array[String], extends: Array[String], instance: bool, singleton: bool, hashed: bool, methods: Array[String], own: Array[String]) -> instance
+
+      def self.members: () -> [ :supers, :includes, :extends, :instance, :singleton, :hashed, :methods, :own ]
+
+      def members: () -> [ :supers, :includes, :extends, :instance, :singleton, :hashed, :methods, :own ]
+    end
+
+    @above: Hash[String, Array[String?]]
+
+    @written: Hash[String, Array[Outline::Namespace]]
+
+    @read: Hash[String, Side]?
+
+    @inner: Set[String]?
+
+    @names: Set[String]?
+
+    @declared: ^() -> Set[String]
+
+    @outlines: ^() -> Array[Outline::Namespace]
+
+    @text: ^(String) -> String?
+
+    @facts: Facts
+
+    # outlines gives the classes of the checked files that the facts do not
+    # hold. It is asked only for a class that the facts do not know. text
+    # gives the text of a file by its path from the root, and declared the
+    # classes, modules, and constants of libraries that the signatures or the
+    # facts name.
+    # @rbs facts: Facts
+    # @rbs text: ^(String) -> String?
+    # @rbs declared: ^() -> Set[String]
+    # @rbs &outlines: () -> Array[Outline::Namespace]
+    # : (Facts, ^(String) -> String?, declared: ^() -> Set[String]) { () -> Array[Outline::Namespace] } -> void
+    def initialize: (Facts, ^(String) -> String?, declared: ^() -> Set[String]) { () -> Array[Outline::Namespace] } -> void
+
+    # Whether the diagnostic refuses a name on a value whose class may
+    # answer it, whichever class of a union the value has: another class of
+    # the union may have the method.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answers?: (Diagnostic) -> bool
+
+    private
+
+    # `rows.map(&:total)`, where each class takes the name and none has a
+    # method of it: one that does was refused for what it takes.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def passed?: (Diagnostic) -> bool
+
+    # The name in the `&:name` at the place.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    # : (Prism::Node, [Integer, Integer]) -> String?
+    def symbol: (Prism::Node, [ Integer, Integer ]) -> String?
+
+    # Whether a member of a type takes the name.
+    # @rbs member: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def any?: (String, String) -> bool
+
+    # Whether the class is an integration test, or descends from one.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def integration?: (String, ?Array[String]) -> bool
+
+    # The classes a member of a type names, each with whether the value is
+    # the class itself.
+    # @rbs member: String
+    # : (String) -> Array[[String, bool]]
+    def sides: (String) -> Array[[ String, bool ]]
+
+    # Whether the class or one of its ancestors that the app writes has a
+    # method of the name, or the model a column or an association.
+    # @rbs name: String
+    # @rbs method: String
+    # @rbs singleton: bool
+    # @rbs seen: Array[[String, bool]]
+    # : (String, String, bool, ?Array[[String, bool]]) -> bool
+    def has?: (String, String, bool, ?Array[[ String, bool ]]) -> bool
+
+    # Whether the class or one of its ancestors takes any name.
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs seen: Array[[String, bool]]
+    # : (String, bool, ?Array[[String, bool]]) -> bool
+    def takes?: (String, bool, ?Array[[ String, bool ]]) -> bool
+
+    # @rbs name: String
+    # : (String) -> Side?
+    def side: (String) -> Side?
+
+    # @rbs includes: Array[String]
+    # : (Array[String]) -> bool
+    def hashed: (Array[String]) -> bool
+
+    # Whether Active Model's method_missing is the class's, by its own
+    # mixins or by those of a class above it.
+    # @rbs name: String
+    # @rbs seen: Array[String]
+    # : (String, ?Array[String]) -> bool
+    def hashed?: (String, ?Array[String]) -> bool
+
+    # The names of the methods, those of the objects and those of the class.
+    # @rbs methods: Array[Facts::Method]
+    # : (Array[Facts::Method]) -> { methods: Array[String], own: Array[String] }
+    def names: (Array[Facts::Method]) -> { methods: Array[String], own: Array[String] }
+
+    # The classes that the facts do not hold, by name.
+    # : () -> Hash[String, Side]
+    def read: () -> Hash[String, Side]
+
+    # What the superclass means, written outside the class.
+    # @rbs outline: Outline::Namespace
+    # : (Outline::Namespace) -> String?
+    def above: (Outline::Namespace) -> String?
+
+    # What the mixins mean, written in the class, where a constant of the
+    # class above it or of another mixin goes before one at the top level. A
+    # module that is included first can hold a constant of its own name, which
+    # an extend of that name then means.
+    # @rbs outline: Outline::Namespace
+    # @rbs mixins: Array[Outline::Reference]
+    # : (Outline::Namespace, Array[Outline::Reference]) -> Array[String?]
+    def mixed: (Outline::Namespace, Array[Outline::Reference]) -> Array[String?]
+
+    # The classes and modules above one that the text or the facts hold,
+    # nearest first, nil in the place of one that is not known. A question
+    # that comes back to a class while its own ancestors are being read has
+    # no answer here, which is nil as well.
+    # @rbs name: String
+    # : (String) -> Array[String?]
+    def ancestors: (String) -> Array[String?]
+
+    # @rbs name: String
+    # : (String) -> Array[String?]
+    def written_above: (String) -> Array[String?]
+
+    # What a reference means. Ruby looks for its first name in the nesting it
+    # is written in, then in the ancestors of the innermost class, then at
+    # the top level, and for each further name in what the one before it
+    # means. It takes the first that is there when the line runs, and the
+    # text does not say which were, so a name that two of these places hold
+    # has no answer here, and neither has one that no known place holds.
+    # @rbs reference: Outline::Reference
+    # @rbs ancestors: Array[String?]
+    # : (Outline::Reference, Array[String?]) -> String?
+    def meant: (Outline::Reference, Array[String?]) -> String?
+
+    # The one class or module of the name on the owners ("" is the top
+    # level), nil where there is none or more than one, where the name is a
+    # constant that holds a value, and where an owner that is not known, or a
+    # class of a library above one, may have the name as well.
+    # @rbs owners: Array[String?]
+    # @rbs name: String
+    # : (Array[String?], String) -> String?
+    def only: (Array[String?], String) -> String?
+
+    # The names the signatures and the facts give what is outside the app.
+    # : () -> Set[String]
+    def declared: () -> Set[String]
+
+    # Whether something outside the app holds a class or a module of the
+    # name, which a class of a library may pass on to one below it.
+    # @rbs name: String
+    # : (String) -> bool
+    def inner?: (String) -> bool
+
+    # @rbs name: String
+    # : (String) -> bool
+    def known?: (String) -> bool
+  end
+end

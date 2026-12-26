@@ -1,0 +1,92 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/sent_files: ActionController::Instrumentation#send_file",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "key": "ActionController::Instrumentation#send_file@0",
+          "bodies": [
+            "6ed957d1294ca39f7d3a93d5964dc18ace3efaf67b20fba08d73a9c54def54eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/data_streaming.rb",
+          "key": "ActionController::DataStreaming#send_file@0",
+          "bodies": [
+            "0d24168269f9ada6e5c49966d530659ce13b82d8141bf21518b1bb313f0df808"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/http/response.rb",
+          "key": "ActionDispatch::Response#send_file@0",
+          "bodies": [
+            "48f6527647e5fc5d9125b0970e03d6279af7fe336a1ecb58c9739989389ef5a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Instrumentation",
+          "name": "send_file",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/instrumentation.rb",
+          "shape": "(untyped path, ?untyped options)",
+          "type": "(untyped path, ?untyped options) -> ::ActionDispatch::Response::FileBody",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@_response",
+          "writers": [
+            "dispatch",
+            "response=",
+            "set_response!"
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Instrumentation#send_file",
+            "ActionController::DataStreaming#send_file",
+            "ActionDispatch::Response#send_file"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionController::DataStreaming#send_file"
+          ],
+          "closed": true,
+          "makes": [
+            "ActionDispatch::Response::FileBody"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a controller sends a file inside a request, where dispatch gave it an ActionDispatch::Response",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

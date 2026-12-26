@@ -1,2 +1,0 @@
-- With `SIGFACTORY_HELPER_VIEW_WRITES=1`, a view can read the union of a decided controller value and literal strings, symbols or integers a helper stores in the same instance variable. The helper must be a single method mixed in only through the view mechanism. The switch is off by default.
-- With `SIGFACTORY_TEMPLATE_WRITES=1` and template checking enabled, a page that first sets a scalar and prints it can use the type the checker confirms in the compiled template. Layouts, partials and conditional stores stay untyped. The switch is off by default.

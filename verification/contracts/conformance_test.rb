@@ -41,6 +41,9 @@ class ConformanceTest < Minitest::Test
       # No server either, unless the test names one.
       env = { "SIGFACTORY_INSTALL_CACHE" => nil, "SIGFACTORY_POSTGRES_URL" => postgres }
       env["GEM_PATH"] = ([shared] + Gem.path).join(File::PATH_SEPARATOR) if shared
+      # The child restores the environment from before Bundler, and under
+      # `bundle exec` that one would hold this process's GEM_PATH.
+      env["BUNDLER_ORIG_GEM_PATH"] = env["GEM_PATH"] if shared
       printed, errors, status = Open3.capture3(env, RbConfig.ruby, script, *arguments, *given)
       [status.success?, printed, errors]
     end

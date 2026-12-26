@@ -8,6 +8,12 @@ enables file location inference. A type the group writes takes precedence.
 The conformance asks the locked libraries to configure new groups and runs
 no examples. The methods of each module keep their own declarations.
 
+`helper` of a helper group gives the view of the group's test controller. That
+controller stands right below Action Controller's base, so its view holds the
+helpers that Rails gives every such class, and the group's own. The booted app
+names those modules. `helper` stays untyped where a spec gives the view a
+method of its own, or a group names a helper that no such class holds.
+
 ## What Lean proves
 
 `SpecGroups.lean` models `metadata[:type] ||= type` and the ancestors a concern's include gives.

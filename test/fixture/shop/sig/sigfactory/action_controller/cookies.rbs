@@ -2,5 +2,5 @@
 module ::ActionController::Cookies
   extend ::ActiveSupport::Concern
 
-  private def cookies: () ?{ (untyped) -> untyped } -> untyped
+  private def cookies: () -> ::ActionDispatch::Cookies::CookieJar
 end

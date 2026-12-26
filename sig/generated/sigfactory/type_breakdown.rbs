@@ -1,0 +1,143 @@
+# Generated from lib/sigfactory/type_breakdown.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts and signature texts in, how many results,
+  # parameters, and instance variables of the texts have which kind of type
+  # out. The command and the public page both count here, so that they
+  # cannot say two things of one app. It asks no checker, and it knows
+  # nothing of which calls or contracts have been verified.
+  class TypeBreakdown
+    type slot = [ String, Integer | String | nil ]
+
+    @variables: Set[[ String, Symbol ]]
+
+    @blockless: Set[String]
+
+    @delegates: Set[String]
+
+    @methods: Hash[String, Set[Set[slot]]]
+
+    # The folders whose code is the app's own: the ones that init has the
+    # checker read. What a setting adds, such as db/ in a Rails app, is not
+    # among them, so the counts of two releases with other defaults stay
+    # comparable.
+    # @rbs patterns: Array[String] -- the ones of the facts' inputs
+    # : (Array[String]) -> Array[String]
+    def self.folders: (Array[String]) -> Array[String]
+
+    UNKNOWN: RBS::Types::Bases::Any
+
+    KINDS: Hash[Symbol, String]
+
+    # What each place has, apart: a class, an interface, `void`, and
+    # `untyped` say different things of a value, so no two of them are added.
+    # @rbs row: Hash[Symbol, untyped] -- one kind of what measure gives
+    # : (Hash[Symbol, untyped]) -> Hash[String, Integer]
+    def self.parts: (Hash[Symbol, untyped]) -> Hash[String, Integer]
+
+    # The words of those counts. The untyped places whose signature says what
+    # the code may ask of the value (OpenType) stay among the untyped ones.
+    # @rbs row: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> String
+    def self.said: (Hash[Symbol, untyped]) -> String
+
+    # What a run ends with, in one line, or nil where no place was counted.
+    # A run with no diagnostics says nothing of a call on an untyped value,
+    # and this line is where a reader learns how many places that may be.
+    # @rbs report: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> String?
+    def self.line: (Hash[Symbol, untyped]) -> String?
+
+    # The same by kind of place, as `sigfactory stats` prints it.
+    # @rbs report: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> String
+    def self.table: (Hash[Symbol, untyped]) -> String
+
+    # The counts for a program: all places, then each kind.
+    # @rbs report: Hash[Symbol, untyped]
+    # : (Hash[Symbol, untyped]) -> Hash[String, untyped]
+    def self.to_h: (Hash[Symbol, untyped]) -> Hash[String, untyped]
+
+    # @rbs parts: Hash[String, Integer]
+    # : (Hash[String, Integer]) -> String
+    def self.words: (Hash[String, Integer]) -> String
+
+    # @rbs files: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # The counts of each kind of place and of all, as the samples of the
+    # page hold them. "typed" holds what no caller reads (`void`) too, and
+    # leaves out what is known only by the methods it needs ("interface").
+    # @rbs signatures: Array[String]
+    # : (Array[String]) -> Hash[Symbol, untyped]
+    def measure: (Array[String]) -> Hash[Symbol, untyped]
+
+    private
+
+    # @rbs reason: String
+    # : (String) -> Hash[Symbol, untyped]
+    def unavailable: (String) -> Hash[Symbol, untyped]
+
+    # The parameters of a method. A delegate has the ones of the method it
+    # calls where its signature gives them: `(...)` is what the line spells, and
+    # for a reader there is then nothing to type.
+    # @rbs key: String
+    # @rbs shapes: Set[Set[slot]]
+    # @rbs mappings: Array[Hash[slot, untyped]]
+    # : (String, Set[Set[slot]], Array[Hash[slot, untyped]]) -> Set[slot]
+    def slots: (String, Set[Set[slot]], Array[Hash[slot, untyped]]) -> Set[slot]
+
+    # A slot whose type is only the methods it needs is counted under
+    # "interface" and never under "typed", so no sum of the two is made here.
+    # @rbs typed: Integer
+    # @rbs total: Integer
+    # @rbs interface: Integer
+    # : (Integer, Integer, ?Integer) -> Hash[Symbol, untyped]
+    def ratio: (Integer, Integer, ?Integer) -> Hash[Symbol, untyped]
+
+    # Whether every overload that gives a result gives `void`. Such a result
+    # is in "typed" too, as stats counts it.
+    # @rbs functions: Array[untyped]
+    # : (Array[untyped]) -> bool
+    def void?: (Array[untyped]) -> bool
+
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def concrete?: (untyped) -> bool
+
+    # The overloads that a caller may fit. One of a method that takes no block
+    # may be there for its body alone, with a block that never returns
+    # (Interfaces::ALONE): its untyped parameters hold no caller to anything,
+    # and no caller fits it.
+    # @rbs key: String
+    # @rbs types: Array[untyped]
+    # : (String, Array[untyped]) -> Array[untyped]
+    def functions: (String, Array[untyped]) -> Array[untyped]
+
+    # An overload may ask for a parameter that the def gives a default, so a
+    # slot is told by its place or its name, and not by whether a call may
+    # leave it out.
+    # @rbs parameters: Array[Facts::Parameter]
+    # : (Array[Facts::Parameter]) -> Set[slot]
+    def parameter_keys: (Array[Facts::Parameter]) -> Set[slot]
+
+    # @rbs function: untyped
+    # : (untyped) -> Hash[slot, untyped]
+    def parameter_types: (untyped) -> Hash[slot, untyped]
+
+    # @rbs declarations: Array[untyped]
+    # @rbs owner: String
+    # @rbs methods: Hash[String, Array[untyped]]
+    # @rbs variables: Hash[[String, Symbol], untyped]
+    # : (Array[untyped], String, Hash[String, Array[untyped]], Hash[[String, Symbol], untyped]) -> void
+    def collect: (Array[untyped], String, Hash[String, Array[untyped]], Hash[[ String, Symbol ], untyped]) -> void
+
+    # A type goes ahead of a hint, whichever of two declarations holds it.
+    # @rbs variables: Hash[[String, Symbol], untyped]
+    # @rbs key: [String, Symbol]
+    # @rbs type: untyped
+    # : (Hash[[String, Symbol], untyped], [String, Symbol], untyped) -> void
+    def keep: (Hash[[ String, Symbol ], untyped], [ String, Symbol ], untyped) -> void
+  end
+end

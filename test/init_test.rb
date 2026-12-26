@@ -20,7 +20,7 @@ class InitTest < Minitest::Test
 
   # The diagnostics the first baseline shelves for the shop with no
   # collection.
-  NO_COLLECTION_BASELINE = 38
+  NO_COLLECTION_BASELINE = 31
 
   NEXT = <<~TEXT
     From here, sigfactory check prints what is new since the baseline, and sigfactory unchecked lists the query calls sigfactory could not check.
@@ -91,7 +91,8 @@ class InitTest < Minitest::Test
 
   def test_the_directories_an_app_autoloads_from_beside_the_checked_ones
     patterns = ["config/routes/**/*.rb", "app/models/**/*.rb", "lib/**/*.rb", "extras/**/*.rb", "extras/concerns/**/*.rb", "packs/orders/app/models/**/*.rb",
-                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb"]
+                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb",
+                "../ruby/gems/bundler/**/*.rb", "./engines/box/**/*.rb"]
     assert_equal %w[extras packs/orders/app/models], Sigfactory::Init.autoloaded(patterns)
   end
 
@@ -105,7 +106,7 @@ class InitTest < Minitest::Test
       FileUtils.mkdir_p(File.join(dir, "extras"))
       File.write(File.join(dir, "extras/parcel_label.rb"), "class ParcelLabel\n  def title = \"parcel\"\nend\n")
       File.write(File.join(dir, "config/initializers/extras.rb"), "Rails.autoloaders.main.push_dir(Rails.root.join(\"extras\"))\n")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, out, = Shop.sigfactory(dir, "init")
       assert_equal 0, status
       libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
@@ -131,7 +132,7 @@ class InitTest < Minitest::Test
     Dir.mktmpdir do |dir|
       bare(dir, collection: true)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (35 in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, err]
         wrote Steepfile
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (8 models)
@@ -153,12 +154,12 @@ class InitTest < Minitest::Test
         # Sigfactory.attribute_type "TypedId::Type", reads: <class a read returns>, writes: [<classes an assignment accepts>]
         # Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
       RUBY
-      assert_equal 35, Sigfactory::Workspace.new(dir).baseline&.size
-      assert_equal [0, "", "0 diagnostics (35 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal 33, Sigfactory::Workspace.new(dir).baseline&.size
+      assert_equal [0, "", "0 diagnostics (33 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (35 in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, err]
         Steepfile is already there
         config/sigfactory.rb is already there
         .sigfactory/facts.json is up to date
@@ -243,6 +244,18 @@ class InitTest < Minitest::Test
       COLLECTION.each { refute File.exist?(File.join(dir, _1)), _1 }
       assert_equal Sigfactory::Init.steepfile(%w[app], libraries.loaded), File.read(File.join(dir, "Steepfile"))
       assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+
+      # Git holds no facts, and a fresh clone checks as the app does.
+      git = ->(*args) { Open3.capture2e("git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args, chdir: dir).first }
+      git.("init", "-q")
+      git.("add", "-A")
+      assert_equal %w[.sigfactory/.gitignore .sigfactory/baseline.json], git.("ls-files", ".sigfactory").lines(chomp: true)
+      git.("commit", "-q", "-m", "init")
+      Dir.mktmpdir do |clone|
+        git.("clone", "-q", dir, clone)
+        assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(clone, "check", "--frozen")
+      end
+      FileUtils.rm_rf(File.join(dir, ".git"))
 
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")

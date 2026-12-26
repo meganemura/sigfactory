@@ -15,8 +15,99 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # The tag builder makes an element of any name but the ones that every
+  # object answers: Ruby's own, and those that a gem adds to Object. A
+  # private method of Kernel answers no call with a receiver.
+  def test_the_tag_builder_leaves_the_names_of_object_to_object
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/helpers"))
+      File.write(File.join(dir, "app/helpers/a.rb"), "module A\n  def a = [tag.order_card, tag.public_send(:div), tag.tap { }, tag.presence, tag.format, tag.test]\nend\n")
+      made = Sigfactory::Workspace.new(dir, contracts: []).outlines(Shop.facts, ["app/helpers/a.rb"]).find { _1.name == Sigfactory::Workspace::TAG_BUILDER } or flunk
+      assert_equal %w[format order_card test], made.defined_methods.map(&:name)
+      # The shipped contract gives the elements their type, so the facts of
+      # the run hold their names and no outline says them again.
+      shipped = Sigfactory::Workspace.new(dir)
+      assert_nil shipped.outlines(Shop.facts, ["app/helpers/a.rb"]).find { _1.name == Sigfactory::Workspace::TAG_BUILDER }
+      facts = shipped.with_checked(Shop.facts, ["app/helpers/a.rb"], Shop.declarations)
+      assert_equal %w[format order_card test], facts.expansions.to_h.fetch("custom_tags").map { _1.fetch("accessor") }
+    end
+  end
+
+  # A call such as redirect_to ends a request only as the library defines it,
+  # so a file that the check leaves out counts as a checked one does. A class
+  # is no controller, or that Ruby looks at after the library, the class's own
+  # a module whose methods stand in the texts take nothing away.
+  def test_a_halt_that_any_file_may_define_again_for_a_controller_is_replaced
+    namespace = Shop.facts.namespaces.find { _1.kind == "class" } or flunk
+    plain = namespace.with(includes: [], prepends: [], extends: [], defined_methods: [], gem_methods: [], superclass: nil)
+    above = plain.with(name: "BasicObject")
+    facts = Shop.facts.with(
+      patches: [], models: [],
+      namespaces: [plain.with(name: "ParcelsController", superclass: "ActionController::Metal"), plain.with(name: "Crate", superclass: "Object")],
+      outside: [["Object", "BasicObject"], ["ActionController::Metal", "Object"]].map { |name, superclass| Sigfactory::Facts::Outside.new(library: "actionpack", namespace: plain.with(name:, superclass:)) } +
+               [Sigfactory::Facts::Outside.new(library: nil, namespace: above.with(kind: "module"))]
+    )
+    replaced = ->(path, text) {
+      Dir.mktmpdir do |dir|
+        checked = { "app/controllers/parcels_controller.rb" => "class ParcelsController < ActionController::Metal\nend\n", "app/fold.rb" => "module Fold\nend\nActiveSupport.on_load(:active_record) { helper(Module.new { include Later }) }\n" }
+        path.start_with?("app/") ? checked[path] = text : (FileUtils.mkdir_p(File.dirname(File.join(dir, path))); File.write(File.join(dir, path), text))
+        Sigfactory::Workspace.new(dir).replaced_halts(checked, facts).to_a
+      end
+    }
+    controller = ->(body) { "class ParcelsController\n  #{body}\nend\n" }
+    %w[app/quiet.rb config/quiet.rb].each do |path|
+      ["module Quiet\n  def redirect_to(*) = nil\nend\n", controller.("def go = define_singleton_method(:redirect_to) { nil }"), "def (Quiet.last).redirect_to(*) = nil\n",
+       controller.("before_action { define_singleton_method(:redirect_to) { nil } }"), controller.("before_action { def self.redirect_to(*) = nil }"),
+       "ParcelsController.class_eval 'def redirect_to(*) = nil'\n", "ParcelsController.send(:remove_method, :redirect_to)\n"].each do |text|
+        assert_equal [:redirect_to], replaced.(path, text), text
+      end
+      [controller.("NAMES.each { |name| define_method(name) { nil } }"), "ParcelsController.prepend(Gem::Quiet)\n", "Quiet = Loud\nmodule Quiet\nend\nParcelsController.prepend(Quiet)\n"].each { assert_equal Sigfactory::Assigned::HALTS.to_a, replaced.(path, _1), _1 }
+      ["class Object\n  def redirect_to(*) = nil\nend\n", "class Crate\n  def redirect_to(*) = nil\nend\n", controller.("def self.redirect_to(*) = nil"), "module Quiet\n  def fold = 1\nend\nParcelsController.prepend(Quiet)\n",
+       "module Crating\n  module Quiet\n  end\n  ParcelsController.prepend(Quiet)\nend\n"].each { assert_equal [], replaced.(path, _1), _1 }
+      assert_equal [:raise], replaced.(path, "class Crate\n  def raise(*) = nil\nend\n")
+    end
+    assert_equal [], replaced.("config/attributes.rb", "class Crate\n  attribute :code, Upcase.new\nend\n")
+    assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/attributes.rb", "class Crate\n  attribute KINDS.first, Upcase.new\nend\n")
+    assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    facts = facts.with(namespaces: facts.namespaces.map { _1.name == "Crate" ? _1.with(prepends: ["Fold"]) : _1 })
+    assert_equal [], replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    # An initializer's module is in the facts though no gem holds it.
+    late = "module Late\n  def fold = 1\nend\nCrate.prepend(Late)\n"
+    fold = Sigfactory::Facts::Method.new(name: "fold", singleton: false, visibility: "public", parameters: [])
+    held = above.with(name: "Late", kind: "module", superclass: nil, defined_methods: [fold])
+    base = facts
+    shown = ->(namespace, **others) { facts = base.with(outside: base.outside + [Sigfactory::Facts::Outside.new(library: nil, namespace:, app_methods: [fold], **others)]) }
+    shown.(held)
+    assert_equal [], replaced.("config/late.rb", late)
+    shown.(held, library: "late")
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(includes: ["Gem::Quiet"]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    shown.(held.with(defined_methods: [fold, fold.with(name: "redirect_to")]))
+    assert_includes replaced.("config/late.rb", late), :raise
+    facts = base
+    assert_equal [], replaced.("test/quiet_test.rb", "module Quiet\n  def redirect_to(*) = nil\nend\n")
+    assert_equal [], replaced.("bin/box", "load File.join(__dir__, ARGV.first)\n")
+  end
+
   # Ruby's default external encoding can be US-ASCII, as it is with LANG
   # unset; a label outside ASCII must still compare equal on the second run.
+  # A service that is handed a Grape endpoint may lie in any folder.
+  def test_any_text_of_the_app_may_write_the_params_of_an_endpoint
+    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
+    endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: ["app/api/orders_api.rb"], scopes: [], inputs: [input], entities: [], answering: [])
+    facts = Shop.facts.with(endpoints:)
+    changed = ->(path, text) { Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { path => text }, {}, {}, facts) }
+    late = "class Late\n  def go(api) = api.params[:id] = \"w\"\nend\n"
+    %w[extras/late.rb engines/a/app/late.rb lib/late.rake db/late.rb spec/late_spec.rb].each do |path|
+      assert_equal({ "Grape::Endpoint#params id" => "#{path}:2" }, changed.(path, late))
+    end
+    bare = "module Late\n  def go = params[:id] = \"w\"\nend\n"
+    assert_equal({ "Grape::Endpoint#params id" => "extras/late.rb:2" }, changed.("extras/late.rb", bare))
+    %w[app/controllers/orders_controller.rb engines/a/app/controllers/late.rb app/api/orders_api.rb spec/late_spec.rb].each { |path| assert_empty changed.(path, bare), path }
+    assert_empty Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { "extras/late.rb" => late }, {}, {}, Shop.facts)
+  end
+
   def test_a_label_outside_ascii_is_written_once
     Dir.mktmpdir do |dir|
       order = Shop.facts.model("Order") or flunk
@@ -41,9 +132,26 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # check writes the signatures too, so a file a person put there would go
+  # with no word. The refusal comes before any write.
+  def test_a_file_a_person_wrote_in_the_generated_folder_is_never_removed_or_replaced
+    ["sig/sigfactory/mine.rbs", "sig/sigfactory/order.rbs"].each do |path|
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "sig/sigfactory"))
+        File.write(File.join(dir, path), "class Mine\nend\n")
+        error = assert_raises(Sigfactory::Workspace::NotOurs) { Sigfactory::Workspace.new(dir).write_signatures(Shop.facts, Shop.declarations) }
+        assert_equal "#{path} was not written by sigfactory, which replaces and removes files in sig/sigfactory; " \
+                     "move it to another folder under sig/, where sigfactory only reads it", error.message
+        assert_equal [path], Dir.glob("sig/**/*.rbs", base: dir)
+        assert_equal "class Mine\nend\n", File.read(File.join(dir, path))
+      end
+    end
+  end
+
   # The text does not say whether a class the checked code defines is a
   # new one or one of a library that the code reopens, so the booted app
-  # is asked about each that no signature declares, from the top. The
+  # is asked about each that no library's signature declares, from the
+  # top: the app's own may give a few methods of a library's class. The
   # request follows from the files alone, whatever facts were read before.
   def test_the_booted_app_is_asked_about_each_class_the_checked_code_defines
     Dir.mktmpdir do |dir|
@@ -57,7 +165,9 @@ class WorkspaceTest < Minitest::Test
       assert_equal %w[::Customer ::OrderTest ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
 
       Probe.write(dir, "sig/order_test.rbs", "class OrderTest\nend\n")
-      assert_equal %w[::Customer ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
+      Probe.write(dir, "app/string_note.rb", "class String\nend\n")
+      checked += ["app/string_note.rb"]
+      assert_equal %w[::Customer ::OrderTest ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::String ::SupportNote]
     end
   end
 
@@ -78,7 +188,9 @@ class WorkspaceTest < Minitest::Test
       assert_equal [[], %w[PREFIX], []], [label.constants, label.private_constants, label.defined_methods]
       declared = Sigfactory::Declarations.read(dir, Shop.project(dir).libraries("sig/sigfactory/x.rbs"))
       calls = workspace.module_calls(checked)
-      assert_nil workspace.stale_signature(Shop.facts, declared, outlines, calls:)
+      written = workspace.written_variables(checked, Shop.facts)
+      facts = workspace.with_checked(Shop.facts, checked, declared)
+      assert_nil workspace.stale_signature(facts, declared, outlines, written:, calls:)
       # The overrides mix SupportNote into two of Active Record's errors,
       # so its self is the error class they share.
       assert_equal "module ::SupportNote : ::ActiveRecord::ActiveRecordError",
@@ -87,8 +199,8 @@ class WorkspaceTest < Minitest::Test
       printer = File.join(dir, "test/support/receipt_printer.rb")
       File.write(printer, File.read(printer).sub("class ReceiptPrinter\n", "class ReceiptPrinter\n  def footer = \"thanks\"\n"))
       edited = workspace.outlines(Shop.facts, checked)
-      assert_equal "sig/sigfactory/receipt_printer.rbs", workspace.stale_signature(Shop.facts, declared, edited, calls:)
-      assert_equal ["sig/sigfactory/receipt_printer.rbs"], workspace.write_signatures(Shop.facts, declared, edited, calls:)
+      assert_equal "sig/sigfactory/receipt_printer.rbs", workspace.stale_signature(facts, declared, edited, written:, calls:)
+      assert_equal ["sig/sigfactory/receipt_printer.rbs"], workspace.write_signatures(facts, declared, edited, written:, calls:)
       assert_includes File.read(File.join(dir, "sig/sigfactory/receipt_printer.rbs")), "  def footer: () ?{ (?) -> untyped } -> untyped\n"
     end
   end
@@ -97,7 +209,7 @@ class WorkspaceTest < Minitest::Test
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)
       workspace.write_signatures(Shop.facts, Shop.declarations)
-      File.write(File.join(dir, "sig/sigfactory/order.rbs"), "class ::Order\nend\n")
+      File.write(File.join(dir, "sig/sigfactory/order.rbs"), "#{Sigfactory::Signatures::HEADER}class ::Order\nend\n")
       File.write(File.join(dir, "sig/sigfactory/stray.rbs"), "")
       assert_equal "sig/sigfactory/order.rbs", workspace.stale_signature(Shop.facts, Shop.declarations)
       assert_equal %w[sig/sigfactory/order.rbs sig/sigfactory/stray.rbs], workspace.write_signatures(Shop.facts, Shop.declarations)
@@ -105,19 +217,22 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # The first file on which the facts and the app disagree.
+  def changed_input(dir, facts = Shop.facts) = facts.inputs.reread(dir).changes_since(facts.inputs).first
+
   def test_the_facts_name_the_input_that_changed
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
       workspace = Sigfactory::Workspace.new(dir)
-      assert_nil workspace.changed_input(Shop.facts)
+      assert_nil changed_input(dir)
       File.write(File.join(dir, "app/models/refund.rb"), "class Refund < ApplicationRecord\nend\n")
-      assert_equal "app/models/refund.rb", workspace.changed_input(Shop.facts)
+      assert_equal "app/models/refund.rb", changed_input(dir)
       FileUtils.rm(File.join(dir, "app/models/refund.rb"))
       FileUtils.rm(File.join(dir, "config/sigfactory.rb"))
-      assert_equal "config/sigfactory.rb", workspace.changed_input(Shop.facts)
+      assert_equal "config/sigfactory.rb", changed_input(dir)
       FileUtils.cp(File.join(Shop::DIR, "config/sigfactory.rb"), File.join(dir, "config"))
       File.write(File.join(dir, "db/schema.rb"), "\n", mode: "a")
-      assert_equal "db/schema.rb", workspace.changed_input(Shop.facts)
+      assert_equal "db/schema.rb", changed_input(dir)
     end
   end
 
@@ -139,9 +254,24 @@ class WorkspaceTest < Minitest::Test
   # A file the boot required is named by its path, so it is an input but
   # lies in no directory the app autoloads from.
   def test_a_required_file_is_an_input_and_not_autoloaded
-    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {})
+    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {}, rendering: nil)
     refute inputs.autoloaded?("lib/loud.rb")
     assert inputs.autoloaded?("app/models/order.rb")
+  end
+
+  # With no facts on disk the app is read twice, and the first read leaves out
+  # what every class answers. The facts that stay are those of a full read.
+  def test_the_first_facts_are_those_of_a_full_read
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      path = File.join(dir, ".sigfactory/facts.json")
+      full = Dir[File.join(dir, ".sigfactory/{facts.json,facts/*.json}")].to_h { [_1, File.read(_1)] }
+      full.each_key { FileUtils.rm(_1) }
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      refute_nil JSON.parse(File.read(path)).fetch("core_places")
+      full.each { |file, text| assert_equal text, File.read(file), File.basename(file) }
+    end
   end
 
   # Rails loads an initializer on every boot, so a new one changes the
@@ -157,13 +287,13 @@ class WorkspaceTest < Minitest::Test
         require Rails.root.join("lib/loud").to_s
         ActiveSupport.on_load(:active_record) { ActiveRecord::Relation.prepend(Loud) }
       RUBY2
-      assert_equal "config/initializers/loud.rb", workspace.changed_input(Shop.facts)
+      assert_equal "config/initializers/loud.rb", changed_input(dir)
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       facts = workspace.facts or flunk("no facts")
       assert_equal ["Loud"], facts.outside&.find { _1.namespace.name == "ActiveRecord::Relation" }&.namespace&.prepends
       assert_includes facts.inputs.files.keys, "lib/loud.rb"
       File.write(File.join(dir, "lib/loud.rb"), "\n", mode: "a")
-      assert_equal "lib/loud.rb", workspace.changed_input(facts)
+      assert_equal "lib/loud.rb", changed_input(dir, facts)
     end
   end
 
@@ -178,12 +308,12 @@ class WorkspaceTest < Minitest::Test
       FileUtils.rm(File.join(dir, "bin/rails"))
       workspace = Sigfactory::Workspace.new(dir)
       File.write(File.join(dir, "sig/order.rbs"), "class Order\nend\n")
-      assert_equal "sig/order.rbs", workspace.changed_input(Shop.facts)
+      assert_equal "sig/order.rbs", changed_input(dir)
       facts = workspace.fresh_facts(Sigfactory::Declarations.read(dir, []), libraries: false)
       assert_equal Shop.facts.namespaces, facts.namespaces
       assert_equal [{ "summary" => Shop.facts.answers.find { _1.name == "Order" }&.instance_methods&.fetch("summary") }, {}],
                    [Shop.facts, facts].map { |each| each.answers.find { _1.name == "Order" }&.instance_methods }
-      assert_nil workspace.changed_input(facts)
+      assert_nil changed_input(dir, facts)
       File.write(File.join(dir, "app/services/shipping_quote.rb"), "\n", mode: "a")
       assert_raises(Sigfactory::Workspace::BootFailed) { workspace.fresh_facts(Sigfactory::Declarations.read(dir, []), libraries: false) }
     end
@@ -202,5 +332,22 @@ class WorkspaceTest < Minitest::Test
       assert_equal ["Order#total", Sigfactory::FalseSignatures::Place.new(path: "sig/order.rbs", line: 3, column: 2)], claims.unanswered(Shop.facts.answers)
       assert_raises(Sigfactory::Workspace::BootFailed) { workspace.fresh_facts(declared, libraries: false) }
     end
+  end
+
+  # An initializer's module stands among the classes outside the app, and
+  # counts as the app's where no library gave it anything.
+  def test_a_module_that_an_initializer_writes
+    method = Sigfactory::Facts::Method.new(name: "tell", singleton: false, visibility: "public", parameters: [])
+    space = Shop.facts.namespaces.first.with(name: "Teller", kind: "module", superclass: nil, includes: [], extends: [], prepends: [], defined_methods: [method])
+    names = lambda do |namespace, library: nil, app: [method]|
+      row = Sigfactory::Facts::Outside.new(library:, namespace:, app_methods: app)
+      Sigfactory::Workspace.new(Dir.pwd).send(:library_names, Shop.facts.with(outside: [row])).include?("Teller")
+    end
+
+    refute names.(space)
+    assert names.(space, library: "teller")
+    assert names.(space, app: [])
+    assert names.(space.with(includes: ["Kit"]))
+    assert names.(space.with(defined_methods: []), app: [])
   end
 end

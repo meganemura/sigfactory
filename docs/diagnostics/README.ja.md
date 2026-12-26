@@ -19,7 +19,7 @@ app/services/checkout.rb:22:38: [error] LineItem.order_id takes Order::Id, Integ
 
 ## レコードを保存する前の読み取り
 
-`NOT NULL` カラムと主キー、データベースが関連先の行を必ず持たせている `belongs_to` は、保存済みのレコードでは `nil` にならないものとして、まだ保存されていないかもしれないレコードでは「その型または `nil`」として型付けされます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
+`NOT NULL` カラム、主キー、およびデータベースの制約で関連先の存在が保証されている `belongs_to` は、保存済みのレコードでは `nil` にならないものとして、まだ保存されていないかもしれないレコードでは「その型または `nil`」として型付けされます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
 こうした読み取りが `nil` になり得るために Steep がその先の呼び出しをエラーにした場合、`sigfactory check` はカラム名または関連名と、レコードが保存されていないかもしれない理由を表示します。
 
 ```
@@ -30,24 +30,24 @@ app/models/story.rb:52:12: [error] Story#url can be nil here. The writer link= c
 app/services/submit.rb:8:16: [error] Story#title can be nil on a record from Story.new until it is saved. nil has no method strip.
 ```
 
-- 「here」は、行が書き込まれる前に Rails が実行するコードです。
-  2 文目は、Rails が実行するもの（`validate` や `before_save` のようにモデルに書かれたコールバック、ライター、`initialize`）を示します。
+- 「here」は、レコードが保存される前に Rails が実行するコードを指します。
+  2 文目は、Rails が実行する入り口（`validate` や `before_save` のようにモデルに書かれたコールバック、ライター、`initialize`）を示します。
   そこからこのコードまでに複数のメソッドを経る場合は、途中のメソッドも示します（例: `label runs before the record is saved: the before_save callback tidy calls it through shorten.`）。
 - ライターは保存済みのレコードでも実行されるため、「保存前に実行され得る」（can run）と表示します。
-- 「a record from Story.new」は、型の上でまだ保存されていないかもしれないレコードです。
+- 「a record from Story.new」は、型の上でまだ保存されていないかもしれないレコードを指します。
   `new`、`build`、`find_or_initialize_by` が返したレコードと、それらのブロックが受け取るレコードが該当します。
-  この文は「保存されていない」とは言いません。
-  型検査は保存を追いかけないため、同じ変数は `save!` のあとでも同じように読まれます。
-- `sigfactory assumed` は、Rails が書き込みの前に実行しないメソッドの中の同じ読み取りを「if」を使って表示します（例: `Story#score can be nil if gone? runs before the record is saved. nil has no method <.`）。
+  この文は「保存されていない」と断定はしません。
+  型検査は保存の有無を追跡しないため、同じ変数は `save!` のあとでも同じ型として扱われます。
+- `sigfactory assumed` は、Rails が保存前に実行しないメソッド内の同じ読み取りを「if」を使って表示します（例: `Story#score can be nil if gone? runs before the record is saved. nil has no method <.`）。
   アプリがそのメソッドを保存前のレコードで呼んだときだけ `nil` になるためです。
-  `check` はこれを診断として出しません。
+  `check` はこれを診断として報告しません。
 - 書き換えの対象は、読み取った値に対する呼び出しがエラーになった場合だけです。
-  その値を引数に渡したり変数に入れたりした先の診断は、Steep の出力のまま表示します。
+  その値を引数に渡したり変数に入れたりした先の診断は、Steep の出力をそのまま表示します。
 
-直すには、`nil` かどうかを確かめるか（`title&.strip`、`return if title.nil?`）、クエリが返したレコードからカラムを読みます。
+修正するには、`nil` チェックを入れるか（`title&.strip`、`return if title.nil?`）、クエリが返したレコードからカラムを読み取ります。
 これらの診断の kind は `unsaved_read` です。
-上のクエリの診断と違い、ベースラインに入ります。
-すでにあるコードに多く含まれることがあるためです。
+クエリの診断とは異なり、ベースラインに入ります。
+既存のコードに多く含まれることがあるためです。
 
 ## アプリ自身の RBS の誤り
 
@@ -94,4 +94,4 @@ sigfactory は次の誤りを報告します。
 - `sig/sigfactory/` 内の宣言
 
 問い合わせ結果は facts の `answers` に名前ごとで保存されます。
-RBS ファイルに未問い合わせの名前が追加された場合はアプリを再起動して再取得します（`check --frozen` の場合は再起動せず、該当箇所を表示して終了コード 2 で終了します）。
+RBS ファイルに未問い合わせの名前が追加された場合はアプリを再起動して再取得します。

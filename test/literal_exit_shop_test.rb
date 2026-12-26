@@ -1,17 +1,16 @@
 # frozen_string_literal: true
 # A discarded overload choice cannot change a subsequent unconditional
-# result. A local that escapes the choice must still be left unknown.
+# result. A local that escapes the choice holds what any of them gives.
 require_relative "test_helper"
 
 class LiteralExitShopTest < Minitest::Test
   def test_independent_literal
-    old = ENV["SIGFACTORY_LITERAL_EXIT"]
     checker = ENV["SIGFACTORY_CHECKER"]
     skip unless Sigfactory::ScarpProject.available?
     ENV["SIGFACTORY_CHECKER"] = "scarp"
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       config = File.join(dir, "config/application.rb")
       File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
       FileUtils.mkdir_p(File.join(dir, "app/controllers"))
@@ -80,32 +79,15 @@ class LiteralExitShopTest < Minitest::Test
           end
         end
       APP
-      arms = %w[0 1 0].map do |mode|
-        ENV["SIGFACTORY_LITERAL_EXIT"] = mode
-        status, out, err = Shop.sigfactory(dir, "rbs")
-        assert_equal 0, status, out + err
-        text = File.read(File.join(dir, "sig/sigfactory/messages_controller.rbs"))
-        assert_match(/def earlier: .* -> untyped$/, text)
-        assert_match(/def count: .* -> untyped$/, text)
-        assert_match(/def rejected: .* -> untyped$/, text)
-        text
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      text = File.read(File.join(dir, "sig/sigfactory/messages_controller.rbs"))
+      %w[earlier rejected preview publish].each { |name| assert_match(/def #{name}: .* -> untyped$/, text) }
+      { label: "String", fixed: "String", ordinal: "Integer", fraction: "Float", marker: "Symbol", count: "Integer\\?" }.each do |name, type|
+        assert_match(/def #{name}: .* -> ::#{type}$/, text)
       end
-      %w[label fixed].each do |name|
-        assert_match(/def #{name}: .* -> untyped$/, arms.first)
-        assert_match(/def #{name}: .* -> ::String$/, arms[1])
-      end
-      { ordinal: "Integer", fraction: "Float", marker: "Symbol" }.each do |name, type|
-        assert_match(/def #{name}: .* -> untyped$/, arms.first)
-        assert_match(/def #{name}: .* -> ::#{type}$/, arms[1])
-      end
-      assert_equal arms.first, arms.last
-      assert_match(/def preview: .* -> untyped$/, arms.first)
-      assert_match(/def preview: .* -> untyped$/, arms[1])
-      assert_match(/def publish: .* -> untyped$/, arms.first)
-      assert_match(/def publish: .* -> untyped$/, arms[1])
     end
   ensure
-    ENV["SIGFACTORY_LITERAL_EXIT"] = old
     ENV["SIGFACTORY_CHECKER"] = checker
   end
 end

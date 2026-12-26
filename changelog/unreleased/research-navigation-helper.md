@@ -1,0 +1,1 @@
+- In a Rails 8.2 app, `link_to` and `button_to` give an `ActiveSupport::SafeBuffer`, as they do in Rails 8.1: Rails 8.2 defines them in a module of their own, whose bodies sigfactory now reads.

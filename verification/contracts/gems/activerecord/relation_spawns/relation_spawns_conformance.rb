@@ -48,11 +48,13 @@ Contracts::Conformance.run("relation_spawns", database: :memory, plan: :required
     annotate: [["note"], ->(given) { given.annotate_values == ["note"] }],
     excluding: [[], ->(given) { given.where_clause.any? }],
     without: [[], ->(given) { given.where_clause.any? }],
+    with: [[{ kept: "SELECT 1" }], ->(given) { given.with_values.any? }],
+    with_recursive: [[{ kept: ["SELECT 1", "SELECT 1"] }], ->(given) { given.with_values.any? }],
     except: [[:order], ->(given) { !given.values.key?(:order) }],
     only: [[:where], ->(given) { given.values.keys - [:where] == [] }]
   }
   none = { distinct: [false], readonly: [false], lock: [false], strict_loading: [false], having: [nil], limit: [nil] }
-  on_class = calls.keys - [:reverse_order]
+  on_class = calls.keys - %i[reverse_order with]
 
   root = Gem.loaded_specs.fetch("activerecord").full_gem_path
   file = ->(name) { File.join(root, "lib/active_record", name) }
@@ -136,7 +138,8 @@ Contracts::Conformance.run("relation_spawns", database: :memory, plan: :required
       row.order(:id).excluding(first).to_a == others && row.order(:id).without(row.where(id: first.id)).to_a == others && owner.rows.excluding(first).order(:id).to_a == others
     end
     check.holds("a limit that is no number raises") do
-      row.limit("few")
+      # Rails 8.0 and older raise when the relation loads.
+      row.limit("few").to_a
       false
     rescue ArgumentError
       true

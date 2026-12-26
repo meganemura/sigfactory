@@ -23,11 +23,12 @@ module Sigfactory
     # such as an extras/ that config.autoload_paths names. Rails knows a
     # class there as it knows one under app/, so one the checker does not
     # read has methods sigfactory can only write untyped. patterns are the
-    # ones of the facts' inputs, where Reflect adds one per directory.
+    # ones of the facts' inputs, where Reflect adds one per directory. One of
+    # a library's files (Inputs::LIBRARY) is there for its edits alone.
     # @rbs patterns: Array[String]
     #: (Array[String]) -> Array[String]
     def self.autoloaded(patterns)
-      roots = (patterns - Inputs::FACTS).filter_map { _1[%r{\A([^*]+)/\*\*/\*\.rb\z}, 1] }
+      roots = (patterns - Inputs::FACTS).reject { _1.start_with?(Inputs::LIBRARY) }.filter_map { _1[%r{\A([^*]+)/\*\*/\*\.rb\z}, 1] }
       roots = roots.reject { |root| [*CHECKED, *ASIDE].include?(root.split("/").first) }
       roots.reject { |root| roots.any? { |other| root.start_with?("#{other}/") } }.uniq.sort
     end
@@ -62,7 +63,7 @@ module Sigfactory
 
       # sigfactory reads the switches in this file as they are written, and
       # runs none of it: each takes true or false.
-      # Sigfactory.types_from_bodies = true
+      # Sigfactory.infer_types = true
     RUBY
 
     # A line, commented out, for each attribute type sigfactory does not

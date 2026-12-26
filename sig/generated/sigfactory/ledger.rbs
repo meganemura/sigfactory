@@ -109,9 +109,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs asked: Array[Results::Method]
     # @rbs hypotheses: Hash[String, Array[String]]
-    # : (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
-    def self.rows: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[ String, String ], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[ String, String, bool ], String], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+    # : (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+    def self.rows: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[ String, String ], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[ String, String, bool ], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
 
     # The rows with their layers: each group of rows that read each other
     # becomes a group row, and every row sits one layer above its deps.
@@ -138,6 +139,7 @@ module Sigfactory
     def self.roots: (Array[Row]) -> Array[Root]
 
     # The ledger as LedgerCheck reads it: tab-separated, with a head line.
+    # JSON keeps commas inside a hypothesis distinct from list boundaries.
     # A tab or a line break in a reason would split a row, so they read as
     # spaces.
     # @rbs rows: Array[Row]

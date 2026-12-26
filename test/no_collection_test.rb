@@ -96,7 +96,7 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:10:26: [error] Order.status takes "pending", "paid", "shipped", :pending, :paid, or :shipped, not Integer.
     app/probe.rb:11:16: [error] Order has no column sku. #{COLUMNS}
     app/probe.rb:12:16: [error] Order has no association custmer. Did you mean customer? #{ASSOCIATIONS}
-    app/probe.rb:13:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone or Time, not String.
+    app/probe.rb:13:29: [error] Order.placed_at takes ActiveSupport::TimeWithZone, Time, or Date, not String.
     app/probe.rb:14:10: [error] Type `::Order` does not have method `staus`
     app/probe.rb:21:9: [error] Type `singleton(::JSON)` does not have method `prase`
     app/probe.rb:27:13: [error] Type `::Tracking::Shipment` does not have method `carier`
@@ -106,13 +106,9 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:40:27: [error] Type `(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)` does not have method `model_nme`
   TEXT
 
-  # What the shop's own code gets with the collection too: a method defined
-  # in a scope's block, and a concern's private method.
-  KNOWN = <<~TEXT
-    app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
-    app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
-    app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
-  TEXT
+  # The shop's route to a controller it does not have. The routes are read
+  # in a folder of their own that comes before the rest of app/.
+  ROUTE = "config/routes.rb:4:0: [warning] Cannot find the declaration of constant: `OrdersController`\n"
 
   # A test of the shop's with two mistakes. Nothing but the helper names
   # the test case class, which the helper reopens, so the booted app is
@@ -150,7 +146,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISTAKES + KNOWN + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + (MISTAKES + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
 
       # The facts were read with those libraries declared, and name them,
@@ -289,7 +285,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "config/application.rb", application)
       INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISSPELLED + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + MISSPELLED.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
@@ -332,7 +328,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "Steepfile", STEEPFILE)
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISSPELLED_HELPERS + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + MISSPELLED_HELPERS.lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end

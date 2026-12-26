@@ -1,0 +1,199 @@
+# Generated from lib/sigfactory/checker/templates.rb with RBS::Inline
+
+module Sigfactory
+  # The app's templates as the checker reads them. Each template the booted
+  # app compiled is a method body in the view class of its controller or
+  # mailer, as Action View makes it a method of a view. The text keeps the
+  # template's lines: line 1 opens the class and the method and then holds
+  # the template's own line 1, so only the columns of line 1 move. Pure:
+  # the facts in, texts and paths out. It knows nothing of the checker.
+  module Templates
+    # The view of a template that no one controller or mailer owns, such
+    # as a layout of mailers or a partial in a shared folder: what every
+    # view of the app answers.
+    ANY: String
+
+    # The namespace of the view classes of the owners.
+    VIEWS: String
+
+    # The method a template's body is read as. No signature declares it, so
+    # its parameters, like the instance variables a template reads, are
+    # untyped.
+    METHOD: String
+
+    # One template as the checker reads it: the template's path, the path
+    # the checker reads it at, its text, and how many lines the template's
+    # code has. view is its view class, start the byte where the code begins,
+    # and named the instance variables that the text reads through a local
+    # (with_locals), by the local's name.
+    class Read < Data
+      attr_reader path(): String
+
+      attr_reader checked(): String
+
+      attr_reader text(): String
+
+      attr_reader lines(): Integer
+
+      attr_reader view(): String?
+
+      attr_reader start(): Integer
+
+      attr_reader named(): Hash[String, String]
+
+      def self.new: (String path, String checked, String text, Integer lines, String? view, Integer start, Hash[String, String] named) -> instance
+                  | (path: String, checked: String, text: String, lines: Integer, view: String?, start: Integer, named: Hash[String, String]) -> instance
+
+      def self.members: () -> [ :path, :checked, :text, :lines, :view, :start, :named ]
+
+      def members: () -> [ :path, :checked, :text, :lines, :view, :start, :named ]
+    end
+
+    # The method a template calls with `partial:` to render a partial into
+    # a Turbo Stream. Turbo renders the partial in the view that calls it,
+    # so the partial runs in the views of the templates that call it.
+    STREAM: String
+
+    # The method a template or a controller calls to render a partial by
+    # its name, as `render "name"` or `render partial: "name"`. Action View
+    # renders the partial with the view that calls it, or with the view of
+    # the controller that does, so the partial runs in those views.
+    RENDER: String
+
+    # The templates of the facts, each with the views the app renders it
+    # in. A partial that a template or a controller renders is in their
+    # views where a contract sigfactory ships says what RENDER renders and
+    # stands in the app, and in the view of no one owner elsewhere. A
+    # partial that a template renders only through STREAM is in that
+    # template's views where the contract on STREAM stands too. Reflect
+    # cannot tell the methods of Action View and Turbo the app runs.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]
+    def self.viewed: (Facts, Array[Contracts::Contract]) -> Array[Facts::Template]
+
+    # The namespace of the views a partial of several owners runs in.
+    SHARED: String
+
+    # The view class a template of the owners runs in: the owner's view for
+    # one, a view of what all of them answer for several, and the view of
+    # no one owner for none or for an owner the facts give no view.
+    # @rbs owners: Array[String]
+    # @rbs views: Array[Facts::View]
+    # : (Array[String], Array[Facts::View]) -> String
+    def self.view_class: (Array[String], Array[Facts::View]) -> String
+
+    # The Steepfile reads app, not config. Give the checker a virtual
+    # file under app and keep the source path for the folder and reports.
+    ROUTES: String
+
+    # Several verbs or actions may come from the same resources line.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[Read]
+    def self.routes: (Facts) -> Array[Read]
+
+    # Every template the app compiled, as the checker reads it. The checker
+    # reads a Ruby file only, so the path it reads a template at ends with
+    # ".rb", and no file of the app is at that path: the text is handed to
+    # the checker, never written into the app.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Facts, Array[Contracts::Contract]) -> Array[Read]
+    def self.read: (Facts, Array[Contracts::Contract]) -> Array[Read]
+
+    # The template with each of the instance variables read through a local
+    # that takes its value first: `@user` as `user_`. The checker narrows a
+    # local after a test and no instance variable, so `if @user` keeps nil
+    # away from the reads below it. That is true where nothing writes the
+    # variable while the view renders, which the caller knows. The local is
+    # as long as the variable, so every column stays. The held ones hold a
+    # value wherever the page renders (ViewVariables::Decision#pages), so no
+    # local of theirs is nil.
+    # @rbs read: Read
+    # @rbs names: Array[String]
+    # @rbs held: Array[String]
+    # : (Read, Array[String], ?Array[String]) -> Read
+    def self.with_locals: (Read, Array[String], ?Array[String]) -> Read
+
+    # The local that stands for the variable in the code of a template, nil
+    # where the code uses that name, or asks of the variable what a local
+    # answers otherwise.
+    # @rbs code: String
+    # @rbs name: String
+    # : (String, String) -> String?
+    def self.local_of: (String, String) -> String?
+
+    # The words of what `local_of` asks the tree about. Markup holds them
+    # too, as in `class="row"`, so a word alone settles nothing.
+    ODD: Regexp
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
+
+    # The parameters Action View gives the method of a template: the locals
+    # by name, and those a strict locals comment names besides. The comment
+    # can span lines; it goes on line 1, so it is joined into one.
+    # Steep tries to narrow the block at block_given? and stops when
+    # its name is _. Where the template cannot read that name, leave
+    # the block anonymous and keep the first line's columns with a space.
+    # @rbs locals: String?
+    # @rbs code: String
+    # : (String?, String) -> String
+    def self.parameters: (String?, String) -> String
+
+    # The locals of a partial with no strict locals, as Action View makes
+    # them from what a render passes: each read from local_assigns, which
+    # no signature types, so each is untyped.
+    # @rbs names: Array[String]?
+    # : (Array[String]?) -> String
+    def self.undeclared: (Array[String]?) -> String
+
+    # What a diagnostic in a template says when its line is not the
+    # template's: a handler can write code of its own for one element and
+    # put it on a later line, as Slim does when it merges attributes.
+    MOVED: String
+
+    # Whose the code is at a place the checker gave in the text it read, by
+    # the name that starts there: the template's on that line (:line) when
+    # the same line of the template writes the name, the template's on some
+    # other line (:file) when another line does, and the handler's own
+    # (:handler), such as its output buffer, when the template never writes
+    # it. A handler keeps the line of the code a template writes. A literal
+    # starts with no name. Where it is an argument that a call does not
+    # take, the call says whose it is; what else the checker says of one, as
+    # that `[]` has no type of its own, no line of the template settles.
+    # @rbs read: Read
+    # @rbs source: String
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # @rbs argument: bool -- whether the checker refused an argument there
+    # : (Read, String, Integer, Integer, ?argument: bool) -> (:line | :file | :handler)
+    def self.written: (Read, String, Integer, Integer, ?argument: bool) -> (:line | :file | :handler)
+
+    # A name, with the marks of a variable or a method.
+    NAME: Regexp
+
+    # The values that a text writes with no name in front.
+    LITERALS: Array[Class]
+
+    # The name of the innermost call around the literal that starts at a
+    # place of a text, or nil. An operator has no name of its own, so the
+    # call around it counts, and what the checker says of the operator
+    # itself stays the handler's: a handler writes operators too.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # : (String, Integer, Integer) -> String?
+    def self.caller_of: (String, Integer, Integer) -> String?
+
+    # The template's own place for a place the checker gave in the text it
+    # read: the same line, which the handler kept, and column 0, because
+    # the handler's Ruby has columns of its own. A place past the last line
+    # of the template, in the ends put after it, is the last line.
+    # @rbs read: Read
+    # @rbs line: Integer
+    # : (Read, Integer) -> [Integer, Integer]
+    def self.place: (Read, Integer) -> [ Integer, Integer ]
+  end
+end

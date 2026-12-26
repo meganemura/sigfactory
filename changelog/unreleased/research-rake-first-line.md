@@ -1,0 +1,1 @@
+- With `Sigfactory.check_scripts = true`, a Rake file whose first line holds code, such as `task default: :test`, is read with Rake's DSL as every other Rake file, and so is one that defines a class or a constant. Before, sigfactory read such a file as plain Ruby and reported each `task`, `desc`, and `namespace` in it as a missing method.

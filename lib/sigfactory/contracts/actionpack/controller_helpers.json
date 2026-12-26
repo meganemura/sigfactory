@@ -1,0 +1,160 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/controller_helpers: %{controller}#helpers",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/helpers.rb",
+          "key": "ActionController::Helpers#helpers@0",
+          "bodies": [
+            "900b9aa1c4fafa1c96e348e6657f3064f71c136937a65f8c5997252e2687910d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#view_context@0",
+          "bodies": [
+            "7448c859a60b86920203b9e54f152d27b832999d58bcb28ce65f51d4087ec769"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering#view_context_class@0",
+          "bodies": [
+            "96d2f60e1003a61a4c8e3862fb6d9e669858715ee6e5bec7c72d454865afde3f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering::ClassMethods#view_context_class@0",
+          "bodies": [
+            "5f2b9ff20570c32999914bce805daef4198de12e673383842e1b99d1761d5676",
+            "94e66cd90e3e9961f885c583a0df487aceba781209c25228425d9306d35d3c52"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/rendering.rb",
+          "key": "ActionView::Rendering::ClassMethods#build_view_context_class@0",
+          "bodies": [
+            "060c092df4e011d5ad7cab39d1a5b87a8cce9a643d23dcdb2ab802ac48df0bc9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{controller}",
+          "name": "helpers",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/helpers.rb",
+          "shape": "()",
+          "type": "() -> ::Sigfactory::Views::%{controller}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "controller_helpers",
+          "answered_by": "ActionController::Helpers",
+          "by": [
+            "ActionController::Helpers#helpers",
+            "ActionView::Rendering#view_context",
+            "ActionView::Rendering#view_context_class",
+            "ActionView::Rendering::ClassMethods#view_context_class",
+            "ActionView::Rendering::ClassMethods#build_view_context_class"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::Rendering#view_context",
+            "ActionView::Rendering#view_context_class",
+            "ActionView::Rendering::ClassMethods#view_context_class",
+            "ActionView::Rendering::ClassMethods#build_view_context_class"
+          ],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/controller_helpers: %{controller}::<<self#helpers",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/helpers.rb",
+          "key": "ActionController::Helpers::ClassMethods#helpers@0",
+          "bodies": [
+            "8015dd158814e45ca5aa28b4884ed803cfaad08c9142197d80a66bdc67c6bafc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{controller}::<<self",
+          "name": "helpers",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/helpers.rb",
+          "shape": "()",
+          "type": "() -> ::Sigfactory::Views::%{controller}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "controller_helpers",
+          "answered_by": "ActionController::Helpers::ClassMethods",
+          "by": [
+            "ActionController::Helpers::ClassMethods#helpers"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

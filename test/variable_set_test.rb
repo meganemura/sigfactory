@@ -56,7 +56,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
@@ -105,7 +105,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
@@ -151,7 +151,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         decisions = JSON.parse(File.read(File.join(root, ".sigfactory/results.json")))
@@ -190,7 +190,7 @@ class VariableSetTest < Minitest::Test
         APP
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -200,8 +200,8 @@ class VariableSetTest < Minitest::Test
       end
     end
   end
-  # Only a class statement at the top with a plain name surely opens the
-  # class it names; otherwise a write on self counts on every class.
+  # A class statement opens the class it names unless the text may give that
+  # name to another class; then a write on self counts on every class.
   def test_a_write_on_self_in_a_class_the_text_may_not_name_counts_everywhere
     [
       "Box = Crate\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
@@ -218,7 +218,8 @@ class VariableSetTest < Minitest::Test
       "Module.instance_method(:alias_method).bind_call(Kernel, :ev, :eval)\nev(\"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "send(:eval, \"Box = Crate\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
       "Object.send(:const_get, :Kernel).send(:load, \"box.rb\")\nclass Box\n  def reset = instance_variable_set(:@x, \"s\")\nend\n",
-      "module Other\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
+      "module Other\n  Crate = ::Crate\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
+      "module Other; end\nOther.const_set(:Crate, Crate)\nmodule Other\n  class Crate\n    def reset = instance_variable_set(:@x, \"s\")\n  end\nend\n",
       "class Box\n  def initialize(c) = @c = c\n  def instance_variable_set(*) = @c.instance_variable_set(*)\n  def reset = instance_variable_set(:@x, \"s\")\nend\n"
     ].each do |extra|
       Dir.mktmpdir do |root|
@@ -227,12 +228,45 @@ class VariableSetTest < Minitest::Test
         File.write(File.join(root, "lib/probe.rb"), "class Crate\n  def initialize = @x = 1\n  def v = @x\nend\n#{extra}")
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
         assert_nil methods.find { _1["owner"] == "::Crate" && _1["name"] == "v" }.fetch("type"), extra
       end
+    end
+  end
+
+  # Ruby looks for the name of a class statement in the module around it
+  # alone, so a class of the same name in a module is another class, and what
+  # it writes on self never reaches the one at the top.
+  def test_a_write_on_self_in_a_class_of_the_same_name_in_a_module_stays_there
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
+      File.write(File.join(root, "lib/probe.rb"), <<~APP)
+        class Crate
+          def initialize = @x = 1
+          def v = @x
+        end
+
+        module Other
+          class Crate
+            def initialize = @x = 1
+            def v = @x
+            def reset = instance_variable_set(:@x, "s")
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      type = ->(owner) { methods.find { _1["owner"] == owner && _1["name"] == "v" }.fetch("type") }
+      assert_equal "::Integer", type.("::Crate")
+      assert_nil type.("::Other::Crate")
     end
   end
 end

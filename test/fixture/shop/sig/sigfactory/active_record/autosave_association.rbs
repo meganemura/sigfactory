@@ -16,9 +16,9 @@ module ::ActiveRecord::AutosaveAssociation
   private def init_internals: () ?{ (untyped) -> untyped } -> untyped
   private def inverse_polymorphic_association_changed?: (untyped reflection, untyped record) ?{ (untyped) -> untyped } -> untyped
   def mark_for_destruction: () ?{ (untyped) -> untyped } -> untyped
-  def marked_for_destruction?: () ?{ (untyped) -> untyped } -> untyped
+  def marked_for_destruction?: () -> bool
   private def nested_records_changed_for_autosave?: () ?{ (untyped) -> untyped } -> untyped
-  def reload: (?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def reload: (?untyped) -> self
   private def save_belongs_to_association: (untyped reflection) ?{ (untyped) -> untyped } -> untyped
   private def save_collection_association: (untyped reflection) ?{ (untyped) -> untyped } -> untyped
   private def save_has_one_association: (untyped reflection) ?{ (untyped) -> untyped } -> untyped

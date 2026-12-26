@@ -318,6 +318,10 @@ module Renamable
   end
 
   RUN_TIME = "names a method at run time"
+  # How tydy starts the assumption of a call that the generator listed as
+  # reaching no controller. The list takes something about the gems' code for
+  # granted, so a rename that stands on it is counted apart from the others.
+  ON_GEMS = "the receiver has no type, and "
 
   # What one call of tydy said, with each blocker named: an untyped
   # receiver by the place its type was lost, any other blocker by its
@@ -388,7 +392,7 @@ module Renamable
     end
     failed = counts.fetch("tydy_failed")
     total = groups.values.sum { _1.fetch("methods") }
-    unless total + failed + counts.fetch("fixed_names") + counts.fetch("free_renamable") == counts.fetch("asked")
+    unless total + failed + counts.fetch("fixed_names") + counts.fetch("free_renamable") + counts.fetch("renamable_on_gems") == counts.fetch("asked")
       raise "the free refusals do not add up to the methods asked about"
     end
     { "places" => places, "tydy_failed" => failed, "groups" => groups.values.sort_by { [-_1["methods"], _1["kind"], _1["cause"]] } }
@@ -400,17 +404,25 @@ module Renamable
     rows.each { lines << "| #{_1.map { |cell| cell.to_s.gsub("|", "\\|") }.join(" | ")} |" }
   end
 
+  # The methods by tydy's verdict, and what Refusals makes of them.
+  def self.count(answers)
+    done = answers.reject { _1.renamable.nil? }
+    renamable, refused = done.partition(&:renamable)
+    on_gems, sure = renamable.partition { |answer| answer.assumptions.any? { _1["reason"].start_with?(ON_GEMS) } }
+    { "asked" => answers.size,
+      "renamable" => sure.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } },
+      "renamable_with_other_assumptions" => sure.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
+      "renamable_on_gems" => on_gems.size,
+      "refused" => refused.size, "tydy_failed" => answers.size - done.size, **Refusals.count(refused, sure) }
+  end
+
   def self.summary(run_folder, output, top:)
     answers = read_answers(run_folder, output)
     done = answers.reject { _1.renamable.nil? }
     renamable = done.select(&:renamable)
     refused = done.reject(&:renamable)
     run_time = done.count { |answer| answer.assumptions.any? { _1["reason"].end_with?(RUN_TIME) } }
-    counts = { "asked" => answers.size,
-               "renamable" => renamable.count { |answer| answer.assumptions.all? { _1["reason"].end_with?(RUN_TIME) } },
-               "renamable_with_other_assumptions" => renamable.count { |answer| answer.assumptions.any? { !_1["reason"].end_with?(RUN_TIME) } },
-               "refused" => refused.size, "tydy_failed" => answers.size - done.size }
-    counts.merge!(Refusals.count(refused, renamable))
+    counts = count(answers)
     # Only job artifacts may carry the examples, not the published summary.
     File.write("#{output}/free_refusals.json", JSON.pretty_generate(free_refusals(refused, counts)) + "\n")
     if (folder = compiled_templates(run_folder))
@@ -455,6 +467,7 @@ module Renamable
       ["asked", counts["asked"]],
       ["renamable, with no assumption but a name made at run time", counts["renamable"]],
       ["renamable, with other assumptions", counts["renamable_with_other_assumptions"]],
+      ["renamable only if no gem hands a controller on, in no share", counts["renamable_on_gems"]],
       ["refused", counts["refused"]],
       ["tydy failed", counts["tydy_failed"]]
     ])

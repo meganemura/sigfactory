@@ -1,14 +1,22 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "doubts/captured_self"
+require_relative "doubts/layout_names"
+require_relative "doubts/mail_folders"
+require_relative "doubts/partial_places"
+require_relative "doubts/view_writers"
 require_relative "literal"
 require "prism"
 require "set"
 require_relative "facts"
 require_relative "assigned"
 require_relative "results"
-require_relative "templates"
+require_relative "checker/templates"
 require_relative "closed_world"
+require_relative "outside_renders"
+require_relative "own_renders"
+require_relative "trees"
 
 module Sigfactory
   # Decides the type of each instance variable a template reads, from the
@@ -28,8 +36,7 @@ module Sigfactory
   # one in another controller of the template's full name keep the
   # variable untyped, with the reason.
   #
-  # Two further shapes are on by default, and off with
-  # SIGFACTORY_RENDER_CALLERS=0. A
+  # Two further shapes settle. A
   # `respond_to` whose block the text settles, and whose every arm
   # performs a response that renders no template, is no render of any
   # page: an arm with no block, or a block that returns without
@@ -47,8 +54,7 @@ module Sigfactory
   # controller method. Any other render outside an action stays
   # untyped with the same reason.
   #
-  # One further shape is on by default, and SIGFACTORY_HELPER_RENDERS=0
-  # turns it off. A helper whose `render` the text does not name is
+  # One further shape settles. A helper whose `render` the text does not name is
   # typed only when the helper forwards its parameters to that `render`, every call of the
   # helper in the texts and the templates is one this decision can see,
   # and every such call passes a literal template name. A splat, a
@@ -70,13 +76,26 @@ module Sigfactory
   # the view classes out. It knows Prism and the facts, and nothing of
   # the checker or files.
   module ViewVariables
-    # The variables Action Controller keeps out of the view: each of its
-    # protected instance variables starts with an underscore.
-    PROTECTED = /\A@_/ #: Regexp
+    # The variables no controller gives the view: the protected ones of
+    # Action Controller, which start with an underscore, and the buffer that
+    # Action View sets on the view itself and the code of every ERB template
+    # ends with. The buffer is no variable of the app's, so it is no row.
+    PROTECTED = /\A@(?:_|output_buffer\z)/ #: Regexp
 
     # The calls that end the request without a render of the action's
     # template, as a `return` after them does.
     HALTING = %i[redirect_to redirect_back redirect_back_or_to head render raise fail].to_set.freeze #: Set[Symbol]
+
+    # The variables of the view classes that may hold nil, by the view.
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Variable]) -> Hash[String, Array[String]]
+    def self.nilable(variables)
+      found = variables.select { |row| (type = row.type) && row.owner.match?(OWNERS) && Results.arms(type).include?("nil") }
+      found.group_by(&:owner).transform_values { |rows| rows.map(&:name).sort }
+    end
+
+    # The names of the view classes (Templates).
+    OWNERS = /\A#{Templates::VIEWS}::|\A#{Templates::SHARED}::/ #: Regexp
 
     # The keys of `render` that render no template.
     NO_TEMPLATE = %i[json plain html body inline xml js nothing].to_set.freeze #: Set[Symbol]
@@ -90,6 +109,14 @@ module Sigfactory
     # The templates Action View may take as a layout: one looked up under
     # `layouts/`, or named by a path this matches (Layouts#_normalize_layout).
     LAYOUT = /\blayouts/ #: Regexp
+
+    # The classes of Rails that a controller or a mailer of the app ends in.
+    ROOTS = %w[ActionController::Base ActionController::API ActionMailer::Base].freeze #: Array[String]
+
+    # The calls on self that render the page of the action that runs.
+    DEFAULTS = %i[default_render respond_with].freeze #: Array[Symbol]
+    # The calls on self that can render a page.
+    SELF_RENDERS = [*OutsideRenders::RENDERS, *DEFAULTS, :respond_to, :mail].freeze #: Array[Symbol]
 
     # Macros whose symbol argument names a callback Rails runs. A
     # `skip_*` does not call the method; it still names it, so a symbol
@@ -127,14 +154,26 @@ module Sigfactory
       :target #: Target
     )
 
+    # A place that renders a template: an action of a controller, with the
+    # calls in it that render the template and whether its end does.
+    Page = Data.define(
+      :controller, #: String
+      :owner, #: String
+      :action, #: Symbol
+      :found, #: Assigned::Def
+      :calls, #: Array[Prism::CallNode]
+      :ends #: bool
+    )
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs templates: Array[Facts::Template]
     # @rbs variables: Array[Results::Variable]
     # @rbs assignments: Array[Results::Assignment]
-    #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
-    def self.decide(texts, facts, templates, variables, assignments)
-      Decision.new(texts, facts, templates, variables, assignments).variables
+    # @rbs replaced: Set[Symbol]?
+    #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment], ?replaced: Set[Symbol]?) -> Array[Results::Variable]
+    def self.decide(texts, facts, templates, variables, assignments, replaced: nil)
+      Decision.new(texts, facts, templates, replaced:).variables(variables, assignments)
     end
 
     # What a call of `render` renders, from its arguments.
@@ -184,26 +223,12 @@ module Sigfactory
       end
     end
 
-    # Whether the allowlist for renders outside an action is on: by
-    # default, and off with SIGFACTORY_RENDER_CALLERS=0.
-    #: () -> bool
-    def self.render_callers? = ENV["SIGFACTORY_RENDER_CALLERS"] != "0"
-
-    # Whether the allowlist for a helper `render` the text does not name is
-    # on: by default, and off with SIGFACTORY_HELPER_RENDERS=0.
-    #: () -> bool
-    def self.helper_renders? = ENV["SIGFACTORY_HELPER_RENDERS"] != "0"
-
-    # Whether the research allowlist for a helper's write that no call on
-    # the view runs is on.
-    #: () -> bool
-    def self.helper_write_calls? = ENV["SIGFACTORY_HELPER_WRITE_CALLS"] == "1"
-
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
     # block, an arm with no block, a variant arm, a statement that is no
     # arm, or an arm that can finish without performing all leave Rails
-    # to render a template, so they keep today's reading of `respond_to`.
+    # to render a template, so such a `respond_to` counts as a
+    # render of the page.
     # `defined` is true for a name the app defines, because a def of
     # `head` or `render` may return without performing.
     # @rbs call: Prism::CallNode
@@ -388,7 +413,7 @@ module Sigfactory
     def self.variables_of(text)
       reads = Set.new #: Set[String]
       writes = Set.new #: Set[String]
-      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = pending.pop)
         case node
         when Prism::InstanceVariableReadNode then reads << node.name.to_s
@@ -402,50 +427,32 @@ module Sigfactory
       [reads, writes]
     end
 
-    # Only a page whose first statement sets a scalar and whose remaining
-    # statements print that value and static markup. A read in a layout,
-    # partial or branch would need a proof about the paths to that read.
-    # @rbs template: Facts::Template
-    #: (Facts::Template) -> [String, Integer, String]?
-    def self.page_store(template)
-      code = template.code
-      return unless code && template.handler == "erb" && template.owners.one?
-      return if File.basename(template.path).start_with?("_") || template.path.include?("/layouts/")
+    # The calls that run an action of a controller by its name, and the
+    # methods of a controller that say what a name runs.
+    DISPATCHERS = %i[action process dispatch process_action method_for_action action_missing _find_action_name].freeze #: Array[Symbol]
+    private_constant :DISPATCHERS
 
-      parsed = Prism.parse(code)
-      return unless parsed.success?
+    # Whether the text runs an action with no route, as
+    # `ParcelsController.action(:page).call(env)` does, or changes what the
+    # name of one runs. A def counts where it hands a name on (`super`).
+    # @rbs text: String
+    #: (String) -> bool
+    def self.dispatches?(text)
+      return false unless text.match?(/\b(?:#{DISPATCHERS.join("|")})\b/)
 
-      rows = parsed.value.statements.body.dup
-      first = rows.shift
-      return unless first.is_a?(Prism::InstanceVariableWriteNode) && first.name != :@output_buffer
-      return unless rows.pop&.slice == "@output_buffer"
-
-      type = case first.value
-             when Prism::StringNode then "::String"
-             when Prism::SymbolNode then "::Symbol"
-             when Prism::IntegerNode then "::Integer"
-             else return
-             end
-      printed = false
-      rows.each do |row|
-        return unless row.is_a?(Prism::CallNode) && row.receiver&.slice == "@output_buffer" && !row.block
-
-        args = row.arguments&.arguments
-        return unless args && args.one?
-
-        value = args.fetch(0)
-        case row.name
-        when :safe_append=
-          return unless value.is_a?(Prism::CallNode) && value.name == :freeze && value.receiver.is_a?(Prism::StringNode) && !value.arguments && !value.block
-        when :append=
-          value = value.body.body.first if value.is_a?(Prism::ParenthesesNode) && value.body.is_a?(Prism::StatementsNode) && value.body.body.one?
-          return unless value.is_a?(Prism::InstanceVariableReadNode) && value.name == first.name
-
-          printed = true
-        else return
+      pending = [Trees.parse(text).value] #: Array[Prism::Node]
+      while (node = pending.pop)
+        case node
+        when Prism::CallNode
+          first, second = node.arguments&.arguments
+          return true if first && DISPATCHERS.include?(node.name)
+          return true if (ClosedWorld::METHOD_OBJECTS.include?(node.name) || (second && ClosedWorld::SENDS.include?(node.name))) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && DISPATCHERS.include?(Literal.symbol(first.unescaped))
+        when Prism::DefNode
+          return true if DISPATCHERS.include?(node.name) && (%i[method_for_action action_missing _find_action_name].include?(node.name) || !node.breadth_first_search { _1.is_a?(Prism::SuperNode) || _1.is_a?(Prism::ForwardingSuperNode) }.nil?)
         end
+        pending.concat(node.compact_child_nodes)
       end
-      [first.name.to_s, first.location.start_line, type] if printed
+      false
     end
 
     # The decision for one run: what every template, controller, and
@@ -455,13 +462,30 @@ module Sigfactory
       # @rbs @templates: Array[Facts::Template]
       # @rbs @rows: Hash[[String, String], Results::Variable]
       # @rbs @code: Assigned::Code
+      # @rbs @ahead: WrittenFirst?
       # @rbs @texts: Hash[String, String]
       # @rbs @sites: Array[Site]
+      # @rbs @moved: bool
+      # @rbs @folder_named: bool -- whether a text names the folder of a mail's page, or builds the options of a mail by keys that it computes
+      # @rbs @folder_moved: bool -- whether a mail that names no folder may look in another one than its mailer's
       # @rbs @actions: Hash[String, Set[[String, Integer]]]
       # @rbs @controllers: Hash[String, Facts::Controller]
       # @rbs @read: Hash[String, Set[String]]
       # @rbs @written: Set[String]
       # @rbs @by_path: Hash[String, Facts::Template]
+      # @rbs @may_run: Hash[String, Array[String]]
+      # @rbs @early: Hash[[String, String], String]
+      # @rbs @locals: Hash[[String, String], [String?]]
+      # @rbs @writers: ViewWriters?
+      # @rbs @layouts: Array[LayoutNames::Found]?
+      # @rbs @places: PartialPlaces?
+      # @rbs @pages: Hash[String, Array[Page]?] -- the places that render a template, by its path
+      # @rbs @dispatches: bool
+      # @rbs @away: Array[Site]? -- the renders in files that the check does not read
+      # @rbs @rendered: Hash[PartialPlaces::Place, Array[String]?] -- what each open render may render
+      # @rbs @lands: (^(String, String) -> bool)?
+      # @rbs @mixed: (^(String, String) -> bool)?
+      # @rbs @settled: (^(Results::Variable) -> Results::Variable)?
       # @rbs @safe: Hash[[String, String], [Array[String]?, String?]]
       # @rbs @writes: Hash[String, Array[Results::Assignment]]
       # @rbs @helper_targets: Hash[Site, Array[Target]?]
@@ -470,16 +494,17 @@ module Sigfactory
       # @rbs texts: Hash[String, String]
       # @rbs facts: Facts
       # @rbs templates: Array[Facts::Template]
-      # @rbs variables: Array[Results::Variable]
-      # @rbs assignments: Array[Results::Assignment]
-      #: (Hash[String, String], Facts, Array[Facts::Template], Array[Results::Variable], Array[Results::Assignment]) -> void
-      def initialize(texts, facts, templates, variables, assignments)
-        @writes = assignments.group_by(&:name)
+      # @rbs replaced: Set[Symbol]?
+      # @rbs ahead: WrittenFirst? -- which before_action writes a variable, by the def the booted app runs
+      #: (Hash[String, String], Facts, Array[Facts::Template], ?replaced: Set[Symbol]?, ?ahead: WrittenFirst?) -> void
+      def initialize(texts, facts, templates, replaced: nil, ahead: nil)
+        @ahead = ahead
+        @writes = {}
         @facts = facts
         @templates = templates.select(&:code)
-        @rows = variables.to_h { [[_1.owner, _1.name], _1] }
+        @rows = {}
         @texts = texts
-        @code = Assigned::Code.new(texts, @templates)
+        @code = Assigned::Code.new(texts, @templates, replaced:)
         @controllers = facts.controllers.to_h { [_1.name, _1] }
         @actions = facts.controllers.to_h do |controller|
           places = controller.actions.filter_map do |action|
@@ -489,7 +514,11 @@ module Sigfactory
           end
           [controller.name, places.to_set]
         end
-        @sites = texts.sort.flat_map { |path, text| sites(path, Prism.parse(text).value, nil, nil) }
+        @sites = texts.sort.flat_map { |path, text| sites(path, Trees.parse(text).value, nil, nil) }
+        @sites.concat(outside_sites(texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })))
+        @folder_named = texts.each_value.any? { _1.include?("template_path") || MailFolders.computed?(_1) }
+        @folder_moved = texts.each_value.any? { MailFolders.moved?(_1) }
+        @moved = texts.any? { |_, text| OutsideRenders.moves_pages?(text) }
         @read = {}
         @written = Set.new
         @templates.each do |template|
@@ -500,7 +529,7 @@ module Sigfactory
         # A template that another template renders by its full name runs
         # in that view, which is not known here.
         @templates.each do |template|
-          tree = Prism.parse(template.code.to_s).value
+          tree = Trees.parse(template.code.to_s).value
           sites(template.path, tree, nil, nil).each do |site|
             target = site.target
             next unless template_call?(site.call) && %i[unknown template].include?(target.kind)
@@ -510,6 +539,17 @@ module Sigfactory
         end
         @by_path = @templates.to_h { [_1.path, _1] }
         @safe = {}
+        @may_run = {}
+        @pages = {}
+        @early = {}
+        @locals = {}
+        @writers = nil
+        @layouts = nil
+        @places = nil
+        @rendered = {}
+        @lands = nil
+        @mixed = nil
+        @settled = nil
         # By identity: a Site compares by its members, nodes among them,
         # and the sites are made once, above.
         targets = {} #: Hash[Site, Array[Target]?]
@@ -517,8 +557,35 @@ module Sigfactory
         @helper_callers = {}
       end
 
-      #: () -> Array[Results::Variable]
-      def variables
+      # Why a variable of a view may be read before a write, by the view and
+      # the name, for the ones that `variables` last gave.
+      attr_reader :early #: Hash[[String, String], String]
+
+      # The rounds ask again with the rows and the writes of each round.
+      # What the texts say of the renders does not change with them, and to
+      # read it took seconds a round on a large app.
+      # @rbs rows: Array[Results::Variable]
+      # @rbs assignments: Array[Results::Assignment]
+      # @rbs lands: ^(String, String) -> bool -- whether a write by code of the second class can land on an object of the first
+      # @rbs settled: ^(Results::Variable) -> Results::Variable -- the variable with what a write by its name takes from it
+      # @rbs mixed: ^(String, String) -> bool -- whether an object made of the first class itself may have the module in it
+      #: (Array[Results::Variable], Array[Results::Assignment], ?lands: (^(String, String) -> bool)?, ?mixed: (^(String, String) -> bool)?, ?settled: (^(Results::Variable) -> Results::Variable)?) -> Array[Results::Variable]
+      def variables(rows, assignments, lands: nil, mixed: nil, settled: nil)
+        @early = {}
+        @lands = lands
+        @mixed = mixed
+        @settled = settled
+        @rows = rows.to_h { [[_1.owner, _1.name], _1] }
+        @writes = assignments.group_by(&:name)
+        # What a render of a record renders hangs on the types of the round.
+        before = @rendered
+        @rendered = {}
+        places.open.each { rendered_names(_1) }
+        unless @rendered == before
+          @safe = {}
+          @may_run = {}
+          @pages = {}
+        end
         classes = @templates.group_by { Templates.view_class(_1.owners, @facts.views) }
         classes.delete(Templates::ANY)
         classes.sort.flat_map do |view, members|
@@ -530,7 +597,211 @@ module Sigfactory
         end
       end
 
+      # Takes the rows as an earlier run decided them, where no round gives
+      # any: what `render @books` renders hangs on the type of @books. A row
+      # with no type may hold what a write by its name gives.
+      # @rbs rows: Array[Results::Variable]
+      #: (Array[Results::Variable]) -> void
+      def decided(rows)
+        return if @settled
+
+        @rows = rows.to_h { [[_1.owner, _1.name], _1] }
+        @settled = ->(one) { row(one.owner, one.name).then { |held| held && held.type.nil? } ? one.with(type: nil) : one }
+        @writes = @texts.flat_map { |path, text| text.include?("@") ? writes_in(path, Trees.of(text).value, nil) : [] }.group_by(&:name)
+      end
+
+      # The places that render each template of the view that reads the
+      # variable, by its path, nil where one may be a place that is no action:
+      # another method, a layout, or a render whose template the text does not
+      # name. The variable has to be one that `variables` typed, so no template
+      # writes it, and none is given where a helper of the view does.
+      # @rbs view: String
+      # @rbs name: String
+      # @rbs dispatches: bool -- whether code of the app runs an action that no route names
+      # @rbs away: Hash[String, String] -- the Ruby of the app that the check does not read, as an initializer
+      #: (String, String, ?dispatches: bool, ?away: Hash[String, String]) -> Hash[String, Array[Page]?]
+      def pages(view, name, dispatches: true, away: {})
+        @dispatches = dispatches
+        @away ||= away_sites(away)
+        return {} if @moved || @written.include?(name)
+
+        members = @templates.select { Templates.view_class(_1.owners, @facts.views) == view && @read.fetch(_1.path).include?(name) }
+        return {} if helpers_of(members).any? { |body| body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) } }
+
+        members.to_h { |template| [template.path, @pages.key?(template.path) ? @pages[template.path] : @pages[template.path] = pages_of(template, Set.new)] }
+      end
+
       private
+
+      # @rbs members: Array[Facts::Template]
+      #: (Array[Facts::Template]) -> Array[untyped]
+      def helpers_of(members)
+        names = members.flat_map(&:owners).uniq.flat_map { |owner| @facts.views.find { _1.owner == owner }&.helpers || [] }
+        names.uniq.filter_map { @code.modules["::#{_1.delete_prefix("::")}"] }
+      end
+
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      #: (Facts::Template, Set[String]) -> Array[Page]?
+      def pages_of(template, seen)
+        return if !seen.add?(template.path) || rendered_away?(template)
+        return pages_of_page(template) unless partial?(template)
+
+        renderers = template.rendered_by
+        return if renderers.nil? || renderers.empty?
+
+        (renderers + further_places(template).map(&:path)).uniq.flat_map do |path|
+          found = @by_path[path] or return nil
+          pages_of(found, seen.dup) || (return nil)
+        end
+      end
+
+      # The renders in files that the check does not read. An initializer may
+      # give every controller a method that renders a page of any of them, as
+      # `class ActionController::Base; def action_missing(*) = render(:show); end`
+      # does, and no action comes before that one.
+      # @rbs away: Hash[String, String]
+      #: (Hash[String, String]) -> Array[Site]
+      def away_sites(away)
+        found = outside_sites(away)
+        away.each do |path, text|
+          sites(path, Trees.of(text).value, nil, nil).each { found << _1 if OutsideRenders::RENDERS.include?(_1.call.name) || DEFAULTS.include?(_1.call.name) } if text.include?("render")
+        end
+        found
+      end
+
+      # Whether one of those may render the template, by the last part of the
+      # name it gives.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> bool
+      def rendered_away?(template)
+        named = File.basename(template.path).sub(/\..*\z/, "").delete_prefix("_")
+        (@away || []).any? do |site|
+          name = site.target.name
+          case site.target.kind
+          when :unknown, :default then true
+          when :other then partial?(template) && !site.call.arguments.nil? && site.call.arguments.slice.match?(/\bpartial\b/)
+          else name.nil? || File.basename(name) == named
+          end
+        end
+      end
+
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[Page]?
+      def pages_of_page(template)
+        owner = template.owners.first
+        controller = @controllers[owner.to_s] or return
+        return unless template.owners.one? && template.path.start_with?(VIEWS)
+
+        full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
+        return if full.match?(LAYOUT) || mailer?(controller.name)
+
+        action = File.basename(full)
+        family = family(controller.name)
+        others = running(template, controller, action, family)
+        return if others.is_a?(String)
+
+        all = [controller, *others]
+        outside = @sites.select { |site| (renders?(site, full, action, family) || from_afar?(site, full, action, family)) && all.none? { in_action?(site, _1.name) } }
+        # An action of another controller may name the page in full.
+        guests = @controllers.values.select { |one| outside.any? { in_action?(_1, one.name) } }
+        return unless outside.all? { |site| site.target.kind == :template && guests.any? { in_action?(site, _1.name) } } && guests.none? { mailer?(_1.name) }
+
+        found = all.flat_map { |one| pages_in(one, full, action) || (return nil) } + guests.flat_map { pages_named(_1, outside) }
+        found unless found.empty?
+      end
+
+      # The actions of the controller that render the page, nil where one has
+      # no def in the texts, or renders a page its text does not name.
+      # @rbs controller: Facts::Controller
+      # @rbs full: String
+      # @rbs action: String
+      #: (Facts::Controller, String, String) -> Array[Page]?
+      def pages_in(controller, full, action)
+        # Rails renders a page that has no action of its name too, with no code
+        # of an action before it, where a request may name it.
+        return if !controller.actions.include?(action) && routed?(controller.name, action)
+
+        controller.actions.sort.filter_map do |each|
+          own = each == action
+          found = @code.find(controller.name, each.to_sym)
+          if found.nil?
+            return nil if own
+
+            next
+          end
+          calls = action_sites(found.last, full, action, own, false)
+          next if calls.empty? && !own
+          return nil if calls.any? { |call| OutsideRenders::RENDERS.include?(call.name) && ViewVariables.target(call).kind == :unknown }
+
+          Page.new(controller: controller.name, owner: found.first, action: each.to_sym, found: found.last, calls:, ends: own)
+        end
+      end
+
+      # The actions of a controller that hold some of the renders.
+      # @rbs controller: Facts::Controller
+      # @rbs sites: Array[Site]
+      #: (Facts::Controller, Array[Site]) -> Array[Page]
+      def pages_named(controller, sites)
+        controller.actions.sort.filter_map do |each|
+          owner, found = @code.find(controller.name, each.to_sym)
+          next if owner.nil? || found.nil?
+
+          calls = sites.select { _1.path == found.path && _1.def_node&.location&.start_offset == found.node.location.start_offset }.map(&:call)
+          Page.new(controller: controller.name, owner:, action: each.to_sym, found:, calls:, ends: false) unless calls.empty?
+        end
+      end
+
+      # Whether a request may name the action: a route gives it, or gives no
+      # one name, or other code of the app runs actions by name.
+      # @rbs controller: String
+      # @rbs action: String
+      #: (String, String) -> bool
+      def routed?(controller, action)
+        return true if @dispatches || @code.find(controller, action.to_sym)
+
+        @facts.routes.any? do |route|
+          route.controller == "*" || (route.controller == controller && (route.action == action || route.reason == "the action is not fixed"))
+        end
+      end
+
+      # The renders that no action and no method on self runs, each in no def,
+      # so that no write comes before it. It counts as a render of every page
+      # it can name, and one that a send runs names none.
+      # @rbs texts: Hash[String, String]
+      #: (Hash[String, String]) -> Array[Site]
+      def outside_sites(texts)
+        found = texts.sort.flat_map { |path, text| OutsideRenders.scan(text).map { [path, _1] } } #: Array[[String, OutsideRenders::Found]]
+        handed = found.any? { |_, each| !each.named } && texts.each_value.any? { OutsideRenders.hands_on?(_1) }
+        own = OwnRenders.new(texts)
+        found.filter_map do |path, each|
+          next unless each.named || (handed && !own.own?(path, each.call))
+
+          target = each.sent ? Target.new(kind: :unknown, name: nil) : ViewVariables.target(each.call)
+          # Which views a partial runs in, the facts say.
+          next if target.kind == :other
+
+          Site.new(call: each.call, path:, owner: rendering(each.call), def_node: nil, target:)
+        end
+      end
+
+      # The one controller that the first constant of a render's receiver
+      # names, as in `HeldController.renderer.render(:show)`.
+      # @rbs call: Prism::CallNode
+      #: (Prism::CallNode) -> String?
+      def rendering(call)
+        receiver = root(call)
+        return nil unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+
+        named = "::#{receiver.slice.delete_prefix("::")}"
+        found = @controllers.keys.select { _1.end_with?(named) }
+        found.first if found.one?
+      end
+
+      # What the first call of a chain stands on.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> Prism::Node?
+      def root(node) = node.is_a?(Prism::CallNode) ? root(node.receiver) : node
 
       # The type of the variable in the view, or nil and the reason.
       # @rbs view: String
@@ -539,217 +810,472 @@ module Sigfactory
       #: (String, Array[Facts::Template], String) -> [String?, String?]
       def decide(view, members, name)
         left = "so sigfactory leaves it untyped"
-        if @written.include?(name)
-          value = page_value(view, members, name) if ENV["SIGFACTORY_TEMPLATE_WRITES"] == "1"
-          return value ? [value, nil] : [nil, "a template writes it too, #{left}"]
-        end
+        return [nil, "a template writes it too, #{left}"] if @written.include?(name)
+        return [nil, "a text of the app changes the folders a controller finds its pages in, #{left}"] if @moved
 
-        stores = [] #: Array[String]
-        helper = helper_writing(members, name, stores)
-        return [nil, "the helper #{helper} writes it on the view, #{left}"] if helper
+        given, unknown = given_by_helpers(members, name)
+        return [nil, "#{unknown}, #{left}"] if unknown
 
         owners = [] #: Array[String]
+        early = nil #: String?
         members.sort_by(&:path).each do |template|
           found, reason = safe(template, name)
-          return [nil, "#{reason}, #{left}"] unless found
-
+          unless found
+            early ||= reason
+            found = may_run(template)
+          end
           owners |= found
         end
+        # A render that may come before the write reads nil.
+        given |= ["nil"] if early
+        @early[[view, name]] = early if early
         types = owners.sort.map do |owner|
           row = row(owner, name)
+          if row.nil? && early
+            other = written_unseen(owner, name)
+            return [nil, "#{early}, and #{other}, #{left}"] if other
+
+            next "nil"
+          end
           return [nil, "#{owner.delete_prefix("::")} never writes it, #{left}"] unless row
           type = row.type
           return [nil, "#{owner.delete_prefix("::")} leaves #{name} untyped, #{left}"] unless type
 
-          written(row, type)
+          type = written(row, type)
+          # In the view's class, self would be the view.
+          type = CapturedSelf.copied(type, row.owner) or return [nil, "the type of #{name} in #{owner.delete_prefix("::")} speaks of its own object, #{left}"]
+          type
         end
         return [nil, "no controller renders a template of #{view.delete_prefix("::")} that reads it, #{left}"] if types.empty?
 
-        type = Results.union(types + stores)
-        # The checker narrows no instance variable, and a template has no
-        # place for the note that narrows one in a def, so a guarded read
-        # of a value that can be nil would be flagged.
-        return [nil, "it can be nil (`#{type}`), and the checker does not narrow it after a test in a template, #{left}"] if Results.arms(type).include?("nil")
+        type = Results.union(types + given)
+        return [nil, "#{early}, #{left}"] if early && type == "nil"
+
+        # The checker narrows no instance variable, so a guarded read of a
+        # value that can be nil would be flagged, unless the template reads
+        # it through a local, which nothing may write behind its back.
+        if Results.arms(type).include?("nil") && (why = unnarrowed(members, name))
+          return [nil, "it can be nil (`#{type}`), and #{why}, #{left}"]
+        end
 
         Results.typed(type, "its type", ", #{left}")
       end
 
-      # The checker must have seen exactly this compiled assignment.
-      # A second template or an app write could introduce another value.
-      # @rbs view: String
+      # The types of what the helpers of a view that the members run in write
+      # to the variable, on the view itself, or none and the reason that one
+      # is not known.
       # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      #: (String, Array[Facts::Template], String) -> String?
-      def page_value(view, members, name)
-        return unless @facts.check_templates && members.one?
-        return if @facts.templates.any? { !_1.code || _1.unread }
-        return if @texts.values.any? { _1.include?(name) }
-
-        page = members.fetch(0)
-        return if @templates.any? { _1.path != page.path && _1.code.to_s.include?(name) }
-
-        store = ViewVariables.page_store(page)
-        return unless store && store.first == name
-
-        writes = @writes.fetch(name, [])
-        write = writes.first
-        return unless writes.one? && write && write.path == "#{page.path}.rb" && write.owner == view
-        return unless write.within == Templates::METHOD && !write.singleton && write.line == store[1] && write.type == store[2]
-        return if open_helper_writes?
-
-        write.type
-      end
-
-      # The first helper of a view that the members run in which writes
-      # the variable.
-      # @rbs members: Array[Facts::Template]
-      # @rbs name: String
-      # @rbs stores: Array[String]
-      #: (Array[Facts::Template], String, Array[String]) -> String?
-      def helper_writing(members, name, stores)
+      #: (Array[Facts::Template], String) -> [Array[String], String?]
+      def given_by_helpers(members, name)
         helpers = members.flat_map(&:owners).uniq.flat_map do |owner|
           @facts.views.find { _1.owner == owner }&.helpers || []
         end
-        owners = members.flat_map(&:owners).uniq
-        helpers.uniq.sort.find do |helper|
-          body = @code.modules["::#{helper.delete_prefix("::")}"] or next false
-          writes = body.defs.each_value.any? do |found|
-            Assigned::Code.writes(found.node).include?(name.to_sym) && !(ViewVariables.helper_write_calls? && unreached?(found.node.name, owners))
-          end
-          next false unless writes
+        given = [] #: Array[String]
+        helpers.uniq.sort.each do |helper|
+          own = "::#{helper.delete_prefix("::")}"
+          body = @code.modules[own] or next
+          next unless body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) }
 
-          values = helper_values(helper, name) if ENV["SIGFACTORY_HELPER_VIEW_WRITES"] == "1"
-          next true unless values
+          writes = @writes.fetch(name, []).select { _1.owner == own }
+          types = writes.map { |write| CapturedSelf.copied(write.type, own) || "untyped" }
+          return [[], "the helper #{helper} writes it on the view"] if types.empty? || types.any? { Results.arms(_1).include?("untyped") }
 
-          stores.concat(values)
-          false
+          given |= types
         end
+        [given, nil]
       end
 
-      # Accept one complete helper file. A reopened module could hide an
-      # earlier body in the method index. A second use of the constant
-      # could install the same writer elsewhere, even through an alias.
-      # @rbs helper: String
+      # Whether self in the class or module may be a view.
+      # @rbs one: String
+      #: (String) -> bool
+      def on_view?(one)
+        lands = @lands or return true
+        # The one class of a template that several controllers render is in
+        # RBS alone: at run time it is the view of each of them.
+        @facts.views.any? { |view| lands.call("#{Templates::VIEWS}#{view.owner}", one) }
+      end
+
+      # Why the checker would not see a test of the variable in the members,
+      # or nil: a template that no local can stand in for it in, or one of the
+      # same views that calls a helper which writes the variable meanwhile.
+      # @rbs members: Array[Facts::Template]
       # @rbs name: String
-      #: (String, String) -> Array[String]?
-      def helper_values(helper, name)
-        short = helper.delete_prefix("::")
-        return unless short.match?(/\A[A-Z]\w*\z/)
-        hosts = @facts.views.filter_map do |view|
-          "#{view.owner.delete_prefix("::")}::HelperMethods" if view.helpers.include?(helper)
-        end
-        return if @facts.namespaces.any? do |space|
-          mixed = space.extends + space.prepends
-          mixed += space.includes unless hosts.include?(space.name.delete_prefix("::"))
-          mixed.any? { _1.delete_prefix("::") == short }
-        end
+      #: (Array[Facts::Template], String) -> String?
+      def unnarrowed(members, name)
+        odd = members.find { |one| (@locals[[one.path, name]] ||= [Templates.local_of(one.code.to_s, name)]).first.nil? }
+        return "the checker does not narrow it after a test in #{odd.path}" if odd
 
-        files = @texts.select { |_path, text| text.include?(short) }
-        return unless files.size == 1
+        writers = @writers ||= ViewWriters.new(@texts) { |one| on_view?(one) }
+        names = writers.names(name) or return "a method of the app that writes it may run after a test"
+        return if names.empty?
 
-        path, source = files.to_a.fetch(0)
-        return unless path.start_with?("app/helpers/") && source.split(short, -1).size == 2
-        return if @templates.any? { _1.code.to_s.include?(short) }
-
-        parsed = Prism.parse(source)
-        rows = parsed.value.statements.body
-        mod = rows.first
-        return unless parsed.success? && rows.one? && mod.is_a?(Prism::ModuleNode) && mod.constant_path.slice == short
-
-        body = mod.body
-        return unless body.is_a?(Prism::StatementsNode) && body.body.one?
-
-        node = body.body.first
-        return unless node.is_a?(Prism::DefNode) && !node.receiver && !node.parameters
-
-        statements = node.body
-        return unless statements.is_a?(Prism::StatementsNode)
-
-        types = [] #: Array[String]
-        statements.body.each do |store|
-          return unless store.is_a?(Prism::InstanceVariableWriteNode) && store.name.to_s == name
-
-          case store.value
-          when Prism::StringNode then types << "::String"
-          when Prism::SymbolNode then types << "::Symbol"
-          when Prism::IntegerNode then types << "::Integer"
-          else return
-          end
-        end
-        return if types.empty? || open_helper_writes?
-
-        types
+        owners = members.flat_map(&:owners).to_set
+        found = @templates.find { |one| (one.owners.empty? || one.owners.any? { owners.include?(_1) }) && ViewWriters.run_by?(one.code.to_s, names) }
+        "#{found.path} may change it after a test" if found
       end
 
-      # Reflection from another file or template can install a writer
-      # without spelling the helper's name or an assignment to the ivar.
-      INDIRECT_WRITES = (ClosedWorld::SENDS + ClosedWorld::METHOD_OBJECTS + ClosedWorld::BODIES +
-        ClosedWorld::STRING_EVALS + %i[instance_variable_set remove_instance_variable define_method
-                                      define_singleton_method const_get constantize safe_constantize binding
-                                      alias_method attr_writer attr_accessor]).freeze #: Array[Symbol]
+      # The controllers whose views may run the template, whatever the order
+      # of their writes: all of them where no text says which.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[String]
+      def may_run(template) = @may_run[template.path] ||= read_may_run(template, Set.new)
 
-      #: () -> bool
-      def open_helper_writes?
-        (@texts.values + @templates.map { _1.code.to_s }).any? do |text|
-          result = Prism.parse(text)
-          next true unless result.success?
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      #: (Facts::Template, Set[String]) -> Array[String]
+      def read_may_run(template, seen)
+        return [] unless seen.add?(template.path)
 
-          pending = [result.value] #: Array[Prism::Node]
-          pending.any? do |node|
-            pending.concat(node.compact_child_nodes)
-            case node
-            when Prism::CallNode then INDIRECT_WRITES.include?(node.name)
-            when Prism::SymbolNode, Prism::StringNode then INDIRECT_WRITES.include?(Literal.symbol(node.unescaped))
-            when Prism::AliasMethodNode then Assigned::Code.literal_name(node.old_name).nil?
-            else false
+        if partial?(template)
+          renderers = template.rendered_by || []
+          return placed(template, seen) if renderers.empty?
+
+          known = renderers.flat_map { |one| one.start_with?("::") ? running_views(one) : views_of(one, seen) }
+          return further_places(template).reduce(known.uniq) { |found, place| found | views_at(place.path, place.owner, place.def_node, place.module, seen, Set.new) }
+        end
+        owner = template.owners.first
+        return @controllers.keys unless owner && template.owners.size == 1 && @controllers.key?(owner) && template.path.start_with?(VIEWS)
+
+        full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
+        return layout_users(full, owner) if full.match?(LAYOUT)
+
+        family = family(owner)
+        action = File.basename(full)
+        others = @sites.select do |site|
+          renders?(site, full, action, family) || from_afar?(site, full, action, family)
+        end
+        (running_views(owner) + others.flat_map { |site| @by_path.key?(site.path) ? views_of(site.path, seen) : running_views(site.owner) }).uniq
+      end
+
+      # Whether a render that no class near the page's controller holds may be
+      # one of the page, since it may name the page in full: `render(name)`
+      # with a name the text does not give, or a mail whose folder and name
+      # the text gives, or may give.
+      # @rbs site: Site
+      # @rbs full: String
+      # @rbs action: String
+      # @rbs family: Set[String]
+      #: (Site, String, String, Set[String]) -> bool
+      def from_afar?(site, full, action, family)
+        return mails?(site, full) if site.call.name == :mail
+        return false if site.target.kind != :unknown || renders?(site, full, action, family)
+
+        helper_targets(site)&.any? { |one| page_target?(one, full, action) } != false
+      end
+
+      # Whether a mail may take the page for its text. A mailer looks in its
+      # own folder unless `template_path:` names another, so a mail given a
+      # hash that the text does not show counts only in an app that writes
+      # that name somewhere, and one that names no folder only where a text
+      # moves a mailer's pages for all its mails (MailFolders).
+      # @rbs site: Site
+      # @rbs full: String
+      #: (Site, String) -> bool
+      def mails?(site, full)
+        given = site.call.arguments&.arguments || []
+        pairs = given.flat_map { |one| one.is_a?(Prism::KeywordHashNode) || one.is_a?(Prism::HashNode) ? one.elements : [nil] }
+        named = {} #: Hash[String, Prism::Node]
+        pairs.each do |pair|
+          return @folder_named unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+
+          named[key.unescaped] = pair.value
+        end
+        path, name = %w[template_path template_name].map { named.fetch(_1, nil) }
+        return false unless path || @folder_moved
+
+        folder = path && ViewVariables.literal(path)
+        page = name && ViewVariables.literal(name)
+        (folder.nil? || folder == File.dirname(full)) && (page.nil? || page == File.basename(full))
+      end
+
+      # The controllers in whose views a partial may run that not every known
+      # render settles: those of each place that may render it, and those of
+      # its folder, where a library's page may ask for it by its bare name.
+      # @rbs template: Facts::Template
+      # @rbs seen: Set[String]
+      #: (Facts::Template, Set[String]) -> Array[String]
+      def placed(template, seen)
+        owner = template.owners.first
+        return @controllers.keys unless owner && template.owners.one? && @controllers.key?(owner) && template.path.start_with?(VIEWS) && @facts.templates.all?(&:code)
+
+        (places.named(PartialPlaces.name(template.path)) + open_places(template)).uniq.reduce(running_views(owner)) do |found, place|
+          found | views_at(place.path, place.owner, place.def_node, place.module, seen, Set.new)
+        end
+      end
+
+      #: () -> PartialPlaces
+      def places
+        @places ||= PartialPlaces.new(@texts.merge(@templates.to_h { [_1.path, _1.code.to_s] })) do |one|
+          on_view?(one) || @facts.views.any? { |view| @lands&.call(view.owner, one) }
+        end
+      end
+
+      # The places that may render the partial beside the callers in the facts,
+      # which hold each template and controller that spells it.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[PartialPlaces::Place]
+      def further_places(template)
+        full = template.path.delete_prefix(VIEWS).sub(%r{(\A|/)_([^/]*)\z}, '\1\2').sub(/\.[^\/]*\z/, "")
+        spelled = places.named(PartialPlaces.name(template.path)).select do |place|
+          text = place.given && PartialPlaces.literal(place.given)
+          next true unless text
+
+          # A name with no folder is looked up in the folders of the page's
+          # controller, which the facts have done for a template.
+          text.include?("/") ? text.delete_prefix("/").sub(/\..*\z/, "") == full : !@by_path.key?(place.path)
+        end
+        (spelled + open_places(template)).uniq
+      end
+
+      # The renders that do not spell what they render and may render the
+      # partial: not one whose value is known to name others.
+      # @rbs template: Facts::Template
+      #: (Facts::Template) -> Array[PartialPlaces::Place]
+      def open_places(template)
+        name = PartialPlaces.name(template.path)
+        places.open.reject { |place| rendered_names(place)&.none?(name) }
+      end
+
+      # Until the names of a place are known, they may be any: what a place
+      # renders can hang on the views that it is in, and those on it.
+      # @rbs place: PartialPlaces::Place
+      #: (PartialPlaces::Place) -> Array[String]?
+      def rendered_names(place)
+        return @rendered[place] if @rendered.key?(place)
+
+        @rendered[place] = nil
+        @rendered[place] = rendered_at(place)
+      end
+
+      # The names of the partials that a render of a value may render, nil
+      # where that is not known: an instance variable that every write gives a
+      # literal, or that holds records, which name the partial of their class,
+      # and a helper that hands its own argument on.
+      # @rbs place: PartialPlaces::Place
+      #: (PartialPlaces::Place) -> Array[String]?
+      def rendered_at(place)
+        given = place.given
+        if given.is_a?(Prism::InstanceVariableReadNode)
+          name = given.name.to_s
+          owners = views_at(place.path, place.owner, place.def_node, place.module, Set.new, Set.new)
+          return if owners.any? { set_by_name?(_1, name) }
+
+          return names_kept(name) || names_of_records(owners, name)
+        end
+
+        node = place.def_node
+        return unless place.module && node && @code.modules.key?(place.owner.to_s)
+        return if helper_opaque_reach?(node.name) || helper_named_elsewhere?(node.name)
+
+        callers = helper_callers(node.name)
+        return [] if callers.empty?
+
+        return unless given && hands_first_on?(node, given) && callers.all? { settled_helper_caller?(_1) }
+
+        callers.flat_map { |caller| PartialPlaces.names(caller.fetch(:call).copy(name: :render)) || (return nil) }
+      end
+
+      # Whether a def renders its own first argument, or all of them.
+      # @rbs node: Prism::DefNode
+      # @rbs given: Prism::Node
+      #: (Prism::DefNode, Prism::Node) -> bool
+      def hands_first_on?(node, given)
+        calls = [node] #: Array[Prism::Node]
+        while (one = calls.pop)
+          return forwarded_render?(node, one) if one.is_a?(Prism::CallNode) && PartialPlaces::RENDERS.include?(one.name) && one.arguments&.arguments&.any? { _1.equal?(given) }
+
+          calls.concat(one.compact_child_nodes)
+        end
+        false
+      end
+
+      # The names that the literals written to an instance variable give, as
+      # `@above = "active"` or `@above = { partial: "active" }`.
+      # @rbs name: String
+      #: (String) -> Array[String]?
+      def names_kept(name)
+        nodes = [*@texts.values, *@templates.map { _1.code.to_s }].select { _1.include?(name) }.flat_map { Assigned::Code.write_nodes(Trees.parse(_1).value) }
+        nodes = nodes.select { Assigned::Code.written_names([_1]).include?(name.to_sym) }
+        return if nodes.empty? || changed_elsewhere?(name)
+
+        nodes.flat_map do |node|
+          value = node.value if node.is_a?(Prism::InstanceVariableWriteNode) || node.is_a?(Prism::InstanceVariableOrWriteNode)
+          value = value.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.slice == "partial:" }&.then { _1.value if _1.is_a?(Prism::AssocNode) } if value.is_a?(Prism::HashNode)
+          text = value && PartialPlaces.literal(value) or return
+          text.empty? ? [] : [PartialPlaces.name(text)]
+        end
+      end
+
+      # What a test of a name calls on it.
+      TESTS = %i[nil? present? blank? ! == !=].to_set.freeze #: Set[Symbol]
+
+      # Whether a literal in the variable may hold other text by the time it is
+      # rendered: a writer of its name gives one, or it is read anywhere but in
+      # a render and in a test, as `@above << "row"` reads it.
+      # @rbs name: String
+      #: (String) -> bool
+      def changed_elsewhere?(name)
+        bare = Regexp.escape(name.delete_prefix("@"))
+        [*@texts.values, *@templates.map { _1.code.to_s }].any? do |text|
+          next false unless text.include?(name.delete_prefix("@"))
+          next true if text.scrub.match?(/\battr(?:_accessor|_writer)?\b[^\n]*\b#{bare}\b/)
+
+          text.include?(name) && read_elsewhere?(Trees.of(text).value, name.to_sym)
+        end
+      end
+
+      # @rbs tree: Prism::Node
+      # @rbs name: Symbol
+      #: (Prism::Node, Symbol) -> bool
+      def read_elsewhere?(tree, name)
+        known = [] #: Array[Prism::Node?]
+        nodes = [tree] #: Array[Prism::Node]
+        while (node = nodes.pop)
+          case node
+          when Prism::CallNode
+            known << node.receiver if TESTS.include?(node.name)
+            if PartialPlaces::RENDERS.include?(node.name)
+              given = node.arguments&.arguments || []
+              known.concat(given)
+              given.each { |one| one.elements.each { known << _1.value } if one.is_a?(Prism::KeywordHashNode) }
             end
+          when Prism::IfNode, Prism::UnlessNode then known << node.predicate
+          when Prism::AndNode then known << node.left
+          when Prism::InstanceVariableReadNode then return true if node.name == name && known.none? { _1.equal?(node) }
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+        false
+      end
+
+      # The names of the partials of the records that an instance variable
+      # holds in the views of the place.
+      # @rbs owners: Array[String]
+      # @rbs name: String
+      #: (Array[String], String) -> Array[String]?
+      def names_of_records(owners, name)
+        # A class may name another partial, or an inflection its own words.
+        return if @texts.each_value.any? { _1.match?(/to_partial_path|\bacronym\b/) }
+
+        types = owners.filter_map do |owner|
+          row = row(owner, name)
+          # A class above the one that writes the variable holds nil there,
+          # and a render of nil raises.
+          next if row.nil? && written_unseen(owner, name).nil?
+
+          row&.type or return
+        end
+        return if types.empty?
+
+        types.flat_map { Results.arms(_1) }.uniq.reject { _1 == "nil" }.flat_map do |arm|
+          model = arm[/\A(?:::Array\[)?::([\w:]+?)(?:::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))?\]?\z/, 1]
+          return unless model && @facts.models.any? { _1.name.delete_prefix("::") == model }
+
+          ["::#{model}", *@code.family("::#{model}")].uniq.map do |one|
+            one.split("::").last.to_s.gsub(/([A-Z\d]+)(?=[A-Z][a-z])|([a-z\d])(?=[A-Z])/) { "#{_1}_" }.downcase
           end
         end
       end
 
-      # Whether no call on a view of these owners can run the helper
-      # method (SIGFACTORY_HELPER_WRITE_CALLS=1), so its writes never land
-      # on that view. Every call of the name the texts and the templates
-      # hold must be settled: one on self or with no receiver in a
-      # template whose owners are none of these, or in a helper def that
-      # is itself unreached. A call with another receiver, one in a
-      # controller or any other class, one in a template with no owner,
-      # a second def of the name, a send or method that can reach it, and
-      # any symbol or string of the name keep the write. A cycle keeps it.
-      # Action View calls a route helper by a name it builds
-      # (polymorphic_url), and Ruby calls the methods every object has, so
-      # a name ending in _path or _url, or one Object answers, keeps it.
-      # Like the helper renders, this stands on Action View calling no
-      # other method of the app's helpers by a name of its own.
-      # @rbs method: Symbol
-      # @rbs owners: Array[String]
-      # @rbs seen: Set[Symbol]
-      #: (Symbol, Array[String], ?Set[Symbol]) -> bool
-      def unreached?(method, owners, seen = Set.new)
-        return false unless seen.add?(method)
-        return false if method.end_with?("_path", "_url") || Object.method_defined?(method) || Object.private_method_defined?(method)
-        return false if @facts.templates.any? { _1.code.nil? }
-        return false unless @code.modules.values.count { _1.defs.key?(method) } == 1 && @code.classes.values.none? { _1.defs.key?(method) }
-        return false if helper_opaque_reach?(method) || helper_named_elsewhere?(method)
+      # Whether code may write the variable of the class by its name.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def set_by_name?(owner, name)
+        settled = @settled
+        !settled.nil? && settled.call(Results::Variable.new(owner:, name:, type: "nil", reason: nil)).type.nil?
+      end
 
-        helper_callers(method).all? do |caller|
-          call = caller.fetch(:call)
-          next false unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+      # The controllers whose views the code at a place may render in: the
+      # template's, the class's own, or those of each caller of a helper.
+      # @rbs path: String
+      # @rbs owner: String?
+      # @rbs node: Prism::DefNode?
+      # @rbs in_module: bool
+      # @rbs seen: Set[String] -- the templates read on the way
+      # @rbs helpers: Set[Symbol] -- the helpers read on the way
+      #: (String, String?, Prism::DefNode?, bool, Set[String], Set[Symbol]) -> Array[String]
+      def views_at(path, owner, node, in_module, seen, helpers)
+        return views_of(path, seen) if @by_path.key?(path)
+        return running_views(owner) unless in_module && owner && node && @code.modules.key?(owner)
 
-          template = @by_path.fetch(caller.fetch(:path), nil)
-          if template
-            !template.owners.empty? && (template.owners & owners).empty?
-          else
-            node = caller.fetch(:def_node)
-            owner = caller.fetch(:owner)
-            next false unless node && owner && caller.fetch(:module)
+        name = node.name
+        return [] unless helpers.add?(name)
+        return @controllers.keys if helper_opaque_reach?(name) || helper_named_elsewhere?(name)
 
-            found = @code.modules[owner]&.defs&.[](node.name)
-            next false unless found && found.path == caller.fetch(:path) && found.node.location.start_offset == node.location.start_offset
-
-            unreached?(node.name, owners, seen.dup)
-          end
+        hosts = @controllers.keys.select { @code.chain(_1).include?(owner) }.flat_map { running_views(_1) }
+        helper_callers(name).reduce(hosts) do |found, caller|
+          found | views_at(caller.fetch(:path), caller.fetch(:owner), caller.fetch(:def_node), caller.fetch(:module), seen, helpers)
         end
+      end
+
+      # A template renders another in its own view.
+      # @rbs path: String
+      # @rbs seen: Set[String]
+      #: (String, Set[String]) -> Array[String]
+      def views_of(path, seen)
+        template = @by_path[path] or return @controllers.keys
+        read_may_run(template, seen)
+      end
+
+      # The controllers whose objects run code of a class, all of them where
+      # it is none of theirs.
+      # @rbs owner: String?
+      #: (String?) -> Array[String]
+      def running_views(owner)
+        return @controllers.keys unless owner && @controllers.key?(owner)
+
+        family(owner).select { @controllers.key?(_1) }.to_a
+      end
+
+      # The writes a text shows, each with the class around it, or none where
+      # a block may run on another object, as one of class_eval does.
+      # @rbs path: String
+      # @rbs node: Prism::Node
+      # @rbs owner: String?
+      #: (String, Prism::Node, String?) -> Array[Results::Assignment]
+      def writes_in(path, node, owner)
+        inside = owner
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          own = node.constant_path.slice
+          inside = own.start_with?("::") ? own : "#{owner}::#{own}"
+        elsif node.is_a?(Prism::SingletonClassNode) || (node.is_a?(Prism::CallNode) && node.block && node.name.match?(/eval|exec|\Anew\z|define/)) then inside = nil
+        end
+        found = Assigned::Code.written_names([node]).map { Results::Assignment.new(path:, line: node.location.start_line, owner:, name: _1.to_s, type: "untyped", input: nil, within: nil, singleton: false, built: false) }
+        node.compact_child_nodes.reduce(found) { |all, child| all + writes_in(path, child, inside) }
+      end
+
+      # What may write the variable on a controller that has no row for it,
+      # or nil where nothing does, so that a read gives nil: a write of the
+      # texts that lands on it, a signature's declaration, or a library's
+      # class or module that is not Rails' own.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> String?
+      def written_unseen(owner, name)
+        chain = @code.chain(owner)
+        into = @mixed
+        write = @writes.fetch(name, []).find do |each|
+          writer = each.owner or next true
+          chain.include?(writer) || (@code.modules.key?(writer) && (into.nil? || into.call(owner, writer)))
+        end
+        return "the write at #{write.path}:#{write.line} may land on #{owner.delete_prefix("::")}" if write
+
+        return "a write by its name may land on #{owner.delete_prefix("::")}" if set_by_name?(owner, name)
+
+        klass = owner.delete_prefix("::")
+        seen = Set.new #: Set[String]
+        until ROOTS.include?(klass)
+          found = @facts.namespace(klass) if seen.add?(klass)
+          return "#{klass}, a class of a library, may write it" unless found
+
+          mixed = [*found.includes, *found.prepends].map { "::#{_1.delete_prefix("::")}" }.find { !@code.modules.key?(_1) && !@facts.namespace(_1.delete_prefix("::")) }
+          return "#{mixed.delete_prefix("::")}, a module of a library, may write it" if mixed
+
+          klass = found.superclass.to_s.delete_prefix("::")
+        end
+        nil
       end
 
       # The controllers whose views run the template on a path that wrote
@@ -785,6 +1311,17 @@ module Sigfactory
 
           owners |= inner
         end
+        # A render in a helper, or one that gets the name in a value, is no
+        # caller in the facts.
+        further_places(template).each do |place|
+          next if renderers.include?(place.path)
+
+          found = @by_path[place.path] or return [nil, "#{place.path} may render #{template.path}"]
+          inner, reason = safe(found, name, seen)
+          return [nil, reason] unless inner
+
+          owners |= inner
+        end
         [owners, nil]
       end
 
@@ -803,11 +1340,14 @@ module Sigfactory
         full = template.path.delete_prefix(VIEWS).sub(/\.[^\/]*\z/, "")
         action = File.basename(full)
         mailer = mailer?(owner)
-        return safe_layout(template, name, owner, mailer) if full.match?(LAYOUT)
+        return safe_layout(template, name, layout_users(full, owner)) if full.match?(LAYOUT)
         family = family(owner)
+        others = running(template, controller, action, family)
+        return [nil, others] if others.is_a?(String)
+
         @sites.each do |site|
           next unless renders?(site, full, action, family)
-          next if in_action?(site, owner)
+          next if [controller, *others].any? { |each| in_action?(site, each.name) }
           next if allowed_outside?(site, name, owner, full, action)
           helper = allowed_helper?(site, name, owner, template, full, action)
           next if helper == true
@@ -818,62 +1358,46 @@ module Sigfactory
 
           return [nil, "#{place} renders #{template.path} outside an action of #{owner.delete_prefix("::")}"]
         end
-        descendant = @controllers.values.find { _1.name != owner && family.include?(_1.name) && _1.actions.include?(action) }
-        if descendant
-          if ENV["SIGFACTORY_SHARED_VIEW_VARIABLES"] == "1" && !mailer
-            return shared_page(controller, family, full, action, name)
-          end
-          return [nil, "#{descendant.name.delete_prefix("::")} runs the action #{action} too"]
+        far = @sites.find { |site| from_afar?(site, full, action, family) && !allowed_outside?(site, name, owner, full, action) }
+        return [nil, "#{far.path}:#{far.call.location.start_line} renders a template the text does not name"] if far
+
+        owners, reason = page_actions(controller, full, action, name, mailer, template.path)
+        return [nil, reason] unless owners
+
+        others.each do |each|
+          found, reason = page_actions(each, full, action, name, mailer, template.path)
+          return [nil, reason] if found.nil? && reason != unrendered(each.name, template.path)
+
+          owners += found.to_a
         end
-        page_actions(controller, full, action, name, mailer, template.path)
+        [owners, nil]
       end
 
-      # An inherited page can run in a different controller's view. Check
-      # the actual action definitions and helper sets for every receiver.
+      # The other controllers that render the owner's page, or the reason one
+      # may that the facts do not name. A controller finds a page in its own
+      # folder and in those of the classes above it, so one below the owner
+      # may render the page and one above it may not, and the booted app says
+      # which do for an action of the page's name.
+      # @rbs template: Facts::Template
       # @rbs controller: Facts::Controller
-      # @rbs family: Set[String]
-      # @rbs full: String
       # @rbs action: String
-      # @rbs name: String
-      #: (Facts::Controller, Set[String], String, String, String) -> [Array[String]?, String?]
-      def shared_page(controller, family, full, action, name)
+      # @rbs family: Set[String]
+      #: (Facts::Template, Facts::Controller, String, Set[String]) -> (Array[Facts::Controller] | String)
+      def running(template, controller, action, family)
         owner = controller.name
-        hosts = @controllers.values.select { family.include?(_1.name) && (@code.descends?(_1.name, owner) || _1.actions.include?(action)) }
-        @sites.each do |site|
-          next unless renders?(site, full, action, family)
-
-          place = "#{site.path}:#{site.call.location.start_line}"
-          return [nil, "#{place} can render outside a literal action"] unless site.call.name == :render &&
-            %i[action template].include?(site.target.kind) && hosts.all? { in_action?(site, _1.name) }
+        near = @controllers.values.select { _1.name != owner && family.include?(_1.name) }.sort_by(&:name)
+        listed = template.default_render
+        unless listed.include?("#{owner}##{action}")
+          first = near.find { _1.actions.include?(action) }
+          return "#{first.name.delete_prefix("::")} runs the action #{action} too" if first
         end
-
-        hosts.each do |host|
-          # Only follow fallback from a child to its parent. A page in a
-          # child's directory needs separate evidence about lookup paths.
-          unless @code.descends?(host.name, owner) && host.actions.include?(action)
-            return [nil, "#{host.name} may reach #{full} through a different action"]
-          end
-          view = @facts.views.find { _1.owner == host.name }
-          return [nil, "#{host.name} has no known view"] unless view
-          view.helpers.each do |helper|
-            body = @code.modules["::#{helper.delete_prefix("::")}"] or next
-            if body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) }
-              return [nil, "the helper #{helper} writes it on the view"]
-            end
-          end
-
-          host.actions.each do |each|
-            found = @code.find(host.name, each.to_sym)&.last
-            place = host.defined[each]
-            unless found && place && place.path == found.path && place.line == found.node.location.start_line
-              return [nil, "#{host.name}##{each} has no matching action definition"]
-            end
-          end
-          checked, reason = page_actions(host, full, action, name, false, full)
-          return [nil, reason] unless checked
-        end
-        [hosts.map(&:name), nil]
+        near.select { |each| listed.include?("#{each.name}##{action}") || (!each.actions.include?(action) && @code.descends?(each.name, owner)) }
       end
+
+      # @rbs owner: String
+      # @rbs path: String
+      #: (String, String) -> String
+      def unrendered(owner, path) = "no action of #{owner.delete_prefix("::")} renders #{path}"
 
       # @rbs controller: Facts::Controller
       # @rbs full: String
@@ -905,7 +1429,7 @@ module Sigfactory
           reached = true
           return [nil, "the action #{action}, which only the template makes, can render it before a write"] unless entered?(controller, action, name)
         end
-        return [nil, "no action of #{owner.delete_prefix("::")} renders #{path}"] unless reached
+        return [nil, unrendered(owner, path)] unless reached
 
         [[owner], nil]
       end
@@ -915,17 +1439,15 @@ module Sigfactory
       # a render outside an action, as a callback's or a rescue handler's:
       # any controller may name it (`layout`, `render layout:`), and one that
       # inherits it renders it with no site of its own. So its variable is
-      # typed only where every controller of the app of the kind writes the
-      # variable before any action runs (always_entered?), and no render
+      # typed only where every controller that may take the file (layout_users)
+      # writes the variable before any action runs (always_entered?), and no render
       # outside an action and a template can run before that.
       # @rbs template: Facts::Template
       # @rbs name: String
-      # @rbs owner: String
-      # @rbs mailer: bool
-      #: (Facts::Template, String, String, bool) -> [Array[String]?, String?]
-      def safe_layout(template, name, owner, mailer)
-        @controllers.values.sort_by(&:name).each do |controller|
-          next unless mailer?(controller.name) == mailer
+      # @rbs users: Array[String]
+      #: (Facts::Template, String, Array[String]) -> [Array[String]?, String?]
+      def safe_layout(template, name, users)
+        @controllers.values_at(*users.sort).compact.each do |controller|
           next if always_entered?(controller, name)
 
           return [nil, "#{controller.name.delete_prefix("::")} can render #{template.path} as its layout before a callback writes #{name}"]
@@ -933,7 +1455,24 @@ module Sigfactory
         outside = @sites.find { |site| !@by_path.key?(site.path) && !(site.owner && in_action?(site, site.owner)) }
         return [nil, "#{outside.path}:#{outside.call.location.start_line} can render #{template.path} as a layout outside an action"] if outside
 
-        [[owner], nil]
+        [users, nil]
+      end
+
+      # The controllers that may take a layout: each of its owner's kind, and
+      # each of the other kind where a text of that kind names the file, or
+      # names a layout by a value. A mailer and a controller look a layout up
+      # in the same folder.
+      # @rbs full: String
+      # @rbs owner: String
+      #: (String, String) -> Array[String]
+      def layout_users(full, owner)
+        named = @layouts ||= LayoutNames.read(@texts) #: Array[LayoutNames::Found]
+        file = LayoutNames.plain(full)
+        own = mailer?(owner)
+        @controllers.keys.select do |one|
+          kind = mailer?(one)
+          kind == own || LayoutNames.implied(one) == file || named.any? { |each| (each.name.nil? || each.name == file) && (each.owner.nil? || mailer?(each.owner.to_s) == kind) }
+        end
       end
 
       # Whether every request the controller handles writes the variable
@@ -944,6 +1483,8 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::Controller, String) -> bool
       def always_entered?(controller, name)
+        return true if @ahead&.enters?(controller.name, nil, name)
+
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
         constructor = @code.find(controller.name, :initialize)
         if constructor
@@ -1003,7 +1544,7 @@ module Sigfactory
       #: (Facts::Controller, String, Assigned::Def, Array[Prism::CallNode], bool, String) -> String?
       def written_at(controller, action, found, probes, ends, name)
         where = "#{controller.name.delete_prefix("::")}##{action}"
-        unknown = probes.find { |call| call.name == :render && ViewVariables.target(call).kind == :unknown }
+        unknown = probes.find { |call| OutsideRenders::RENDERS.include?(call.name) && ViewVariables.target(call).kind == :unknown }
         return "#{found.path}:#{unknown.location.start_line} renders a template the text does not name" if unknown
 
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
@@ -1029,6 +1570,8 @@ module Sigfactory
       # @rbs name: String
       #: (Facts::Controller, String, String) -> bool
       def entered?(controller, action, name)
+        return true if @ahead&.enters?(controller.name, action, name)
+
         verdict = Assigned::Verdict.new(@code, @facts.controllers, controller.name, name.to_sym)
         constructor = @code.find(controller.name, :initialize)
         if constructor
@@ -1076,14 +1619,10 @@ module Sigfactory
         return false unless near
 
         if site.call.name == :respond_to
-          # Today's reading treats every nearby `respond_to` as a render
-          # of every page, because an arm can fall through to a template.
-          # The switch lets a settled block whose every arm performs
-          # without a template count as no render of any page.
-          return false if ViewVariables.render_callers? &&
-                          ViewVariables.no_template_respond?(site.call, ->(name) { @code.defines?(name) })
-
-          return true
+          # A nearby `respond_to` counts as a render of every page, because
+          # an arm can fall through to a template, unless its block is
+          # settled and every arm performs without one.
+          return !ViewVariables.no_template_respond?(site.call, ->(name) { @code.defines?(name) })
         end
 
         case target.kind
@@ -1104,15 +1643,13 @@ module Sigfactory
 
       # The targets a helper `render` the text does not name becomes,
       # one per caller, an empty list when no call and no reachable
-      # send or method can run the helper, or nil when the switch is
-      # off or the callers and their arguments are not all settled.
+      # send or method can run the helper, or nil when the callers and their arguments are not all settled.
       # The answer reads the site, the texts, and the templates alone, and
       # finding it walks all of them, while every variable of every page
       # asks: so each site is answered once.
       # @rbs site: Site
       #: (Site) -> Array[Target]?
       def helper_targets(site)
-        return nil unless ViewVariables.helper_renders?
         return nil unless site.call.name == :render && site.target.kind == :unknown
 
         @helper_targets.fetch(site) { @helper_targets[site] = read_helper_targets(site) }
@@ -1302,9 +1839,9 @@ module Sigfactory
       # @rbs method: Symbol
       #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
       def read_helper_callers(method)
-        from_texts = @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
+        from_texts = @texts.sort.flat_map { |path, text| calls_in(path, Trees.parse(text).value, nil, nil, false, method) }
         from_templates = @templates.sort_by(&:path).flat_map do |template|
-          calls_in(template.path, Prism.parse(template.code.to_s).value, nil, nil, false, method)
+          calls_in(template.path, Trees.parse(template.code.to_s).value, nil, nil, false, method)
         end
         from_texts + from_templates
       end
@@ -1414,14 +1951,14 @@ module Sigfactory
         @actions.fetch(owner, Set.new).include?([site.path, node.location.start_offset])
       end
 
-      # Whether a named-template render outside an action is one the
-      # switch can type: every call of the name anywhere in the texts
+      # Whether a named-template render outside an action is one to
+      # type: every call of the name anywhere in the texts
       # is a call in a def of a class in the chain, that def is an
       # action or an unconditional symbol callback, and Assigned's
       # flow shows the variable written before that call, or before
       # the render when Rails itself calls the method as a callback.
       # A call in a class-body block, a module def, a lambda, or
-      # another class stays untyped with today's reason.
+      # another class stays untyped.
       # @rbs site: Site
       # @rbs name: String
       # @rbs owner: String
@@ -1429,7 +1966,6 @@ module Sigfactory
       # @rbs action: String
       #: (Site, String, String, String, String) -> bool
       def allowed_outside?(site, name, owner, full, action)
-        return false unless ViewVariables.render_callers?
         return false unless named_render_of?(site, full, action)
 
         host = host_method(site) or return false
@@ -1501,7 +2037,7 @@ module Sigfactory
       # @rbs method: Symbol
       #: (Symbol) -> Array[{ path: String, def_node: Prism::DefNode?, call: Prism::CallNode, owner: String?, module: bool }]
       def callers_of(method)
-        @texts.sort.flat_map { |path, text| calls_in(path, Prism.parse(text).value, nil, nil, false, method) }
+        @texts.sort.flat_map { |path, text| calls_in(path, Trees.parse(text).value, nil, nil, false, method) }
       end
 
       # Walk a tree for calls of the name, keeping the instance def and
@@ -1605,7 +2141,7 @@ module Sigfactory
       # @rbs names: Set[String]
       #: (String, Symbol, Set[String]) -> bool
       def opaque_controller_receiver?(text, method, names)
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           pending.concat(child.compact_child_nodes)
@@ -1653,7 +2189,7 @@ module Sigfactory
       #: (Symbol) -> bool
       def helper_named_elsewhere?(method)
         [*@texts.values, *@templates.map { _1.code.to_s }].any? do |text|
-          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending = [Trees.parse(text).value] #: Array[Prism::Node]
           found = false
           until pending.empty? || found
             child = pending.pop or break
@@ -1681,7 +2217,7 @@ module Sigfactory
       # @rbs view_send: bool
       #: (String, Symbol, ?view_send: bool) -> bool
       def opaque_in?(text, method, view_send: false)
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
         until pending.empty?
           child = pending.pop or break
           pending.concat(child.compact_child_nodes)
@@ -1706,7 +2242,7 @@ module Sigfactory
         named = 0
         argued = 0
         @texts.each_value do |text|
-          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending = [Trees.parse(text).value] #: Array[Prism::Node]
           until pending.empty?
             child = pending.pop or break
             named += 1 if child.is_a?(Prism::SymbolNode) && child.unescaped == method.to_s
@@ -1915,8 +2451,11 @@ module Sigfactory
           return node.compact_child_nodes.flat_map { sites(path, _1, owner, node.receiver ? nil : node, nesting) }
         when Prism::CallNode
           found = [] #: Array[Site]
-          if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && %i[render respond_to mail].include?(node.name)
-            target = node.name == :render ? ViewVariables.target(node) : Target.new(kind: :other, name: nil)
+          if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && SELF_RENDERS.include?(node.name)
+            target = if OutsideRenders::RENDERS.include?(node.name) then ViewVariables.target(node)
+                     elsif DEFAULTS.include?(node.name) then Target.new(kind: :default, name: nil)
+                     else Target.new(kind: :other, name: nil)
+                     end
             found << Site.new(call: node, path:, owner:, def_node:, target:)
           end
           return found + node.compact_child_nodes.flat_map { sites(path, _1, owner, def_node, nesting) }

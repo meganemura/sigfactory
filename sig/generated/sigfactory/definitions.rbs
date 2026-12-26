@@ -43,6 +43,13 @@ module Sigfactory
     # : (Array[Hash[String, untyped]], String, ?Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
     def self.read: (Array[Hash[String, untyped]], String, ?Hash[String, untyped]) -> Array[Hash[Symbol, untyped]]
 
+    # The answer for a method of a gem that the bundle lacks. An app that
+    # holds the owner all the same, as a copy of the gem in a folder of its
+    # own, runs a def that no premise speaks of.
+    # @rbs key: String
+    # : (String) -> [String, String]
+    def self.gemless: (String) -> [ String, String ]
+
     # @rbs key: String
     # @rbs file: String?
     # @rbs source: String?
@@ -71,17 +78,81 @@ module Sigfactory
     # : (String, String, String, String) -> [String, String?]
     def self.running: (String, String, String, String) -> [ String, String? ]
 
+    # The module that holds the def of a name written in owner's text:
+    # owner, or its ClassMethods where owner has no method of the name,
+    # since Active Support's `class_methods` evaluates its block there.
+    # Which def answers there is still read from the file by its line.
+    # @rbs owner: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> untyped
+    def self.defining: (untyped, Symbol) -> untyped
+
     # One answer per method a contract types, in the order asked: whether
     # the owner defines the name itself, the file that definition is
     # written in, and what answers the name ahead of the owner. A row with
     # answered_by asks about a class the library made for a value of the
     # app, which answers the name with that module's def: the answer is
     # that def, with its parameters, and anything else that answers for
-    # the class or a class below it is ahead.
+    # the class or a class below it is ahead. A module that such classes
+    # include is asked about by them (hosts).
     # @rbs asked: Array[Hash[String, untyped]]
     # @rbs root: String
     # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
     def self.typed: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+
+    # Who answers each method asked: the first def Ruby finds from the
+    # owner, whichever class or module holds it, with the name it was
+    # defined with. A module prepended to the owner is found first, so it
+    # is named in place of the method behind it.
+    #
+    # A gem can put one of Ruby's own bodies behind another name, as
+    # `Time.alias_method :hour, :zone` does, and Ruby then names no file. So
+    # a method is "ruby" only where a Ruby that loaded nothing else answers
+    # with the same one. A name such a Ruby does not know, as a library's
+    # alias of `<`, is "compiled" where Ruby names no file and no block made
+    # it, and any other method is the "library"'s.
+    # @rbs asked: Array[Hash[String, untyped]]
+    # @rbs root: String
+    # : (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+    def self.answering: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+
+    # A class or module as the reviewed list keys it: the singleton class
+    # of `Time` is `Time::<<self`.
+    # @rbs mod: Module
+    # : (Module) -> String
+    def self.keyed: (Module) -> String
+
+    # What a Ruby with its own library and nothing else answers for each
+    # method, as `Owner#name` with the name it was defined with: Ruby itself
+    # makes an alias, as `iso8601` of `xmlschema`, and which ones differs
+    # between its versions. A method it does not have is UNKNOWN. The child
+    # gets no option of the bundle, which would load it.
+    UNKNOWN: String
+
+    BARE: String
+
+    # @rbs methods: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def self.bare_ruby: (Array[String]) -> Hash[String, String]
+
+    # Whether the method runs a block or a method object that was handed to
+    # define_method, as `define_method(:hour, &:zone)` hands one that has no
+    # source location. Ruby's entry of such a method holds a Proc, and the
+    # entry of an alias of it holds that entry.
+    # @rbs method: UnboundMethod
+    # : (UnboundMethod) -> bool
+    def self.from_block?: (UnboundMethod) -> bool
+
+    # The gems that hold a part of Ruby's own classes, where a bundle has a
+    # newer one than Ruby ships.
+    RUBY_GEMS: Array[String]
+
+    # Whether Ruby itself defines a method with this source location: in
+    # C, inside the interpreter, or in the library folder Ruby ships.
+    # @rbs file: String?
+    # @rbs gem: String?
+    # : (String?, String?) -> bool
+    def self.ruby?: (String?, String?) -> bool
 
     # @rbs holder: Module
     # @rbs name: Symbol
@@ -98,6 +169,25 @@ module Sigfactory
     # : (Module, Symbol, Module) -> UnboundMethod?
     def self.answered: (Module, Symbol, Module) -> UnboundMethod?
 
+    # The classes that a module stands for where it does not have the
+    # ancestor itself, as a concern of the controllers: its code runs on
+    # their objects, so each of them is to answer with the ancestor's def.
+    # nil for a class, for a module that has the ancestor, and where the
+    # module has a host without it.
+    # @rbs holder: Module
+    # @rbs ancestor: Module
+    # @rbs under: Array[Module]
+    # : (Module, Module, Array[Module]) -> Array[Module]?
+    def self.hosts: (Module, Module, Array[Module]) -> Array[Module]?
+
+    # Who holds Ruby's own `new` for the class whose own object is given:
+    # Class, or String's own object for a subclass of String, since String
+    # defines a new of its own in C. Any other core class with one, as IO,
+    # keeps Class here, so its own new reads as one that stands ahead.
+    # @rbs holder: Module?
+    # : (Module?) -> Module
+    def self.maker: (Module?) -> Module
+
     # The instance variable a method reads when it is Ruby's own attribute
     # reader, nil for any other. Ruby says so, not the text: such a reader
     # has no instruction sequence, takes no argument, and has a source
@@ -107,6 +197,27 @@ module Sigfactory
     # @rbs method: UnboundMethod
     # : (UnboundMethod) -> String?
     def self.reads: (UnboundMethod) -> String?
+
+    # The instructions of a method that only passes what it was given on
+    # and returns what the call gives, or chooses between two such calls.
+    # Any other instruction may put another value in place of the call's.
+    PASSING: Array[Symbol]
+
+    SENDING: Array[Symbol]
+
+    # The bit of a call's flags that says the call is on self.
+    ON_SELF: Integer
+
+    # Whether the method, on every way out, returns what a call of one of
+    # the names on self gives, and calls nothing else. Ruby's own compiled
+    # code of the method is read, since a method made from text in a batch
+    # has no line of a file that shows its body. An instruction that is
+    # not on the list, as a later Ruby may write for the same text, says
+    # no.
+    # @rbs method: UnboundMethod
+    # @rbs names: Array[String]
+    # : (UnboundMethod, Array[String]) -> bool
+    def self.compiled?: (UnboundMethod, Array[String]) -> bool
 
     # What stands on the line Ruby names as a method's source location:
     # a def of the name; a line inside the body of another def, which
@@ -121,13 +232,17 @@ module Sigfactory
     # does not say which method it made; that is for a contract to refuse.
     # Of another name of a def, as `alias to_a to_ary` gives, Ruby names
     # the def's line: the `alias` that gives the name in the same file is
-    # its statement where the file holds one such.
+    # its statement where the file holds one such. A statement or a def can
+    # make many methods, so one that it made under another name, which some
+    # other code then gave this name, is not the method it says: that is
+    # "unread", but for a reader, which says what it reads by itself.
     # @rbs file: String?
     # @rbs line: Integer?
     # @rbs name: String
     # @rbs original: String -- the name the method was defined with
-    # : (String?, Integer?, String, ?original: String) -> [String, String?]
-    def self.definition: (String?, Integer?, String, ?original: String) -> [ String, String? ]
+    # @rbs reader: bool
+    # : (String?, Integer?, String, ?original: String, ?reader: bool) -> [String, String?]
+    def self.definition: (String?, Integer?, String, ?original: String, ?reader: bool) -> [ String, String? ]
 
     # Whether a def of the name starts on the line, with no receiver or
     # `self.` (a method of the object, which Ruby asks about the same
@@ -152,6 +267,19 @@ module Sigfactory
     # @rbs line: Integer
     # : (Prism::Node, Integer) -> Prism::Node?
     def self.statement_at: (Prism::Node, Integer) -> Prism::Node?
+
+    # The statement of a class or module body that a line of a string stands
+    # in, as the loop is that hands each name to `class_eval` with a heredoc,
+    # `__FILE__`, and `__LINE__`: no statement starts on that line. nil where
+    # the line is no line of a heredoc.
+    # @rbs node: Prism::Node
+    # @rbs source: String
+    # @rbs line: Integer
+    # : (Prism::Node, String, Integer) -> Prism::Node?
+    def self.statement_over: (Prism::Node, String, Integer) -> Prism::Node?
+
+    # : (Prism::Node, Integer) -> bool
+    def self.heredoc_over?: (Prism::Node, Integer) -> bool
 
     # The class's or module's own definition of the name, nil when it has
     # none. A module prepended to it answers first, and the own one is
@@ -183,8 +311,25 @@ module Sigfactory
     # holders are the modules that have the owner among their ancestors,
     # as below gives them.
     # @rbs holders: Array[Module]
-    # : (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
-    def self.ahead: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
+    # A module can stand ahead in some of them alone, as a module that a
+    # library includes in classes of its own does. So a row of a module
+    # names what it answers in: each holder, and each class above one that
+    # has the owner too, since a value typed as that class may be the
+    # holder's. Where one has no name the row says nothing of them.
+    # : (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, untyped]]
+    def self.ahead: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, untyped]]
+
+    # The names of the modules given and of each class above one of them
+    # that has the owner among its ancestors, nil where one has no name.
+    # : (Module, Array[Module]) -> Array[String]?
+    def self.within: (Module, Array[Module]) -> Array[String]?
+
+    # The same as below for many owners. A large app holds 28,000 modules
+    # and is asked about 500 owners, so each module's ancestors are looked
+    # up among the owners once, in place of a question for each pair.
+    # @rbs owners: Array[Module]
+    # : (Array[Module]) -> Hash[Module, Array[Module]]
+    def self.below_each: (Array[Module]) -> Hash[Module, Array[Module]]
 
     # Each of the modules that has the owner among its ancestors, the
     # owner itself among them. Every class and module the process holds is
@@ -224,6 +369,8 @@ module Sigfactory
     self.@resolved: Hash[String, String]?
 
     self.@parsed: Hash[String, Prism::ParseResult]?
+
+    self.@sources: Hash[String, String]?
 
     # The real path of a file, nil where there is none, kept for the rest
     # of the process where it resolves: each answer asks it of the folder

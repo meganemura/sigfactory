@@ -14,7 +14,7 @@ module ::ActiveModel::Dirty
   def changed: () ?{ (untyped) -> untyped } -> untyped
   def changed?: () ?{ (untyped) -> untyped } -> untyped
   def changed_attributes: () ?{ (untyped) -> untyped } -> untyped
-  def changes: () ?{ (untyped) -> untyped } -> untyped
+  def changes: () -> ::Hash[untyped, untyped]
   def changes_applied: () ?{ (untyped) -> untyped } -> untyped
   private def clear_attribute_change: (untyped attr_name) ?{ (untyped) -> untyped } -> untyped
   def clear_attribute_changes: (untyped attr_names) ?{ (untyped) -> untyped } -> untyped
@@ -25,7 +25,7 @@ module ::ActiveModel::Dirty
   private def initialize_dup: (untyped other) ?{ (untyped) -> untyped } -> untyped
   private def mutations_before_last_save: () ?{ (untyped) -> untyped } -> untyped
   private def mutations_from_database: () ?{ (untyped) -> untyped } -> untyped
-  def previous_changes: () ?{ (untyped) -> untyped } -> untyped
+  def previous_changes: () -> ::Hash[untyped, untyped]
   private def restore_attribute!: (untyped attr_name) ?{ (untyped) -> untyped } -> untyped
   def restore_attributes: (?untyped attr_names) ?{ (untyped) -> untyped } -> untyped
 end

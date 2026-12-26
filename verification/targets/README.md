@@ -5,6 +5,20 @@ The research goals measure sigfactory on them ([docs/goals.md](../../docs/goals.
 
 In a comparison run, the templates job also checks the disposable copy with both body inference and template checking on. Read `full_check.json` in the templates artifact for the pinned target commit, both switches, the checker, counts and every diagnostic, including the reads folded under an earlier one. The run table still measures the individual settings.
 
+## The patch of a target
+
+A target is measured at its pinned commit, with one exception.
+Lobsters is always measured with [lobsters.patch](lobsters.patch), which changes one line.
+Its task that loads a database dump calls `YAML.load_stream`, which can build an object of any class with any values inside, so that line alone leaves every instance variable of the app `untyped`.
+sigfactory takes no premise about what a file holds: `sigfactory untyped` names the line and the load that frees the variables.
+The patch makes that change, so the numbers show the app of a user who followed the advice.
+Its `permitted_classes` name what the task's own dump holds, and `safe_load_stream` is in the Psych of the Ruby that Lobsters pins.
+
+- A patch is `<target>.patch` beside the submodule. The submodule stays as it is, and every copy that `run.sh`, `gem_app.sh`, `rename_app.sh`, or `verification/metrics/types.sh` makes has the patch, in CI and by hand (`target_patch.rb`).
+- A run stops when the patch does not apply, as after the pin moves past the line.
+- The kept numbers name the patch by a digest (`target_patch` in a document, `patch` in a row of `kpi.jsonl` and `generation.jsonl`). The page draws a vertical line where it came or changed: the step there is the patch's, and no gain of sigfactory.
+- To put it on a copy of your own: `ruby verification/targets/target_patch.rb apply verification/targets/lobsters <copy>`.
+
 ## Run the static portable check on a target
 
 `run.sh` prepares any of the four targets and runs `pipeline/run.sh` on it:
@@ -28,7 +42,7 @@ The script needs:
   Lobsters needs no server: its booted copy loads its schema into SQLite.
 
 The script leaves the submodule unchanged.
-It keeps its folders under `SIGFACTORY_TARGET_WORK` (`/tmp/sigfactory-targets` by default), one set per pinned commit, and makes them again when the pin moves:
+It keeps its folders under `SIGFACTORY_TARGET_WORK` (`/tmp/sigfactory-targets` by default), one set per pinned commit, and makes them again when the pin moves. A target with a patch has the patch's digest behind the commit in the first two names:
 
 - `static-<commit>`: the files at the pinned commit, which the pipeline reads.
 - `booted-<commit>`: a copy with the target's bundle installed, for the conformances that boot the target's own gems (`SIGFACTORY_TARGET_GEMFILE`).
@@ -63,7 +77,13 @@ These counts exclude other failures in `gem.untyped_calls` and do not trace a va
 It also runs `renamable.rb` on a clone with the gem’s signatures, with tydy at the commit the workflow pins, and holds `renamable`: the verdicts of `summary.json` and the refusals by reason.
 A failed run has no counts, only its status and the end of its log.
 Every document also holds `stages`, the seconds of each step of the run in order (`stages.tsv` in the output folder: the preparing in `run.sh`, then each step of `pipeline/run.sh`, a conformance and a certificate each its own step; then each step of the job after run.sh, such as `job: gem_app`, `job: rename`, `job: renamable`, and `job: unresolved`), and `conformances_reused`, how many conformances gave back a kept result in place of running.
-Last, it checks the copy with both `types_from_bodies` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
+Last, it checks the copy with both `infer_types` and `check_templates` on (`full_check.rb`) and holds `full_check`: its status and its lines and places. The job reads the target's ledger of graded check lines from the targets branch (`ledger/<target>.jsonl`, `ledger.rb`) to give each place its verdict. The key reads the message without the order of a union's members and the numbers of fresh type variables, which the checker can print another way when other code changed; `ledger.rb rekey` keys a ledger again after the key changes.
+
+A grader reads the code before a verdict, and the ledger keeps why in `cause`.
+A line that refuses a call on a value that may be `nil` is false only where the application states that the value is there.
+So read `db/schema.rb` first: a column with no `NOT NULL`, or a `belongs_to` whose key may be `NULL` or has no foreign key, can hold `nil` in a row, whatever a validation says, and the line is real ([Saved records](../../docs/rules/README.md#saved-records)).
+For a verdict that stands on the schema, `cause` names the column, what the schema lacks, and the rule.
+A verdict graded again changes the false count with no change of sigfactory: say so beside the next count.
 
 From the results of that check, `slots.rb` writes `own/slots/slots.json` and `slots.tsv`: the type slots of the app (each method's result, parameter, and instance variable), how many are typed, and the untyped ones counted by cause, with how many slots each cause alone keeps untyped. A cause is a rule the reason names, or the library method whose untyped result the slot lost its type to; the links between slots come from the reasons' text, so the counts are an estimate, and the file says so. Run it by hand on any `results.json`:
 
@@ -120,8 +140,8 @@ A run of anything but main keeps its documents under `branches/<ref>/<run>/<targ
 It never writes `runs/`, `index.json`, or `README.md`, so it never takes the place of a main row.
 Each ref keeps its last five runs, and the twenty refs with the newest runs stay.
 Each ref has a queue of its own, so a branch run does not wait for a main run.
-`switches` sets switches of sigfactory in every target, as space-separated `SIGFACTORY_NAME=VALUE`, such as `gh workflow run targets.yml -f switches="SIGFACTORY_SEND_ARITY=1" -f targets='["writebook"]'`, so a rule that is off by default is measured on, at the same commit as a run without them.
-Such a run is kept as the ref `<ref or main>/with-<switches>` (`SIGFACTORY_SEND_ARITY=1` gives `main/with-SEND_ARITY-1`), never as a main run, and a word that is not of that form stops it in the first job.
+`switches` sets switches of sigfactory in every target, as space-separated `SIGFACTORY_NAME=VALUE`, such as `gh workflow run targets.yml -f switches="SIGFACTORY_IVAR_MEMO=1" -f targets='["writebook"]'`, so a rule that is off by default is measured on, at the same commit as a run without them.
+Such a run is kept as the ref `<ref or main>/with-<switches>` (`SIGFACTORY_IVAR_MEMO=1` gives `main/with-IVAR_MEMO-1`), never as a main run, and a word that is not of that form stops it in the first job.
 
 The run's page compares the branch run with the newest main run.
 `compare.rb` prints the same from two kept documents, or from two kept run folders, target by target:
@@ -229,7 +249,7 @@ A run takes about a minute on a target with 800 methods.
 ruby verification/targets/gamma_split.rb <app> /tmp/gamma/codetriage [--measure gem|own] [--each]
 ```
 
-The app is a copy as `own_results.rb` takes it, with `Sigfactory.types_from_bodies = true`.
+The app is a copy as `own_results.rb` takes it, with `Sigfactory.infer_types = true`.
 The script writes `sigfactory rbs` again in two copies: one as the app is, and one whose `config/sigfactory.rb` withdraws every shipped hypothesis with `Sigfactory.does_not_hold`, which is what an app that says none of them holds gets.
 A method typed in both is unconditional; one typed only in the first is conditional.
 `--measure gem` (the default) counts the methods the gem's rounds type; `--measure own` adds what `own_results.rb` types on top in each copy.
@@ -240,7 +260,7 @@ The two copies take about 30 seconds on CodeTriage with `--measure gem`; `--each
 
 ## Hold a plain gem's types from bodies to its hand-written types
 
-`plain_answers.rb` reads what the rounds decided on a gem with no Rails app (its `.sigfactory/results.json`, written with `Sigfactory.types_from_bodies = true`) against the types its authors wrote, which are the answer key:
+`plain_answers.rb` reads what the rounds decided on a gem with no Rails app (its `.sigfactory/results.json`, written with `Sigfactory.infer_types = true`) against the types its authors wrote, which are the answer key:
 
 ```sh
 ruby verification/targets/plain_answers.rb <copy>/.sigfactory/results.json <copy> <checkout>/sig <checkout>/sig-deps

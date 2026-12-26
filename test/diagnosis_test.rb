@@ -10,8 +10,8 @@ class DiagnosisTest < Minitest::Test
     message: "Cannot find compatible overloading of method `where`", model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil
   )
 
-  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16])
-  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10])
+  def keyword(name, type = "::String") = Sigfactory::Argument.new(keyword: name, symbol: nil, type: type, at: [3, 10], value_at: [3, 16], inside: [])
+  def symbol(name) = Sigfactory::Argument.new(keyword: nil, symbol: name, type: "::Symbol", at: [3, 10], value_at: [3, 10], inside: [])
 
   def rewrite(method, receiver, *arguments)
     Sigfactory::Diagnosis.rewrite(STEEP, Sigfactory::Call.new(method: method, receiver: receiver, arguments: arguments), Shop.facts)
@@ -163,10 +163,10 @@ class DiagnosisTest < Minitest::Test
     end
   RBS
 
+  # Every line the check prints: the checker's own words must not come in
+  # the place of the sentence that is not written.
   def test_value_chosen_by_untyped_reports_no_column_mismatch
     lines = Probe.check(CHOSEN_BY_UNTYPED, rbs: CHOSEN_BY_UNTYPED_RBS).map(&:to_s)
-    assert_equal [
-      "app/probe.rb:9:37: [error] LineItem.quantity takes Integer, not BigDecimal."
-    ], lines.select { _1.include?("LineItem.quantity takes") }
+    assert_equal ["app/probe.rb:9:37: [error] LineItem.quantity takes Integer, not BigDecimal."], lines
   end
 end

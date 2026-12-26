@@ -1,0 +1,108 @@
+# Generated from lib/sigfactory/names/held_constants.rb with RBS::Inline
+
+module Sigfactory
+  # Which names of the texts may stand for a class or a module that has
+  # another name. After `Top = ActionController::Base`, `class Top` opens
+  # the class that the constant holds, and so does `class AC::Base` after
+  # `AC = ActionController`. A reader that takes the name for the class
+  # would miss what the body defines. It is pure: the texts' trees in,
+  # answers about names out. It knows Prism and nothing of files, Rails, or
+  # what else a text defines.
+  class HeldConstants
+    # The calls that give a class or a module no text names otherwise, so
+    # the constant is its name.
+    MAKERS: Array[String]
+
+    # The values that hold no class or module.
+    PLAIN: Array[Class]
+
+    @writes: Hash[String, Array[String?]]
+
+    @anywhere: Set[String]
+
+    @full: Set[String]
+
+    # The last name of each constant that may hold one of another name.
+    attr_reader last: Set[String]
+
+    # Whether any constant may.
+    attr_reader any: bool
+
+    # The full name of each write of a constant, by its last name: nil where
+    # the text does not show the module, or gives it something else than a new
+    # class of its own.
+    attr_reader writes: Hash[String, Array[String?]]
+
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> void
+    def initialize: (Array[Prism::Node]) -> void
+
+    # Whether a constant, as a text writes it, may hold a class or a module
+    # of another name, or one of the modules in front of it may. A superclass
+    # may hold the constant that a text reads, so the last name decides.
+    # @rbs written: String
+    # : (String) -> bool
+    def held?: (String) -> bool
+
+    # Whether the header of a class or module body may open one of another
+    # name. A header finds its last name in the module around it alone, not
+    # in one above it, so the full name decides there. Around are the full
+    # names of the bodies it stands in, innermost last.
+    # @rbs written: String
+    # @rbs around: Array[String]
+    # : (String, Array[String]) -> bool
+    def opened?: (String, Array[String]) -> bool
+
+    # The full names that a constant may have from where it is written.
+    # @rbs written: String
+    # @rbs around: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def self.places: (String, Array[String]) -> Array[String]
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs around: Array[String]
+    # : (Prism::Node, Array[String]) -> void
+    def read: (Prism::Node, Array[String]) -> void
+
+    # @rbs name: String
+    # @rbs around: Array[String]
+    # @rbs value: Prism::Node?
+    # : (String, Array[String], Prism::Node?) -> void
+    def hold: (String, Array[String], Prism::Node?) -> void
+
+    # A constant of the module that a path names, or of one that only the
+    # run knows, as `self::Top` does in a method.
+    # @rbs target: Prism::ConstantPathNode | Prism::ConstantPathTargetNode
+    # @rbs around: Array[String]
+    # @rbs value: Prism::Node?
+    # : (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, Array[String], Prism::Node?) -> void
+    def reach: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, Array[String], Prism::Node?) -> void
+
+    # A const_set, by its name, a send, or a method object, and a string that
+    # runs as code. One whose name the text does not give may set any.
+    # @rbs node: Prism::CallNode
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, Array[String]) -> void
+    def set: (Prism::CallNode, Array[String]) -> void
+
+    # Whether a value may be a class or a module that has another name.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def other?: (Prism::Node) -> bool
+
+    # Whether a value is a class or a module that the constant names.
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def made?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def constant?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def literal: (Prism::Node?) -> String?
+  end
+end

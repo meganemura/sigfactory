@@ -1,0 +1,75 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/forwarded_time_methods: answers ActiveSupport::TimeWithZone#%{statement}",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActiveSupport::TimeWithZone",
+          "name": "%{statement}",
+          "type": "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped",
+          "answered_by": "ActiveSupport::TimeWithZone#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": "forwarded_time_methods",
+          "by": [
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

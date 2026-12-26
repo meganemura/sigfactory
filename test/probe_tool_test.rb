@@ -115,6 +115,51 @@ class ProbeToolTest < Minitest::Test
       assert_equal [%w[c0 c2], %w[c1]], outs.map { it.scan(/^ok +steep (c\d):/).flatten.sort }, outs.join
     end
   end
+
+  # A case that holds here cannot be a new hole, so with --new-holes its base
+  # is not run. Its base is still compared where a row of it was kept, and
+  # the base of a case that is a hole here always runs.
+  def test_new_holes_runs_the_base_only_where_a_case_is_a_hole_here
+    Dir.mktmpdir do |dir|
+      held = %(["held", "class Q\\n  def get = 1\\nend\\n", "Q.new.get"])
+      hole = %(["hole", "class Q\\n  def get = 1\\nend\\n", "'s'"])
+      File.write(File.join(dir, "cases.rb"), "CASES = [#{held}, #{hole}]\n")
+      # The code that runs here is in no commit, so none of its rows is kept
+      # and the base finds only its own.
+      Dir.mktmpdir do |cache|
+        code = File.join(cache, "code")
+        FileUtils.mkdir_p(code)
+        %w[lib exe Gemfile.lock].each { File.symlink(File.expand_path("../#{it}", __dir__), File.join(code, it)) }
+        env = { "SIGFACTORY_PROBE_CACHE" => cache }
+        args = [RbConfig.ruby, PROBE, "--checker", "steep", "--sigfactory", code, "--base", "HEAD", dir]
+        out, status = Open3.capture2e(env, *args, "--new-holes")
+        assert status.success?, out
+        assert_match(/^2 rows, 0 changed: 0 new HOLE or error, 0 gone; base has 1 HOLE or error$/, out)
+        assert_match(/^1 rows hold here and were not run on the base$/, out)
+        out, = Open3.capture2e(env, *args)
+        assert_match(/^2 rows, 0 changed/, out)
+        out, = Open3.capture2e(env, *args, "--new-holes")
+        assert_match(/^0 rows hold here and were not run on the base$/, out)
+      end
+    end
+  end
+
+  # The cases are children of one loaded process, and none sees what another
+  # one defined, nor takes the process with it when it ends.
+  def test_a_case_leaves_nothing_to_the_next_one
+    Dir.mktmpdir do |dir|
+      rows = [
+        ["first", "class Q\n  Kept = 1\n  def get = 1\nend\n", "Q.new.get"],
+        ["again", "class Q < String\n  def get = defined?(Kept).nil?\nend\n", "Q.new.get"],
+        ["ends", "class Q\n  def get = 1\nend\n", "exit!(0)"],
+        ["after", "class Q\n  def get = 2\nend\n", "Q.new.get"]
+      ]
+      File.write(File.join(dir, "cases.rb"), "CASES = #{rows.inspect}\n")
+      out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", "-j", "1", dir)
+      assert_equal %w[ok:first ok:again error:ends ok:after], out.scan(/^(\w+) +steep (\w+):/).map { _1.join(":") }, out
+    end
+  end
+
 # A case of the shop reads the type the rounds decided in a booted copy,
 # and checks the value the case recorded against it.
 def test_a_shop_case_reads_the_rounds_of_a_copy

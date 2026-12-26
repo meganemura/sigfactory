@@ -1,7 +1,7 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
 # A def that touches a collection other code changes keeps its result's
 # type only where the values it ends with or returns cannot carry the
-# collection; the cases also run with SIGFACTORY_RESULT_FLOW=1.
+# collection.
 SEED = "class Box\n  def initialize = @items = [1]\n  def add(x) = @items << x\n"
 CASES = [
   ["RF1 ends with an unrelated value", "#{SEED}  def counted(x)\n    @items << x\n    3 + 4\n  end\nend\n", "Box.new.counted(\"s\")", "Box#counted"],

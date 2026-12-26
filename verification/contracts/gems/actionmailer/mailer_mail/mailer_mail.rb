@@ -26,8 +26,7 @@ module Contracts
     stands_on "mail", "lib/mail/mail.rb" => ["Mail.new: Message.new(args, &block)"]
     at_run_time "the mailer's message", assumed: "the app reads mail and message of a mailer inside its action, while process runs it: " \
       "process writes an ActionMailer::Base::NullMail to @_message after an action that never called mail, and a mailer made with new " \
-      "and never processed holds the message it made; and the app never calls process or message= through a name built at run time, " \
-      "which sigfactory cannot see"
+      "and never processed holds the message it made"
     at_run_time "the headers and the templates", free: "mail takes any headers and renders any templates, and the type says only " \
       "that it gives the mailer's Mail::Message, not what the message holds"
     # It makes a mailer in the booted application and runs its actions.
@@ -74,7 +73,9 @@ module Contracts
 
 # Lean holds what the conformance saw to the model: mail, message
 # inside an action, and Mail.new each gave the class of the message
-# initialize made. The rows are the keys of CLASSES, so a row the
+# initialize made. headers with an argument gives what the argument's
+# each_pair gives, which the model says nothing of, so its row is left
+# out. The rows are the other keys of CLASSES, so a row the
 # conformance did not hand over stops here, and a class other than
 # the two the model names is written as another one, so Lean refuses
 # it rather than Ruby.
@@ -82,7 +83,7 @@ TAGS = { "Mail::Message" => "mail_message", "ActionMailer::Base::NullMail" => "n
 
 def self.certify(lean, report, _signatures)
   seen = report.fetch("observations").fetch("classes")
-  lean.decide "agrees", lean.list(CLASSES.keys.map { lean.tag(TAGS.fetch(seen.fetch(_1), "other")) }),
+  lean.decide "agrees", lean.list((CLASSES.keys - ["ActionMailer::Base#headers"]).map { lean.tag(TAGS.fetch(seen.fetch(_1), "other")) }),
     about: "mail, message inside an action, and Mail.new gave the class of the message initialize made."
 end
 

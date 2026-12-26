@@ -1,0 +1,124 @@
+# Generated from lib/sigfactory/block_types.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the defs that hand their block nothing but what
+  # their own `yield`s write, out, with the same text where each such value
+  # is written to a local first, so that the checker says its type; and,
+  # from those types, what the block of each def takes: `?{ (::Order,
+  # ::Integer) -> untyped }` in place of `?{ (?) -> untyped }`.
+  #
+  # The rule is an allowlist. Every `yield` of the def passes the same
+  # number of plain positional values, and no other code gets the block: no
+  # block parameter that is read, no `super`, no `...`, no `&` handed on,
+  # and no call that may take the frame's block by itself (HOLDERS).
+  #
+  # Ruby takes a lone value apart for `{ |a, b| }` where it answers
+  # `to_ary`, and no signature says so, so a lone value has a type only
+  # where its class is known not to (Workspace says which). The block may
+  # change a list or a hash it is handed, and so may the def between two
+  # yields, so the type of one names no type of its elements.
+  #
+  # Which callers such a type refuses though they run, as
+  # `each { |a, b = 3| a + b }`, is the checker's question (NewLines). It
+  # knows Prism and nothing of Steep or files.
+  module BlockTypes
+    # A def of the rule: the lines it spans, its name, and the locals that
+    # hold what each `yield` passes, place by place. bound has the locals
+    # whose value may hang on what self is, or on a local, in a block or a
+    # lambda, each with the calls that run the blocks around it, by line and
+    # name, and nil for a lambda: `other.instance_exec { yield self, 1 }`
+    # gives the other object.
+    class Found < Data
+      attr_reader lines(): Range[Integer]
+
+      attr_reader name(): String
+
+      attr_reader yields(): Array[Array[String]]
+
+      attr_reader bound(): Hash[String, Array[[ Integer, String ]?]]
+
+      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound) -> instance
+                  | (lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]]) -> instance
+
+      def self.members: () -> [ :lines, :name, :yields, :bound ]
+
+      def members: () -> [ :lines, :name, :yields, :bound ]
+    end
+
+    # The calls that may take or run the block of the frame they stand in
+    # with no `&` that shows it.
+    HOLDERS: Array[Symbol]
+
+    # The classes of Ruby's own that no `{ |a, b| }` takes apart.
+    WHOLE: Set[String]
+
+    # What a class of the app may stand on beside the app's own.
+    PLAIN_ROOTS: Set[String]
+
+    LOCAL: String
+
+    # @rbs text: String
+    # : (String) -> [Array[Found], String]
+    def self.read: (String) -> [ Array[Found], String ]
+
+    # The blocks and lambdas around each yield of the def (Found).
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]
+    def self.blocks_around: (Prism::DefNode) -> Hash[Prism::Node, Array[[ Integer, String ]?]]
+
+    # Whether the value is the same on any self: nothing in it reads self,
+    # one of its variables, or a local, which may hold what self gave.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.apart?: (Prism::Node) -> bool
+
+    # The yields of a def of the rule, nil for any other.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Prism::YieldNode]?
+    def self.yields_of: (Prism::DefNode) -> Array[Prism::YieldNode]?
+
+    # Whether the node may give the block of the def to other code.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol?
+    # : (Prism::Node, Symbol?) -> bool
+    def self.hands?: (Prism::Node, Symbol?) -> bool
+
+    # Whether the value is one positional argument, on code that the local
+    # leaves as it is: a heredoc's text stands after the line.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.plain?: (Prism::Node) -> bool
+
+    # @rbs text: String
+    # @rbs edits: Array[[Integer, String]]
+    # : (String, Array[[Integer, String]]) -> String
+    def self.written: (String, Array[[ Integer, String ]]) -> String
+
+    # What the block takes, by place, nil where no place has a type. A def that
+    # yields nothing takes a block of no parameters. types
+    # gives the types the checker gave each local, and lone says whether a
+    # class is known to be handed over whole.
+    # @rbs found: Found
+    # @rbs types: Hash[String, Array[String]]
+    # @rbs &lone: (String) -> bool
+    # : (Found, Hash[String, Array[String]]) { (String) -> bool } -> Array[String]?
+    def self.types: (Found, Hash[String, Array[String]]) { (String) -> bool } -> Array[String]?
+
+    # One arm of a type as a block may hold it: a class, with nothing said
+    # of its elements, nil for any other.
+    # @rbs arm: String
+    # : (String) -> String?
+    def self.handed: (String) -> String?
+
+    # Whether the arm holds only values of Ruby's own that a block with two
+    # parameters takes as they are.
+    # @rbs arm: String
+    # : (String) -> bool
+    def self.whole?: (String) -> bool
+
+    # The block as a signature writes it. A def may be called with none.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String
+    def self.block: (Array[String]) -> String
+  end
+end

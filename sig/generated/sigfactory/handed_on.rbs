@@ -1,0 +1,81 @@
+# Generated from lib/sigfactory/handed_on.rb with RBS::Inline
+
+module Sigfactory
+  # Where the text hands a value on to a place that may change it, or keep it
+  # under another name: a call's argument, another variable, a literal, the
+  # end of a block. After that, what the text does to the value under its
+  # first name is not all that happens to it.
+  #
+  # The places that only read are listed, and every other one counts.
+  #
+  # It is pure: a node with the nodes around it in. It knows Prism and
+  # nothing of types, files, or Rails.
+  class HandedOn
+    # Calls that give back their receiver, or nil.
+    SELVES: Array[Symbol]
+
+    # Calls that give a value of their own that holds nothing of the receiver.
+    READS: Array[Symbol]
+
+    # Calls that give parts of the receiver, or a new Hash or list of them.
+    PARTS: Array[Symbol]
+
+    # Calls that read their arguments, or take the parts of them.
+    TAKES: Array[Symbol]
+
+    # Calls that change their receiver in place.
+    CHANGES: Regexp
+
+    # Calls that make nothing of what their block gives.
+    LOOPS: Array[Symbol]
+
+    # Calls that give what their block gives, or a Hash or a list of it.
+    MAKES: Array[Symbol]
+
+    @reads: ^(Prism::CallNode) -> boolish
+
+    # The block says of a call whether it only reads its arguments.
+    # @rbs &reads: (Prism::CallNode) -> boolish
+    # : () { (Prism::CallNode) -> boolish } -> void
+    def initialize: () { (Prism::CallNode) -> boolish } -> void
+
+    # `:whole` where the value at the end of the path is handed on, `:parts`
+    # where only what it holds is, and nil where it is only read.
+    # @rbs path: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> (:whole | :parts)?
+    def way: (Array[Prism::Node]) -> (:whole | :parts)?
+
+    private
+
+    # A local takes the value under another name.
+    # @rbs above: Array[Prism::Node]
+    # @rbs parent: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> (:whole | :parts)?
+    def parent_way: (Array[Prism::Node], Prism::Node) -> (:whole | :parts)?
+
+    # A literal around the value holds it wherever the literal goes. A key
+    # is a text or a Symbol of its own.
+    # @rbs above: Array[Prism::Node]
+    # @rbs parent: Prism::Node
+    # @rbs node: Prism::Node
+    # : (Array[Prism::Node], Prism::Node, Prism::Node) -> (:whole | :parts)?
+    def held: (Array[Prism::Node], Prism::Node, Prism::Node) -> (:whole | :parts)?
+
+    # A change of the local itself is no way out of it. One of what a call
+    # or a write gave back, as in `row.merge!(other).delete(:name)`, is not
+    # seen as the local's.
+    # @rbs above: Array[Prism::Node]
+    # @rbs call: Prism::CallNode
+    # @rbs node: Prism::Node
+    # : (Array[Prism::Node], Prism::CallNode, Prism::Node) -> (:whole | :parts)?
+    def called: (Array[Prism::Node], Prism::CallNode, Prism::Node) -> (:whole | :parts)?
+
+    # @rbs above: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> (:whole | :parts)?
+    def given_by_block: (Array[Prism::Node]) -> (:whole | :parts)?
+
+    # @rbs above: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> (:whole | :parts)?
+    def given: (Array[Prism::Node]) -> (:whole | :parts)?
+  end
+end

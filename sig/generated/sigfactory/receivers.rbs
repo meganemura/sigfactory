@@ -21,9 +21,12 @@ module Sigfactory
     # this hierarchy, which only a reading of the whole program can say.
     # open: the modules that code outside this hierarchy may mix into
     # something. hosts: what mixes each module in, which `hierarchy` works
-    # out from mixins. views: the view classes Rails makes at run time for
+    # out from mixins. below: the classes right below each class, worked
+    # out from parents the same way. views: the view classes Rails makes at run time for
     # the controllers and mailers, one each, as subclasses of
     # ActionView::Base with no name, which no class can inherit from.
+    # lineages: the superclasses of a class that is unknown here, where the
+    # booted app says them all.
     class Hierarchy < Data
       attr_reader parents(): Hash[String, String?]
 
@@ -37,15 +40,29 @@ module Sigfactory
 
       attr_reader hosts(): Hash[String, Array[String]]
 
+      attr_reader below(): Hash[String, Array[String]]
+
       attr_reader views(): Set[String]
 
-      def self.new: (Hash[String, String?] parents, Set[String] modules, Hash[String, Array[String]] mixins, Set[String] closed, Set[String] open, Hash[String, Array[String]] hosts, Set[String] views) -> instance
-                  | (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], closed: Set[String], open: Set[String], hosts: Hash[String, Array[String]], views: Set[String]) -> instance
+      attr_reader lineages(): Hash[String, Array[String]]
 
-      def self.members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :views ]
+      def self.new: (Hash[String, String?] parents, Set[String] modules, Hash[String, Array[String]] mixins, Set[String] closed, Set[String] open, Hash[String, Array[String]] hosts, Hash[String, Array[String]] below, Set[String] views, Hash[String, Array[String]] lineages) -> instance
+                  | (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], closed: Set[String], open: Set[String], hosts: Hash[String, Array[String]], below: Hash[String, Array[String]], views: Set[String], lineages: Hash[String, Array[String]]) -> instance
 
-      def members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :views ]
+      def self.members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :below, :views, :lineages ]
+
+      def members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :below, :views, :lineages ]
     end
+
+    # Every object runs the methods of these, whatever parents says of its
+    # class: a class right below Object has nil there.
+    ROOTS: Array[String]
+
+    # A class or a module is itself an object of these.
+    OF_CLASSES: Array[String]
+
+    # How the owner of a method of a class's or a module's own object ends.
+    SINGLETON: String
 
     # The class Rails makes each view class a subclass of.
     VIEW: String
@@ -56,14 +73,29 @@ module Sigfactory
     # @rbs closed: Set[String]
     # @rbs open: Set[String]
     # @rbs views: Set[String]
-    # : (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String]) -> Hierarchy
-    def self.hierarchy: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String]) -> Hierarchy
+    # @rbs lineages: Hash[String, Array[String]]
+    # : (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String], ?lineages: Hash[String, Array[String]]) -> Hierarchy
+    def self.hierarchy: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String], ?lineages: Hash[String, Array[String]]) -> Hierarchy
+
+    # The classes right below each class.
+    # @rbs parents: Hash[String, String?]
+    # : (Hash[String, String?]) -> Hash[String, Array[String]]
+    def self.below: (Hash[String, String?]) -> Hash[String, Array[String]]
 
     # The known classes below one class.
     # @rbs hierarchy: Hierarchy
     # @rbs klass: String
     # : (Hierarchy, String) -> Array[String]
     def self.descendants: (Hierarchy, String) -> Array[String]
+
+    # The classes that take a module, by way of other modules too, nil where
+    # code that the hierarchy does not hold may take it, or where nothing does.
+    # One that a class or a module extends is taken by that object's own class,
+    # under the name that ends in SINGLETON.
+    # @rbs hierarchy: Hierarchy
+    # @rbs source: String
+    # : (Hierarchy, String) -> Array[String]?
+    def self.takers: (Hierarchy, String) -> Array[String]?
 
     # A class and its ancestors as far as they are known, the first unknown
     # one included, and whether the walk ended above a known root.
@@ -79,7 +111,9 @@ module Sigfactory
     # class this hierarchy does not hold, a subclass of the writer can mix
     # it in, so the write is left out only when the writer and every class
     # below it are closed and mix in nothing but known modules that are
-    # not the reader. An unknown link keeps the write.
+    # not the reader. An unknown link keeps the write. A reader of a class's
+    # own object (`Owner::<<self`) shares with the class methods of what
+    # writes, which a writer's name does not tell from its other methods.
     # @rbs hierarchy: Hierarchy
     # @rbs reader: String
     # @rbs writer: String
@@ -87,13 +121,47 @@ module Sigfactory
     # : (Hierarchy, String, String, ?Set[String]) -> bool
     def self.shared?: (Hierarchy, String, String, ?Set[String]) -> bool
 
-    # Whether one class inherits from the other, or a link between them is
-    # unknown.
-    # @rbs parents: Hash[String, String?]
+    # Whether code of the module may run on an object that is made of the
+    # class itself. One of a class below it may hold what only that class
+    # mixes in, and lands? speaks of both.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # @rbs name: String -- the module
+    # @rbs seen: Set[String]
+    # : (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.mixed_into?: (Hierarchy, String, String, ?Set[String]) -> bool
+
+    # Whether a write on self by code of the writer can land on an object
+    # that the reader names. A module's objects are those of its hosts, and
+    # the hierarchy has to hold each host that the booted app shows and to name
+    # as open what a text may mix in unseen. A module that a class or a module
+    # extends runs on that object itself, which has the methods of Class and of
+    # Module too. A view class is no class of the hierarchy, so what shared?
+    # says of it is asked here the other way: a view object is
+    # one of the classes above ActionView::Base or what those mix in, or
+    # what the view's own helpers hold.
+    # @rbs hierarchy: Hierarchy
     # @rbs reader: String
     # @rbs writer: String
-    # : (Hash[String, String?], String, String) -> bool
-    def self.related?: (Hash[String, String?], String, String) -> bool
+    # @rbs seen: Set[String]
+    # : (Hierarchy, String, String, ?Set[String]) -> bool
+    def self.lands?: (Hierarchy, String, String, ?Set[String]) -> bool
+
+    # Whether one class inherits from the other, or a link between them is
+    # unknown.
+    # @rbs hierarchy: Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    # : (Hierarchy, String, String) -> bool
+    def self.related?: (Hierarchy, String, String) -> bool
+
+    # The ancestry of a class with the superclasses the booted app gives of
+    # the first class that is unknown here. Its modules stay unknown, so a
+    # question about a module goes by `ancestry` alone.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    # : (Hierarchy, String) -> [Array[String], bool]
+    def self.lineage: (Hierarchy, String) -> [ Array[String], bool ]
 
     # Whether a class's whole ancestry is known and holds neither the
     # reader nor a module that is not known.

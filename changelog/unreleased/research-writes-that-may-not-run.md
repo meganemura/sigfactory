@@ -1,0 +1,1 @@
+- An instance variable that `initialize` or a callback writes only where Ruby may leave it out, as in a `for`, on the right of `one ||= value`, or in what a safe call is given, keeps its nil.

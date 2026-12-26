@@ -1,0 +1,2 @@
+- In a project whose facts come from its text, a method written as the argument of a call, `memoize def total = 1`, is declared, and `sigfactory check` no longer refuses its calls. The call may put another method in its place, so its result and its parameters stay untyped.
+- `sigfactory check` no longer refuses `TCPServer.new("127.0.0.1", 0)`, `TCPSocket.open(host, port)`, and their like, nor a def with a required parameter behind an optional one, `def label(size = 1, name)`: the checker cannot read such a parameter in a signature.

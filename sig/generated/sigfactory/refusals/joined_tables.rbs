@@ -1,0 +1,123 @@
+# Generated from lib/sigfactory/refusals/joined_tables.rb with RBS::Inline
+
+module Sigfactory
+  # The columns of another table that a query names under the table:
+  # `Order.joins(:customer).select(customers: [:email])`. The database takes
+  # them only where the query joins the table, and a type cannot say which
+  # tables a relation joins, so the signatures take a model's own table
+  # alone. Here a refusal of such a call goes, where the calls it is written
+  # on join the table and every name in it is a column.
+  #
+  # Where the join is written elsewhere, in a scope or on a local, the
+  # refusal stays: what a relation joined there is not read.
+  #
+  # It is pure: a diagnostic with its call, the text of a file, and the
+  # facts in. It knows Prism and nothing of Steep or files.
+  class JoinedTables
+    # The queries, with what a table's columns stand as under its name:
+    # select takes a list or new names for them, and the others one or a list.
+    QUERIES: Array[String]
+
+    # What the checker says of an argument that no overload takes.
+    REFUSALS: Array[String]
+
+    JOINS: Array[Symbol]
+
+    # The calls that keep what a query joined before them. `unscope`, `only`,
+    # and a scope of the app may not.
+    KEEPS: Array[Symbol]
+
+    # The one form of SQL that is read: joins one after the other, each of a
+    # table under its own name, on comparisons of columns and numbers. The
+    # whole text has the form, or what looks like a join in it may stand in a
+    # comment, a value, a quoted name, or a query of its own.
+    NAME: Regexp
+
+    TERM: Regexp
+
+    COMPARED: Regexp
+
+    CONDITION: Regexp
+
+    JOIN: Regexp
+
+    JOINED: Regexp
+
+    TABLE: Regexp
+
+    @programs: Hash[String, Prism::Node]
+
+    @text: ^(String) -> String?
+
+    @facts: Facts
+
+    # text gives the text of a file by its path from the root.
+    # @rbs facts: Facts
+    # @rbs &text: (String) -> String?
+    # : (Facts) { (String) -> String? } -> void
+    def initialize: (Facts) { (String) -> String? } -> void
+
+    # Whether the diagnostic refuses a call only for the columns of a table
+    # that the query joins.
+    # @rbs diagnostic: Diagnostic
+    # @rbs call: (Call | Read)?
+    # : (Diagnostic, (Call | Read)?) -> bool
+    def taken?: (Diagnostic, (Call | Read)?) -> bool
+
+    private
+
+    # The innermost call of the method whose arguments hold the place.
+    # @rbs node: Prism::Node
+    # @rbs method: String
+    # @rbs at: [Integer, Integer]
+    # : (Prism::Node, String, [Integer, Integer]) -> Prism::CallNode?
+    def call_at: (Prism::Node, String, [ Integer, Integer ]) -> Prism::CallNode?
+
+    # Whether the database takes the argument: a column, SQL, a list of
+    # these, or a Hash of them. Any other expression is not read.
+    # @rbs query: Prism::CallNode
+    # @rbs node: Prism::Node
+    # @rbs model: Facts::Model
+    # : (Prism::CallNode, Prism::Node, Facts::Model) -> bool
+    def argument?: (Prism::CallNode, Prism::Node, Facts::Model) -> bool
+
+    # Whether the value is what the query takes under a table's name.
+    # @rbs query: Prism::CallNode
+    # @rbs holder: Facts::Model
+    # @rbs value: Prism::Node
+    # : (Prism::CallNode, Facts::Model, Prism::Node) -> bool
+    def columns?: (Prism::CallNode, Facts::Model, Prism::Node) -> bool
+
+    # Whether the node names a column of the model, or an alias it has: a
+    # class above or below it on the same table may have others.
+    # @rbs model: Facts::Model
+    # @rbs node: Prism::Node
+    # : (Facts::Model, Prism::Node) -> bool
+    def column?: (Facts::Model, Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def name?: (Prism::Node) -> bool
+
+    # The tables that the calls a query is written on join, each with the
+    # model whose columns it gives.
+    # @rbs node: Prism::Node?
+    # @rbs model: Facts::Model
+    # : (Prism::Node?, Facts::Model) -> Array[[String, Facts::Model]]
+    def joined: (Prism::Node?, Facts::Model) -> Array[[ String, Facts::Model ]]
+
+    # The tables that an argument of a join brings: of an association, of
+    # each one in a list, of one and the ones under it, or named after JOIN
+    # in SQL with no name of its own given to it. SQL joins a table and no
+    # model, so of its table only the columns count, and no alias.
+    # @rbs node: Prism::Node
+    # @rbs model: Facts::Model
+    # : (Prism::Node, Facts::Model) -> Array[[String, Facts::Model]]
+    def reached: (Prism::Node, Facts::Model) -> Array[[ String, Facts::Model ]]
+
+    # @rbs model: Facts::Model
+    # @rbs node: Prism::Node
+    # : (Facts::Model, Prism::Node) -> Facts::Model?
+    def associated: (Facts::Model, Prism::Node) -> Facts::Model?
+  end
+end

@@ -7,4 +7,9 @@ module ::Kernel
   def self.silence_warnings: () ?{ (untyped) -> untyped } -> untyped
   def self.suppress: (*untyped exception_classes) ?{ (untyped) -> untyped } -> untyped
   def self.with_warnings: (untyped flag) ?{ (untyped) -> untyped } -> untyped
+  private def concern: (untyped topic) ?{ (untyped) -> untyped } -> untyped
+  private def enable_warnings: () ?{ (untyped) -> untyped } -> untyped
+  private def silence_warnings: () ?{ (untyped) -> untyped } -> untyped
+  private def suppress: (*untyped exception_classes) ?{ (untyped) -> untyped } -> untyped
+  private def with_warnings: (untyped flag) ?{ (untyped) -> untyped } -> untyped
 end

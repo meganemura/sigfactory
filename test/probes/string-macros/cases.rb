@@ -1,5 +1,5 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# With string macros on (the default; SIGFACTORY_STRING_MACROS=0 turns them off): a class_eval of a string a method interpolates with
+# A class_eval of a string a method interpolates with
 # its parameter, where the texts may reach the method with another value or run it elsewhere.
 # In a plain project another rule holds these today; Redefined alone, with the switch, reads
 # only :body for SM2, SM4, and SM7, which define title at run time.

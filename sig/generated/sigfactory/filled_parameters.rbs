@@ -1,0 +1,49 @@
+# Generated from lib/sigfactory/filled_parameters.rb with RBS::Inline
+
+module Sigfactory
+  # Whether a value of no known type may fill a type parameter that the
+  # result of a call is made of. Steep solves `[T] (T, ?T) -> T` for
+  # `pick(1, x)` from the 1 alone and leaves x out, so it says Integer where
+  # the call may give x back.
+  #
+  # Pure: a method type of RBS and the places of a call that hold such a value
+  # in, yes or no out. It knows no checker and no Ruby syntax.
+  module FilledParameters
+    # The places of one call whose value is not known: positional arguments by
+    # index, the index a splat stands at (it may fill every one from there),
+    # keywords by name, whether a `**` may pass any keyword, and whether the
+    # block may give it.
+    class Open < Data
+      attr_reader positionals(): Array[Integer]
+
+      attr_reader splat(): Integer?
+
+      attr_reader keywords(): Array[String]
+
+      attr_reader keyword_splat(): bool
+
+      attr_reader block(): bool
+
+      def self.new: (Array[Integer] positionals, Integer? splat, Array[String] keywords, bool keyword_splat, bool block) -> instance
+                  | (positionals: Array[Integer], splat: Integer?, keywords: Array[String], keyword_splat: bool, block: bool) -> instance
+
+      def self.members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+
+      def members: () -> [ :positionals, :splat, :keywords, :keyword_splat, :block ]
+    end
+
+    # @rbs method_type: untyped
+    # @rbs open: Open
+    # : (untyped, Open) -> bool
+    def self.any?: (untyped, Open) -> bool
+
+    # The types of the parameters that the open places may reach. A trailing
+    # parameter takes an argument from the end, which an index from the front
+    # does not say, so it counts for each.
+    # @rbs method_type: untyped
+    # @rbs function: untyped
+    # @rbs open: Open
+    # : (untyped, untyped, Open) -> Array[untyped]
+    def self.filled: (untyped, untyped, Open) -> Array[untyped]
+  end
+end

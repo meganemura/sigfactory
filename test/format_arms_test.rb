@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "steep"
-require "sigfactory/format_arms"
+require "sigfactory/ends/format_arms"
 
 # The value of a respond_to block that a def ends with, from the types the
 # checker gave the calls its arms end with.
@@ -24,7 +24,7 @@ class FormatArmsTest < Minitest::Test
       node.children.each { walk.(_1) }
     end
     walk.(root)
-    A.type(root.children.last, ->(key) { calls[key] }, defined)
+    A.type(root.children.last, ->(key) { calls[key] }, ->(name) { defined.include?(name) })
   end
 
   def test_the_value_is_the_union_of_the_arms
@@ -68,6 +68,23 @@ class FormatArmsTest < Minitest::Test
   end
 
   # A safe navigation write gives nil where its receiver is nil.
+  # A def of the format's name may be the one that takes the block.
+  def test_a_format_the_app_defines_is_not_read
+    source = "def show = respond_to { |format| format.html { head :ok } }"
+    assert_equal "::Integer", type(source, { head: "::Integer" })
+    assert_nil type(source, { head: "::Integer" }, defined: %i[html])
+  end
+
+  # From a write of the format's name on, a call on it registers no arm.
+  def test_a_format_written_again_is_not_read
+    assert_nil type("def show = respond_to { |format| format = other; format.html { head :ok } }", { head: "::Integer" })
+    assert_nil type("def show = respond_to { |format| format.html { head :ok }; [1].each { |format| format.succ } }", { head: "::Integer", succ: "::Integer" })
+  end
+
+  def test_an_arm_of_empty_parentheses_gives_nil
+    assert_equal "nil", type("def show = respond_to { |format| format.html { () } }", {})
+  end
+
   def test_a_safe_navigation_write_adds_nil
     source = <<~RUBY
       def update

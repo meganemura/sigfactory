@@ -1,0 +1,1026 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activerecord/record_states: ActiveRecord::AutosaveAssociation#marked_for_destruction?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#marked_for_destruction?@0",
+          "bodies": [
+            "aa463513b8431b4a5c12b98e3f8b2613417303321ab56da42d3cd935c6d17971"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_internals@0",
+          "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
+            "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#mark_for_destruction@0",
+          "bodies": [
+            "fad3d6ddf57e080ce12002fd24085f05aae9b22c844df84b18e22b41658b262f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "key": "ActiveRecord::AutosaveAssociation#reload@0",
+          "bodies": [
+            "71a811afd226fc7cb80f792a7fdf0a21a6f175f65dd04271f6c835ebd50fb68d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::AutosaveAssociation",
+          "name": "marked_for_destruction?",
+          "gem": "activerecord",
+          "path": "lib/active_record/autosave_association.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@marked_for_destruction",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::AutosaveAssociation#marked_for_destruction?",
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Core#init_internals",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveRecord::AutosaveAssociation#mark_for_destruction"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::AutosaveAssociation#marked_for_destruction?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_states: ActiveRecord::Core#readonly?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#readonly?@0",
+          "bodies": [
+            "0c315cd65f1149fe10abd37865901f58c7756f4629e7dfd5e31d5a87b180c0ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_internals@0",
+          "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
+            "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#readonly!@0",
+          "bodies": [
+            "8b27dceb7816297d68f0d990f550e5f3e6e777bd538a5a1cbfa3e45f713d6d84"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Core",
+          "name": "readonly?",
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@readonly",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Core#readonly?",
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Core#init_internals",
+            "ActiveRecord::Core#readonly!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#initialize"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_states: ActiveRecord::Persistence#destroyed?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroyed?@0",
+          "bodies": [
+            "763dac80b792a8c4f335dfeaacca149032e7799903468ba4ad8a6b846967ce13"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_internals@0",
+          "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
+            "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize_dup@0",
+          "bodies": [
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#delete@0",
+          "bodies": [
+            "7bb5a6be2ef0978c66afa642ff8cfc4d6a480687368c7eeeb5b8b30ab7b5cd9f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroy@0",
+          "bodies": [
+            "6c843d46b6c9c65e9640486bf0674aa51404bc35e1348496a6a73d8fd1891b22"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#remember_transaction_record_state@0",
+          "bodies": [
+            "033ff64cc41881b0d22616d3ced37c3b0ba160b86bcff78c8a6bf9f4102490e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Persistence",
+          "name": "destroyed?",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@destroyed",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Persistence#destroyed?",
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Core#init_internals",
+            "ActiveRecord::Core#initialize_dup",
+            "ActiveRecord::Persistence#delete",
+            "ActiveRecord::Persistence#destroy",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveRecord::Transactions#remember_transaction_record_state",
+            "ActiveRecord::Transactions#restore_transaction_record_state"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#destroyed?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_states: ActiveRecord::Persistence#new_record?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#new_record?@0",
+          "bodies": [
+            "dda47dd0c51982093bd171a5aed35d329f095a8f60354bc043c282886e11c7ee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_with_attributes@0",
+          "bodies": [
+            "e3a78447488f4d53da8604bf07a014ec6cdc29ae08721f30de9c97043c761621"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_with@0",
+          "bodies": [
+            "41d9a392d97cefeb94eda6081b0e7c3d7e0a39b884aabca2a4bc99f634af0232",
+            "6ca259244b300b9bdf1726256206344253965063145f96de747d2d5be621b2a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize_dup@0",
+          "bodies": [
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#_create_record@0",
+          "bodies": [
+            "2f177cfd397d05a0ca96fe2959c62f59ed9af54b0cc95a7cd1e7fe3e1f664344",
+            "735a25cc2b701c2c3f96d9f624ed6416a68419073faa976a7b959c2c84af824d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#remember_transaction_record_state@0",
+          "bodies": [
+            "033ff64cc41881b0d22616d3ced37c3b0ba160b86bcff78c8a6bf9f4102490e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Persistence",
+          "name": "new_record?",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@new_record",
+          "writers": [
+            "init_with_attributes",
+            "init_with"
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Persistence#new_record?",
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Core#init_with_attributes",
+            "ActiveRecord::Core#init_with",
+            "ActiveRecord::Core#initialize_dup",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveRecord::Persistence#_create_record",
+            "ActiveRecord::Transactions#remember_transaction_record_state",
+            "ActiveRecord::Transactions#restore_transaction_record_state"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#new_record?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_states: ActiveRecord::Persistence#persisted?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#persisted?@0",
+          "bodies": [
+            "3d395614d68939c2a452ae60b2056bd77e56424fd04d36cda9368dadfe239001"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Persistence",
+          "name": "persisted?",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Persistence#persisted?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_states: ActiveRecord::Persistence#previously_new_record?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#previously_new_record?@0",
+          "bodies": [
+            "8d464cb113186831d28736aaafe9597bd0ecb36fa21a9471cb9237b482960ab9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_internals@0",
+          "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
+            "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize_dup@0",
+          "bodies": [
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#init_internals@0",
+          "bodies": [
+            "83a457b77437c5ff1cd248dca1f1116755fa254723e0917cfe0efb0866183b23"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#delete@0",
+          "bodies": [
+            "7bb5a6be2ef0978c66afa642ff8cfc4d6a480687368c7eeeb5b8b30ab7b5cd9f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroy@0",
+          "bodies": [
+            "6c843d46b6c9c65e9640486bf0674aa51404bc35e1348496a6a73d8fd1891b22"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#_update_record@0",
+          "bodies": [
+            "80e6a3340fb3eab36509e0285c5814a153bd882d56ba9452e6fc9d69950b8dda"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#_create_record@0",
+          "bodies": [
+            "2f177cfd397d05a0ca96fe2959c62f59ed9af54b0cc95a7cd1e7fe3e1f664344",
+            "735a25cc2b701c2c3f96d9f624ed6416a68419073faa976a7b959c2c84af824d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#remember_transaction_record_state@0",
+          "bodies": [
+            "033ff64cc41881b0d22616d3ced37c3b0ba160b86bcff78c8a6bf9f4102490e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#reload@0",
+          "bodies": [
+            "0d2994631b0051d33f60c89dc3f5190e640eabb04d3c38d8db9ed948b490cd10",
+            "0d54f78eb869b92e5830f5d48b0a70d69a5ee807d0292172f64a8e329287b595"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Persistence",
+          "name": "previously_new_record?",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@previously_new_record",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Persistence#previously_new_record?",
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Core#init_internals",
+            "ActiveRecord::Core#initialize_dup",
+            "ActiveRecord::Persistence#init_internals",
+            "ActiveRecord::Persistence#delete",
+            "ActiveRecord::Persistence#destroy",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveRecord::Persistence#_update_record",
+            "ActiveRecord::Persistence#_create_record",
+            "ActiveRecord::Transactions#remember_transaction_record_state",
+            "ActiveRecord::Transactions#restore_transaction_record_state"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#previously_new_record?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activerecord/record_states: ActiveRecord::Persistence#previously_persisted?",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#previously_persisted?@0",
+          "bodies": [
+            "7a872b4dcd9337792f15fdfcb13fb829beea1d92a7199a931d1efa1ede89c76d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#new_record?@0",
+          "bodies": [
+            "dda47dd0c51982093bd171a5aed35d329f095a8f60354bc043c282886e11c7ee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroyed?@0",
+          "bodies": [
+            "763dac80b792a8c4f335dfeaacca149032e7799903468ba4ad8a6b846967ce13"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize@0",
+          "bodies": [
+            "36310e78044217e5cab7f0b904fc4369f825cc7138ad93a486966f2437653d46",
+            "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#init_internals@0",
+          "bodies": [
+            "17df199b5794394aabf9d9a93184d52f3dda776a9a1de3d0d7d440c35375b465",
+            "691e29227b2e049ed9679b06134abb9e41430a0def0e1c3a64b366c36f9a9c91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#initialize_dup@0",
+          "bodies": [
+            "bfc664eaa5b1541875f29870643e04287249104a613878c2e8064127a88328cc",
+            "cfacbe9ff9009bd22120eccc76fbb19a4fc86e07445a51c883073af05829e54c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#delete@0",
+          "bodies": [
+            "7bb5a6be2ef0978c66afa642ff8cfc4d6a480687368c7eeeb5b8b30ab7b5cd9f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#destroy@0",
+          "bodies": [
+            "6c843d46b6c9c65e9640486bf0674aa51404bc35e1348496a6a73d8fd1891b22"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#becomes@0",
+          "bodies": [
+            "12c460e86e6fb033357fa2fa58cbe7e239430df3baa728a9f667b4ab5f3d51c3",
+            "147353c585bfb9464ad76fad41de23302c3b296327570f126b63b1a5c265712b",
+            "4002d06fb9be368f0cb5a2f0ae8ae00dd012068641572bf132778015b6257c0c",
+            "4c951411e2a144e7051fc7db0df0315f4639367228cb16c1a0eca849ce15d2f7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#remember_transaction_record_state@0",
+          "bodies": [
+            "033ff64cc41881b0d22616d3ced37c3b0ba160b86bcff78c8a6bf9f4102490e4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/transactions.rb",
+          "key": "ActiveRecord::Transactions#restore_transaction_record_state@0",
+          "bodies": [
+            "31bab6f31ab813df894c792f6145250a506784d725cf9bd232f46755c4c60185",
+            "90812652232761abd2739d0368229102ade181277f7899315391280242dba391"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveRecord::Persistence",
+          "name": "previously_persisted?",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@destroyed",
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveRecord::Persistence#previously_persisted?",
+            "ActiveRecord::Persistence#new_record?",
+            "ActiveRecord::Persistence#destroyed?",
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Core#init_internals",
+            "ActiveRecord::Core#initialize_dup",
+            "ActiveRecord::Persistence#delete",
+            "ActiveRecord::Persistence#destroy",
+            "ActiveRecord::Persistence#becomes",
+            "ActiveRecord::Transactions#remember_transaction_record_state",
+            "ActiveRecord::Transactions#restore_transaction_record_state"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#initialize",
+            "ActiveRecord::Persistence#new_record?",
+            "ActiveRecord::Persistence#destroyed?"
+          ],
+          "closed": false,
+          "kept_names": [
+            "init_internals",
+            "init_with_attributes",
+            "init_with",
+            "encode_with",
+            "marshal_load",
+            "marshal_dump"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record that YAML builds comes from what Active Record's own encode_with wrote, which holds the answer of new_record?",
+        "only Active Record writes the variables that hold a record's state, and it writes true or false in all of them before it gives the record to anyone",
+        "no gem writes a record's state variables; the gem withholds the type where a checked file of the application writes one on an object that is not plain",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

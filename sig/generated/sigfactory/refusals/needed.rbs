@@ -1,0 +1,84 @@
+# Generated from lib/sigfactory/refusals/needed.rb with RBS::Inline
+
+module Sigfactory
+  # Says what a method needs of the value it is given, where the checker
+  # refuses a call against what Interfaces wrote for a parameter: its own
+  # words name an interface, which no one wrote, or a class with no word of
+  # who takes it, or say that no overload fits. It is pure:
+  # a diagnostic, the text of its file, and the decisions in, the diagnostic
+  # in the words of the method out, or as it came where the text does not
+  # show which method that is. It says what the method needs and never why
+  # the checker refused the call, so it holds for a call that is refused for
+  # another reason too. It knows no file and no checker.
+  class Needed
+    # The kind of such a diagnostic. Baseline shelves none that has one.
+    KIND: String
+
+    # The receiver of a call that no overload takes, as the checker prints it.
+    RECEIVER: Regexp
+
+    INTERFACE: Regexp
+
+    @taken: bool
+
+    @names: Hash[Array[String], String]
+
+    @decisions: Hash[String, Array[Interfaces::Decision]]
+
+    # @rbs decisions: Array[Interfaces::Decision]
+    # @rbs held: Hash[Array[String], String] -- see Interfaces.names
+    # : (Array[Interfaces::Decision], ?Hash[Array[String], String]) -> void
+    def initialize: (Array[Interfaces::Decision], ?Hash[Array[String], String]) -> void
+
+    # @rbs diagnostic: Diagnostic
+    # @rbs &text: () -> String?
+    # : (Diagnostic) { () -> String? } -> Diagnostic
+    def rewrite: (Diagnostic) { () -> String? } -> Diagnostic
+
+    private
+
+    # @rbs diagnostic: Diagnostic
+    # @rbs message: String
+    # @rbs decision: Interfaces::Decision
+    # : (Diagnostic, String, Interfaces::Decision) -> Diagnostic
+    def said: (Diagnostic, String, Interfaces::Decision) -> Diagnostic
+
+    # Whether a receiver of the type surely has the method from the class of
+    # the decision. A class below it may have a method of its own, and the
+    # line does not say, so only the class itself counts.
+    # @rbs decision: Interfaces::Decision
+    # @rbs type: String
+    # : (Interfaces::Decision, String) -> bool
+    def on?: (Interfaces::Decision, String) -> bool
+
+    # @rbs decision: Interfaces::Decision
+    # @rbs type: String -- of the parameter, as the checker prints it
+    # : (Interfaces::Decision, String) -> bool
+    def wants?: (Interfaces::Decision, String) -> bool
+
+    # @rbs decision: Interfaces::Decision
+    # : (Interfaces::Decision) -> String
+    def method: (Interfaces::Decision) -> String
+
+    # What a value has to answer: what every way asks, and then what one
+    # truth of a flag asks for beside it.
+    # @rbs decision: Interfaces::Decision
+    # : (Interfaces::Decision) -> String
+    def needs: (Interfaces::Decision) -> String
+
+    # @rbs classes: Array[String]
+    # : (Array[String]) -> String
+    def of: (Array[String]) -> String
+
+    # @rbs names: Array[String]
+    # : (Array[String]) -> String
+    def listed: (Array[String]) -> String
+
+    # The names of the calls that take the value at the diagnostic's place
+    # as an argument of their own.
+    # @rbs diagnostic: Diagnostic
+    # @rbs text: String?
+    # : (Diagnostic, String?) -> Array[String]
+    def calls: (Diagnostic, String?) -> Array[String]
+  end
+end

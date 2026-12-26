@@ -1,0 +1,1 @@
+- `sigfactory check`, `unchecked`, and `assumed` take a folder and read every file in it, as `stats` did: `sigfactory check app/models` printed `0 diagnostics` whatever the files held. A path where nothing is now stops each command with exit code 2, and a file that the check does not read is named on stderr.

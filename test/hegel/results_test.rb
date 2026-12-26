@@ -57,33 +57,15 @@ def test_a_built_hash_is_untyped_exactly_when_an_arm_is_keyed_by_symbol
   end
 end
 
-  # An override of a library's method takes its body's type exactly where
-  # the declared result of every overload holds it: with the body's own
-  # arms declared, it takes the plain decision; with untyped declared, too;
-  # and a declared result that leaves out one of the decision's arms keeps
-  # it untyped.
-  def test_an_override_takes_its_body_where_every_declared_result_holds_it
-    plain_arms = ["::Integer", "::String", "nil", "::Array[untyped]", "bool"]
+  # An override of a library's method takes the decision of its own body,
+  # whatever the library declares: that body is what runs on the class.
+  def test_an_override_of_a_librarys_method_takes_its_bodys_type
     Hegel.test(**SETTINGS) do |tc|
       body = tc.draw(sampled_from(TYPES))
       returns = tc.draw(arrays(sampled_from(TYPES), max_size: 3))
       plain = decision(body, returns)
-      library = METHOD.with(library: "Object")
-      held = ->(bounds) { R.decide([library.with(bounds:)], [result(body, returns)]).fetch(0) }
-      if plain.type.nil?
-        assert_nil held.([["untyped"]]).type
-        next
-      end
-
-      own = R.arms(plain.type)
-      assert_equal plain.type, held.([own]).type
-      assert_equal plain.type, held.([["untyped"], own]).type
-      missing = own.find { plain_arms.include?(_1) }
-      next unless missing
-
-      decided = held.([own - [missing]])
-      assert_nil decided.type
-      assert_includes decided.reason, "does not hold for every overload"
+      held = R.decide([METHOD.with(library: "Object")], [result(body, returns)]).fetch(0)
+      assert_equal [plain.type, plain.reason], [held.type, held.reason]
     end
   end
 
@@ -103,7 +85,8 @@ end
       assert (found.type.nil? ^ found.reason.nil?), found.inspect
       next unless found.type
 
-      R.arms(found.type).each { refute_includes R::UNWRITTEN, _1, found.type }
+      # self stands for the object a method is called on, so a result may say it.
+      R.arms(found.type).each { refute_includes R::UNWRITTEN - ["self"], _1, found.type }
     end
   end
 

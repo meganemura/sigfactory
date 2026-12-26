@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "hegel"
-require "sigfactory/overloads"
+require "sigfactory/checker/overloads"
 
 # Overload lists and calls drawn at random: an overload that the call
 # cannot reach never changes the answer, one more reachable overload with a
@@ -22,13 +22,14 @@ class OverloadsPropertyTest < Minitest::Test
       required: tc.draw(integers(min_value: 0, max_value: 2)), optional: tc.draw(integers(min_value: 0, max_value: 2)),
       rest: tc.draw(booleans), required_keywords: keywords.take(1), optional_keywords: keywords.drop(1),
       rest_keywords: tc.draw(booleans), block: tc.draw(sampled_from([nil, "optional", "required"])),
-      returns: tc.draw(sampled_from(%w[A B C])), any: tc.draw(integers(min_value: 0, max_value: 9)).zero?
+      returns: tc.draw(sampled_from(%w[A B C])), yields: tc.draw(sampled_from([nil, "P", "Q"])), any: tc.draw(integers(min_value: 0, max_value: 9)).zero?
     )
   end
 
   def call(tc)
+    positionals = tc.draw(integers(min_value: 0, max_value: 3))
     O::Call.new(
-      positionals: tc.draw(integers(min_value: 0, max_value: 3)), splat: tc.draw(booleans),
+      positionals:, loose: tc.draw(integers(min_value: 0, max_value: positionals)), splat: tc.draw(booleans),
       keywords: tc.draw(arrays(sampled_from(NAMES), max_size: 2)).uniq, keyword_splat: tc.draw(booleans), block: tc.draw(booleans)
     )
   end
@@ -50,7 +51,7 @@ class OverloadsPropertyTest < Minitest::Test
   def test_an_overload_reaches_the_smallest_call_it_takes
     Hegel.test(**SETTINGS) do |tc|
       found = overload(tc)
-      smallest = O::Call.new(positionals: found.required, splat: false, keywords: found.required_keywords, keyword_splat: false,
+      smallest = O::Call.new(positionals: found.required, splat: false, keywords: found.required_keywords, keyword_splat: false, loose: 0,
                              block: found.block == "required")
       assert O.reachable?(found, smallest)
       assert O.agree?([found, found.with(returns: found.returns)], smallest)

@@ -2,6 +2,135 @@
 require "test_helper"
 
 class CollectionFlowTest < Minitest::Test
+  # `Array(1)` gives a tuple, and `minmax` one of members that may be nil.
+  def test_a_tuple_and_a_record_are_collections
+    ["::Array[::Integer]", "[ ::Integer ]", "[::Integer, ::String]", "([::Integer] | nil)", "{ a: ::Integer }", "::Hash[::Symbol, untyped]", "::Cell[::Integer]", "[untyped, untyped]"].each { assert_match Sigfactory::CollectionFlow::COLLECTION, _1 }
+    ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
+  end
+
+  def test_each_target_of_a_multiple_assignment_with_its_element
+    pairs = lambda do |text|
+      node = Prism.parse(text).value.statements.body.first
+      Sigfactory::CollectionFlow.written_targets(node).to_h { |target, value| [target.name, value&.slice] }
+    end
+    assert_equal({ "@a": "[1]", b: "2" }, pairs.("@a, b = [1], 2"))
+    assert_equal({ a: "1", "@b": "[2]", c: "3" }, pairs.("a, (@b, c) = 1, [[2], 3]"))
+    assert_equal({ a: "1", b: "x", "@c": nil }, pairs.("a, (b, @c) = 1, [x]"))
+    assert_equal({ a: "[1]" }, pairs.("a, = [1], 2"))
+    ["@a, b = pair", "@a, b = *pair", "@a, b = 1, *pair", "@a, *b = 1, 2", "*@a, b = 1, 2"].each { assert_equal({ "@a": nil, b: nil }, pairs.(_1), _1) }
+    assert_equal({ a: "1" }, pairs.("a, self.b, c[0], $d = 1, 2, 3, 4"))
+  end
+
+  # The checker says that `x` holds the value of `x ||= value`, though it may
+  # hold what it held before: each name that takes it is no surer.
+  def test_the_names_that_carry_a_local_that_a_memo_keeps
+    carried = lambda do |body|
+      nodes = [Prism.parse("def go(x)\n  x ||= 1\n#{body}\nend").value.statements.body.first]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      found = Sigfactory::CollectionFlow.carried(nodes)
+      found && %i[a b c @d].select { |name| nodes.any? { |node| found.include?(node) && node.respond_to?(:name) && node.name == name } }
+    end
+    { "a = 1; b = a" => [], "a = x" => %i[a], "a = 1; b = a; a = x" => %i[a b], "a = [1]; a[0] = x" => %i[a], "fill(a = 1, x)" => %i[a], "[x].each { |a| b = 1 }" => %i[a b], "a = 1; a = 2 if x.zero?" => %i[a], "a, b = 1, x" => %i[a b],
+      "a = 1; yield(a, x)" => %i[a], "b = 3; a = b; a << x; c = 1" => %i[a b], "a[0], c = x, 1; b = 1" => %i[c], "[x].each { b = _1 }" => %i[b], "@d = x; b = @d; c = 1" => %i[b @d], "case x\nin [a] then b = 1\nend" => %i[a b], "a = 1 if b = 2" => [] }.each { |body, names| assert_equal names, carried.(body), body }
+    ["return 1 if x.zero?", "raise unless x", "@d ||= 1", "binding", "eval(\"a = x\")", "send(:go, x)", "loop { break if x }"].each { |body| assert_nil carried.(body), body }
+  end
+
+  # A class below an Array gives its elements a type that its name does not
+  # say. One that stands beside a collection in a union is not shown to be.
+  def test_a_class_is_a_collection_where_a_call_on_it_alone_reaches_one
+    holds = lambda do |receiver|
+      call = Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "a.rb", line: 1, name: "size", kind: "typed", receiver_type: receiver, reached: ["::Array#size", "::String#size"], arguments: [], keywords: {})
+      Sigfactory::CollectionFlow.holding([call])
+    end
+    assert_match holds.("::Ids"), "::Ids"
+    assert_match holds.("(::Ids | nil)"), "(::Integer | ::Ids)"
+    ["(::Array[::Tag] | ::String)", "(::Array[untyped] | ::String)", "([::Tag] | ::String)", "({ a: ::Tag } | ::String)"].each { refute_match holds.(_1), "::String", _1 }
+    assert_match holds.("(::ArrayLike | ::Ids)"), "::Ids"
+  end
+
+  # An object of the app gets each element in its own `==`, and the list
+  # itself where the list is what is compared.
+  def test_a_call_that_hands_an_element_to_what_it_is_given
+    pairs = "::Array[[::Integer, ::Float]]"
+    asked = [[:include?, pairs, "::Cut"], [:|, pairs, "(::Array[T(9)] | ::_ToAry[T(9)])"], [:any?, pairs, "untyped"], [:==, "::Array[::String]", "::Array[::Cut]"], [:key?, "::Hash[[::Integer, ::Float], ::String]", "::Cut"],
+             [:value?, "::Hash[::Symbol, ::Array[::String]]", "::Cut"], [:include?, pairs, "::Date::Error"]]
+    asked.each { |name, receiver, given| assert Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+    left = [[:include?, pairs, "[::Integer, ::Float]"], [:first, pairs, "::int"], [:include?, "::Array[::String]", "::Cut"], [:[], "::Hash[::Cut, [::Integer, ::Float]]", "::Cut"], [:join, "::Array[::Array[::String]]", "::string"],
+            [:==, "::Array[::String]", "({ a: ::Integer, b?: :c } | \"::Cut\" | nil)"], [:==, "::String", "::Cut"]]
+    left.each { |name, receiver, given| refute Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+  end
+
+  # The checker keeps the element type of a Set that takes an untyped value
+  # in, and says nothing of what `set |= given` is given.
+  def test_what_a_set_takes_in_unseen
+    call = lambda do |name, receiver, given|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: name, kind: "typed", receiver: "set", receiver_type: receiver, reached: ["::Set##{name}"], arguments: [[nil, given]], keywords: {}, spread: nil)
+    end
+    refused = ->(*rows) { Sigfactory::CollectionFlow.typed([], [], rows).refused.map(&:last) }
+    %w[| + ^ union merge replace].each { assert_equal [_1], refused.(call.(_1, "::Set[::Integer]", "::Array[untyped]")), _1 }
+    assert_empty refused.(call.("|", "::Set[::Integer]", "::Array[::Integer]"), call.("-", "::Set[::Integer]", "untyped"), call.("+", "::Integer", "untyped"), call.("+", "::Array[::Integer]", "::Array[untyped]"))
+    # One that the checker refuses, or whose arguments it does not say.
+    assert_equal %w[| merge], refused.(call.("|", "::Set[::Integer]", "::Array[::String]").with(kind: "error"), call.("merge", "::Set[::Integer]", "::Array[::Integer]").with(spread: "*"))
+    write = ->(type) { Sigfactory::Reassigned::LocalWrite.new(**Sigfactory::Reassigned::LocalWrite.members.to_h { [_1, nil] }, path: "a.rb", line: 1, column: 0, type: type) }
+    assert_equal %w[|= += ^=], Sigfactory::CollectionFlow.typed([write.("::Set[::Integer]")], [], []).refused.map(&:last)
+    assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
+  end
+
+  def test_a_def_of_the_classes_own_object_is_read
+    texts = { "a.rb" => "class Q\n  def self.get\n    x = [1]\n    x << \"a\"\n    x.last\n  end\n  def self.size = [1].size\n  class << self\n    def other = (x = [1]; x << 2; x.last)\n  end\nend\n" }
+    code = Sigfactory::Assigned::Code.new(texts)
+    assert_equal [["a.rb", 2], ["a.rb", 9]], Sigfactory::CollectionFlow.new(code, texts:).doubtful.keys
+    listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values }
+    assert_equal({ ["::Q", true] => %i[get size other] }, Sigfactory::CollectionFlow.unlisted(texts, listed).transform_values { |defs| defs.map { _1.node.name } })
+  end
+
+  # A block that may run on any object changes a variable of any class.
+  def test_the_variables_a_moved_block_names
+    moved = ->(text) { Sigfactory::CollectionFlow.moved({ "a.rb" => text }).to_a }
+    ["o.instance_eval { @k << 1 }", "ADD = -> { @k << 1 }", "ADD = lambda { x = @k }", "Proc.new { @k.push(1) }", "define_method(:a) { [1].each { @k << _1 } }", "K.class_eval { def a = @k << 1 }"].each { assert_equal ["@k"], moved.(_1), _1 }
+    ["[1].each { @k << _1 }", "@k << 1", "@k.instance_eval { size }"].each { assert_empty moved.(_1), _1 }
+  end
+
+  # The values and the receivers of which the checker says that they hold no
+  # collection.
+  def test_what_holds_no_collection
+    call = lambda do |receiver, name = "push", arguments: [], reached: ["::Box##{name}"], spread: nil|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name:, kind: "typed", receiver: "lvar", receiver_type: receiver, reached:, arguments:, keywords: {}, spread:)
+    end
+    flat = lambda do |*calls|
+      Sigfactory::CollectionFlow.typed([], [], calls, ->(name) { name == "::Pushes" }, ->(name) { name == "::Order" }).flat.filter_map { |place| place.last if place.first == "a.rb" }
+    end
+    assert_equal [:one], flat.(call.("::Box"))
+    assert_equal %i[on each one], flat.(call.("::Order"))
+    assert_equal %i[on each one], flat.(call.("(::Order::ActiveRecord_Relation | nil)"))
+    assert_equal %i[on value each one], flat.(call.("::String"))
+    # The type of a request's parameters says nothing of what they hold.
+    assert_equal %i[on each one], flat.(call.("::ActionController::Parameters", "permit"))
+    assert_equal %i[on each one], flat.(call.("(::Sigfactory::RouteParameters::OrdersController | nil)", "permit"))
+    # Any of these may be a list, or have the methods of one.
+    ["::Object", "::Pushes", "::Array[::Integer]", "untyped", "(::Box | ::Array[::Integer])", "::Other::ActiveRecord_Relation"].each { |type| refute_includes flat.(call.(type)), :on, type }
+    ["::Object", "::Pushes", "::Array[::Integer]", "untyped", "(::Box | ::Array[::Integer])"].each { |type| refute_includes flat.(call.(type)), :one, type }
+    assert_empty flat.(call.("::Box", reached: []))
+    # One call of the name on the line says nothing of the other.
+    assert_empty flat.(call.("::Box"), call.("::Array[::Integer]"))
+    assert_equal [:one, 0], flat.(call.("::Box", arguments: [["lvar", "::Integer"], ["lvar", "::Array[::Integer]"]]))
+    assert_empty flat.(call.("::Box", spread: "splat")) & [0]
+    assert_includes flat.(call.("::Array[::Integer]", "each")), :each
+    refute_includes flat.(call.("::Array[::Integer]", "each_slice")), :each
+  end
+
+  # A call on a union of a String and a list reaches a method of each, and
+  # says of no String that it is a list. A class whose call reaches Array's
+  # own method is below it.
+  def test_a_string_beside_a_list_is_no_list
+    call = lambda do |receiver, *reached|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "size", kind: "typed", receiver: "lvar", receiver_type: receiver, reached: reached, arguments: [], keywords: {}, spread: nil)
+    end
+    refute_match Sigfactory::CollectionFlow.holding([call.("(::String | ::Array[::Integer])", "::String#size", "::Array#size")]), "::String"
+    assert_match Sigfactory::CollectionFlow.holding([call.("(::Ids | ::String)", "::Array#size", "::String#size")]), "::Ids"
+    assert_match Sigfactory::CollectionFlow.holding([call.("(::Array[::Integer] | ::Ids)", "::Array#size")]), "::Ids"
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
@@ -96,7 +225,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       path = File.join(root, "sig/sigfactory/sample.rbs")
@@ -104,21 +233,21 @@ class CollectionFlowTest < Minitest::Test
       %w[same chain].each do |name|
         generated = File.read(File.join(root, "sig/sigfactory/#{name}.rbs"))
         assert_match(/def last: .* -> untyped$/, generated)
-        refute_includes generated, "@scopes:"
+        refute_match(/@scopes: (?!::Array\[untyped\]$)/, generated)
       end
       hidden = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
       assert_match(/def last: .* -> untyped$/, hidden)
-      assert_match(/def add: .* -> untyped$/, hidden)
-      refute_includes hidden, "@scopes:"
-      refute_includes text, "@stack:"
+      assert_match(/def add: .* -> ::Array\[untyped\]$/, hidden)
+      assert_match(/@scopes: ::Array\[untyped\]$/, hidden)
+      refute_match(/@stack: (?!::Array\[untyped\]$)/, text)
       assert_match(/def latest: .* -> untyped$/, text)
       assert_match(/def enter_alias: .* -> ::String$/, text)
       assert_match(/def extract_string: .* -> untyped$/, text)
-      refute_includes text, "@scopes:"
+      refute_match(/@scopes: (?!::Array\[untyped\]$)/, text)
       assert_match(/def fixed: .* -> ::Array\[::Integer\]$/, text)
-      assert_match(/def scopes: .* -> untyped$/, text)
+      assert_match(/def scopes: .* -> ::Array\[untyped\]$/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
-      assert_match(/def annotate: \(untyped request, untyped data\)/, text)
+      assert_match(/def annotate: \(::Sigfactory::_Needs_env request, untyped data\)/, text)
     end
   end
 
@@ -199,20 +328,20 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       path = File.join(root, "sig/sigfactory/sample.rbs")
       text = File.read(path)
-      refute_includes text, "@scopes:"
-      assert_match(/def fresh: .* -> untyped$/, text)
-      assert_match(/def append: \(list: untyped, item: untyped\)/, text)
-      assert_match(/def mutate: \(untyped list, untyped item\)/, text)
+      refute_match(/@scopes: (?!::Array\[untyped\]$)/, text)
+      assert_match(/def fresh: .* -> ::Array\[untyped\]$/, text)
+      assert_match(/def append: \(list: ::Array\[untyped\], item: untyped\)/, text)
+      assert_match(/def mutate: \(::Array\[untyped\] list, untyped item\)/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
-      assert_match(/def keyword: \(data: untyped\)/, text)
+      assert_match(/def keyword: \[Value\] \(data: Value\)/, text)
       assert_match(/def record: .* -> untyped$/, text)
-      assert_match(/def after_write: \(untyped data\)/, text)
-      assert_match(/def other: \(untyped data\)/, text)
+      assert_match(/def after_write: \[Value\] \(Value data\)/, text)
+      assert_match(/def other: \[Value\] \(Value data\)/, text)
       assert_match(/def known: .* -> ::Hash\[::Symbol, ::Integer\]$/, text)
       assert_match(/def show: \(::Hash\[::Symbol, ::Integer\] data\)/, text)
     end
@@ -250,7 +379,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       text = File.read(File.join(root, "sig/sigfactory/sample.rbs"))
@@ -263,6 +392,27 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def read: .* -> untyped$/, text)
     end
   end
+  # A collection that no name of the def holds.
+  def test_a_collection_changed_in_the_block_that_has_it
+    changed = ["{ a: 1 }.tap { |h| h.default = \"s\" }[:c]", "{ a: 1 }.tap { it.default = \"s\" }[:c]", "[1].tap { |l| l.send(:push, \"s\") }.last",
+               "[1].tap(&method(:fill)).last", "[1].instance_eval { push(\"s\"); self }.last", "[1, 2].first(limit).tap { it.push(\"s\") }.last"]
+    # An argument that holds no list leads to none.
+    kept = ["[1].tap { |l| l.size }.last", "[1].tap(&:size).last", "(limit if rand > 2)"]
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), "class Sample\n#{[*changed, *kept].each_with_index.map { |code, at| "  def at#{at} = #{code}\n" }.join}\n  def limit = 2\n  private\n\n  def fill(list) = list.push(\"s\")\nend\n")
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      text = File.read(File.join(root, "sig/sigfactory/sample.rbs"))
+      changed.each_with_index { |code, at| assert_match(/def at#{at}: .* -> untyped$/, text, code) }
+      kept.each_with_index { |code, at| assert_match(/def at#{changed.size + at}: .* -> \(::Integer \| nil\)$/, text, code) }
+    end
+  end
+
   def test_a_hash_literal_changed_through_another_name
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
@@ -321,7 +471,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       text = Dir[File.join(root, "sig/sigfactory/*.rbs")].sort.map { File.read(_1) }.join
@@ -389,7 +539,7 @@ class CollectionFlowTest < Minitest::Test
       File.write(File.join(root, "lib/poke.rb"), "class Poke\n  def run(q) = q.instance_variable_get(:@g)\nend\n")
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -433,7 +583,7 @@ class CollectionFlowTest < Minitest::Test
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       status, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, status, err
       methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -461,7 +611,7 @@ class CollectionFlowTest < Minitest::Test
         File.write(File.join(root, "lib/poke.rb"), poke)
         status, _, err = Shop.sigfactory(root, "init")
         assert_equal 0, status, err
-        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
         status, _, err = Shop.sigfactory(root, "rbs")
         assert_equal 0, status, err
         methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
@@ -497,12 +647,21 @@ end
       end
     RUBY
     named = Sigfactory::CollectionFlow.named([text])
-    assert_includes named, "\xFF"
+    assert_includes named, "\u{FFFD}"
     held, = Sigfactory::CollectionFlow.held_hashes([text.sub(/^  def other.*\n/, "")])
     assert_includes held, "@seen"
     assert_empty Sigfactory::CollectionFlow.reflected([text])
   end
-  def test_a_result_that_cannot_carry_the_collection_keeps_its_type_with_the_switch
+
+  # instance_variable_get asks for the variable's name, so a send of a name
+  # alone never is one, whatever the name.
+  def test_a_send_of_a_name_alone_reads_no_variable_by_name
+    any = Set[Sigfactory::CollectionFlow::ANY_VARIABLE]
+    ["send(k)", "row.public_send(k)", "send(\"old_\#{k}\")", "send(k) { 1 }", "send"].each { |text| assert_empty Sigfactory::CollectionFlow.reflected([text]), text }
+    ["send(k, name)", "row.public_send(k, \"@rows\")", "send(*given)", "send(k, *given)", "send(:instance_variable_get, name)", "def hand(...) = send(...)",
+     "send(k, **given)"].each { |text| assert_equal any, Sigfactory::CollectionFlow.reflected([text]), text }
+  end
+  def test_a_result_that_cannot_carry_the_collection_keeps_its_type
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
@@ -532,20 +691,93 @@ end
       APP
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
-      types = lambda do |switch|
-        ENV["SIGFACTORY_RESULT_FLOW"] = switch
-        status, _, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
-        %w[first counted through_local through_block returned].to_h { |name| [name, methods.find { _1["owner"] == "::Box" && _1["name"] == name }&.fetch("type")] }
-      ensure
-        ENV.delete("SIGFACTORY_RESULT_FLOW")
-      end
-      untyped = { "first" => nil, "counted" => nil, "through_local" => nil, "through_block" => nil, "returned" => nil }
-      assert_equal untyped, types.(nil), "off by default"
-      assert_equal untyped.merge("counted" => "::Integer"), types.("1")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      methods = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
+      types = %w[first counted through_local through_block returned].to_h { |name| [name, methods.find { _1["owner"] == "::Box" && _1["name"] == name }&.fetch("type")] }
+      kept = { "first" => nil, "counted" => "::Integer", "through_local" => nil, "through_block" => "::Array[untyped]", "returned" => nil }
+      assert_equal kept, types
     end
   end
 
+  # A block parameter that holds the changed list holds the whole def,
+  # but a new literal says nothing of that list.
+  def test_a_new_literal_keeps_its_type_in_a_def_that_is_held
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Cart
+          def initialize
+            @open = false
+            @rows = {}
+            @names = Hash.new { raise }
+            @both = 1; @both = [2].first
+            @given = Hash.new([1])
+            kept = [1]
+            kept << nil
+            [kept].each { |k| @last = k }
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables").to_h { [_1["name"], _1["type"]] }
+
+      assert_equal({ "@open" => "bool", "@rows" => "::Hash[untyped, untyped]", "@names" => "::Hash[untyped, untyped]", "@both" => nil, "@given" => "::Hash[untyped, untyped]", "@last" => nil },
+                   variables.slice("@open", "@rows", "@names", "@both", "@given", "@last"))
+    end
+  end
+
+  # A def that changes a collection does not hold the variables it writes
+  # from values that the collection cannot reach.
+  def test_a_write_apart_from_the_collection_keeps_its_type
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      FileUtils.mkdir_p(File.join(root, "sig"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "sig/cart.rbs"), "class Cart\n  def initialize: (String title, Integer first, Integer pushed) -> void\nend\n")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Cart
+          def initialize(title, first, pushed)
+            @title = title
+            @open = false
+            @first = first
+            first += 1
+            @pushed = pushed
+            @shelf = Shelf.new(first)
+            @seen = []
+            @seen << pushed
+            @newest = @seen.last
+            @built = built
+          end
+
+          def built = [1].dup
+
+          def fill = @built.instance_exec { push("s") }
+
+          def add(x)
+            @seen << x
+          end
+        end
+
+        class Shelf
+          def initialize(size) = @size = size
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables")
+      types = %w[@title @open @first @pushed @seen @shelf @newest @built @size].to_h { |name| [name, variables.find { _1["name"] == name }&.fetch("type")] }
+      kept = { "@title" => "::String", "@open" => "bool", "@first" => "::Integer", "@pushed" => "::Integer", "@seen" => "::Array[untyped]", "@shelf" => "::Shelf", "@newest" => nil, "@built" => nil, "@size" => "::Integer" }
+      assert_equal kept, types
+    end
+  end
 end

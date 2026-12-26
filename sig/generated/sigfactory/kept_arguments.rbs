@@ -1,0 +1,89 @@
+# Generated from lib/sigfactory/kept_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the methods to type, every definition the texts make, and what
+  # the booted app says of its writers in; the attribute writers that give
+  # back the argument they are handed, out. Ruby's `attr_writer` and Active
+  # Support's `mattr_writer` store the argument and return it, whatever it
+  # is, so the type of such a method is `[Value] (Value) -> Value` with
+  # nothing to infer. The checker reads no def of it.
+  #
+  # A writer answers to the same question as a def of its name and owner:
+  # whether another definition may take its place (Redefined). It also asks
+  # whether the macro is the one Ruby or Active Support gives.
+  #
+  # The checker reads the right side of `box.name = {}` with the parameter's
+  # type as the type it expects. Under `untyped` it says nothing of an empty
+  # hash there, and under `Value` it asks for an annotation. So a writer
+  # keeps its type only where each value the texts assign is of a kind that
+  # the checker reads the same way under both (open).
+  module KeptArguments
+    # The type a decision holds for "the argument itself". Signatures
+    # writes it with its type parameter.
+    TYPE: String
+
+    MACROS: Array[String]
+
+    # The kinds of nodes a value may hold, for the checker to read it the
+    # same way whatever type it expects. A block, a lambda, a loop, a jump,
+    # an empty hash, and a write of a local are not among them: there the
+    # expected type settles a type variable, a hint, or the local's type.
+    PLAIN: Array[singleton(Prism::Node)]
+
+    # What every class answers a macro from.
+    ROOTS: Array[String]
+
+    # among holds the definitions that count: the texts' own, and those of
+    # other files that may run after the boot. ancestors gives each class
+    # of the texts with the ones above it. booted gives the instance
+    # writers of each class or module the app booted, with whether Ruby
+    # made the method that stands there: it settles which macro ran.
+    # open names the writers that some text assigns a value of another kind
+    # (open).
+    # @rbs methods: Array[Results::Method]
+    # @rbs among: Array[Redefined::Definition]
+    # @rbs open: Set[String]
+    # @rbs ancestors: Hash[String, Array[String]]
+    # @rbs booted: Hash[[String, String], bool]
+    # : (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[String, String], bool]) -> Set[[String, String, bool]]
+    def self.decide: (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[ String, String ], bool]) -> Set[[ String, String, bool ]]
+
+    # The parameters with the type of the argument on the one of each such
+    # writer, as its signature has it. No other type stands on that row,
+    # since the writer has no body the checker reads.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs parameters: Array[Parameters::Decision]
+    # : (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+    def self.taken: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+
+    # The names of the writers that some text assigns a value which the
+    # checker may read in another way once the parameter has a type. The
+    # receiver says nothing here: which class it is of is the checker's to
+    # say. A write among several (`a.x, b.y = pair`) is not read.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Set[String]
+    def self.open: (Enumerable[String]) -> Set[String]
+
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.plain?: (Prism::Node) -> bool
+
+    # Whether a definition may put another method in the writer's place.
+    # @rbs other: Redefined::Definition
+    # @rbs mine: Array[Redefined::Definition]
+    # @rbs owner: String
+    # @rbs method: Results::Method
+    # : (Redefined::Definition, Array[Redefined::Definition], String, Results::Method) -> bool
+    def self.replaces?: (Redefined::Definition, Array[Redefined::Definition], String, Results::Method) -> bool
+
+    # Whether a definition may be the macro that the body of a class calls.
+    # A module may be extended into any class, so a name it leaves open
+    # counts; one on a class counts for that class and those below it.
+    # @rbs definition: Redefined::Definition
+    # @rbs macro: String
+    # @rbs line: Array[String]
+    # @rbs classes: Set[String]
+    # : (Redefined::Definition, String, Array[String], Set[String]) -> bool
+    def self.gives_macro?: (Redefined::Definition, String, Array[String], Set[String]) -> bool
+  end
+end

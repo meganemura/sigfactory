@@ -83,6 +83,101 @@ class TestLibrariesTest < Minitest::Test
     assert Sigfactory::Reflect.registered_group?([[Enumerable, { type: :mailbox }]], "Enumerable", "mailbox")
   end
 
+  # What a gem beside rspec-rails gives to spec groups, as Capybara and
+  # Parslet do: a module it registers for a type, a group method, and a
+  # matcher that a file defines which only one spec requires.
+  def test_a_library_gives_spec_groups_the_names_it_registers
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true" }
+      lib = File.join(dir, "gems/parcel_browser/lib")
+      FileUtils.mkdir_p(File.join(lib, "parcel_browser"))
+      File.write(File.join(dir, "gems/parcel_browser/parcel_browser.gemspec"), <<~RUBY)
+        Gem::Specification.new { |s| s.name = "parcel_browser"; s.version = "1.0.0"; s.summary = "x"; s.authors = ["x"]; s.files = []; s.instance_variable_set(:@full_gem_path, __dir__) }
+      RUBY
+      File.write(File.join(lib, "parcel_browser.rb"), "module ParcelBrowser\n  module Desk\n    def desk(name) = name\n  end\nend\n")
+      File.write(File.join(lib, "parcel_browser/rspec.rb"), <<~RUBY)
+        require "rspec/core"
+        require "parcel_browser"
+        module ParcelBrowser::Fast
+          def fast_lane = 1
+        end
+        RSpec.configure do |config|
+          config.include ParcelBrowser::Desk, type: :feature
+          config.include ParcelBrowser::Fast, :fast
+          config.alias_example_group_to :feature, type: :feature
+        end
+      RUBY
+      File.write(File.join(lib, "parcel_browser/matchers.rb"), "require \"rspec/expectations\"\nRSpec::Matchers.define(:weigh) { |grams| match { |parcel| parcel == grams } }\n")
+      File.open(File.join(dir, "config/initializers/parcel_browser.rb"), "w") do |file|
+        file.puts "spec = Gem::Specification.load(Rails.root.join(\"gems/parcel_browser/parcel_browser.gemspec\").to_s)"
+        file.puts "spec.activate unless Gem.loaded_specs.key?(\"parcel_browser\")"
+      end
+      FileUtils.mkdir_p(File.join(dir, "spec"))
+      File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\nrequire \"parcel_browser/rspec\"\n")
+      File.write(File.join(dir, "spec/desk_spec.rb"), <<~SPEC)
+        require "rails_helper"
+        require "parcel_browser/matchers"
+        RSpec.feature "a desk", type: :feature do
+          it "opens" do
+            expect(desk("a")).to weigh(3)
+            fast_lane
+            no_such_name
+          end
+        end
+        RSpec.describe "no desk" do
+          it("is refused") { desk("a") }
+        end
+      SPEC
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      facts = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))["test_libraries"]
+      included = facts.to_h { [_1["feature"], _1["includes"].map { |row| row.values_at("type", "module") }] }
+      assert_equal [["feature", "ParcelBrowser::Desk"]], included.fetch("parcel_browser/rspec"), facts.map { _1.slice("feature", "skipped", "error") }.inspect
+      assert_includes included.fetch("rspec/rails"), [nil, "RSpec::Rails::Matchers"]
+      refused = out.lines.grep(%r{\Aspec/}).map { _1[/\Aspec\/desk_spec.rb:(\d+).*does not have method `([^`]+)`/] && [$1.to_i, $2] }
+      assert_equal [[6, "fast_lane"], [7, "no_such_name"], [11, "desk"]], refused, [out, err].join("\n---\n")
+    end
+  end
+
+  # RSpec can run one file alone, and then no other spec file has run: what
+  # a sibling requires, and the configuration of a helper the file does not
+  # load, are not there.
+  def test_a_group_has_what_its_own_file_loads
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "spec/requests"))
+      FileUtils.mkdir_p(File.join(dir, "spec/support"))
+      rails = "RSpec::Rails::RequestExampleGroup"
+      texts = {
+        "spec/spec_helper.rb" => "require \"rspec/core\"\n",
+        "spec/rails_helper.rb" => <<~RUBY,
+          require "spec_helper"
+          require "rspec/rails"
+          Dir[Rails.root.join("spec/support/**/*.rb")].sort.each { |file| require file }
+          RSpec.configure do |config|
+            config.infer_spec_type_from_file_location!
+          end
+        RUBY
+        "spec/support/parcels.rb" => "module Parcels\nend\nRSpec.configure { |config| config.include Parcels }\n",
+        "spec/requests/all_spec.rb" => "require \"rails_helper\"\nRSpec.describe \"all\" do\nend\n",
+        "spec/requests/typed_spec.rb" => "require \"spec_helper\"\nrequire \"rspec/rails\"\nRSpec.describe \"typed\", type: :request do\nend\nRSpec.describe \"by folder\" do\nend\n",
+        "spec/requests/core_spec.rb" => "require \"spec_helper\"\nRSpec.describe \"core\", type: :request do\nend\n",
+        "spec/requests/late_spec.rb" => "RSpec.describe \"late\", type: :request do\nend\nrequire \"rails_helper\"\n"
+      }
+      texts.each { |path, text| File.write(File.join(dir, path), text) }
+      status, out, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, [out, err].join("\n")
+      facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
+      reasons = {}
+      found = Sigfactory::Workspace.new(dir).outlines(facts, texts.keys, group_reasons: reasons)
+      groups = found.select { _1.name.start_with?("Sigfactory::Specs::") }
+      given = groups.map { |row| [row.includes.map(&:path).include?(rails), row.includes.map(&:path).include?("RSpec::Rails::Matchers"), row.includes.map(&:path).include?("Parcels")] }
+      # The files in order: all, core, late, and the two groups of typed.
+      assert_equal [[true, true, true], [false, false, false], [false, false, false], [true, true, false], [false, true, false]], given
+      assert_equal %w[spec/requests/core_spec.rb:2 spec/requests/late_spec.rb:1 spec/requests/typed_spec.rb:5], reasons.keys.sort
+    end
+  end
+
   def test_a_group_uses_the_helper_rule_only_for_a_missing_type_and_reviewed_bodies
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -90,6 +185,7 @@ class TestLibrariesTest < Minitest::Test
       path = "spec/requests/order_spec.rb"
       FileUtils.mkdir_p(File.join(dir, "spec/requests"))
       File.write(File.join(dir, helper), "require \"rspec/rails\"\n")
+      File.write(File.join(dir, ".rspec"), "--require rails_helper\n")
       File.write(File.join(dir, path), <<~SPEC)
         RSpec.describe Order do
           context "when paid" do
@@ -166,10 +262,13 @@ class TestLibrariesTest < Minitest::Test
           JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::FACTS)))
         end
         rails = { "feature" => "rails/test_help", "helper" => "test/test_helper.rb", "gem" => "railties",
-                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "named" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [] }
-        assert_equal [rails], none["test_libraries"]
+                  "skipped" => "it is a file of a Rails component, whose test parts come from contracts, not from a require", "error" => nil, "modules" => [], "outside" => [], "group_modules" => [], "group_bodies" => [], "group_dependencies" => {}, "patch_methods" => [], "patch_bodies" => [], "patches" => [], "includes" => [] }
+        assert_equal [rails], none["test_libraries"].map { _1.except("named", "changed") }
+        # The fixtures that the helper mixes into the class of the tests.
+        names = none["test_libraries"].first.slice("named", "changed").transform_values { |all| all.map { _1.dig("namespace", "name") } }
+        assert_equal({ "named" => %w[ActiveRecord::TestFixtures ActiveRecord::TestFixtures::ClassMethods], "changed" => %w[ActiveSupport::TestCase] }, names)
         rows = found["test_libraries"].map { _1.slice("feature", "helper", "gem", "skipped", "error", "modules") }
-        assert_equal [rails.except("outside", "named", "group_modules", "group_bodies", "group_dependencies", "patch_methods", "patch_bodies", "patches"),
+        assert_equal [rails.slice("feature", "helper", "gem", "skipped", "error", "modules"),
                       { "feature" => "rspec/rails", "helper" => "spec/rails_helper.rb", "gem" => "rspec-rails", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Matchers"] },
                       { "feature" => "rspec/mocks", "helper" => "spec/support/mocks.rb", "gem" => "rspec-mocks", "skipped" => nil, "error" => nil, "modules" => ["RSpec::Mocks::ExampleMethods"] },
                       { "feature" => "no/such/file", "helper" => "spec/support/mocks.rb", "gem" => nil, "skipped" => "it is no lib file of a gem in the app's bundle", "error" => nil, "modules" => [] }], rows
@@ -226,6 +325,7 @@ class TestLibrariesTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      File.write(File.join(dir, ".rspec"), "--color\n--require rails_helper\n")
       # The shop has the gem, but normally does not load the engine.
       File.open(File.join(dir, "config/application.rb"), "a") { _1.puts 'require "action_mailbox"' }
       %w[requests controllers mailboxes helpers models].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
@@ -239,7 +339,7 @@ class TestLibrariesTest < Minitest::Test
           end
         end
         RSpec.describe "mail", type: :mailbox do
-          it "does not have the model assertion adapter" do
+          it "has the assertions that the fixture support of every group brings in" do
             assert true
           end
         end
@@ -294,9 +394,54 @@ class TestLibrariesTest < Minitest::Test
       RBS
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
-      assert_equal %w[assert no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
-      assert_match(%r{^spec/models/parcel_spec.rb:8:.*`assert`}, out)
+      assert_equal %w[no_such_helper parcel_label], names.sort, [out, err].join("\n---\n")
       assert_match(%r{^spec/helpers/parcel_helper_spec.rb:9:.*`parcel_label`}, out)
+    end
+  end
+
+  # rspec-rails writes `refute` on each group that includes its module, and
+  # includes the app's route helpers in a feature group alone, both in a
+  # block that no def shows. A model group has none of them.
+  def test_a_group_answers_what_the_include_of_its_module_gives_it
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      File.write(File.join(dir, ".rspec"), "--require rails_helper\n")
+      %w[features models].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
+      File.write(File.join(dir, "spec/rails_helper.rb"), <<~RUBY)
+        require "rspec/rails"
+        RSpec.configure { |config| config.infer_spec_type_from_file_location! }
+      RUBY
+      File.write(File.join(dir, "spec/features/visits_spec.rb"), <<~RUBY)
+        RSpec.describe "visits" do
+          it "shows an order" do
+            order_path(1).upcase
+            order_url(1)
+            refute order_path(1).nil?
+            assert_equal "/orders/1", order_path(1)
+            ordr_path(1)
+            order_path(1).upcaze
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "spec/models/coupon_spec.rb"), <<~RUBY)
+        RSpec.describe Coupon do
+          it "has a code" do
+            refute_nil Coupon.new
+            refuse Coupon.new
+            order_path(1)
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          def self.configure: () { (untyped) -> untyped } -> untyped
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
+      assert_equal %w[order_path ordr_path refuse upcaze], names.compact.sort, [out, err].join("\n---\n")
     end
   end
 
@@ -339,7 +484,7 @@ end
           def self.describe: (*untyped) ?{ () -> untyped } -> untyped
         end
       RBS
-      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.types_from_bodies = true\n", mode: "a")
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
       assert_equal %w[be_shiped], names, [out, err].join("\n---\n")

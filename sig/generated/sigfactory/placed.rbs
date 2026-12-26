@@ -1,0 +1,229 @@
+# Generated from lib/sigfactory/placed.rb with RBS::Inline
+
+module Sigfactory
+  # Which links between the classes and modules a text settles, and which
+  # writes of an instance variable no class statement places. A hierarchy
+  # read from texts says that a write in one class cannot land on another
+  # class's objects, and that holds only where every link on the way is the
+  # one Ruby makes: a superclass or a mixin written once, in a statement
+  # that runs for sure, under a name that Ruby finds where the text does.
+  #
+  # Every link that is not shown to be so is reported here, and the caller
+  # takes it for a link to anything. Pure: texts and the hierarchy in,
+  # names and places out. It knows Prism and nothing of the checker, Rails,
+  # or files.
+  module Placed
+    # loose: the names of the variables that some code writes on an object
+    # the text does not show, each with the place of every such write. mixed: the modules that a
+    # statement mixes in under a name the text does not settle, or in a
+    # class statement that may not run or run elsewhere, as written, or nil
+    # for any. unsettled: the classes, by full name, whose superclass the
+    # texts do not settle, each with a place. apart: the places of the
+    # writes in a class that only a block opens and no other class shares
+    # objects with; the checker names Object as the owner of one.
+    class Scan < Data
+      attr_reader loose(): Hash[String, Array[String]]
+
+      attr_reader mixed(): Array[[ String?, String ]]
+
+      attr_reader unsettled(): Hash[String, String]
+
+      attr_reader apart(): Set[String]
+
+      def self.new: (Hash[String, Array[String]] loose, Array[[ String?, String ]] mixed, Hash[String, String] unsettled, Set[String] apart) -> instance
+                  | (loose: Hash[String, Array[String]], mixed: Array[[ String?, String ]], unsettled: Hash[String, String], apart: Set[String]) -> instance
+
+      def self.members: () -> [ :loose, :mixed, :unsettled, :apart ]
+
+      def members: () -> [ :loose, :mixed, :unsettled, :apart ]
+    end
+
+    # Every object runs the methods of these.
+    EVERYWHERE: Array[String]
+
+    MIXERS: Array[Symbol]
+
+    # The calls that run their block with their receiver as self.
+    RUNNERS: Array[Symbol]
+
+    # Where a node stands. nesting: the full names of the namespaces around
+    # it, innermost last. sure: a statement of the file or of a class body,
+    # which runs once as the file loads. stray: the last name of the class
+    # statement around it that is not such a statement. foreign: in a def or
+    # a body on an object that the text does not show. inside: in a def.
+    # block: in a block or a lambda since the last class statement.
+    class Spot < Data
+      attr_reader nesting(): Array[String]
+
+      attr_reader sure(): bool
+
+      attr_reader stray(): String?
+
+      attr_reader foreign(): bool
+
+      attr_reader inside(): bool
+
+      attr_reader block(): bool
+
+      def self.new: (Array[String] nesting, bool sure, String? stray, bool foreign, bool inside, bool block) -> instance
+                  | (nesting: Array[String], sure: bool, stray: String?, foreign: bool, inside: bool, block: bool) -> instance
+
+      def self.members: () -> [ :nesting, :sure, :stray, :foreign, :inside, :block ]
+
+      def members: () -> [ :nesting, :sure, :stray, :foreign, :inside, :block ]
+    end
+
+    # second holds the last names of the constants that a text gives a value
+    # (Outline.second_names), booted the full names of the classes and
+    # modules whose links the booted app says, and known the mixers it ran,
+    # by path and offset.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs second: Set[String?]
+    # @rbs booted: Set[String]
+    # @rbs known: Hash[String, Set[Integer]]
+    # @rbs templates: Hash[String, String]
+    # : (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
+    def self.scan: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
+
+    # The names of the variables that a block of instance_exec and its kind,
+    # on another receiver, writes in the text.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.handed: (String) -> Array[String]
+
+    # The hierarchy with each unsettled superclass unknown, and with each
+    # module open that a text may mix in unseen, the modules those mix in
+    # included. late are the modules mixed in where no static mixin says so
+    # (Outline.dynamic_mixins), as written, or nil for any.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs scan: Scan
+    # @rbs late: Array[[String?, String]]
+    # : (Receivers::Hierarchy, Scan, Array[[String?, String]]) -> Receivers::Hierarchy
+    def self.loosened: (Receivers::Hierarchy, Scan, Array[[ String?, String ]]) -> Receivers::Hierarchy
+
+    # What a write that the texts do not place does to the variables it may
+    # land on: one in scan.loose, or one of another class or module where the
+    # text settles too little of either of the two. Where the checker gives
+    # the write a plain type, the variable's type takes it in, which holds
+    # wherever the write lands; else the variable has no type.
+    # writes are the writes the checker and the outlines show, as the owner,
+    # the variable's name, a place, and the type of the value where the
+    # checker gives one.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs writes: Array[[String, String, String, String?]]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs scan: Scan
+    # : (Array[Results::Variable], Array[[String, String, String, String?]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
+    def self.settle: (Array[Results::Variable], Array[[ String, String, String, String? ]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
+
+    # The rows with each variable of a module untyped where a class or a
+    # module that holds the module gives the variable another type. RBS keeps
+    # one type for a variable along all of the ancestors, and an open module
+    # takes in writes that its known hosts do not see (settle), so the two
+    # can part. The host keeps its own, which holds on its objects.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Array[Results::Variable], Receivers::Hierarchy) -> Array[Results::Variable]
+    def self.agreed: (Array[Results::Variable], Receivers::Hierarchy) -> Array[Results::Variable]
+
+    # Whether a type names classes and nil alone, so it says the same on any
+    # object. self does not, and what a collection holds may change later.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.plain?: (String?) -> bool
+
+    # Whether a full name ends in the name as written.
+    # @rbs name: String
+    # @rbs written: String
+    # : (String, String) -> bool
+    def self.ends?: (String, String) -> bool
+
+    # Reads the texts of one scan.
+    class Reader
+      @below: Set[String]
+
+      @sure: Set[String]
+
+      @unsettled: Hash[String, String]
+
+      @mixed: Array[[ String?, String, String? ]]
+
+      @loose: Array[[ String, String, String? ]]
+
+      @spaces: Set[String]
+
+      @names: Hash[String, Array[String]]
+
+      @known: Hash[String, Set[Integer]]
+
+      @booted: Set[String]
+
+      @second: Set[String?]
+
+      @hierarchy: Receivers::Hierarchy
+
+      @texts: Hash[String, String]
+
+      # @rbs texts: Hash[String, String]
+      # @rbs hierarchy: Receivers::Hierarchy
+      # @rbs second: Set[String?]
+      # @rbs booted: Set[String]
+      # @rbs known: Hash[String, Set[Integer]]
+      # : (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]]) -> void
+      def initialize: (Hash[String, String], Receivers::Hierarchy, Set[String?], Set[String], Hash[String, Set[Integer]]) -> void
+
+      # : () -> Scan
+      def scan: () -> Scan
+
+      private
+
+      # @rbs path: String
+      # @rbs text: String
+      # : (String, String) -> void
+      def read: (String, String) -> void
+
+      # @rbs node: Prism::ClassNode | Prism::ModuleNode
+      # @rbs spot: Spot
+      # @rbs place: String
+      # @rbs queue: Array[[Prism::Node, Spot]]
+      # : (Prism::ClassNode | Prism::ModuleNode, Spot, String, Array[[Prism::Node, Spot]]) -> void
+      def space: (Prism::ClassNode | Prism::ModuleNode, Spot, String, Array[[ Prism::Node, Spot ]]) -> void
+
+      # @rbs node: Prism::Node
+      # @rbs spot: Spot
+      # @rbs place: String
+      # : (Prism::Node, Spot, String) -> void
+      def write: (Prism::Node, Spot, String) -> void
+
+      # A statement that mixes a module into the class around it, which the
+      # outlines read. One on another receiver, in a def, or in a block is
+      # Outline.dynamic_mixins' to give.
+      # @rbs node: Prism::CallNode
+      # @rbs spot: Spot
+      # @rbs path: String
+      # @rbs place: String
+      # : (Prism::CallNode, Spot, String, String) -> void
+      def mixer: (Prism::CallNode, Spot, String, String) -> void
+
+      # Whether Ruby finds the constant where the text says: in a namespace
+      # around it, or at the top with no other constant of the name in what
+      # the innermost namespace inherits or mixes in. A name that no text
+      # declares is a library's.
+      # @rbs written: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> bool
+      def settled?: (String, Array[String]) -> bool
+
+      # Whether a def or a body on this object is one on the class around it
+      # or on a class or a module that a text declares.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def own?: (Prism::Node) -> bool
+
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def constant?: (Prism::Node?) -> bool
+    end
+  end
+end

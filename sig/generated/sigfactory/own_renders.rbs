@@ -1,0 +1,155 @@
+# Generated from lib/sigfactory/own_renders.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of the app and a call of `render` in, whether it runs a
+  # `render` that a class of the app writes and not a controller's, out, as in
+  # `Presentation.new(message).render`. ViewVariables leaves such a call out
+  # of the renders that run a page. What that `render` runs in turn stands in
+  # a text too and is looked at there.
+  #
+  # It lists what shows it. The receiver is `Name.new(...)`, and the path
+  # written there leads to a class statement of the texts. Every class
+  # statement of that last name writes `render` itself, with no `super`, and
+  # holds nothing else but defs, constants, and the calls of PLAIN. Its defs
+  # neither hand the object on nor change what it answers. No text
+  # uses the name for anything but such a statement, a superclass, or a call
+  # of `new`, since any other use may give the class or its objects another
+  # method, and none holds it as a string or a symbol, or gives `new` another
+  # body for every class.
+  #
+  # It knows Prism and nothing of the facts, the checker, or files.
+  class OwnRenders
+    # What a class body may call. None changes what `new` or `render` gives,
+    # as long as its arguments do not name them.
+    PLAIN: Array[Symbol]
+
+    # The names that a class body may give to no call.
+    NAMES: Array[String]
+
+    # The calls that give a method the name they are handed.
+    DEFINERS: Array[Symbol]
+
+    # The classes of Rails whose objects render a page. The class statements
+    # of the app say nothing of one that is reached under the same name.
+    PAGES: Array[String]
+
+    # What a def of the class may not call on self, since it gives the object
+    # on or another method: those of ControllerReach, and the definers.
+    CHANGES: Set[String]
+
+    # The classes and modules whose methods every class has.
+    ROOTS: Array[String]
+
+    @spaces: Set[String]?
+
+    @new: bool?
+
+    @shown: Hash[String, Set[String]]
+
+    @texts: Hash[String, String]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def initialize: (Hash[String, String]) -> void
+
+    # @rbs path: String -- the text that holds the call
+    # @rbs call: Prism::CallNode
+    # : (String, Prism::CallNode) -> bool
+    def own?: (String, Prism::CallNode) -> bool
+
+    # The full name of a class or a module opened in the space.
+    # @rbs space: String?
+    # @rbs written: String
+    # : (String?, String) -> String
+    def self.full: (String?, String) -> String
+
+    # The last part of a constant's name, when the node is one.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.last_name: (Prism::Node?) -> String?
+
+    private
+
+    # The full name of the class that the path means at the call, or nil
+    # where a class or a module that no text shows may hold the name: Ruby
+    # asks the ones written around the call, then what the innermost of them
+    # inherits from and mixes in, and the top last.
+    # @rbs text: String
+    # @rbs call: Prism::CallNode
+    # @rbs written: String
+    # : (String, Prism::CallNode, String) -> String?
+    def reached: (String, Prism::CallNode, String) -> String?
+
+    # The full name of each class and module that the texts open.
+    # : () -> Set[String]
+    def spaces: () -> Set[String]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def holds_mixin?: (Prism::Node?) -> bool
+
+    # The full names of the classes with that last name, or none where a
+    # text uses the name in a way that is not known.
+    # @rbs name: String
+    # : (String) -> Set[String]
+    def shown: (String) -> Set[String]
+
+    # Whether every use of the name below the node is one that this file
+    # knows. It keeps the class statements of the name.
+    # @rbs root: Prism::Node
+    # @rbs name: String
+    # @rbs bodies: Array[[Prism::ClassNode, String]]
+    # : (Prism::Node, String, Array[[Prism::ClassNode, String]]) -> bool
+    def used?: (Prism::Node, String, Array[[ Prism::ClassNode, String ]]) -> bool
+
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> bool
+    def writes_render?: (Prism::ClassNode) -> bool
+
+    # The statement, or the def that `private def name` holds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def kept: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def plain?: (Prism::Node) -> bool
+
+    # Whether the def leaves the object as the class makes it: it calls none
+    # of CHANGES on self, and writes `self` as nothing but a receiver.
+    # @rbs root: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def keeps_self?: (Prism::DefNode) -> bool
+
+    # A literal that is frozen, `%w[a b].freeze`.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def frozen?: (Prism::CallNode) -> bool
+
+    # Whether an argument may give one of NAMES to a macro: it spells one, or
+    # it is no literal.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def names?: (Prism::Node) -> bool
+
+    # @rbs root: Prism::Node
+    # @rbs *kinds: singleton(Prism::Node)
+    # @rbs but: Prism::Node?
+    # : (Prism::Node, *singleton(Prism::Node), ?but: Prism::Node?) -> bool
+    def holds?: (Prism::Node, *singleton(Prism::Node), ?but: Prism::Node?) -> bool
+
+    # Whether no text gives `new` a body that every class would have. A
+    # `def new` in a class of its own is an action or a factory of that class.
+    # : () -> bool
+    def plain_new?: () -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs own: bool -- whether the node stands in a class that is none of ROOTS
+    # : (Prism::Node, bool) -> bool
+    def gives_new?: (Prism::Node, bool) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def new_name?: (Prism::Node) -> bool
+  end
+end

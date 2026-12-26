@@ -85,19 +85,19 @@ The app still needs RBS for those classes themselves (here `TypedId` and `Money`
 
 ## What stays untyped
 
-A type is exact or `untyped`, never close. `sigfactory untyped` lists each of these with its reason:
+What sigfactory writes about a value is true of every value the code can hold there, and a value it cannot say that much of stays `untyped`. `sigfactory untyped` lists each of these with its reason:
 
 - a JSON or serialized column, which has no declared shape;
 - an attribute type sigfactory does not know (such as an app-defined or adapter type), until `config/sigfactory.rb` declares it;
 - a model whose table does not exist: its class answers query methods untyped, and a record answers no column;
-- a `delegate_missing_to` target that is not an association to one model: the model declares none of the delegated methods, so calling one is an error until a signature file declares it;
+- a `delegate_missing_to` target that is not an association to one model: the model declares none of the delegated methods, and a call to a name that nothing declares is not reported on it;
 - a scope whose name cannot end an RBS interface name: the relation it returns answers none of its block's methods;
 - store keys and Active Storage attachments, whose methods take and return `untyped`;
 - a polymorphic association, and an association whose target model sigfactory does not read (an abstract class, a model with no table, or a gem model not declared by any signature the app reads);
 - a composite primary key, or no primary key;
-- an enum whose model was loaded before sigfactory could read its options (such as from an initializer);
+- an enum that no call of Rails' own `enum` made, whose options sigfactory does not know;
 - a column whose name RBS cannot spell as a keyword (such as `first name`): omitted from conditions and assignments;
-- parameters and return types of methods in the app's own classes, until declared in the app's own signature files;
+- parameters and return types of methods in the app's own classes, until declared in the app's own signature files or [taken from their bodies](../signatures/README.md#result-types-from-the-method-bodies);
 - a superclass, mixin module, or self type not declared by any signature the app reads: omitted from the skeleton;
 - a `protected` method, which RBS cannot express: written as `public`;
 - a class, method, or constant whose name RBS cannot spell: omitted;

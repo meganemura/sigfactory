@@ -13,6 +13,8 @@
 # files, or Rails.
 
 require "prism"
+require "set"
+require_relative "trees"
 
 module Sigfactory
   module RouteReach
@@ -24,6 +26,8 @@ module Sigfactory
     REQUEST = %i[params parameters path_parameters request_parameters query_parameters].freeze #: Array[Symbol]
     # A call that runs a method whose name the text does not give.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
+    # The others that take the name of a method that they run, or give.
+    ASKS = %i[method public_method try try!].freeze #: Array[Symbol]
     DISPATCH = %i[process process_action dispatch instance_exec instance_eval class_exec class_eval].freeze #: Array[Symbol]
     FILTER = /\A(?:prepend_|append_|skip_)?(?:before|after|around)_action\z/ #: Regexp
     # Calls in a class body whose symbols name actions, not methods to run.
@@ -37,14 +41,14 @@ module Sigfactory
       classes = {} #: Hash[String, Hash[String, untyped]]
       modules = {} #: Hash[String, Hash[String, untyped]]
       files.sort.each do |path, text|
-        walk(Prism.parse(text).value, [], path, classes, modules)
+        walk(Trees.parse(text).value, [], path, classes, modules)
       end
       { "classes" => classes, "modules" => modules }
     end
 
     # Whether any of the texts runs an action outside the router (`direct?`).
     #: (Hash[String, String]) -> bool
-    def self.runs_actions?(files) = files.each_value.any? { direct?(Prism.parse(_1).value) }
+    def self.runs_actions?(files) = files.each_value.any? { direct?(Trees.parse(_1).value) }
 
     # Calls that run a controller's action with an env of the caller's own,
     # outside the router, whose path parameters may hold any value:
@@ -81,7 +85,7 @@ module Sigfactory
       files.each_value.any? do |text|
         next false unless text.match?(/\bparams\b|\brequest\b|path_parameters|\\/)
 
-        stack = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        stack = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
         while (pair = stack.pop)
           current, parent = pair
           break true if handed_change?(current, parent)
@@ -115,24 +119,41 @@ module Sigfactory
       when Prism::ClassNode
         name = [*nesting, node.constant_path.slice.delete_prefix("::")].join("::")
         entry = classes[name] ||= { "paths" => [], "methods" => {}, "reads" => [], "writes" => [], "filters" => [],
-          "names" => [], "dynamic" => false } #: Hash[String, untyped]
+          "names" => [], "layouts" => [], "dynamic" => false } #: Hash[String, untyped]
         entry["paths"] |= [path]
+        entry["layouts"] |= layouts_in(node.body)
         read_class(node, entry)
         inner(node.body, [*nesting, node.constant_path.slice.delete_prefix("::")], path, classes, modules)
       when Prism::ModuleNode
         name = [*nesting, node.constant_path.slice.delete_prefix("::")].join("::")
-        entry = modules[name] ||= { "paths" => [], "names" => [], "writes" => [], "dynamic" => false } #: Hash[String, untyped]
+        entry = modules[name] ||= { "paths" => [], "methods" => {}, "reads" => [], "names" => [], "layouts" => [], "writes" => [], "dynamic" => false } #: Hash[String, untyped]
         entry["paths"] |= [path]
+        entry["layouts"] |= layouts_in(node.body)
         statements(node.body).each do |statement|
           next if statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)
           entry["names"] |= names_in(statement)
           entry["writes"] |= writes_in(statement)
           entry["dynamic"] ||= dynamic?(statement)
+          read_module(statement, entry)
         end
         inner(node.body, [*nesting, node.constant_path.slice.delete_prefix("::")], path, classes, modules)
       else
         node.compact_child_nodes.each { walk(_1, nesting, path, classes, modules) }
       end
+    end
+
+    # The methods a statement of a module gives an object that includes it,
+    # and the reads in it. A read outside such a method may run anywhere, so
+    # it names no method and never holds.
+    #: (Prism::Node, Hash[String, untyped]) -> void
+    def self.read_module(statement, entry)
+      name = statement.name.to_s if statement.is_a?(Prism::DefNode) && statement.receiver.nil?
+      if name
+        calls = [] #: Array[String]
+        method = entry["methods"][name] ||= { "calls" => calls } #: Hash[String, untyped]
+        method["calls"] |= names_in(statement)
+      end
+      reads(statement).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
     end
 
     #: (Prism::Node?, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
@@ -147,6 +168,16 @@ module Sigfactory
     # none, so its class reads as one with no methods.
     #: (Prism::Node?) -> Array[Prism::Node]
     def self.statements(body) = body.is_a?(Prism::StatementsNode) ? body.body : []
+
+    # The names of the methods that a body has Rails call for the name of the
+    # layout, which every render of a view asks, a render with no request
+    # included.
+    #: (Prism::Node?) -> Array[String]
+    def self.layouts_in(body)
+      nodes = [body].compact #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.flat_map { _1.is_a?(Prism::CallNode) && _1.name == :layout ? body_names(_1) : [] }.uniq
+    end
 
     #: (Prism::ClassNode, Hash[String, untyped]) -> void
     def self.read_class(node, entry)
@@ -476,9 +507,10 @@ module Sigfactory
         # the controller's.
         if current.is_a?(Prism::CallNode) && self_call?(current)
           return true if DISPATCH.include?(current.name)
-          if SENDS.include?(current.name) || current.name == :method
+          if SENDS.include?(current.name) || ASKS.include?(current.name)
             first = current.arguments&.arguments&.first
-            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+            # `try { ... }` runs its block and no method by a name.
+            return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) || (first.nil? && current.block.is_a?(Prism::BlockNode))
           end
         end
         stack.concat(current.compact_child_nodes)
@@ -523,7 +555,7 @@ module Sigfactory
     def self.ruby_writes?(code)
       return false unless code.match?(PARAMS_WORD)
 
-      result = Prism.parse(code)
+      result = Trees.parse(code)
       !result.success? || !writes_in(result.value).empty?
     end
 
@@ -540,7 +572,7 @@ module Sigfactory
     def self.inline_writes?(text, senders: [])
       return false unless text.match?(/inline|\\/)
 
-      result = Prism.parse(text)
+      result = Trees.parse(text)
       return true unless result.success?
 
       stack = [[result.value, nil]] #: Array[[Prism::Node, String?]]
@@ -585,7 +617,7 @@ module Sigfactory
     def self.redefines_sending?(text)
       return false unless text.match?(/send_file|send_data|\\/)
 
-      stack = [Prism.parse(text).value] #: Array[Prism::Node]
+      stack = [Trees.parse(text).value] #: Array[Prism::Node]
       while (node = stack.pop)
         return true if SENDERS.include?(literal(node)) || (node.is_a?(Prism::DefNode) && SENDERS.include?(node.name.to_s))
 
@@ -685,6 +717,7 @@ module Sigfactory
         end
         break unless grown
       end
+      apart = unrouted(summary, observed, views)
       by_action = routes.group_by { [_1.fetch("class"), _1.fetch("action")] }
       everywhere = if direct then "the application's code runs an action outside the router"
                    elsif handed then "the application's code may change the parameters of an object it was handed"
@@ -704,11 +737,313 @@ module Sigfactory
           reason = block ||
             if reachers.empty? then "no route reaches #{read.fetch('method')}"
             elsif missing then "#{missing.fetch('class')}##{missing.fetch('action')} has a route with no :#{key} segment"
+            elsif apart.include?([owner, read.fetch("method")]) then "a view may run #{read.fetch('method')}, and a view can be rendered with no request"
             end
           read.merge("reason" => reason, "cleared" => block.nil?, "routes" => met.map { _1.fetch("required") }.uniq.sort)
         end
       end
-      result
+      result.merge(held_in_modules(summary, observed, views, everywhere))
+    end
+
+    # The reads in the modules that controllers include, as `held` gives
+    # those of the classes. Any action of a controller that includes the
+    # module may run its methods, so a read holds only where every route of
+    # every such controller gives the key. A method that nothing but callbacks
+    # runs (`observed["by_callback"]`) asks only the routes of the actions
+    # that they run for. `observed` names the modules that
+    # nothing but controllers holds ("shared"), with the methods that a
+    # library may call by name; a read in any other module is left out.
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], String?) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held_in_modules(summary, observed, views, everywhere)
+      shared = observed["shared"] or return {}
+      classes = summary.fetch("classes")
+      modules = summary.fetch("modules")
+      dispatched = observed.fetch("classes")
+      viewed = viewed_in_modules(summary, observed, views)
+      modules.select { |name, entry| shared.key?(name) && entry.fetch("reads").any? }.to_h do |name, entry|
+        holders = dispatched.keys.select { dispatched.fetch(_1).fetch("modules").include?(name) }
+        every = observed.fetch("routes").select { holders.include?(_1.fetch("class")) }
+        rows = entry.fetch("reads").map do |read|
+          key, method = read.values_at("key", "method")
+          routes = every #: Array[Hash[String, untyped]]
+          routes = every.select { ran?(dispatched.fetch(_1.fetch("class")), method, _1.fetch("action")) } if (observed["by_callback"] || []).include?(method)
+          missing = routes.find { !_1.fetch("required").include?(key) }
+          reason = everywhere ||
+            if key.nil? then "the key is no literal"
+            elsif method.nil? then "it stands in no method of #{name}"
+            elsif routes.empty? then every.empty? ? "no route reaches #{name}" : "no route reaches #{method}"
+            elsif (block = blocked(holders.map { [_1, method] }, key, dispatched, classes, modules)) then block
+            elsif missing then "#{missing.fetch('class')}##{missing.fetch('action')} has a route with no :#{key} segment"
+            elsif viewed.include?([name, method]) then "a view may run #{method}, and a view can be rendered with no request"
+            elsif shared.fetch(name).include?(method) then "a library may call #{method} by its name"
+            end
+          read.merge("reason" => reason, "cleared" => false, "routes" => routes.map { _1.fetch("required") }.uniq.sort)
+        end
+        [name, rows]
+      end
+    end
+
+    # Whether a callback of the dispatched class runs the method for the action.
+    #: (Hash[String, untyped], String, String) -> bool
+    def self.ran?(facts, method, action)
+      facts.fetch("callbacks").any? { |name, only, except| name == method && (only.nil? || only.include?(action)) && !except.include?(action) }
+    end
+
+    # The macros that give a callback the name of the method it runs.
+    CALLBACKS = %i[before_action prepend_before_action append_before_action after_action prepend_after_action append_after_action
+                   around_action prepend_around_action append_around_action skip_before_action skip_after_action skip_around_action].freeze #: Array[Symbol]
+
+    # The macros above and the two of Active Support that they stand on.
+    MACROS = [*CALLBACKS, :set_callback, :skip_callback].freeze #: Array[Symbol]
+
+    # Which of the names nothing but a callback runs: over all the texts, the
+    # word stands in the one def of the name and as a symbol straight among
+    # the arguments of a macro of callbacks, and nowhere else, a comment or a
+    # page included. The actions come from the booted app, which runs in one
+    # environment, so each of those calls stands straight in the body of a
+    # class or a module, or in an `included` block, and writes its actions
+    # out: no condition around it and no name in it says another thing in
+    # production. A macro of the app that takes a computed name may name any
+    # method. `others` are the texts of libraries and views, where the word is
+    # asked for alone. A method that no callback names is not one of them: it
+    # asks the routes of every action, as any other method does.
+    #: (Array[String], Array[String], ?Array[String]) -> Array[String]
+    def self.by_callback(names, own, others = [])
+      return [] if names.none?
+
+      macros = /\b(?:#{MACROS.join("|")})\b/
+      given = own.grep(macros).map { Trees.parse(_1) }
+      return [] if given.any? { |result| !result.success? || computed_macro?(result.value) }
+
+      names.select do |name|
+        word = /(?<!\w)#{Regexp.escape(name)}(?!\w)/
+        defs = 0
+        named = 0
+        [*own, *others].all? do |text|
+          count = text.scan(word).size
+          next true if count.zero?
+
+          result = Trees.parse(text)
+          next false unless result.success?
+
+          nodes = [[result.value, true]] #: Array[[Prism::Node, bool]]
+          nodes.each do |node, plain|
+            inner = plain && bare_body?(node)
+            nodes.concat(node.compact_child_nodes.map { [_1, inner] })
+            case node
+            when Prism::DefNode
+              next unless node.name.to_s == name
+
+              defs += 1
+              count -= 1
+            when Prism::CallNode
+              next unless plain && node.receiver.nil? && CALLBACKS.include?(node.name) && written_out?(node)
+
+              here = (node.arguments&.arguments || []).count { _1.is_a?(Prism::SymbolNode) && _1.unescaped == name }
+              named += here
+              count -= here
+            end
+          end
+          count.zero? && defs < 2
+        end && named.positive?
+      end
+    end
+
+    # Whether what stands straight in the node runs once wherever the file is
+    # loaded: the body of a class or a module, or an `included` block.
+    #: (Prism::Node) -> bool
+    def self.bare_body?(node)
+      case node
+      when Prism::ProgramNode, Prism::StatementsNode, Prism::ClassNode, Prism::ModuleNode, Prism::BlockNode then true
+      when Prism::CallNode then node.receiver.nil? && node.name == :included && node.arguments.nil? && node.block.is_a?(Prism::BlockNode)
+      else false
+      end
+    end
+
+    # Whether the call of a macro writes its actions out. `if:` and `unless:`
+    # only take runs away, so their values may be any.
+    #: (Prism::CallNode) -> bool
+    def self.written_out?(call)
+      options = call.arguments&.arguments&.last
+      return true unless options.is_a?(Prism::KeywordHashNode)
+
+      options.elements.all? do |pair|
+        next false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+        next true if %w[if unless].include?(key.unescaped)
+        next false unless %w[only except raise].include?(key.unescaped)
+
+        value = pair.value
+        (value.is_a?(Prism::ArrayNode) ? value.elements : [value]).all? do |each|
+          each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) || each.is_a?(Prism::TrueNode) || each.is_a?(Prism::FalseNode)
+        end
+      end
+    end
+
+    # Whether a macro of callbacks takes a value whose name the text does not
+    # show, or its own name is handed on, as `send(:before_action, name)` does.
+    #: (Prism::Node) -> bool
+    def self.computed_macro?(root)
+      nodes = [root] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::SymbolNode, Prism::StringNode then MACROS.include?(node.unescaped.to_sym)
+        when Prism::CallNode
+          MACROS.include?(node.name) && (node.arguments&.arguments || []).any? do |given|
+            case given
+            when Prism::SymbolNode, Prism::StringNode, Prism::LambdaNode, Prism::KeywordHashNode, Prism::ConstantReadNode, Prism::ConstantPathNode then false
+            when Prism::CallNode then !(given.receiver.nil? && %i[proc lambda].include?(given.name))
+            else true
+            end
+          end
+        else false
+        end
+      end
+    end
+
+    # The methods of modules that a view may run, as `unrouted` gives those
+    # of the classes: by a name that a view, a helper, a layout, or a hook
+    # calls, or through a method that one of them reaches.
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[String, String]]
+    def self.viewed_in_modules(summary, observed, views)
+      classes = summary.fetch("classes")
+      modules = summary.fetch("modules")
+      none = [] #: Array[String]
+      found = Set.new #: Set[[String, String]]
+      observed.fetch("classes").each_value do |facts|
+        chain, mixed = facts.values_at("ancestors", "modules") #: [Array[String], Array[String]]
+        hooks = chain.flat_map { observed.fetch("hooks").fetch(_1, nil) || none } - RUN_BY_REQUEST
+        layouts = chain.flat_map { classes.dig(_1, "layouts") || none } + mixed.flat_map { modules.dig(_1, "layouts") || none }
+        names = views.fetch("names") + (facts["helpers"] || none) + layouts + hooks #: Array[String]
+        seen = Set.new #: Set[String]
+        while (name = names.pop)
+          next unless seen.add?(name)
+
+          names.concat(chain.flat_map { classes.dig(_1, "methods", name, "calls") || none })
+          mixed.each do |one|
+            method = modules.dig(one, "methods", name) or next
+            found << [one, name]
+            names.concat(method.fetch("calls"))
+          end
+        end
+      end
+      found
+    end
+
+    # Whether a text names the module in another place than its own
+    # definition and an `include` that stands straight in the body of a class or
+    # a module which holds the module in the booted app too, so an object
+    # that no route reached may hold its methods. An `include` in a block, as
+    # that of RSpec's anonymous controller, or of a class that only a test
+    # loads may be on any object. The last name of a path stands for the
+    # whole of it.
+    # @rbs text: String
+    # @rbs name: String
+    #: (String, String) { (String) -> bool } -> bool
+    def self.handed_module?(text, name, &holds)
+      last = name.split("::").last.to_s
+      return false unless text.match?(/\b#{Regexp.escape(last)}\b/)
+
+      known = Set.new.compare_by_identity #: Set[Prism::Node]
+      tree = Trees.parse(text).value
+      included_in(tree, []).each { |path, arguments| known.merge(arguments) if holds.call(path) }
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.any? do |node|
+        case node
+        when Prism::ModuleNode then known << node.constant_path
+        when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+          next true if node.name.to_s == last && !known.include?(node)
+        when Prism::StringNode, Prism::SymbolNode, Prism::XStringNode
+          next true if node.unescaped.scrub.match?(/\b#{Regexp.escape(last)}\b/)
+        end
+        nodes.concat(node.compact_child_nodes)
+        false
+      end
+    end
+
+    # What each `include` straight in the body of a class or a module takes,
+    # with the path of the class or module.
+    # @rbs tree: Prism::Node
+    # @rbs nesting: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[[String, Array[Prism::Node]]]
+    def self.included_in(tree, nesting)
+      body = tree.is_a?(Prism::ProgramNode) ? tree.statements : (tree.body if tree.is_a?(Prism::ClassNode) || tree.is_a?(Prism::ModuleNode))
+      return [] unless body
+
+      body.compact_child_nodes.flat_map do |node| #$ [String, Array[Prism::Node]]
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          path = node.constant_path
+          path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode) ? included_in(node, [*nesting, path.slice]) : []
+        when Prism::CallNode
+          next [] unless node.name == :include && node.receiver.nil? && !nesting.empty?
+
+          row = [nesting.join("::"), node.arguments&.arguments || []] #: [String, Array[Prism::Node]]
+          [row]
+        else []
+        end
+      end
+    end
+
+    # The methods of the controllers that a view may run, each with its
+    # class: `GoodsController.render(:show)` and a broadcast render a view
+    # with a controller that no route reached, whose parameters are empty.
+    # The view runs what `helper_method` names and what it calls on its
+    # controller, and the render itself asks for the layout and runs the
+    # methods that a library calls by name.
+    #: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped]) -> Set[[String, String]]
+    def self.unrouted(summary, observed, views)
+      classes = summary.fetch("classes")
+      found = Set.new #: Set[[String, String]]
+      none = [] #: Array[String]
+      observed.fetch("classes").each_value do |facts|
+        chain = facts.fetch("ancestors") #: Array[String]
+        hooks = chain.flat_map { observed.fetch("hooks").fetch(_1, nil) || [] } - RUN_BY_REQUEST
+        layouts = chain.flat_map { classes.dig(_1, "layouts") || [] } + facts.fetch("modules").flat_map { summary.dig("modules", _1, "layouts") || [] }
+        names = views.fetch("names") + (facts["helpers"] || none) + layouts + hooks #: Array[String]
+        seen = Set.new #: Set[String]
+        while (name = names.pop)
+          next unless seen.add?(name)
+
+          owners = chain.select { classes.dig(_1, "methods", name) }
+          owners.each { found << [_1, name] }
+          names.concat(owners.flat_map { classes.dig(_1, "methods", name, "calls") || [] })
+        end
+      end
+      found
+    end
+    # What Rails calls by name only for the action of a request.
+    RUN_BY_REQUEST = %w[process process_action dispatch send_action].freeze #: Array[String]
+
+    # Whether the def on the line of the text hands the action on as it came:
+    # it calls `super` with what it was given alone, and writes no argument.
+    #: (String, Integer) -> bool
+    def self.hands_action_on?(text, line)
+      nodes = [Trees.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        return passes_on?(node) if node.is_a?(Prism::DefNode) && node.location.start_line == line
+
+        nodes.concat(node.compact_child_nodes)
+      end
+      false
+    end
+
+    #: (Prism::DefNode) -> bool
+    def self.passes_on?(definition)
+      given = definition.locals.first((definition.parameters&.compact_child_nodes || []).size)
+      inner = [definition.body].compact #: Array[Prism::Node]
+      inner.each { |node| inner.concat(node.compact_child_nodes) }
+      inner.any?(Prism::ForwardingSuperNode) && inner.none? do |node|
+        case node
+        when Prism::SuperNode, Prism::DefNode then true
+        when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode
+          given.include?(node.name)
+        when Prism::CallNode
+          # `name.replace("show")` changes the text it was given.
+          RUN_BY_REQUEST.include?(node.name.to_s) || (node.receiver.is_a?(Prism::LocalVariableReadNode) && given.include?(node.receiver.name))
+        else false
+        end
+      end
     end
 
     # The reason no read holds in this application, or nil.
@@ -716,6 +1051,7 @@ module Sigfactory
     def self.everywhere(observed, views)
       if observed.fetch("dynamic") then "a route takes its controller or its action from the path"
       elsif observed.fetch("blocks").positive? then "a route runs a block or a Rack application that may run a controller"
+      elsif (place = observed.fetch("classes").each_value.filter_map { _1["acts"] }.first) then "#{place} may run another action than the route's"
       elsif views["writes"] then "a view or a helper changes params"
       elsif views.fetch("dynamic") then "a view calls its controller by a name its text does not give"
       end
@@ -749,13 +1085,18 @@ module Sigfactory
     # params of a class is its own where it has typed keys, and the nearest
     # ancestor's otherwise, so a key of a class must hold in each
     # descendant that keeps its params.
-    #: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String]) -> Hash[String, Array[String]]
-    def self.typed(reads, parents, writable)
+    # Where the caller gives `above`, it says for each class and module where
+    # Ruby looks for a method after it, modules included, so a module's params
+    # may stand before the superclass's.
+    #: (Hash[String, Array[Hash[String, untyped]]], Hash[String, String?], Array[String], ?above: Hash[String, Array[String]]?) -> Hash[String, Array[String]]
+    def self.typed(reads, parents, writable, above: nil)
       own = reads.to_h do |owner, list|
         keys = list.group_by { _1.fetch("key") }.select { |key, found| key && found.all? { _1.fetch("reason").nil? } }.keys.sort
         [owner, writable.include?(owner) ? keys : []]
       end
       ancestors = lambda do |owner|
+        next above.fetch(owner, []) if above
+
         found = [] #: Array[String]
         while (owner = parents[owner])
           found << owner

@@ -287,9 +287,14 @@ module Pipeline
       end
     end
 
+    # A name that RBS calls deprecated, such as DateTime, is right where a
+    # contract writes it: it is the class of the value. So it is no finding in
+    # the signatures this chain wrote, as it is none in the ones the command
+    # writes (Project.written_deprecation?).
     def self.measure(files, signatures, loaded = [])
       checking(files, signatures, loaded) do |project|
         ds = project.diagnostics(untyped: true).map { |d, _| d.to_h.slice(:path, :line, :column, :id, :severity, :message) }
+                    .reject { _1[:path] == "sig/models.rbs" && _1[:id] == Sigfactory::Project::DEPRECATED_NAME }
         { distinct: ds.uniq.map { _1[:severity] }.tally, distinct_untyped: ds.uniq.count { _1[:id] == "Sigfactory::UntypedCall" },
         codes: ds.map { _1[:id] }.tally, severity: ds.map { _1[:severity] }.tally, diagnostics: ds }
       end

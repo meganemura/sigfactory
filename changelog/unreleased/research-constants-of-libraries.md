@@ -1,0 +1,1 @@
+- A constant of a library that one plain line of its file writes, such as Active Support's `Numeric::MEGABYTE`, has a type when `sigfactory rbs` reads the bodies that use it, so `4.megabytes` is an `Integer`.

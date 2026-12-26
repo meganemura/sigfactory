@@ -1,0 +1,169 @@
+# Generated from lib/sigfactory/booted/structure_sql.rb with RBS::Inline
+
+module Sigfactory
+  class StructureSql
+    # A column as its line says it. default is the text of the expression.
+    class Column < Data
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      attr_reader null(): bool
+
+      attr_reader default(): String?
+
+      attr_reader collation(): String?
+
+      attr_reader generated(): String?
+
+      attr_reader identity(): bool
+
+      def self.new: (String name, String type, bool null, String? default, String? collation, String? generated, bool identity) -> instance
+                  | (name: String, type: String, null: bool, default: String?, collation: String?, generated: String?, identity: bool) -> instance
+
+      def self.members: () -> [ :name, :type, :null, :default, :collation, :generated, :identity ]
+
+      def members: () -> [ :name, :type, :null, :default, :collation, :generated, :identity ]
+    end
+
+    # A foreign key of one or more columns.
+    class ForeignKey < Data
+      attr_reader columns(): Array[String]
+
+      attr_reader table(): String
+
+      attr_reader keys(): Array[String]
+
+      attr_reader valid(): bool
+
+      attr_reader deferrable(): Symbol | false
+
+      def self.new: (Array[String] columns, String table, Array[String] keys, bool valid, Symbol | false deferrable) -> instance
+                  | (columns: Array[String], table: String, keys: Array[String], valid: bool, deferrable: Symbol | false) -> instance
+
+      def self.members: () -> [ :columns, :table, :keys, :valid, :deferrable ]
+
+      def members: () -> [ :columns, :table, :keys, :valid, :deferrable ]
+    end
+
+    # A table with what later statements add to it.
+    class Table < Data
+      attr_reader columns(): Array[StructureSql::Column]
+
+      attr_reader keys(): Array[String]
+
+      attr_reader foreign_keys(): Array[StructureSql::ForeignKey]
+
+      def self.new: (Array[StructureSql::Column] columns, Array[String] keys, Array[StructureSql::ForeignKey] foreign_keys) -> instance
+                  | (columns: Array[StructureSql::Column], keys: Array[String], foreign_keys: Array[StructureSql::ForeignKey]) -> instance
+
+      def self.members: () -> [ :columns, :keys, :foreign_keys ]
+
+      def members: () -> [ :columns, :keys, :foreign_keys ]
+    end
+
+    class Unknown < StandardError
+    end
+
+    # A name, quoted or not.
+    NAME: Regexp
+
+    # The statements that change no column of a table.
+    SILENT: Regexp
+
+    # What an ALTER TABLE does that changes no column.
+    SILENT_ALTER: Regexp
+
+    # A name that may give its schema too.
+    PATH: Regexp
+
+    # What ends the type of a column.
+    CLAUSE: Regexp
+
+    attr_reader tables: Hash[String, Table]
+
+    attr_reader enums: Set[String]
+
+    # The type each domain stands on.
+    attr_reader domains: Hash[String, String]
+
+    # The other types the text makes.
+    attr_reader made: Set[String]
+
+    # Why each table that the text names is not settled by it.
+    attr_reader unsettled: Hash[String, String]
+
+    # Raises Unknown for a statement of a form it does not know, since that
+    # may change any table.
+    # @rbs text: String
+    # : (String) -> void
+    def initialize: (String) -> void
+
+    # The parts of a text between a separator that stands in no string, no
+    # quoted name, no comment, and no parentheses. Comments and the lines
+    # that speak to psql are left out.
+    # @rbs text: String
+    # @rbs separator: String
+    # : (String, String) -> Array[String]
+    def self.split: (String, String) -> Array[String]
+
+    # A name as PostgreSQL reads it. One in the schema public is named
+    # without it, as the default search path finds it.
+    # @rbs written: String
+    # : (String) -> String
+    def self.named: (String) -> String
+
+    private
+
+    # @rbs text: String
+    # : (String) -> void
+    def statement: (String) -> void
+
+    # @rbs table: String
+    # @rbs reason: String
+    # : (String, String) -> void
+    def leave: (String, String) -> void
+
+    # @rbs table: String
+    # @rbs text: String
+    # : (String, String) -> void
+    def create: (String, String) -> void
+
+    # What stands in the parentheses that open the text, and what follows.
+    # @rbs text: String
+    # : (String) -> [String, String]
+    def parenthesized: (String) -> [ String, String ]
+
+    # @rbs text: String
+    # : (String) -> Column
+    def column: (String) -> Column
+
+    # @rbs text: String
+    # : (String) -> [String, String]
+    def type_and_rest: (String) -> [ String, String ]
+
+    # An expression up to the clause after it, which stands in no string
+    # and no parentheses.
+    # @rbs text: String
+    # : (String) -> [String, String]
+    def expression: (String) -> [ String, String ]
+
+    # @rbs table: String
+    # @rbs text: String
+    # : (String, String) -> void
+    def alter: (String, String) -> void
+
+    # @rbs clauses: String
+    # : (String) -> (Symbol | false)
+    def deferrable: (String) -> (Symbol | false)
+
+    # @rbs list: String
+    # : (String) -> Array[String]
+    def names: (String) -> Array[String]
+
+    # @rbs table: String
+    # @rbs written: String
+    # : (String, String) { (Column) -> Column } -> void
+    def change: (String, String) { (Column) -> Column } -> void
+  end
+end

@@ -1,0 +1,2 @@
+- With `Sigfactory.infer_types = true`, a result no longer loses its nil where the code tests a reader and the object changes before the next read, as in `return "x" unless order.note; clear(order); order.note`. The same holds for an attribute that a signature declares, such as `uri.host`, and for `hash[:key]`.
+- `sigfactory check` names a read that can be nil after a change through another local that holds the record, and a read of a key such as `coupon_id` after a method that sets the association.

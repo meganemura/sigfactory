@@ -24,7 +24,7 @@ class RenamableTest < Minitest::Test
       refused = [answer.call([view], "view"), answer.call([call, fixed], "fixed"), answer.call([other, call], "price")]
       refused.concat(Array.new(size) { |i| answer.call([view, call, other], "item#{i}") })
       allowed = [Renamable::Answer.new("::Order#total", true, [], [], {})]
-      counts = Refusals.count(refused, allowed).merge("asked" => refused.size + 1 + failed, "tydy_failed" => failed)
+      counts = Refusals.count(refused, allowed).merge("asked" => refused.size + 1 + failed, "tydy_failed" => failed, "renamable_on_gems" => 0)
       report = Renamable.free_refusals(refused, counts)
       assert_equal failed, report["tydy_failed"]
       places = report.fetch("places")
@@ -38,6 +38,19 @@ class RenamableTest < Minitest::Test
       report["groups"].each { assert_equal [_1["methods"], 3].min, _1["examples"].size }
       assert_raises(RuntimeError) { Renamable.free_refusals(refused, counts.merge("asked" => 0)) }
     end
+  end
+
+  def test_a_rename_that_stands_on_the_gems_is_in_no_share
+    gems = { "reason" => "#{Renamable::ON_GEMS}no gem hands the app a controller, so the call reaches no method of ::Shop" }
+    other = { "reason" => "the call goes through an interface" }
+    run_time = { "reason" => "send #{Renamable::RUN_TIME}" }
+    allowed = [[], [run_time], [other], [gems], [other, gems]].each_with_index.map { |rows, i| Renamable::Answer.new("::Shop#a#{i}", true, [], rows, {}) }
+    row = { "reason" => "the receiver is untyped" }
+    refused = Renamable::Answer.new("::Shop#b", false, [row], [], { row => "self" })
+    counts = Renamable.count([*allowed, refused])
+
+    assert_equal [6, 2, 1, 2, 1, 3], counts.values_at("asked", "renamable", "renamable_with_other_assumptions", "renamable_on_gems", "refused", "free_renamable")
+    assert_equal 1, Renamable.free_refusals([refused], counts).fetch("groups").size
   end
 
   def defs(text)

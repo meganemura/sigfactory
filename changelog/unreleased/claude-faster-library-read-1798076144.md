@@ -1,0 +1,1 @@
+- `sigfactory facts` and `sigfactory rbs` read a booted app in about half the time from the second read on, and a little faster on the first. What sigfactory works out from the source of the app's gems is kept in `.sigfactory/cache/libraries.json`, by the text of those gems, and is worked out again when one of them changes. The facts it writes are the same.

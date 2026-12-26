@@ -9,7 +9,8 @@
 未設定のアプリで初回の型検査までを一度に準備します。
 各ステップでは不足しているものだけを作成するため、2 回目の実行では何も書き込みません。
 作成したファイルや既存のファイルは 1 件ずつ 1 行で表示します。
-`bin/rails` がないディレクトリでは何も書き込みません。
+`bin/rails` がなく `*.gemspec` が 1 つだけあるディレクトリでは、gem のソースを読むだけで準備し、何も起動しません。
+`bin/rails` がないほかのディレクトリでは何も書き込みません。
 
 1. **Steepfile の作成**
    `Steepfile` がなければ、`sig` を読み込み、`app` や `lib` のうちアプリに存在するディレクトリを検査するターゲットを 1 つ作成します。
@@ -43,6 +44,21 @@
 `--json` を付けると標準出力にも JSON を出力します。
 アプリが起動しない場合は、アプリ側のエラーと失敗した旨の 1 行を表示して終了コード 1 で終了します。
 
+### facts と git
+
+facts はキャッシュです。
+未生成または古い場合は、sigfactory が自動で作り直します。
+アプリでの初回実行時に `.sigfactory/.gitignore` を作成し、facts、`.sigfactory/results.json`（メソッド本体から推論した型）、`.sigfactory/cache/` を git の管理対象から除外します。
+いずれもコードを変更するたびに変わりやすく、git に含めるとブランチ間で頻繁に衝突するためです。
+
+以前の sigfactory で facts をコミットしていたアプリは、一度だけ次を実行して git から除外します。
+
+```sh
+git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+bundle exec sigfactory rbs
+git add .sigfactory/.gitignore
+```
+
 ## `sigfactory rbs`
 
 facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成します。
@@ -64,11 +80,16 @@ facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成�
 
 ### メソッドの本体から結果の型を書く
 
-`config/sigfactory.rb` でオンにすると(`Sigfactory.types_from_bodies = true`)、`sigfactory rbs` は型定義を書いて検査対象のファイルを型検査し、アプリ自身のメソッドの本体とインスタンス変数に書く値に型検査器がつけた型と、private メソッドや `new` にすべての呼び出しが渡す値の型を書いて、もう一度検査します。
-これを、型が変わらなくなるか 12 回になるまで繰り返します。
-型をつけたメソッド・変数・引数の数と、繰り返した回数を 1 行で出力します。
-型は `.sigfactory/results.json` に保存するので、何も変わっていなければ繰り返しません。
-詳しくは[メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く)を見てください。
+`config/sigfactory.rb` でオンにすると（`Sigfactory.infer_types = true`）、`sigfactory rbs` は型定義を生成して検査対象ファイルを型検査し、アプリ自身のメソッド本体やインスタンス変数への代入に型検査器が付けた型と、アプリのメソッド（gem では private メソッドと `new`）のすべての呼び出し元が渡す引数の型を反映して再検査します。
+これを、型が変化しなくなるまで繰り返します。
+12 回を過ぎたあとは、型が増えるだけの間に限って続けます。
+型を付けたメソッド・変数・引数の件数と、繰り返した回数を 1 行で出力します。
+推論結果は `.sigfactory/results.json` に保存されるため、入力が変わっていなければ再計算しません。
+詳しくは [メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く) を参照してください。
+そのあと、未解決のまま残った引数に [本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を付けます。
+そのために、同じファイルをさらに数回検査します。
+インターフェースが付いた引数の数、[Active Record が受け取るクラス](../signatures/README.ja.md#active-record-が受け取るクラス) が付いた引数の数、[渡した先が受け取る型](../signatures/README.ja.md#渡した先が受け取る型) が付いた引数の数、どんな値でも受け入れる引数の数も併せて出力します。
+メソッドがインスタンス変数に代入した引数についても、[変数を経由した読み取りを追跡します](../signatures/README.ja.md#インスタンス変数に入れた値)。
 
 ### ライブラリの型定義とキャッシュ
 
@@ -83,6 +104,8 @@ RBS コレクションを使わないターゲットでは、`Steepfile` に記�
 ライブラリの RBS から読み取った宣言情報は `.sigfactory/cache/` にキャッシュされます。
 キャッシュのキーには各 RBS ファイルのパスと内容を使うため、`rbs_collection.lock.yaml` の更新などでファイルが変わったときだけ再解析します。
 パスにはマシン固有の場所が含まれるため、このディレクトリには専用の `.gitignore` を配置します。
+scarp を使う `sigfactory check` は、一部の呼び出しについて Steep にも確認し、その結果も同じ場所に保存します。
+シグネチャ、`Steepfile`、gem のバージョン、その呼び出し周辺のコードのいずれかが変わったときだけ再確認します。
 
 ## `sigfactory check [--json] [--frozen] [--no-baseline] [PATH ...]`
 
@@ -119,18 +142,51 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   kind を持たないため、書き換え対象外の診断と同様にベースラインに記録でき、RBS を修正するとベースラインが古いと分かります。
   RBS ファイルのパスを指定すると、そのファイルの分だけを出力します。
 
+### 最後の行の読み方
+
+`check` は最後に、アプリのコードの値についてどれだけ型が分かっているかを標準エラー出力に表示します。
+
+```
+0 diagnostics
+sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
+```
+
+1 か所は、メソッドの戻り値、引数、インスタンス変数のどれか 1 つです。
+それぞれ意味が違うので、件数は合計せずに分けて表示します。
+
+- **class or value**
+  クラス、`nil`、リテラルのいずれかまで分かっていて、その値への呼び出しを検査します。
+  要素の型が分からない配列や、どんな値でも受け取れると分かった引数（`top`）もここに数えます。
+- **interface**
+  クラスは分からず、[その値に必要なメソッド](../signatures/README.ja.md)だけが分かっています。
+- **void**
+  戻り値を使う呼び出し元がありません。
+- **untyped**
+  何も分かっていないため、その値への呼び出しでメソッド名を間違えていても見分けられません。
+  RBS に `_May_need_title | untyped` とあれば、コードがその値の `title` を呼ぶ場合があるという手がかりです。
+  検査では `untyped` と同じ扱いなのでここに数え、`102 untyped (12 with a hint)` のように手がかりのある件数を添えます。
+  sigfactory はまだこの形を書かないため、今のところ該当するのは自分で書いた RBS だけです。
+
+数えるのは `app/`、`lib/`、アプリが autoload するその他のディレクトリのコードです。
+型は `sig/` 配下から読み、自分で書いた RBS も含みます。
+[ダッシュボード](https://meganemura.github.io/sigfactory/ja/) と同じ数え方です。
+`PATH` を指定すると、そのファイルだけを数えます。
+この行は終了コードを変えません。
+`sigfactory rbs`、`baseline`、`init` も同じ行を表示し、`sigfactory stats` は戻り値・引数・インスタンス変数ごとの内訳を表示します。
+`check --json` が出力するのは診断だけなので、プログラムからは `sigfactory stats --json` の `types` を読んでください。
+
 ### check が置いている前提
 
-行が書き込まれる前に Rails が実行しないモデルのメソッドは、保存済みのレコードのコードとして検査します（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
-ただし、アプリがそのメソッドを `new` したレコードで呼ばないことは確かめられません。
-そこで `check` は、この前提で通した読み取りの数を、件数のあとに標準エラー出力へ表示します。
+レコードが保存される前に Rails が実行しないモデルのメソッドは、保存済みレコードのコードとして検査します（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
+ただし、アプリがそのメソッドを `new` したレコードで呼ばないことは保証できません。
+そこで `check` は、この前提のもとで通した読み取りの件数を、診断件数のあとに標準エラー出力へ表示します。
 例: `sigfactory: took 36 reads as reads of a saved record; sigfactory assumed lists them`
 
 - この行は終了コードを変えません。
   これらの読み取りはベースラインにも入りません。
-- そのために型検査をもう 1 回実行します。
-  2 回目は、こうしたメソッドをすべて書き込みの前に実行されるコードとして読みます。
-- `--json` のときは、この行も 2 回目の検査もありません。
+- この件数を調べるために型検査をもう 1 回実行します。
+  2 回目は、こうしたメソッドをすべて保存前に実行されるコードとして検査します。
+- `--json` のときは、この行も 2 回目の検査も出力・実行されません。
 
 ### オプション
 
@@ -142,11 +198,14 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
-  CI 向けのオプションで、アプリを起動しません。
-  コミット済みの `.sigfactory/facts.json` と `sig/sigfactory/` を読み込み、どちらかが古い場合はファイル名（変更された入力ファイル名を含む）を表示して終了コード 2 で終了します。
-  アプリ自身の RBS ファイルにコミット済み facts へ問い合わせていないクラス・メソッド・定数がある場合も、該当箇所を表示して終了コード 2 で終了します（例: `sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs`）。
+  CI 向けのオプションです。
+  コミット済みの `sig/sigfactory/` を `sigfactory rbs` が書くはずのものと比べ、シグネチャのファイルは書き換えません。
+  違うファイルがあれば、最初の 1 つと、実行した Ruby と `RAILS_ENV` を表示して終了コード 2 で終了します（例: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`）。
   さらに、ベースラインにすでに解消された診断が残っている場合も終了コード 2 で終了するため、ベースラインが減る方向にしか進まないことを保証できます。
-  `.sigfactory/facts.json`、`sig/sigfactory/`、`.sigfactory/baseline.json` の 3 つをコミットして使います。
+  facts がないか古いときはアプリを読み直すので、CI にはアプリの起動に要るものが必要です。
+  CI の Ruby のマイナーバージョンと `RAILS_ENV` は、`sigfactory rbs` を実行する環境と同じにしてください。
+  `RAILS_ENV=test` ではルートや gem が変わり、シグネチャも変わるからです。
+  `sig/sigfactory/` と `.sigfactory/baseline.json` をコミットして使います。
 
 ## `sigfactory baseline`
 
@@ -197,48 +256,76 @@ test/support/receipt_printer.rb:8:38: where is not checked: order.line_items is 
 呼び出しを検査対象にするには、`sig/` 配下のアプリ自身の RBS ファイルに `def heading: (Customer customer) -> String` のように型を宣言してください。
 `--json` ではメソッド名が `calls`、候補モデルが `models` に入ります。
 
-## `sigfactory untyped [--json]`
+## `sigfactory untyped [--all] [--json]`
 
 sigfactory が `untyped` のまま残した箇所、その理由、アプリ側でできる対処をクラス・モジュールごとに一覧表示します。
+同じ理由が 4 項目以上に当てはまる場合は、最初の項目の位置に 1 度だけ、3 項目の名前と全体の件数を付けて表示します。
+`--all` を付けると 1 項目ずつ表示します。
 `--json` を付けると 1 項目につき 1 オブジェクトを出力し、`owner`、`subject`、`reason`、`fix` を含みます。
+
+interface だけが付き、クラスが決まらない引数は `untyped` ではありません。
+アプリの `untyped` の項目の後に、interface 名とクラスが決まらない理由を 1 行ずつ表示します。
+
+```
+Greeting parameter person of method heading has an interface alone, ::Sigfactory::_Needs_name, since its class is not known: the value passed at app/models/greeting.rb:10 is untyped
+```
+
+`--json` ではこれらを最後に、`owner`、`subject`、`interface`、`reason` を持つオブジェクトとして出力します。
 
 ## `sigfactory assumed [--json] [PATH ...]`
 
 `check` が前提を置いて通した箇所を一覧表示します。
-確かめられないまま通したものの一覧で、エラーではありません。
+検証できないまま通した箇所の一覧であり、エラーではありません。
 
-いま対象になる前提は 1 つです。
-行が書き込まれる前に Rails が実行しないモデルのメソッドは、保存済みのレコードのコードとして検査するため、その中では `NOT NULL` カラムを `nil` にならないものとして読みます（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
-しかし、どのメソッドも `new` したレコードで呼ぶことができます。
-`assumed` は、そのときに `nil` になる読み取りを 1 件ずつ表示します。
+最初に、sigfactory に同梱されているライブラリメソッドの型について、各型が置いている前提を 1 行に 1 件ずつ表示します（[確かめた型を持つライブラリのメソッド](../signatures/README.ja.md#確かめた型を持つライブラリのメソッド) を参照）。
+
+```
+Rails.application: The application installed at boot stays the instance of the class found in the application file.
+Rails.application: library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant
+```
+
+アプリで成り立たない前提があれば、`config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` として書き写してください。
+その前提に依存する型は `untyped` のままになります。
+`library values` で始まる文は、多くの型が共有する [ライブラリが持つ値についての前提](../signatures/README.ja.md#ライブラリが持つ値についての前提) です。
+`grep` でまとめて検索できます。
+
+次に、レコードの読み取りを表示します。
+レコードが保存される前に Rails が実行しないモデルのメソッドは、保存済みレコードのコードとして検査するため、その中では `NOT NULL` カラムを `nil` にならないものとして扱います（[保存済みレコードの前提](../rules/README.ja.md#保存済みレコードの前提) を参照）。
+しかし、どのメソッドも `new` したレコードから呼び出すことができます。
+`assumed` は、その場合に `nil` になり得る読み取りを 1 件ずつ表示します。
 
 ```
 app/models/story.rb:88:11: Story#score can be nil if gone? runs before the record is saved. nil has no method <.
 ```
 
 - 型検査を 2 回実行します。
-  1 回目は `check` と同じ読み方で、2 回目は対象のメソッドをすべて書き込みの前に実行されるコードとして読みます。
-  2 回目だけに出る診断のうち、対象のメソッドの中にあるものを表示します。
-- カラムや関連を読んだ値への呼び出しがエラーになる場合は、上のようにモデルの言葉で表示します。
-  その値を引数に渡した場合などは、Steep の出力のまま表示します。
-- 対象になるメソッドは、`check` が書き込みの前のコードとして読めるものと同じです。
-  モデル自身のクラス本体に書かれた `def` のうち、中身が次の行から始まるものです。
-  concern や親クラスのコードと、`def name = ...` の形の定義は一覧に入りません。
+  1 回目は `check` と同じ条件で、2 回目は対象メソッドをすべて保存前に実行されるコードとして検査します。
+  2 回目だけに出る診断のうち、対象メソッド内にあるものを表示します。
+- カラムや関連を読んだ値への呼び出しがエラーになる場合は、上のようにモデルの用語で表示します。
+  その値を引数に渡した場合などは、Steep の出力をそのまま表示します。
+- 対象となるメソッドは、`check` が保存前のコードとして扱えるものと同じです。
+  モデル自身のクラス本体に書かれた `def` のうち、本体が次の行から始まるものです。
+  concern や親クラスのコード、および `def name = ...` 形式の定義は一覧に含まれません。
 - `PATH` を指定すると、そのファイルの分だけを表示します。
 
-標準エラー出力に件数（例: `36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
+標準エラー出力に件数（例: `54 assumptions of the types sigfactory ships` と `36 reads taken as reads of a saved record`）を表示し、終了コード 0 で終了します。
 `--json` を付けると 1 件につき 1 オブジェクトを出力します。
-フィールドは `check` の診断と同じで、モデルの言葉で表示するものの kind は `unsaved_read` です。
+型の前提のオブジェクトは `method` と `assumed` を持ちます。
+読み取りのフィールドは `check` の診断と同じで、モデルの用語で表示するものの kind は `unsaved_read` です。
 
-モデルのメソッドを保存前のレコードで呼ぶコードを書く前や、検査がこの前提にどれだけ頼っているかを知りたいときに確認してください。
-安全にするには、その箇所で `nil` かどうかを確かめます。
+モデルのメソッドを保存前のレコードから呼ぶコードを書く前や、検査がこの前提にどれだけ依存しているかを知りたいときに確認してください。
+安全にするには、その箇所で `nil` チェックを入れます。
 
 ## `sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]`
 
-検査対象ファイルについて、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
+検査対象ファイルについて、型の内訳、型カバレッジ、呼び出しカバレッジ、検証カバレッジを件数・分母・割合・対象範囲とともに表示します。
 
 ```
 $ bundle exec sigfactory stats
+Types: 12 class or value, 1 interface, 2 void, 6 untyped (21 places)
+  results: 3 class or value, 0 interface, 2 void, 5 untyped
+  parameters: 5 class or value, 1 interface, 0 void, 1 untyped
+  instance variables: 4 class or value, 0 interface, 0 void, 0 untyped
 Type coverage: 50.00% (5/10 methods)
   scope: 3 checked files (methods with a non-untyped return type count as typed; untyped skeletons and signatures with an untyped return type stay untyped)
 Call coverage: 80.00% (80/100 calls)
@@ -247,12 +334,16 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   scope: all checked files
 ```
 
+- **型の内訳（Types）**
+  アプリのコードの戻り値・引数・インスタンス変数について、どこまで型が分かっているかを表示します。
+  数え方は [`check` の最後の行](#最後の行の読み方) と同じです。
+  `--json` では `types` に全体の `class_or_value`、`interface`、`void`、`untyped`、`total` が入り、`results`、`parameters`、`instance_variables` にそれぞれの内訳が入ります。
 - **型カバレッジ（Type coverage）**
   検査対象ファイルで定義されたアプリ自身のメソッドを対象に、`methods_typed / methods` を集計します（`docs/metrics.md` と同じ定義です）。
   RBS シグネチャのオーバーロードに `untyped` 以外の戻り値型が 1 つ以上あるメソッドを型ありとして数えます。
   `untyped` のスケルトンや戻り値型が `untyped` のままの部分シグネチャは分母に含まれ、型なしとして扱われます。
 - **呼び出しカバレッジ（Call coverage）**
-  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.1 の `steep stats --format=csv` と一致します）。
+  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.2 の `steep stats --format=csv` と一致します）。
   ファイルごとの割合を平均することはありません。
   型検査できなかったファイルがある場合は、不完全な実行として表示します。
 - **検証カバレッジ（Verified coverage）**
@@ -264,36 +355,44 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   分母が 0 または計測できない場合は、理由とともに `N/A`（`--json` では `null`）を表示します。
 - **オプション**
   `--json` は CI 向けに JSON オブジェクトを出力します。
-  `--frozen` はアプリを起動せず、コミット済みの facts とシグネチャを使います。
+  `--frozen` は `check --frozen` と同じく、コミット済みのシグネチャが今のアプリと合うかを確かめ、書き換えません。
   `PATH` を渡すと、型カバレッジと呼び出しカバレッジの対象をそのファイルに絞ります。
 
 ## `sigfactory templates DIR` と `sigfactory checked DIR`
 
-型検査器がアプリのファイルの代わりに読む本文を `DIR` に書き出します。
-メソッドをリネームする道具が、型検査器がファイルをそのまま読まない所で、呼び出しがどのメソッドに届くかを知るためのものです。
-`DIR` の中のパスは、アプリのルートからのパスでファイルを指します。
+型検査器がアプリのファイルの代わりに読み込む本文を `DIR` に書き出します。
+メソッドのリネームツールが、型検査器がファイルをそのまま読まない箇所でも呼び出し先のメソッドを把握できるようにするためのコマンドです。
+`DIR` 内のパスは、アプリのルートからの相対パスでファイルを指します。
 
-- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}, "noted": [...]}`。
-  各テンプレートには `path` と `handler` があり、ハンドラが作った Ruby のファイル `compiled`（`<path>.rb`）か、描画なしでは Ruby にならなかった理由 `reason` のどちらかがあります。
-  `forwards` は、`helper_method` によってビューのクラスが持ち主の代わりに宣言するメソッドから、それに答える持ち主のメソッドへの対応です。
-- コンパイルしたテンプレートごとに Ruby のファイルが 1 つあります。
-  N 行目はテンプレートの N 行目です。
+- `templates.json`: `{"version": 1, "templates": [...], "forwards": {...}, "noted": [...], "apart": {...}}`。
+  各テンプレートには `path` と `handler` があり、ハンドラが生成した Ruby ファイル `compiled`（`<path>.rb`）か、描画なしでは Ruby に変換できなかった理由 `reason` のいずれかが入ります。
+  `forwards` は、`helper_method` によってビュークラスが代理で宣言するメソッドと、実際の定義元のメソッドとの対応表です。
+- コンパイルしたテンプレートごとに Ruby ファイルが 1 つ生成されます。
+  N 行目はテンプレートの N 行目に対応します。
   1 行目では、テンプレート自身の 1 行目の前でビューのクラスとメソッドを開きます。
-  最後の行のあとに、閉じる行が 1 行つきます。
-- `noted` は、型検査器が注釈をつけて読むアプリの Ruby ファイルの一覧です。
-  `path` はファイル、`text` は `DIR` の中の注釈つきの本文（`noted/<path>`）、`original` は sigfactory が読んだときのファイルの SHA-256、`digest` は本文の SHA-256 です。
-  注釈は行の終わりのコメント（`@type self`、`@implements`、`@type var`、`@type ivar`）なので、本文はファイルの行と列とコードをそのまま保ちます。
-  ファイルそのものに型検査器をかける道具は注釈を読まないので、注釈があって初めて解ける呼び出しが見えません。
-  本文は、ファイルの SHA-256 が `original` のままのあいだだけ使ってください。
+  最終行のあとに、閉じる行が 1 行追加されます。
+- `noted` は、型検査器が注釈を補って読み込むアプリの Ruby ファイルの一覧です。
+  `path` は元ファイル、`text` は `DIR` 内の注釈付き本文（`noted/<path>`）、`original` は sigfactory が読み込んだ時点の元ファイルの SHA-256、`digest` は本文の SHA-256 です。
+  注釈は行末のコメント（`@type self`、`@implements`、`@type var`、`@type ivar`）として補われるため、元ファイルの行・列とコード自体はそのまま保たれます。
+  `def x = value` 内に注釈が必要な場合は、`def x ; value` と書き換えたうえで `end;` を次の行の空白に配置します。
+  元ファイルに直接型検査器をかけるツールはこれらの注釈を読めないため、注釈があって初めて解決できる呼び出しが見えなくなります。
+  出力された本文は、元ファイルの SHA-256 が `original` と一致しているあいだだけ使ってください。
+- `apart` は、レシーバの型がわからなくても、アプリのコントローラのインスタンスメソッドには届かない呼び出しの一覧です。
+  これにより、`@hat.update` のような呼び出しがアクション `update` のリネームを妨げなくなります。
+  `read` は、一覧の作成時に読んだ各ファイルの SHA-256 です。
+  `rows` の各行には、対象のコントローラと、コントローラだけが取り込むモジュール（`owners`）、メソッド名とパスごとの呼び出しの行番号と 0 から数えた列番号（`calls`）、前提とする文（`assumes`）が入ります。
+  前提は、gem がコントローラを別の名前でアプリに渡さないことです。
+  証明ではないため、この一覧を使うツールは前提の文を表示する必要があります。
+  アプリ自身がコントローラを他へ渡す場合や、`Marshal.load` のようにデータから任意のオブジェクトを作れる場合は、一覧が空になります。
 - `calls.json`: `{"version": 1, "files": [...]}`。
-  `check` と同じシグネチャで、型検査器がコンパイルしたファイルと注釈つきの本文に見つけた呼び出しです。
-  各呼び出しには場所と種類があり、型のついた呼び出しには届いた宣言があります。
-  Steepfile が検査しないファイルの status は `unread` です。
+  `check` と同じシグネチャを用いて、型検査器がコンパイル済みファイルと注釈付き本文から検出した呼び出しの一覧です。
+  各呼び出しには位置と種類が記録され、型が付いた呼び出しには解決先の宣言が含まれます。
+  `Steepfile` の検査対象外ファイルの status は `unread` になります。
 
-`check` と同じように毎回アプリを読み直し、フォルダをまるごと書き直します。
-リネームの道具は、ファイルを書き換えたあとにもう一度これを実行し、前後の呼び出しを比べます。
-このコマンドが書いたもの以外のファイルがあるフォルダと、アプリのルートには書きません。
-`templates` は `check_templates` が on でも off でもコンパイルしたテンプレートを書きます。
-`checked` は、`check` と同じように、on のときだけ書きます。
+`check` と同様に毎回アプリを読み直し、出力ディレクトリ全体を書き直します。
+リネームツールはファイルを書き換えたあとにこのコマンドを再実行し、前後の呼び出しを比較します。
+このコマンドが出力したもの以外のファイルを含むディレクトリや、アプリのルートディレクトリには書き込みません。
+`templates` は `check_templates` のオン・オフにかかわらずコンパイル済みテンプレートを書き出します。
+`checked` は `check` と同様に、`check_templates` がオンのときだけ書き出します。
 
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "rbs"
-require_relative "../../lib/sigfactory/memo_ends"
+require_relative "../../lib/sigfactory/ends/memo_ends"
 require_relative "../../lib/sigfactory/results"
 require_relative "../verified_changes/truthiness"
 

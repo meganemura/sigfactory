@@ -5,7 +5,10 @@
 # The target is a submodule here, at its pinned commit. The script never
 # changes the submodule: it makes three folders under the work folder
 # (SIGFACTORY_TARGET_WORK, /tmp/sigfactory-targets by default), keeps
-# them for the next run, and makes them again when the pinned commit moves:
+# them for the next run, and makes them again when the pinned commit moves.
+# A target with a patch beside it (<target>.patch, as lobsters.patch) has
+# the patch in the static and the booted copy, and the patch's digest in
+# their names; the run stops when the patch does not apply (target_patch.rb).
 #   static   the files at the pinned commit, which the pipeline reads;
 #   booted   a copy with the target's bundle installed, which the
 #            conformances that need the target's own gems boot
@@ -45,8 +48,9 @@ commit=$(git -C "$source" rev-parse HEAD)
 work=${SIGFACTORY_TARGET_WORK:-/tmp/sigfactory-targets}/$target
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
-static=$work/static-$commit
-booted=$work/booted-$commit
+patched=$(ruby "$here/target_patch.rb" digest "$source")
+static=$work/static-$commit${patched:+-$patched}
+booted=$work/booted-$commit${patched:+-$patched}
 shop=$work/shop-$commit
 cache=$work/cache
 ruby_version=$(ruby -e 'print RUBY_VERSION')
@@ -75,6 +79,7 @@ if [[ ! -d $static ]]; then
   rm -rf "$static.partial"
   mkdir "$static.partial"
   git -C "$source" archive HEAD | tar -x -C "$static.partial"
+  ruby "$here/target_patch.rb" apply "$source" "$static.partial"
   # Some targets have no checksums. The pipeline reads a copy that
   # anchor_lock.rb writes with the digests RubyGems publishes and the
   # commits of the git gems; the submodule keeps its own lock.
@@ -205,5 +210,5 @@ if [[ -d $output ]]; then
   mv "$output.stages.all" "$output/stages.tsv"
   rm -f "$output.stages.tsv"
 fi
-echo "exit $status: sigfactory $(git -C "$root" rev-parse --short HEAD), $target ${commit:0:8}" | tee -a "$log"
+echo "exit $status: sigfactory $(git -C "$root" rev-parse --short HEAD), $target ${commit:0:8}${patched:+ with patch $patched}" | tee -a "$log"
 exit "$status"

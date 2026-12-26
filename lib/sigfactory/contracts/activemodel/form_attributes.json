@@ -1,0 +1,557 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activemodel/form_attributes: forwards ActiveModel::Attributes#attribute",
+      "premises": [
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attributes.rb",
+          "key": "ActiveModel::Attributes#initialize@0",
+          "bodies": [
+            "780e1d66888b68763e81f3de9b40e2b2802877fa7e317c97cd82ca6984d24984",
+            "d10f32fc9a5fb50cc8f91481d409b0ddf3a527a77ca9ea5bc19f032fd831ba9d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attributes.rb",
+          "key": "ActiveModel::Attributes#initialize_dup@0",
+          "bodies": [
+            "e59940f8593948f8229e508001f64902cc481402288440f85daf87cf22038c48"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attributes.rb",
+          "key": "ActiveModel::Attributes#freeze@0",
+          "bodies": [
+            "7c7f54dc78a706e0cea387e138828839ea277275c8bd17e088d5c91f62572b97"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attributes.rb",
+          "key": "ActiveModel::Attributes#_write_attribute@0",
+          "bodies": [
+            "5ca9c4aa1f584e9593305d56bf7b95468e69ae9796bc5e9be03e2148ab8e60cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attributes.rb",
+          "key": "ActiveModel::Attributes#attribute@0",
+          "bodies": [
+            "41115aca3e700217c221fd8645228ce6983cba4465b1a125446855377ec19567"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#[]@0",
+          "bodies": [
+            "74e3a5d3c07f7f6cd39b5b72bdc3852b4a37d80d475207f3497d6d0dba2d6b1c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#fetch_value@0",
+          "bodies": [
+            "ec3839195129f6bd5a639a4f38354e61e4b901ce3f24c3c397fc3e79cfd66585"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#write_from_user@0",
+          "bodies": [
+            "99a27afe5b67ea8ec6918f8abea8368a3c38dab85e5e731e5aabd7147c7be1cd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#write_from_database@0",
+          "bodies": [
+            "e4625b8476087efc21ff4576a776013b30656a55e54af7787e0fdd4a4ef00f8c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#deep_dup@0",
+          "bodies": [
+            "88989327193aabb460d87f042bce0555ae9f048cea6579ba3f7af24f68e1ec47"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute_set.rb",
+          "key": "ActiveModel::AttributeSet#map@0",
+          "bodies": [
+            "f895b760fd087e33d93d8a21160ad6d7d6f099f8de02488bf914925c964446d5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#initialize@0",
+          "bodies": [
+            "47093825406c73e70920eb8c6f428bc31566259a7ea63bcbc4c3325106de1fbb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#value@0",
+          "bodies": [
+            "5fe565bdaacea4db4a067eff19c621199062d2b6db35b737866d286e98f6f509",
+            "7301d8259d7b12ecde4668c63a12530923a9be8f0a4b9a1da14f75b1626f7834",
+            "a483247269faa648d6e545569253b506be55cf6667e9d65a21d83734475eb545"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#with_value_from_user@0",
+          "bodies": [
+            "c72b7d72dd193a11f7f61d632944a223dbd6ef5c26a95088402b6124e4973073"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#with_value_from_database@0",
+          "bodies": [
+            "57c08193eb7b49abd9cd754f727eec9101dbd84bf32c160df814d983dadb3e47"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#forgetting_assignment@0",
+          "bodies": [
+            "1c9b453de9ccda8585b31e704a46c8891e04401618cb13dc236bb3ce0d499578"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#value_for_database@0",
+          "bodies": [
+            "d3eef1be4ce92b7be8ab50b50402f62537b965b4f6188de4e4221c303240bf42"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#_value_for_database@0",
+          "bodies": [
+            "01ed812fae15234862ca997be7516ee9b1c7d03b2f68df3a21486a85fdb40f14"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#dup_or_share@0",
+          "bodies": [
+            "250daa5b7366ebf8c658cc1c0d151a1f7e40c21fc4457b568da0f8852be15a7b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute#initialize_dup@0",
+          "bodies": [
+            "f245c7cd00805de26b3e90d8cfef9492d70a4f6e346db65970c7424630a0b915"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute::FromUser#type_cast@0",
+          "bodies": [
+            "30ef7fadcef6e12de177e92f4f12a569a9ab7b737397a209155df82521e9fcdc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute::FromUser#_value_for_database@0",
+          "bodies": [
+            "b3ba9ebf3a9afa7305a3dd412f48df404cb22c222af6ec62a4c5c3fa5bb933d4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute::FromDatabase#type_cast@0",
+          "bodies": [
+            "927bbf59d3126f05bb6381f6515eb7e861f8dd6620de945b5b6713abe3ed50f1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute::FromDatabase#forgetting_assignment@0",
+          "bodies": [
+            "4a103bf10fe55fe8999339a8bdc77ffb351215f1162184953ea07e27e1f1b9d8"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute.rb",
+          "key": "ActiveModel::Attribute::WithCastValue#type_cast@0",
+          "bodies": [
+            "efa154edb4d8037b1c8c93b766191006199f0f92e2592aa1b879c8a8ba5775ae"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute/user_provided_default.rb",
+          "key": "ActiveModel::Attribute::UserProvidedDefault#value_before_type_cast@0",
+          "bodies": [
+            "15460d78b7fcdafc844ca4c3cb229d2cd7b67b6ac5787f9ab0faa6d4ed149b88"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/attribute/user_provided_default.rb",
+          "key": "ActiveModel::Attribute::UserProvidedDefault#dup_or_share@0",
+          "bodies": [
+            "f9e04b29f4d0710849448603908b786ae943fc6a357e3c443096dd735cfcd336"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/serialize_cast_value.rb",
+          "key": "ActiveModel::Type::SerializeCastValue.serialize@0",
+          "bodies": [
+            "fc0ef473f6574337a30af84b9b17ad28ae5e06299541e7a3e8acf971eadea7c9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/value.rb",
+          "key": "ActiveModel::Type::Value#cast@0",
+          "bodies": [
+            "3a0abf01f14485a6cf7fcba63ee3a9614c43d80302a88e7fa9d2620148cf468b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/value.rb",
+          "key": "ActiveModel::Type::Value#deserialize@0",
+          "bodies": [
+            "63fd07aea59b90018b9164d7b3e9936fb7262acad35a5fae8ab737befc130db1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/value.rb",
+          "key": "ActiveModel::Type::Value#serialize@0",
+          "bodies": [
+            "59b1522b0abb9b28ac112c32d3c011335e3858ea715cfa294fc6e8959f7fe8eb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/helpers/numeric.rb",
+          "key": "ActiveModel::Type::Helpers::Numeric#cast@0",
+          "bodies": [
+            "162c7a7dceb8b10c3305905a15ad3a087c61c0775a2095de43b08f8b3b95dc7e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/helpers/numeric.rb",
+          "key": "ActiveModel::Type::Helpers::Numeric#serialize@0",
+          "bodies": [
+            "06c869a478734dbbb4dfc0aef27fd8cf7efeb5728202bd104ee89a0e5c38edb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/helpers/numeric.rb",
+          "key": "ActiveModel::Type::Helpers::Numeric#serialize_cast_value@0",
+          "bodies": [
+            "bef867c175949183df3be84cb3a68ea5c3c75013078f9d0a4f23c0b81f754ecb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/integer.rb",
+          "key": "ActiveModel::Type::Integer#cast_value@0",
+          "bodies": [
+            "38db5da87f59c09ccfec290c39bb2f96b9e5f0091bbc88371f463a8185f287ac",
+            "c38718e8109fd3ba8e72560f88bf8028d82744c024b7ea3c7080e1100aaac0cc",
+            "e1991121b7557c4580b6e618e96764da4d0ed4d275155d18cbac0466a8e6d861"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/integer.rb",
+          "key": "ActiveModel::Type::Integer#deserialize@0",
+          "bodies": [
+            "f560ea05b7bb497c1f5acd34acf6a0c13d0df7757aa09e78f7cff46ebaa24d60"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/integer.rb",
+          "key": "ActiveModel::Type::Integer#serialize@0",
+          "bodies": [
+            "31837a0e9e34cc46247ae293e3899cd6db9cd603ac217422296f83f29b1e61a0",
+            "fe8cd3fb89c07f6face485a8602aa38b0f4b0bc878823aa9ebad6bfb7a1d2729"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/integer.rb",
+          "key": "ActiveModel::Type::Integer#serialize_cast_value@0",
+          "bodies": [
+            "3f2ac0113f1f17b94ebf24055f56291e20fec423d3310c438c74caf5db847a01"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/big_integer.rb",
+          "key": "ActiveModel::Type::BigInteger#serialize@0",
+          "bodies": [
+            "87e8cf4aebc56e669aefcb5c1e6571d667f1022e0a41036082f24b76021740dc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/big_integer.rb",
+          "key": "ActiveModel::Type::BigInteger#serialize_cast_value@0",
+          "bodies": [
+            "bef867c175949183df3be84cb3a68ea5c3c75013078f9d0a4f23c0b81f754ecb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/float.rb",
+          "key": "ActiveModel::Type::Float#cast_value@0",
+          "bodies": [
+            "96e36dbf73bfa77c5ec5b72912ba5ef4bc504cd3aca581bdcc936b5b270ea249"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/decimal.rb",
+          "key": "ActiveModel::Type::Decimal#cast_value@0",
+          "bodies": [
+            "194d14e35ed2c2fa41193db476e6d259ce609cc978956fcfc2d62d5f70fd69a0",
+            "a56763a7435ee5752a07342191b047ed164abf96a1e6075533bfceb4d9e332e6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/decimal.rb",
+          "key": "ActiveModel::Type::Decimal#convert_float_to_big_decimal@0",
+          "bodies": [
+            "7291c6acf01cfc3860e5746e9a3f7c84aea98106ccc163a4f57ff97d1d080f08"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/decimal.rb",
+          "key": "ActiveModel::Type::Decimal#apply_scale@0",
+          "bodies": [
+            "28d9a9850454491fba6e4048a2706e282d5fbc3fe04a1b4dfb25fd1a379a9f92",
+            "731ffa2667a7e1f9c4d4721465da6313565d6709f48b10ae40f218b857180564"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/boolean.rb",
+          "key": "ActiveModel::Type::Boolean#cast_value@0",
+          "bodies": [
+            "9f0504877a4e60c7e49ac10fac3887b2c7c289bf5a21015eeceb89dc9e74a705"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/boolean.rb",
+          "key": "ActiveModel::Type::Boolean#serialize@0",
+          "bodies": [
+            "06c869a478734dbbb4dfc0aef27fd8cf7efeb5728202bd104ee89a0e5c38edb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/boolean.rb",
+          "key": "ActiveModel::Type::Boolean#serialize_cast_value@0",
+          "bodies": [
+            "bef867c175949183df3be84cb3a68ea5c3c75013078f9d0a4f23c0b81f754ecb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/immutable_string.rb",
+          "key": "ActiveModel::Type::ImmutableString#initialize@0",
+          "bodies": [
+            "fd991cd370a64b40ac240d3589d2a716216ac26d6ddbd229499795d44808681a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/immutable_string.rb",
+          "key": "ActiveModel::Type::ImmutableString#cast_value@0",
+          "bodies": [
+            "12981a7944568e312c8a7d1917f086110bd1ffe34b4b6615289da7f016e50b9b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/immutable_string.rb",
+          "key": "ActiveModel::Type::ImmutableString#serialize@0",
+          "bodies": [
+            "4f916fea0e95d5ead6521b3e947f03f361414d25544b47012a09f9bc06a7b938"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/immutable_string.rb",
+          "key": "ActiveModel::Type::ImmutableString#serialize_cast_value@0",
+          "bodies": [
+            "bef867c175949183df3be84cb3a68ea5c3c75013078f9d0a4f23c0b81f754ecb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activemodel",
+          "path": "lib/active_model/type/string.rb",
+          "key": "ActiveModel::Type::String#cast_value@0",
+          "bodies": [
+            "6539d4dfdc9c1701f4e04db6d51438591966d034d0ef8a72aeb2d96c59965813"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "it converts as Ruby's own classes do",
+        "whatever reaches new, assign_attributes, attributes=, or a writer of a form class converts as Ruby's own classes do: its to_i gives an Integer, its to_f a Float, its to_d a BigDecimal, and its to_s a String"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "ActiveModel::Attributes#attribute"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

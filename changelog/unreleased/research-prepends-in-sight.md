@@ -1,0 +1,1 @@
+- A module that an initializer writes and prepends to a class of a gem no longer makes `redirect_to`, `head`, `render`, and `raise` count as methods that may return everywhere in the app, so more instance variables of controllers get a type.

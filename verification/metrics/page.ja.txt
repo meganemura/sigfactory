@@ -1,0 +1,1081 @@
+# The words of the project's page in Japanese, which japanese.rb reads.
+#
+# Each entry is two lines, the English sentence as the page has it and the
+# Japanese, with an empty line after. <a1> and <a2> stand for the links of the
+# sentence, in the order of the English. {1} is a part that changes, such as a
+# number or a name, and {1!} one that goes over as it is, such as the reason of
+# a run. A line that begins with "= " is the same in both languages, and
+# "js " is a string of the demo's code.
+#
+# Change an English sentence and its Japanese in one commit.
+# verification/metrics/japanese_test.rb names each sentence that is missing.
+
+= sigfactory
+= sigtap
+= tydy
+= scarp
+= Rattle
+= typegap
+= sigmold
+= rbs-lean
+= hegel-ruby
+= dialogue
+= meganemura
+= Lobsters
+= CodeTriage
+= Campfire
+= Writebook
+= Fizzy
+= UTC
+= GitHub
+= Ruby
+= Rails
+= Lean
+= RBS
+= ruby
+= rails
+= rbs
+= steep
+= init
+= Gemfile
+= Behavioral Diff
+= Verified Merge
+= EN
+= JA
+= English
+= docs/metrics.md
+= verification/lean
+= verification/contracts/shapes
+= verification/contracts/shared
+= i
+= pt
+= Order has no column staus. Did you mean <strong>status</strong>?
+
+Generate
+生成
+
+Verify
+検証
+
+Change
+変更
+
+Roadmap
+ロードマップ
+
+Learn
+会話で学ぶ
+
+Verified Ruby Development
+検証された Ruby 開発
+
+sigfactory · Verified Ruby Development
+sigfactory · 検証された Ruby 開発
+
+Write Ruby.
+Ruby を書けば、
+
+Get types.
+型がつく。
+
+Get type checks in your existing Rails app. <br>No handwritten RBS or RBS collection required.
+今ある Rails アプリを、そのまま型チェックできます。<br>RBS を手で書く必要も、RBS collection を入れる必要もありません。
+
+<a1>Install sigfactory ↓</a> &nbsp; <a2>See real coverage</a> &nbsp; <a3>Learn it in short chats</a> (<a4>日本語</a>)
+<a1>sigfactory を入れる ↓</a> &nbsp; <a2>型がついた割合を見る</a> &nbsp; <a3>短い会話で学ぶ</a>
+
+01 / Generate
+01 / 生成
+
+Start with the Rails app you have
+今ある Rails アプリで始める
+
+Use Ruby 3.4+ and a working development database. Add the gem, then let Rails boot for the first check.
+Ruby 3.4 以上と、動いている開発用データベースを使います。gem を足したら、最初のチェックのときに Rails を起動させます。
+
+Terminal
+ターミナル
+
+From a Rails enum to a caught typo
+Rails の enum から、打ち間違いが見つかるまで
+
+In the sample shop, Order declares three possible states. The generated reader also allows nil, and <code>%a{pure}</code> says that a call changes nothing, so a nil check holds for the next call. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.
+見本の Shop アプリでは、Order が 3 つの状態を宣言しています。生成されたメソッドの型は nil もありうると書き、<code>%a{pure}</code> は「呼んでも何も変わらない」という印なので、一度 nil でないと確かめれば次の呼び出しでもそのまま使えます。クエリのカラム名をわざと打ち間違えて、<code>bundle exec sigfactory check</code> を実行してみてください。
+
+Ruby · Order
+Ruby · Order
+
+Generated RBS
+生成された RBS
+
+Type check
+型チェック
+
+Where evidence runs out, signatures keep <code>untyped</code>. Reaching 100% is a long-term research goal.
+根拠が足りないところは <code>untyped</code>(型がわからないという印)のまま残します。100% は、長い目で見た研究の目標です。
+
+<a1>Full setup guide</a> · <a2>Explore Shop</a>
+<a1>くわしい導入手順(英語)</a> · <a2>Shop アプリのコードを見る</a>
+
+How much of my app gets typed?
+自分のアプリには、どのくらい型がつく?
+
+Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.
+コミットを固定した 4 つの Rails アプリで、初期設定のまま <code>init</code> を実行した結果です。test 環境で計り、手書きの RBS も RBS collection も使っていません。計れた行には、アプリのリビジョン、計測した時刻(UTC)、sigfactory のコミットを書いています。
+
+Preliminary measurements · review pending
+暫定の計測値 · レビュー待ち
+
+Places with a type
+型がついた場所
+
+<strong>Higher is better, and the goal is 100%.</strong> A place is a method's result, a parameter, or an instance variable of the app. In the empty part of each bar the signature still says <code>untyped</code>.
+<strong>高いほどよく、目標は 100% です。</strong> 数えている場所は、アプリのメソッドの戻り値、引数、インスタンス変数です。棒の空いている部分は、シグネチャがまだ <code>untyped</code> の場所です。
+
+Inference on
+推論オン
+
+<code>Sigfactory.infer_types = true</code>, which is off by default.
+<code>Sigfactory.infer_types = true</code> にした場合。初期設定ではオフです。
+
+Every finished form on
+完成した型の書き方をすべてオン
+
+Inference, and what is finished but still behind a switch, interfaces among them.
+推論に加えて、完成しているがまだスイッチの後ろにあるもの(インターフェースなど)も使った場合。
+
+All four apps <strong>{1}</strong>
+4 つのアプリの合計 <strong>{1}</strong>
+
+All four apps
+4 つのアプリの合計
+
+{1} of {2}
+{1} / {2}
+
+class or value {1}, interface only {2}, void {3}, of {4}
+{4} か所のうち、クラスか値 {1}、インターフェースだけ {2}、void {3}
+
+class or value {1}, interface only {2}, of {3}
+{3} か所のうち、クラスか値 {1}、インターフェースだけ {2}
+
+Class or value
+クラスか値
+
+Interface only
+インターフェース
+
+Not counted apart
+分けて数えていない
+
+Not measured
+計測なし
+
+not measured
+計測なし
+
+not measured: {1!}
+計測なし: {1}
+
+The numbers of each app are from its last whole measurement: {1}.
+各アプリの数字は、最後まで終わった計測のうち、いちばん新しいものです: {1}。
+
+Class or value also counts a parameter shown to take any value (<code>top</code>). An interface names only the methods a value needs. <code>void</code> says that no caller reads the result.
+「クラスか値」には、どんな値でも受け取るとわかった引数(<code>top</code>)も入ります。インターフェースは、値に必要なメソッドだけを書いた型です。<code>void</code> は、返り値をだれも使っていないという意味です。
+
+With the defaults
+初期設定の場合
+
+App · revision
+アプリ · リビジョン
+
+Returns
+戻り値
+
+Parameters
+引数
+
+Ivars
+インスタンス変数
+
+Total
+合計
+
+Calls
+呼び出し
+
+Measured<br>{1}
+計測<br>{1}
+
+Partial check<br>{1}
+途中までのチェック<br>{1}
+
+Measurement failed
+計測失敗
+
+Unavailable
+データなし
+
+No slots
+対象なし
+
+incl. {1} by interface only
+うちインターフェースだけ {1}
+
+incl. {1} <code>void</code>
+うち <code>void</code> {1}
+
+We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible, and under it how many of the typed ones are by interface only or <code>void</code>.
+数えるのは、<code>init</code> がチェックの対象にするすべてのフォルダ(<code>app/</code>、<code>lib/</code>、アプリが自動で読み込むほかのフォルダ)にある、アプリ自身の宣言です。合計は、メソッドの戻り値、引数、インスタンスメソッドの中で直接書き込まれるインスタンス変数を足したものです。それぞれの欄は「型がついた数 / 対象の数」で、その下に、インターフェースだけのものと <code>void</code> の数を書いています。
+
+<strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.
+<strong>呼び出しは別に数えます。</strong> 型がついた呼び出しの数を、型がついたもの、つかないもの、エラーになったものの合計で割った割合です。チェックが途中までの場合は、数えもらした呼び出しがあるかもしれません。自分のメソッドの戻り値の型がわからなくても、Rails のクエリには型がつくことがあります。
+
+Runtime and gem versions
+実行時間と gem のバージョン
+
+Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.
+Linux の CI で 1 回ずつ計った値です。時間には Bundler の起動も入ります。最大 RSS は、GNU time が報告したメモリ使用量のうち、いちばん大きかったプロセスの値です。同時に動くワーカーの分は足していません。
+
+{1} s / {2} MiB peak RSS
+{1} 秒 / 最大 RSS {2} MiB
+
+Experiment · infer types from method bodies
+実験 · メソッドの本体から型を推論する
+
+The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a1>A short chat</a> shows one (<a2>日本語</a>).
+同じアプリで <code>Sigfactory.infer_types = true</code> にした場合です。初期設定の計測とは分けています。どの呼び出しからもクラスが決まらない引数には、RBS のインターフェースを書きます。メソッドの本体が、実行されるたびに必ずその引数に対して呼ぶメソッドを並べたものです。<a1>短い会話</a>で例を見られます。
+
+<strong>By interface only</strong> counts places where no class is known, and the signature names the methods the value needs. The share includes them, and the count beside it says how many they are.
+<strong>「インターフェースだけ」</strong>は、クラスはわからず、値に必要なメソッドだけをシグネチャに書いた場所の数です。割合にはこれも入っていて、横にその数を書いています。
+
+Over time, with inference off and on
+これまでの推移(推論オフとオン)
+
+Each app at every measured commit of sigfactory, with <code>Sigfactory.infer_types</code> set to <code>false</code> and to <code>true</code>. The colored line has inference on, and the plain one has it off. A gap is a commit where the app was not measured. An interface and <code>void</code> count as typed here, as in the tables above.
+計測した sigfactory のコミットごとに、<code>Sigfactory.infer_types</code> を <code>false</code> にした場合と <code>true</code> にした場合を、アプリ別に並べています。色のついた線が推論オン、色のない線が推論オフです。線が切れているところは、そのアプリを計れなかったコミットです。上の表と同じく、インターフェースと <code>void</code> も型がついたものとして数えています。
+
+Method returns, parameters and instance variables with a type, as a share of all of them. Higher is better, and the goal is 100%.
+メソッドの戻り値、引数、インスタンス変数のうち、型がついたものの割合です。高いほどよく、目標は 100% です。
+
+{1}: places with a type
+{1}: 型がついた場所
+
+Inference on: {1}
+推論オン: {1}
+
+Inference off: {1}
+推論オフ: {1}
+
+Inference off
+推論オフ
+
+latest
+最新
+
+count
+数
+
+preliminary {1} ({2} awaiting review)
+暫定 {1}(レビュー待ち {2} 件)
+
+From {1}, at the vertical line, the count covers {2} files of the app, and {3} before. Compare shares on one side of it.
+縦線の {1} から、アプリの {2} ファイルを数えています。それより前は {3} ファイルです。割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, the app is at another revision. Compare shares on one side of it.
+縦線の {1} から、アプリは別のリビジョンです。割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, the app is measured with one line changed, which gives it types by itself. Compare shares on one side of it.
+縦線の {1} から、アプリの 1 行を書き換えて計っています。型はこの書き換えだけでも増えるので、割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, the app is measured with another patch. Compare shares on one side of it.
+縦線の {1} から、アプリに別のパッチを当てて計っています。割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, the app is measured with no patch. Compare shares on one side of it.
+縦線の {1} から、アプリにパッチを当てずに計っています。割合は、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, {2} is measured with one line changed, which moves its numbers by itself. Compare them on one side of the line.
+縦線の {1} から、{2} は 1 行を書き換えて計っています。数字はこの書き換えだけでも動くので、線の同じ側どうしで比べてください。
+
+From {1}, at the vertical line, {2} is measured with no line changed, which moves its numbers by itself. Compare them on one side of the line.
+縦線の {1} から、{2} は書き換えずに計っています。数字はこの違いだけでも動くので、線の同じ側どうしで比べてください。
+
+one line patched
+1 行のパッチあり
+
+Lobsters is measured with <a1>one line changed</a>. Its task that loads a database dump calls <code>YAML.load_stream</code>, which can build an object of any class with any values inside. Because of that one line, every instance variable of the app would stay <code>untyped</code>. The patch calls <code>YAML.safe_load_stream</code> with the classes the dump needs. sigfactory never assumes what a file holds: <code>sigfactory untyped</code> names such a line, and the types come once the app changes it.
+Lobsters は、<a1>1 行だけ書き換えるパッチ</a>を当てて計っています。データベースのダンプを読み込むタスクが <code>YAML.load_stream</code> を呼んでいて、これはどのクラスのオブジェクトも、どんな値でも作れます。この 1 行があると、アプリのインスタンス変数はすべて <code>untyped</code> のままになります。パッチでは、ダンプに必要なクラスだけを渡して <code>YAML.safe_load_stream</code> を呼びます。sigfactory は、ファイルの中身について何も仮定しません。このような行は <code>sigfactory untyped</code> が示し、アプリがその行を直すと型が付きます。
+
+No value yet.
+まだ数字がありません。
+
+Typed calls
+型がついた呼び出し
+
+Calls the checker can check, as a share of all calls. Rails models give most of these types, so the share is high with inference off too.
+すべての呼び出しのうち、型チェッカーが確かめられるものの割合です。その型の多くは Rails のモデルから決まるので、推論オフでも割合は高くなります。
+
+{1}: typed calls
+{1}: 型がついた呼び出し
+
+Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.
+初期設定で書くスケルトン(型の中身がない骨組み)は、メソッドの形を保ちます。引数に型をつけるには、だれがどう呼ぶかの根拠が必要です。動的な呼び出しは呼び出し元を隠すことがあり、あとからの書き込みで変数の型が成り立たなくなることもあります。こうした依存関係を追うことは、まだ解けていない研究課題です。
+
+<a1>Counting rules and limitations</a> · <a2>Measurement runs</a>
+<a1>数え方と限界(英語)</a> · <a2>計測の実行記録</a>
+
+02 / Verify · Research today
+02 / 検証 · 今の研究
+
+Why trust generated types?
+生成された型を、なぜ信じられる?
+
+Verified Findings
+検証された指摘
+
+Verified Changes
+検証された変更
+
+sigfactory generates RBS for Rails and uses Lean to check specific claims about types, failures and edits. Each claim depends on evidence from a particular version of the code.
+sigfactory は Rails の RBS を生成し、型、失敗、コードの変更についての決まった主張を Lean で確かめます。それぞれの主張は、特定のバージョンのコードから得た根拠に支えられています。
+
+Verified RBS Generation
+検証された RBS の生成
+
+Why trust a signature? Lean checks which contract types survive when dependencies disappear. We compare the plan with generated RBS, including supported overloads and record interfaces.
+シグネチャを、なぜ信じられるのでしょうか。Lean は、前提が崩れたときに、契約(contract)の型のうちどれが残るかを確かめます。その計画を、生成された RBS と突き合わせます。対応しているオーバーロードと、レコードのインターフェースも対象です。
+
+<a1>See measured coverage</a> · <a2>Proof steps</a>
+<a1>計測した割合を見る</a> · <a2>証明の手順</a>
+
+Where does evaluation stop? In a modeled call like <code>format(missing_name)</code>, Ruby must evaluate the argument first. If lookup fails there, the formatter never runs.
+評価は、どこで止まるのでしょうか。模型(model)の中の <code>format(missing_name)</code> のような呼び出しでは、Ruby はまず引数を評価します。そこで名前が見つからなければ、format は実行されません。
+
+This depends on the observed lookup order and execution path. Production reachability is a separate question.
+これは、観測した探索の順番と実行経路に支えられています。本番でそこに到達するかどうかは、別の問題です。
+
+Explore the models
+模型を見る(英語)
+
+Can a rewrite preserve the returned text? For selected substitutions, Lean checks the result under assumptions about ownership, dispatch and encoding.
+書き換えても、返る文字列は同じままでしょうか。いくつかの置き換えについて、所有、ディスパッチ、エンコーディングについての仮定のもとで、Lean が結果を確かめます。
+
+A shared string or a different method definition can invalidate the proof. Equal text alone says nothing about other effects.
+文字列が共有されていたり、メソッドの定義が違っていたりすると、証明は成り立たなくなります。文字列が等しいだけでは、ほかの影響については何も言えません。
+
+Read the theorem
+定理を読む(英語)
+
+Shop · sample Rails app · proof coverage only
+Shop · 見本の Rails アプリ · 証明の割合だけ
+
+How far do the proofs reach?
+証明は、どこまで届いている?
+
+Last successful reviewed run · {1} · {2}
+レビュー済みで最後に成功した計測 · {1} · {2}
+
+Reference measurement · {1} · {2}
+参考の計測 · {1} · {2}
+
+Scheduled measurements will appear here after the next CodeTriage run.
+定期的な計測の結果は、CodeTriage の次の計測のあと、ここに出ます。
+
+Latest check failed. Showing the previous result.
+最新のチェックは失敗しました。1 つ前の結果を表示しています。
+
+Latest check failed. Showing the previous result. Latest run awaits review. See history.
+最新のチェックは失敗しました。1 つ前の結果を表示しています。最新の計測はレビュー待ちです。履歴を見てください。
+
+No methods
+メソッドなし
+
+No eligible methods
+対象のメソッドなし
+
+unknown revision
+リビジョン不明
+
+Run failed
+計測失敗
+
+Latest run awaits review. See history.
+最新の計測はレビュー待ちです。履歴を見てください。
+
+All generated methods
+生成したすべてのメソッド
+
+Contract-derived methods
+契約から型がついたメソッド
+
+Both figures count the same methods checked from selection through supported RBS output. The first includes untyped skeletons in its total. The second counts surviving contract methods that need a definition.
+どちらも、選択から対応済みの RBS の出力までを確かめた、同じメソッドを数えています。1 つめは、型のないスケルトンも全体の数に入れています。2 つめは、残った契約のうち、定義が必要なメソッドを数えています。
+
+Remaining contract verification gaps
+契約の検証で残っているもの
+
+Registry-built overloads <strong>{1}</strong>
+登録表から作るオーバーロード <strong>{1}</strong>
+
+Record interfaces only <strong>{1}</strong>
+レコードのインターフェースだけ <strong>{1}</strong>
+
+Registry entries can generate new argument types. Other methods move to an interface. Each method counts once. <a1>How we count</a>
+登録表の項目は、新しい引数の型を作ることがあります。ほかのメソッドはインターフェースに移ります。どのメソッドも 1 回だけ数えます。<a1>数え方(英語)</a>
+
+Measurement history · latest {1} runs
+計測の履歴 · 最新 {1} 回
+
+Run
+計測
+
+Commit
+コミット
+
+All generated
+生成したすべて
+
+Contract methods
+契約のメソッド
+
+{1} · preliminary
+{1} · 暫定
+
+Check failed
+チェック失敗
+
+How verification works
+検証のしくみ
+
+Suppose a method gets its return type from another method. If the second definition changes, which types can we still keep?
+あるメソッドの戻り値の型が、別のメソッドから決まっているとします。その別のメソッドの定義が変わったら、どの型をそのまま残せるでしょうか。
+
+Trusted input
+信頼する入力
+
+<strong>Observe Rails</strong>Read definitions, method lookup and writes.
+<strong>Rails を観測する</strong>定義、メソッドの探索、書き込みを読みます。
+
+Rule proved in Lean
+規則を Lean で証明済み
+
+<a1>Select candidates</a>Check the premises behind each type.
+<a1>候補を選ぶ</a>それぞれの型を支える前提を確かめます。
+
+<a1>Withdraw types</a>Keep the largest set whose dependencies still hold.
+<a1>型を取り下げる</a>依存しているものがまだ成り立つ型だけを、できるだけ多く残します。
+
+Checked per run
+実行ごとに確認
+
+<a1>Read back RBS</a>Match supported definitions and overloads against the plan.
+<a1>RBS を読み返す</a>対応している定義とオーバーロードを、計画と突き合わせます。
+
+We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.
+根拠を集めることと RBS を読むことは、Ruby を信頼しています。生成のすべての経路や、型チェッカーそのものは、証明の範囲に入っていません。
+
+Derived is not proved
+「導出済み」は「証明済み」ではない
+
+A type on this page is <strong>derived</strong>: the rules of sigfactory worked it out from code. Two kinds of evidence support those rules, and they do not promise the same.
+このページで「型がついた」と書いているのは、sigfactory の規則がコードから導いた、<strong>導出済み</strong>の型です。その規則を支える根拠は 2 種類あり、保証できることが違います。
+
+Proved in Lean
+Lean で証明した規則
+
+Rules that choose contract types, withdraw them and check the written RBS, and the types of many contracts.
+契約の型を選ぶ規則、取り下げる規則、書き出した RBS を確かめる規則と、多くの契約の型です。
+
+<strong>What it shows:</strong> the statement holds in every case the Lean model covers, not only in the cases we tried.
+<strong>言えること:</strong> 試した場合だけでなく、Lean の模型(model)が扱うすべての場合で成り立ちます。
+
+<strong>What it leaves open:</strong> the proof is about the model. It does not show that the running Ruby code does the same. Tests and comparisons with real runs check that.
+<strong>言えないこと:</strong> 証明したのは模型についてです。実際に動く Ruby のコードが模型と同じ動きをすることは、証明していません。そこは、テストと、実際に動かした結果との比較で確かめています。
+
+Tested with counterexamples
+反例を探して確かめた規則
+
+Most rules that derive types from your app’s own code. We write Ruby programs meant to break a rule, run them, and compare each value with its type. We fix the holes we find, or record them as known.
+アプリ自身のコードから型を導く規則の多くです。規則が破れそうな Ruby のプログラムを書いて動かし、出てきた値と型を比べます。見つけた穴は、直すか、わかっている穴として記録します。
+
+<strong>What it shows:</strong> the rule held in the programs we tried, except for the known holes.
+<strong>言えること:</strong> わかっている穴を除いて、試したプログラムでは規則が破れませんでした。
+
+<strong>What it leaves open:</strong> a case nobody has thought of can still break the rule.
+<strong>言えないこと:</strong> まだ誰も思いついていない場合に、規則が破れる可能性は残ります。
+
+Contract types with no proof rest on a comparison with real runs of the library. The shares of typed places do not yet say which kind of evidence each type has. <a1>See the counterexamples</a>
+証明のない契約の型は、ライブラリを実際に動かした結果と比べて確かめています。型がついた場所の割合は、それぞれの型がどちらの根拠に支えられているかを、まだ分けて示していません。<a1>反例の一覧を見る(英語)</a>
+
+03 / Change · Verified Ruby Development
+03 / 変更 · 検証された Ruby 開発
+
+Review behavior, not code.
+コードではなく、動きをレビューする。
+
+Fold edits that preserve behavior. Keep the intended change and every unresolved question in view.
+動きが変わらない変更は折りたたみ、意図した変更と、まだ答えの出ていない問いだけを見えるところに残します。
+
+Behavioral Diff · Interactive concept
+Behavioral Diff · 触れる構想
+
+Review a checkout rewrite
+注文処理の書き換えをレビューする
+
+Patch contents
+パッチの中身
+
+All changes
+すべての変更
+
+Renames only
+リネームだけ
+
+Revert shipping change
+送料の変更を戻す
+
+Remove partner hook
+パートナー用のフックを外す
+
+Each mark is one fictional Ruby edit. Compare returned values and checkout events for the same inputs. The verdicts are simulated. No Lean checks or merges run here.
+印の 1 つが、架空の Ruby の変更 1 つです。同じ入力に対する戻り値と、注文処理のイベントを比べます。判定は見本として作ったものです。ここでは Lean の確認もマージも実行していません。
+
+Fold proved edits ↓
+証明済みの変更を折りたたむ ↓
+
+Local renames
+ローカル変数のリネーム
+
+One example from the repeated edits. Only the local name changes.
+繰り返される変更の一例です。変わるのはローカル変数の名前だけです。
+
+Free shipping starts earlier
+送料無料になる金額が下がる
+
+Try an order subtotal
+注文の小計を動かす
+
+Only orders from $40.00 through $49.99 change. Should they qualify? Moving the slider tests one input and leaves the review decision open.
+変わるのは、$40.00 から $49.99 までの注文だけです。送料無料にしてよいでしょうか。スライダーで試せるのは 1 つの入力だけで、レビューの判断は決まらないまま残ります。
+
+A new checkout hook
+注文処理の新しいフック
+
+The last line still returns the receipt on normal completion. The hook could send another event or raise. Its contract is missing. Inspect the implementation before deciding.
+正常に終われば、最後の行は今までどおり receipt を返します。ただ、フックが別のイベントを送ったり、例外を出したりするかもしれません。フックの契約がないので、実装を見てから判断してください。
+
+Allow reflection on local variable names
+ローカル変数の名前をリフレクションで読むことを許す
+
+Of 240 edits, 238 local renames preserve behavior under the stated scope without reflection. Review a new shipping threshold and an unverified hook.
+240 個の変更のうち 238 個のローカル変数のリネームは、リフレクションがないという範囲で動きを保ちます。送料の新しい基準と、未検証のフックをレビューしてください。
+
+js of ${total} edits need review
+/ ${total} 個の変更にレビューが必要
+
+js edits in the pull request
+個の変更がプルリクエストにある
+
+js Show all edits ↑
+すべての変更を表示 ↑
+
+js Fold proved edits ↓
+証明済みの変更を折りたたむ ↓
+
+js Proved within scope
+範囲内で証明済み
+
+js Changed
+変更あり
+
+js Unverified
+未検証
+
+js A binding can observe the old name. The proof no longer applies, so all renames return to review.
+Binding は元の名前を読めます。証明は成り立たなくなるので、リネームはすべてレビューに戻ります。
+
+js Assume fresh local names, unchanged lookup and no reflection. Each method computes the same value and emits the same events.
+新しいローカル変数の名前がほかと重ならず、名前の探索が変わらず、リフレクションがないと仮定します。どのメソッドも、同じ値を計算し、同じイベントを出します。
+
+js Decide the shipping rule.
+送料のルールを決めてください。
+
+js Check the hook.
+フックを確かめてください。
+
+js The local-name assumption no longer holds.
+ローカル変数の名前についての仮定は、もう成り立ちません。
+
+js Verified Merge · Eligible in this simulation if the combined patch passes all repository checks and policy permits it.
+Verified Merge · この見本では、まとめたパッチがリポジトリのすべてのチェックを通り、方針が許せばマージできます。
+
+js Merge paused ·
+マージは保留 ·
+
+js free
+無料
+
+js paid
+有料
+
+js · Before:
+· 変更前:
+
+js → After:
+→ 変更後:
+
+Future work · No automated merge decisions today
+これからの研究 · 今は自動でマージを判断していません
+
+What still needs a human?
+人の判断が必要なのは、どこ?
+
+<strong>Behavioral Diff</strong> would compare what callers observe before and after a change, including return values, exceptions, writes and external events. Reviewers could inspect the smallest remaining set of decisions, reopen any proof and see what is still unknown.
+<strong>Behavioral Diff</strong> は、変更の前と後で、呼び出す側から見えるもの(戻り値、例外、書き込み、外へのイベント)を比べる構想です。レビューする人は、最後に残った少しの判断だけを見て、どの証明も開き直せて、まだわかっていないことも確かめられます。
+
+<strong>Verified Merge</strong> would allow automatic merging only when the combined patch preserves every behavior required by repository policy against the current base. A changed outcome needs a decision. Missing evidence keeps the change in review.
+<strong>Verified Merge</strong> は、まとめたパッチが、今のベースに対して、リポジトリの方針が求める動きをすべて保つときだけ、自動のマージを許す構想です。結果が変わるなら、人の判断が必要です。根拠が足りなければ、レビューに残ります。
+
+<a1>Read the research plan</a> · <a2>Apps</a> · <a3>Detailed KPIs</a>
+<a1>研究の計画を読む(英語)</a> · <a2>アプリ</a> · <a3>くわしい KPI</a>
+
+Detailed KPIs
+くわしい KPI
+
+Research benchmarks
+研究用のベンチマーク
+
+Separate research settings. Latest reviewed run per app. Typed measures the app’s own methods. Verified measures all generated methods. Rename covers names that can change freely.
+上とは別の、研究用の設定です。アプリごとに、レビュー済みの最新の計測を載せています。「型あり」はアプリ自身のメソッド、「検証済み」は生成したすべてのメソッド、「リネーム」は自由に変えられる名前についての割合です。
+
+Application
+アプリ
+
+Typed
+型あり
+
+Verified
+検証済み
+
+Rename
+リネーム
+
+False findings
+間違った指摘
+
+A dash means no measurement. Pending reviews and recent failures appear in the detailed KPIs.
+横線は計測がないという意味です。レビュー待ちと最近の失敗は「くわしい KPI」にあります。
+
+Verified Ruby Development starts with a measurable goal for RBS. Give every place in an app a type with the help of a coding agent, show what those types take on trust as a short list and aim for zero false findings. These are targets, not current results.
+検証された Ruby 開発は、計れる RBS の目標から始めます。コーディングエージェントと一緒にアプリのすべての場所に型をつけ、その型が何を信じているかを短い一覧で示し、間違った指摘を 0 にすることです。これは目標で、今の結果ではありません。
+
+The phases below track the type foundation. <a1>Behavioral Diff and Verified Merge</a> also need evidence about execution and effects.
+下の段階は、型の土台についてのものです。<a1>Behavioral Diff と Verified Merge</a> には、実行と影響についての根拠も必要です。
+
+Layers
+層
+
+L0 axioms: the RBS of Ruby's core and standard library, and specs of C extensions and runtime-defined methods.
+L0 公理: Ruby の組み込みと標準ライブラリの RBS、C 拡張と実行時に定義されるメソッドの仕様。
+
+L1 Rails, as hypotheses.
+L1 Rails。仮定として置きます。
+
+L2 other gems, derived leaf-first along the lock's dependency graph under L1.
+L2 ほかの gem。L1 のもとで、lock の依存関係の末端から順に導きます。
+
+L3 the app, from boot facts and source.
+L3 アプリ。起動したときの facts とソースから導きます。
+
+L4 discharge: prove the Rails hypotheses from Rails' own code.
+L4 仮定の解消: Rails についての仮定を、Rails 自身のコードから証明します。
+
+Phases
+段階
+
+A phase advances when its gate holds, not by date. Targets marked (proposed) are not settled. The apps are Lobsters, Writebook, and CodeTriage.
+段階は、日付ではなく、条件が満たされたときに進みます。(提案)と書いた目標は、まだ決まっていません。対象のアプリは Lobsters、Writebook、CodeTriage です。
+
+Phase
+段階
+
+Work
+作業
+
+Gate
+条件
+
+Earlier milestones
+これまでの到達点
+
+0 Re-type
+0 型の復元
+
+Restore types withdrawn by the redefinition rule, keeping it sound
+再定義のルールで取り下げた型を、正しさを保ったまま戻す
+
+Lobsters ≥ 504/1353 type slots; 0 run-time contradictions
+Lobsters で型をつける場所の 504/1353 以上。実行時の矛盾 0 件
+
+498/1353 (36.8%) on <a1>a4bf6ed9</a>; 504 on 1f0c526b
+<a1>a4bf6ed9</a> で 498/1353 (36.8%)、1f0c526b で 504
+
+1 Gems (L0–L2)
+1 gem (L0–L2)
+
+Derive every gem of the three apps' locks
+3 つのアプリの lock にあるすべての gem を導く
+
+Every gem in the ledger, 0 checker stops, 0 contradictions
+すべての gem が台帳にあり、チェッカーの停止 0 件、矛盾 0 件
+
+Measurement not yet published
+計測はまだ公開していません
+
+2 Apps (L3)
+2 アプリ (L3)
+
+Classify what stays untyped and add the Rails contracts and rules that type the most
+<code>untyped</code> のまま残るものを分類し、いちばん多く型がつく Rails の契約とルールを足す
+
+Each app ≥ 70% of type slots (proposed); a reason for every slot without a type
+どのアプリも、型をつける場所の 70% 以上(提案)。型がない場所すべてに理由がある
+
+Lobsters 36.8% on a4bf6ed9; Writebook and CodeTriage not yet published
+a4bf6ed9 で Lobsters 36.8%。Writebook と CodeTriage はまだ公開していません
+
+3 Conditional 100%
+3 条件つきの 100%
+
+Type the rest under the Rails hypotheses
+残りに、Rails についての仮定のもとで型をつける
+
+100% of type slots in the three apps
+3 つのアプリで、型をつける場所の 100%
+
+Lobsters 36.8% on a4bf6ed9
+a4bf6ed9 で Lobsters 36.8%
+
+4 Discharge
+4 仮定の解消
+
+Prove each Rails hypothesis
+Rails についての仮定を 1 つずつ証明する
+
+0 open Rails hypotheses, each discharge a Lean theorem
+残っている仮定 0 件。解消はどれも Lean の定理
+
+Not yet measured
+まだ計測していません
+
+5 Refactor
+5 リファクタリング
+
+Safe rename and move with tydy on real apps
+実際のアプリで、tydy を使って安全にリネームと移動をする
+
+Net gain in safely renamable names, 0 wrong edits
+安全にリネームできる名前が差し引きで増え、間違った変更は 0 件
+
+Run-time check
+実行時の確認
+
+The apps' test suites run under <a1>sigtap</a>, which compares real arguments and results with the derived types. Lobsters and CodeTriage: 0 contradictions of a derived type on 1f0c526b.
+アプリのテストを <a1>sigtap</a> のもとで実行し、実際の引数と戻り値を、導いた型と比べます。Lobsters と CodeTriage では、1f0c526b で導いた型との矛盾は 0 件でした。
+
+sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a1>docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.
+sigfactory は、起動した Rails アプリから RBS を書きます。ここのグラフは、対象のアプリにどれだけ型がついたか、チェックの指摘は正しいか、型が何に支えられているかを示します。数字は、main で定期的に実行する Targets ワークフローの結果で、定義は <a1>docs/metrics.md</a>(英語)にあります。数字がないときは、その理由を書きます。0 と書くことはありません。
+
+No run has written KPIs yet.
+KPI を書いた計測は、まだありません。
+
+Latest run <a1>{1}</a>, sigfactory <a2>{2}</a>.
+最新の計測は <a1>{1}</a>、sigfactory は <a2>{2}</a> です。
+
+Latest run <a1>{1}</a>, sigfactory <a2>{2}</a>. <strong class="bad">The latest run failed on {3!}.</strong> Their values are from the last run that did not fail.
+最新の計測は <a1>{1}</a>、sigfactory は <a2>{2}</a> です。<strong class="bad">最新の計測は {3} で失敗しました。</strong>そのアプリの値は、最後に失敗しなかった計測のものです。
+
+{1} Its commit holds {2} merged change awaiting review, so its numbers are preliminary: they stand beside the official ones, with a dashed line and a hollow dot in the charts.
+{1}このコミットにはレビュー待ちの変更が {2} 件あるので、数字は暫定です。正式な数字の横に並べ、グラフでは破線と白抜きの点で示します。
+
+{1} Its commit holds {2} merged changes awaiting review, so its numbers are preliminary: they stand beside the official ones, with a dashed line and a hollow dot in the charts.
+{1}このコミットにはレビュー待ちの変更が {2} 件あるので、数字は暫定です。正式な数字の横に並べ、グラフでは破線と白抜きの点で示します。
+
+Type slots with a type
+型がついた場所の割合
+
+(phase 2 70%, phase 3 100%)
+(段階 2 は 70%、段階 3 は 100%)
+
+(goal {1})
+(目標 {1})
+
+{1}, {2} merged change awaiting review
+{1}、レビュー待ちの変更 {2} 件
+
+{1}, {2} merged changes awaiting review
+{1}、レビュー待ちの変更 {2} 件
+
+preliminary
+暫定
+
+Type slots
+型をつける場所
+
+Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. The roadmap's gate is 70% in every app for phase 2 and 100% for phase 3, counting the types that stand on a library hypothesis.
+アプリ自身のコードで型をつけられる場所のすべて、つまりメソッドの戻り値、引数、インスタンス変数です。ロードマップの条件は、段階 2 がどのアプリも 70%、段階 3 が 100% です。ライブラリについての仮定に支えられた型も数えます。
+
+Method results, parameters, and instance variables whose type sigfactory writes, as a share of all of them.
+メソッドの戻り値、引数、インスタンス変数のうち、sigfactory が型を書いたものの割合です。
+
+phase {1}
+段階 {1}
+
+goal {1}
+目標 {1}
+
+{1}: {2}
+{1}: {2}
+
+failed
+失敗
+
+in a day
+1 日の変化
+
+By kind
+種類別
+
+Method results
+メソッドの戻り値
+
+Instance variables
+インスタンス変数
+
+{1}: {2} of {3}, {4}
+{1}: {2} / {3}、{4}
+
+{1} of {2}, + {3} by interface only
+{1} / {2}、ほかにインターフェースだけ {3}
+
+What the typed slots stand on
+型を支えているもの
+
+derived from the booted app's facts and the core and standard library signatures alone
+起動したアプリの facts と、組み込みと標準ライブラリのシグネチャだけから導出済み
+
+derived also from a hypothesis about a library that a shipped contract assumes. The bar's full width is every slot, which is the goal of 100%.
+それに加えて、同梱の契約が置く、ライブラリについての仮定も使って導出済み。棒の全体の幅が、型をつける場所のすべてで、目標の 100% です。
+
+derived also from a hypothesis about a library that a shipped contract assumes. It counts what the gem's own rounds type, so its total can differ from the chart above.
+それに加えて、同梱の契約が置く、ライブラリについての仮定も使って導出済み。gem 自身の推論がつけた型を数えるので、合計は上のグラフと違うことがあります。
+
+{1}: {2} on facts and core signatures, {3} also on a library hypothesis, {4} untyped, {5}
+{1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての仮定も {3}、型なし {4}、{5}
+
+{1}: {2} on facts and core signatures, {3} also on a library hypothesis, {4}
+{1}: facts と組み込みのシグネチャだけ {2}、ライブラリについての仮定も {3}、{4}
+
+What would raise it
+割合を上げるもの
+
+What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. The last column is every slot the cause holds, in all the apps.
+今の割合と 100% の間にあるもの、つまり型がつかない原因の一覧です。数字は、そのアプリで、その原因だけのために型がついていない場所の数で、原因がなくなれば型がつきます。2 つの原因が重なる場所はどちらにも数えないので、足しても型のない場所の数にはなりません。最後の列は、その原因が関わるすべてのアプリの場所の数です。原因の名前は、sigfactory が出力する英語のままです。
+
+Cause
+原因
+
+holds
+関わる数
+
+{1} more causes
+ほか {1} 件の原因
+
+Types
+型
+
+What sigfactory types in the app's own code, with types from bodies on.
+メソッドの本体から型を推論する設定で、sigfactory がアプリ自身のコードにつけた型です。
+
+Methods with a type
+型がついたメソッド
+
+The app's own methods whose type sigfactory writes, as a share of all of them.
+アプリ自身のメソッドのうち、sigfactory が型を書いたものの割合です。
+
+What the gem's types stand on
+gem がつけた型を支えているもの
+
+Truth of the check
+チェックの正しさ
+
+What <code>sigfactory check</code> prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.
+アプリとそのテストに対する <code>sigfactory check</code> の指摘です。テンプレートとテストも読みます。指摘された場所の 1 つずつを、手作業で判定します。
+
+Places where the check reports a fault that the code does not have. The goal is 0.
+コードに間違いがないのに、チェックが間違いだと指摘した場所の数です。目標は 0 です。
+
+Findings with a verdict
+判定が済んだ指摘
+
+The share of places that have a verdict. The count of false findings is complete only where this is 100%.
+指摘された場所のうち、判定が済んだものの割合です。ここが 100% のときだけ、間違った指摘の数はもれなく数えられています。
+
+Reach
+読んでいる範囲
+
+How much of the app the checker reads.
+チェッカーがアプリをどこまで読んでいるかです。
+
+Ruby files the checker reads
+チェッカーが読む Ruby ファイル
+
+The app's .rb and .rake files that the checker types, as a share of all of them.
+アプリの .rb と .rake のファイルのうち、チェッカーが型を調べるものの割合です。
+
+Evidence
+根拠
+
+What the types stand on. These numbers are the same for every target.
+型を支えているものです。この数字は、どのアプリでも同じです。
+
+Shipped contracts
+同梱している契約
+
+Types of library methods that the gem ships, each checked against the library's code.
+gem に入っている、ライブラリのメソッドの型です。1 つずつ、ライブラリのコードと照らして確かめています。
+
+By gem
+gem 別
+
+Lean theorems
+Lean の定理
+
+Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.
+契約を支えるルールを証明する定理です。sorry(証明の抜け)と、追加した公理の数は 0 のままです。
+
+By gem and by rule
+gem 別とルール別
+
+Gems
+gem
+
+Rules
+ルール
+
+Rules of the pipeline
+処理の流れのルール
+
+Close
+閉じる
+
+Theorems about how sigfactory itself reasons. They hold for every app and every gem, and Lean checks each proof.
+sigfactory 自身の考え方についての定理です。どのアプリ、どの gem でも成り立ち、Lean がそれぞれの証明を確かめます。
+
+A derived type records the hypotheses it stands on. Withdrawing a refuted hypothesis withdraws exactly the types that stand on it.
+導出済みの型は、自分を支える仮定を記録しています。間違いとわかった仮定を取り下げると、それに支えられた型だけが、もれなく取り下げられます。
+
+An untyped skeleton of a method accepts exactly the positional calls that Ruby accepts.
+型のないメソッドのスケルトンは、Ruby が受け取る位置引数の呼び出しを、過不足なく受け取ります。
+
+What a method gives back through a branch, a local variable, an indexed write, or <code>self</code>.
+分岐、ローカル変数、添字への書き込み、<code>self</code> を通って、メソッドが何を返すか。
+
+A query keeps the model's relation, and reads and writes stay compatible across a schema migration.
+クエリはモデルの relation のままで、読み書きはスキーマのマイグレーションをまたいでも食い違いません。
+
+Rules on Ruby's own shapes
+Ruby の書き方についてのルール
+
+Rules that type a common shape of the app's own code, whatever gems the app uses. Each has a Lean model and a run on the app that checks it.
+どの gem を使うアプリでも、よくある書き方に型をつけるルールです。それぞれに Lean の模型と、アプリで実行して確かめる手順があります。
+
+A constant bound once to a literal, or to a frozen array or hash of one kind of literal, gets that type.
+リテラルか、1 種類のリテラルだけを入れた frozen な配列やハッシュを一度だけ代入した定数に、その型がつきます。
+
+A <code>Data</code> class written as a literal gets its readers.
+リテラルで書いた <code>Data</code> のクラスに、読み取り用のメソッドの型がつきます。
+
+A method whose exits are <code>false</code> and a final <code>true</code>, or a Turbo broadcast, returns <code>bool</code>.
+出口が <code>false</code> と最後の <code>true</code>、または Turbo の配信だけのメソッドは、<code>bool</code> を返します。
+
+A private parser that turns each String into a Float or nil, readers set by parallel assignment, and predicates on an association.
+String を Float か nil に変える private なパーサー、多重代入で値が入る読み取り用のメソッド、関連についての真偽を返すメソッド。
+
+Definitions the contracts share
+契約が共有する定義
+
+Lean definitions that several contracts build on, with the theorems about them.
+いくつもの契約が使う Lean の定義と、それについての定理です。
+
+A datetime column decodes to a Time, or nil when nothing is stored, and keeps the stored instant.
+datetime のカラムは Time として読め、何も保存されていなければ nil になります。保存した時刻は変わりません。
+
+A name as a number, so a certificate's checker compares two names at once instead of byte by byte.
+名前を数として表します。証明書のチェッカーは、2 つの名前を 1 バイトずつではなく一度に比べられます。
+
+How a check over a list of rows gives back the evidence for each row.
+行の一覧に対する確認から、1 行ずつの根拠をどう取り出すか。
+
+Safe renames
+安全なリネーム
+
+The share of names not fixed from outside that tydy renames with sigfactory's signatures alone.
+外から決められていない名前のうち、tydy が sigfactory のシグネチャだけでリネームできるものの割合です。
+
+Renamable share of free names
+自由な名前のうち、リネームできる割合
+
+With the app's code only.
+アプリのコードだけを使った場合。
+
+Renamable share of free names, everything on
+自由な名前のうち、リネームできる割合(すべてオン)
+
+With types from bodies, templates, and tests.
+本体から推論した型、テンプレート、テストも使った場合。
+
+Health
+動作状況
+
+Each run, newest first. Times are UTC, and a failed run shows its exit status.
+新しい順に並べた計測の記録です。時刻は UTC で、失敗した計測には終了コードを書いています。
+
+run
+計測
+
+ok
+成功
+
+failed {1}
+失敗 {1}
+
+Related projects
+関連するプロジェクト
+
+<a1>Rattle</a>: Research on verified compilation. Its separation of trusted inputs from proved transformations informs our verification plan.
+<a1>Rattle</a>: 検証されたコンパイルの研究です。信頼する入力と、証明した変換とを分ける考え方を、sigfactory の検証計画の参考にしています。
+
+<a1>tydy</a>: Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures.
+<a1>tydy</a>: 型から安全だと証明できる場合に、Ruby のコードと RBS をまとめてリファクタリングします。リネームの目標は、sigfactory のシグネチャで tydy がリネームできる割合です。
+
+<a1>scarp</a>: A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed.
+<a1>scarp</a>: Steep 2.1.0 と同じ指摘をする、Rust で書いた Ruby の型チェッカーです。インストールされていれば、sigfactory は Steep の代わりに使います。
+
+<a1>sigtap</a>: Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives.
+<a1>sigtap</a>: コードの実行中に、実際の呼び出しをプロジェクトの RBS と照らして確かめます。sigfactory が導いた型を、対象のアプリのテストで確かめるのに使っています。
+
+<a1>typegap</a>: Finds where a Ruby project's RBS types and its code disagree, with the type-aware rules of typescript-eslint on the types Steep infers.
+<a1>typegap</a>: Steep が推論した型に typescript-eslint の型を使うルールを当てはめ、RBS の型とコードの食い違いを見つけます。
+
+<a1>sigmold</a>: Shapes a Ruby class first in RBS signatures and tests, then checks the code poured into it.
+<a1>sigmold</a>: Ruby のクラスの形を先に RBS とテストで決め、そこに流し込んだコードを確かめます。
+
+<a1>rbs-lean</a>: A Lean 4 checker for RBS types. It proves when one record type can replace another, and gives a counterexample when it cannot.
+<a1>rbs-lean</a>: Lean 4 で書いた RBS の型のチェッカーです。あるレコード型を別の型の代わりに使えることを証明し、使えないときは反例を出します。
+
+<a1>hegel-ruby</a>: Property-based testing for Ruby (the hegeltest gem). sigfactory's property tests use it.
+<a1>hegel-ruby</a>: Ruby のプロパティベーステストです(gem の名前は hegeltest)。sigfactory のプロパティテストで使っています。
+
+<a1>dialogue</a>: Turns a conversation written in Markdown into chat-style pages. It draws sigfactory's learning pages.
+<a1>dialogue</a>: Markdown で書いた会話を、チャット風のページにします。sigfactory の学習ページに使っています。

@@ -1,0 +1,1 @@
+- With types from bodies on, a method that a string macro may replace stays untyped where a default of the macro runs code, as in `def self.mk(name, extra = (name = :size))`. The default runs before the macro's string and may give the name another value; sigfactory took the name that the call passes.

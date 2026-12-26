@@ -1,0 +1,145 @@
+# Generated from lib/sigfactory/overridden_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls whose object may answer with another body than the method that
+  # the checker names, though the receiver's type is right: a class below the
+  # type overrides a library's method (`def label = to_s` in a class, and
+  # `def to_s = nil` in one that inherits it), or a definition that no
+  # signature shows gives the name (`attr_reader(*FIELDS)`). The checker reads
+  # the library's signature there, which says nothing of the project's body.
+  # A method the project defines itself has a family instead, whose types it
+  # holds already (Results.answered). Pure: texts, the checker's calls, and
+  # the caller's answer about a class in, the calls with the place of the
+  # other body out. It knows Prism and nothing of Steep, Rails, or files.
+  class OverriddenCalls
+    # A class or module as the checkers print one, with its own object's mark.
+    NAMED: Regexp
+
+    # An interface that sigfactory writes of a class's own methods, as
+    # `::Order::_Record#note`: what it names is the class's.
+    INTERFACE: Regexp
+
+    # An interface or an alias in a type, which NAMED reads as what it stands in.
+    INTERFACE_TYPE: Regexp
+
+    # An interface of what the view of a helper answers, as
+    # `::RoomsHelper::_View#drop_actions`. The type of each of its methods
+    # holds what every body gives that may answer (Writer#views_answering), so
+    # another one behind the call takes no type away.
+    VIEW: Regexp
+
+    # A text without one of these words opens no example group.
+    GROUPS: Regexp
+
+    # What a method of Ruby's own gives where another gives it, by what the
+    # checkers name as reached: an error's message is what its to_s says.
+    STANDS_ON: Hash[String, String]
+
+    # Ruby's methods that give their receiver back, whatever their block
+    # gives, so another body behind `tap(&:save)` changes no type.
+    KEEPING: Array[String]
+
+    # The `tap` that sigfactory writes for a record that may not be saved. It
+    # is Ruby's where no text defines one.
+    UNSAVED_TAP: Regexp
+
+    TAPS: Regexp
+
+    # What a list, a hash, or a proc holds has a type too, which another body
+    # that runs on it could change.
+    HOLDING: Regexp
+
+    # The object whose code makes the call, as a checker prints its type.
+    SELF: Regexp
+
+    @names: Hash[[ String, Integer, String ], Array[[ String, Integer, String ]]]
+
+    @taps: bool
+
+    @passed: Hash[[ String, Integer, String ], Array[String]]
+
+    @bodies: Hash[String, Array[[ Integer, Integer, String?, Integer? ]]]
+
+    @decided: Set[String]
+
+    @written: ^(String, String) -> String?
+
+    @hosted: ^(String, String, Set[[ String, bool ]]) -> String?
+
+    @first: ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?
+
+    # first gives the place of a body that may answer a method first on an
+    # object of a class or module, of its instances or of itself
+    # (Signatures::Writer#answering_first), told the owners of the methods that
+    # the checker found, or nil where it names none, and whether the object may
+    # be of any class that answers, as one that an interface types. decided
+    # holds the methods that a family decides, as the checkers name what a call
+    # reached. groups holds the names of the example groups that have a class
+    # (Specs), whose blocks run on it and on its instances. hosted gives
+    # the place of a class method that may answer on the class of an object
+    # that runs a module's methods (Signatures::Writer#answering_classes).
+    # written gives the place of a method of the project's own that an object
+    # of a class may run under a name (Signatures::Writer#written_for).
+    # @rbs texts: Hash[String, String]
+    # @rbs groups: Set[String]
+    # @rbs decided: Set[String]
+    # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
+    # @rbs hosted: ^(String, String, Set[[String, bool]]) -> String?
+    # @rbs written: ^(String, String) -> String?
+    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?, ?written: ^(String, String) -> String?) -> void
+    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[ String, bool ]]) -> String?, ?written: ^(String, String) -> String?) -> void
+
+    # The calls that another body may answer, each with the place of it. rows
+    # say whose method each def is.
+    # @rbs rows: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
+    def found: (Array[Results::Result], Array[Parameters::Call]) -> Array[[ String, Integer, String, String ]]
+
+    # The names passed as a block, by where they are written, whose every call
+    # on the line gives its receiver back.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Set[[String, Integer, String]]
+    def kept: (Array[Parameters::Call]) -> Set[[ String, Integer, String ]]
+
+    private
+
+    # Whether nothing reads what a method passed as the block of the call
+    # gives, and the method runs on objects that hold none of another type.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def keeps?: (Parameters::Call) -> bool
+
+    # The classes and modules that the type of a call's receiver names, or
+    # those whose code makes a call on self. The last of each says whether an
+    # interface alone types the object, so that it may be of any class.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool, bool]]
+    def receivers: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool, bool ]]
+
+    # Self in a def is an object of the def's owner. In the body of a class or
+    # an example group the text does not say whether a block runs on the class
+    # or an object.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def own: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool ]]
+
+    # What a list may hold: the classes that its type names anywhere, and
+    # those a name of the type stands in, as Customer in
+    # `::Customer::ActiveRecord_Relation`. A list on self holds anything.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def held: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool ]]
+
+    # The lines of each class body and each def, and the names that a call
+    # passes as its block.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs owner: String?
+    # : (String, Prism::Node, String?) -> void
+    def walk: (String, Prism::Node, String?) -> void
+  end
+end

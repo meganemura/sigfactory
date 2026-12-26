@@ -2,7 +2,8 @@
 # Counts a target's typed and untyped calls after `sigfactory init`, in a copy
 # of the pinned submodule, and writes scarp's per-file CSV to OUT.
 # The copy boots with a database of its own, as the plan allows for Writebook
-# and Campfire. The submodule itself stays unchanged.
+# and Campfire. The submodule itself stays unchanged, and the copy gets the
+# target's patch where it has one (verification/targets/target_patch.rb).
 #
 #   bash verification/metrics/types.sh verification/targets/writebook RUN OUT.csv
 #
@@ -22,6 +23,7 @@ mkdir -p "$run"
 app="$run/app"
 cp -r "$target" "$app"
 rm -rf "$app/.git"
+ruby "$checkout/verification/targets/target_patch.rb" apply "$target" "$app"
 cd "$app"
 # The pinned .ruby-version names a patch release a runner may not have; the
 # bundle installs and boots on any Ruby 3.4.

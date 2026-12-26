@@ -1,0 +1,66 @@
+# Generated from lib/sigfactory/stand_ins.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of an app and the classes whose objects answer `is_a?`
+  # for themselves (Facts#stand_ins) in, whether the app's code may make such
+  # an object out. A text may write less than the whole name of a class, so
+  # the first and the last part of it decide, wherever they stand.
+  #
+  # Three things that spell a name make no object. A string that is no Ruby,
+  # as a script for the browser that says `new Promise`, runs nowhere here. A
+  # comment does not run. And `JbuilderTemplate.prepend(Bounded)` only gives a
+  # class more methods, as long as no body in Bounded hands out self.
+  #
+  # An object that a gem makes by itself is out of sight. It knows Prism and
+  # nothing of Steep, Rails, or files.
+  module StandIns
+    # A constant's name, or one part of it.
+    CONSTANT: Regexp
+
+    # The calls on self that give self, or what holds it, to someone.
+    GIVES: Set[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs classes: Array[String]
+    # : (Hash[String, String], Array[String]) -> bool
+    def self.named?: (Hash[String, String], Array[String]) -> bool
+
+    # : (String) -> Array[String]
+    def self.ends: (String) -> Array[String]
+
+    # The names of the constants that a text reads or writes as code, or all
+    # that it spells where it is no Ruby.
+    # @rbs text: String
+    # @rbs quiet: Set[String]
+    # : (String, Set[String]) -> Set[String]
+    def self.names: (String, Set[String]) -> Set[String]
+
+    # The names in a string: those of the code that it is, where something
+    # runs it, and all of them where it holds a template.
+    # @rbs text: String
+    # @rbs quiet: Set[String]
+    # : (String, Set[String]) -> Set[String]
+    def self.quoted: (String, Set[String]) -> Set[String]
+
+    # Whether a statement of the file only mixes modules into a class, each of
+    # which is known to keep self.
+    # @rbs node: Prism::CallNode
+    # @rbs quiet: Set[String]
+    # : (Prism::CallNode, Set[String]) -> bool
+    def self.mixes?: (Prism::CallNode, Set[String]) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
+
+    # The modules that the texts write at the top of a file alone, and whose
+    # bodies nowhere hand out self: no `self`, and no call that gives it.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.quiet: (Hash[String, String]) -> Set[String]
+
+    # Whether a body is defs alone, none of which hands out self.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.keeps_self?: (Prism::Node?) -> bool
+  end
+end

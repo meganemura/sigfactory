@@ -3,7 +3,7 @@ module ::ActionView::Helpers::FormTagHelper
   include ::ActionView::Helpers::ContentExfiltrationPreventionHelper
   extend ::ActiveSupport::Concern
 
-  def button_tag: (?untyped content_or_options, ?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def button_tag: (?untyped content_or_options, ?untyped options) ?{ (untyped) -> untyped } -> ::ActiveSupport::SafeBuffer
   def check_box_tag: (untyped name, *untyped args) ?{ (untyped) -> untyped } -> untyped
   def checkbox_tag: (untyped name, *untyped args) ?{ (untyped) -> untyped } -> untyped
   def color_field_tag: (untyped name, ?untyped value, ?untyped options) ?{ (untyped) -> untyped } -> untyped

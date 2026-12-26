@@ -32,3 +32,20 @@ end
 module ::Sigfactory::RouteMountedHelpers
   def main_app: () -> (::Sigfactory::RoutePathHelpers & ::Sigfactory::RouteUrlHelpers)
 end
+
+class ::Sigfactory::ApplicationRoutes < ::ActionDispatch::Routing::RouteSet
+  def url_helpers: () -> singleton(::Sigfactory::ApplicationUrlHelpers) | (true) -> singleton(::Sigfactory::ApplicationUrlHelpers) | (untyped) -> untyped
+end
+
+module ::Sigfactory::ApplicationUrlHelpers
+  extend ::Sigfactory::RoutePathHelpers
+  extend ::Sigfactory::RouteUrlHelpers
+  def self.polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def self.polymorphic_path: (untyped record_or_hash_or_array, ?untyped options) -> ::String
+  def self.url_for: (untyped options) -> untyped
+  def self.full_url_for: (untyped options) -> untyped
+  def self.route_for: (untyped name, *untyped, **untyped) -> untyped
+  def self.url_options: () -> untyped
+  def self._routes: () -> untyped
+  def self.optimize_routes_generation?: () -> untyped
+end

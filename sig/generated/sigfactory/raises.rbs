@@ -1,0 +1,338 @@
+# Generated from lib/sigfactory/raises.rb with RBS::Inline
+
+module Sigfactory
+  # Where a call of raise or fail is surely Ruby's own Kernel's, which never
+  # returns, so an exit that ends with it gives no value. Two questions, each
+  # answered from what the text shows and nothing else:
+  #
+  # - whose call it is (calls): one on self in a def that stands in the body
+  #   of a class or a module. The caller asks every object that runs the def
+  #   (Signatures::Writer#raising_owners), since Thread and Fiber have a
+  #   raise that returns.
+  # - whether the app gives the name to anything (free): no text defines it,
+  #   and none spells it for a call to write a method from, as
+  #   `config_accessor :raise` does.
+  #
+  # Pure: texts in, places and names out. It knows Prism and nothing of
+  # Steep, Rails, or files.
+  module Raises
+    NAMES: Array[String]
+
+    # The methods of a library whose every run ends in Kernel's raise. A
+    # shipped contract holds the body of each and types it bot, and where the
+    # contract does not stand the call is untyped and nothing here counts.
+    LIBRARY: Array[String]
+
+    # What every object inherits from, so its methods run on any object.
+    ROOTS: Array[String]
+
+    # One such call: the place of its name, as the checker counts columns,
+    # and the class or module around the def. own is true in a def of the
+    # class or module itself, whose self is that class or module.
+    class Call < Data
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader name(): String
+
+      attr_reader owner(): String
+
+      attr_reader own(): bool
+
+      def self.new: (Integer line, Integer column, String name, String owner, bool own) -> instance
+                  | (line: Integer, column: Integer, name: String, owner: String, own: bool) -> instance
+
+      def self.members: () -> [ :line, :column, :name, :owner, :own ]
+
+      def members: () -> [ :line, :column, :name, :owner, :own ]
+    end
+
+    # The names of them that no text of the app gives to a method.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # : (Hash[String, String], ?Array[String]) -> Array[String]
+    def self.free: (Hash[String, String], ?Array[String]) -> Array[String]
+
+    # The tree of a text, and one for each string in it that may be code,
+    # however deep: `class_eval "config_accessor :raise"` writes a method
+    # from a name that stands in a string alone. What runs a string, or
+    # hands it on, is not asked. Every text is parsed: a search for the
+    # word would miss a name that an escape or an interpolation writes.
+    # @rbs text: String
+    # : (String) -> Array[Prism::ProgramNode]
+    def self.trees: (String) -> Array[Prism::ProgramNode]
+
+    # Whether a parse took the apostrophe of a word, as in `The document's
+    # name must include a letter`, for the start of a string: nothing ends
+    # it, and what a contraction or a possessive ends with stands after it.
+    # : (Prism::Node) -> bool
+    def self.apostrophe?: (Prism::Node) -> bool
+
+    # Whether a string is a sentence and no code, not even a part of some:
+    # two words stand side by side where Ruby takes one, as in `sorts 2
+    # orders and does include them`. A part of a text can be taken out of it
+    # and run, such as a line, what stands in a tag of a template, or a call
+    # after a few words (lends?), so none of these may stand in it.
+    # : (String) -> bool
+    def self.sentence?: (String) -> bool
+
+    # Whether code in a sentence gives a module to something: a lender called
+    # on a receiver or with a constant, or its name for a send to take.
+    # : (Prism::Node) -> bool
+    def self.lends?: (Prism::Node) -> bool
+
+    # The settings of Rails that take :raise as a word of their own, by the
+    # reader of `config` and the writer. Rails compares the value and writes
+    # no method from it.
+    SETTINGS: Array[[ Symbol, Symbol ]]
+
+    # Whether a text spells the name as a symbol, a string, or a key,
+    # whatever takes it: a list of the calls that write a method from a name
+    # is never whole, and a writer can be one of them. The exception is a
+    # setting of Rails (settings). A word of a list counts too, even where the
+    # list goes into sentences: a sentence can be split into words again.
+    # @rbs tree: Prism::ProgramNode
+    # @rbs name: String
+    # @rbs inert: Array[[Symbol, Symbol]] -- the settings that are Rails's own in the app
+    # : (Prism::ProgramNode, String, Array[[Symbol, Symbol]]) -> bool
+    def self.spelled?: (Prism::ProgramNode, String, Array[[ Symbol, Symbol ]]) -> bool
+
+    # Whether a literal, texts put together (`"ra" + "ise"`), or a def gives
+    # the name. Where code computes a part of it, what the text says of the
+    # rest has to fit the name and to hold a letter: `"#{word}_#{i}"` fits
+    # every name with an underscore, and says as little as a variable does.
+    # Texts put together have to say two letters in a row, as Conversions
+    # asks: `name + "s"` is a plural.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.names?: (Prism::Node, String) -> bool
+
+    # The calls that run a string, as a text spells them.
+    EVAL_NAMES: Array[String]
+
+    # The same for any of several names.
+    # : (Prism::Node, Array[String]) -> bool
+    def self.names_one?: (Prism::Node, Array[String]) -> bool
+
+    # What a node says of a name: the name that it spells, a pattern where
+    # code computes a part of it, or nil where it says nothing. The callers
+    # ask every node of an app about name after name, and most of the nodes
+    # that say something spell a word, which needs no pattern.
+    # : (Prism::Node) -> (String | Regexp | nil)
+    def self.said: (Prism::Node) -> (String | Regexp | nil)
+
+    # Whether a setting is Rails's own in the app, and its value stays
+    # there: no text defines a name on the way to it or reads the setting
+    # back. The caller asks whether one defines a constant named Rails.
+    # @rbs trees: Array[Prism::ProgramNode]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs reader: String
+    # @rbs writer: String
+    # : (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
+    def self.inert?: (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
+
+    # A string that reads as code that gives the name Rails to something.
+    WRITES_RAILS: Regexp
+
+    # Whether a text gives the name Rails to anything but the module at the
+    # top, which `module Rails` there opens again, or may give any name to
+    # a value (const_set).
+    # @rbs tree: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> bool
+    def self.other_rails?: (Prism::ProgramNode) -> bool
+
+    # Whether a node names const_set, which gives a constant a name that the
+    # text need not show.
+    # : (Prism::Node) -> bool
+    def self.sets_constants?: (Prism::Node) -> bool
+
+    # Whether a text runs such code anywhere.
+    # : (Prism::Node) -> bool
+    def self.runs?: (Prism::Node) -> bool
+
+    # Whether a node may run code that no literal gives, as `eval(code)`
+    # does, or hands on one of the calls that do.
+    # : (Prism::Node) -> bool
+    def self.runs_unread?: (Prism::Node) -> bool
+
+    # The places of the values given to a setting of Rails, as
+    # `config.active_support.disallowed_deprecation = :raise` in the block
+    # of `Rails.application.configure` or in the body of a class that
+    # inherits from Rails::Application, where nothing takes the value the
+    # write itself gives.
+    # @rbs node: Prism::Node?
+    # @rbs used: bool -- whether something takes the node's value
+    # @rbs configured: bool -- whether `config` is the application's here
+    # @rbs inert: Array[[Symbol, Symbol]]
+    # @rbs found: Array[Integer]
+    # : (Prism::Node?, bool, bool, Array[[Symbol, Symbol]], Array[Integer]) -> void
+    def self.settings: (Prism::Node?, bool, bool, Array[[ Symbol, Symbol ]], Array[Integer]) -> void
+
+    # What the texts say of the line of superclasses of a class, by the last
+    # name alone, which is what every way to write a constant shares. The
+    # Writer holds the line it resolved against it
+    # (Signatures::Writer#settled_line?).
+    class Lines < Data
+      attr_reader open(): bool
+
+      attr_reader loose(): Set[String]
+
+      attr_reader parents(): Hash[String, Set[String]]
+
+      def self.new: (bool open, Set[String] loose, Hash[String, Set[String]] parents) -> instance
+                  | (open: bool, loose: Set[String], parents: Hash[String, Set[String]]) -> instance
+
+      def self.members: () -> [ :open, :loose, :parents ]
+
+      def members: () -> [ :open, :loose, :parents ]
+    end
+
+    # What a string needs to hold to write a class or another constant.
+    WRITES_CONSTANTS: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Lines
+    def self.lines: (Hash[String, String]) -> Lines
+
+    # The last name of a superclass as written. One made by a call on a
+    # constant, as `Struct.new(:id)`, is the constant's.
+    # : (Prism::Node) -> String
+    def self.last_name: (Prism::Node) -> String
+
+    # The calls that give an object the methods of a module, beside the send
+    # of one: a module of `import_methods` lends the bodies of its methods.
+    LENDERS: Array[Symbol]
+
+    # The calls that give a refinement, the one object that answers
+    # import_methods.
+    REFINERS: Array[String]
+
+    # Those that hand a method out as an object, which `bind` runs on any.
+    HANDS_OUT: Array[Symbol]
+
+    # The blocks that run on a class that takes a concern in, which the
+    # booted app says.
+    CONCERNS: Array[Symbol]
+
+    # The last names of the modules that a text gives to an object, or to a
+    # class otherwise than in its body, where the booted app cannot say who
+    # runs their methods: `job.extend(Loud)` may be on a Thread. nil where a
+    # text gives a module it does not name, or takes one of the calls that do
+    # so as a value: that may be any module. A call by a name of which the
+    # text says less than two letters in a row does not count, as in
+    # ClosedWorld.mixed_later. held names the classes and modules whose
+    # mixins the facts hold; the body of any other gives its own to a class
+    # nobody asked about, as `class Thread` in a test does. A concern that a
+    # text lends gives what its blocks mix in to the class that takes it.
+    # @rbs texts: Hash[String, String]
+    # @rbs held: Set[String]
+    # : (Hash[String, String], Set[String]) -> Set[String]?
+    def self.lent: (Hash[String, String], Set[String]) -> Set[String]?
+
+    # What the mixers called on self in a concern's block hand over.
+    # @rbs block: Prism::Node
+    # @rbs tree: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def self.mixed_in: (Prism::Node, Prism::Node) -> Array[Prism::Node]
+
+    # The calls of RSpec's matcher `include` in what `expect(orders).to` and
+    # its kind take: they hold values, and mix nothing in.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.matchers_in: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Whether a text may hold a refinement. Where none does, a name that
+    # fits import_methods, as `:"import_#{reason}"` does, lends nothing.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.refines?: (Array[Prism::Node]) -> bool
+
+    # Whether a node hands on a method as an object, or spells the name of a
+    # call that lends a module's methods, for a send to take.
+    # @rbs node: Prism::Node
+    # @rbs lenders: Array[Symbol] -- those of LENDERS that an object of the texts may answer
+    # : (Prism::Node, Array[Symbol]) -> bool
+    def self.hands_out?: (Prism::Node, Array[Symbol]) -> bool
+
+    # Values that are no module.
+    NO_MODULE: Array[singleton(Prism::Node)]
+
+    # The value under a key that spells the name of a call that lends a
+    # module's methods, as in `has_many :orders, extend: Listing`, which
+    # gives the module to each relation, or `after_action :log, prepend: true`,
+    # which gives none.
+    # : (Prism::Node) -> Prism::Node?
+    def self.lending_option: (Prism::Node) -> Prism::Node?
+
+    # What a call hands to a mixer that may be a module: no text, no options,
+    # and no value of a local that holds a module made in place, whose body
+    # the walk reads itself. RSpec's matcher `include("text")` takes values.
+    # @rbs call: Prism::CallNode
+    # @rbs tree: Prism::Node
+    # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]
+    def self.lent_by: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]
+
+    # : (Prism::Node) -> bool
+    def self.new_module?: (Prism::Node) -> bool
+
+    # Whether every place of the text that gives a local of the name a value
+    # writes `Module.new` to it.
+    # @rbs name: Symbol
+    # @rbs tree: Prism::Node
+    # : (Symbol, Prism::Node) -> bool
+    def self.made_in_place?: (Symbol, Prism::Node) -> bool
+
+    # The class or module in whose body a child node stands, or the concern
+    # in whose block, where a mixin is one the facts hold; "" at the top, nil
+    # elsewhere.
+    # @rbs node: Prism::Node
+    # @rbs child: Prism::Node
+    # @rbs body: String?
+    # @rbs held: Set[String]
+    # : (Prism::Node, Prism::Node, String?, Set[String]) -> String?
+    def self.inside: (Prism::Node, Prism::Node, String?, Set[String]) -> String?
+
+    # Whether a node is options whose keys and values the text writes out,
+    # which are no module.
+    # : (Prism::Node) -> bool
+    def self.plain_options?: (Prism::Node) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
+
+    # The places, as the line and the column of the name, of the calls of
+    # the given names with no receiver, wherever they stand: the caller asks
+    # that nothing else in the app has such a name, so the checker's word on
+    # which method a call reached is the whole answer.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> Array[[Integer, Integer]]
+    def self.bare: (String, Array[String]) -> Array[[ Integer, Integer ]]
+
+    # The calls of raise and fail on self in the defs of the text's classes
+    # and modules. A def in a block, in a def, in `class << other`, or on
+    # another object is on no class the text shows, and is left out. So is a
+    # class written as a path inside another one, whose name the text does
+    # not settle. concerns says that `class_methods` is Rails's, whose block is
+    # the body of the module ClassMethods.
+    # @rbs text: String
+    # @rbs concerns: bool
+    # : (String, ?concerns: bool) -> Array[Call]
+    def self.calls: (String, ?concerns: bool) -> Array[Call]
+
+    # @rbs node: Prism::Node
+    # @rbs around: String? -- the class or module whose body this is, nil where none is settled
+    # @rbs own: bool -- whether the body is of `class << self`
+    # @rbs found: Array[Call]
+    # @rbs concerns: bool
+    # : (Prism::Node, String?, bool, Array[Call], bool) -> void
+    def self.gather: (Prism::Node, String?, bool, Array[Call], bool) -> void
+
+    # The calls in one def, blocks included: a block that another object
+    # runs has that object as its self only where the checker says so.
+    # : (Prism::DefNode, String, bool, Array[Call]) -> void
+    def self.kernel: (Prism::DefNode, String, bool, Array[Call]) -> void
+  end
+end

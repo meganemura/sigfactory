@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# What a reader gives for the elements that a block or a query has kept for
+# it. Each line of HOLDS gives no nil, and each of REFUSED may, or stands for
+# a mistake.
+class FilteredReadersTest < Minitest::Test
+  HOLDS = <<~'RUBY'
+    Order.all.select(&:note).map { |order| order.note.upcase }
+    Order.all.select { |one| one.note.present? }.map { |order| order.note.upcase }
+    Order.all.to_a.reject { |one| one.note.blank? }.sort_by(&:created_at).map { |order| order.note.upcase }
+    Order.all.reject { |order| order.placed_at.nil? || order.note.nil? }.map { |order| order.placed_at.to_date.to_s + order.note }
+    Order.all.filter { |order| order.placed_at && order.note }.map { |one| one.placed_at.to_date }
+    Order.all.select(&:note).map(&:note).map(&:upcase)
+    Order.where.not(note: nil).map { |order| order.note.upcase }
+    Order.where.not(note: nil).order(:id).limit(3).find_each { |order| puts order.note.upcase }
+    Order.where.not(placed_at: nil).order(:id).map(&:placed_at).map(&:to_date)
+    Order.all.select(&:note).select { |order| order.note.start_with?("a") }.map(&:id)
+    Order.where.not(placed_at: nil).where.not(note: nil).map { |order| order.placed_at.to_date.to_s + order.note }
+    Order.where.not(placed_at: nil).order(:id).pluck(:placed_at).map(&:to_date)
+    Order.joins(:coupon).map { |order| order.coupon.code.upcase }
+    Order.where.associated(:coupon).order(:id).find_each { |order| puts order.coupon.code.upcase }
+    Order.sent.map { |order| order.placed_at.to_date }
+    Order.sent.order(:id).pluck(:placed_at).map(&:to_date)
+    Order.with_text("a").limit(3).map { |order| order.note.upcase + order.placed_at.to_date.to_s }
+    Order.order(:id).cut.map { |order| order.coupon.code.upcase }
+  RUBY
+
+  REFUSED = <<~'RUBY'
+    Order.all.reject(&:note).map { |order| order.note.upcase }
+    Order.all.select(&:placed_at).map { |order| order.note.upcase }
+    Order.all.select(&:note).map { |order| order.note.upcaes }
+    Order.all.select { |one| one.note.blank? }.map { |order| order.note.upcase }
+    Order.all.reject { |one| one.note&.blank? }.map { |order| order.note.upcase }
+    Order.all.reject { |one| one.note&.nil? }.map { |order| order.note.upcase }
+    Order.all.reject { |one| one.note&.! }.map { |order| order.note.upcase }
+    Order.all.select { |one| one.note || one.placed_at }.map { |order| order.note.upcase }
+    Order.all.select(&:note).map(&:customer).compact.flat_map(&:orders).map { |order| order.note.upcase }
+    Order.where(status: "paid").map { |order| order.note.upcase }
+    Order.where.not(note: nil, placed_at: nil).map { |order| order.note.upcase }
+    Order.where.not(note: "a").map { |order| order.note.upcase }
+    Order.where.not(note: nil).unscope(:where).map { |order| order.note.upcase }
+    Order.where.not(customer: nil).map { |order| order.customer.name }
+    Order.where.not(placed_at: nil).pluck(:note).map(&:upcase)
+    Order.where.not(placed_at: nil).pluck(:placed_at).map(&:to_dat)
+    Order.joins(:line_items).map { |order| order.coupon.code.upcase }
+    Order.left_joins(:coupon).map { |order| order.coupon.code.upcase }
+    Order.joins(:coupon).map { |order| order.coupon.cod.upcase }
+    Order.unsent.map { |order| order.placed_at.to_date }
+    Order.maybe_sent(true).map { |order| order.placed_at.to_date }
+    Order.sent.unscope(:where).map { |order| order.placed_at.to_date }
+    Order.shadowed.map { |order| order.placed_at.to_date }
+  RUBY
+
+  # The scopes of the lines above. A method of the project has the name of
+  # `shadowed`.
+  SCOPES = <<-'RUBY'
+  scope :sent, -> { where.not(placed_at: nil) }
+  scope :with_text, ->(text) { sent.where.not(note: nil).where("note LIKE ?", "%#{text}%") }
+  scope :cut, -> { joins(:coupon) }
+  scope :unsent, -> { where(placed_at: nil) }
+  scope :maybe_sent, ->(sent) { where.not(placed_at: nil) if sent }
+  scope :shadowed, -> { where.not(placed_at: nil) }
+  RUBY
+
+  def test_what_the_filter_asked_holds_in_the_next_block
+    Shop.require!(self)
+    lines = (HOLDS + REFUSED).lines(chomp: true)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/services/labels.rb", "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\n")
+      path = File.join(dir, "app/models/order.rb")
+      File.write(path, File.read(path).sub(/^end\s*\z/) { SCOPES + "end\n" })
+      Probe.write(dir, "app/services/shadow.rb", "class Shadow\n  def shadowed = 1\nend\n")
+      out = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/labels.rb")[1]
+      found = out.lines.grep(%r{\Aapp/services/labels\.rb}).map { lines[_1[/:(\d+):/, 1].to_i - 2] }.uniq
+      assert_equal REFUSED.lines(chomp: true), found, out
+    end
+  end
+
+  def test_a_scope_is_read_only_where_the_texts_write_one_query_for_its_name
+    scopes = ->(*texts) { Sigfactory::FilteredReaders.scopes(texts.each_with_index.to_h { |text, at| ["#{at}.rb", text] }) { _1 == "late" }.keys }
+    once = "scope :sent, -> { where.not(placed_at: nil) }"
+    assert_equal %i[sent], scopes.call(once)
+    assert_equal %i[sent], scopes.call(once.sub(":sent", '"sent"'))
+    assert_empty scopes.call(once, once)
+    assert_empty scopes.call(once, "scope :sent, Sent") # another query, wherever it is
+    assert_empty scopes.call(once, "scope name, -> { all }")
+    assert_empty scopes.call(once.sub("sent", "late"))
+    assert_empty scopes.call("scope :sent, -> { late.where.not(placed_at: nil) }")
+    assert_empty scopes.call("scope :sent, -> { return all if open?; where.not(placed_at: nil) }")
+    assert_empty scopes.call("scope :sent, -> { where.not(placed_at: nil) unless open? }")
+  end
+end

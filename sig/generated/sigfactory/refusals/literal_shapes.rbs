@@ -1,0 +1,205 @@
+# Generated from lib/sigfactory/refusals/literal_shapes.rb with RBS::Inline
+
+module Sigfactory
+  # The refusals of a call on what a method of Ruby's gives, where the literal
+  # it is called with says more than its signature:
+  #
+  #     note.scan(/\d+/).map(&:to_i)
+  #     note.scan(/(\w+)=(\w+)/).each { |key, value| tags[key.downcase] = value.strip }
+  #     totals.each_cons(2).map { |before, after| after - before }
+  #     totals.each_slice(2) { |left, right| left + (right || 0) }
+  #     (0..60).step(15).map { |minute| minute * 60 }
+  #     CSV.parse(text, headers: true).map { |row| row["name"] }
+  #
+  # A pattern without a group gives strings, and one with groups gives a list
+  # with a string for each, none of them nil where every match goes through
+  # the group. The signature says "a String or an Array of what may be nil"
+  # for both. Each list of `each_cons(2)`, `combination(2)`, and
+  # `permutation(2)` has two elements, and each of `each_slice(2)` a first
+  # one, while the checker takes every name of a block for one that may be
+  # missing. And a range that goes on by a whole number gives what its
+  # signature's Numeric hides, the class it starts with. `CSV.parse` gives
+  # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
+  # And `unpack1("H*")` gives a string, an empty one at the least, as
+  # `unpack1("N")` does a number where the bytes are `random_bytes(4)`.
+  #
+  # The tests of a block that picks elements say more too (FilteredLists),
+  # and so does what it asked of their readers (FilteredReaders). A call that
+  # saves a record says that its columns are filled (SavedRecords), and the
+  # first lines of a body what a `rescue` finds (RescuedLocals). So do the
+  # tests that ask for a nil in other words (AskedNils), and a block that is
+  # handed on where there may be none (PassedBlocks), what a match gave behind
+  # that match (MatchValues), what a process left behind (ChildStatus), a slice
+  # from the start (LeadingSlices), the rows of a list written out
+  # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
+  # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
+  # in what else is to be written, as a value that a test in front of it
+  # settles (TestedValues).
+  #
+  # `written` gives the text with another chain of Ruby's own methods in
+  # place of each such call, one that the checker gives the exact type:
+  # `lines` for a `scan` without a group. No line moves. The checker then says
+  # what is left of its refusals, so a misspelled method stays refused.
+  #
+  # It is pure: a text, the calls the checker found, and the diagnostics in.
+  # It knows Prism and nothing of Steep or files.
+  class LiteralShapes
+    # What the checker says of a value whose class is another one.
+    REFUSALS: Array[String]
+
+    # Ruby's own methods, as the checker names them.
+    OWN: Hash[Symbol, Array[String]]
+
+    # The methods whose owner a text here is written by.
+    NAMES: Set[Symbol]
+
+    # What gives the type of a `scan` by how many groups its pattern has, and
+    # what gives the pairs of a list.
+    LISTS: Array[String]
+
+    PAIRS: String
+
+    SLICES: String
+
+    # What `unpack1` reads a string by, however short the bytes are.
+    TEXTS: Regexp
+
+    # What it reads a number by, with how many bytes that takes, and what gives
+    # as many bytes as it is asked for.
+    NUMBERS: Hash[String, Integer]
+
+    BYTES: Regexp
+
+    # What the checker says of the value of a def as a whole. With a block,
+    # `each_cons` gives the list back, and the pairs in its place are another
+    # one, which says nothing of the names in the block.
+    WHOLE: Array[String]
+
+    SCOPES: Array[singleton(Prism::Node)]
+
+    # Text in place of a call: its line, the columns it stood between, the
+    # bytes it stood on, and what stands there now.
+    class Edit < Data
+      attr_reader line(): Integer
+
+      attr_reader from(): Integer
+
+      attr_reader to(): Integer
+
+      attr_reader bytes(): Range[Integer]
+
+      attr_reader text(): String
+
+      def self.new: (Integer line, Integer from, Integer to, Range[Integer] bytes, String text) -> instance
+                  | (line: Integer, from: Integer, to: Integer, bytes: Range[Integer], text: String) -> instance
+
+      def self.members: () -> [ :line, :from, :to, :bytes, :text ]
+
+      def members: () -> [ :line, :from, :to, :bytes, :text ]
+    end
+
+    @rewriting: ^(Symbol) -> Set[Symbol]?
+
+    @saved: Set[String]
+
+    @queries: FilteredReaders::Queries
+
+    @edits: Array[Edit]
+
+    @program: Prism::Node
+
+    @text: String
+
+    # Whether the diagnostic may stand on such a call.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # The text of a file, and the calls the checker found in it, with the
+    # queries of the models and the models that SavedRecords may follow,
+    # and what else is to be written in it. defines says whether a file of the
+    # project defines a method of a name.
+    # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs queries: FilteredReaders::Queries
+    # @rbs saved: Set[String]
+    # @rbs more: Array[FilteredLists::place]
+    # @rbs defines: ^(String) -> bool
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
+    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+
+    # The text the checker is to read, or nil where it holds no such call.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals that are gone once the checker reads that text: before is
+    # what it said of the file, and after what it says of the written text. A
+    # line where the written text brings a new one behind an old one, as
+    # `$1[1..].upcase` does, keeps its own, and so does a def where a new one
+    # stands on another line.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # : (Integer, Integer) -> Integer
+    def moved: (Integer, Integer) -> Integer
+
+    # The innermost def, class, or module around a line.
+    # @rbs node: Prism::Node
+    # @rbs line: Integer
+    # @rbs found: Prism::Node
+    # : (Prism::Node, Integer, ?Prism::Node) -> Prism::Node
+    def scope_of: (Prism::Node, Integer, ?Prism::Node) -> Prism::Node
+
+    # @rbs reached: Hash[[Integer, Symbol], Array[String]]
+    # @rbs more: Array[FilteredLists::place]
+    # : (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+    def edits: (Hash[[ Integer, Symbol ], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+
+    # @rbs place: FilteredLists::place
+    # : (FilteredLists::place) -> Edit
+    def placed: (FilteredLists::place) -> Edit
+
+    # @rbs call: Prism::CallNode
+    # @rbs reached: Hash[[Integer, Symbol], Array[String]]
+    # : (Prism::CallNode, Hash[[Integer, Symbol], Array[String]]) -> Array[String]
+    def reached_by: (Prism::CallNode, Hash[[ Integer, Symbol ], Array[String]]) -> Array[String]
+
+    # What to write in place of the call.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def shape: (Prism::CallNode) -> String?
+
+    # @rbs call: Prism::CallNode
+    # @rbs format: String
+    # : (Prism::CallNode, String) -> String?
+    def unpacked: (Prism::CallNode, String) -> String?
+
+    # Whether the call may leave the text of the local a shorter one.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def cuts?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def nodes: (Prism::Node) -> Array[Prism::Node]
+
+    # A range gives its own elements, and a number written out counts up to
+    # another one.
+    # @rbs call: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> String?
+    def stepped: (Prism::CallNode, Array[Prism::Node]) -> String?
+
+    # @rbs pattern: Prism::RegularExpressionNode
+    # : (Prism::RegularExpressionNode) -> String?
+    def scanned: (Prism::RegularExpressionNode) -> String?
+  end
+end

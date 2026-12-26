@@ -1,0 +1,64 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/format_collectors: ActionController::MimeResponds#respond_to",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/mime_responds.rb",
+          "key": "ActionController::MimeResponds#respond_to@0",
+          "bodies": [
+            "1612ba28037749c68d75b10f75a67e7daf328b7cde3439a059d3c281241ac5f7",
+            "9014861a0a06df7350e6db06e86299b90cc0235d405027d6dd20f23de672f822"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::MimeResponds",
+          "name": "respond_to",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/mime_responds.rb",
+          "shape": "(*untyped mimes)",
+          "type": "(*untyped) { (::ActionController::MimeResponds::Collector) -> untyped } -> untyped | (*untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::MimeResponds#respond_to"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "makes": [
+            "ActionController::MimeResponds::Collector"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

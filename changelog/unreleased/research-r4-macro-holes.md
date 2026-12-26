@@ -1,1 +1,1 @@
-- With `SIGFACTORY_STRING_MACROS=1`, a string macro is expanded only where its `class_eval` is the first statement of the method, and not at all where the texts make a proc of a name they do not give (`name.to_proc`, `each(&name)`).
+- With types from bodies on, a string macro is expanded only where its `class_eval` is the first statement of the method, and not at all where the texts make a proc of a name they do not give (`name.to_proc`, `each(&name)`).

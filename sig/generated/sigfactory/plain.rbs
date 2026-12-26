@@ -7,8 +7,18 @@ module Sigfactory
   # knows Prism and nothing of Steep, files, or Rails.
   module Plain
     # The switches config/sigfactory.rb can set for such a project, each
-    # off by default as Reflect holds it.
+    # off by default. Reflect turns check_db on for a booted app, which says
+    # what a migration stands on; a text alone does not say it.
     SWITCHES: Array[String]
+
+    # The switches that sigfactory once named otherwise, which still work
+    # under the old name, each with the name it has now.
+    RENAMED: Hash[String, String]
+
+    # The switches a config sets by an old name.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.renamed: (String) -> Array[String]
 
     # The config's text cannot be read without running it.
     class Unreadable < StandardError
@@ -22,6 +32,13 @@ module Sigfactory
     # @rbs text: String?
     # : (String?) -> Hash[String, bool]
     def self.switches: (String?) -> Hash[String, bool]
+
+    # The switches that the config's own statements set to true or false as
+    # written, for a caller that asks the booted app after: one that is set in
+    # another way is left out.
+    # @rbs text: String?
+    # : (String?) -> Hash[Symbol, bool]
+    def self.written: (String?) -> Hash[Symbol, bool]
 
     # The premises config/sigfactory.rb says do not hold in the app, each
     # with its line: the sentences of `Sigfactory.does_not_hold`, which a

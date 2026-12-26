@@ -1,0 +1,110 @@
+# Generated from lib/sigfactory/safe_navigation.rb with RBS::Inline
+
+module Sigfactory
+  # What a condition gives where a `&.` in it stands on a nil. The checkers
+  # follow `order&.paid?` to the reads behind it, and nothing further:
+  # behind `order&.note.present?`, `order&.status == "paid"`, or
+  # `return if order&.note.blank?` they still take `order` for nil.
+  #
+  # Ruby gives nil for `order&.status` where order is nil, so what the whole
+  # condition gives there can be worked out from the text, as long as each
+  # call on the way is one that nil and plain values answer as Ruby and
+  # Active Support say (`ANSWERS`): `nil == "paid"` is false. Where the
+  # condition is false then, order is not nil wherever it is true, and the
+  # other way round. Any other call on the way, and any value the text does
+  # not spell, leaves the answer open.
+  #
+  # It is pure: a node in, and it knows Prism alone.
+  class SafeNavigation
+    # What the text does not say.
+    UNKNOWN: Object
+
+    # A text of at least one character that the source does not give.
+    FILLED: Object
+
+    # The values that are one plain object, not nil.
+    SPELLED: Array[singleton(Prism::Node)]
+
+    NONE: Set[Prism::Node]
+
+    # The calls worked out on each plain value.
+    ANSWERS: Hash[Class, Array[Symbol]]
+
+    # The calls between a value and one the text spells.
+    COMPARES: Array[Symbol]
+
+    # The classes and modules of Ruby that a plain value looks a method up in.
+    PLAIN: Array[String]
+
+    @replaced: Set[Symbol]
+
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> void
+    def initialize: (Array[String]) -> void
+
+    # Whether the condition holds where a `&.` in it stands on a nil, with
+    # the receiver of each `&.` and the call itself, whose nil alone settles
+    # that, the outer ones last. With false they are not nil wherever the
+    # condition is true, with true wherever it is false. nil where no `&.` settles it, or where they
+    # do not agree. filled are the nodes in it whose value is a text that is
+    # never empty: `nil.to_s == params[:id]` is false where the route gives
+    # the id.
+    # @rbs condition: Prism::Node
+    # @rbs filled: Set[Prism::Node]
+    # : (Prism::Node, ?Set[Prism::Node]) -> [bool, Array[Prism::Node]]?
+    def settled: (Prism::Node, ?Set[Prism::Node]) -> [ bool, Array[Prism::Node] ]?
+
+    # The receivers of the value of a `case` that are not nil in a `when`
+    # whose every value the text spells, none of them nil:
+    # `case order&.status when "paid"`.
+    # @rbs value: Prism::Node
+    # @rbs branch: Prism::WhenNode
+    # : (Prism::Node, Prism::WhenNode) -> Array[Prism::Node]
+    def chosen: (Prism::Node, Prism::WhenNode) -> Array[Prism::Node]
+
+    private
+
+    # Notes the defs that a plain value may answer with: those outside the
+    # app's own classes.
+    # @rbs node: Prism::Node
+    # @rbs lands: bool
+    # : (Prism::Node, bool) -> void
+    def note: (Prism::Node, bool) -> void
+
+    # The calls that give nil on a nil receiver, `&.` and `try`, the inner
+    # ones first.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::CallNode]
+    def links: (Prism::Node) -> Array[Prism::CallNode]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def gives_nil?: (Prism::CallNode) -> bool
+
+    # Whether the condition writes a local, which may be the one it reads.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def writes?: (Prism::Node) -> bool
+
+    # The value of the node where the receiver of the link is nil.
+    # @rbs node: Prism::Node?
+    # @rbs link: Prism::CallNode
+    # @rbs filled: Set[Prism::Node]
+    # : (Prism::Node?, Prism::CallNode, Set[Prism::Node]) -> untyped
+    def value: (Prism::Node?, Prism::CallNode, Set[Prism::Node]) -> untyped
+
+    # @rbs node: Prism::CallNode
+    # @rbs link: Prism::CallNode
+    # @rbs filled: Set[Prism::Node]
+    # : (Prism::CallNode, Prism::CallNode, Set[Prism::Node]) -> untyped
+    def answer: (Prism::CallNode, Prism::CallNode, Set[Prism::Node]) -> untyped
+
+    # What `==` and `!=` give where one side is a text that is not empty and
+    # the other is no such text. Whether two texts are the same stays open.
+    # @rbs receiver: untyped
+    # @rbs name: Symbol
+    # @rbs given: Array[untyped]
+    # : (untyped, Symbol, Array[untyped]) -> untyped
+    def compared: (untyped, Symbol, Array[untyped]) -> untyped
+  end
+end

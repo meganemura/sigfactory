@@ -1,0 +1,1 @@
+- `sigfactory rbs` with types from bodies is faster on a large app: on one app of 1,575 methods a run went from 885 to 748 seconds. The rounds read each file's text once, where a dozen rules parsed it anew in each round, and sort the calls once for all jobs. The types it writes are the same.

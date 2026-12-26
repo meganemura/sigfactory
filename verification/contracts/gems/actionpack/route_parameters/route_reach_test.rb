@@ -71,6 +71,32 @@ class RouteReachTest < Minitest::Test
     assert_equal "ParcelsController#index has a route with no :page segment", held.fetch(%w[index page])
   end
 
+  def test_a_method_that_a_view_may_run_holds_nothing
+    why = "a view may run %s, and a view can be rendered with no request"
+    routes = [["index", "page", "id", "stamp_id"], ["show", "id", "stamp_id"], ["edit", "id", "stamp_id"]].map { route(*_1) }
+    one = { "ancestors" => %w[ParcelsController ApplicationController], "modules" => ["Laid"], "wrapper" => nil }
+    held = reads(seen: observed(routes:, classes: { "ParcelsController" => one.merge("modules" => [], "helpers" => ["show"]) })).fetch("ParcelsController")
+    assert_equal format(why, "show"), held.fetch(%w[show id])
+    assert_equal format(why, "stamp"), held.fetch(%w[stamp stamp_id])
+    assert_nil held.fetch(%w[load_parcel id])
+    held = reads(seen: observed(routes:, hooks: { "ParcelsController" => ["stamp"] })).fetch("ParcelsController")
+    assert_equal format(why, "stamp"), held.fetch(%w[stamp stamp_id])
+    held = reads(seen: observed(routes:), views: VIEWS.merge("names" => ["stamp"])).fetch("ParcelsController")
+    assert_equal format(why, "stamp"), held.fetch(%w[stamp stamp_id])
+    own = "app/controllers/parcels_controller.rb"
+    held = reads({ own => PARCELS.sub("before_action", "layout :stamp
+    before_action") }, seen: observed(routes:)).fetch("ParcelsController")
+    assert_equal format(why, "stamp"), held.fetch(%w[stamp stamp_id])
+    laid = "module Laid
+    included do
+      layout -> { stamp }
+    end
+  end
+  "
+    held = reads({ own => PARCELS, "app/controllers/concerns/laid.rb" => laid }, seen: observed(routes:, classes: { "ParcelsController" => one })).fetch("ParcelsController")
+    assert_equal format(why, "stamp"), held.fetch(%w[stamp stamp_id])
+  end
+
   def test_a_self_call_reaches_the_method_it_names
     assert_nil reads.fetch("ParcelsController").fetch(%w[stamp stamp_id])
   end

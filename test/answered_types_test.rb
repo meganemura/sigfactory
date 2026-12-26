@@ -75,4 +75,18 @@ class AnsweredTypesTest < Minitest::Test
     unrequired = Shop.outlines.reject { _1.name == OWNER } + Sigfactory::Outline.of(HELPER.sub("require \"rails/test_help\"\n", ""))
     assert_includes Sigfactory::Signatures.of(facts, Shop.declarations, unrequired, [anywhere]).values.join, TYPED
   end
+
+  # What the shipped contract gives a zoned time, for the names Reflect
+  # read in the shop. An app whose method_missing is another keeps each
+  # name, since the call is answered there too, and is told why.
+  def test_a_zoned_time_keeps_the_names_of_time_where_its_method_missing_is_another
+    changed = Shop.facts.with(bodies: Shop.facts.bodies.map { _1.key == "ActiveSupport::TimeWithZone#method_missing@0" ? _1.with(digest: "bb") : _1 })
+    zoned = ->(facts) { Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, C.shipped).values.join[/^class ::ActiveSupport::TimeWithZone\n.*?^end\n/m] }
+    names = ->(text) { text.scan(/^  def ([^:]+): /).flatten }
+    assert_includes zoned.(Shop.facts), "  def monday?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped\n"
+    assert_equal names.(zoned.(Shop.facts)), names.(zoned.(changed))
+    reasons = ->(facts) { Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, C.shipped).filter_map { |owner, entry| entry.reason if owner == "ActiveSupport::TimeWithZone" && entry.subject == "method monday?" } }
+    assert_empty reasons.(Shop.facts)
+    assert_match(/only while ActiveSupport::TimeWithZone#method_missing of activesupport is the method it checked/, reasons.(changed).first)
+  end
 end

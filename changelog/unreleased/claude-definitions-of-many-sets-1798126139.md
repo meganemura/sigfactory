@@ -1,0 +1,1 @@
+- `sigfactory init` and `rbs` take less time on an app with many classes, and on one where a single line, as `mailer.send(name, self, *args)`, lets any call define a method. sigfactory asked the same of each class again for each of its methods, and read each such call again for each name. The types it writes are the same.

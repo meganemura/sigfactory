@@ -1,0 +1,190 @@
+# Generated from lib/sigfactory/refusals/saved_records.rb with RBS::Inline
+
+module Sigfactory
+  # The records that a line has saved:
+  #
+  #     Order.create!(note: "a").created_at.to_date
+  #     order.save!
+  #     order.created_at.to_date
+  #     order.created_at.to_date if order.save
+  #
+  # A column that the database never holds as nil may be nil on a new record.
+  # `create!` gives a record that may be new still, since a callback that
+  # raises `ActiveRecord::Rollback` ends it without an error, and the checker
+  # does not follow `save` at all. `edits` writes `Order.first!` behind such a
+  # call, which gives a record of the table, and has the reads that follow
+  # read that one. The checker then says what is left of its refusals.
+  #
+  # Two things are asked of the app first. No text of it may name `Rollback`
+  # but in a block of `transaction`, which takes the error for itself, nor
+  # call the `suppress` of a model, under which `save!` writes nothing
+  # (`undone?`). And no column may have a default that the database computes,
+  # since Rails does not read that one back (`computed?`).
+  #
+  # An instance variable is followed too, as `if @order.save` in an action.
+  # Another method may write it, so nothing is said of it once self is asked
+  # for a method that may (`rewriting`), or a block that the text does not
+  # show runs.
+  #
+  # It is pure: a node and what its calls reach in, the places of the text
+  # and what to write there out (LiteralShapes). It knows Prism and nothing of
+  # Steep or files.
+  module SavedRecords
+    # What gives a record, once it is saved, or raises.
+    GIVES: Regexp
+
+    # The writes of a local and of an instance variable.
+    WRITES: Array[singleton(Prism::Node)]
+
+    # No instance variable is followed where nobody says who writes it.
+    ANY: ^(Symbol) -> Set[Symbol]?
+
+    # The calls that may run any method of self.
+    SENDS: Array[Symbol]
+
+    # The calls of a record that write a column by a name, besides its writers.
+    NAMED_WRITES: Array[Symbol]
+
+    # The macros that make a writer of an instance variable.
+    WRITERS: Array[Symbol]
+
+    # `self.order, other = ...`, `self.order ||= ...` and the like, each a call
+    # of the writer.
+    CALLED_WRITES: Array[singleton(Prism::Node)]
+
+    INDEX_WRITES: Array[singleton(Prism::Node)]
+
+    # What stands for a name that the text does not give, and for a method
+    # whose name it does not.
+    UNSAID: Symbol
+
+    NAMELESS: Symbol
+
+    # What saves its receiver or raises, and what says whether it did.
+    SAVES: Array[Symbol]
+
+    SAYS: Array[Symbol]
+
+    CALLED: Regexp
+
+    # The queries of a model, by the name of their class.
+    QUERIES: Regexp
+
+    # How a signature that sigfactory writes gives a record of the table.
+    FIRST: Regexp
+
+    UNDONE: Regexp
+
+    LEAVES: Array[singleton(Prism::Node)]
+
+    # Whose block runs before the call ends, and inside what is around it.
+    AT_ONCE: Array[Symbol]
+
+    # In front of the name of a local whose record is saved.
+    SAVED: String
+
+    # Rails sets these two itself.
+    TIMES: Array[String]
+
+    # Whether a name is one these edits ask about.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def self.name?: (Symbol) -> bool
+
+    # The places for a node, each as FilteredLists gives it. models are the
+    # ones whose `save` is that of Active Record.
+    # @rbs node: Prism::Node
+    # @rbs models: Set[String]
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]? -- the methods that may write an instance variable, nil where any may
+    # @rbs &reached: (Prism::CallNode) -> Array[String]
+    # : (Prism::Node, Set[String], ?^(Symbol) -> Set[Symbol]?) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+    def self.edits: (Prism::Node, Set[String], ?^(Symbol) -> Set[Symbol]?) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]
+
+    # The name of the local that stands for the saved record.
+    # @rbs name: Symbol
+    # : (Symbol) -> String
+    def self.local: (Symbol) -> String
+
+    # The names of the methods that may write an instance variable: the defs of
+    # the app that write one of the name, on any class, and the ones that call
+    # such a def by its name. nil where any method may, since a text spells the
+    # variable for a call to write, or gives a method that writes it no name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> ^(Symbol) -> Set[Symbol]?
+    def self.rewriting: (Array[String]) -> ^(Symbol) -> Set[Symbol]?
+
+    # What the body of each method of the texts writes and calls, by name. A
+    # call by a name that the text does not give counts as UNSAID, and what a
+    # method with no given name does, or a string spells, as NAMELESS.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[Symbol, Set[Symbol]]
+    def self.bodies: (Array[String]) -> Hash[Symbol, Set[Symbol]]
+
+    # The name that a literal gives.
+    # @rbs node: Prism::Node?
+    # @rbs other: Symbol -- where it gives none
+    # : (Prism::Node?, ?Symbol) -> Symbol
+    def self.named: (Prism::Node?, ?Symbol) -> Symbol
+
+    # Whether a node may run code that writes the instance variable: a call of
+    # a method that may, on any receiver, since that may be self, a call of a
+    # name that the text does not give, and `super` or `yield`.
+    # @rbs node: Prism::Node
+    # @rbs methods: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def self.rewrites?: (Prism::Node, Set[Symbol]) -> bool
+
+    # The writer that one of CALLED_WRITES calls.
+    # @rbs node: untyped
+    # : (untyped) -> Symbol
+    def self.writer: (untyped) -> Symbol
+
+    # Whether a node writes a column of the variable's record, which may leave
+    # it nil: `order.note = nil`, `order[:note] = nil`, `order.attributes = row`.
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.writes_column?: (untyped, Symbol) -> bool
+
+    # Whether a text may end a save without an error and without a row.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.undone?: (String) -> bool
+
+    # Whether the text of a `db/schema.rb` or a `db/structure.sql` gives a
+    # column a default that the database computes. A sequence is one that
+    # Rails reads back, and so is the key of a table.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.computed?: (String) -> bool
+
+    # The reads of a local, or of an instance variable, under the name of the saved record, with what the
+    # block writes where there are some. A later write of the local may give
+    # it another record, and a parameter of its name is another variable.
+    # @rbs name: Symbol
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
+    # @rbs &block: () -> Array[FilteredLists::place]
+    # : (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+    def self.read: (Symbol, Array[Prism::Node], ^(Symbol) -> Set[Symbol]?) { () -> Array[FilteredLists::place] } -> Array[FilteredLists::place]
+
+    # The variables that a condition saves wherever it holds, each with its model.
+    # @rbs test: Prism::Node?
+    # @rbs model: ^(Prism::CallNode) -> String?
+    # : (Prism::Node?, ^(Prism::CallNode) -> String?) -> Array[[Symbol, String]]
+    def self.held: (Prism::Node?, ^(Prism::CallNode) -> String?) -> Array[[ Symbol, String ]]
+
+    # The variable that is saved after `return unless order.save`.
+    # @rbs line: Prism::Node
+    # @rbs model: ^(Prism::CallNode) -> String?
+    # : (Prism::Node, ^(Prism::CallNode) -> String?) -> [Symbol, String]?
+    def self.left: (Prism::Node, ^(Prism::CallNode) -> String?) -> [ Symbol, String ]?
+
+    # The variable that a call saves, and its model.
+    # @rbs node: Prism::Node?
+    # @rbs names: Array[Symbol]
+    # @rbs model: ^(Prism::CallNode) -> String?
+    # : (Prism::Node?, Array[Symbol], ^(Prism::CallNode) -> String?) -> [Symbol, String]?
+    def self.written: (Prism::Node?, Array[Symbol], ^(Prism::CallNode) -> String?) -> [ Symbol, String ]?
+  end
+end

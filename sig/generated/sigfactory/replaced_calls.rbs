@@ -1,0 +1,384 @@
+# Generated from lib/sigfactory/replaced_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that a definition of the texts may answer in place of the
+  # method the checker names: a method of a library, or of Ruby's own, that
+  # the project defines too (`class Array; def count`, a refinement, a
+  # module prepended to String, a method given to one object), and any
+  # method whose name a module has that code mixes in while it runs. Pure:
+  # texts and the checker's calls in, the defs and lines that hold no
+  # evidence out. It knows Prism and nothing of Steep, Rails, or files.
+  #
+  # The name alone decides, on any receiver. The object that a definition
+  # lands on is often a local or a constant that no text gives a class, and
+  # a rule that asks for the receiver would have to know every such object.
+  class ReplacedCalls
+    # The classes whose methods an object of a class made from nothing runs.
+    # A class made so is an object of Class itself, every object holds Kernel,
+    # and a struct Enumerable.
+    EVERY_OBJECT: Array[String]
+
+    @library: ^(String) -> bool
+
+    @later: Set[String]?
+
+    @unseen: Set[String]?
+
+    @giving: Array[Redefined::Definition]
+
+    @mixed: Array[Redefined::Definition]
+
+    @computed: Array[Redefined::Definition]
+
+    @definitions: Array[Redefined::Definition]
+
+    @places: Hash[[ Symbol, String ], Array[Redefined::Definition]]
+
+    @held: HeldLines
+
+    @checked: bool
+
+    @unwritten: Array[[ String, Integer, String ]]
+
+    @by_name: bool
+
+    @made: Array[Redefined::Definition]
+
+    @around: Set[String]?
+
+    @modules: Hash[String, Array[[ Integer, Integer ]]]
+
+    @hierarchy: Receivers::Hierarchy
+
+    @spread: Array[[ String, Integer ]]
+
+    @passed: Array[[ String, Integer, String ]]
+
+    @bare: bool
+
+    @confined: Hash[String, ConfinedCalls]
+
+    @stops: Set[Symbol]
+
+    @behind: Set[String]
+
+    @inside: Hash[String, Set[String]]
+
+    @classes: Set[String]
+
+    @readers: Set[String]
+
+    # What a call that the checker does not list reaches: a method of an
+    # owner it does not name, which counts as a library's.
+    UNNAMED: Array[String]
+
+    # The checkers narrow a value by the answer of these, whichever class
+    # gives it, so a definition on any class counts. They narrow by `==`,
+    # `<`, and `<=` too, but keep in the union the class that a definition
+    # of its own is on. A class below BasicObject has none of them, so its
+    # method_missing gives the answer.
+    BY_NAME: Array[String]
+
+    # The methods of Ruby's own collections that give an Array.
+    LISTING: Array[Symbol]
+
+    # How the reason ends for a call that another method may answer.
+    IN_PLACE: String
+
+    # What a text in backticks calls on self. The checkers type the text
+    # itself and name no method, so a definition on any class counts.
+    COMMAND: String
+
+    # The last names of the modules whose methods may run on an object that
+    # no class of the texts and no fact shows to hold them, or nil for any
+    # module: one that code run after the boot mixes in, and one that is
+    # given to an object, whenever that code runs. What such an object
+    # answers a call on self with, its own class says.
+    attr_reader given: Set[String]?
+
+    # texts are all the texts that may run, checked those whose calls the
+    # checker answers. library says of the name of a class or module
+    # whether the signatures of a library declare it. booted is what the
+    # booted app says, nil for a project that nothing boots: the files it
+    # ran, the names of its classes, the last ones and the full ones, the load
+    # hooks it ran, and what each class and module there mixes in, on itself
+    # or not. stops
+    # holds the names that some signature says never return, and readers the
+    # methods that one says change nothing, as the checkers name them: a call
+    # of either tells the checker more than its value.
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs library: ^(String) -> bool
+    # @rbs booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?
+    # @rbs stops: Set[Symbol]
+    # @rbs readers: Set[String]
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], named: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+
+    # The last names of the modules that code mixes in while the app runs,
+    # nil for any module.
+    # : () -> Set[String]?
+    def mixed: () -> Set[String]?
+
+    # Whether an object whose class no text shows may hold the module named:
+    # Integer holds Comparable, and any object a module that code gives it
+    # while it runs. What such an object is, its known holders do not say.
+    # library says that a library's signatures declare the module.
+    # @rbs name: String
+    # @rbs library: bool
+    # : (String, bool) -> bool
+    def held_unseen?: (String, bool) -> bool
+
+    # Whether a definition of the texts may give an object one of the names.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> bool
+    def gives?: (Array[String]) -> bool
+
+    # Whether an object of the app may answer the name: a text may give it
+    # one, by a name it computes too, or has a method_missing. One that
+    # delegate_missing_to makes hands the name to an object that needs one of
+    # these to answer it.
+    # @rbs name: String
+    # : (String) -> bool
+    def answers?: (String) -> bool
+
+    # Whether a definition of the texts may give the name, or a method_missing,
+    # to an object of a library's class that was just made, as the Array that a
+    # call gives is. A method of one object's own (`room.define_singleton_method
+    # (:note)`) is on another object. What the boot mixed into the class, the
+    # facts say, so a module counts here where code that runs later hands it out.
+    # @rbs name: String
+    # : (String) -> bool
+    def on_library?: (String) -> bool
+
+    # The defs that hold such a call, each with the reason, and the lines
+    # whose values stand on one. A def is held whole, since the value of the
+    # call may go on in a local (HeldLines).
+    # Where the value goes nowhere (ConfinedCalls), the statement alone is.
+    # below gives the calls that a class below their receiver's answers, each
+    # with the place (OverriddenCalls), and wrong the calls whose signature is
+    # not what Ruby gives, each with the reason (RubySignatures). kept gives the
+    # names passed to a call that gives its receiver back (OverriddenCalls).
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs below: Array[[String, Integer, String, String]]
+    # @rbs wrong: Array[[String, Integer, String]]
+    # @rbs kept: Set[[String, Integer, String]]
+    # : (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]], ?kept: Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call], ?below: Array[[ String, Integer, String, String ]], ?wrong: Array[[ String, Integer, String ]], ?kept: Set[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    private
+
+    # The statements that keep what the call gives (ConfinedCalls), or nil
+    # where the other body may change a type on another line all the same: one
+    # that the checker takes to change nothing, and one that is handed a list,
+    # or anything else that holds values of a type, and may put another in.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # @rbs listed: Hash[[String, Integer, String], Array[Parameters::Call]]
+    # : (String, Integer, String, Hash[[String, Integer, String], Array[Parameters::Call]]) -> Array[ConfinedCalls::Statement]?
+    def alone: (String, Integer, String, Hash[[ String, Integer, String ], Array[Parameters::Call]]) -> Array[ConfinedCalls::Statement]?
+
+    # Whether the checker may take more from a call than its value: that the
+    # call changes nothing, which a signature says, or which sigfactory says
+    # of a reader of the project's own.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def telling?: (Parameters::Call) -> bool
+
+    # A type with other types in it, as `::Array[::Integer]`, a tuple, a
+    # record, or a proc, and one that a value of its own text stands for.
+    HOLDING: Regexp
+
+    # Whether a call is handed an object that holds values of a type that the
+    # checker knows, or runs on one.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def holds_values?: (Parameters::Call) -> bool
+
+    # The methods that a method of Ruby's own calls for the values it gives:
+    # every one of Enumerable goes through `each`, and so do those of a Set.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def asked: (String, Array[String]) -> Array[String]
+
+    # Those that take a list, or an object that says it is one, and those that
+    # add with the `+` of the elements.
+    ASKED: Hash[String, Array[String]]
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # The last names of the modules that code mixes in on something other
+    # than the class whose body the code stands in, with the modules that
+    # those hold, or nil for any module.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs hooks: Hash[String, String?]
+    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
+    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
+
+    # The last names of modules, with those of the modules that they hold, or
+    # nil for any. A concern that includes a concern does not hold it: Active
+    # Support puts both into the class later. So the texts say it too.
+    # @rbs found: Set[String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Set[String], Receivers::Hierarchy) -> Set[String]?
+    def holding: (Set[String], Receivers::Hierarchy) -> Set[String]?
+
+    # The last names of the modules that a text gives to an object by their
+    # names, as `card.extend(MoneyHelper)` does. The boot may have run that
+    # code, but the facts hold what a class or a module mixes in, and not
+    # what one object does. A class that the facts name is no such object:
+    # what the boot mixed into it stands there, and what later code does is
+    # in mixed_later.
+    # @rbs texts: Hash[String, String]
+    # @rbs spaces: Set[String]
+    # @rbs named: Set[String]
+    # : (Hash[String, String], Set[String], Set[String]) -> Set[String]
+    def on_objects: (Hash[String, String], Set[String], Set[String]) -> Set[String]
+
+    # Those of the modules that every mixer of the texts hands to a class or
+    # module by its name, or to its singleton class, where the booted app
+    # shows the module on it: `ActiveModel::Errors.singleton_class.prepend(
+    # Blank)` in a file that the boot loaded, whether the facts name the file
+    # or not. A name that two classes end with says neither.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Set[String]
+    # @rbs holds: Hash[String, Hash[bool, Array[String]]]
+    # : (Hash[String, String], Set[String], Hash[String, Hash[bool, Array[String]]]) -> Set[String]
+    def shown: (Hash[String, String], Set[String], Hash[String, Hash[bool, Array[String]]]) -> Set[String]
+
+    # Whether the class or module that a call mixes a module into holds it.
+    # nesting is that of the body whose statement the call is, or nil in a
+    # def or a block, where self may be any.
+    # @rbs call: Prism::CallNode
+    # @rbs nesting: Array[String]?
+    # @rbs name: String
+    # @rbs holds: Hash[String, Hash[bool, Array[String]]]
+    # @rbs written: Set[String]
+    # : (Prism::CallNode, Array[String]?, String, Hash[String, Hash[bool, Array[String]]], Set[String]) -> bool
+    def shown_on?: (Prism::CallNode, Array[String]?, String, Hash[String, Hash[bool, Array[String]]], Set[String]) -> bool
+
+    # The last names of the modules whose methods a text gives to objects that
+    # may answer a name with what no def of their class shows: those of a
+    # class below one that a call makes (`Struct.new(:to_s)`) or below a
+    # delegator, those a refinement imports, and a module that takes its own
+    # methods as module functions, beside what it defines on itself.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def on_made_classes: (Hash[String, String]) -> Set[String]
+
+    # The classes whose objects hand a call to another object.
+    DELEGATORS: Array[String]
+
+    # A text that may write such a class, or a class below it.
+    MADE: Regexp
+
+    # A module's own singleton methods stay with the module, and what a
+    # concern's ClassMethods holds goes where the concern does.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs handed: Set[String]?
+    # @rbs modules: Set[String]
+    # : (Redefined::Definition, String, Set[String]?, Set[String]) -> bool
+    def mixed?: (Redefined::Definition, String, Set[String]?, Set[String]) -> bool
+
+    # The places of the defs that stand in the block of a call that makes a
+    # class from nothing, such as `Point = Struct.new(:x) do`: Redefined
+    # gives them no owner, and their class is no library's. They answer the
+    # calls that a module makes on self where the class holds the module.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[[String, Integer]]
+    def made_classes: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # The last names of the modules that a class made so holds, in its block
+    # or by its name, as `class Point` that is opened again or a class below
+    # it does, or nil for any module.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+    def in_made: (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def made?: (Prism::Node) -> bool
+
+    # The definitions that may land on an object of a library's class: one
+    # on such a class, one on an object that the text does not name the
+    # class of, and one of a module that some code hands to a mixer on
+    # anything but a class of the project's own, in its body.
+    #
+    # A definition of a name the text does not give counts only on a
+    # library's class or on one object. PlainShadows asks about the others,
+    # and a module that a prepend names answers with its own defs.
+    # @rbs handed: Set[String]?
+    # @rbs modules: Set[String]
+    # @rbs own: Set[String]
+    # : (Set[String]?, Set[String], Set[String]) -> Array[Redefined::Definition]
+    def reaching: (Set[String]?, Set[String], Set[String]) -> Array[Redefined::Definition]
+
+    # The calls of a file that Ruby makes with no call written there, which
+    # the checker does not list.
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # : (String, Prism::Node) -> void
+    def scan: (String, Prism::Node) -> void
+
+    # The place that may give the name a body ahead of the methods the
+    # checker names ("::Array#count", "::Time.now"), or nil.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    # : (String, Array[String]) -> String?
+    def place: (String, Array[String]) -> String?
+
+    # Whether the definition is on one object alone.
+    # @rbs definition: Redefined::Definition
+    # : (Redefined::Definition) -> bool
+    def own?: (Redefined::Definition) -> bool
+
+    # Whether the definition gives a name that the text computes to an object
+    # of the class it names, or of one that the text does not say
+    # (`kind.define_method(name)`). A module that a prepend names answers with
+    # its own defs, a send by a computed name on a value is read as the call it
+    # mostly is, and a class_eval with no receiver runs on a class that holds
+    # the module it stands in, which no value of Ruby's own is of.
+    # @rbs definition: Redefined::Definition
+    # @rbs texts: Hash[String, String]
+    # : (Redefined::Definition, Hash[String, String]) -> bool
+    def computed?: (Redefined::Definition, Hash[String, String]) -> bool
+
+    # Whether what a `*` in a list stands before is a list by its own text.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def listed?: (Prism::Node?) -> bool
+
+    # The place that gives some object a to_a which no signature of its class
+    # says, or nil. `[*box]` asks the object for it, and the checkers take the
+    # object itself for the element where its class has none. They see a def, an
+    # alias, and a module of the texts, and not what a definer, a delegator, or
+    # a method_missing answers.
+    # : () -> String?
+    def taken: () -> String?
+
+    # The place in a class made from nothing that may answer the call, where
+    # the class may hold the module that the call stands in, or stands below
+    # the class that it does.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> String?
+    def held: (String, Integer, String) -> String?
+
+    # @rbs kind: Symbol
+    # @rbs name: String
+    # @rbs among: Array[Redefined::Definition]
+    # : (Symbol, String, Array[Redefined::Definition]) -> Array[Redefined::Definition]
+    def named: (Symbol, String, Array[Redefined::Definition]) -> Array[Redefined::Definition]
+  end
+end

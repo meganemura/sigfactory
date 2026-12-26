@@ -1,0 +1,357 @@
+# Generated from lib/sigfactory/reader_tests.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the tests that speak of a reader without naming it alone: `hat&.worn`
+  # holds only where `hat` is not nil, and so does `rotated?` where its body
+  # is `rotated_at.present?`. The checkers follow neither to a later read of
+  # the reader, and refuse `hat.name` there. The same goes for a local, and
+  # for a test that asks more of what `&.` gave, as `hat&.name.present?` or
+  # `hat&.kind == "top"` (SafeNavigation).
+  #
+  # `placed_at?`, which Rails gives each column, is a test of that kind too:
+  # it reads the column and gives true for no nil.
+  #
+  # It decides nothing about the flow. For such a test C it gives an
+  # expression R, `hat` or the body of `rotated?`, that is true wherever C
+  # is, so `R && C` says what C says. Where C is true on a nil, as
+  # `hat&.name.blank?` is, `hat.nil? || C` does. The caller has the checker read the
+  # file with R written in front of C, and a refusal of a nil that is gone
+  # there was wrong (`gone`). Every way around the test, an ensure, a loop,
+  # another branch, is then the checker's to follow, as for `hat && ...`
+  # that the app writes itself.
+  #
+  # What the checker does not follow keeps the refusal: a change of the
+  # record between the test and the read, by ChangedReads on the same text,
+  # and a read in a block or a lambda that does not hold the test, which may
+  # run later or on another object.
+  #
+  # It is pure: the app's Ruby texts, the calls the checker found in them,
+  # and the diagnostics in; the places out. It knows Prism, and nothing of
+  # Steep or files.
+  module ReaderTests
+    # An expression to write in front of a test: the line, the column in
+    # characters, the text with its `&&` or `||`, the byte offset of the test, the
+    # first one of the code that runs after it, which a modifier writes ahead
+    # of the test, the def it is in, and the innermost block around it, each
+    # by byte offsets.
+    class Place < Data
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader text(): String
+
+      attr_reader offset(): Integer
+
+      attr_reader from(): Integer
+
+      attr_reader first(): Integer
+
+      attr_reader last(): Integer
+
+      attr_reader block(): Range[Integer]?
+
+      def self.new: (Integer line, Integer column, String text, Integer offset, Integer from, Integer first, Integer last, Range[Integer]? block) -> instance
+                  | (line: Integer, column: Integer, text: String, offset: Integer, from: Integer, first: Integer, last: Integer, block: Range[Integer]?) -> instance
+
+      def self.members: () -> [ :line, :column, :text, :offset, :from, :first, :last, :block ]
+
+      def members: () -> [ :line, :column, :text, :offset, :from, :first, :last, :block ]
+    end
+
+    # The classes in RBS alone that Signatures writes for the params of a
+    # controller, whose `[]` gives a String for a segment of the path.
+    SEGMENTS: String
+
+    # The nodes whose body runs later or on another object.
+    BLOCKS: Array[singleton(Prism::Node)]
+
+    # The questions that a value answers, which holds no record.
+    ASKS: Regexp
+
+    # The places of each file that has any, only in the defs that hold a
+    # refusal of a nil after the test. changes_nothing says whether a call
+    # of the methods with these names changes nothing the test could speak
+    # of, and body gives the def the checker reached by its name, where no
+    # other def can answer. queries are the declarations of the `placed_at?`
+    # that Rails gives the columns, where no code of the app may stand in.
+    # @rbs files: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs pure: Set[String]
+    # @rbs found: Array[Diagnostic]
+    # @rbs changes_nothing: ^(Array[String]) -> bool
+    # @rbs body: ^(String) -> Prism::DefNode?
+    # @rbs queries: Set[String]
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, ?Set[String]) -> Hash[String, Array[Place]]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], Array[Diagnostic], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, ?Set[String]) -> Hash[String, Array[Place]]
+
+    # The places in turns, in each of which a def has places in one block
+    # alone, or outside of all. A read in a block that is kept runs later,
+    # so the checker must show it from a test in that block, with no word of
+    # the ones around it, which it would take to hold there too.
+    # @rbs places: Hash[String, Array[Place]]
+    # : (Hash[String, Array[Place]]) -> Array[Hash[String, Array[Place]]]
+    def self.turns: (Hash[String, Array[Place]]) -> Array[Hash[String, Array[Place]]]
+
+    # The app's instance methods that one def alone gives, by declaration as
+    # the checker names it. A name that two defs of the app have is not
+    # here: the object may be of a class that holds the other.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, [String, Prism::DefNode]]
+    def self.single_defs: (Hash[String, String]) -> Hash[String, [ String, Prism::DefNode ]]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs path: String
+    # @rbs found: Hash[Symbol, Array[[String, String, Prism::DefNode]]]
+    # : (Prism::Node, Array[String], String, Hash[Symbol, Array[[String, String, Prism::DefNode]]]) -> void
+    def self.gather_defs: (Prism::Node, Array[String], String, Hash[Symbol, Array[[ String, String, Prism::DefNode ]]]) -> void
+
+    # Whether the checker refused the code for a nil.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.nil?: (Diagnostic) -> bool
+
+    # The text with each place's expression in front of its test. No line
+    # moves.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # : (String, Array[Place]) -> String
+    def self.written: (String, Array[Place]) -> String
+
+    # The refusals of a nil that the checker takes back once it reads the
+    # expressions: after holds what it said of the written texts, and
+    # changed the reads whose record can change in between there, both by
+    # path. A def with such a read that the file as it is does not have
+    # keeps all of its refusals.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs changed: Array[Integer]
+    # : (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Integer]) -> Array[Diagnostic]
+    def self.gone: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Integer]) -> Array[Diagnostic]
+
+    # What the checker says of a def only once a refusal there is gone, each
+    # with its column in the text as it is. It gives a refused call no type, so in `hat.maker.nmae` the
+    # nil of `hat` is all it speaks of, and what comes behind would be lost.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs gone: Array[Diagnostic]
+    # : (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.behind: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    # The calls, where one that had no type for a nil is known by another
+    # that says the same: one of the name on its line, on the type without
+    # the nil, or the one the checker found in the written text.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs seen: Array[Parameters::Call]
+    # : (Array[Parameters::Call], ?Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.filled: (Array[Parameters::Call], ?Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # @rbs rows: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.without_nils: (Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # The column of the diagnostic without the expressions written on its
+    # line, nil for one in such an expression.
+    # @rbs places: Array[Place]
+    # @rbs row: Diagnostic
+    # : (Array[Place], Diagnostic) -> Integer?
+    def self.column_in: (Array[Place], Diagnostic) -> Integer?
+
+    # The blocks and lambdas around a byte offset, the outermost first.
+    # @rbs root: Prism::Node
+    # @rbs offset: Integer
+    # : (Prism::Node, Integer) -> Array[Range[Integer]]
+    def self.blocks_around: (Prism::Node, Integer) -> Array[Range[Integer]]
+
+    # A heredoc's text lies outside its node, on the lines after it.
+    # @rbs node: Prism::Node
+    # @rbs offset: Integer
+    # : (Prism::Node, Integer) -> Prism::Node?
+    def self.heredoc_around: (Prism::Node, Integer) -> Prism::Node?
+
+    # One file's tests.
+    class Code
+      @queried: Set[String]
+
+      @queries: Set[String]
+
+      @safe: SafeNavigation
+
+      @body: ^(String) -> Prism::DefNode?
+
+      @changes_nothing: ^(Array[String]) -> bool
+
+      @lines: Array[Integer]
+
+      @pure: Set[String]
+
+      @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+      @root: Prism::Node
+
+      @path: String
+
+      # @rbs path: String
+      # @rbs text: String
+      # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+      # @rbs pure: Set[String]
+      # @rbs lines: Array[Integer]
+      # @rbs changes_nothing: ^(Array[String]) -> bool
+      # @rbs body: ^(String) -> Prism::DefNode?
+      # @rbs safe: SafeNavigation
+      # @rbs queries: Set[String]
+      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation, Set[String]) -> void
+      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation, Set[String]) -> void
+
+      # : () -> Array[Place]
+      def places: () -> Array[Place]
+
+      private
+
+      # The outermost defs; a def in a def reads its own self.
+      # @rbs node: Prism::Node
+      # @rbs &block: (Prism::DefNode) -> void
+      # : (Prism::Node) { (Prism::DefNode) -> void } -> void
+      def each_def: (Prism::Node) { (Prism::DefNode) -> void } -> void
+
+      # The calls that are the condition of an if, unless, while, or until,
+      # or a side of `&&` or `||` in one or on its own, each with the innermost
+      # block around it, where the test is a modifier's, the location of
+      # the code it guards, and what it is a side of. There `R && C` can stand
+      # for C with no parentheses, but for `||` in a side of `&&`, and nothing
+      # asks which false value C gave.
+      # @rbs node: Prism::Node?
+      # @rbs block: Range[Integer]?
+      # @rbs from: Prism::Location?
+      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void
+      # : (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void } -> void
+      def tests_in: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void } -> void
+
+      # Each branch of a `case` that does something, with the value of the
+      # case, the place of what it does, and the innermost block around it.
+      # @rbs node: Prism::Node?
+      # @rbs block: Range[Integer]?
+      # @rbs &found: (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void
+      # : (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
+      def branches_in: (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
+
+      # What to write in front of a test that calls a method of a model whose
+      # name alone says what it holds for, or in front of one that asks for
+      # its no.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def said_by: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+
+      # What to write behind `order&.placed_at?`. The checker forgets the
+      # column with the call, so in front of it the column would say nothing.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def filled: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+
+      # The column that `placed_at?` or `order&.placed_at?` finds filled, as
+      # a test that says so.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # : (Prism::CallNode, Set[Symbol]) -> String?
+      def column_of: (Prism::CallNode, Set[Symbol]) -> String?
+
+      # What to write in front of a test that a nil under a `&.` in it
+      # settles: the readers R that are not nil where the test is true, or
+      # `R.nil?` for each where it is true on a nil. Nothing the test calls
+      # may change what a reader gives; a local is what it was.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # @rbs joined: Symbol?
+      # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def readers_of: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+
+      # The reads of params, on a side of a compare in a test, that give a
+      # segment of the request's path, which no route matches empty
+      # (Reflect::RouteSegments). The checker says so by the String that the
+      # compare is handed: any other key is untyped.
+      # @rbs node: Prism::Node
+      # @rbs found: Set[Prism::Node]
+      # : (Prism::Node, ?Set[Prism::Node]) -> Set[Prism::Node]
+      def segments: (Prism::Node, ?Set[Prism::Node]) -> Set[Prism::Node]
+
+      # Whether the node reads the params of a controller whose routes give
+      # it a key.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def segment?: (Prism::Node) -> bool
+
+      # The receivers as readers that say the same after the test.
+      # @rbs test: Prism::Node
+      # @rbs receivers: Array[Prism::Node]
+      # @rbs locals: Set[Symbol]
+      # @rbs segments: Set[Prism::Node] -- reads of params, which change nothing
+      # : (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
+      def not_nil: (Prism::Node, Array[Prism::Node], Set[Symbol], ?Set[Prism::Node]) -> Array[String]
+
+      # A local, a reader of self, or a chain of readers on one of them, with
+      # `.` for each `&.`, since a reader before it in the text rules its nil
+      # out.
+      # @rbs node: Prism::Node?
+      # @rbs locals: Set[Symbol]
+      # : (Prism::Node?, Set[Symbol]) -> String?
+      def reader_in: (Prism::Node?, Set[Symbol]) -> String?
+
+      # Whether no call of the test changes what a reader gives. What nil and
+      # plain values answer, as `present?`, changes nothing, and neither does
+      # what Ruby's and Active Support's own values ask of themselves, as
+      # `past?`.
+      # @rbs node: Prism::Node
+      # @rbs segments: Set[Prism::Node] -- as not_nil takes it
+      # : (Prism::Node, ?Set[Prism::Node]) -> bool
+      def quiet?: (Prism::Node, ?Set[Prism::Node]) -> bool
+
+      # The body of a test that calls a method of self with no argument,
+      # where that body is one expression on one line that means the same
+      # here: it writes nothing, names no constant, whose value follows from
+      # where the text stands, and calls nothing on self by a name that is a
+      # local here.
+      # @rbs test: Prism::CallNode
+      # @rbs locals: Set[Symbol]
+      # : (Prism::CallNode, Set[Symbol]) -> String?
+      def body_of: (Prism::CallNode, Set[Symbol]) -> String?
+
+      # The text of a body with the column in front of each `placed_at?` that
+      # stands where only yes or no counts.
+      # @rbs node: Prism::Node
+      # @rbs locals: Set[Symbol]
+      # : (Prism::Node, Set[Symbol]) -> String
+      def told: (Prism::Node, Set[Symbol]) -> String
+
+      # A call on self with nothing passed.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def bare?: (Prism::CallNode) -> bool
+
+      # @rbs node: Prism::Node
+      # @rbs locals: Set[Symbol]
+      # : (Prism::Node, Set[Symbol]) -> bool
+      def plain?: (Prism::Node, Set[Symbol]) -> bool
+
+      # The methods the checker reached with a call, none where a call of
+      # the name on the line has no type.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> Array[String]
+      def reached: (Prism::CallNode) -> Array[String]
+
+      # Every local a def can name, its blocks' among them.
+      # @rbs node: Prism::Node
+      # @rbs found: Set[Symbol]
+      # : (Prism::Node, ?Set[Symbol]) -> Set[Symbol]
+      def locals_in: (Prism::Node, ?Set[Symbol]) -> Set[Symbol]
+    end
+  end
+end

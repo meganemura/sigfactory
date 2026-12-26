@@ -1,0 +1,428 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionview/tag_elements: asks ActionView::Helpers::TagHelper::TagBuilder#* **",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#build_tag_values@0",
+          "bodies": [
+            "85608ad795456c69bd5e5756f8a024295cb161a9fe17f902af73ff918a6f2065",
+            "d5e65294c367b4dfab7dc5b6abff6bd50bb056fc547fa3e7df5993a3865fe4cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder.define_element@0",
+          "bodies": [
+            "6ac46e2fd5ce600e6ed0ea85912f2ddda9a578e0858f025eaad08d29ea78cb93",
+            "bf7ee8dbfb93c68d405291bfe1039fde800411393c522fdf1d011715d0c4011d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder.define_void_element@0",
+          "bodies": [
+            "d46ac8f451b5354e72998ded95b9f3cb5eba03f9b6e3df1d3774f66dc1a2d185"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder.define_self_closing_element@0",
+          "bodies": [
+            "51b3b2972c4b77050ada3b929a260870bc2f15721538ca73146f750aff6eed8e",
+            "dc163248aae0b1238b4212db83b5f8d34f369cee08669a87be280508e68cf47b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#method_missing@0",
+          "bodies": [
+            "5ad0223e627ab6cf21ff11c5aec9f4b60626f09a9f1f79f90428e0a7e4642390",
+            "77b1a8656be8db4b0a0f45f4280e0858dcd4729634d85a80ed262389e07fe376"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+          "bodies": [
+            "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
+            "f290bc8c245c9bd329e31c99676ca99d32cf22113610b0f23f526984eaf4c8fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#self_closing_tag_string@0",
+          "bodies": [
+            "1f5102bca1a20fb288c3446c806debe2ac1759f1301dc8bb98778c9d27c7468b",
+            "32f9f8b34dae24d3570daf95863c374464af1ae19be52386c46f5b28e762350c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_options@0",
+          "bodies": [
+            "44e3b7e91bb047f42550d819f3f11fb29c651781df46f9c99848db4bca20c54a",
+            "46f803688e7a08c06bf34219a32a75e557075d0aec368bf0126ab1ec00df3e17",
+            "92c4b5d890e91fb4a23dbb302b919e66341c201ece18720f0b16f63be7b3f98d",
+            "cd0edc5f251ddfc25ad047714af5fe1f93f3b273b85c2507ecf3caf618a0c560",
+            "d4d8b47a308562d464207f0c56809afe596ebca22c90f6c56dcbfb8661d0b71e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_option@0",
+          "bodies": [
+            "127a6f6c0263b9a1a94abb7b9d2fc408d318b1876683696e29d853571277b5b8",
+            "9dbd5109c85568b59cac57a09bd426712c370c4b03ad30aac374f41f38bad985",
+            "ad70ddaeaf37fdcee4eecc572c8e5ffa8db6d6e4cc4fbcec951e2499f7e24a54"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#prefix_tag_option@0",
+          "bodies": [
+            "80c4e0a0a75e872595319ee8a862189fc1bb010df021d17334329c01e2b4e701",
+            "b4b134776d6bc23eeae454193b1dd7b4962150bca1c98f49ee347cb30af5ab95"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#append_tag_option@0",
+          "bodies": [
+            "28246161ce622e047e3ec57acb8b4438cacac7d881e8677577771f8b5d858511"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#append_prefix_tag_option@0",
+          "bodies": [
+            "55a1ea9153e165989ec4eacf4ce267ce5b517d6303e2c85c143379c99a3e8c15"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/output_safety_helper.rb",
+          "key": "ActionView::Helpers::OutputSafetyHelper#safe_join@0",
+          "bodies": [
+            "98af534f110e8b994475ec9c6a8c672b97e528baec50d4f22c79127fb690db0f",
+            "cb92edc33606b3a130c2adb34963a90606bede12c343c44ddc852e26c9399ef2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "ERB::Util.unwrapped_html_escape, which writes an attribute, calls to_s on the value and nothing else",
+        "no gem gives the tag builder, or Object, a method of an element's name, or gives a view another safe_join",
+        "to_json, which Active Support gives every object, comes back for a value under data"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionView::Helpers::TagHelper::TagBuilder#*",
+          "place": "**",
+          "asks": [
+            "to_s"
+          ],
+          "passes": [],
+          "any": true,
+          "calls": [
+            "safe_join"
+          ],
+          "shapes": null
+        }
+      ]
+    },
+    {
+      "name": "actionview/tag_elements: asks ActionView::Helpers::TagHelper::TagBuilder#* escape",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag@0",
+          "bodies": [
+            "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+            "fab18dc0e972e9e72a928d13389e84f7e6594aa9f2021e9621e283f40cea82d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#build_tag_values@0",
+          "bodies": [
+            "85608ad795456c69bd5e5756f8a024295cb161a9fe17f902af73ff918a6f2065",
+            "d5e65294c367b4dfab7dc5b6abff6bd50bb056fc547fa3e7df5993a3865fe4cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder.define_element@0",
+          "bodies": [
+            "6ac46e2fd5ce600e6ed0ea85912f2ddda9a578e0858f025eaad08d29ea78cb93",
+            "bf7ee8dbfb93c68d405291bfe1039fde800411393c522fdf1d011715d0c4011d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder.define_void_element@0",
+          "bodies": [
+            "d46ac8f451b5354e72998ded95b9f3cb5eba03f9b6e3df1d3774f66dc1a2d185"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder.define_self_closing_element@0",
+          "bodies": [
+            "51b3b2972c4b77050ada3b929a260870bc2f15721538ca73146f750aff6eed8e",
+            "dc163248aae0b1238b4212db83b5f8d34f369cee08669a87be280508e68cf47b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#method_missing@0",
+          "bodies": [
+            "5ad0223e627ab6cf21ff11c5aec9f4b60626f09a9f1f79f90428e0a7e4642390",
+            "77b1a8656be8db4b0a0f45f4280e0858dcd4729634d85a80ed262389e07fe376"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+          "bodies": [
+            "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
+            "f290bc8c245c9bd329e31c99676ca99d32cf22113610b0f23f526984eaf4c8fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#self_closing_tag_string@0",
+          "bodies": [
+            "1f5102bca1a20fb288c3446c806debe2ac1759f1301dc8bb98778c9d27c7468b",
+            "32f9f8b34dae24d3570daf95863c374464af1ae19be52386c46f5b28e762350c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_options@0",
+          "bodies": [
+            "44e3b7e91bb047f42550d819f3f11fb29c651781df46f9c99848db4bca20c54a",
+            "46f803688e7a08c06bf34219a32a75e557075d0aec368bf0126ab1ec00df3e17",
+            "92c4b5d890e91fb4a23dbb302b919e66341c201ece18720f0b16f63be7b3f98d",
+            "cd0edc5f251ddfc25ad047714af5fe1f93f3b273b85c2507ecf3caf618a0c560",
+            "d4d8b47a308562d464207f0c56809afe596ebca22c90f6c56dcbfb8661d0b71e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_option@0",
+          "bodies": [
+            "127a6f6c0263b9a1a94abb7b9d2fc408d318b1876683696e29d853571277b5b8",
+            "9dbd5109c85568b59cac57a09bd426712c370c4b03ad30aac374f41f38bad985",
+            "ad70ddaeaf37fdcee4eecc572c8e5ffa8db6d6e4cc4fbcec951e2499f7e24a54"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#prefix_tag_option@0",
+          "bodies": [
+            "80c4e0a0a75e872595319ee8a862189fc1bb010df021d17334329c01e2b4e701",
+            "b4b134776d6bc23eeae454193b1dd7b4962150bca1c98f49ee347cb30af5ab95"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#append_tag_option@0",
+          "bodies": [
+            "28246161ce622e047e3ec57acb8b4438cacac7d881e8677577771f8b5d858511"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#append_prefix_tag_option@0",
+          "bodies": [
+            "55a1ea9153e165989ec4eacf4ce267ce5b517d6303e2c85c143379c99a3e8c15"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/output_safety_helper.rb",
+          "key": "ActionView::Helpers::OutputSafetyHelper#safe_join@0",
+          "bodies": [
+            "98af534f110e8b994475ec9c6a8c672b97e528baec50d4f22c79127fb690db0f",
+            "cb92edc33606b3a130c2adb34963a90606bede12c343c44ddc852e26c9399ef2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "ERB::Util.unwrapped_html_escape, which writes an attribute, calls to_s on the value and nothing else",
+        "no gem gives the tag builder, or Object, a method of an element's name, or gives a view another safe_join",
+        "to_json, which Active Support gives every object, comes back for a value under data"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [],
+      "places": [
+        {
+          "method": "::ActionView::Helpers::TagHelper::TagBuilder#*",
+          "place": "escape",
+          "asks": [],
+          "passes": [],
+          "any": true,
+          "calls": [],
+          "shapes": null
+        }
+      ]
+    }
+  ]
+}

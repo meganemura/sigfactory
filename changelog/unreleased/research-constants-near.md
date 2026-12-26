@@ -1,0 +1,2 @@
+- A constant that holds `2.megabytes`, `"...".html_safe`, a path from `Rails.root.join`, an object made by `new`, another constant's value, or a list or hash made from one, as in `NAMES.to_set` and `ALL.index_by(&:name)`, has the class of that value as its type, a private one too.
+- A constant keeps its type where a library holds one of the same name that no class of the app can reach, as `PAGE_SIZE` of `IO::Buffer` is.

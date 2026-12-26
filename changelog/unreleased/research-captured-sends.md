@@ -1,0 +1,3 @@
+- A private method's parameter no longer takes a type from the calls the check read where a template, an initializer, or a script may call the method through `public_send(:send, name)`, `method(:send)`, `reduce(:send)`, or a literal that goes on, as `send(:a.to_s + "b")` does.
+- A template with no Ruby known to the check is now read tag by tag, so the words of its page no longer count as calls.
+- A method that a module may replace no longer keeps its type where a text names `reduce`, `inject`, `each_with_object`, or `to_proc` apart from a call of it, as `[Order, Loud].method(:reduce).call(name)` does.

@@ -10,7 +10,7 @@
           "path": "lib/devise/controllers/helpers.rb",
           "key": "Devise::Controllers::Helpers.define_helpers@0",
           "bodies": [
-            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+            "109deb37c410636ce398b01c07a92e0bca40d7c5563965e348d8820a4e96f81b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -70,7 +70,7 @@
           "path": "lib/devise/controllers/helpers.rb",
           "key": "Devise::Controllers::Helpers.define_helpers@0",
           "bodies": [
-            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+            "109deb37c410636ce398b01c07a92e0bca40d7c5563965e348d8820a4e96f81b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -132,7 +132,8 @@
         "The test proxy applies the queued login or logout to the next request.",
         "devise_for is a literal symbol at the top of the draw block",
         "current_<scope> returns the mapping class or nil",
-        "a test helper include is written in the class body"
+        "a test helper include is written in the class body",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -152,7 +153,7 @@
           "path": "lib/devise/controllers/helpers.rb",
           "key": "Devise::Controllers::Helpers.define_helpers@0",
           "bodies": [
-            "fd776016b595df6232a4e615cffd24a5640b2a872ceb4d5297b0c68d6d86e519"
+            "109deb37c410636ce398b01c07a92e0bca40d7c5563965e348d8820a4e96f81b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -273,7 +274,8 @@
           "path": "lib/action_controller/metal/redirecting.rb",
           "key": "ActionController::Redirecting#redirect_to@0",
           "bodies": [
-            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8"
+            "3b8a02cdffa11017c2de856c2b20e5f4870247989792ee61e5d5ddd1ec4a11d8",
+            "ca6303c3a666f54ee8ae0a5f88e2632408893303914fb99e5b7c77b20ec5d68b"
           ],
           "where_loaded": false,
           "where_written": false
@@ -283,6 +285,7 @@
           "path": "lib/action_controller/metal/head.rb",
           "key": "ActionController::Head#head@0",
           "bodies": [
+            "164bea95ee1581f6f629fd9eb93decb6c9737d7fddcb033fea8b924e65683593",
             "f1398fe5dee639af829644f53622a97e3215df3823a0ccc36c2b1e7daa6acaaf"
           ],
           "where_loaded": false,
@@ -335,7 +338,8 @@
         "The test proxy applies the queued login or logout to the next request.",
         "devise_for is a literal symbol at the top of the draw block",
         "current_<scope> returns the mapping class or nil",
-        "a test helper include is written in the class body"
+        "a test helper include is written in the class body",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

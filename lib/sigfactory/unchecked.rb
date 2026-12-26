@@ -61,6 +61,7 @@ module Sigfactory
     REASONS = {
       "undeclared_instance_variable" => "%{owner} declares no type for %{name}",
       "instance_variable" => "%{name} is an instance variable",
+      "held_instance_variable" => "a call there #{Workspace::WRITES_ANY}, which holds back %{held}",
       "unsigned_parameter" => "%{name} is a parameter of %{owner}, which has no signature",
       "skeleton_parameter" => "%{name} is a parameter of %{owner}, and sigfactory's skeleton leaves it untyped",
       "parameter" => "%{name} is a parameter of %{owner}",
@@ -127,9 +128,16 @@ module Sigfactory
       :count #: Integer
     )
 
+    # held gives the place that holds a variable back, by its class and
+    # name (Workspace.held_by): the calls on every such variable count at
+    # that place, since no variable of its own is the cause.
+    # safer gives what to write at a place that loads YAML (Loaders.safer).
     # @rbs queries: Array[Query]
-    #: (Array[Query]) -> Array[Root]
-    def self.roots(queries)
+    # @rbs held: Hash[[String, String], String]
+    # @rbs safer: Hash[String, String]
+    #: (Array[Query], ?Hash[[String, String], String], ?Hash[String, String]) -> Array[Root]
+    def self.roots(queries, held = {}, safer = {})
+      sizes = held.values.tally
       counts = Hash.new(0) #: Hash[[String, String, String, String], Integer]
       queries.each do |query|
         origin = query.origin or next
@@ -147,12 +155,15 @@ module Sigfactory
             root = "#{owner} (#{name})"
             fix = "give the parameter a type in sig/"
           when "instance_variable"
-            root = "#{owner} #{name}"
-            fix = "declare the variable in sig/"
+            place = held.fetch([owner, name], nil)
+            root = place || "#{owner} #{name}"
+            fix = place ? Workspace.freed_by(place, safer) || "declare the variables whose types you need in sig/" : "declare the variable in sig/"
+            category = "held_instance_variable" if place
           end
         end
         pattern = REASONS.fetch(category) { "the checker has no type for this receiver" }
-        reason = format(pattern, name:, owner:)
+        size = sizes.fetch(root, 0)
+        reason = format(pattern, name:, owner:, held: "#{size} instance variable#{"s" unless size == 1}")
         counts[[root, category, reason, fix]] += 1
       end
       counts.map { |(root, category, reason, fix), count| Root.new(root:, kind: category, reason:, fix:, count:) }

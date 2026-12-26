@@ -1,0 +1,224 @@
+# Generated from lib/sigfactory/rests.rb with RBS::Inline
+
+module Sigfactory
+  # What a def does with its rest and its keyword rest: with each value that
+  # a call passes beyond the parameters that have a name. It is pure: a
+  # def's tree in, the places that read each value out, or the line of a
+  # read that is not followed. It knows Prism and nothing of the checker,
+  # files, or Rails.
+  #
+  # The type written on a rest is the type of each value in it, so a rule
+  # about it has to see each value. Ruby makes the list anew for every call,
+  # so it holds what the call passed for as long as nothing in the def can
+  # change it or give it another name. That is why every read of it has to
+  # be one that is listed here: one read of another form, and nothing is
+  # known of any value.
+  module Rests
+    # The places of the two, as Needs names a place. No keyword is spelled so.
+    LIST: String
+
+    KEYS: String
+
+    BOTH: Array[String]
+
+    # The methods of Array that run their block once for every element before
+    # they return, and change nothing. `uniq` is none of them, since it skips
+    # the block for a list of one.
+    EACH: Set[Symbol]
+
+    # Those among them that give the list itself back.
+    SAME: Set[Symbol]
+
+    # Those whose answer holds nothing of an element but what the block gave.
+    MADE: Set[Symbol]
+
+    # Questions about the list that ask its elements nothing.
+    COUNTS: Set[Symbol]
+
+    # What a def does with each value. loops gives, by the call that iterates
+    # over the list, the name its block gives the element. asks gives, by
+    # the call, a method that Ruby calls on every element there. splats holds
+    # the calls that take every value on, counts the questions about the list,
+    # ends
+    # what becomes of the answer of each of these calls: `dropped`, `given` to
+    # the caller alone, or nil where the def goes on with it, and lost the line
+    # of the first read
+    # of another form, where nothing else counts.
+    class Uses < Data
+      attr_reader loops(): Hash[Prism::CallNode, Symbol]
+
+      attr_reader asks(): Hash[Prism::CallNode, Symbol]
+
+      attr_reader splats(): Hash[Prism::CallNode, bool]
+
+      attr_reader counts(): Set[Symbol]
+
+      attr_reader ends(): Hash[Prism::CallNode, Symbol?]
+
+      attr_reader lost(): Integer?
+
+      def self.new: (Hash[Prism::CallNode, Symbol] loops, Hash[Prism::CallNode, Symbol] asks, Hash[Prism::CallNode, bool] splats, Set[Symbol] counts, Hash[Prism::CallNode, Symbol?] ends, Integer? lost) -> instance
+                  | (loops: Hash[Prism::CallNode, Symbol], asks: Hash[Prism::CallNode, Symbol], splats: Hash[Prism::CallNode, bool], counts: Set[Symbol], ends: Hash[Prism::CallNode, Symbol?], lost: Integer?) -> instance
+
+      def self.members: () -> [ :loops, :asks, :splats, :counts, :ends, :lost ]
+
+      def members: () -> [ :loops, :asks, :splats, :counts, :ends, :lost ]
+    end
+
+    class Uses
+      # Whether the def reads the list nowhere.
+      # : () -> bool
+      def none?: () -> bool
+
+      # Whether the def gives the list itself to its caller.
+      # : () -> bool
+      def gives?: () -> bool
+    end
+
+    # The names of the rest and of the keyword rest of a def, by their
+    # places. One with no name goes by its place.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Hash[String, Symbol]
+    def self.places: (Prism::DefNode) -> Hash[String, Symbol]
+
+    # @rbs node: Prism::DefNode
+    # @rbs place: String
+    # : (Prism::DefNode, String) -> Uses
+    def self.uses: (Prism::DefNode, String) -> Uses
+
+    # Whether a def may run the block of its caller, which may end the def
+    # with a `break` that no text of the def shows: a yield, a read of the
+    # block's name, or a call that takes the block on.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.yields?: (Prism::DefNode) -> bool
+
+    # Whether a text spells `binding`, by which code may read a list through a
+    # block that another def made, and change it.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.binds?: (String) -> bool
+
+    # The parameters of a def that may get a value which a call hands on by a
+    # splat, nil where the text does not settle that each value gets to one
+    # of them. index is the number of arguments ahead of the splat of a list.
+    # @rbs node: Prism::DefNode
+    # @rbs place: String
+    # @rbs index: Integer
+    # : (Prism::DefNode, String, Integer) -> Array[String]?
+    def self.landing: (Prism::DefNode, String, Integer) -> Array[String]?
+
+    # Whether a call hands every value of the splat on: no argument written
+    # behind a keyword splat takes the place of a value in it.
+    # @rbs call: Prism::CallNode
+    # @rbs place: String
+    # @rbs name: Symbol
+    # : (Prism::CallNode, String, Symbol) -> bool
+    def self.whole?: (Prism::CallNode, String, Symbol) -> bool
+
+    # How many arguments stand ahead of the splat of a list, nil where
+    # another splat makes the number unknown.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Integer?
+    def self.ahead: (Prism::CallNode) -> Integer?
+
+    # Reads one def for one of the two.
+    class Reader
+      # Calls that may read a local by its name, or run code with the def's
+      # own arguments.
+      FRAMES: Set[Symbol]
+
+      # how many blocks and lambdas stand around the node being read
+      @inside: Integer
+
+      # whether a block or a lambda reads the list
+      @kept: bool
+
+      # the line of a call whose answer, the list, goes to the caller
+      @given: Integer?
+
+      @lost: Integer?
+
+      @ends: Hash[Prism::CallNode, Symbol?]
+
+      @counts: Set[Symbol]
+
+      @splats: Hash[Prism::CallNode, bool]
+
+      @asks: Hash[Prism::CallNode, Symbol]
+
+      @loops: Hash[Prism::CallNode, Symbol]
+
+      @name: Symbol
+
+      @place: String
+
+      @node: Prism::DefNode
+
+      # Whether a node reads the local. An anonymous splat has no node.
+      # @rbs node: Prism::node?
+      # @rbs name: Symbol
+      # : (Prism::node?, Symbol) -> bool
+      def self.names?: (Prism::node?, Symbol) -> bool
+
+      # @rbs node: Prism::DefNode
+      # @rbs place: String
+      # @rbs name: Symbol
+      # : (Prism::DefNode, String, Symbol) -> void
+      def initialize: (Prism::DefNode, String, Symbol) -> void
+
+      # : () -> Uses
+      def uses: () -> Uses
+
+      private
+
+      # @rbs node: Prism::node?
+      # @rbs last: Symbol? -- `dropped` where nothing takes the value of the node, `given` where the caller alone does
+      # : (Prism::node?, Symbol?) -> void
+      def read: (Prism::node?, Symbol?) -> void
+
+      # @rbs node: Prism::node
+      # : (Prism::node) -> void
+      def read_children: (Prism::node) -> void
+
+      # @rbs node: Prism::node
+      # : (Prism::node) -> void
+      def lose: (Prism::node) -> void
+
+      # @rbs node: Prism::CallNode
+      # @rbs last: Symbol?
+      # : (Prism::CallNode, Symbol?) -> void
+      def read_call: (Prism::CallNode, Symbol?) -> void
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> void
+      def read_arguments: (Prism::CallNode) -> void
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> void
+      def handed: (Prism::CallNode) -> void
+
+      # @rbs place: String
+      # @rbs value: Prism::node?
+      # : (String, Prism::node?) -> bool
+      def handed?: (String, Prism::node?) -> bool
+
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def counted?: (Prism::CallNode) -> bool
+
+      # Whether a call on the list is one that is followed.
+      # @rbs node: Prism::CallNode
+      # @rbs last: Symbol?
+      # : (Prism::CallNode, Symbol?) -> bool
+      def asked?: (Prism::CallNode, Symbol?) -> bool
+
+      # The name that a block gives the element, whole. `|x, y|` and `|x,|`
+      # take an element that is a list apart.
+      # @rbs called: Symbol
+      # @rbs block: Prism::BlockNode
+      # : (Symbol, Prism::BlockNode) -> Symbol?
+      def element: (Symbol, Prism::BlockNode) -> Symbol?
+    end
+  end
+end

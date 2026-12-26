@@ -1,0 +1,309 @@
+# Generated from lib/sigfactory/line_advice.rb with RBS::Inline
+
+module Sigfactory
+  # Where one line of RBS would settle the most calls: the methods whose
+  # untyped parameters the project's untyped receivers come from, most calls
+  # first. What comes from outside the code can't be inferred from it, so a
+  # person has to say it, and this says which method to start with.
+  # Pure: the texts, the calls the checker found, and the methods in, rows
+  # out. It writes no type and takes none for granted. A count is a ceiling:
+  # a call behind the parameter may meet the next untyped value. A class it
+  # suggests has the methods the code calls on the value. How a value is used
+  # never proves its class, so a suggestion stays out of the line to write.
+  # With what the tests passed (PassedValues), a row that a person can answer
+  # with a yes comes before one to choose in, and that before one to think
+  # about, and says which test to look at.
+  class LineAdvice
+    # One method to write a line for. count is how many calls with an untyped
+    # receiver lead back to its parameters, use how the code calls it, and
+    # signature the line to start from, with the types its calls pass.
+    class Row < Data
+      attr_reader count(): Integer
+
+      attr_reader method(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader parameters(): Array[String]
+
+      attr_reader use(): String
+
+      attr_reader passes(): String
+
+      attr_reader signature(): String
+
+      attr_reader asks(): Hash[String, Array[String]]
+
+      attr_reader candidates(): Hash[String, Array[String]]
+
+      attr_reader passed(): Hash[String, Array[PassedValues::Shape]]
+
+      attr_reader answer(): String
+
+      attr_reader line_if_yes(): String?
+
+      def self.new: (Integer count, String method, String path, Integer line, Array[String] parameters, String use, String passes, String signature, Hash[String, Array[String]] asks, Hash[String, Array[String]] candidates, Hash[String, Array[PassedValues::Shape]] passed, String answer, String? line_if_yes) -> instance
+                  | (count: Integer, method: String, path: String, line: Integer, parameters: Array[String], use: String, passes: String, signature: String, asks: Hash[String, Array[String]], candidates: Hash[String, Array[String]], passed: Hash[String, Array[PassedValues::Shape]], answer: String, line_if_yes: String?) -> instance
+
+      def self.members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates, :passed, :answer, :line_if_yes ]
+
+      def members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates, :passed, :answer, :line_if_yes ]
+    end
+
+    # What a person has to do, least first.
+    ANSWERS: Array[String]
+
+    # A test passes one to read what the code prints, where the program
+    # passes an IO.
+    STAND_IN: String
+
+    class Row
+      # What a person can do about it, by who calls the method. A method made
+      # private is typed from its calls, so that helps only where they pass
+      # typed values.
+      # : () -> String
+      def advice: () -> String
+
+      # : () -> Hash[Symbol, untyped]
+      def to_h: () -> Hash[Symbol, untyped]
+
+      # : () -> String
+      def to_s: () -> String
+
+      private
+
+      # What the calls of the run gave a parameter, as a question.
+      # : (String) -> String?
+      def seen: (String) -> String?
+
+      # The classes that have what the code calls on a parameter: a question
+      # where no test says more, else what the tests may not show.
+      # : (String) -> String?
+      def fitting: (String) -> String?
+    end
+
+    # A def of the checked code.
+    class Def < Data
+      attr_reader path(): String
+
+      attr_reader owner(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader node(): Prism::DefNode
+
+      def self.new: (String path, String owner, bool singleton, Prism::DefNode node) -> instance
+                  | (path: String, owner: String, singleton: bool, node: Prism::DefNode) -> instance
+
+      def self.members: () -> [ :path, :owner, :singleton, :node ]
+
+      def members: () -> [ :path, :owner, :singleton, :node ]
+    end
+
+    class Def
+      # : () -> String
+      def id: () -> String
+    end
+
+    # A parameter that a value comes from.
+    class Source < Data
+      attr_reader definition(): Def
+
+      attr_reader name(): String
+
+      def self.new: (Def definition, String name) -> instance
+                  | (definition: Def, name: String) -> instance
+
+      def self.members: () -> [ :definition, :name ]
+
+      def members: () -> [ :definition, :name ]
+    end
+
+    # Past this many types, a parameter's calls say nothing a line can use,
+    # and past this many classes, a suggestion names none.
+    MOST_TYPES: Integer
+
+    @calls: Array[Parameters::Call]
+
+    @methods: Hash[String, Facts::Method]
+
+    @results: Hash[String, String]
+
+    @written: Set[String]
+
+    @settled: Set[String]
+
+    @defs: Hash[String, Def]
+
+    @nodes: Hash[String, Array[Prism::Node]]
+
+    @parents: Hash[Prism::Node, Prism::Node]
+
+    @within: Hash[Prism::Node, Def]
+
+    @writes: Hash[[ String, String ], Array[Prism::Node]]
+
+    @owners: Hash[Prism::Node, String]
+
+    @paths: Hash[Prism::Node, String]
+
+    @reached: Hash[[ String, Integer, String ], Array[String]]
+
+    @sites: Hash[String, Array[Prism::CallNode]]
+
+    @found: Hash[Prism::Node, Source?]
+
+    @asks: Hash[[ String, String ], Array[String]]?
+
+    # @rbs texts: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs methods: Hash[String, Facts::Method] -- each method the project defines, as "Cart#add"
+    # @rbs results: Hash[String, String] -- the result type of each that has one
+    # @rbs written: Set[String] -- the methods the project's own signature files declare with an untyped parameter
+    # @rbs settled: Set[String] -- each parameter that has a type, as "Cart#add item"
+    # : (Hash[String, String], calls: Array[Parameters::Call], methods: Hash[String, Facts::Method], ?results: Hash[String, String], ?written: Set[String], ?settled: Set[String]) -> void
+    def initialize: (Hash[String, String], calls: Array[Parameters::Call], methods: Hash[String, Facts::Method], ?results: Hash[String, String], ?written: Set[String], ?settled: Set[String]) -> void
+
+    # How many calls have an untyped receiver.
+    # : () -> Integer
+    def untyped_calls: () -> Integer
+
+    # The rows a yes settles come first, then most calls first.
+    # @rbs classes: Hash[Array[String], Array[String]] -- for each group of names in asks, the classes that have them all
+    # @rbs passed: PassedValues -- what the calls of a run gave the parameters
+    # @rbs plain: Set[String] -- the classes that a signature declares with no type parameter, whose name alone is a type
+    # : (?Hash[Array[String], Array[String]], ?passed: PassedValues, ?plain: Set[String]) -> Array[Row]
+    def rows: (?Hash[Array[String], Array[String]], ?passed: PassedValues, ?plain: Set[String]) -> Array[Row]
+
+    # The methods the code calls on the value of each parameter, by the
+    # parameter's method and name.
+    # : () -> Hash[[String, String], Array[String]]
+    def asks: () -> Hash[[ String, String ], Array[String]]
+
+    private
+
+    # : () -> Hash[[String, String], Array[String]]
+    def asked: () -> Hash[[ String, String ], Array[String]]
+
+    # @rbs definition: Def
+    # @rbs names: Hash[String, Integer]
+    # @rbs classes: Hash[Array[String], Array[String]]
+    # @rbs passed: PassedValues
+    # @rbs plain: Set[String]
+    # : (Def, Hash[String, Integer], Hash[Array[String], Array[String]], PassedValues, Set[String]) -> Row
+    def row: (Def, Hash[String, Integer], Hash[Array[String], Array[String]], PassedValues, Set[String]) -> Row
+
+    # What is left for a person to say about a parameter, and its type where
+    # a yes says it: the type its calls pass, where no test says otherwise, the one class the tests
+    # passed, or, where no test reached it, the one class that has what the
+    # code calls. A class whose name alone is no type, as Hash, and one that
+    # no signature declares, as a test's own, is not a yes.
+    # @rbs known: String?
+    # @rbs shapes: Array[PassedValues::Shape]?
+    # @rbs fitting: Array[String]?
+    # @rbs plain: Set[String]
+    # : (String?, Array[PassedValues::Shape]?, Array[String]?, Set[String]) -> [String, String?]
+    def answer: (String?, Array[PassedValues::Shape]?, Array[String]?, Set[String]) -> [ String, String? ]
+
+    # @rbs definition: Def
+    # : (Def) -> Array[Parameters::Call]
+    def callers_of: (Def) -> Array[Parameters::Call]
+
+    # @rbs definition: Def
+    # @rbs method: Facts::Method?
+    # @rbs callers: Array[Parameters::Call]
+    # : (Def, Facts::Method?, Array[Parameters::Call]) -> String
+    def use: (Def, Facts::Method?, Array[Parameters::Call]) -> String
+
+    # The type every call passes for a parameter, nil where one passes an
+    # untyped value, leaves the parameter to its default, or can't be matched.
+    # @rbs callers: Array[Parameters::Call]
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs parameter: Facts::Parameter
+    # : (Array[Parameters::Call], Array[Facts::Parameter], Facts::Parameter) -> String?
+    def passed: (Array[Parameters::Call], Array[Facts::Parameter], Facts::Parameter) -> String?
+
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs singleton: bool
+    # @rbs definition: Def?
+    # : (String, Prism::Node, Array[String], bool, Def?) -> void
+    def read: (String, Prism::Node, Array[String], bool, Def?) -> void
+
+    # The methods of the project a call reaches, as the checker says.
+    # @rbs node: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> Array[String]
+    def reached: (Prism::CallNode, String) -> Array[String]
+
+    # The parameter an untyped value comes from: back through the calls on
+    # it, the variables that hold it, and the methods of the project that
+    # give it. A private method's parameter comes from its calls. nil where
+    # it comes from somewhere else, such as a library.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Source?
+    def source_of: (Prism::Node?) -> Source?
+
+    # @rbs source: Source
+    # : (Source) -> Source
+    def given: (Source) -> Source
+
+    # The parameters whose own value a node is, and not something made from
+    # it: through a local or an instance variable with one write, the
+    # project's own methods with one exit, and the arguments of the calls.
+    # A value that may be one of several things says nothing of any.
+    # @rbs node: Prism::Node
+    # @rbs seen: Set[Prism::Node | Source]
+    # : (Prism::Node, ?Set[Prism::Node | Source]) -> Array[Source]
+    def held_by: (Prism::Node, ?Set[Prism::Node | Source]) -> Array[Source]
+
+    # A call on self, or one that reaches a method of the project.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def reads_own?: (Prism::CallNode) -> bool
+
+    # A parameter, with each one whose value a call hands to it.
+    # @rbs source: Source
+    # @rbs seen: Set[Prism::Node | Source]
+    # : (Source, Set[Prism::Node | Source]) -> Array[Source]
+    def passed_on: (Source, Set[Prism::Node | Source]) -> Array[Source]
+
+    # What a value is made from, one step back.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node | Source]
+    def origins: (Prism::Node) -> Array[Prism::Node | Source]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node | Source]
+    def call_origins: (Prism::CallNode) -> Array[Prism::Node | Source]
+
+    # @rbs definition: Def
+    # : (Def) -> Array[Prism::Node]
+    def ends: (Def) -> Array[Prism::Node]
+
+    # A local holds what its block is given, what is written to it, or what
+    # its method was called with.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node | Source]
+    def local: (Prism::Node, Symbol) -> Array[Prism::Node | Source]
+
+    # @rbs block: Prism::BlockNode
+    # @rbs name: Symbol
+    # : (Prism::BlockNode, Symbol) -> bool
+    def self.binds?: (Prism::BlockNode, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> Prism::Node?
+    def self.keyword: (Prism::Node?, String) -> Prism::Node?
+
+    # A def's parameters, as Method#parameters gives them.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Facts::Parameter]
+    def self.parameters: (Prism::DefNode) -> Array[Facts::Parameter]
+  end
+end

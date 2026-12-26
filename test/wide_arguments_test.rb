@@ -1,0 +1,127 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# An argument whose type is wider than what a query or a write takes. Each
+# call that is reported no more has one beside it that stays, with its words.
+class WideArgumentsTest < Minitest::Test
+  # What stands in a method, with what the check says of it.
+  HASHES = {
+    "attributes = { name: text }; Customer.create!(attributes)" => nil,
+    "attributes = { nmae: text }; Customer.create!(attributes)" => "Customer has no column nmae. Did you mean name?",
+    "Customer.create!(given)" => nil,
+    "Customer.new(given.merge(name: text))" => nil,
+    "Customer.new(given.merge(nmae: text))" => "Customer has no column nmae.",
+    "attributes = { name: text }; attributes[:nmae] = text; Customer.create(attributes)" => "Customer has no column nmae.",
+    "attributes = { name: text, token: text }; attributes.delete(:token); Customer.create!(attributes)" => nil,
+    "attributes = text ? { name: text } : { nmae: text }; Customer.create!(attributes)" => "Customer has no column nmae.",
+    "attributes = { name: text }; Customer.first!.update!(attributes)" => nil,
+    "attributes = { name: text }; Order.first!.update!(attributes)" => "Order has no column name.",
+    "attributes = { name: text }; Customer.first!.update_columns(attributes)" => nil,
+    "attributes = { name: text }; Order.first!.update_columns(attributes)" => "Order has no column name.",
+    "Customer.where(given)" => nil,
+    "Customer.where.not(given)" => nil,
+    "Customer.find_or_create_by!(given)" => nil,
+    "filters = { emial: text }; Customer.find_by(filters)" => "Customer has no column emial.",
+    "attributes = { total: \"x\".to_sym }; Order.new(attributes)" => "Order.total takes Money or Integer, not Symbol.",
+    "attributes = { customer: Customer.first!, note: text }; Order.new(attributes)" => nil,
+    "sorted = { total: :desc }; Order.order(sorted)" => nil,
+    "sorted = { totl: :desc }; Order.order(sorted)" => "Order has no column totl.",
+    "Customer.create!(given, given)" => "Cannot find compatible overloading",
+    "Customer.create!({ nmae: text })" => "Customer has no column nmae.",
+    "Customer.create!(%w[a b].map { |one| { name: one, email: text } })" => nil,
+    "Customer.create!(%w[a b].map { |one| { nmae: one, email: text } })" => "Customer has no column nmae.",
+    "Customer.new([{ name: text, email: text }])" => "Cannot find compatible overloading",
+    "attributes = { name: text }; Customer.new(attributes); attributes = { nmae: text }" => nil,
+    "attributes = { nmae: text }; attributes = { name: text }; Customer.new(attributes)" => nil,
+    "attributes = { name: text }; Customer.new(attributes); attributes[:nmae] = text" => nil,
+    "attributes = { name: text }; [1].each { |attributes| attributes = { nmae: text } }; Customer.new(attributes)" => nil,
+    "attributes = { nmae: text }; Customer.new(attributes); attributes.clear" => "Customer has no column nmae.",
+    "[1].each { attributes = { name: text }; Customer.new(attributes) }; [1].each { attributes = { note: text }; Order.new(attributes) }" => nil,
+    "attributes = { nmae: text, token: text }; attributes.delete(:token); Customer.new(attributes)" => "Customer has no column nmae.",
+    "attributes = { name: nil, email: text }; Customer.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { customer: Coupon.new, total: 3 }; Order.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { customer: Coupon.new, total: 3 }; attributes.delete(:customer); Order.new(attributes)" => nil,
+    "attributes = { customer: Vip.new, total: 3 }; Order.new(attributes)" => nil,
+    "attributes = { status: \"padi\" }; Order.new(attributes)" => "Order.status takes",
+    "attributes = { status: \"padi\", note: text }; Order.new(attributes)" => "Order.status takes",
+    "attributes = { status: \"padi\" }.merge(status: \"paid\"); Order.new(attributes)" => nil,
+    "attributes = { status: \"paid\" }.merge(status: \"padi\"); Order.new(attributes)" => "Order.status takes",
+    "attributes = { total: \"x\", note: text }; Order.new(attributes)" => "Order.total takes Money or Integer, not String.",
+    "filters = { status: %w[paid padi] }; Order.where(filters)" => "Order.status takes",
+    "attributes = { status: \"paid\" }.merge({ status: \"padi\" }) { |_, old, _| old }; Order.new(attributes)" => nil,
+    "attributes = { quantity: 3 }; Customer.new(attributes)" => "Customer has no column quantity.",
+    "attributes = { name: text }; copy = attributes; attributes[:nmae] = text; Customer.new(copy)" => "Cannot find compatible overloading",
+    "attributes = { name: text }; copy = attributes; copy[:nmae] = text; Customer.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { name: text }; copy = attributes.dup; copy[:nmae] = text; Customer.new(attributes)" => nil,
+    "attributes = { name: text }; build = -> { Customer.new(attributes) }; attributes = { nmae: text }; build.call" => "Cannot find compatible overloading",
+    "attributes = { name: text }; build = -> { Customer.new(attributes) }; build.call" => nil,
+    "attributes = { name: text }; Customer.new(attributes); Customer.create!(attributes)" => nil
+  }.freeze
+
+  NAMES = {
+    "Order.where(status: \"PAID\".downcase)" => nil,
+    "Order.where(status: \"paid\".to_sym)" => nil,
+    "Order.where(status: \"padi\".to_sym)" => "Order.status takes",
+    "Order.where(status: %w[PAID].map(&:downcase))" => nil,
+    "Order.where(status: \"PAID\".downcase, total: \"x\".to_sym)" => "Order.total takes Money or Integer, not Symbol.",
+    "Order.where(status: \"PAID\".downcase, totl: 5)" => "Order has no column totl.",
+    "Order.where(status: \"PAID\".length)" => "Order.status takes",
+    "state = \"PAID\".downcase; name = state; name << \"x\"; Order.where(status: state)" => "Order.status takes",
+    "Order.first!.update!(status: \"PAID\".downcase)" => nil,
+    "Order.first!.update!(status: \"PAID\".downcase, total: nil)" => "Cannot find compatible overloading",
+    "Order.first!.status = \"PAID\".downcase" => nil,
+    "Order.first!.status = \"PAID\".length" => "Cannot pass a value of type `::Integer`",
+    "state = \"padi\"; Order.first!.status = state" => "Cannot pass a value of type `::String`",
+    "Order.order(\"total\".to_sym => :desc)" => nil,
+    "Order.order(\"totl\".to_sym => :desc)" => "Cannot pass a value of type `::Symbol`",
+    "Order.order(\"TOTAL\".downcase => :dsc)" => "Cannot pass a value of type `::Symbol`",
+    "Order.order(created_at: \"DESC\".downcase)" => nil,
+    "Order.order(:status, \"total\".to_sym => :desc)" => nil,
+    "Order.order(:statu, \"total\".to_sym => :desc)" => "Order has no column statu.",
+    "%w[paid padi].each { |state| Order.where(status: state) }" => "Order.status takes",
+    "state = \"PAID\"; state = state.downcase; Order.where(status: state)" => nil,
+    "Painter.new.paint(\"RED\".downcase)" => "Cannot pass a value of type `::String`"
+  }.freeze
+
+  # Rails reads the id of each record in a list.
+  RECORDS = {
+    "Order.where(id: [Order.first!, Order.last!])" => nil,
+    "first = Order.first!; Order.where(id: [first], note: text)" => nil,
+    "Order.where(customer_id: [Customer.first!, Vip.new])" => nil,
+    "Order.where.not(id: [Order.first!, Order.first!.id])" => nil,
+    "Order.where(id: [Order.first!], totl: 5)" => "Order has no column totl.",
+    "Order.where(id: [Customer.first!])" => "Order.id takes",
+    "Order.where(id: [Order.first!, Customer.first!])" => "Order.id takes",
+    "Order.where(id: [Order.first])" => nil,
+    "Order.where(id: Order.first!)" => "Order.id takes",
+    "Order.where(customer_id: [Order.first!])" => "Order.customer_id takes",
+    "Order.where(note: [Order.first!])" => "Order.note takes",
+    "Order.new(customer_id: [Customer.first!])" => "Order.customer_id takes"
+  }.freeze
+
+  def said(calls)
+    body = calls.keys.each_with_index.map { |code, index| "  def self.call#{index}(text, **given) = (#{code})\n" }.join
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/holder.rb"), "class Holder\n#{body}end\n")
+      File.write(File.join(dir, "app/models/vip.rb"), "class Vip < Customer\nend\n")
+      File.write(File.join(dir, "app/models/painter.rb"), "class Painter\n  def paint(color) = color\nend\n")
+      File.write(File.join(dir, "sig/painter.rbs"), "class Painter\n  def paint: (\"red\" | \"blue\" color) -> String\nend\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/holder.rb")
+      lines = out.lines.filter_map { [Integer($1) - 2, $2] if _1 =~ /\Aapp\/models\/holder\.rb:(\d+):\d+: \[\w+\] (.*)/ }
+      calls.keys.each_with_index.to_h { |code, index| [code, lines.select { _1.first == index }.map(&:last)] }.then { [_1, out + err] }
+    end
+  end
+
+  def assert_said(calls)
+    found, out = said(calls)
+    assert_equal calls, calls.to_h { |code, words| [code, found[code].empty? ? nil : (words && found[code].find { _1.start_with?(words) } ? words : found[code])] }, out
+  end
+
+  def test_a_hash_from_a_variable_is_refused_only_for_a_name_the_text_shows = assert_said(HASHES)
+
+  def test_a_list_of_records_stands_for_their_ids = assert_said(RECORDS)
+
+  def test_a_text_for_a_list_of_names_is_refused_only_where_none_can_fit = assert_said(NAMES)
+end

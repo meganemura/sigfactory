@@ -169,7 +169,8 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app does not hand a message delivery another message with __setobj__"
+        "the app does not hand a message delivery another message with __setobj__",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

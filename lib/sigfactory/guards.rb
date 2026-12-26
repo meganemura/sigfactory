@@ -76,12 +76,14 @@ module Sigfactory
     # @rbs controllers: Array[Facts::Controller]
     # @rbs guards: Array[Guard]
     # @rbs taken: Hash[String, Set[Integer]]
-    #: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal]) -> [Array[Note], Array[Refusal]]
-    def self.notes(files, controllers, guards, taken: {}, reads: [])
+    # @rbs others: Hash[String, String]
+    # @rbs replaced: Set[Symbol]?
+    #: (Hash[String, String], Array[Facts::Controller], Array[Guard], ?taken: Hash[String, Set[Integer]], ?reads: Array[Refusal], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> [Array[Note], Array[Refusal]]
+    def self.notes(files, controllers, guards, taken: {}, reads: [], others: {}, replaced: nil)
       return [[], []] if guards.empty?
 
-      code = Assigned::Code.new(files)
-      Walk.new(code, files, controllers, guards).notes(taken.transform_values(&:dup), reads)
+      code = Assigned::Code.new(files, replaced:)
+      Walk.new(code, files, controllers, guards, Guarded.unwalked(files, others, controllers:)).notes(taken.transform_values(&:dup), reads)
     end
 
     # Why the body of a callback the app defines does not guard the
@@ -119,10 +121,10 @@ module Sigfactory
     #: (Prism::Node, Guard) -> bool
     def self.unless_holds?(node, guard) = bare?(node, guard.test) || bare?(node, guard.reader)
 
-    # `if <reader>.nil?`.
+    # `if <reader>.nil?`. With `&.` it is nil for nil, and stops nothing.
     #: (Prism::Node, Guard) -> bool
     def self.if_empty?(node, guard)
-      node.is_a?(Prism::CallNode) && node.name == :nil? && node.arguments.nil? && !node.receiver.nil? && bare?(node.receiver, guard.reader)
+      node.is_a?(Prism::CallNode) && node.name == :nil? && !node.safe_navigation? && node.arguments.nil? && !node.receiver.nil? && bare?(node.receiver, guard.reader)
     end
 
     # A call on self of the name with no arguments and no block.
@@ -183,7 +185,7 @@ end
 
       attr_reader :sites #: Hash[[String, Symbol], Array[bool]]
 
-      #: (Assigned::Code, Hash[Symbol, Array[Prism::DefNode]], Guard) -> void
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Guard) -> void
       def initialize(code, modules, guard)
         super(code, modules, [], "", guard.kept.to_s.to_sym)
         @guard = guard
@@ -197,6 +199,10 @@ end
 
       #: ([String, Symbol], bool) -> void
       def called(key, guarded) = @sites[key] << guarded
+
+      # What a callback leaves in the variable says nothing of the reader.
+      #: (String, Symbol) -> bool
+      def ends_guarded?(_klass, _name) = false
     end
 
     # Reuse the branch joins, exits and call order of the variable walk.
@@ -206,9 +212,9 @@ end
       # @rbs @guard: Guard
       # @rbs @authenticate: bool
 
-      #: (ReaderWalk, String, String, Guard, ?authenticate: bool) -> void
-      def initialize(walk, klass, path, guard, authenticate: false)
-        super(walk, klass, guard.kept.to_s.to_sym, path, halts: authenticate)
+      #: (ReaderWalk, String, String, Guard, ?authenticate: bool, ?within: Symbol?) -> void
+      def initialize(walk, klass, path, guard, authenticate: false, within: nil)
+        super(walk, klass, guard.kept.to_s.to_sym, path, halts: authenticate, within:)
         @guard = guard
         @authenticate = authenticate
       end
@@ -256,17 +262,19 @@ end
       # @rbs @controllers: Array[Facts::Controller]
       # @rbs @guards: Array[Guard]
       # @rbs @refusals: Hash[[String, Integer, String], Refusal]
-      # @rbs @module_calls: Set[Symbol]
+      # @rbs @unwalked: Set[Symbol?]
+      # @rbs @modules: Hash[Symbol, Array[[String, Prism::DefNode]]]
       # @rbs @loose_calls: Hash[String, Set[Symbol]]
 
-      #: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard]) -> void
-      def initialize(code, files, controllers, guards)
+      #: (Assigned::Code, Hash[String, String], Array[Facts::Controller], Array[Guard], Set[Symbol?]) -> void
+      def initialize(code, files, controllers, guards, unwalked)
         @code = code
         @files = files
         @controllers = controllers
         @guards = guards
         @refusals = {}
-        @module_calls = Guarded.module_defs(files).values.flatten.flat_map { Guards.self_calls(_1) }.to_set
+        @unwalked = unwalked
+        @modules = Guarded.module_defs(files)
         @loose_calls = {}
       end
 
@@ -290,25 +298,28 @@ end
       private
 
       # Whether each def is guarded, read again until nothing changes: a
-      # private def is guarded only when each def that calls it is.
+      # private def is guarded only when each def that calls it is, and an
+      # action only when no call on self runs it without the guard. Each def
+      # starts as not guarded, so the rounds only ever add a guard.
       #: (Array[[String, Symbol, Assigned::Def]], Guard, Array[Refusal]) -> Hash[[String, Symbol], bool]
       def settle(defs, guard, reads)
-        walk = ReaderWalk.new(@code, Guarded.module_defs(@files), guard)
-        entries = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found, guard)] } #: Hash[[String, Symbol], bool]
+        walk = ReaderWalk.new(@code, @modules, guard)
+        actions = defs.to_h { |klass, name, found| [[klass, name], found.visibility == :public && action?(klass, name, found, guard) && !unwalked?(klass, name)] } #: Hash[[String, Symbol], bool]
+        entries = defs.to_h { |klass, name, _| [[klass, name], false] } #: Hash[[String, Symbol], bool]
         paths = {} #: Hash[[String, Symbol], ReaderPath]
         loop do
           walk.sites.clear
           defs.each do |klass, name, found|
-            path = ReaderPath.new(walk, klass, found.path, guard)
+            path = ReaderPath.new(walk, klass, found.path, guard, within: name)
             path.run(found.node.body, entries.fetch([klass, name]))
             paths[[klass, name]] = path
           end
           changed = false
           defs.each do |klass, name, found|
-            next if found.visibility == :public || named?(klass, name)
-
             sites = walk.sites.fetch([klass, name], [])
-            now = !sites.empty? && sites.all?
+            now = if found.visibility == :public then actions.fetch([klass, name]) && sites.all?
+                  else !sites.empty? && sites.all? && !named?(klass, name)
+                  end
             changed ||= now != entries[[klass, name]]
             entries[[klass, name]] = now
           end
@@ -343,7 +354,7 @@ end
       def guards?(controller, action, guard)
         return false unless rooted?(controller.name)
 
-        reaches = ->(callback) { (callback.only.nil? || callback.only.include?(action)) && !callback.except.include?(action) }
+        reaches = ->(callback) { callback.runs?(action) } #: ^(Facts::ActionCallback) -> bool
         at = controller.callbacks.index do |callback|
           method = callback.method
           next false unless method && !callback.conditional && reaches.(callback)
@@ -352,14 +363,15 @@ end
           wrapper = @code.find(controller.name, method.to_sym)
           next false unless wrapper && Guards.self_calls(wrapper.last.node).include?(guard.callback.to_sym)
 
-          walk = ReaderWalk.new(@code, Guarded.module_defs(@files), guard)
+          walk = ReaderWalk.new(@code, @modules, guard)
           ReaderPath.new(walk, controller.name, wrapper.last.path, guard, authenticate: true).run(wrapper.last.node.body, false) == true
         end
         return false unless at && stops?(controller.name, guard)
 
         # A callback that runs after the guard can sign out before the
-        # action, as a block can, and a conditional one may run.
-        controller.callbacks.drop(at + 1).select(&reaches).none? do |callback|
+        # action, as a block can, and a conditional one may run. The facts do
+        # not say where an around callback stands among them.
+        (controller.callbacks.drop(at + 1) + controller.arounds).select(&reaches).none? do |callback|
           (name = callback.method).nil? || clears?(controller.name, name.to_sym, guard, Set.new)
         end
       end
@@ -407,10 +419,16 @@ end
       # A private name may also be reached from inside a def.
       #: (String, Symbol) -> bool
       def named?(klass, name)
-        return true if @code.family(klass).any? { |at| @code.classes.fetch(at).defs.values.any? { sent?(_1.node, name) } }
-
-        @code.family(klass).any? { @code.classes.fetch(_1).named.include?(name) } || @module_calls.include?(name) ||
+        unwalked?(klass, name) || @code.family(klass).any? { @code.classes.fetch(_1).named.include?(name) } ||
           @code.chain(klass).any? { @code.classes[_1]&.named&.include?(name) }
+      end
+
+      # Whether a call that the branch walk does not follow can run the def:
+      # one in a module or a block, or a send.
+      #: (String, Symbol) -> bool
+      def unwalked?(klass, name)
+        @unwalked.include?(name) || @unwalked.include?(nil) ||
+          @code.family(klass).any? { |at| @code.classes.fetch(at).defs.values.any? { sent?(_1.node, name) } }
       end
 
       # Whether the def, or an app def it reaches through calls on self,
@@ -419,13 +437,15 @@ end
       def clears?(klass, name, guard, seen)
         return false unless seen.add?([klass, name])
 
-        found = @code.find(klass, name) or return false
-        node = found.last.node
-        return true if guard.kept && Assigned::Code.writes(node).include?(guard.kept.to_sym)
-        return true if Guards.hands_self?(node, guard)
+        found = @code.find(klass, name)
+        # A def that no class holds is a module's, which the class may include.
+        (found ? [found.last.node] : @modules.fetch(name, []).map(&:last)).any? do |node|
+          next true if guard.kept && Assigned::Code.writes(node).include?(guard.kept.to_sym)
+          next true if Guards.hands_self?(node, guard)
 
-        Guards.self_calls(node).any? do |called|
-          guard.clears.include?(called.to_s) || clears?(klass, called, guard, seen)
+          Guards.self_calls(node).any? do |called|
+            guard.clears.include?(called.to_s) || clears?(klass, called, guard, seen)
+          end
         end
       end
     end

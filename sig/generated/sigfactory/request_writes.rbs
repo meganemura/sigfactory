@@ -1,0 +1,733 @@
+# Generated from lib/sigfactory/request_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Which text of the app may put another value into the parameters of a
+  # request under a key that the route gives. It is pure: the app's texts and
+  # the keys in, the first place out. It knows Prism and nothing of files,
+  # Rails, or Steep.
+  #
+  # The router writes a segment of the path as a String, and it wins over the
+  # body and the query. Code that writes another value has to name the
+  # parameters: `params`, `parameters`, `path_parameters`, the variable behind
+  # them, or the header under which the request holds them. So this asks each
+  # place that names them, in any file and on any receiver, and lists what
+  # only reads. Every other place counts, so a constraint of a route, a
+  # subscriber, or a service that is handed the controller needs no rule of
+  # its own.
+  #
+  # `query_parameters` and `request_parameters` do not count, since a key of
+  # the path wins over both when the request joins them. Code of the app that
+  # writes the header under a name that no text spells is the premise that the
+  # values a library holds rest on.
+  #
+  # Another request or another env gives other parameters with no name of
+  # them written, and so does an action, a view, or a route that runs outside
+  # the routes the booted app drew. A text that names a way to one counts for
+  # every key. So does one that opens the class of the parameters or of the
+  # Hash behind them, or gives Action View a template of its own.
+  #
+  # A controller test hands its action the keys of the path itself, with no
+  # router, and Rails keeps a list, true, and nil there as they are. So each
+  # value has to be shown to end as one String, and a test that calls a
+  # method of the controller by itself counts for every key. A name stands
+  # for the values that the texts give it only where no reader, Struct, or
+  # module of the app may answer it in that test.
+  class RequestWrites
+    OBJECTS: Set[Symbol]
+
+    # What a text can spell to reach them another way.
+    NAMES: Set[String]
+
+    # The names of the headers in the request's env, with the method that
+    # Rack reads them by.
+    HEADER: Regexp
+
+    # A string may be code that is run, or a template that code writes out,
+    # so the word counts in any string that holds a sign of code. A message,
+    # and the name of a test, hold none.
+    WORD: Regexp
+
+    SIGNS: Regexp
+
+    # The calls of a test framework whose string is the name of a test.
+    TITLED: Set[Symbol]
+
+    # The calls that run a string.
+    RUN: Set[Symbol]
+
+    HINT: Regexp
+
+    # What gives a controller another request, or a request another env.
+    REQUESTS: Set[String]
+
+    # The calls on an env that change no more than the key they name.
+    ENV_READS: Set[Symbol]
+
+    ENV_WRITES: Set[Symbol]
+
+    # The constant of Rails that names the header of the path's parameters.
+    HEADER_NAME: Symbol
+
+    # The calls that draw routes, on the routes of the app or on a set.
+    # What a text may ask of the routes and leave them as they are. The draws
+    # are asked for themselves.
+    ROUTE_READS: Set[Symbol]
+
+    # `Rails.application.routes.routes` is the list of what was drawn.
+    ROUTE_LOOPS: Set[Symbol]
+
+    # The classes of Rails that a controller with no parent of the app has.
+    FRAMEWORK: Set[String]
+
+    # The calls by which a compiled template writes the text of its page.
+    WRITES_TEXT: Set[Symbol]
+
+    RELOADS: Set[Symbol]
+
+    DRAWS: Set[Symbol]
+
+    # The classes whose readers give the value of a key, and what a text may
+    # do with one of them and leave the readers as they are.
+    # The methods that run an action, by the names that a send, a method
+    # object, or a list of names takes.
+    ACTIONS: Set[String]
+
+    # The calls that take such a word for a column, a key, or a title, and
+    # run no method of that name.
+    WORD_READS: Set[Symbol]
+
+    # The calls that hand a block one value, which `&:name` asks for the name
+    # with no argument, and an action needs one. `select` and `any?` of a
+    # Hash hand it the key and the value.
+    ONE: Set[Symbol]
+
+    HOLDERS: Set[Symbol]
+
+    HOLDER_CALLS: Set[Symbol]
+
+    ASKS: Set[Symbol]
+
+    # What draws routes on a set that it is handed, or holds one.
+    ROUTERS: Regexp
+
+    TEMPLATES: Regexp
+
+    # The calls that run a text, and the classes that make code of one.
+    EVALS: Set[Symbol]
+
+    ENGINES: Regexp
+
+    # The calls that give a class a method of the name they are handed.
+    DEFINERS: Set[Symbol]
+
+    SENDS: Set[Symbol]
+
+    # The calls on the parameters that change none of them. What a call
+    # gives is a copy or a value of one key: a String that is changed in
+    # place is a String.
+    READS: Set[Symbol]
+
+    # What gives the parameters themselves, or may.
+    SELVES: Set[Symbol]
+
+    # What writes one key, which the first argument gives.
+    KEYED: Set[Symbol]
+
+    # The calls of Rails and of Ruby that copy what they are handed.
+    COPIES: Set[Symbol]
+
+    # The calls that run an action in a controller test, and what a test may
+    # ask of the controller itself with no reader of the app run.
+    VERBS: Set[Symbol]
+
+    CONTROLLER_READS: Set[Symbol]
+
+    # Where a class of controller tests comes from. With none in the app, a
+    # value in the place of an action is a path.
+    TESTED: Regexp
+
+    STUBS: Set[Symbol]
+
+    # The calls of a test library that take a method's name as the key of what it gives.
+    STUBBED: Set[Symbol]
+
+    # The calls that give a String on any receiver. `true.to_param` is true.
+    TEXTS: Set[Symbol]
+
+    # The calls that make an object which answers each key they are handed.
+    BUILDERS: Set[Symbol]
+
+    LETS: Set[Symbol]
+
+    # A value that the texts give a name: where it is written, the class body
+    # or the block around it as a range of its file, and the value, nil for
+    # one that the text does not show.
+    class Given < Data
+      attr_reader path(): String
+
+      attr_reader scope(): Range[Integer]?
+
+      attr_reader value(): Prism::Node?
+
+      def self.new: (String path, Range[Integer]? scope, Prism::Node? value) -> instance
+                  | (path: String, scope: Range[Integer]?, value: Prism::Node?) -> instance
+
+      def self.members: () -> [ :path, :scope, :value ]
+
+      def members: () -> [ :path, :scope, :value ]
+    end
+
+    # A def of the app with its parameters.
+    class Method < Data
+      attr_reader path(): String
+
+      attr_reader node(): Prism::DefNode
+
+      def self.new: (String path, Prism::DefNode node) -> instance
+                  | (path: String, node: Prism::DefNode) -> instance
+
+      def self.members: () -> [ :path, :node ]
+
+      def members: () -> [ :path, :node ]
+    end
+
+    # Each of the keys that a text may give another value than a String, with
+    # the place. A write of the parameters counts for all of them, and a
+    # controller test for the keys it gives.
+    # @rbs texts: Hash[String, String]
+    # @rbs keys: Set[String]
+    # @rbs strings: Hash[String, Set[String]] -- the columns that hold a String in each model that has them, with those models
+    # @rbs makers: Hash[[String, String], String] -- the calls of a test that give a record, as `create(:message)` does, by their name and what they ask for, with its model
+    # @rbs listed: bool -- whether the id of a model is a list of columns
+    # : (Hash[String, String], Set[String], ?Hash[String, Set[String]], ?makers: Hash[[String, String], String], ?listed: bool) -> Hash[String, String]
+    def self.places: (Hash[String, String], Set[String], ?Hash[String, Set[String]], ?makers: Hash[[ String, String ], String], ?listed: bool) -> Hash[String, String]
+
+    # The key that stands for every key, in what a library may write.
+    ANY: String
+
+    # A key that no text reads.
+    NONE: String
+
+    # The keys that a text may write another value under, each with the place.
+    # The block, which asks for the places, gets one for all of its keys at
+    # once, so it is asked about ever fewer, unless it closes a key that none
+    # reads.
+    # @rbs keys: Set[String]
+    # @rbs &places: (Set[String]) -> Hash[String, String]
+    # : (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
+    def self.closed: (Set[String]) { (Set[String]) -> Hash[String, String] } -> Hash[String, String]
+
+    # The methods of libraries that hand the parameters on, each read by hand
+    # with what it hands them to, by the digest of the body. Another body
+    # counts as any place does.
+    REVIEWED: Hash[String, Array[String]]
+
+    # Each key that a file of a library may write, with the place, or ANY
+    # alone where it may write one that it does not spell. The block gives the
+    # files of that library that may define a class of the name. A class that
+    # the file makes from the parameters, and that only reads them, stands as
+    # ANY with its name after it: a text of the app that names it may open it.
+    # Only a place that names the parameters is asked about. A library that
+    # hands on the whole env, as one that reports errors does, or that runs an
+    # action by its name is the premise that the values of a library rest on
+    # (docs/open-questions/requests-that-a-gem-hands-on.md).
+    # @rbs text: String
+    # @rbs path: String
+    # @rbs &library: (String) -> Array[String]
+    # : (String, String) ?{ (String) -> Array[String] } -> Hash[String, String]
+    def self.every: (String, String) ?{ (String) -> Array[String] } -> Hash[String, String]
+
+    # What the files of the libraries may write in an app with these texts.
+    # @rbs found: Hash[String, String]
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.beside: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+
+    # Whether a text that no parser reads, such as a template of another
+    # language, names the parameters other than to read a key.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.spelled?: (String) -> bool
+
+    @texts: Hash[String, String]
+
+    @keys: Set[String]
+
+    @strings: Hash[String, Set[String]]
+
+    @remade: Hash[Symbol, bool]
+
+    @makers: Hash[[ String, String ], String]
+
+    @listed: bool
+
+    @given: Hash[[ String?, Symbol ], Array[Given]]?
+
+    @members: Hash[Symbol, bool]
+
+    @opaque: bool?
+
+    @classes: Set[String]?
+
+    @controller_tests: bool?
+
+    @spelled: Hash[Symbol, bool]
+
+    @parents: Hash[Prism::Node, Prism::Node]
+
+    @defs: Hash[Symbol, Array[Method]]?
+
+    @asked: Set[[ Prism::DefNode, Symbol ]]
+
+    @library: ^(String) -> Array[String] | nil
+
+    @makes: Set[String]
+
+    # The classes of the library that take the parameters and only read them.
+    attr_reader makes: Set[String]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs keys: Set[String]
+    # @rbs strings: Hash[String, Set[String]]
+    # @rbs makers: Hash[[String, String], String]
+    # @rbs listed: bool
+    # @rbs library: ^(String) -> Array[String] | nil
+    # : (Hash[String, String], Set[String], ?Hash[String, Set[String]], ?makers: Hash[[String, String], String], ?listed: bool, ?library: (^(String) -> Array[String])?) -> void
+    def initialize: (Hash[String, String], Set[String], ?Hash[String, Set[String]], ?makers: Hash[[ String, String ], String], ?listed: bool, ?library: (^(String) -> Array[String])?) -> void
+
+    # : () -> Hash[String, String]
+    def places: () -> Hash[String, String]
+
+    # The first place that may write the parameters.
+    # : () -> String?
+    def written: () -> String?
+
+    private
+
+    # Whether the node names a request, an action, a route, a class, or a
+    # template by which a read may find a value that no route gave.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> bool
+    def elsewhere?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+
+    # The key of a pair names a value that is handed on.
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # : (Prism::SymbolNode | Prism::StringNode) -> bool
+    def names_request?: (Prism::SymbolNode | Prism::StringNode) -> bool
+
+    # Whether the variable may be the env of a request: it stands in a module,
+    # which a request may hold, or in a class that is one by its name or by
+    # the class above it. A middleware keeps an env of its own.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def of_request?: (Prism::Node) -> bool
+
+    # Whether the word may be the name of a method that runs an action, in a
+    # send, a method object, or a list of names.
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # : (Prism::SymbolNode | Prism::StringNode) -> bool
+    def names_action?: (Prism::SymbolNode | Prism::StringNode) -> bool
+
+    # A word with the lists around it, and what holds them.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> [Prism::Node, Prism::Node?]
+    def outermost: (Prism::Node) -> [ Prism::Node, Prism::Node? ]
+
+    # Whether a call only reads the word, as a setting of Rails does.
+    # @rbs call: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def word_read?: (Prism::Node?) -> bool
+
+    # Whether the name gives a class another reader of the request, or a
+    # controller another request while a test runs.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def reads_request?: (Prism::Node) -> bool
+
+    # Whether a call gives a controller another request, or hands on or
+    # changes the whole env of one.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def request?: (Prism::CallNode, String) -> bool
+
+    # Whether a value is a class or a module: a constant, or a variable that
+    # holds nothing but one.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> bool
+    def fixed?: (Prism::Node, String) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def literal?: (Prism::Node?) -> bool
+
+    # What a String or a Symbol spells.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def word: (Prism::Node?) -> String?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]?
+    def hash_elements: (Prism::Node?) -> Array[Prism::Node]?
+
+    # Whether a call runs an action, or makes a controller, with no route.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def action?: (Prism::CallNode) -> bool
+
+    # Whether a controller is a script's own: the file defines it below
+    # Rails's class with nothing mixed in, no text of app/, config/, or lib/
+    # holds it, no other text names it, and the file mixes nothing in later. It runs no method of a controller
+    # that has a route, so it finds no parameters for one.
+    # @rbs constant: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def apart?: (Prism::Node?) -> bool
+
+    # Whether a call draws routes that the booted app did not: anywhere but
+    # in the files of config/ as they load.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def draws?: (Prism::CallNode, String) -> bool
+
+    # Whether the routes are handed on, or asked for what may change them:
+    # `set = Rails.application.routes` is drawn on under another name.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def routes?: (Prism::CallNode) -> bool
+
+    # Whether a call runs a text that no text of the app shows.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def runs_text?: (Prism::CallNode) -> bool
+
+    # Whether `inline` stands where it renders no template, or one whose
+    # text is written there, which counts as any string does.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def literal_inline?: (Prism::Node) -> bool
+
+    # Whether a text only asks for the class, or makes an object of it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def asks_class?: (Prism::Node) -> bool
+
+    # @rbs around: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def permitted?: (Prism::Node?) -> bool
+
+    # The keys that a controller test may hand another value.
+    # : () -> Hash[String, String]
+    def tested: () -> Hash[String, String]
+
+    # Whether the node is the receiver of a call, or what a test stubs.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def received?: (Prism::Node) -> bool
+
+    # Whether a test calls the controller itself, or makes one: a reader
+    # that it runs has the parameters of no route.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def asks_controller?: (Prism::CallNode, String) -> bool
+
+    # Whether a test hands the controller on under another name.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def hands_controller?: (Prism::CallNode) -> bool
+
+    # The keys that a call which runs an action gives a value that may be no
+    # String. A test of a whole request gives a path in the action's place.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> Array[String]
+    def handed_keys: (Prism::CallNode, String) -> Array[String]
+
+    # : () -> bool
+    def controller_tests?: () -> bool
+
+    # Whether what a test asks for is the path of a request.
+    # @rbs action: Prism::Node
+    # : (Prism::Node) -> bool
+    def path?: (Prism::Node) -> bool
+
+    # @rbs value: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Array[String]
+    def listed: (Prism::Node, String) -> Array[String]
+
+    # Whether a value surely ends as one String when Rails calls to_param on
+    # it: a literal, an id, a column that holds a String, a call that gives
+    # a String, or a name whose every value in the texts is one of these.
+    # @rbs value: Prism::Node?
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    # : (Prism::Node?, String, Array[Symbol]) -> bool
+    def one?: (Prism::Node?, String, Array[Symbol]) -> bool
+
+    # @rbs name: Symbol
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    # : (Symbol, String, Array[Symbol]) -> bool
+    def named_one?: (Symbol, String, Array[Symbol]) -> bool
+
+    # Whether a call reads a column that holds a String, of what is surely a
+    # record. Another object may answer the name with a list, as a mail does
+    # `to`.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def column?: (Prism::CallNode, String) -> bool
+
+    # The model of the record that a value surely is: what a call of a test
+    # makes or finds by a name it spells, or a name whose every value in the
+    # texts is a record of that model.
+    # @rbs value: Prism::Node?
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    # : (Prism::Node?, String, Array[Symbol]) -> String?
+    def record: (Prism::Node?, String, Array[Symbol]) -> String?
+
+    # @rbs name: Symbol
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    # : (Symbol, String, Array[Symbol]) -> String?
+    def named_record: (Symbol, String, Array[Symbol]) -> String?
+
+    # Whether the texts may give a test another method in place of the
+    # library's that makes or finds a record. An action of a controller has
+    # such a name too, and no test runs it on itself.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def remade?: (Symbol) -> bool
+
+    # Whether a definer or an alias of the texts spells the name.
+    # @rbs name: String
+    # : (String) -> bool
+    def defined_by_name?: (String) -> bool
+
+    # Whether a call with no receiver gives one String: a def or a `let` of
+    # the class body or the block around it answers it, and so may each other
+    # of the name, but no method that a module of the app, a reader, or a
+    # definer gives it, and no `let` of a name that the text does not show.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # @rbs asked: Array[Symbol]
+    # : (Prism::CallNode, String, Array[Symbol]) -> bool
+    def called_one?: (Prism::CallNode, String, Array[Symbol]) -> bool
+
+    # Whether a def or a `let` that the texts show around a call with no
+    # receiver answers it.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def answers?: (Prism::CallNode, String) -> bool
+
+    # The calls that take the name of a method or a column and make no reader
+    # of it, or one that gives a record, whose to_param is a String.
+    NAME_READS: Set[Symbol]
+
+    # Whether an object may answer the name with what a text gives it, as a
+    # Struct, a reader, and a double do: a place spells the name otherwise
+    # than for a call that is known to make none, or hands it as a key to a
+    # call that builds an object, with a value that may be no String.
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def member?: (Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> bool
+    def makes_member?: (Prism::Node, String) -> bool
+
+    # Whether a definer takes a name that the text does not show and that may
+    # be this one.
+    # @rbs name: String
+    # : (String) -> bool
+    def computes_name?: (String) -> bool
+
+    # Whether a method runs a call of a library on its own object, as
+    # `goods(:one)` asks for a fixture. In the body of a class it may be a
+    # macro that writes a reader.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def asks_library?: (Prism::CallNode) -> bool
+
+    # Whether a text makes objects that answer names it does not show, or a
+    # model whose id is a list.
+    # : () -> bool
+    def opaque?: () -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def hides_names?: (Prism::Node) -> bool
+
+    # Every value that the texts outside app/ give a name: a local or a
+    # parameter of the same file, a variable, a def, or a `let` of any. A
+    # constant or a variable of a module of app/ counts too, since a test may
+    # include it.
+    # @rbs name: Symbol
+    # @rbs path: String
+    # : (Symbol, String) -> Array[Given]
+    def held: (Symbol, String) -> Array[Given]
+
+    # : () -> Hash[[String?, Symbol], Array[Given]]
+    def given: () -> Hash[[ String?, Symbol ], Array[Given]]
+
+    # Whether a constant or a variable is of a module, or of none.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def mixed_in?: (Prism::Node) -> bool
+
+    # The class body or the block that a def or a `let` stands in, nil at the
+    # top of a file, where it is a method of every object.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Range[Integer]?
+    def scope: (Prism::Node) -> Range[Integer]?
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Array[[[String?, Symbol], Prism::Node?]]
+    def gives: (Prism::Node, String) -> Array[[ [ String?, Symbol ], Prism::Node? ]]
+
+    # @rbs body: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def returns?: (Prism::DefNode) -> bool
+
+    # The value that a body ends with.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def last: (Prism::Node?) -> Prism::Node?
+
+    # Whether the value is surely a String or nil, which gives no route.
+    # @rbs value: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def text?: (Prism::Node?) -> bool
+
+    # Whether a call on self in an instance method of a model reads a column
+    # of it that holds a String. The model, or a module in front of it, may
+    # answer the name with a method of its own, which `super` calls the column
+    # from. A class of the last name in another module counts as another one.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def of_model?: (Prism::CallNode) -> bool
+
+    # @rbs text: String
+    # : (String) -> Array[Prism::Node]
+    def nodes: (String) -> Array[Prism::Node]
+
+    # @rbs top: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def under: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def counts?: (Prism::Node) -> bool
+
+    # Whether a symbol or a string may reach the parameters: a name that code
+    # sends, a header, or code of its own. The key of a pair names a value
+    # that is handed on.
+    # @rbs node: Prism::Node
+    # @rbs text: String
+    # : (Prism::Node, String) -> bool
+    def named?: (Prism::Node, String) -> bool
+
+    # Whether a string is the text of a page, which a compiled template puts
+    # out as it is: `@output_buffer.safe_append='<p>'.freeze`. Nothing runs
+    # what the buffer holds.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def page_text?: (Prism::Node) -> bool
+
+    # Whether a pair is one of a stub: `controller.stubs(params: { id: 1 })`.
+    # @rbs pair: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def stubbed?: (Prism::Node?) -> bool
+
+    # Whether the place only reads the parameters that the node gives.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def read?: (Prism::Node) -> bool
+
+    # A statement with another after it.
+    # @rbs body: Prism::StatementsNode
+    # @rbs node: Prism::Node
+    # : (Prism::StatementsNode, Prism::Node) -> bool
+    def dropped?: (Prism::StatementsNode, Prism::Node) -> bool
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def asks?: (Prism::CallNode) -> bool
+
+    # Whether the text gives a key that no typed read asks for.
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> bool
+    def other_key?: (Prism::ArgumentsNode?) -> bool
+
+    # Whether a call that is handed the parameters only reads them: each def
+    # of the app with its name does, by the parameter that takes them.
+    # @rbs arguments: Prism::ArgumentsNode
+    # @rbs node: Prism::Node
+    # : (Prism::ArgumentsNode, Prism::Node) -> bool
+    def handed?: (Prism::ArgumentsNode, Prism::Node) -> bool
+
+    # The calls by which a class may hand on a variable that its text does not
+    # name, or take a method from elsewhere.
+    HANDS: Set[Symbol]
+
+    # Whether a class of the library keeps what `new` takes at the place in a
+    # variable that it only reads. Its one text has to show all of it.
+    # @rbs receiver: Prism::Node?
+    # @rbs at: Integer
+    # : (Prism::Node?, Integer) -> bool
+    def makes?: (Prism::Node?, Integer) -> bool
+
+    # @rbs write: Prism::InstanceVariableWriteNode
+    # : (Prism::InstanceVariableWriteNode) -> bool
+    def dropped_write?: (Prism::InstanceVariableWriteNode) -> bool
+
+    # Whether a node of such a class leaves the variables that hold the
+    # parameters as they are, and names no other way to a request.
+    # @rbs node: Prism::Node
+    # @rbs held: Set[Symbol]
+    # : (Prism::Node, Set[Symbol]) -> bool
+    def reads_held?: (Prism::Node, Set[Symbol]) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def writes_key?: (Prism::Node) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def spelled_name?: (Symbol) -> bool
+
+    # Whether a def only reads the value of its parameter at the place.
+    # @rbs body: Prism::DefNode
+    # @rbs at: Integer
+    # : (Prism::DefNode, Integer) -> bool
+    def kept?: (Prism::DefNode, Integer) -> bool
+
+    # A bare super hands every parameter on.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def super?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def binds?: (Prism::Node) -> bool
+
+    # The last names of the classes that the texts define.
+    # : () -> Set[String]
+    def classes: () -> Set[String]
+
+    # : () -> Hash[Symbol, Array[Method]]
+    def defs: () -> Hash[Symbol, Array[Method]]
+  end
+end

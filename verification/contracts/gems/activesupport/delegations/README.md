@@ -6,7 +6,7 @@ What an app's own `delegate` lines give: `delegate :name, to: :customer`, `deleg
 
 - `delegate :name, to: :target` defines a public method that calls `name` once on the target, with every argument and the block, and returns what that returns.
 - With `allow_nil: true`, the method returns nil when the target is nil. Without it, a nil target raises `ActiveSupport::DelegationError`. In both cases, when nil itself answers the name (`to_s`, `inspect`), the method calls it on nil.
-- So the gem types such a method by the method it calls, in the rounds that read the app's own methods (`Sigfactory.types_from_bodies = true`). The target is a method or an instance variable of the same class whose type the gem decided, and that type is one class, maybe with nil. The method then returns what that class's method of the name returns, with nil only where `allow_nil: true` is given and the target can be nil. Any other target stays untyped, with the reason.
+- So the gem types such a method by the method it calls, in the rounds that read the app's own methods (`Sigfactory.infer_types = true`). The target is a method or an instance variable of the same class whose type the gem decided, and that type is one class, maybe with nil. The method then returns what that class's method of the name returns, with nil only where `allow_nil: true` is given and the target can be nil. Any other target stays untyped, with the reason.
 
 ## What the gem ships
 

@@ -1,0 +1,5 @@
+- `sigfactory check` no longer says that a local is nil where the lines above rule it out: a local first written as nil and written again in a block (`tags ||= Tag.none; tags.or!(...)`), and `$?` after a line that ran a process. A read that can still find the nil is reported as before.
+- `sigfactory check` knows that a parsed URI with a host has a path, and that `Open3`'s methods take a hash of environment variables first.
+- With `Sigfactory.check_tests = true`, the names that only the object a block runs on answers are no longer refused: an attribute of a factory in another attribute's block, a `let` that every nested group declares for the group around it, and a module's own method in the `setup` block of its `self.included`. A name that nothing around declares is still refused.
+- A record's association to its own model, such as the parent of a comment, stays tested on a record that may not be saved: `parent && parent.depth` is no longer refused there.
+- `note.body << text` after a line that wrote a string to `note.body` is no longer refused for a nil, where the app defines neither method itself.

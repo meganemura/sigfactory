@@ -30,6 +30,8 @@
 require "digest"
 require "json"
 require "time"
+require_relative "../../lib/sigfactory/message_shape"
+require_relative "target_patch"
 
 module Ledger
   VERDICTS = %w[real false unsure asks].freeze
@@ -43,7 +45,7 @@ module Ledger
   # in a template whose line the handler did not give: it is keyed by the
   # whole file, so any change to the file ungrades it.
   def self.key(target:, path:, code:, message:, line:, column:, lines:)
-    place_key(target:, path:, code:, message: shape(message), line:, column:, lines:)
+    place_key(target:, path:, code:, message: Sigfactory::MessageShape.of(message), line:, column:, lines:)
   end
 
   def self.place_key(target:, path:, code:, message:, line:, column:, lines:)
@@ -58,103 +60,15 @@ module Ledger
 
   def self.digest(parts) = Digest::SHA256.hexdigest(JSON.generate(parts)).slice(0, 16)
 
-  # The message as the key reads it. Between two runs the checker can
-  # print one type in two ways: the members of a union or an intersection
-  # in another order, and a fresh type variable with another number, since
-  # the counter moves with all the code checked before. The key reads
-  # neither, so a place keeps its verdict when only those moved.
-  #
-  # It numbers the fresh variables of the whole message by where they
-  # first stand, sorts the members of each type, and does both again,
-  # since sorting can move the first.
-  def self.shape(message)
-    2.times { message = fresh(message).gsub(/`([^`]*)`/) { "`#{sorted(Regexp.last_match(1))}`" } }
-    message
-  end
-
-  def self.fresh(text)
-    numbers = {}
-    text.gsub(/\b([A-Z]\w*)\((\d+)\)/) { "#{$1}(#{numbers[$2] ||= numbers.size + 1})" }
-  end
-
-  OPENING = { "(" => ")", "[" => "]", "{" => "}" }.freeze
-
-  # The text with the members of each union and intersection sorted, in
-  # every group and at the top. Text whose brackets do not close is kept
-  # as it is.
-  def self.sorted(text)
-    out = +""
-    at = 0
-    while at < text.size
-      char = text[at]
-      unless OPENING.key?(char)
-        out << char
-        at += 1
-        next
-      end
-      close = closing(text, at)
-      return text unless close
-
-      out << char << members(sorted(text[at + 1...close])) << text[close]
-      at = close + 1
-    end
-    members(out)
-  end
-
-  def self.closing(text, from)
-    stack = []
-    (from...text.size).each do |at|
-      char = text[at]
-      if OPENING.key?(char)
-        stack << OPENING[char]
-      elsif OPENING.value?(char)
-        return nil unless stack.pop == char
-        return at if stack.empty?
-      end
-    end
-    nil
-  end
-
-  # A group's members in order, when the group is one union or one
-  # intersection. A list (parameters, type arguments) is not reordered.
-  def self.members(text)
-    return text unless split(text, ", ").size == 1
-
-    [" | ", " & "].each do |sign|
-      parts = split(text, sign)
-      return parts.sort.join(sign) if parts.size > 1
-    end
-    text
-  end
-
-  # The parts of text between each sign that is outside every bracket.
-  def self.split(text, sign)
-    parts = [+""]
-    depth = 0
-    at = 0
-    while at < text.size
-      char = text[at]
-      depth += 1 if OPENING.key?(char)
-      depth -= 1 if OPENING.value?(char)
-      if depth.zero? && text[at, sign.size] == sign
-        parts << +""
-        at += sign.size
-        next
-      end
-      parts.last << char
-      at += 1
-    end
-    parts
-  end
-
-  # The lines of a file of the checkout, cached by path.
+  # The lines of a file of the checkout, with the target's patch in it as a
+  # run reads it, cached by path.
   class Checkout
     def initialize(root) = (@root = root; @files = {})
 
     def lines(path)
       @files.fetch(path) do
         file = File.join(@root, path)
-        @files[path] = File.file?(file) ? File.readlines(file, chomp: true, encoding: "UTF-8") : nil
+        @files[path] = File.file?(file) ? TargetPatch.read(@root, path).lines(chomp: true) : nil
       end
     end
 

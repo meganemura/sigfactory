@@ -1,0 +1,171 @@
+# Generated from lib/sigfactory/binding_uses.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a library's Ruby text in, the first line where it takes the
+  # Binding of someone else's frame, such as `block.binding`, and may write
+  # a local through it, out. Reflect asks it of the files the booted app has
+  # loaded, and FrameWrites counts the answer as it counts such a place in
+  # the app's own text. It knows Prism and nothing of files or gems.
+  #
+  # A place is quiet only where the text shows that nothing but a read
+  # follows: a Binding kept, returned, or passed on may be written through
+  # by code far from it. A template engine that runs a template in a Binding
+  # its caller hands it takes none itself; the caller's text shows that one.
+  module BindingUses
+    # What a Binding answers and no local changes by.
+    READS: Array[Symbol]
+
+    # The gems whose purpose is to let a person at a prompt run code in a
+    # frame. They hold Bindings everywhere, and write a local only when that
+    # person types the write.
+    PROMPTS: Array[String]
+
+    # Active Support's assertions that run a string their caller hands them
+    # in the frame of the caller's block, and the file that defines them. The
+    # string stands in the app's own text, so FrameWrites reads it there and
+    # the file is quiet: every other Binding it takes would count.
+    ASSERTIONS: Array[Symbol]
+
+    ASSERTIONS_FILE: String
+
+    # A text with none of these takes no Binding, so it is not parsed.
+    MAY: Regexp
+
+    # The calls whose handler gets the Binding of each line that runs.
+    TRACES: Array[Symbol]
+
+    # The calls that run a string in the frame they stand in.
+    EVALS: Array[Symbol]
+
+    # The calls that run their block with the receiver as self. Only the
+    # block that a method takes is known to be a Proc: Rack and Sprockets
+    # take a binding so of an object of their own.
+    ON_SELF: Array[Symbol]
+
+    # The calls that run a method object on the object they are given.
+    BINDS: Array[Symbol]
+
+    # What a string of code may call to write a local with no write of its
+    # own, by a call or by a name.
+    RUNS: Array[Symbol]
+
+    # The calls that take the name of the method to call.
+    BY_NAME: Array[Symbol]
+
+    # A bare `binding` in a method that a Proc answers may be the frame of a
+    # caller's block too. A text shows that only of a method it puts on one
+    # object, as `def block.frame`; of the others Reflect asks the methods
+    # themselves (own?), since a class may be opened under any name.
+    # @rbs text: String
+    # @rbs asserts: bool
+    # : (String, ?asserts: bool) -> Integer?
+    def self.writer: (String, ?asserts: bool) -> Integer?
+
+    # The first line that may write a local of any frame, and the first one
+    # that reaches a frame only through a block of it, as `block.binding`
+    # does: a def that holds no block keeps its locals from that one. The
+    # receiver may be a TracePoint, which has the Binding of any frame, so
+    # who asks has to see that nothing hands the text one (traces?).
+    # @rbs text: String
+    # @rbs asserts: bool
+    # : (String, ?asserts: bool) -> [Integer?, Integer?]
+    def self.places: (String, ?asserts: bool) -> [ Integer?, Integer? ]
+
+    # What gives the Binding of any frame: a trace, and the inspector of
+    # frames that the gem debug_inspector writes in C, as binding_of_caller uses.
+    ANY_FRAME: Regexp
+
+    # Whether a text names what gives the Binding of a frame that holds no
+    # block. A comment counts too: the words are rare.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.traces?: (String) -> bool
+
+    # The locals of a method that hold the block it takes: its parameter,
+    # and each one that another of them is written to.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def self.given: (Prism::DefNode) -> Set[Symbol]
+
+    # The nodes a condition only tests.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.tested: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether the method that a text writes on the line may take the Binding
+    # of the object that answers it, which is the frame of the block where
+    # that object is a Proc. A line with no def or block on it is of a
+    # method made from a string, so any `binding` in the text counts.
+    # @rbs text: String
+    # @rbs line: Integer
+    # : (String, Integer) -> bool
+    def self.own?: (String, Integer) -> bool
+
+    # Whether the call gives the Binding of a frame that is not the call's
+    # own. A bare `binding` is the text's own frame, except in a method of
+    # a Proc, where it is the Proc's.
+    # @rbs node: Prism::CallNode
+    # @rbs in_proc: bool
+    # : (Prism::CallNode, bool) -> bool
+    def self.gives?: (Prism::CallNode, bool) -> bool
+
+    # What gives a trace's Binding, its fifth value, on without its name.
+    HANDS_ON: Array[singleton(Prism::Node)]
+
+    # Whether a trace gets a handler that never reads the Binding it
+    # is called with: nil, which ends a trace, a lambda, or a method that the
+    # text defines, as in `set_trace_func method(:trace).to_proc`.
+    # @rbs handler: Prism::Node?
+    # @rbs tree: Prism::Node
+    # : (Prism::Node?, Prism::Node) -> bool
+    def self.drops?: (Prism::Node?, Prism::Node) -> bool
+
+    # @rbs parameters: Prism::Node?
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?, Prism::Node?) -> bool
+    def self.ignores?: (Prism::Node?, Prism::Node?) -> bool
+
+    # Whether a symbol or a string is the name `binding`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.named?: (Prism::Node?) -> bool
+
+    # The arguments of a call that name a method it calls, or makes another
+    # method call. Any other use of the word, as in a lexer's list of
+    # Ruby's own methods or the name of an option, is data.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.handed: (Prism::CallNode) -> Array[Prism::Node]
+
+    # The names in an argument of a delegation: Active Support takes them one
+    # by one, and Forwardable as the key of the object they go to, alone or
+    # in a list.
+    # @rbs argument: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.delegated: (Prism::Node) -> Array[Prism::Node]
+
+    # Whether an object that code runs on may be a Proc the caller made: it
+    # is no constant and not the text's own self.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.other?: (Prism::Node?) -> bool
+
+    # The path of a constant as written, with no `::` in front.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.constant: (Prism::Node?) -> String?
+
+    # Whether an argument of one of ASSERTIONS may hand it a string that
+    # writes a local: a list or a hash holds several, and a lambda runs in
+    # its own text.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.writes?: (Prism::Node) -> bool
+
+    # Whether a string of code, written out, writes no local of the frame it
+    # runs in and hands that frame on to nothing.
+    # @rbs code: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.reads?: (Prism::Node?) -> bool
+  end
+end

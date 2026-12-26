@@ -1,0 +1,188 @@
+# Generated from lib/sigfactory/names/app_paths.rb with RBS::Inline
+
+module Sigfactory
+  class AppPaths
+    # What stands for the app's root in a path. No file name holds it, so
+    # what is put together from another folder never looks like the app's.
+    ROOT: String
+
+    # What a text may call on `Rails` with no change to the folder it says.
+    # Any other call may stub it or give it methods, so this names what is
+    # left alone.
+    READS: Set[Symbol]
+
+    # The classes whose methods put a path together, and those methods.
+    MAKERS: Array[String]
+
+    JOINERS: Set[Symbol]
+
+    # The calls that give a class or its own object methods.
+    OPENERS: Set[Symbol]
+
+    # The calls of a test that put another body in place of a method's.
+    STUBS: Set[Symbol]
+
+    # The words that RSpec puts such a call behind, and those that name the
+    # object it is for.
+    SAYS: Set[Symbol]
+
+    FOR: Set[Symbol]
+
+    # What Rails.root is read through, by the name that gives each. A text
+    # may only read one of them or set an option of it: any other use may
+    # give the configuration a root of its own.
+    THROUGH: Set[Symbol]
+
+    # The calls on one that give it methods, or hand it to other code.
+    HANDS: Set[Symbol]
+
+    # The names that say, as a symbol or a string that a call is given, that
+    # the call may change what a path stands on.
+    NAMED: Set[String]
+
+    ROOTS: Set[Symbol]
+
+    # The names of the methods and constants that the trees define, and of
+    # the writers they call. `Rails`, `File`, and `Pathname` are among them
+    # too where a text may give one of them other methods without opening
+    # it: a def on it, a stub, `class << Rails`, or `allow(Rails)`. So is
+    # `Rails` where a text may move the root of its configuration. A class
+    # that `class Shelf::File` opens is found by `File` alone only in the body
+    # of Shelf or where Shelf is mixed in, so the name counts only where a
+    # text does more with Shelf than name what is in it or call it.
+    # : (Array[Prism::Node]) -> Set[String]
+    def self.defined: (Array[Prism::Node]) -> Set[String]
+
+    # The names of the constants that a text may open, mix in, or hand on, and
+    # those that a symbol or a string may name.
+    # : (Prism::Node) -> Set[String]
+    def self.spaces: (Prism::Node) -> Set[String]
+
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[String]
+    def self.defined_in: (Prism::Node) -> Set[String]
+
+    # The calls that stub a method of the constant that the text names there:
+    # `allow(StoryImage).to receive(:new).with(one)`, `Mailer.stubs(:new)`,
+    # and a stub that only runs the method as it was, on any constant.
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.stubs_of_another: (Prism::CallNode) -> Array[Prism::Node]
+
+    # Whether a stub is `receive(:join).and_call_original` and no more.
+    # : (Prism::Node?) -> bool
+    def self.as_it_was?: (Prism::Node?) -> bool
+
+    # Whether the node is a constant by another name than `Rails` and MAKERS.
+    # : (Prism::Node?) -> bool
+    def self.another?: (Prism::Node?) -> bool
+
+    # The name of a constant at the top, nil for any other node.
+    # : (Prism::Node?) -> String?
+    def self.top: (Prism::Node?) -> String?
+
+    # The names of `Rails` and MAKERS that a call may give other methods.
+    # : (Prism::CallNode) -> Array[String]
+    def self.changed: (Prism::CallNode) -> Array[String]
+
+    # The names that the arguments of a stub spell.
+    # : (Array[Prism::Node]) -> Array[Symbol]
+    def self.spelled: (Array[Prism::Node]) -> Array[Symbol]
+
+    # Whether the node is what Rails.root is read through: `Rails.application`,
+    # `Rails.configuration`, the `config` of one of them, or what `tap` gives.
+    # : (Prism::Node?) -> bool
+    def self.through?: (Prism::Node?) -> bool
+
+    # Whether the node does more with it than read a value of it or set one:
+    # it gives it methods, or hands it to other code. An app may open
+    # `class << Rails.application` for methods of its own.
+    # : (Prism::Node) -> bool
+    def self.hands_through?: (Prism::Node) -> bool
+
+    # Whether a block with one parameter does no more with it than read a
+    # value of it or set one.
+    # : (Prism::Node?) -> bool
+    def self.only_reads?: (Prism::Node?) -> bool
+
+    # Whether the class or module defines a method that Rails.root is read
+    # through, where the application or its configuration may answer it. An
+    # app has a `config` of its own in a class that is neither.
+    # : (Prism::ClassNode | Prism::ModuleNode) -> bool
+    def self.roots?: (Prism::ClassNode | Prism::ModuleNode) -> bool
+
+    # Whether the call only starts the app, as `run Rails.application` does in
+    # a rackup file, or gives it to a session of Rails' own integration tests.
+    # : (Prism::CallNode) -> bool
+    def self.starts?: (Prism::CallNode) -> bool
+
+    # Whether a body defines one of ROOTS, in no class or module within it.
+    # : (Prism::Node?) -> bool
+    def self.defines_root?: (Prism::Node?) -> bool
+
+    # Whether the node hands `Rails` itself to other code, which may change
+    # it: anywhere but as the receiver of a call or the space of a constant.
+    # : (Prism::Node) -> bool
+    def self.hands_rails?: (Prism::Node) -> bool
+
+    @following: Set[Symbol]
+
+    @locals: (^(Symbol) -> Array[Prism::Node]?)?
+
+    @linked: bool
+
+    @own: ^(String) -> bool
+
+    @program: Prism::Node?
+
+    @path: String?
+
+    # path is the text's own, and program its tree. own says whether a text
+    # of the app defines a method or a constant of a name. linked says that
+    # some of the texts are run through a link. locals gives the values that
+    # the text gives a local, nil where one is not shown.
+    # @rbs path: String?
+    # @rbs program: Prism::Node?
+    # @rbs own: ^(String) -> bool
+    # @rbs linked: bool
+    # @rbs locals: (^(Symbol) -> Array[Prism::Node]?)?
+    # : (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?) -> void
+    def initialize: (String?, Prism::Node?, own: ^(String) -> bool, ?linked: bool, ?locals: (^(Symbol) -> Array[Prism::Node]?)?) -> void
+
+    # The path from the app's root that a value gives, nil where the text
+    # does not settle it. A path that starts at no known folder depends on
+    # where the process runs, or on Ruby's load path.
+    # : (Prism::Node?) -> String?
+    def placed: (Prism::Node?) -> String?
+
+    # : (String?) -> String?
+    def cleaned: (String?) -> String?
+
+    # The text of a path, with ROOT for the app's root, nil where a part of
+    # it is not shown, or starts at the root of the file system or at home.
+    # : (Prism::Node?) -> String?
+    def resolve: (Prism::Node?) -> String?
+
+    private
+
+    # The path that a call puts together.
+    # : (Prism::CallNode) -> String?
+    def joined: (Prism::CallNode) -> String?
+
+    # What a method of File makes of paths.
+    # : (Symbol, Array[String]) -> String?
+    def of_file: (Symbol, Array[String]) -> String?
+
+    # The parts, nil where one of them is not known.
+    # : (Array[String?]) -> Array[String]?
+    def together: (Array[String?]) -> Array[String]?
+
+    # Whether `root` on the receiver is the folder of the app: `Rails.root`,
+    # or `root` in the body of the application's class.
+    # : (Prism::Node?) -> bool
+    def root?: (Prism::Node?) -> bool
+
+    # Whether the text goes to another folder while it runs.
+    # : () -> bool
+    def moves?: () -> bool
+  end
+end

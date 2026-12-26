@@ -1,0 +1,123 @@
+# Generated from lib/sigfactory/outside_renders.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a text of the app in, the renders out that something other than
+  # self runs and that may be a controller's: `HeldController.render(:show)`,
+  # `HeldController.renderer.new.then { |one| one.render(:show) }`, a send of
+  # the name, a delegate of it. Such a render runs a page with no callback
+  # and no action before it, so what they write is nil there. ViewVariables
+  # counts each beside the renders on self.
+  #
+  # `render` is also what a Markdown renderer or a component is asked, and
+  # those run no page of the app. So a receiver counts where its own words,
+  # or those around a local of its def, name a controller, a mailer, or
+  # Action View, and every other receiver counts too as soon as a text hands
+  # a controller's class, renderer, or object on as a value (hands_on?). A
+  # class that a text looks up by a name it computes, and keeps where no word
+  # says controller, is the way this does not see
+  # (docs/open-questions/controllers-looked-up-by-a-name.md).
+  #
+  # It knows Prism and nothing of the facts, the checker, or files.
+  module OutsideRenders
+    RENDERS: Array[Symbol]
+
+    # The calls that run a method by the name they are given.
+    SENDS: Array[Symbol]
+
+    # The macros that give a method of that name to another object.
+    HANDS: Array[Symbol]
+
+    # A receiver whose words say that it may render a page.
+    NAMING: Regexp
+
+    # A constant that names such a class, or one that they all come from.
+    CLASS: Regexp
+
+    # The calls on the class that give the class, an object of it, or its
+    # renderer.
+    GIVES: Array[Symbol]
+
+    # The calls that only ask about the class they are given.
+    ASKS: Array[Symbol]
+
+    # The names that change the folders in which a controller finds a page, or
+    # what a render is given once it is called.
+    FOLDERS: Regexp
+
+    # A render, with what it stands on.
+    class Found < Data
+      attr_reader call(): Prism::CallNode
+
+      attr_reader sent(): bool
+
+      attr_reader named(): bool
+
+      def self.new: (Prism::CallNode call, bool sent, bool named) -> instance
+                  | (call: Prism::CallNode, sent: bool, named: bool) -> instance
+
+      def self.members: () -> [ :call, :sent, :named ]
+
+      def members: () -> [ :call, :sent, :named ]
+    end
+
+    # @rbs text: String
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
+
+    # Whether the text hands a controller's class, or what that class gives,
+    # to anything but a call on it.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.hands_on?: (String) -> bool
+
+    # Whether the text names what changes the folders of a page.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.moves_pages?: (String) -> bool
+
+    # The nodes below one, each with whether a class of a controller there
+    # goes nowhere from it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[Prism::Node, bool]]
+    def self.children: (Prism::Node) -> Array[[ Prism::Node, bool ]]
+
+    # The nodes right below one whose value goes nowhere from it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node?]
+    def self.still: (Prism::Node) -> Array[Prism::Node?]
+
+    # Whether a block only calls methods on its one parameter, none of which
+    # gives the class on.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.asked_in_turn?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs around: String -- the def that holds the node, or the whole text
+    # : (Prism::Node, String) -> Array[Found]
+    def self.walk: (Prism::Node, String) -> Array[Found]
+
+    # Whether the words around the receiver of a call say that it may render
+    # a page of the app, and nil for a call on self.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    # : (Prism::CallNode, String) -> bool?
+    def self.on_page?: (Prism::CallNode, String) -> bool?
+
+    # The render that a call runs on something other than self, if any.
+    # @rbs call: Prism::CallNode
+    # @rbs around: String
+    # : (Prism::CallNode, String) -> Found?
+    def self.render: (Prism::CallNode, String) -> Found?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.render_name?: (Prism::Node) -> bool
+
+    # A local, or a parameter of a block, holds what its def gave it.
+    # @rbs receiver: Prism::Node
+    # @rbs around: String
+    # : (Prism::Node, String) -> bool
+    def self.named?: (Prism::Node, String) -> bool
+  end
+end

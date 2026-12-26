@@ -1,0 +1,1 @@
+- `sigfactory rbs` no longer gives an instance variable a type that leaves out a write in code the checker does not read, such as a branch of `case ... in`, `(@a = 1) => Integer`, or `x&.count ||= (@a = 1)`. The variable stays `untyped`, and `sigfactory untyped` names the write. A `return` in such code is counted the same way.

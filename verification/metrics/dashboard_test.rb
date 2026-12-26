@@ -66,7 +66,7 @@ class DashboardTest < Minitest::Test
     page = Dashboard.page(Dashboard.runs(history))
     kept = page[page.index("<details")..]
 
-    assert_includes kept, "Rename (goal 2)"
+    assert_includes kept, "Safe renames"
     assert_includes kept, "goal 90%"
     assert_includes kept, %(parcels.json">40%</a>)
   end
@@ -117,7 +117,7 @@ class DashboardTest < Minitest::Test
   def test_what_the_types_stand_on_comes_from_the_newest_run_that_split_them
     split = kpi(50).merge("gamma" => { "methods_typed" => 40, "unconditional" => 30, "conditional" => 10 })
     page = Dashboard.page(Dashboard.runs(history + line("2026-12-16T0100Z-ddddddd", "parcels" => { "status" => 0, "kpi" => split })))
-    found = page[page.index('id="types-methods"')...page.index('id="types-untyped-calls"')]
+    found = page[page.index('id="types-methods"')...page.index('id="check-false"')]
 
     assert_includes found, "What the gem's types stand on"
     assert_includes found, %(<span class="sure" style="width: 75.0%"></span><span class="assumed" style="width: 25.0%"></span>)
@@ -151,8 +151,8 @@ class DashboardTest < Minitest::Test
     assert_includes found, "25 + 15 of 100"
     causes = found[found.index("What would raise it")..]
     assert_operator causes.index(">Redefined<"), :<, causes.index(">Dynamic finders<"), "the cause that frees the most comes first"
-    assert_includes causes, %(<th scope="row" class="cause">Redefined</th><td class="num">+2</td><td class="num">+12</td><td class="num dim">40</td>)
-    assert_includes causes, %(<th scope="row" class="cause">Dynamic finders</th><td class="num dim">–</td><td class="num">+5</td>)
+    assert_includes causes, %(<th scope="row" class="cause" translate="no">Redefined</th><td class="num">+2</td><td class="num">+12</td><td class="num dim">40</td>)
+    assert_includes causes, %(<th scope="row" class="cause" translate="no">Dynamic finders</th><td class="num dim">–</td><td class="num">+5</td>)
     refute_includes Dashboard.page(Dashboard.runs(history)), "What would raise it", "no run counted the slots yet"
   end
 

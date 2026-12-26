@@ -1,0 +1,189 @@
+---
+title: "Try it · Chat 4: Run it on your app"
+---
+
+::: summary In this chat
+Sora adds sigfactory to a Rails app, reads the first result, and runs it in CI.
+:::
+
+## 1. Install
+
+**Sora**: Where do I start?
+
+**Haru**: Add it to the development group of your `Gemfile`, and run two commands.
+
+```ruby
+group :development do
+  gem "sigfactory", require: false
+end
+```
+
+```sh
+bundle install
+bundle exec sigfactory init
+```
+
+**Haru**: You need Ruby 3.4 or later. sigfactory is not at 1.0 yet, so try it on your own machine first.
+
+**Sora**: Will I see the same results as in this chat?
+
+**Haru**: Not with 0.3.0, the version that is released now. These chats are checked with the version on GitHub that we are working on.
+To try that one, change the `gem` line to this:
+
+```ruby
+gem "sigfactory",
+  github: "meganemura/sigfactory",
+  require: false
+```
+
+**Haru**: `init` also starts your app once.
+
+**Sora**: It starts my app? I thought it only reads code.
+
+**Haru**: To check your code, sigfactory only reads it. That is why people call it static analysis.
+sigfactory starts the app before that, to prepare.
+
+**Haru**: A Rails model gets methods like `email` after the app starts.
+They are not written anywhere in the code of the model.
+
+**Haru**: So sigfactory asks the running app which models and methods it has, and writes the answers to a file. [Chat 6](the-running-app.md) says more.
+
+::: note
+If your app uses Rails 8.1 or later with SQLite or PostgreSQL, your database can usually stay off. sigfactory reads the tables from `db/schema.rb` or `db/structure.sql`.
+Keep the database running if those files do not settle every table (a database view, for example), if your Rails is older, or if you use another database such as MySQL.
+:::
+
+**Sora**: It works! It printed a lot.
+
+```
+wrote Steepfile
+wrote config/sigfactory.rb
+wrote .sigfactory/facts.json (8 models)
+wrote 636 files in sig/sigfactory
+wrote .sigfactory/baseline.json
+```
+
+**Haru**: This is what the sample shop app prints. It took less than a minute.
+
+**Sora**: 636 files! Do I have to read them?
+
+**Haru**: No. sigfactory writes those files and keeps them up to date. You never edit them.
+
+::: note
+If you already use RBS or Steep: your `Steepfile`, the RBS you wrote, and your RBS collection stay as they are. sigfactory writes only what they do not have.
+It writes ordinary RBS, so `steep check` can read it too. `sigfactory check` runs a type checker inside, and says the result in the words of your models.
+:::
+
+## 2. The first result
+
+**Sora**: Then it said this.
+
+```
+Order has no column staus.
+Did you mean status?
+1 diagnostic (33 in the baseline)
+```
+
+**Sora**: A diagnostic must be a finding. I will fix the typo. But what is "33 in the baseline"?
+
+**Haru**: When you add a check to an app that already exists, it often finds many things on the first day.
+What if you had to fix all of them before you could use it?
+
+**Sora**: I would give up.
+
+**Haru**: So the findings about the code you already have go into a list, called the **baseline**.
+From then on, you see only what is new.
+
+::: big
+Protect the code
+from today on
+:::
+
+**Sora**: Does my typo go into the baseline and disappear?
+
+**Haru**: No. A wrong column or association never goes there. You see it every time until you fix it.
+
+**Haru**: The baseline holds other findings about types, such as "you call `name` on something that may be `nil`". It also holds notices that a call could not be checked. The next chat is about those.
+
+**Sora**: What if the finding itself is wrong? Will I see it forever?
+
+**Haru**: Write `# steep:ignore` at the end of the line, and that line stays quiet.
+
+## 3. Every day
+
+**Sora**: I changed it to `status`.
+
+```
+$ bundle exec sigfactory check
+0 diagnostics (31 in the baseline)
+```
+
+**Haru**: +🎉
+
+**Sora**: 33 became 31.
+
+**Haru**: The line you fixed looks like this.
+
+```ruby
+Order.where(customer: @customer, status: %w[paid shipped])
+     .order(placed_at: :desc).includes(:line_items)
+```
+
+**Haru**: While `where` was wrong, the `.order` and `.includes` after it counted as "could not be checked". After your fix, sigfactory can check those two as well.
+
+**Haru**: `check` counts only what is still there. To take the 2 solved ones out of the file, run `sigfactory baseline`.
+
+::: pin
+| When | Command |
+| --- | --- |
+| You wrote some code | `sigfactory check` |
+| You solved something from the baseline | `sigfactory baseline` |
+| In CI | `sigfactory check --frozen` |
+:::
+
+**Sora**: Do I have to make the RBS again before `check`?
+
+**Haru**: `check` does it. If you add a column, the next `check` notices and asks the app again.
+
+## 4. In CI
+
+**Haru**: CI is the service that runs your tests and checks each time you push, on GitHub for example.
+
+**Sora**: What does `--frozen` change?
+
+**Haru**: It never changes the RBS. It asks the app, as `check` does, and compares the RBS that you committed with what the app gives now.
+
+**Sora**: What if I forget to commit the new RBS?
+
+**Haru**: It names a file that is old, and stops.
+
+```
+$ bundle exec sigfactory check --frozen
+sigfactory: sig/sigfactory/order.rbs is not
+what sigfactory rbs writes here
+(Ruby 4.0, RAILS_ENV development);
+run sigfactory rbs and commit sig/sigfactory/
+```
+
+**Haru**: So commit `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`.
+
+**Sora**: All 636 files?
+
+**Haru**: Yes. Then you can read the types without starting the app, and a diff shows how they change.
+The answers from the app, `facts.json`, stay out of git. sigfactory makes them again when they are missing.
+
+**Sora**: :ok:
+
+::: unpin
+:::
+
+::: summary What Sora learned
+- `init` does everything from the settings to the first check.
+- Findings about old code go into the baseline. You see only new mistakes.
+- A wrong column or association never goes into the baseline.
+- CI runs `check --frozen`. It stops when the committed RBS is old.
+:::
+
+**Sora**: I wrote a new class, and it says it cannot check it.
+
+**Haru**: Let's fix that in [the next chat](unknowns.md).

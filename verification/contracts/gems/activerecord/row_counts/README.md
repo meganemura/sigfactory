@@ -4,10 +4,10 @@ What `update_all` and `delete_all` give: `Order.where(paid: false).update_all(pa
 
 ## What the gem ships
 
-The types are the ones the gem ships (`gives`), for the relation class and the collection class that Active Record makes for each model, and for the model's own object:
+The types are the ones the gem ships (`gives`), for the relation class, the relation class of an association, and the collection class that Active Record makes for each model, and for the model's own object:
 
-- `update_all` on a relation, a collection, and the model takes one argument and gives an Integer.
-- `delete_all` on a relation and on the model takes none and gives an Integer.
+- `update_all` on a relation, a relation of a collection (`customer.orders.where(...)`), a collection, and the model takes one argument and gives an Integer.
+- `delete_all` on a relation, a relation of a collection, and the model takes none and gives an Integer.
 
 A relation made with `none` gives 0 without a statement. Any other gives what the connection's `update` or `delete` gives, which is the adapter's count of the rows the statement changed. The count is the adapter's, so the types are filled only with the models of an app where every database configuration of every environment, and every model's own configuration, names SQLite3's adapter class itself, and that class answers each method on the way with Active Record's own def (`sqlite_models`). Elsewhere they stay untyped.
 
@@ -17,7 +17,7 @@ Where a premise does not hold, or the app holds another method under the name, t
 
 ## What it stands on
 
-- The marker lines of `stands_on` in the locked Active Record: the relation's `update_all` and `delete_all`; the model's and the pool's `with_connection`; the methods the query cache writes on the abstract adapter, which call super; `update`, `delete`, `exec_update`, `exec_delete`, `internal_execute`, and `raw_execute` of `DatabaseStatements`; the adapter's `log` and `with_raw_connection`; SQLite3's `perform_query` and `affected_rows`; and `Result.empty` and `Result#initialize`. `internal_execute` passes no `batch:`, so `perform_query` takes the path that sets the count: `raw_connection.changes` where `total_changes` moved, and 0 otherwise. Active Support's `instrument` gives its block's value.
+- The marker lines of `stands_on` in the locked Active Record: the relation's `update_all` and `delete_all`; the model's and the pool's `with_connection`; the methods the query cache writes on the abstract adapter, which call super; `update`, `delete`, `exec_update`, `exec_delete`, `internal_execute`, and `raw_execute` of `DatabaseStatements`; the adapter's `log` and `with_raw_connection`; SQLite3's `perform_query` and `affected_rows`; and `Result.empty` and `Result#initialize`. `internal_execute` passes no `batch:`, so `perform_query` takes the path that sets the count: `raw_connection.changes` where `total_changes` moved, and 0 otherwise. Active Support's `instrument` gives its block's value. Rails 8.2 takes another path: `update` and `delete` make a `QueryIntent`, whose `execute!` has the adapter run `perform_sync_attempt`, which hands `perform_query`'s result to `deliver_result`, and whose `affected_rows` reads the count from that result. A write whose values are out of range is raised again, so no count is read where there is no result. The contract names both paths, and an app is held to the one its Active Record has. `exec_update` and `exec_delete` stay in Rails 8.2, deprecated and called by neither, so the booted app compares their text itself where the older path runs.
 - The delegate line of `querying.rb` is held by its digest, with the two methods of Active Support that make a method from a `delegate` line.
 - `row_counts_conformance.rb` runs on the booted application, on tables of its own in memory. It runs `update_all` and `delete_all` on a relation, a relation made with `none`, a collection, and the model, on rows and on none, with prepared statements and without, and compares each count with the one the contract is written for. It also checks which def answers each name on each receiver and on the connection.
 

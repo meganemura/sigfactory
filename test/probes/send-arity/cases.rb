@@ -1,6 +1,6 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# A send by a computed name reaches a private method only with as many
-# arguments as it hands on; the cases also run with SIGFACTORY_SEND_ARITY=1.
+# A send by a computed name that passes nothing reaches no private method that
+# requires an argument. One that passes some may run send or method itself.
 CASES = [
   ["SA1 bare send, required parameter", "class Q\n  def get = keep(1)\n  def poke(other, name) = other.send(name)\n  private\n  def keep(value) = value\nend\n", "Q.new.send(:keep, 1)", "Q#keep"],
   ["SA2 send with one value", "class Q\n  def get = keep(1)\n  def poke(other, name, value) = other.send(name, value)\n  private\n  def keep(value) = value\nend\n", "Q.new.poke(Q.new, :keep, \"s\")", "Q#keep"],

@@ -1,0 +1,269 @@
+# Generated from lib/sigfactory/named_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Says which variables a method of the project may write, itself or through
+  # the methods it calls, and which ones a reader reads, both by name. `check`
+  # asks it whether a call between a test of a reader and its next read can
+  # change what the reader gives: `log("sent")` writes nothing that `note`
+  # reads, and `drop`, whose body is `@note = nil`, does.
+  #
+  # A variable stands as it is written (`@note`, `@@count`, `$out`, `LIST`),
+  # and what it holds stands with a `~` after it: `@lines.clear` writes
+  # `@lines~`, which `def last = @lines.last` reads and `def lines = @lines`
+  # does not. `~` alone is what an argument holds, and `*` is anything. An
+  # attribute whose writer no text defines, as a column's, is `.note`:
+  # `self.note = nil`, `update!(note: nil)`, and `self[:note] = nil` write it,
+  # and `save!` writes what the callbacks that the texts name do.
+  #
+  # Methods go by their name alone, on whatever class defines them, but where
+  # the checker says that a call reached a library. So a write that belongs to
+  # another class of the project can count, and one that the text hides (a
+  # library that calls back, a name that comes from data) does not: a finding
+  # needs a reason, and no type stands on what this says.
+  #
+  # Pure: the texts and the checker's calls by place in, the names out. It
+  # knows Prism and nothing of the checker or files.
+  class NamedWrites
+    # What a library's method may change of its receiver, by a name that ends
+    # in neither `!` nor `=`.
+    IN_PLACE: Set[Symbol]
+
+    # The calls that run the method their first argument names, or a text.
+    SENDS: Set[Symbol]
+
+    EVALS: Set[Symbol]
+
+    SETS: Set[Symbol]
+
+    DEFINERS: Array[Symbol]
+
+    # Active Record's writers of the attributes that their keywords, or their
+    # first argument, name, and what saves a row, which runs the callbacks.
+    ASSIGNS: Set[Symbol]
+
+    SAVES: Set[Symbol]
+
+    # What reads the row again, or takes back what was assigned.
+    READS_AGAIN: Set[Symbol]
+
+    CALLBACK: Regexp
+
+    # The name that every callback of the texts goes by.
+    CALLBACKS: Symbol
+
+    ANYTHING: String
+
+    HELD: String
+
+    # What one name's defs do: the variables they write and read, and the
+    # methods they call.
+    class Body < Data
+      attr_reader writes(): Set[String]
+
+      attr_reader reads(): Set[String]
+
+      attr_reader calls(): Set[Symbol]
+
+      def self.new: (Set[String] writes, Set[String] reads, Set[Symbol] calls) -> instance
+                  | (writes: Set[String], reads: Set[String], calls: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :writes, :reads, :calls ]
+
+      def members: () -> [ :writes, :reads, :calls ]
+    end
+
+    @reads: Hash[Symbol, Set[String]]
+
+    @writes: Hash[Symbol, Set[String]]
+
+    @names: Set[Symbol]
+
+    @owned: Set[String]
+
+    @bodies: Hash[Symbol, Array[Body]]
+
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs calls: Hash[[String, Integer, String], Array[Parameters::Call]]
+    # : (Hash[String, String], Hash[[String, Integer, String], Array[Parameters::Call]]) -> void
+    def initialize: (Hash[String, String], Hash[[ String, Integer, String ], Array[Parameters::Call]]) -> void
+
+    # Whether a def, or a reader or writer that Ruby makes, has the name.
+    # : (Symbol) -> bool
+    def defines?: (Symbol) -> bool
+
+    # Whether the declaration is of a method that a text defines.
+    # : (String) -> bool
+    def own?: (String) -> bool
+
+    # Whether the call assigns attributes or saves the row, which writes what
+    # it names and what the callbacks do.
+    # : (Prism::CallNode) -> bool
+    def saves?: (Prism::CallNode) -> bool
+
+    # The variables that a call of the name may write.
+    # : (Symbol) -> Set[String]
+    def writes: (Symbol) -> Set[String]
+
+    # The variables that a call of the name reads.
+    # : (Symbol) -> Set[String]
+    def reads: (Symbol) -> Set[String]
+
+    # What a node of a def writes by itself, without the nodes in it. local
+    # gives what a local of the def holds.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # : (Prism::Node, String, ?Hash[Symbol, Set[String]]) -> Set[String]
+    def written: (Prism::Node, String, ?Hash[Symbol, Set[String]]) -> Set[String]
+
+    private
+
+    # What a reader of the project holds is named after the reader (held)
+    # until every def is read.
+    # @rbs written: Set[String]
+    # : (Set[String]) -> Set[String]
+    def settled: (Set[String]) -> Set[String]
+
+    # The defs a node may call, by name: none where the checker says that the
+    # call reached a library.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Array[Symbol]
+    def called: (Prism::Node, String) -> Array[Symbol]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol]
+    def sent: (Prism::CallNode) -> Array[Symbol]
+
+    # The names of the defs that a call may run: its own, the one it sends, the
+    # writers of the attributes it names, and the callbacks where it saves.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Symbol]
+    def run_by: (Prism::CallNode) -> Array[Symbol]
+
+    # Whether the call reached methods of a library alone.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs path: String
+    # : (Prism::Node, Symbol, String) -> bool
+    def library?: (Prism::Node, Symbol, String) -> bool
+
+    # What a call of a def writes where it is called: what an argument holds
+    # is what the call hands over.
+    # @rbs node: Prism::Node
+    # @rbs written: Set[String]
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # : (Prism::Node, Set[String], Hash[Symbol, Set[String]]) -> Set[String]
+    def given: (Prism::Node, Set[String], Hash[Symbol, Set[String]]) -> Set[String]
+
+    # What a node writes with no method of the project.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # @rbs direct: bool -- whether the caller asks about the node itself, and not about a def that holds it
+    # : (Prism::Node, String, Hash[Symbol, Set[String]], ?direct: bool) -> Set[String]
+    def own_writes: (Prism::Node, String, Hash[Symbol, Set[String]], ?direct: bool) -> Set[String]
+
+    # Whether an attribute written on the receiver may be the object's own:
+    # on self, on an argument, or on any receiver of a node that the caller
+    # asks about. In a def, `customer.note = nil` is the customer's note.
+    # @rbs receiver: Prism::Node?
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # @rbs direct: bool
+    # : (Prism::Node?, Hash[Symbol, Set[String]], bool) -> bool
+    def reaches?: (Prism::Node?, Hash[Symbol, Set[String]], bool) -> bool
+
+    # The attributes that a call of a writer names, each with its new value.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Hash[String, Prism::Node?]
+    def assigned: (Prism::CallNode) -> Hash[String, Prism::Node?]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def changes_receiver?: (Prism::CallNode) -> bool
+
+    # What a value holds, as a write of it says: a variable, a reader of the
+    # project, or a local that holds one. A new object is no one else's.
+    # @rbs node: Prism::Node?
+    # @rbs locals: Hash[Symbol, Set[String]]
+    # : (Prism::Node?, Hash[Symbol, Set[String]]) -> Set[String]
+    def held: (Prism::Node?, Hash[Symbol, Set[String]]) -> Set[String]
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> void
+    def declare: (Prism::Node, Array[String]) -> void
+
+    # @rbs name: Symbol
+    # @rbs nesting: Array[String]
+    # : (Symbol, Array[String]) -> void
+    def own: (Symbol, Array[String]) -> void
+
+    # The methods that Ruby makes from the call, each with the name it stands
+    # for: a variable, or the method an alias gives another name.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[[Symbol, String]]
+    def made: (Prism::CallNode) -> Array[[ Symbol, String ]]
+
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> void
+    def gather: (Prism::Node, String) -> void
+
+    # @rbs name: Symbol
+    # @rbs body: Body
+    # : (Symbol, Body) -> void
+    def add: (Symbol, Body) -> void
+
+    # @rbs node: Prism::DefNode | Prism::BlockNode | Prism::LambdaNode
+    # @rbs path: String
+    # : (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, String) -> Body
+    def body: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, String) -> Body
+
+    # The names of any call in a def but one that reached a library. A write
+    # of a new object's own (`one = Item.new; one.note = 1`) is no one else's.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # : (Prism::Node, String) -> Array[Symbol]
+    def candidates: (Prism::Node, String) -> Array[Symbol]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def read: (Prism::Node) -> Array[String]
+
+    # What the bodies of a name hold, with those of each name they call.
+    # @rbs name: Symbol
+    # @rbs &part: (Body) -> Set[String]
+    # : (Symbol) { (Body) -> Set[String] } -> Set[String]
+    def reach: (Symbol) { (Body) -> Set[String] } -> Set[String]
+
+    # Whether a write gives a value that is not nil for sure.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.given?: (Prism::Node) -> bool
+
+    LITERALS: Array[singleton(Prism::Node)]
+
+    # : (Prism::Node?) -> bool
+    def self.literal?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def self.receiver: (Prism::Node) -> Prism::Node?
+
+    # The locals that only ever hold an object the def made.
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Symbol]
+    def self.fresh: (Array[Prism::Node]) -> Set[Symbol]
+
+    # What the locals of a def hold of the variables, as far as the text of
+    # their writes says: `lines = @lines` holds what @lines does, and an
+    # argument what the caller hands over.
+    # @rbs node: Prism::Node
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::Node, Array[Prism::Node]) -> Hash[Symbol, Set[String]]
+    def self.locals: (Prism::Node, Array[Prism::Node]) -> Hash[Symbol, Set[String]]
+  end
+end

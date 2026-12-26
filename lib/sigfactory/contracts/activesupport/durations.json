@@ -1,0 +1,3222 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#%",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#%@0",
+          "bodies": [
+            "d25c234fe1f1822217d28ce66f64ff8f23832dfbbd2fb28dfc3c7195ba2547c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#raise_type_error@0",
+          "bodies": [
+            "2a92a6d15ec88a1dbf150749319e694f470b7e306a97dfecc0b1a4752b9dd734"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#build@0",
+          "bodies": [
+            "94f3e43e7ffb89a011a1257d7fdf0f3600651ebab6d400022b689783a4809cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "%",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(untyped other)",
+          "type": "(untyped) -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#%",
+            "ActiveSupport::Duration#raise_type_error",
+            "ActiveSupport::Duration::<<self#build"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#raise_type_error"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#build"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#*",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#*@0",
+          "bodies": [
+            "ef1766804fbe319e7b279c6d741f9be3420612f9d67b52d9fddd8b9a512fa3b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#raise_type_error@0",
+          "bodies": [
+            "2a92a6d15ec88a1dbf150749319e694f470b7e306a97dfecc0b1a4752b9dd734"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "*",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(untyped other)",
+          "type": "(untyped) -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#*",
+            "ActiveSupport::Duration#raise_type_error"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#raise_type_error"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#+",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#+@0",
+          "bodies": [
+            "c2d66a180a7ef4f415a185cc5c059f48166a8e76cc500c2e9851b9199227bd52"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "+",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(untyped other)",
+          "type": "(untyped) -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#+"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#-",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#-@0",
+          "bodies": [
+            "109811b5ce4e991a40ad80b52905d333015c754d2b16d97f8f287810e24b7458"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#+@0",
+          "bodies": [
+            "c2d66a180a7ef4f415a185cc5c059f48166a8e76cc500c2e9851b9199227bd52"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#-@@0",
+          "bodies": [
+            "a6cf98fe815bce4414a6be9832e193f55310d870d34f67cc477a07b69066d672"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "-",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(untyped other)",
+          "type": "(untyped) -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#-",
+            "ActiveSupport::Duration#+",
+            "ActiveSupport::Duration#-@"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#+",
+            "ActiveSupport::Duration#-@"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#-@",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#-@@0",
+          "bodies": [
+            "a6cf98fe815bce4414a6be9832e193f55310d870d34f67cc477a07b69066d672"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "-@",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#-@"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#after",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#since@0",
+          "bodies": [
+            "f413ed4733a66d91c4260353f8d9ed7ecabfad4b1d2ac33fafe3ddcdc78512c9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "552cd2dcef89d6a8fa6312db60f3e5d357473fb8ee62fccd308dc60a6a6fc851",
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#+@0",
+          "bodies": [
+            "1875959973c553df43be74aa46ffdf097422001ed3a003b7f1d9805aeaad0876",
+            "4cc2e58a82653fbed4f2e868db3a671240c9f4b30622bb6f0e2f1183269e1fc1",
+            "67ad4e4f36eac9860629e8f1d8c30dc7f0ed8b24f87020d70ccd3e46036ca8ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#advance@0",
+          "bodies": [
+            "d5fb98ebfd6d42c212adce47e9b06d19e7e7119167247b1751a027a5a512b8f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "6fa4e85b1e98d0e0f42f7f8d5d52e4381f87dd433f3565c7567a24242a47748e",
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "41e87fbd7b3f0c32836df5a821cf93b46768fc8081f84908bc0b94374937854c",
+            "b63524eaa92a06ab3938decccbc89bc4cd37b03cb003916dac6e59dc40a4da6e",
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "after",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(?untyped time)",
+          "type": "() -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "current_time",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#since",
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#+",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "Time#plus_with_duration",
+            "Time#advance",
+            "Time#since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#current",
+            "ActiveSupport::TimeWithZone#since",
+            "Time#+",
+            "Time#in_time_zone",
+            "Time#advance"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
+          },
+          "alias_of": "since"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#ago",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#ago@0",
+          "bodies": [
+            "e31a1899816ce47b2e120f7cb1ac6927d803d6220f99b45d6d16b11ca4ec59df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "552cd2dcef89d6a8fa6312db60f3e5d357473fb8ee62fccd308dc60a6a6fc851",
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#+@0",
+          "bodies": [
+            "1875959973c553df43be74aa46ffdf097422001ed3a003b7f1d9805aeaad0876",
+            "4cc2e58a82653fbed4f2e868db3a671240c9f4b30622bb6f0e2f1183269e1fc1",
+            "67ad4e4f36eac9860629e8f1d8c30dc7f0ed8b24f87020d70ccd3e46036ca8ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#advance@0",
+          "bodies": [
+            "d5fb98ebfd6d42c212adce47e9b06d19e7e7119167247b1751a027a5a512b8f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "6fa4e85b1e98d0e0f42f7f8d5d52e4381f87dd433f3565c7567a24242a47748e",
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "41e87fbd7b3f0c32836df5a821cf93b46768fc8081f84908bc0b94374937854c",
+            "b63524eaa92a06ab3938decccbc89bc4cd37b03cb003916dac6e59dc40a4da6e",
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "ago",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(?untyped time)",
+          "type": "() -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "current_time",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#ago",
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#+",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "Time#plus_with_duration",
+            "Time#advance",
+            "Time#since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#current",
+            "ActiveSupport::TimeWithZone#since",
+            "Time#+",
+            "Time#in_time_zone",
+            "Time#advance"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
+          }
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#before",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#ago@0",
+          "bodies": [
+            "e31a1899816ce47b2e120f7cb1ac6927d803d6220f99b45d6d16b11ca4ec59df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "552cd2dcef89d6a8fa6312db60f3e5d357473fb8ee62fccd308dc60a6a6fc851",
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#+@0",
+          "bodies": [
+            "1875959973c553df43be74aa46ffdf097422001ed3a003b7f1d9805aeaad0876",
+            "4cc2e58a82653fbed4f2e868db3a671240c9f4b30622bb6f0e2f1183269e1fc1",
+            "67ad4e4f36eac9860629e8f1d8c30dc7f0ed8b24f87020d70ccd3e46036ca8ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#advance@0",
+          "bodies": [
+            "d5fb98ebfd6d42c212adce47e9b06d19e7e7119167247b1751a027a5a512b8f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "6fa4e85b1e98d0e0f42f7f8d5d52e4381f87dd433f3565c7567a24242a47748e",
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "41e87fbd7b3f0c32836df5a821cf93b46768fc8081f84908bc0b94374937854c",
+            "b63524eaa92a06ab3938decccbc89bc4cd37b03cb003916dac6e59dc40a4da6e",
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "before",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(?untyped time)",
+          "type": "() -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "current_time",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#ago",
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#+",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "Time#plus_with_duration",
+            "Time#advance",
+            "Time#since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#current",
+            "ActiveSupport::TimeWithZone#since",
+            "Time#+",
+            "Time#in_time_zone",
+            "Time#advance"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
+          },
+          "alias_of": "ago"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#from_now",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#since@0",
+          "bodies": [
+            "f413ed4733a66d91c4260353f8d9ed7ecabfad4b1d2ac33fafe3ddcdc78512c9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "552cd2dcef89d6a8fa6312db60f3e5d357473fb8ee62fccd308dc60a6a6fc851",
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#+@0",
+          "bodies": [
+            "1875959973c553df43be74aa46ffdf097422001ed3a003b7f1d9805aeaad0876",
+            "4cc2e58a82653fbed4f2e868db3a671240c9f4b30622bb6f0e2f1183269e1fc1",
+            "67ad4e4f36eac9860629e8f1d8c30dc7f0ed8b24f87020d70ccd3e46036ca8ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#advance@0",
+          "bodies": [
+            "d5fb98ebfd6d42c212adce47e9b06d19e7e7119167247b1751a027a5a512b8f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "6fa4e85b1e98d0e0f42f7f8d5d52e4381f87dd433f3565c7567a24242a47748e",
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "41e87fbd7b3f0c32836df5a821cf93b46768fc8081f84908bc0b94374937854c",
+            "b63524eaa92a06ab3938decccbc89bc4cd37b03cb003916dac6e59dc40a4da6e",
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "from_now",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(?untyped time)",
+          "type": "() -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "current_time",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#since",
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#+",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "Time#plus_with_duration",
+            "Time#advance",
+            "Time#since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#current",
+            "ActiveSupport::TimeWithZone#since",
+            "Time#+",
+            "Time#in_time_zone",
+            "Time#advance"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
+          },
+          "alias_of": "since"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#since",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#since@0",
+          "bodies": [
+            "f413ed4733a66d91c4260353f8d9ed7ecabfad4b1d2ac33fafe3ddcdc78512c9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "552cd2dcef89d6a8fa6312db60f3e5d357473fb8ee62fccd308dc60a6a6fc851",
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#+@0",
+          "bodies": [
+            "1875959973c553df43be74aa46ffdf097422001ed3a003b7f1d9805aeaad0876",
+            "4cc2e58a82653fbed4f2e868db3a671240c9f4b30622bb6f0e2f1183269e1fc1",
+            "67ad4e4f36eac9860629e8f1d8c30dc7f0ed8b24f87020d70ccd3e46036ca8ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#advance@0",
+          "bodies": [
+            "d5fb98ebfd6d42c212adce47e9b06d19e7e7119167247b1751a027a5a512b8f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "6fa4e85b1e98d0e0f42f7f8d5d52e4381f87dd433f3565c7567a24242a47748e",
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "41e87fbd7b3f0c32836df5a821cf93b46768fc8081f84908bc0b94374937854c",
+            "b63524eaa92a06ab3938decccbc89bc4cd37b03cb003916dac6e59dc40a4da6e",
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "since",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(?untyped time)",
+          "type": "() -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "current_time",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#since",
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#+",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "Time#plus_with_duration",
+            "Time#advance",
+            "Time#since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#current",
+            "ActiveSupport::TimeWithZone#since",
+            "Time#+",
+            "Time#in_time_zone",
+            "Time#advance"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
+          }
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#to_i",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#to_i@0",
+          "bodies": [
+            "334c4930190a38d781e164939c156dd92dd2e5da8e88d8fde790994bdba72205"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "to_i",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "()",
+          "type": "() -> ::Integer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#to_i"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Integer#to_i",
+            "Float#to_i"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: ActiveSupport::Duration#until",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#ago@0",
+          "bodies": [
+            "e31a1899816ce47b2e120f7cb1ac6927d803d6220f99b45d6d16b11ca4ec59df"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "552cd2dcef89d6a8fa6312db60f3e5d357473fb8ee62fccd308dc60a6a6fc851",
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#+@0",
+          "bodies": [
+            "1875959973c553df43be74aa46ffdf097422001ed3a003b7f1d9805aeaad0876",
+            "4cc2e58a82653fbed4f2e868db3a671240c9f4b30622bb6f0e2f1183269e1fc1",
+            "67ad4e4f36eac9860629e8f1d8c30dc7f0ed8b24f87020d70ccd3e46036ca8ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#advance@0",
+          "bodies": [
+            "d5fb98ebfd6d42c212adce47e9b06d19e7e7119167247b1751a027a5a512b8f4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#method_missing@0",
+          "bodies": [
+            "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#wrap_with_time_zone@0",
+          "bodies": [
+            "35910b8ae4a126c84f1af2bddc6d2561fc83591576c337ffff9530fa3270c071"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "04d7936c8c5a2816c4e415536ad8352da0a90b59ae1f84cc9ea69ad8231e6248",
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "6fa4e85b1e98d0e0f42f7f8d5d52e4381f87dd433f3565c7567a24242a47748e",
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "41e87fbd7b3f0c32836df5a821cf93b46768fc8081f84908bc0b94374937854c",
+            "b63524eaa92a06ab3938decccbc89bc4cd37b03cb003916dac6e59dc40a4da6e",
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#in_time_zone@0",
+          "bodies": [
+            "eb976fd558f03ddeb5fd6e9cd3b247af56faad0e479a8ff47e888ca5bac00cf9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_and_time/zones.rb",
+          "key": "DateAndTime::Zones#time_with_zone@0",
+          "bodies": [
+            "0d52bd29032c524cde39a7f5510d5746b3f2d552b7eac15f89b2550787c2914f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time::<<self#current@0",
+          "bodies": [
+            "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/zones.rb",
+          "key": "Time::<<self#zone@0",
+          "bodies": [
+            "85a3b2964ea32fd0bf6e7916fb3fec9d3aca08a4f6d85c954906c11fdc19776a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#now@0",
+          "bodies": [
+            "146ab4c2ef18666e3a916c44c938f47452db902cae6586c085e63abcdde7f788"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone#time_now@0",
+          "bodies": [
+            "495b7a08306aa792114609f4e76305bb3aca154aa5a6c4129de7884b6f5a5e45"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "until",
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "shape": "(?untyped time)",
+          "type": "() -> ::ActiveSupport::TimeWithZone | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@zone_default",
+          "writers": [
+            "zone_default="
+          ],
+          "generator": null,
+          "expands": "current_time",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::Duration#ago",
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#+",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#method_missing",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "Time#plus_with_duration",
+            "Time#advance",
+            "Time#since",
+            "DateAndTime::Zones#in_time_zone",
+            "DateAndTime::Zones#time_with_zone",
+            "Time::<<self#current",
+            "Time::<<self#zone",
+            "ActiveSupport::TimeZone#now",
+            "ActiveSupport::TimeZone#time_now"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::Duration#sum",
+            "ActiveSupport::TimeWithZone#advance",
+            "ActiveSupport::TimeWithZone#wrap_with_time_zone"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
+            "Time::<<self#current",
+            "ActiveSupport::TimeWithZone#since",
+            "Time#+",
+            "Time#in_time_zone",
+            "Time#advance"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#since": "ActiveSupport::TimeWithZone#+",
+            "Time#+": "Time#plus_with_duration",
+            "Time#in_time_zone": "DateAndTime::Zones#in_time_zone"
+          },
+          "alias_of": "ago"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Integer#month",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "key": "Integer#months@0",
+          "bodies": [
+            "2d19cb9391d8a2e85572fea8209cbdf3d63e93185f4f5bb8569f033a96fd137b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#months@0",
+          "bodies": [
+            "92b370ed4b7e606d8ee09557201f1bbb54d309a66d7a8c6843a8d0efc1a8084d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Integer",
+          "name": "month",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Integer#months",
+            "ActiveSupport::Duration::<<self#months"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#months"
+          ],
+          "alias_of": "months"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Integer#months",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "key": "Integer#months@0",
+          "bodies": [
+            "2d19cb9391d8a2e85572fea8209cbdf3d63e93185f4f5bb8569f033a96fd137b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#months@0",
+          "bodies": [
+            "92b370ed4b7e606d8ee09557201f1bbb54d309a66d7a8c6843a8d0efc1a8084d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Integer",
+          "name": "months",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Integer#months",
+            "ActiveSupport::Duration::<<self#months"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#months"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Integer#year",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "key": "Integer#years@0",
+          "bodies": [
+            "94e3cbd30a99bd78a9f54872107276886cda28b9218f3bfda94867361abe2895"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#years@0",
+          "bodies": [
+            "f59237a5da240776838e42a07030f6885a0d28094ceeeda09b05adcb63ac9532"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Integer",
+          "name": "year",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Integer#years",
+            "ActiveSupport::Duration::<<self#years"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#years"
+          ],
+          "alias_of": "years"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Integer#years",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "key": "Integer#years@0",
+          "bodies": [
+            "94e3cbd30a99bd78a9f54872107276886cda28b9218f3bfda94867361abe2895"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#years@0",
+          "bodies": [
+            "f59237a5da240776838e42a07030f6885a0d28094ceeeda09b05adcb63ac9532"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Integer",
+          "name": "years",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/integer/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Integer#years",
+            "ActiveSupport::Duration::<<self#years"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#years"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#day",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#days@0",
+          "bodies": [
+            "ea087e7f2fcb3a65eea93dcc8deea9da64cf6392a772a1ab3b4dfe388bd82f91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#days@0",
+          "bodies": [
+            "d7df254fe327fc93d8faed22320337af45872255ea6b8219fc41f6c56788cda7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "day",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#days",
+            "ActiveSupport::Duration::<<self#days"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#days"
+          ],
+          "alias_of": "days"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#days",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#days@0",
+          "bodies": [
+            "ea087e7f2fcb3a65eea93dcc8deea9da64cf6392a772a1ab3b4dfe388bd82f91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#days@0",
+          "bodies": [
+            "d7df254fe327fc93d8faed22320337af45872255ea6b8219fc41f6c56788cda7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "days",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#days",
+            "ActiveSupport::Duration::<<self#days"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#days"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#fortnight",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#fortnights@0",
+          "bodies": [
+            "2b883d369981de2ff7ec406fde4a8f618a1cf545422ab9788b835eaf1f013e0f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#weeks@0",
+          "bodies": [
+            "111973ef63c95a128632eb07b5217da8c24d7b127fb2d36aeb46edb4577b6ff1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "fortnight",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#fortnights",
+            "ActiveSupport::Duration::<<self#weeks"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#weeks"
+          ],
+          "alias_of": "fortnights"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#fortnights",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#fortnights@0",
+          "bodies": [
+            "2b883d369981de2ff7ec406fde4a8f618a1cf545422ab9788b835eaf1f013e0f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#weeks@0",
+          "bodies": [
+            "111973ef63c95a128632eb07b5217da8c24d7b127fb2d36aeb46edb4577b6ff1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "fortnights",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#fortnights",
+            "ActiveSupport::Duration::<<self#weeks"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#weeks"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#hour",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#hours@0",
+          "bodies": [
+            "8fbd68c89ff59ea0935f263076a4e40b27de22d593c78b1d1d9cf183c549579c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#hours@0",
+          "bodies": [
+            "a801601d001b7ef4b6bdf13a0d35c28ea01601494d4fe85dcbeff8a6c61c90e6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "hour",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#hours",
+            "ActiveSupport::Duration::<<self#hours"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#hours"
+          ],
+          "alias_of": "hours"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#hours",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#hours@0",
+          "bodies": [
+            "8fbd68c89ff59ea0935f263076a4e40b27de22d593c78b1d1d9cf183c549579c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#hours@0",
+          "bodies": [
+            "a801601d001b7ef4b6bdf13a0d35c28ea01601494d4fe85dcbeff8a6c61c90e6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "hours",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#hours",
+            "ActiveSupport::Duration::<<self#hours"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#hours"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#minute",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#minutes@0",
+          "bodies": [
+            "888172c885a33a7d5856bc7ca8e3e0631d90d4e81f662467e785e9d28aa4b669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#minutes@0",
+          "bodies": [
+            "4231b55c111a5458e84b6e7cc61adb8c86d198638eb24b4cf994860c8bb27b40"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "minute",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#minutes",
+            "ActiveSupport::Duration::<<self#minutes"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#minutes"
+          ],
+          "alias_of": "minutes"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#minutes",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#minutes@0",
+          "bodies": [
+            "888172c885a33a7d5856bc7ca8e3e0631d90d4e81f662467e785e9d28aa4b669"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#minutes@0",
+          "bodies": [
+            "4231b55c111a5458e84b6e7cc61adb8c86d198638eb24b4cf994860c8bb27b40"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "minutes",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#minutes",
+            "ActiveSupport::Duration::<<self#minutes"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#minutes"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#second",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#seconds@0",
+          "bodies": [
+            "e65b9baf18257f484ebfd3dfd769f4894d5a86c7affe8590bd2d9d3c2546e75f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#seconds@0",
+          "bodies": [
+            "cb133cdff0a1cdfe78b31bc57256e820876197bb34ecd952f47f53724a89247a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "second",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#seconds",
+            "ActiveSupport::Duration::<<self#seconds"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#seconds"
+          ],
+          "alias_of": "seconds"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#seconds",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#seconds@0",
+          "bodies": [
+            "e65b9baf18257f484ebfd3dfd769f4894d5a86c7affe8590bd2d9d3c2546e75f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#seconds@0",
+          "bodies": [
+            "cb133cdff0a1cdfe78b31bc57256e820876197bb34ecd952f47f53724a89247a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "seconds",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#seconds",
+            "ActiveSupport::Duration::<<self#seconds"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#seconds"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#week",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#weeks@0",
+          "bodies": [
+            "cf88b571ceffcf4d74f860f7991edf795ce73a3777e0a4d36f295663d856e9fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#weeks@0",
+          "bodies": [
+            "111973ef63c95a128632eb07b5217da8c24d7b127fb2d36aeb46edb4577b6ff1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "week",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#weeks",
+            "ActiveSupport::Duration::<<self#weeks"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#weeks"
+          ],
+          "alias_of": "weeks"
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: Numeric#weeks",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "key": "Numeric#weeks@0",
+          "bodies": [
+            "cf88b571ceffcf4d74f860f7991edf795ce73a3777e0a4d36f295663d856e9fb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration::<<self#weeks@0",
+          "bodies": [
+            "111973ef63c95a128632eb07b5217da8c24d7b127fb2d36aeb46edb4577b6ff1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Numeric",
+          "name": "weeks",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/numeric/time.rb",
+          "shape": "()",
+          "type": "() -> ::ActiveSupport::Duration",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Numeric#weeks",
+            "ActiveSupport::Duration::<<self#weeks"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::Duration"
+          ],
+          "core": [
+            "ActiveSupport::Duration::<<self#weeks"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/durations: answers ActiveSupport::Duration#%{statement}",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#method_missing@0",
+          "bodies": [
+            "d5c4c86bf4dc0e92b1e835435bfcc3965931c18f20cd6614ec0af859cb2c490e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [
+        {
+          "owner": "ActiveSupport::Duration",
+          "name": "%{statement}",
+          "type": "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped",
+          "answered_by": "ActiveSupport::Duration#method_missing",
+          "enabled_by": null,
+          "reads": null,
+          "forwards_to": null,
+          "on_include": null,
+          "required": null,
+          "expands": "forwarded_number_methods",
+          "by": [
+            "ActiveSupport::Duration#method_missing"
+          ],
+          "untyped": null,
+          "overridden_by": []
+        }
+      ],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

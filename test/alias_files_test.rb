@@ -42,12 +42,11 @@ class AliasFilesTest < Minitest::Test
           alias name_of tag
         end
       APP
-      results = decided(root, "1")
+      results = decided(root)
       assert_equal "::Integer", results.fetch("breadth")["type"]
       %w[count_of name_of].each do |name|
         assert_nil results.fetch(name)["type"], results.fetch(name).inspect
       end
-      assert_nil decided(root, nil).fetch("breadth")["type"]
     end
   end
 
@@ -74,31 +73,27 @@ class AliasFilesTest < Minitest::Test
         end
         Crate.prepend(Marked)
       APP
-      boxes = decided(root, "1", owner: "::Box")
+      boxes = decided(root, owner: "::Box")
       assert_nil boxes.fetch("breadth")["type"], boxes.fetch("breadth").inspect
-      assert_equal "::Integer", decided(root, "1", owner: "::Tray").fetch("breadth")["type"]
-      assert_nil decided(root, "1", owner: "::Crate").fetch("breadth")["type"]
+      assert_equal "::Integer", decided(root, owner: "::Tray").fetch("breadth")["type"]
+      assert_nil decided(root, owner: "::Crate").fetch("breadth")["type"]
       # A hook can prepend to any class that includes its module.
       File.write(File.join(root, "lib/hook.rb"), "module Hook\n  def self.included(base) = base.prepend(Marked)\nend\n")
-      assert_nil decided(root, "1", owner: "::Tray").fetch("breadth")["type"]
+      assert_nil decided(root, owner: "::Tray").fetch("breadth")["type"]
     end
   end
 
   private
 
-  def decided(root, switch, owner: "::Box")
+  def decided(root, owner: "::Box")
     FileUtils.rm_rf(File.join(root, ".sigfactory"))
-    previous = ENV["SIGFACTORY_OVERRIDES_ALIASES"]
-    ENV["SIGFACTORY_OVERRIDES_ALIASES"] = switch
     unless File.exist?(File.join(root, "Steepfile"))
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
-      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.types_from_bodies = true\n")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
     end
     status, _, err = Shop.sigfactory(root, "rbs")
     assert_equal 0, status, err
     JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").select { _1["owner"] == owner }.to_h { [_1["name"], _1] }
-  ensure
-    ENV["SIGFACTORY_OVERRIDES_ALIASES"] = previous
   end
 end

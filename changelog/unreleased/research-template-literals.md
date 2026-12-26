@@ -1,0 +1,1 @@
+- `sigfactory check` reports a wrong argument in a template where the argument is a literal, as it does in a Ruby file: `<%= link_for(1, 2) %>` with a helper that takes one argument raises when the page renders, and nothing was said of it.

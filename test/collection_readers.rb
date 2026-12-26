@@ -6,7 +6,7 @@
 # with or without it, so the test job, which has none, covers it. A file
 # counts when its code names the collection: Shop::Collection, or a
 # `collection:` argument. The helpers that reach the installed
-# collection (Shop::Collection.name_in and .require!) call `reached!`,
+# collection (Shop::Collection.dir, .name_in, and .require!) call `reached!`,
 # which raises for a test written in a file the rule leaves out, so the
 # rule cannot drop a test silently.
 module CollectionReaders

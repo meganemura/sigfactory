@@ -1,0 +1,514 @@
+# Generated from lib/sigfactory/doubts/reassigned.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: a Ruby text in, the lines of the defs whose result may read a
+  # local the checker does not follow out, and the lines of the calls and
+  # instance variable writes around each read of such a local. The checker keeps the type of a
+  # local's first write past a write in a block, a lambda, a loop, a
+  # rescue, or an ensure, and reports nothing, so `x = nil; items.each {
+  # |i| x = i }; x` reads as nil. Results leaves such a def untyped, and
+  # Workspace leaves untyped a value written to an instance variable or
+  # passed to a method on a line around such a read. It knows Prism and
+  # nothing of Steep, files, or Rails.
+  #
+  # The check is on the text, not on the checker's diagnostics: the checker
+  # accepts the body at the wrong type without a word. It is wider than the
+  # result's flow: a def that reads such a local anywhere counts, since a
+  # value built from it, such as `[x]`, carries the same wrong type.
+  module Reassigned
+    # The nodes that open a scope of their own: what is written in them is
+    # not a local of the def around them.
+    SCOPES: Array[singleton(Prism::Node)]
+
+    # The writes of a local that the walk counts, each with its depth.
+    WRITES: Array[singleton(Prism::Node)]
+
+    # The nodes that carry a value on to a call's argument, a block, or an instance
+    # variable: what the checker reports a type for at the node's first line.
+    CARRIERS: Array[singleton(Prism::Node)]
+
+    # The writes that also read the local.
+    READ_WRITES: Array[singleton(Prism::Node)]
+
+    # The writes that leave some values of the local where they are.
+    KEEPS: Hash[singleton(Prism::Node), Symbol]
+
+    # The types that say nothing of what the value holds: one of Ruby's plain
+    # values, or an object by its class alone, as a record is.
+    SINGLE: Regexp
+
+    # The nodes that may run a part of what they hold, and the ones by which
+    # that part may not come to its end.
+    BRANCHES: Array[singleton(Prism::Node)]
+
+    LEAVES: Array[singleton(Prism::Node)]
+
+    # A local of the def, or of one block or lambda in it, by the frame that
+    # holds it: the def's is 0, and two blocks may each hold one of a name.
+    class Local < Data
+      attr_reader name(): Symbol
+
+      attr_reader frame(): Integer
+
+      def self.new: (Symbol name, Integer frame) -> instance
+                  | (name: Symbol, frame: Integer) -> instance
+
+      def self.members: () -> [ :name, :frame ]
+
+      def members: () -> [ :name, :frame ]
+    end
+
+    # One frame around a node: again says that the node may run after the
+    # code of the frame that follows it in the text has run, or again. last
+    # is where the block or the lambda ends in the text, 0 for the def.
+    class Frame < Data
+      attr_reader id(): Integer
+
+      attr_reader again(): bool
+
+      attr_reader last(): Integer
+
+      def self.new: (Integer id, bool again, Integer last) -> instance
+                  | (id: Integer, again: bool, last: Integer) -> instance
+
+      def self.members: () -> [ :id, :again, :last ]
+
+      def members: () -> [ :id, :again, :last ]
+    end
+
+    # The frames around the body of a def.
+    BODY: Array[Frame]
+
+    # The nodes through which both checkers were seen to follow a write of a
+    # local. In any other node the write counts as one they do not follow:
+    # Steep reads none in an interpolation, and neither reads one in the
+    # value of a class variable's write or in a `case` with `in`, and Steep
+    # reads none in a block argument.
+    FOLLOWED: Array[singleton(Prism::Node)]
+
+    # What one def does with its locals: each local's writes, as whether the
+    # write runs where the checker does not follow it, and the locals it
+    # reads.
+    class Locals
+      attr_accessor closure_default: bool
+
+      attr_reader writes: Hash[Local, Array[Write]]
+
+      # Each read, with the first lines of the nodes around it in the def.
+      attr_reader reads: Hash[Local, Array[Array[Integer]]]
+
+      # The parameters of the def and of its blocks: a caller wrote each
+      # before the first write in the text.
+      attr_reader parameters: Set[Local]
+
+      # How many frames the walk has opened.
+      attr_accessor frames: Integer
+
+      # The targets of a multiple assignment whose value is not an array
+      # literal: the checker gives the first target the whole value of a
+      # type that is no tuple and every other target nil, so
+      # `a, b = text.scan(re).first` reads b as nil, and `b.to_i` as 0.
+      attr_reader spread: Set[Local]
+
+      # Where the first block or lambda ends that reads the local of a frame
+      # around it. Code may keep it and run it after a write that follows it,
+      # and the checker reads its body with the type from before that write.
+      attr_reader captured: Hash[Local, Integer]
+
+      # : () -> void
+      def initialize: () -> void
+
+      # The locals read that are written more than once, once where the
+      # checker does not follow the write, or that a multiple assignment
+      # spreads a value over that is no array literal.
+      # : () -> Array[Local]
+      def unfollowed: () -> Array[Local]
+
+      # Whether the checker does not follow a write of the local, or gives it
+      # a wrong type, whatever a rescue cuts short.
+      # : (Local) -> bool
+      def past?: (Local) -> bool
+
+      # Whether a `||=` or a `&&=` may leave a value of another write there.
+      # : (Local, Write) -> bool
+      def kept?: (Local, Write) -> bool
+
+      # Notes the writes of a body that a rescue may cut short: after it, a
+      # local may hold what any write of the body gave it, and the checker
+      # joins only the last one with what the local held before. It does not
+      # join one in a branch that never comes to its end (Reassigned.dropped).
+      # @rbs body: Prism::Node?
+      # : (Prism::Node?) -> void
+      def cut: (Prism::Node?) -> void
+
+      # Whether a write follows a block or a lambda that reads the local.
+      # : (Local) -> bool
+      def outrun?: (Local) -> bool
+
+      # Notes the defaults of a block's parameters as writes that no checker
+      # follows: `[1].each { |a, b = "s"| b }` leaves b to its default, and
+      # the checker gives it the type of what the call yields there, nil.
+      # @rbs list: Prism::Node?
+      # @rbs frame: Integer
+      # : (Prism::Node?, Integer) -> void
+      def default: (Prism::Node?, Integer) -> void
+
+      # Notes the names that a parameter list writes in a frame.
+      # @rbs list: Prism::Node?
+      # @rbs frame: Integer
+      # : (Prism::Node?, Integer) -> void
+      def take: (Prism::Node?, Integer) -> void
+    end
+
+    # One write of a local: whether it may run after the code that follows
+    # it, where it starts (the line, and the column in characters, as the
+    # checker counts it), whether it is a target, as of a multiple
+    # assignment, whose value is no one node, and the last write of each body
+    # around it that a rescue may cut short between the two. keeps says which
+    # values of the local the write leaves there: `:truthy` for `||=`, `:falsy`
+    # for `&&=`, nil for a write that replaces every value.
+    class Write < Data
+      attr_reader again(): bool
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader offset(): Integer
+
+      attr_reader target(): bool
+
+      attr_reader cuts(): Array[Place]
+
+      attr_reader keeps(): Symbol?
+
+      def self.new: (bool again, Integer line, Integer column, Integer offset, bool target, Array[Place] cuts, Symbol? keeps) -> instance
+                  | (again: bool, line: Integer, column: Integer, offset: Integer, target: bool, cuts: Array[Place], keeps: Symbol?) -> instance
+
+      def self.members: () -> [ :again, :line, :column, :offset, :target, :cuts, :keeps ]
+
+      def members: () -> [ :again, :line, :column, :offset, :target, :cuts, :keeps ]
+    end
+
+    # Where a write starts.
+    class Place < Data
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      def self.new: (Integer line, Integer column) -> instance
+                  | (line: Integer, column: Integer) -> instance
+
+      def self.members: () -> [ :line, :column ]
+
+      def members: () -> [ :line, :column ]
+    end
+
+    # One such local of a def: the def's first and last lines, the local's
+    # name, its first write where the def writes it once where the checker
+    # follows the write and that write comes first, nil otherwise, its other
+    # writes, the first lines of the calls and the writes of instance
+    # variables around its reads, and whether a write runs where the checker
+    # does not follow it. Without one, the local is wrong only by the type the
+    # checker gives a write it follows. cuts holds each write that a rescue may
+    # leave as the last one, with the write whose type the checker takes in its
+    # place, and short says that the local is wrong by nothing else. kept holds
+    # each write before a `||=` or a `&&=`, nil for the value of a parameter,
+    # with that write and the values it leaves there: after `a = x`, the
+    # checker reads `a ||= y` as `a = y`.
+    class Check < Data
+      attr_reader line(): Integer
+
+      attr_reader last(): Integer
+
+      attr_reader name(): String
+
+      attr_reader first(): Place?
+
+      attr_reader again(): Array[Place]
+
+      attr_reader same(): Array[Place]
+
+      attr_reader lines(): Set[Integer]
+
+      attr_reader late(): bool
+
+      attr_reader cuts(): Array[[ Place, Place ]]
+
+      attr_reader kept(): Array[[ Place?, Place, Symbol ]]
+
+      attr_reader short(): bool
+
+      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late, Array[[ Place, Place ]] cuts, Array[[ Place?, Place, Symbol ]] kept, bool short) -> instance
+                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool, cuts: Array[[ Place, Place ]], kept: Array[[ Place?, Place, Symbol ]], short: bool) -> instance
+
+      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :kept, :short ]
+
+      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late, :cuts, :kept, :short ]
+    end
+
+    # The type the checker gave the value of one write of a local. loose
+    # says that the checker typed the value while a part of it is untyped,
+    # as a branch of an if or an element of a hash literal, which the
+    # checker's type leaves out: type is then untyped.
+    class LocalWrite < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader name(): String
+
+      attr_reader type(): String
+
+      attr_reader loose(): bool
+
+      def self.new: (String path, Integer line, Integer column, String name, String type, bool loose) -> instance
+                  | (path: String, line: Integer, column: Integer, name: String, type: String, loose: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :column, :name, :type, :loose ]
+
+      def members: () -> [ :path, :line, :column, :name, :type, :loose ]
+    end
+
+    class LocalWrite
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs column: Integer
+      # @rbs name: String
+      # @rbs type: String
+      # @rbs loose: bool
+      # : (path: String, line: Integer, column: Integer, name: String, type: String, ?loose: bool) -> void
+      def initialize: (path: String, line: Integer, column: Integer, name: String, type: String, ?loose: bool) -> void
+    end
+
+    # The defs a text holds such a local in, by their first lines, and the
+    # first lines of the calls and the writes of instance variables around
+    # each read of one.
+    # `bodies` holds such lines around the reads in the body of a class, or at
+    # the top of the text, with the blocks there, as a test's: no def holds
+    # them.
+    class Found < Data
+      attr_reader defs(): Array[Integer]
+
+      attr_reader lines(): Set[Integer]
+
+      attr_reader checks(): Array[Check]
+
+      attr_reader bodies(): Set[Integer]
+
+      def self.new: (Array[Integer] defs, Set[Integer] lines, Array[Check] checks, Set[Integer] bodies) -> instance
+                  | (defs: Array[Integer], lines: Set[Integer], checks: Array[Check], bodies: Set[Integer]) -> instance
+
+      def self.members: () -> [ :defs, :lines, :checks, :bodies ]
+
+      def members: () -> [ :defs, :lines, :checks, :bodies ]
+    end
+
+    # The lines of the defs in text whose result may read such a local.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.defs: (String) -> Array[Integer]
+
+    # The locals of a body that is no def, such as a block Ruby makes a
+    # method of, that the checker keeps at the type of a first write past
+    # a write it does not follow, as scan says for a def.
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.unfollowed_in: (Prism::Node) -> Array[Symbol]
+
+    # @rbs text: String
+    # : (String) -> Found
+    def self.scan: (String) -> Found
+
+    # The lines around the reads of such a local in the body of a class or a
+    # module, or at the top of a text. A block there closes over a local that
+    # the body writes again after it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def self.around_reads: (Prism::Node) -> Set[Integer]
+
+    # The defs that read a local with a loose write (LocalWrite#loose), at
+    # places, and the first lines of the calls and the writes of instance
+    # variables around each read. The checker carries the type it gave
+    # the write, which leaves out what the untyped part can be, to every
+    # read, so a value built from one is as wrong as the local. checks holds
+    # the loose locals themselves, without their copies: with such a local
+    # untyped, the checker takes a copy as untyped by itself.
+    # @rbs text: String
+    # @rbs places: Set[[Integer, Integer]]
+    # : (String, Set[[Integer, Integer]]) -> Found
+    def self.loose: (String, Set[[ Integer, Integer ]]) -> Found
+
+    # The locals of a body that may hold what a loose local holds: the loose
+    # ones, and each one a write gives a value that reads one of them, as
+    # `copy = data`. The checker carries the smaller type through the copy
+    # too. A name is a name here, whatever block writes it, which can only
+    # leave more untyped.
+    # @rbs body: Prism::Node
+    # @rbs names: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.copied: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+
+    # The locals that a node writes as targets.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.targets: (Prism::Node) -> Array[Symbol]
+
+    # The names that a block has for what the call hands it.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> Array[Symbol]
+    def self.given_to: (Prism::BlockNode) -> Array[Symbol]
+
+    # The local named of the def, with its first write where the shape lets
+    # the checker's types of its writes settle what it holds: the first
+    # write in the text one the checker follows, and no target among them.
+    # A later write the checker follows lands in same, and must hold the
+    # first write's type exactly: the checker carries the type of the last
+    # followed write into the code it does not follow, so a member there,
+    # as `x = nil` after `x = name_or_nil`, would be the narrower type a
+    # write in a block escapes.
+    # @rbs node: Prism::DefNode
+    # @rbs name: Symbol
+    # @rbs writes: Array[Write]
+    # @rbs lines: Set[Integer]
+    # @rbs tested: Set[Symbol]
+    # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
+    # @rbs outrun: bool -- whether a write follows a block that reads it
+    # @rbs short: bool -- whether a rescue is all that hides a write of it
+    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool, ?short: bool) -> Check
+    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool, ?short: bool) -> Check
+
+    # A call that can write any local of the def where the walk sees no
+    # write, as `binding.local_variable_set(:x, 1)` or `eval("x = 1")` does.
+    OPENERS: Array[Symbol]
+
+    # The name tested holds when the body calls one of OPENERS: every local
+    # of the def may be written where the walk sees no write.
+    ANY: Symbol
+
+    # The locals a condition of the body reads. The checker narrows a local
+    # it tests, as `if x.is_a?(Integer)` or `if x`, and keeps the narrowed
+    # type past a write it does not follow: with `x = flag ? 1 : "s"`, then
+    # `if x.is_a?(Integer)`, then `x = "t"` in a block, it reads Integer
+    # where the local holds a String, though the write is at a member of
+    # the first write's type. A local read anywhere in a condition is left
+    # out, whatever the test, which may leave out a test that narrows
+    # nothing; names are not told apart by depth, so a block's own local of
+    # the same name leaves it out too.
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.tested: (Prism::Node) -> Set[Symbol]
+
+    # The checks that stand: those whose every write the checker typed,
+    # each later one at the type of the first write or at one of its
+    # members, in a def the checker reports nothing in. Then a later write
+    # holds no value the first write's type leaves out, so the type the
+    # checker keeps is the local's. A write the checker took as untyped
+    # holds what it may, which is how the hole opens. Where a rescue may cut a
+    # body short, each write must hold the type of the body's last one, or a
+    # member of it, whatever else the checker follows.
+    # @rbs checks: Array[Check]
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    # @rbs reported: Set[Integer]
+    # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
+    def self.followed: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
+
+    # Whether the type says nothing of what its values hold. A list that a `||=`
+    # gives a local may be changed later, and the guards of changed lists read
+    # the plain writes of a local alone, so its type is not kept.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.single?: (String) -> bool
+
+    # The members of a type that a `||=` or a `&&=` may leave in a local.
+    # @rbs type: String
+    # @rbs keeps: Symbol
+    # : (String, Symbol) -> Array[String]
+    def self.left: (String, Symbol) -> Array[String]
+
+    # All that a local can hold, as the union of the types of its writes, nil
+    # where the checker typed one not at all or in part, where the shape does
+    # not list each write (check), or where a type is not a class, nil, or
+    # bool: another name may change the members of a list. The union has no
+    # parentheses around it, which the checker's annotations refuse.
+    # @rbs check: Check
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    # : (Check, Hash[[Integer, Integer], LocalWrite]) -> String?
+    def self.held: (Check, Hash[[ Integer, Integer ], LocalWrite]) -> String?
+
+    # A type with no parameter: a class, nil, or bool.
+    PLAIN_ARM: Regexp
+
+    # The members of a union as the checker prints it, split at the top
+    # level only, inside the parentheses Steep puts around a union.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.members: (String) -> Array[String]
+
+    # Whether every bracket the text opens it closes, in order, so that
+    # parentheses around it wrap the whole of it.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.members_closed?: (String) -> bool
+
+    # The writes of a body that stand in a branch with a call or a way out
+    # after them, by where they start. The call may be a `raise` or a method
+    # that never returns, and the checker then leaves the whole branch out of
+    # what the locals hold in the rescue:
+    #
+    #   if late
+    #     note = "late"
+    #     raise Late
+    #   end
+    # @rbs body: Prism::Node
+    # : (Prism::Node) -> Set[Integer]
+    def self.dropped: (Prism::Node) -> Set[Integer]
+
+    # Whether the def holds a retry, which runs the body of its begin again.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.retried?: (Prism::DefNode) -> bool
+
+    # Records the locals of the def and of its blocks under node. frames
+    # holds the frames around node, the def's first, as Prism counts a
+    # local's depth from the last. around holds the first lines of the calls
+    # and the writes of instance variables around node in the def.
+    # @rbs node: Prism::Node
+    # @rbs frames: Array[Frame]
+    # @rbs retried: bool
+    # @rbs locals: Locals
+    # @rbs around: Array[Integer]
+    # : (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
+    def self.walk: (Prism::Node, Array[Frame], bool, Locals, Array[Integer]) -> void
+
+    # The lines where the checker reports a type of what the node carries on.
+    # A multiple assignment carries its value to a line of each target.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Integer]
+    def self.carried: (Prism::Node) -> Array[Integer]
+
+    # The frame that holds a local of that depth, or nil where it lies
+    # outside what the walk began with.
+    # @rbs frames: Array[Frame]
+    # @rbs depth: Integer
+    # : (Array[Frame], Integer) -> Frame?
+    def self.holder: (Array[Frame], Integer) -> Frame?
+
+    # The frames around code that the checker does not follow.
+    # @rbs frames: Array[Frame]
+    # : (Array[Frame]) -> Array[Frame]
+    def self.later: (Array[Frame]) -> Array[Frame]
+
+    # Records the locals that a multiple assignment writes from
+    # a value that is no array literal with no splat (Locals#spread). An
+    # array literal, as `a, b = b, a`, is a tuple the checker spreads one
+    # element a target.
+    # @rbs node: Prism::MultiWriteNode
+    # @rbs frames: Array[Frame]
+    # @rbs locals: Locals
+    # : (Prism::MultiWriteNode, Array[Frame], Locals) -> void
+    def self.spread: (Prism::MultiWriteNode, Array[Frame], Locals) -> void
+  end
+end

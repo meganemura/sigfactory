@@ -1,0 +1,153 @@
+# Generated from lib/sigfactory/ends/called_ends.rb with RBS::Inline
+
+module Sigfactory
+  # The defs whose result no element of a collection decides, though the def
+  # changes one: `rows << 1; batch.delete_all` gives an Integer whatever rows
+  # hold. CollectionFlow and Widened ask the def as a whole, since the way of
+  # an element through the code has too many forms to follow. This goes from
+  # the other end: it reads what each way out gives, and takes only a form
+  # whose type follows from the text and from what the signatures declare.
+  #
+  # A literal has its class. A call has the type its method declares, where
+  # each overload that the call can reach declares one type and that type
+  # names no variable of the class, so that `rows.size` counts and
+  # `rows.first` does not. The receiver's class says which method that is, so
+  # the receiver must be such a form too, or self, a constant, an instance
+  # variable, or a parameter, whose types are decided for the whole project.
+  # The way out must then give what the checker said of the def, since the
+  # checker may have left out an arm it took for unreachable.
+  #
+  # The elements of a list that such a call gives are untyped: the class of
+  # the list is all that the declaration settles.
+  #
+  # Pure: texts and what the checker said in, whether a def stands out. It
+  # knows Prism and RBS, and nothing of files or Rails.
+  module CalledEnds
+    # Ruby's own classes, which RBS writes with no `::` in its own files. Any
+    # other bare name may be a variable of the class.
+    CORE: Set[String]
+
+    # Stands for the constant that a way out gives, by its last name.
+    CONSTANT: String
+
+    # What the checker says of the raise of Kernel, which gives no value.
+    ENDS: Array[String]
+
+    # Whether the ways out of the def give what the checker said it does.
+    # @rbs node: Prism::DefNode
+    # @rbs row: Results::Result
+    # @rbs calls: Array[Parameters::Call] -- the calls of the def's file
+    # @rbs given: Hash[String, Array[String]] -- the types of its parameters
+    # @rbs declared: DeclaredOverloads
+    # : (Prism::DefNode, Results::Result, Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> bool
+    def self.stands?: (Prism::DefNode, Results::Result, Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> bool
+
+    # The writes of instance variables in the def whose value no element
+    # decides, as line and name: `@held = Search.new` beside a list that the
+    # same def changes. Each has one value on its line, and the checker says
+    # of it what the text and the signatures give.
+    # @rbs node: Prism::DefNode
+    # @rbs rows: Array[Results::Assignment] -- the writes of the def's file
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs given: Hash[String, Array[String]]
+    # @rbs declared: DeclaredOverloads
+    # : (Prism::DefNode, Array[Results::Assignment], Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> Array[[Integer, String]]
+    def self.writes: (Prism::DefNode, Array[Results::Assignment], Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> Array[[ Integer, String ]]
+
+    # Whether the text gives what the checker says, where the text knows a
+    # constant by its last name alone.
+    # @rbs found: Array[String]
+    # @rbs said: Array[String]
+    # : (Array[String], Array[String]) -> bool
+    def self.same?: (Array[String], Array[String]) -> bool
+
+    # The arms of a type, with nothing said of what a collection holds and a
+    # literal as its class. nil among them for one that says no class.
+    # @rbs text: String?
+    # : (String?) -> Array[String?]
+    def self.arms: (String?) -> Array[String?]
+
+    # The same of a type that a signature declares: a bare name that is no
+    # class of Ruby's own may be a variable. own is what `self` stands for.
+    # @rbs text: String
+    # @rbs own: Array[String?]
+    # : (String, Array[String?]) -> Array[String?]
+    def self.declared_arms: (String, Array[String?]) -> Array[String?]
+
+    # @rbs type: untyped
+    # @rbs bare: bool
+    # @rbs own: Array[String?]
+    # : (untyped, bare: bool, ?own: Array[String?]) -> Array[String?]
+    def self.closed: (untyped, bare: bool, ?own: Array[String?]) -> Array[String?]
+
+    # @rbs value: untyped
+    # : (untyped) -> String?
+    def self.literal: (untyped) -> String?
+
+    # The ways out of one def, with the calls that the checker found in it.
+    class Ends < TextEnds::Ends
+      @calls: Hash[[ Integer, String ], Array[Parameters::Call]]
+
+      @given: Hash[String, Array[String]]
+
+      @declared: DeclaredOverloads
+
+      # @rbs node: Prism::DefNode
+      # @rbs calls: Array[Parameters::Call]
+      # @rbs given: Hash[String, Array[String]]
+      # @rbs declared: DeclaredOverloads
+      # : (Prism::DefNode, Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> void
+      def initialize: (Prism::DefNode, Array[Parameters::Call], Hash[String, Array[String]], DeclaredOverloads) -> void
+
+      # What the ways out give, nil where one of them is no such form.
+      # : () -> Array[String]?
+      def types: () -> Array[String]?
+
+      # What each write of an instance variable stores, by its line and the
+      # name, nil for a value that is no such form and for a line that writes
+      # the variable twice.
+      # : () -> Hash[[Integer, String], Array[String]?]
+      def values: () -> Hash[[ Integer, String ], Array[String]?]
+
+      private
+
+      # An operator such as `+=` runs a method that no row shows.
+      # : (Prism::Node?) -> Array[String?]
+      def of: (Prism::Node?) -> Array[String?]
+
+      # A parameter that nothing writes again has the type decided for it.
+      # : (Prism::LocalVariableReadNode) -> Array[String?]
+      def local: (Prism::LocalVariableReadNode) -> Array[String?]
+
+      # : (Symbol) -> bool
+      def parameter?: (Symbol) -> bool
+
+      # : (Prism::CallNode) -> Array[String?]
+      def called: (Prism::CallNode) -> Array[String?]
+
+      # What a call gives by what its method declares, where the checker says
+      # the same.
+      # @rbs node: Prism::CallNode
+      # @rbs row: Parameters::Call
+      # : (Prism::CallNode, Parameters::Call) -> Array[String?]
+      def answer: (Prism::CallNode, Parameters::Call) -> Array[String?]
+
+      # Whether the class of the receiver is sure: each class that the checker
+      # says it has is one that its own form gives.
+      # @rbs node: Prism::Node
+      # @rbs on: Array[String?]
+      # : (Prism::Node, Array[String?]) -> bool
+      def holds?: (Prism::Node, Array[String?]) -> bool
+
+      # The ways to read what the call passes: `&block` may pass none, and
+      # `max(nil)` runs as `max` does, so each argument at the end that no
+      # literal shows, and each such keyword, may be none too.
+      # : (Prism::CallNode) -> Array[Overloads::Call]
+      def shapes: (Prism::CallNode) -> Array[Overloads::Call]
+
+      # Whether the text shows that an argument is not nil.
+      # : (Prism::Node) -> bool
+      def shown?: (Prism::Node) -> bool
+    end
+  end
+end

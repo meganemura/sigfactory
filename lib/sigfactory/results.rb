@@ -2,6 +2,10 @@
 # rbs_inline: enabled
 
 require "rbs"
+require_relative "argument_answers"
+require_relative "block_answers"
+require_relative "doubts/captured_self"
+require_relative "kept_arguments"
 
 module Sigfactory
   # The result type of each method of the app's own, and the type of each
@@ -85,14 +89,11 @@ module Sigfactory
     # declared is true when a signature the app reads, or one of the app's
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
-    # method of the name overrides this one or is overridden by it, and
+    # method of the name may answer on an object that has this one, and
     # library the owner of a method of the name this one overrides that a
     # signature declares, or that sigfactory writes from elsewhere than
-    # the method's body. bounds holds, where the caller read the library's
-    # declaration (a switch, `SIGFACTORY_OVERRIDES_ALIASES=1`, off by default),
-    # the arms of the result of each of its overloads, as Steep prints
-    # them; nil where it did not, or where an overload's result names
-    # what the arms cannot hold, such as self or a type parameter.
+    # the method's body.
+    # and that may answer ahead of this one (Overrides).
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -101,7 +102,17 @@ module Sigfactory
       :declared, #: bool
       :family, #: Array[String]
       :library, #: String?
-      :bounds #: Array[Array[String]]?
+      :replaced, #: String?
+      # Where a text takes the method as an object, which it can then run on
+      # an object without the module.
+      :taken, #: String?
+      # What stands above the method, where its `super` looks, and the checker
+      # does not see.
+      :over, #: String?
+      # The members of family that may answer ahead of this method on an
+      # object that has it, in place of it: a class below, or a module mixed
+      # in ahead. The others stand behind it wherever both are.
+      :ahead #: Array[String]
     )
 
     class Method
@@ -112,9 +123,12 @@ module Sigfactory
       # @rbs declared: bool
       # @rbs family: Array[String]
       # @rbs library: String?
-      # @rbs bounds: Array[Array[String]]?
-      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
-      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil) = super
+      # @rbs replaced: String?
+      # @rbs taken: String?
+      # @rbs over: String?
+      # @rbs ahead: Array[String]
+      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?over: String?, ?ahead: Array[String]) -> void
+      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, replaced: nil, taken: nil, over: nil, ahead: family) = super
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -132,15 +146,33 @@ module Sigfactory
     # What the pure step decided for a method: its result type, or nil
     # with the reason it stays untyped. pure says that two calls in a row
     # give the same value, as a delegate to a reader gives through a
-    # reader, so Signatures writes it as such.
+    # reader, so Signatures writes it as such. steady says that
+    # SteadyResults read so from the body. takes names the method whose
+    # parameters a delegate has, `::User#name` or `::Issue.open`, since the
+    # delegate hands its arguments on as they came.
     Decision = Data.define(
       :owner, #: String
       :name, #: String
       :singleton, #: bool
       :type, #: String?
       :reason, #: String?
-      :pure #: bool
+      :pure, #: bool
+      :steady, #: bool
+      :takes #: String?
     )
+
+    class Decision
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs type: String?
+      # @rbs reason: String?
+      # @rbs pure: bool
+      # @rbs steady: bool
+      # @rbs takes: String?
+      #: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
+      def initialize(owner:, name:, singleton:, type:, reason:, pure:, steady: false, takes: nil) = super
+    end
 
     # The same for an instance variable of a class.
     Variable = Data.define(
@@ -150,15 +182,46 @@ module Sigfactory
       :reason #: String?
     )
 
+    # What a method hands its block, a type for each place.
+    Block = Data.define(
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :types #: Array[String]
+    )
+
     # What Signatures writes from: every decision of a round. parameters
-    # are Parameters' decisions, each for a parameter of a method.
+    # are Parameters' decisions, each for a parameter of a method, and
+    # interfaces those of Interfaces, made after the last round for the
+    # parameters that have none, and blocks what the blocks of the methods
+    # take (BlockTypes), and answers the methods whose result their argument
+    # decides (ArgumentAnswers), made last. library holds the methods of
+    # libraries that no signature types and whose own bodies do (Reading).
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
-      :parameters #: Array[Parameters::Decision]
+      :parameters, #: Array[Parameters::Decision]
+      :interfaces, #: Array[Interfaces::Decision]
+      :blocks, #: Array[Block]
+      :answers, #: Array[ArgumentAnswers::Row]
+      :library, #: Array[Decision]
+      :read #: Array[[String, String, bool]] -- the places whose type a body gave (Reading): owner, name, and whether it is the class's own
     )
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: []) #: Decisions
+    class Decisions
+      # @rbs methods: Array[Decision]
+      # @rbs variables: Array[Variable]
+      # @rbs parameters: Array[Parameters::Decision]
+      # @rbs interfaces: Array[Interfaces::Decision]
+      # @rbs blocks: Array[Block]
+      # @rbs answers: Array[ArgumentAnswers::Row]
+      # @rbs library: Array[Decision]
+      # @rbs read: Array[[String, String, bool]]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row], ?library: Array[Decision], ?read: Array[[String, String, bool]]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: [], library: [], read: []) = super
+    end
+
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: [], library: [], read: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each
@@ -179,11 +242,17 @@ module Sigfactory
     # untyped (Reassigned.loose), which a reason names apart: that local is
     # written once, and it is the untyped part that a fix must reach.
     #
-    # A family of overrides gets one result type or none: the checker
-    # does not hold an override to the method it overrides, so a caller
-    # that reaches a subclass's method through the superclass's type would
-    # get a value of another type. Each member gets its type only when
-    # every member gets the same one.
+    # A method answers for every method that may answer in its place: the
+    # checker does not hold an override to the method it overrides, so a
+    # caller that reaches a subclass's method through the superclass's type
+    # gets the subclass's value. The type of each is the union of what its
+    # own body gives and what those ahead of it give, and none where one of
+    # them has no type (answered). An override of a library's method gets
+    # its body's type too, whatever the library declares: that body is what
+    # runs on the app's class, and a call that names the library's method
+    # is not taken at its word (OverriddenCalls). supers holds the places of
+    # the defs of a module that call `super`, which the checker reads as the
+    # library's method and Ruby may run as one of the class's.
     # @rbs methods: Array[Method]
     # @rbs results: Array[Result]
     #
@@ -220,11 +289,10 @@ module Sigfactory
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
     # @rbs loose: Array[String]
-    # memos holds, where the caller gives it (a research switch,
-    # `SIGFACTORY_IVAR_MEMO=1`), the defs ("path:line") whose body ends with
+    # memos holds the defs ("path:line" and the name) whose body ends with
     # `@x ||= value`, each with the variable and the type the checker gave
     # that write's value.
-    # @rbs memos: Hash[String, [String, String]]
+    # @rbs memos: Hash[[String, String], [String, String]]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -241,49 +309,56 @@ module Sigfactory
     # it copies, where the text settles that (Outline.aliases). It has no
     # def for the checker to read, and returns what that def returns.
     # @rbs aliases: Hash[[String, String, bool], String]
-    # mattr_writers holds the writers Active Support's class-attribute
-    # macros define, where the texts settle that (MattrWriters). Each
-    # returns the argument it stores.
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
+    # writers holds the attribute writers that give back what they are
+    # handed (KeptArguments).
+    # @rbs writers: Set[[String, String, bool]]
+    # away holds the places of the defs with a `return` in a block, where
+    # self may be another object than the one the def runs on
+    # (CapturedSelf).
+    # @rbs away: Array[String]
+    # raising holds the places of the defs whose every way through the body
+    # ends in Kernel's raise.
+    # @rbs raising: Array[String]
+    # @rbs supers: Array[String]
+    # @rbs under: Array[String]
+    # @rbs early: Array[String]
+    # viewed gives what a view answers under a name, where a delegate's
+    # target is a view that the code hands on as one of its helper modules.
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], raising: [], supers: [], under: [], early: [], viewed: ->(_klass, _name, _decisions) {})
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
       reassigned = unfollowed.to_set
       partial = loose.to_set
+      turned = away.to_set
+      above = supers.to_set
+      below = under.to_set
+      soon = early.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, mattr_writers:)
-        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, supers: above, under: below, early: soon)
+        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false, steady: false, takes: nil)]
       end #: Array[[Method, Decision]]
-      types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
-      kept = decided.map do |pair|
-        method = pair[0]
-        decision = pair[1]
-        next decision if method.family.empty? || decision.type.nil?
-
-        family = [method.owner, *method.family].sort
-        agreed = family.map { types[[_1, method.name, method.singleton]] }
-        next decision if agreed.none?(&:nil?) && agreed.uniq.size == 1
-
-        decision.with(type: nil, reason: "the methods of its family (#{family.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
-      end #: Array[Decision]
+      own = decided.map(&:last)
+      asked = methods.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Method]
+      endless = raising.to_set
+      stopping = asked.each_value.select { _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] } #: Set[[String, String, bool]]
+      stops = results.select { endless.include?("#{_1.path}:#{_1.line}") && _1.body == "bot" && _1.returns.empty? }.to_set { [_1.owner.to_s, _1.name, _1.singleton] } & stopping #: Set[[String, String, bool]]
+      given = own_types(own)
+      kept = own.map { answered(_1, given, asked, stops) }
       return kept if forwards.empty? && unforwarded.empty? && class_forwards.empty? && class_unforwarded.empty? && delegations.empty? && aliases.empty?
 
       final = kept.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Decision]
       # An alias returns what the def it copies returns. That def is a def
       # of the same owner, so its decision is already final here, family
       # included; an alias of an alias names the def itself.
-      # An alias that overrides a method a signature declares keeps that
-      # method's reason: the declared result was not checked against the
-      # def's.
-      overriding = methods.select(&:library).to_set { [_1.owner, _1.name, _1.singleton] }
       aliased = kept.map do |decision|
         key = [decision.owner, decision.name, decision.singleton] #: [String, String, bool]
         copied = aliases[key]
-        next decision if copied.nil? || read.key?(key) || overriding.include?(key)
+        next decision if copied.nil? || read.key?(key) || asked[key]&.replaced || asked[key]&.taken
 
         target = final.fetch([decision.owner, copied, decision.singleton], nil)
         next decision.with(type: nil, reason: "it is an alias of #{copied}, for which sigfactory decides no type, so sigfactory leaves its result untyped") unless target
@@ -315,7 +390,7 @@ module Sigfactory
           next decision if delegation.nil? || decision.singleton || read.key?([decision.owner, decision.name, false])
           next decision.with(type: nil, reason: "#{undelegated}, so sigfactory leaves its result untyped") if undelegated
 
-          delegated(decision, delegation, final, held, nil_answers, written)
+          delegated(decision, delegation, final, held, nil_answers, written, viewed:)
         end #: Array[Decision]
         passes = made.size + 1 if followed == before
       end
@@ -336,24 +411,85 @@ module Sigfactory
       return followed if changed.empty?
 
       # A method that a forward or a delegate typed answers for its family
-      # as any other does.
-      types = followed.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] } #: Hash[[String, String, bool], String?]
-      families = methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.family] } #: Hash[[String, String, bool], Array[String]]
+      # as any other does, so each method behind one asks again.
+      types = own_types(own).merge(own_types(changed.to_a))
+      moved = changed.to_set { [_1.owner, _1.name, _1.singleton] }
       followed.map do |decision|
-        family = families.fetch([decision.owner, decision.name, decision.singleton], [])
-        next decision if family.empty? || decision.type.nil? || !changed.include?(decision)
+        key = [decision.owner, decision.name, decision.singleton] #: [String, String, bool]
+        ahead = asked[key]&.ahead || [] #: Array[String]
+        next decision if ahead.empty? || [decision.owner, *ahead].none? { moved.include?([_1, decision.name, decision.singleton]) }
 
-        members = [decision.owner, *family].sort
-        agreed = members.map { types[[_1, decision.name, decision.singleton]] }
-        next decision if agreed.none?(&:nil?) && agreed.uniq.size == 1
-
-        decision.with(type: nil, reason: "the methods of its family (#{members.join(", ")}) do not all get one result type, so sigfactory leaves its result untyped")
+        answered(decision.with(type: types[key]), types, asked, stops)
       end
+    end
+
+    # @rbs decisions: Array[Decision]
+    #: (Array[Decision]) -> Hash[[String, String, bool], String?]
+    def self.own_types(decisions) = decisions.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+
+    # The decision with the type of every value a call of the method can
+    # give: what its own body gives, joined with what each method gives that
+    # may answer ahead of it on an object that has it. The checker finds a
+    # method from the type of the receiver, and Ruby finds that one or one
+    # ahead of it from the object. A method behind it answers through
+    # `super` alone, where the checker finds that one itself. A body that
+    # always raises gives no value, so it adds none (stops), unless a body
+    # that no namespace lists may answer in its place.
+    # @rbs decision: Decision
+    # @rbs types: Hash[[String, String, bool], String?]
+    # @rbs methods: Hash[[String, String, bool], Method]
+    # @rbs stops: Set[[String, String, bool]]
+    #: (Decision, Hash[[String, String, bool], String?], Hash[[String, String, bool], Method], Set[[String, String, bool]]) -> Decision
+    def self.answered(decision, types, methods, stops)
+      key = [decision.owner, decision.name, decision.singleton] #: [String, String, bool]
+      ahead = methods[key]&.ahead || [] #: Array[String]
+      return decision if ahead.empty?
+
+      members = [decision.owner, *ahead].map { [_1, decision.name, decision.singleton] } #: Array[[String, String, bool]]
+      return decision if decision.type.nil? && !stops.include?(key)
+
+      giving = members.reject { stops.include?(_1) }
+      return decision if giving.empty?
+
+      given = giving.map { types[_1] }
+      open = giving.zip(given).filter_map { |member, type| member[0] if type.nil? }
+      left = "so sigfactory leaves its result untyped"
+      return decision.with(type: nil, reason: "#{open.sort.join(", ")} may answer in its place and stays untyped, #{left}") unless open.empty?
+
+      kinds = given.compact.uniq
+      return decision.with(type: kinds.first, reason: nil, pure: false) if kinds.size == 1
+      return decision.with(type: nil, reason: "#{ahead.sort.join(", ")} may answer in its place, and one of them returns its argument, #{left}") if kinds.include?(KeptArguments::TYPE)
+
+      decision.with(type: union(kinds), reason: nil, pure: false)
     end
 
     # One class named from the root, as a type prints it, with whether nil
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
     TARGET = /\A(::[A-Z]\w*(?:::[A-Z]\w*)*)(\?| \| nil)?\z/ #: Regexp
+
+    # What a call gives that any of the owners' methods of the name may answer:
+    # the union of what is decided for each. nil where one of them is not
+    # decided, gives back what it takes, or gives nothing to read.
+    # @rbs owners: Array[String]
+    # @rbs name: String
+    # @rbs decisions: Hash[[String, String, bool], Decision]
+    #: (Array[String], String, Hash[[String, String, bool], Decision]) -> String?
+    def self.answered_by(owners, name, decisions)
+      types = owners.map do |owner|
+        type = decisions[["::#{owner}", name, false]]&.type
+        return if type.nil? || type == "void" || [KeptArguments::TYPE, ArgumentAnswers::TYPE, BlockAnswers::TYPE].include?(type.delete_suffix("?"))
+
+        CapturedSelf.copied(type, "::#{owner}") or return
+      end
+      types.uniq.size > 1 ? union(types) : types.first
+    end
+
+    # What a view answers under a name: the type, or, where that depends on the
+    # arguments, the method of the library that answers.
+    ViewAnswer = Data.define(
+      :type, #: String?
+      :takes #: String?
+    )
 
     # What a delegate returns: what the method it calls returns on its
     # target's class, or untyped with why.
@@ -363,8 +499,9 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs nil_answers: Set[String]
     # @rbs written: Hash[[String, String], String]
-    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String]) -> Decision
-    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {})
+    # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
+    #: (Decision, Delegation, Hash[[String, String, bool], Decision], Hash[[String, String], Variable], Set[String], ?Hash[[String, String], String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Decision
+    def self.delegated(decision, delegation, decisions, variables, nil_answers, written = {}, viewed: ->(_klass, _name, _decisions) {})
       left = "so sigfactory leaves its result untyped"
       owner = delegation.owner
       to = delegation.to
@@ -400,9 +537,20 @@ module Sigfactory
         if called
           steady &&= called.pure
           called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
+
         else
-          written[[klass, delegation.method]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
+          given = written.fetch([klass, delegation.method], nil)
+          if given.nil? && (view = viewed.(klass, delegation.method, decisions))
+            steady = false
+            # The shapes of such a method stand in its own line.
+            return untyped.("and what #{klass}##{delegation.method} gives depends on its arguments").with(takes: view.takes) if view.takes && !nilable
+
+            given = view.type
+          end
+          given or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
         end
+      return untyped.("which returns its argument") if type == KeptArguments::TYPE
+      type = CapturedSelf.copied(type, klass) or return untyped.("and the type of #{klass}##{delegation.method} speaks of its own object")
       # Without allow_nil a nil target raises, so only allow_nil adds nil.
       type = "#{type} | nil" if nilable && delegation.allow_nil && !type.split(" | ").include?("nil") && !type.end_with?("?")
       decision.with(type: type, reason: nil, pure: steady)
@@ -418,7 +566,12 @@ module Sigfactory
       name = "#{target[0]}##{target[1]}"
       left = "so sigfactory leaves its result untyped"
       return decision.with(type: nil, reason: "it returns what #{name} returns, for which sigfactory decides no type, #{left}") unless called
-      return decision.with(type: called.type, reason: nil) if called.type
+      return decision.with(type: nil, reason: "it returns what #{name} returns, which is the argument, #{left}") if called.type == KeptArguments::TYPE
+      if (type = called.type)
+        # The caller stands on another object, for which `self` is itself.
+        type = CapturedSelf.copied(type, target[0]) or return decision.with(type: nil, reason: "it returns what #{name} returns, whose type `#{called.type}` speaks of its own object, #{left}")
+        return decision.with(type: type, reason: nil)
+      end
 
       decision.with(type: nil, reason: "it returns what #{name} returns, which stays untyped: #{called.reason}")
     end
@@ -446,37 +599,34 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
-    # @rbs memos: Hash[String, [String, String]]
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[String, [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
+    # @rbs memos: Hash[[String, String], [String, String]]
+    # @rbs writers: Set[[String, String, bool]]
+    # @rbs away: Set[String]
+    # @rbs supers: Set[String]
+    # @rbs under: Set[String]
+    # @rbs early: Set[String]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, supers: Set.new, under: Set.new, early: Set.new)
       left = "so sigfactory leaves its result untyped"
-      if method.library
-        overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
-        bounds = method.bounds
-        return [nil, "it overrides #{overridden}, whose result a signature or a shipped contract gives, #{left}"] unless bounds
-
-        # A caller that reaches the method through the library's type gets
-        # what the declaration says, and one that reaches it through the
-        # app's class gets what the body gives. Both hold when every arm
-        # of the body's type is one the declaration's result holds, for
-        # each overload a caller may pick.
-        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, mattr_writers:)
-        return [type, reason] unless type
-        return [type, nil] if bounds.all? { fits?(type, _1) }
-
-        return [nil, "its result would be `#{type}`, which the result of #{overridden} does not hold for every overload, #{left}"]
-      end
+      return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
+      return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
-      # The generated writer returns the argument it stores. The checker
-      # reads no def of it, so the type stands on the macro the texts wrote.
-      return ["Value", nil] if defs.empty? && mattr_writers.include?([method.owner, method.name, method.singleton])
+      return [KeptArguments::TYPE, nil] if defs.empty? && writers.include?([method.owner, method.name, method.singleton])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
       return [nil, "the app's files define it #{defs.size} times, #{left}"] if defs.size > 1
 
       found = defs.fetch(0)
       place = "#{found.path}:#{found.line}"
       return [nil, "it is defined in a block at #{place}, which Ruby may run more than once or never, #{left}"] if blocks.include?(place)
+      if method.library && supers.include?(place)
+        return [nil, "its `super` at #{place} runs the method of the class that includes the module, which the checker reads as #{method.library}#{method.singleton ? "." : "#"}#{method.name}, #{left}"]
+      end
+      if early.include?(place) && (method.library || !method.family.empty?)
+        return [nil, "a statement above the def at #{place} may call it before Ruby reads the def, #{left}"]
+      end
+      if method.over && under.include?(place)
+        return [nil, "its `super` at #{place} may run a body the checker does not read (#{method.over}), #{left}"]
+      end
       # The checker keeps a local at the type of its first write past a
       # write in a block, a loop, a rescue, or an ensure, without a word, so
       # the type it gives the body may be wrong.
@@ -498,15 +648,15 @@ module Sigfactory
         end
       end
 
-      # Research (SIGFACTORY_IVAR_MEMO=1): `@x ||= value` gives the old value
-      # where it is truthy, else the value it writes. The checker types the
+      # `@x ||= value` gives the old value where it is truthy, else the
+      # value it writes. The checker types the
       # write alone, so the body takes the type decided for the variable,
       # which holds every value its writes store wherever they are, without
       # nil and false, joined with the write's own type. A variable with no
       # decided type, as one another class or a reflective write may change,
       # leaves the body untyped.
-      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[place])
-        kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
+      if found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
+        kept = memo_type(variables[[method.owner, method.singleton ? "self.#{memo[0]}" : memo[0]]]&.type, memo[1])
         return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end
 
@@ -516,12 +666,15 @@ module Sigfactory
       return [nil, "its body never returns a value (the def at #{place}), #{left}"] if values.empty?
 
       values.each do |value|
-        refusal = unwritten(value[1]) or next
+        refusal = unwritten(value[1], selfs: true) or next
         input = found.input
         why = input && value[0] == ending ? " because the #{input} is untyped" : ""
         return [nil, "#{value[0]} is #{refusal}#{why} (the def at #{place}), #{left}"]
       end
       type = union(values.map(&:last))
+      if away.include?(place) && CapturedSelf.said?(type)
+        return [nil, "its result would be `#{type}`, and a `return` in a block may give another self (the def at #{place}), #{left}"]
+      end
       return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)
 
       typed(type, "its result", " (the def at #{place}), #{left}")
@@ -604,10 +757,10 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
     # hosted, where the caller gives it, is what is known of the classes
-    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
-    # object (Receivers.shared?), the module's own and its hosts' alike,
+    # object (Receivers.lands?), the module's own and its hosts' alike,
     # with nil, since a host may read it before any write. A class's
     # variable takes the writes of the modules that can land on it too.
     # Without it, a module's variable stays untyped.
@@ -616,14 +769,8 @@ module Sigfactory
     # in: a def of such a module, or of a module it mixes in, writes on the
     # class's objects, so a class's variable takes those writes too.
     # @rbs mixins: Receivers::Hierarchy?
-    # counted, where the caller gives it (a research switch,
-    # `SIGFACTORY_WRITER_READS=1`), holds each variable whose every store
-    # through an attribute writer is a call the checker saw. The writer
-    # then stores no value those calls do not, and the variable is not
-    # left untyped for the writer.
-    # @rbs counted: Array[[String, String]]
-    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?, ?counted: Array[[String, String]]) -> Array[Variable]
-    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil, mixins: nil, counted: [])
+    #: (Array[Assignment], ?declared: Array[[String, String]], ?modules: Array[String], ?settled: Array[[String, String]], ?related: Hash[String, Array[String]], ?attributes: Array[[String, String]], ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?hosted: Receivers::Hierarchy?, ?mixins: Receivers::Hierarchy?) -> Array[Variable]
+    def self.variables(assignments, declared: [], modules: [], settled: [], related: {}, attributes: [], reads: [], before: [], unchecked: {}, ancestors: nil, hosted: nil, mixins: nil)
       known = declared.to_set
       within = modules.to_set
       external = attributes.to_set
@@ -671,12 +818,17 @@ module Sigfactory
             other = write.owner.to_s
             next false unless write.name == name && !other.empty?
 
-            in_module ? Receivers.shared?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
+            in_module ? Receivers.lands?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
           end
           writes = (writes + landing).uniq
-          writer = external.find { |klass, variable| variable == name && Receivers.shared?(hosted, owner.delete_prefix("::"), klass.delete_prefix("::")) }&.first
-          # A host may read a module's variable before any write.
-          family ||= in_module
+          reader = owner.delete_prefix("::")
+          writer = external.find do |klass, variable|
+            other = klass.delete_prefix("::")
+            variable == name && (within.include?(owner) ? Receivers.lands?(hosted, reader, other) : Receivers.shared?(hosted, reader, other)) && !(within.include?(klass) && unmixed?(hosted, reader, other))
+          end&.first
+          # A host may read a module's variable before any write, unless the
+          # caller found that each of them writes it first.
+          family ||= in_module && !first.include?([owner, name])
           in_module = false
         end
         if mixins && !hosted && !in_module
@@ -688,11 +840,10 @@ module Sigfactory
           writer = mixed.map { "::#{_1}" }.find { external.include?([_1, name]) }
         end
         writer ||= [owner, *related.fetch(owner, [])].find { external.include?([_1, name]) }
-        writer = nil if writer && counted_writer?(owner, name, related, attributes, counted)
         # A file the checker gave no answer for may write it with any value.
         unread = unchecked.fetch(name, nil)
         type, reason = if two_paths
-                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class outside the app's code mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
+                         [nil, "a module writes it, and a class may mix the module in along more than one path, or a class of a library mixes it in, where RBS may refuse a variable the module declares, so sigfactory leaves it untyped"]
                        elsif unread
                          [nil, "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"]
                        elsif writer
@@ -713,9 +864,12 @@ module Sigfactory
     # Ruby keeps one; any number of classes that each reach it once is
     # fine. Paths count superclasses, includes, prepends, and extends alike,
     # so a class that both includes and extends the module is refused,
-    # though RBS keeps those two apart. Every class the module lands on must
-    # be one the hierarchy holds: a library class that mixes it in, or a
-    # module that code outside the app may mix in, leaves the paths unknown.
+    # though RBS keeps those two apart. Every class known to mix it in must
+    # be one the hierarchy holds, since the paths above a library's class are
+    # unknown. A module that code outside the hierarchy may mix in
+    # (Hierarchy.open) is no such case: RBS reads the signatures alone, which
+    # hold no mixin that nobody knows, and Placed.settle takes in the writes
+    # that may land on its variables.
     # Rails mixes a view's helpers in through modules of its own, so a
     # module that lands on a view keeps the narrower rule (lone_path?).
     # @rbs hierarchy: Receivers::Hierarchy
@@ -725,8 +879,6 @@ module Sigfactory
       landed = Set[name]
       queue = [name]
       while (at = queue.pop)
-        return false if hierarchy.open.include?(at)
-
         hierarchy.hosts.fetch(at, []).each do |host|
           return lone_path?(hierarchy, name) if hierarchy.views.include?(host)
 
@@ -782,13 +934,35 @@ module Sigfactory
       hierarchy.modules.include?(host) && lone_path?(hierarchy, host, seen)
     end
 
-    # The modules the classes mix in, and the modules those mix in.
+    # The modules of Ruby and its standard libraries that every object has.
+    EVERYWHERE = %w[Kernel PP::ObjectMixin JSON::Ext::Generator::GeneratorMethods::Object].to_set.freeze #: Set[String]
+
+    # Whether a module of the texts is mixed into nothing they show, so its
+    # attribute writer runs on no object of the reader's class. The class's
+    # superclasses must all be known, since a library's class may mix in a
+    # module that the texts only reopen. Workspace.mixed_writes counts a
+    # writer whose module a text may mix in unseen.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    #: (Receivers::Hierarchy, String, String) -> bool
+    def self.unmixed?(hierarchy, reader, writer)
+      return false if EVERYWHERE.include?(writer) || hierarchy.open.include?(writer) || !hierarchy.modules.include?(writer)
+
+      !hierarchy.hosts.key?(writer) && !hierarchy.modules.include?(reader) && Receivers.ancestry(hierarchy.parents, reader).last
+    end
+
+    # The modules the classes mix in, those that a class of a library above
+    # them does because the project's code told it to, and the modules those
+    # mix in.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs classes: Array[String]
     #: (Receivers::Hierarchy, Array[String]) -> Set[String]
     def self.mixed_modules(hierarchy, classes)
       found = Set.new #: Set[String]
       queue = classes.flat_map { hierarchy.mixins.fetch(_1, []) }
+      above = classes.flat_map { Receivers.lineage(hierarchy, _1).first }.uniq - classes
+      hierarchy.hosts.each { |name, hosts| queue << name if hosts.intersect?(above) && hierarchy.modules.include?(name) } unless above.empty?
       while (name = queue.pop)
         queue.concat(hierarchy.mixins.fetch(name, [])) if found.add?(name)
       end
@@ -811,9 +985,8 @@ module Sigfactory
     # @rbs ancestors: Hash[String, Array[String]]?
     # @rbs reads: Array[[String, Integer, String, String]]
     # @rbs before: Array[Variable]
-    # @rbs counted: Array[[String, String]]
-    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable], ?counted: Array[[String, String]]) -> Array[Variable]
-    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil, reads: [], before: [], counted: [])
+    #: (Array[Variable], Array[Assignment], Array[Assigned::Concern], Receivers::Hierarchy, Array[[String, String]], ?attributes: Array[[String, String]], ?unchecked: Hash[String, String], ?ancestors: Hash[String, Array[String]]?, ?reads: Array[[String, Integer, String, String]], ?before: Array[Variable]) -> Array[Variable]
+    def self.with_concerns(decisions, assignments, concerns, hierarchy, declared, attributes: [], unchecked: {}, ancestors: nil, reads: [], before: [])
       return decisions if concerns.empty?
 
       rows = decisions.to_h { |row| [[row.owner, row.name], row] } #: Hash[[String, String], Variable]
@@ -837,9 +1010,7 @@ module Sigfactory
           !writer || Receivers.shared?(hierarchy, owner.delete_prefix("::"), writer.delete_prefix("::"))
         end
         missing = callbacks.find do |callback|
-          writes.none? do |write|
-            write.owner == callback.source && write.path == callback.path && write.line == callback.line && write.within == callback.method_name
-          end
+          writes.none? { |write| callback.wrote?(write) }
         end
         # A callback cannot rule out a later write the checker never saw.
         writer = attributes.find do |klass, variable|
@@ -848,15 +1019,15 @@ module Sigfactory
         unread = unchecked.fetch(name, nil)
         reason = if unread
                    "#{unread} names it, and the checker gave no answer for that file, so sigfactory leaves it untyped"
-                 elsif writer && !counted.include?([owner, name])
+                 elsif writer
                    "an attribute writer on #{writer.first} can store other values in #{name}, so sigfactory leaves it untyped"
                  end
-        reason ||= callbacks.find { _1.reason }&.reason
         reason ||= "the checker gave no write at #{missing.path}:#{missing.line}, so sigfactory leaves it untyped" if missing
         # Keep the location of an untyped write even when a filter
         # would also prevent us from relying on the callback.
         later = waiting(writes, [owner], reading, cycles, last)
-        type, why = writes.empty? ? [nil, reason] : variable(writes, false, true, later: later)
+        # A read that can come before the callback's write gives nil.
+        type, why = writes.empty? ? [nil, reason] : variable(writes, false, callbacks.none?(&:reason), later: later)
         if reason
           type = nil
           why ||= reason
@@ -885,18 +1056,134 @@ module Sigfactory
     # @rbs decisions: Hash[[String, String], Variable]
     #: (Array[Assignment], Array[String], Hash[[String, Integer, String], Array[String]], Hash[String, Set[String]], Hash[[String, String], Variable]) -> Array[Assignment]
     def self.waiting(writes, owners, reading, cycles, decisions)
+      # What a line reads is known, not which of its writes of a name does.
+      several = writes.group_by { [_1.path, _1.line, _1.name, _1.owner] }.reject { |_, one| one.one? }.each_value.flat_map(&:itself).to_set
       writes.select do |write|
+        next false if several.include?(write)
+
         reading.fetch([write.path, write.line, write.name], []).any? do |read|
           next false unless cycles.fetch(write.name, Set.new).include?(read)
 
-          row = [*owners, write.owner.to_s].filter_map { decisions[[_1, read]] }.first
-          row.nil? || (row.type.nil? && row.reason == NO_WRITE_TYPED)
+          rows = [*owners, write.owner.to_s].filter_map { decisions.fetch([_1, read], nil) }.first(1)
+          # What a module reads has its row on the classes that hold it.
+          rows = decisions.each_value.select { _1.name == read } if rows.empty?
+          rows.all? { _1.type.nil? && _1.reason == NO_WRITE_TYPED }
         end
+      end
+    end
+
+    # The rows of a cycle that lost their type for another reason than the
+    # wait for the cycle's own variables, though a write of the variable has
+    # a type. A write that reads something an earlier round had no type for
+    # yet, such as the result of a method, keeps its variable untyped, and
+    # the rest of the cycle then reads an untyped value for good. Once all
+    # else has settled, the rounds may look for the cycle's fixpoint again
+    # without these rows, as if no write had been read.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    #: (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable]) -> Array[Variable]
+    def self.stuck(assignments, reads, variables)
+      cycles = cycles_of(assignments, reading_of(reads)).reject { |_, names| names.empty? }
+      return [] if cycles.empty?
+
+      typed = assignments.select { cycles.key?(_1.name) && _1.type != "untyped" }.to_set(&:name)
+      names = cycles.select { |_, each| each.intersect?(typed) }.keys.to_set
+      variables.select { _1.type.nil? && _1.reason != NO_WRITE_TYPED && names.include?(_1.name) }
+    end
+
+    # The variables that no write ever typed (NO_WRITE_TYPED), where another
+    # variable has a type and a write of it still waits for one of them. A
+    # write waits because its cycle may type what it reads later. Once the
+    # rounds have settled nothing will, and the type leaves out what that
+    # write gives: with `@tag = one ? @other : :plain`, the symbol.
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs variables: Array[Variable]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Assignment], Array[[String, Integer, String, String]], Array[Variable], Hash[String, Array[String]]) -> Array[Variable]
+    def self.never_typed(assignments, reads, variables, related)
+      never = variables.select { _1.type.nil? && _1.reason == NO_WRITE_TYPED }
+      return [] if never.empty?
+
+      reading = reading_of(reads)
+      cycles = cycles_of(assignments, reading)
+      writes = assignments.group_by(&:name)
+      decisions = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
+      left_out = variables.any? do |row|
+        next false if row.type.nil?
+
+        [[row.owner], [row.owner, *related.fetch(row.owner, [])]].any? { |owners| waiting(writes.fetch(row.name, []), owners, reading, cycles, decisions).any? }
+      end
+      left_out ? never : []
+    end
+
+    # The variables that have a type in one of two rounds and none in the
+    # other, each with its type.
+    # @rbs before: Array[Variable]
+    # @rbs after: Array[Variable]
+    #: (Array[Variable], Array[Variable]) -> Array[Variable]
+    def self.taking_turns(before, after)
+      rows = before.to_h { [[_1.owner, _1.name], _1] }
+      after.filter_map do |row|
+        other = rows.fetch([row.owner, row.name], nil)
+        next if other.nil? || row.type.nil? == other.type.nil?
+
+        row.type.nil? ? other : row
+      end
+    end
+
+    # The last round's variables, where one whose type came a round late
+    # waits again (NO_WRITE_TYPED). `@copy` had no type while the method that
+    # its write calls had no result. Now the write has its type, but what
+    # `@user = @copy` gave was read before that, so it is untyped once more.
+    # Counting it would take the type of @user, and the one of `@copy` along
+    # in the round after, and so on for good. The write that a row's reason
+    # names says that it is such a one: it has a type by now, or it reads
+    # another such variable. A write that is untyped by itself keeps its
+    # variable untyped, and all that read it. In a round that changes nothing
+    # no row is such a one, so the rounds end where they would without this.
+    # @rbs rows: Array[Variable]
+    # @rbs assignments: Array[Assignment]
+    # @rbs reads: Array[[String, Integer, String, String]]
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Variable], Array[Assignment], Array[[String, Integer, String, String]], Hash[String, Array[String]]) -> Array[Variable]
+    def self.waiting_rows(rows, assignments, reads, related)
+      reading = reading_of(reads)
+      cycles = cycles_of(assignments, reading)
+      writes = assignments.select { cycles.fetch(_1.name, Set.new).any? }.group_by(&:name)
+      # A reason names a line, which may hold other writes of the name. One
+      # that says KEYS_LOST names a write that has a type and gives none.
+      blamed = {} #: Hash[Variable, Array[Assignment]]
+      rows.each do |row|
+        next if row.type || (reason = row.reason).nil? || reason.include?(KEYS_LOST)
+
+        named = writes.fetch(row.name, []).select { reason.start_with?("the value written at #{_1.path}:#{_1.line} is ") }
+        untyped = named.select { write_reason(_1) }
+        blamed[row] = untyped if named.one? || (untyped.empty? && named.any?)
+      end
+      late = blamed.select { |_, untyped| untyped.empty? }.keys.to_set #: Set[Variable]
+      return rows if late.empty?
+
+      loop do
+        found = rows.map { late.include?(_1) ? _1.with(reason: NO_WRITE_TYPED) : _1 }
+        decisions = found.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
+        more = blamed.keys.reject { late.include?(_1) }.select do |row|
+          untyped = blamed.fetch(row)
+          [[row.owner], [row.owner, *related.fetch(row.owner, [])]].all? { |owners| waiting(untyped, owners, reading, cycles, decisions).size == untyped.size }
+        end
+        return found if more.empty?
+
+        late.merge(more)
       end
     end
 
     # The reason a variable of a cycle keeps while no write gets a type.
     NO_WRITE_TYPED = "no write was typed: each write reads a variable of its cycle that no write from outside the cycle types, so sigfactory leaves it untyped" #: String
+
+    # The reason of such a variable once the rounds have settled without a
+    # type for it, so the writes that read it wait no longer.
+    NEVER_TYPED = "no write was typed, and other variables read it, so sigfactory leaves it untyped" #: String
 
     # For each variable name, the names of the variables in its cycle: the
     # ones its writes read, directly or through other writes, that read it
@@ -921,22 +1208,6 @@ module Sigfactory
         [from, seen]
       end
       reached.to_h { |from, seen| [from, seen.select { reached.fetch(_1, Set.new).include?(from) }.to_set] }
-    end
-
-    # Whether every class of the family that has the attribute writer is
-    # one whose writer calls were counted. A related class whose writer
-    # was not counted can store a value the counted calls do not.
-    # @rbs owner: String
-    # @rbs name: String
-    # @rbs related: Hash[String, Array[String]]
-    # @rbs attributes: Array[[String, String]]
-    # @rbs counted: Array[[String, String]]
-    #: (String, String, Hash[String, Array[String]], Array[[String, String]], Array[[String, String]]) -> bool
-    def self.counted_writer?(owner, name, related, attributes, counted)
-      return false unless counted.include?([owner, name])
-
-      held = attributes.to_set
-      [owner, *related.fetch(owner, [])].none? { |klass| held.include?([klass, name]) && !counted.include?([klass, name]) }
     end
 
     # @rbs writes: Array[Assignment]
@@ -997,10 +1268,7 @@ module Sigfactory
         next row unless writes.any? { write_reason(_1) == row.reason }
 
         reasons = writes.filter_map do |write|
-          next unless write.owner == row.owner || callbacks.any? do |callback|
-            callback.source == write.owner && callback.method_name == write.within &&
-              callback.path == write.path && callback.line == write.line
-          end
+          next unless write.owner == row.owner || callbacks.any? { _1.wrote?(write) }
 
           write_reason(write)
         end.uniq
@@ -1019,6 +1287,44 @@ module Sigfactory
     def self.settled?(before, after)
       before.methods.to_set == after.methods.to_set && before.variables.to_set == after.variables.to_set &&
         before.parameters.to_set == after.parameters.to_set
+    end
+
+    # Whether a round kept each type and gave one to a row that had none. As
+    # many such rounds can follow each other as there are rows, so a chain of
+    # them ends by itself, where a type that grows or comes and goes may never.
+    # Rows that come and go with no type say nothing.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.grew?(before, after)
+      with_types(before).proper_subset?(with_types(after))
+    end
+
+    # The rows with a type, each with it.
+    #: (Decisions) -> Set[Array[String | bool | nil]]
+    def self.with_types(found)
+      methods = found.methods.filter_map { [_1.owner, _1.name, _1.singleton, _1.type] if _1.type } #: Array[Array[String | bool | nil]]
+      variables = found.variables.filter_map { [_1.owner, _1.name, _1.type] if _1.type } #: Array[Array[String | bool | nil]]
+      parameters = found.parameters.filter_map { [_1.owner, _1.method, _1.parameter, _1.type] if _1.type } #: Array[Array[String | bool | nil]]
+      (methods + variables + parameters).to_set
+    end
+    private_class_method :with_types
+
+    # Whether a round only gave types to rows that had none, or more classes
+    # to rows that had one, as where a method that several others read gains
+    # one of theirs a round. A list that is built in itself (`@rows =
+    # [@rows]`) never ends that way, so the caller holds the number.
+    # @rbs before: Decisions
+    # @rbs after: Decisions
+    #: (Decisions, Decisions) -> bool
+    def self.grown?(before, after)
+      pairs = [
+        [before.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }, after.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }],
+        [before.variables.to_h { [[_1.owner, _1.name], _1.type] }, after.variables.to_h { [[_1.owner, _1.name], _1.type] }],
+        [before.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }, after.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }]
+      ] #: Array[[Hash[Array[untyped], String?], Hash[Array[untyped], String?]]]
+      pairs.all? { |old, new| old.all? { |key, type| type.nil? || type == new[key] || (new[key] && (arms(type) - arms(new[key].to_s)).empty?) } } &&
+        pairs.any? { |old, new| new.any? { |key, type| type && !(arms(type) - arms(old[key].to_s)).empty? } }
     end
 
     # The type, or nil and the reason when RBS cannot read it: the checker
@@ -1046,15 +1352,29 @@ module Sigfactory
     #: (String) -> bool
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    #: (Array[String]) -> String?
+    def self.lost_hash(types)
+      all = types.flat_map { spelled(_1) }.uniq - ["bot"]
+      hashes = all.select { _1.start_with?("::Hash[") }
+      return nil if hashes.empty? || (all - hashes - ["nil"]).any?
+
+      all.include?("nil") ? "::Hash[untyped, untyped] | nil" : "::Hash[untyped, untyped]"
+    end
+
     # Why the type may not be written, as the words a reason ends with, or
-    # nil when it may.
+    # nil when it may. selfs is true for a method's result, where
+    # self is written: it means the object that the method is called on.
     # @rbs type: String
-    #: (String) -> String?
-    def self.unwritten(type)
+    # @rbs selfs: bool
+    #: (String, ?selfs: bool) -> String?
+    def self.unwritten(type, selfs: false)
       arms = arms(type)
       return "untyped" if arms.include?("untyped")
 
-      bad = arms.find { UNWRITTEN.include?(_1) }
+      bad = arms.find { UNWRITTEN.include?(_1) && !(selfs && _1 == "self") }
       bad && "#{bad}, which sigfactory does not write as a type"
     end
 
@@ -1064,10 +1384,26 @@ module Sigfactory
     #: (Array[String]) -> String
     def self.union(types)
       arms = types.flat_map { arms(_1) }.map { _1.gsub(LOGIC, "bool") }.uniq
+      arms -= %w[true false] if arms.include?("bool")
       nil_arm = arms.delete("nil")
       arms = arms.sort.map { _1.start_with?("^") ? "(#{_1})" : _1 }
       arms << "nil" if nil_arm
       arms.join(" | ")
+    end
+
+    # The classes whose every object a condition takes as true, and which no
+    # module or class above nil and false stands for.
+    ALWAYS_TRUE = %w[::String ::Symbol ::Integer ::Float ::Array ::Hash].to_set.freeze #: Set[String]
+
+    # Whether a condition takes every value of the type as true. Object,
+    # Kernel, and an interface can hold nil without naming it, so only these
+    # classes count.
+    # @rbs type: String?
+    #: (String?) -> bool
+    def self.always_true?(type)
+      return false unless type
+
+      arms(type.delete_prefix("(").delete_suffix(")")).all? { ALWAYS_TRUE.include?(_1.strip.sub(/\[.*\]\z/m, "")) }
     end
 
     # The arms of a union as Steep prints it, split where a bar stands
@@ -1102,42 +1438,11 @@ module Sigfactory
       arms.flat_map { _1 == text ? [_1] : arms(_1) }
     end
 
-    # Whether each arm of the type is one the arms of a declared result
-    # hold: the same arm, true or false where it holds bool, bool where it
-    # holds both, a literal where it holds the literal's class, or a
-    # generic class where it holds the class with each argument the same
-    # or untyped. A
-    # declared untyped holds anything. A subclass is not looked up, so an
-    # Integer under a Numeric does not count.
-    # @rbs type: String
-    # @rbs bound: Array[String]
-    #: (String, Array[String]) -> bool
-    def self.fits?(type, bound)
-      return true if bound.include?("untyped")
-
-      arms(type).map { _1.gsub(LOGIC, "bool") }.all? do |arm|
-        next true if bound.include?(arm)
-        next bound.include?("bool") if %w[true false].include?(arm)
-        next bound.include?("true") && bound.include?("false") if arm == "bool"
-
-        literal = LITERAL_CLASSES.find { |pattern, _| arm.match?(pattern) }
-        next bound.include?(literal[1]) if literal
-
-        name = arm[/\A(::[\w:]+)\[/, 1]
-        next false unless name
-
-        given = arms_of_arguments(arm)
-        bound.any? do |held|
-          next false unless held.start_with?("#{name}[")
-
-          wanted = arms_of_arguments(held)
-          wanted.size == given.size && wanted.zip(given).all? { |want, got| want == "untyped" || want == got }
-        end
-      end
-    end
-
     # The class of a literal type, by its text.
     LITERAL_CLASSES = [[/\A-?\d+\z/, "::Integer"], [/\A"(?:[^"\\]|\\.)*"\z/, "::String"], [/\A:\w+[?!=]?\z/, "::Symbol"]].freeze #: Array[[Regexp, String]]
+
+    # What a generic class or a tuple holds, in a type's text.
+    HELD = /\[(?:[^\[\]]|\g<0>)*\]/ #: Regexp
 
     # The type arguments of a generic class's text, split where a comma
     # stands outside brackets.
