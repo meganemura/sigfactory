@@ -148,6 +148,44 @@ class InterfacesShopTest < Minitest::Test
     end
   RUBY
 
+  def test_empty_hash_given_to_select
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\nSigfactory.check_tests = true\n", mode: "a")
+      Probe.write(dir, "app/models/editor.rb", <<~APP)
+        module SelectableFields
+          def edit(fields: {})
+            filtered(fields)
+          end
+
+          private
+
+          def filtered(fields)
+            fields.select { |key, value| key && value }
+          end
+        end
+
+        class Editor
+          include SelectableFields
+        end
+      APP
+      Probe.write(dir, "test/editor_test.rb", <<~APP)
+        require "test_helper"
+        class EditorTest < ActiveSupport::TestCase
+          test "empty" do
+            Editor.new.edit(fields: { title: "abc" })
+            Editor.new.edit(fields: {})
+          end
+        end
+      APP
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      signature = File.read(File.join(dir, "sig/sigfactory/selectable_fields.rbs"))
+      assert_includes signature, "def edit: (?fields: ::Sigfactory::_Needs_select)"
+      assert_match(/editor_test.*\[warning\] Empty hash/, out, err)
+    end
+  end
+
   def test_a_parameter_handed_to_a_belongs_to_takes_its_class
     shop do |dir|
       Probe.write(dir, "app/models/basket.rb", BASKET)
