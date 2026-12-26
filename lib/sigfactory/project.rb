@@ -30,6 +30,7 @@ require_relative "checker/library_files"
 require_relative "checker/rake_files"
 require_relative "raises"
 require_relative "refusals/lent_nils"
+require_relative "refusals/missed_nils"
 require_relative "reader_tests"
 require_relative "doubts/reassigned"
 require_relative "unchecked"
@@ -373,6 +374,7 @@ module Sigfactory
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @missed_nils: bool
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
@@ -506,6 +508,7 @@ module Sigfactory
       @guarded_at = {}
       @locals_at = {}
       @told_at = {}
+      @missed_nils = false
       @in_place = {}
       @said_anew = {}
       @read_texts = {}
@@ -824,6 +827,18 @@ module Sigfactory
       @told_at = {}
       @in_place = {}
       reread
+    end
+
+    # Yields while the diagnostics hold the hints about a nil that a written
+    # type leaves out (MissedNils), and gives what the block gave.
+    # @rbs asked: bool
+    # @rbs &block: () -> T
+    #: [T] (bool) { () -> T } -> T
+    def with_missed_nils(asked, &block)
+      @missed_nils = asked
+      yield
+    ensure
+      @missed_nils = false
     end
 
     # Names the lines of the defs of a view helper that a class includes
@@ -2978,7 +2993,7 @@ module Sigfactory
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
     
-        severity = SEVERITIES[formatter.severity_for(diagnostic)] || ("hint" if hints) or next
+        severity = SEVERITIES[formatter.severity_for(diagnostic)] || ("hint" if hints || missed_nil?(diagnostic.diagnostic_code, diagnostic.header_line)) or next
         next if others&.explains?(diagnostic)
 
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?
@@ -2991,6 +3006,11 @@ module Sigfactory
       found.concat(untyped_calls(path, typing).map { [_1, nil] }) if untyped
       Project.by_place(found)
     end
+
+    # @rbs code: String
+    # @rbs message: String
+    #: (String, String) -> bool
+    def missed_nil?(code, message) = @missed_nils && MissedNils.hint?(code, message)
 
     # The rows of one file by line and column, so both checkers print the
     # same order; two at one place stay as the checker gave them.

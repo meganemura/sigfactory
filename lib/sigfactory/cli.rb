@@ -13,6 +13,7 @@ require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
 require_relative "guarded"
 require_relative "guards"
+require_relative "hand_lines"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
@@ -576,7 +577,7 @@ module Sigfactory
       wanted = scope(paths, project, facts) or return 2
       silent = wanted.empty? ? project.only_read : Set.new #: Set[String]
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
+      reads = NilReads.new(explained(project, checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -829,6 +830,8 @@ module Sigfactory
     # that may be nil: the test raises there when it runs (TestNils).
     # @rbs paths: Array[String]
     # @rbs json: bool
+    # Before those stand the types written by hand that meet a value with no
+    # type (HandLines): there the writer alone says what it is.
     #: (Array[String], json: bool) -> Integer
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
@@ -858,11 +861,30 @@ module Sigfactory
       end
       checked(project, facts, wanted, untyped: false)
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
+      hand = hand_lines(project, wanted)
+      hand.select(&:alone?).each { @out.puts(json ? JSON.generate({ path: _1.path, line: _1.line, column: _1.column, type: _1.type, of: _1.subject, agree: _1.agree, open: _1.open, message: _1.message }) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       (taken + @left_to_tests).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
+      @err.puts "#{count(hand.size, "type")} written by hand; #{hand.count(&:alone?)} of them stand on the writer alone at some place" unless hand.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
       0
+    end
+
+    # A written type belongs to no checked file, so only a run over the whole
+    # project lists it.
+    # @rbs project: Project
+    # @rbs wanted: Array[String]
+    #: (Project, Array[String]) -> Array[HandLines::Line]
+    def hand_lines(project, wanted)
+      texts = signature_texts
+      return [] if texts.empty? || !wanted.empty?
+
+      files = project.checked_files.select { Project.ruby?(_1) }
+      project.exact_joins(true)
+      HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
+    ensure
+      project.exact_joins(false)
     end
 
     # What the types read from the bodies of methods take for granted
@@ -1595,7 +1617,7 @@ module Sigfactory
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       silent = paths.empty? ? project.only_read : Set.new #: Set[String]
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths).reject { silent.include?(_1.path) }, unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
+      explained(project, checked, facts, denied + changed_reads(project, facts, paths).reject { silent.include?(_1.path) }, unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
     end
 
     # What the checker says of the files, without the refusals of a call on an
@@ -1612,20 +1634,39 @@ module Sigfactory
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def checked(project, facts, paths, untyped:) = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:))
+    def checked(project, facts, paths, untyped:)
+      # The hints cost a run of the checker, so an app with no such line of its
+      # own is not asked for them.
+      asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
+      hints = [] #: Array[[Diagnostic, (Call | Read)?]]
+      found = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+      found + hints
+    end
 
-    # The same, but for a nil that a caller hands on.
+    # The app's own signature files by path, each with its text.
+    #: () -> Hash[String, String]
+    def signature_texts = Declarations.app_files(@workspace.root).to_h { [_1, text_of(_1).to_s] }
+
+    # The same, but for a nil that a caller hands on. The hints that MissedNils
+    # asks for go into a list of their own, from the first reading alone: a
+    # pass that reads a file again in other words would take a hint there for a
+    # new refusal, and give up what it settles in that def.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def checked_alone(project, facts, paths, untyped:)
+    # @rbs hints: Array[[Diagnostic, (Call | Read)?]]?
+    #: (Project, Facts, Array[String], untyped: bool, ?hints: Array[[Diagnostic, (Call | Read)?]]?) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone(project, facts, paths, untyped:, hints: nil)
       declared = nil #: Declarations?
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
       asked = AskedFirst.new { text_of(_1) }
-      @said = in_other_forms(project, untyped, paths)
+      @said = project.with_missed_nils(!hints.nil?) { in_other_forms(project, untyped, paths) }
+      if hints
+        hinted, @said = @said.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
+        hints.concat(hinted)
+      end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
@@ -2490,8 +2531,8 @@ module Sigfactory
     # @rbs paths: Array[String]
     # @rbs past: PastColumns
     # @rbs answering: AnsweringClasses
-    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
-    def explained(checked, facts, denied, unsaved, paths, past, answering)
+    #: (Project, Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+    def explained(project, checked, facts, denied, unsaved, paths, past, answering)
       reached = unsaved.map(&:reached)
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
@@ -2504,6 +2545,8 @@ module Sigfactory
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
+      # A Steepfile may ask for the checker's own word on these: that one stays.
+      hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
@@ -2513,7 +2556,30 @@ module Sigfactory
         said = call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
         said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
-      among(found, denied.select { paths.empty? || paths.include?(_1.path) })
+      among(found, denied.select { paths.empty? || paths.include?(_1.path) } + missed_nils(project, hints.map(&:first), facts))
+    end
+
+    # The hand-written types that leave out a nil which the code gives, each
+    # at the line that says the type (MissedNils).
+    # @rbs project: Project
+    # @rbs hints: Array[Diagnostic]
+    # @rbs facts: Facts
+    #: (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
+    def missed_nils(project, hints, facts)
+      return [] if hints.empty?
+
+      required = facts.models.flat_map { |model| model.associations.select { _1.macro == "belongs_to" && !_1.optional }.map { "::#{model.name}##{_1.name}" } }.to_set
+      reached = {} #: Hash[[String, Integer, String], Array[String]]
+      unless required.empty?
+        # A record that a query gives has an interface of the model.
+        project.calls(hints.map(&:path).uniq).each { |call| (reached[[call.path, call.line, call.name]] ||= []).concat(call.reached.map { _1.sub(/::_\w+(?=#)/, "") }) }
+      end
+      asked = ->(path, line, name) { (found = reached.fetch([path, line, name], [])).any? && found.all? { required.include?(_1.sub("#reload_", "#")) } } #: ^(String, Integer, String) -> bool
+      writer = nil #: Signatures::Writer?
+      above = lambda do |owner|
+        (writer ||= Signatures::Writer.new(facts, declarations(project), outlines(project, facts), @workspace.contracts)).above(owner)
+      end #: ^(String) -> Array[String]
+      MissedNils.new(signature_texts, asked, above) { text_of(_1) }.findings(hints)
     end
 
     # Whether the app may define a method of a name, on an object of the

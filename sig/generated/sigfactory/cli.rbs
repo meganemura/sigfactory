@@ -288,8 +288,17 @@ module Sigfactory
     # that may be nil: the test raises there when it runs (TestNils).
     # @rbs paths: Array[String]
     # @rbs json: bool
+    # Before those stand the types written by hand that meet a value with no
+    # type (HandLines): there the writer alone says what it is.
     # : (Array[String], json: bool) -> Integer
     def assumed: (Array[String], json: bool) -> Integer
+
+    # A written type belongs to no checked file, so only a run over the whole
+    # project lists it.
+    # @rbs project: Project
+    # @rbs wanted: Array[String]
+    # : (Project, Array[String]) -> Array[HandLines::Line]
+    def hand_lines: (Project, Array[String]) -> Array[HandLines::Line]
 
     # What the types read from the bodies of methods take for granted
     # (Reading::Premises), with how many types and how many typed calls may
@@ -660,13 +669,21 @@ module Sigfactory
     # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
-    # The same, but for a nil that a caller hands on.
+    # The app's own signature files by path, each with its text.
+    # : () -> Hash[String, String]
+    def signature_texts: () -> Hash[String, String]
+
+    # The same, but for a nil that a caller hands on. The hints that MissedNils
+    # asks for go into a list of their own, from the first reading alone: a
+    # pass that reads a file again in other words would take a hint there for a
+    # new refusal, and give up what it settles in that def.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def checked_alone: (Project, Facts, Array[String], untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs hints: Array[[Diagnostic, (Call | Read)?]]?
+    # : (Project, Facts, Array[String], untyped: bool, ?hints: Array[[Diagnostic, (Call | Read)?]]?) -> Array[[Diagnostic, (Call | Read)?]]
+    def checked_alone: (Project, Facts, Array[String], untyped: bool, ?hints: Array[[ Diagnostic, (Call | Read)? ]]?) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the refusals of a nil that a parameter holds by
     # its type alone (HandedNils). The refused call is written at each caller
@@ -996,8 +1013,16 @@ module Sigfactory
     # @rbs paths: Array[String]
     # @rbs past: PastColumns
     # @rbs answering: AnsweringClasses
-    # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
-    def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+    def explained: (Project, Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+
+    # The hand-written types that leave out a nil which the code gives, each
+    # at the line that says the type (MissedNils).
+    # @rbs project: Project
+    # @rbs hints: Array[Diagnostic]
+    # @rbs facts: Facts
+    # : (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
+    def missed_nils: (Project, Array[Diagnostic], Facts) -> Array[Diagnostic]
 
     # Whether the app may define a method of a name, on an object of the
     # class where that is given. A def in the body of another model is none of

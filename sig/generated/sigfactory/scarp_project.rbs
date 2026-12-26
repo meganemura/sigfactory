@@ -26,7 +26,9 @@ module Sigfactory
 
     @checked_key: String?
 
-    @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool ]?
+    @last_run: [ Hash[String, Hash[String, untyped]], Hash[String, [ untyped, Hash[untyped, untyped] ]], String?, bool, bool, bool ]?
+
+    @with_hints: bool
 
     @with_signatures: bool
 

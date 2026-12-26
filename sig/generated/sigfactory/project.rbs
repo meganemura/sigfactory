@@ -206,7 +206,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @beside: Set[String]
+    @overloads: DeclaredOverloads?
 
     @known: ^(String) -> bool
 
@@ -226,6 +226,8 @@ module Sigfactory
 
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
+    @missed_nils: bool
+
     @decided_types: Hash[String, Set[Set[String]]]
 
     @in_place: Hash[String, String]
@@ -239,8 +241,6 @@ module Sigfactory
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
-
-    @overloads: DeclaredOverloads?
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -273,6 +273,8 @@ module Sigfactory
     @db: bool
 
     @scripts: bool
+
+    @beside: Set[String]
 
     @raking: bool
 
@@ -545,6 +547,13 @@ module Sigfactory
     # @rbs &block: () -> T
     # : [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
+
+    # Yields while the diagnostics hold the hints about a nil that a written
+    # type leaves out (MissedNils), and gives what the block gave.
+    # @rbs asked: bool
+    # @rbs &block: () -> T
+    # : [T] (bool) { () -> T } -> T
+    def with_missed_nils: [T] (bool) { () -> T } -> T
 
     # Names the lines of the defs of a view helper that a class includes
     # too, by path, each with the type of self there: the view alone, or a
@@ -1461,6 +1470,11 @@ module Sigfactory
     # @rbs hints: bool
     # : (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def source_diagnostics: (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # @rbs code: String
+    # @rbs message: String
+    # : (String, String) -> bool
+    def missed_nil?: (String, String) -> bool
 
     # The rows of one file by line and column, so both checkers print the
     # same order; two at one place stay as the checker gave them.

@@ -1,0 +1,269 @@
+# Generated from lib/sigfactory/refusals/missed_nils.rb with RBS::Inline
+
+module Sigfactory
+  # A line that a person or an agent wrote, and that leaves out a nil which
+  # the code gives:
+  #
+  #     class UsersController
+  #       @user: ::User                          # @user = User.find_by(token:)
+  #       def label: (?::Order order) -> String  # def label(order = nil)
+  #     end
+  #
+  # The checker reads the variable and the parameter by the written type from
+  # there on, so nothing refuses `@user.name`: a line that is wrong takes
+  # findings away. Both checkers see the nil where it is written, and say so
+  # only as a hint, which Project hands on for `check` alone
+  # (Project#with_missed_nils).
+  #
+  # The finding stands on the signature, since that is the line to change, and
+  # it names the places the nil comes from. What stands on a type that
+  # sigfactory wrote, or that a library declares, is no finding here.
+  #
+  # A `belongs_to` that Rails requires gives nil only where the row it names
+  # is gone, so a writer may leave that nil out. So may one whose code keeps
+  # the nil out of the variable right behind the write, by a raise or by
+  # another value.
+  #
+  # It is pure: the texts of the signature files, the text of a Ruby file, and
+  # the rows of the checker in. It knows Prism, RBS, and nothing of Steep,
+  # Rails, or files.
+  class MissedNils
+    ID: String
+
+    HINT: String
+
+    ASSIGNED: Regexp
+
+    # A type that surely has no nil: classes, their singletons, and literals.
+    # An interface, an alias, and Object may have one that the text of the
+    # type does not show.
+    PLAIN: Regexp
+
+    # The calls that give their receiver back, or nil for it.
+    SAME: Array[Symbol]
+
+    TOPS: Array[String]
+
+    # What a signature file says of one variable or parameter. owner is the
+    # class or module as the declarations nest it, method and singleton say
+    # whose it is, and number is a parameter's place among the positional ones,
+    # nil for a keyword.
+    class Written < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String?
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader number(): Integer?
+
+      attr_reader type(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      def self.new: (String owner, String? method, String name, bool singleton, Integer? number, String type, String path, Integer line, Integer column) -> instance
+                  | (owner: String, method: String?, name: String, singleton: bool, number: Integer?, type: String, path: String, line: Integer, column: Integer) -> instance
+
+      def self.members: () -> [ :owner, :method, :name, :singleton, :number, :type, :path, :line, :column ]
+
+      def members: () -> [ :owner, :method, :name, :singleton, :number, :type, :path, :line, :column ]
+    end
+
+    class Written
+      # The type with each class named from the top, as the checker prints it.
+      # : () -> String
+      def absolute: () -> String
+    end
+
+    # A place of the code that gives a variable or a parameter its value.
+    class Given < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String?
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader number(): Integer?
+
+      attr_reader value(): Prism::Node?
+
+      attr_reader parents(): Array[Prism::Node]
+
+      def self.new: (String owner, String? method, String name, bool singleton, Integer? number, Prism::Node? value, Array[Prism::Node] parents) -> instance
+                  | (owner: String, method: String?, name: String, singleton: bool, number: Integer?, value: Prism::Node?, parents: Array[Prism::Node]) -> instance
+
+      def self.members: () -> [ :owner, :method, :name, :singleton, :number, :value, :parents ]
+
+      def members: () -> [ :owner, :method, :name, :singleton, :number, :value, :parents ]
+    end
+
+    # Whether the row is such a hint. One that the Steepfile gave another level
+    # is the checker's own word.
+    # @rbs row: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.asked?: (Diagnostic) -> bool
+
+    # Whether the hint says that a value with nil goes to a place whose type
+    # has none.
+    # @rbs id: String
+    # @rbs message: String
+    # : (String, String) -> bool
+    def self.hint?: (String, String) -> bool
+
+    # Whether no value of the type is nil.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.nilless?: (String) -> bool
+
+    # What the app's own signature files write of variables and parameters.
+    # A file that does not parse stops the run before this.
+    # @rbs signatures: Hash[String, String]
+    # : (Hash[String, String]) -> Array[Written]
+    def self.written: (Hash[String, String]) -> Array[Written]
+
+    # @rbs decl: untyped
+    # @rbs around: String
+    # @rbs path: String
+    # : (untyped, String, String) -> Array[Written]
+    def self.declared: (untyped, String, String) -> Array[Written]
+
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs type: untyped
+    # @rbs path: String
+    # : (String, String, bool, untyped, String) -> Written
+    def self.variable: (String, String, bool, untyped, String) -> Written
+
+    # The parameters that a call may leave out. Only those have a default.
+    # @rbs owner: String
+    # @rbs member: untyped
+    # @rbs path: String
+    # : (String, untyped, String) -> Array[Written]
+    def self.parameters: (String, untyped, String) -> Array[Written]
+
+    # The expressions a value may come from: through parentheses, both ways
+    # of a condition, the locals of the def, and calls that give their
+    # receiver back.
+    # @rbs node: Prism::Node?
+    # @rbs method: Prism::DefNode?
+    # @rbs seen: Array[Symbol]
+    # : (Prism::Node?, Prism::DefNode?, ?Array[Symbol]) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?, Prism::DefNode?, ?Array[Symbol]) -> Array[Prism::Node]
+
+    # What the def writes to a local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node]
+    def self.writes: (Prism::Node, Symbol) -> Array[Prism::Node]
+
+    # What a multiple assignment gives its target at a place, where it writes
+    # that out.
+    # @rbs node: Prism::MultiWriteNode
+    # @rbs index: Integer
+    # : (Prism::MultiWriteNode, Integer) -> Prism::Node?
+    def self.part: (Prism::MultiWriteNode, Integer) -> Prism::Node?
+
+    # Whether the code keeps the nil out of the variable once it is written:
+    #
+    #     @user = find(id) or raise "no user"
+    #     raise "no user" unless @user       # behind the write
+    #     @user ||= User.new                 # behind the write
+    #
+    # A `return` there leaves the nil in the variable.
+    # @rbs given: Given
+    # : (Given) -> bool
+    def self.kept_out?: (Given) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.ruled_out?: (Prism::Node, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def self.variable?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.raises?: (Prism::Node?) -> bool
+
+    @text: ^(String) -> String?
+
+    @above: ^(String) -> Array[String]
+
+    @required: ^(String, Integer, String) -> bool
+
+    @written: Array[Written]
+
+    # required says whether the call of a name on a line reaches nothing but
+    # a `belongs_to` that Rails requires. above gives the classes and modules
+    # that an object of a class has its variables and methods from, nearest
+    # first.
+    # @rbs signatures: Hash[String, String]
+    # @rbs required: ^(String, Integer, String) -> bool
+    # @rbs above: ^(String) -> Array[String]
+    # @rbs &text: (String) -> String?
+    # : (Hash[String, String], ^(String, Integer, String) -> bool, ^(String) -> Array[String]) { (String) -> String? } -> void
+    def initialize: (Hash[String, String], ^(String, Integer, String) -> bool, ^(String) -> Array[String]) { (String) -> String? } -> void
+
+    # One finding for each written type that leaves out a nil, by the hints.
+    # @rbs hints: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Array[Diagnostic]
+    def findings: (Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # @rbs line: Written
+    # @rbs places: Array[[Diagnostic, Given]]
+    # : (Written, Array[[Diagnostic, Given]]) -> Diagnostic
+    def finding: (Written, Array[[ Diagnostic, Given ]]) -> Diagnostic
+
+    # @rbs type: String
+    # : (String) -> String
+    def with_nil: (String) -> String
+
+    # The written type that the hint stands on: the one of the class around
+    # the code, else of the nearest class or module above it.
+    # @rbs given: Given
+    # : (Given) -> Written?
+    def line_of: (Given) -> Written?
+
+    # Whether the nil may be the one of a required `belongs_to`, and nothing
+    # in the value is a nil written out.
+    # @rbs hint: Diagnostic
+    # @rbs given: Given
+    # : (Diagnostic, Given) -> bool
+    def required?: (Diagnostic, Given) -> bool
+
+    # @rbs hint: Diagnostic
+    # : (Diagnostic) -> Given?
+    def given_at: (Diagnostic) -> Given?
+
+    # @rbs node: Prism::Node
+    # @rbs hint: Diagnostic
+    # @rbs nesting: Array[String]
+    # @rbs method: Prism::DefNode?
+    # @rbs singleton: bool
+    # @rbs parents: Array[Prism::Node]
+    # : (Prism::Node, Diagnostic, Array[String], Prism::DefNode?, bool, Array[Prism::Node]) -> Given?
+    def find: (Prism::Node, Diagnostic, Array[String], Prism::DefNode?, bool, Array[Prism::Node]) -> Given?
+
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs method: Prism::DefNode?
+    # @rbs singleton: bool
+    # @rbs parents: Array[Prism::Node]
+    # : (Prism::Node, Array[String], Prism::DefNode?, bool, Array[Prism::Node]) -> Given?
+    def place: (Prism::Node, Array[String], Prism::DefNode?, bool, Array[Prism::Node]) -> Given?
+  end
+end
