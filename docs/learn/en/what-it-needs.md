@@ -22,10 +22,15 @@ end
 
 **Sora**: There is only one call, and it passes a `Customer`.
 
+**Haru**: Save the class in `app/services/thank_you_note.rb`. Put the calls in the `run` method below. Leave out file name comments to match the line numbers.
+
 ```ruby
 # app/services/note_desk.rb
-ThankYouNote.new
-  .greeting(Customer.find(1))
+class NoteDesk
+  def run
+    ThankYouNote.new.greeting(Customer.find(1))
+  end
+end
 ```
 
 **Haru**: In this Shop example, sigfactory can follow the call. Here is the generated type, with the optional block left out.

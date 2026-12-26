@@ -178,7 +178,17 @@ def polite: (_Needs_to_s name) -> …
 
 **Sora**: `start` takes a `String`. `polite` takes "something that has `to_s`".
 
-**Haru**: I shortened the signatures above. Now add calls to `start(7)` and `polite(7)` and run `check`. Here is the finding, wrapped to fit.
+**Haru**: I shortened the signatures above. Save `SignUp` in `app/services/sign_up.rb` without a file name comment. Add calls to `start(7)` and `polite(7)` and run `check`. Here is the finding, wrapped to fit.
+
+```ruby
+# app/services/desk.rb
+class Desk
+  def run
+    SignUp.new.polite(7)
+    SignUp.new.start(7)
+  end
+end
+```
 
 ```
 app/services/sign_up.rb:3:27: [error]
@@ -204,7 +214,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 | Rule | What we have today |
 | --- | --- |
 | An argument that is only passed on has the type of the next place | A proof in Lean, about the model |
-| An argument that goes to a `belongs_to` has its class | A proof in Lean of the contract at that place |
+| The type for the `belongs_to` argument in chat 9 allows a `Customer` or `nil` | A proof in Lean of the contract at that place |
 | A method that is always called becomes an `interface` | Tests |
 | Reading these forms from Ruby code | Tests |
 :::
@@ -218,7 +228,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 
 ::: summary What Sora learned
 - When a method only passes an argument on, it can have the type of the next place. The `↔` says that this is not too wide and not too narrow.
-- A counterexample shows that the conditions cannot be weaker.
+- A counterexample shows what goes wrong if we allow the method to change the value before passing it on.
 - The type is a request to the caller. It is no promise about the value.
 - These types come with `infer_types`, which is off by default. The `interface` rule of chat 9 has no proof yet.
 :::

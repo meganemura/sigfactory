@@ -101,11 +101,9 @@ It gave these four methods the same types.
 
 If some code passes a `Customer` to `greeting(person)`, TypeProf tells you that `person` is a `Customer`.
 That helps a lot when you want to understand the code.
-sigfactory too takes the types of an app's parameters from the calls.
-But it uses the types it writes to refuse calls that do not fit, so it writes one only when it can find every call.
-Where a gem may call a method of the same name, or a call passes a value with no known type, it writes no class.
-In the code of a gem it cannot see the calls of the people who use it, so it leaves the parameters of public methods `untyped`.
-The price of this caution is that it tells you less.
+One rule in sigfactory infers a parameter’s class from calls. It needs to account for all of them.
+For a public method of a gem, for example, it cannot see all the callers outside the gem.
+Other rules can still find a type from the methods the body calls or the place it passes the value to. See [chat 9](what-it-needs.md).
 
 ## Idea 3: leave what is unknown untyped
 
@@ -158,9 +156,9 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 
 - **Some findings are false.** Check a warning against the code before changing it.
 - **Finding types in the app's code is off by default.** With it on, sigfactory still reports some correct code as wrong.
-- **Many parameters have no type yet.** A parameter stays `untyped` when sigfactory cannot find every call, and the body does not show which methods it needs.
+- **Many parameters have no type yet.** Where neither the calls nor the body give enough information, the parameter stays `untyped`.
 - **Outside Rails, few types are found yet.** sigfactory runs on gems and other plain Ruby projects, but what it can do there is limited.
-- **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
+- **Collecting Rails facts needs a working app.** sigfactory can reuse those facts while their inputs stay the same.
 - **It supports Steep 2.2 only.** Other minor versions of Steep are not supported.
   Check the Ruby requirement in the gemspec of the version you install.
 - **It is before 1.0.** Settings and output can change.

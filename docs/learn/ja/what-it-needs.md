@@ -22,10 +22,15 @@ end
 
 **ソラ**: 呼んでいるのは 1 か所だけ。`Customer` を渡している。
 
+**ハル**: クラスは `app/services/thank_you_note.rb` に保存しよう。呼び出しは下の `run` の中に書くよ。行番号をそろえるため、ファイル名のコメントは省いてね。
+
 ```ruby
 # app/services/note_desk.rb
-ThankYouNote.new
-  .greeting(Customer.find(1))
+class NoteDesk
+  def run
+    ThankYouNote.new.greeting(Customer.find(1))
+  end
+end
 ```
 
 **ハル**: 今回の Shop アプリでは呼び出しをたどれるよ。生成された型から、ブロックを受け取る部分を省いたよ。

@@ -177,7 +177,17 @@ def polite: (_Needs_to_s name) -> …
 
 **ソラ**: `start` は `String`。`polite` は「`to_s` を持っているもの」。
 
-**ハル**: 上の型は一部を省いたよ。次に `start(7)` と `polite(7)` を呼んで、`check` してみよう。指摘を一つ抜き出して、途中で改行したよ。
+**ハル**: 上の型は一部を省いたよ。`SignUp` はファイル名のコメントを省いて `app/services/sign_up.rb` に保存してね。次に `start(7)` と `polite(7)` を呼んで、`check` してみよう。指摘を一つ抜き出して、途中で改行したよ。
+
+```ruby
+# app/services/desk.rb
+class Desk
+  def run
+    SignUp.new.polite(7)
+    SignUp.new.start(7)
+  end
+end
+```
 
 ```
 app/services/sign_up.rb:3:27: [error]
@@ -203,7 +213,7 @@ Customer.name takes String, not Integer.
 | 決まり | 今の証拠 |
 | --- | --- |
 | 渡すだけの引数は、渡す先と同じ型 | 模型の上で、Lean の証明 |
-| `belongs_to` に渡す引数は、そのクラス | 渡す先の契約(contract)に、Lean の証明 |
+| 第9話の `belongs_to` に渡す引数の型は `Customer` か `nil` | 渡す先の契約(contract)に、Lean の証明 |
 | かならず呼ぶメソッドを `interface` にする | テスト |
 | Ruby のコードから、上の形を読み取るところ | テスト |
 :::
@@ -217,7 +227,7 @@ Customer.name takes String, not Integer.
 
 ::: summary ソラのまとめ
 - 引数をそのまま渡すだけなら、渡す先と同じ型と書いていい。`↔` は、広すぎも狭すぎもしないという意味。
-- 条件をゆるめられないことは、反例で示す。
+- 値を変えてから渡す場合まで含めると何が困るかを、反例で示した。
 - 型は、呼ぶ人へのお願い。値の保証ではない。
 - `infer_types` をオンにするとつく型で、初期設定ではオフ。第9話の `interface` の決まりには、まだ証明がない。
 :::
