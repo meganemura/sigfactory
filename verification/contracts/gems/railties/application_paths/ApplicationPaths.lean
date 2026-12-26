@@ -31,9 +31,8 @@ theorem a_write_keeps_a_pathname (value : Value) : write .pathname value = .path
 /-- The root is a Pathname after any writes, where the configuration was
     made with one. -/
 theorem the_root_is_a_pathname (writes : List Value) : root .pathname writes = .pathname := by
-  induction writes with
-  | nil => rfl
-  | cons value rest ih => simpa [root, List.foldl, a_write_keeps_a_pathname] using ih
+  exact List.foldlRecOn (motive := (· = Value.pathname)) writes write rfl
+    (fun _ same value _ => by rw [same, a_write_keeps_a_pathname])
 
 /-- Made with nothing and never written, it gives nil. -/
 theorem made_by_hand_it_gives_nil : root .nothing [] = .nothing := rfl

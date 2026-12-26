@@ -89,13 +89,10 @@ def Trait.apply (factory : Factory) (trait : Trait) : Factory :=
 theorem traits_that_change_nothing_keep_it (strategy : Strategy) (factory : Factory) (traits : List Trait)
     (h : ∀ trait ∈ traits, trait.constructor = none ∧ trait.toCreate = none ∧ trait.afterCreate = none) :
     kind strategy (traits.foldl Trait.apply factory) = kind strategy factory := by
-  induction traits generalizing factory with
-  | nil => rfl
-  | cons trait rest ih =>
-    obtain ⟨hc, ht, ha⟩ := h trait (List.mem_cons_self ..)
-    simp only [List.foldl_cons]
-    rw [ih _ (fun t m => h t (List.mem_cons_of_mem _ m))]
-    simp [Trait.apply, hc, ht, ha]
+  refine List.foldlRecOn (motive := fun run => kind strategy run = kind strategy factory) traits Trait.apply rfl ?_
+  intro run before trait member
+  obtain ⟨hc, ht, ha⟩ := h trait member
+  simpa [Trait.apply, hc, ht, ha] using before
 
 /-- How far a kind is from a saved record, a value of no known class
     farthest. -/
@@ -134,16 +131,9 @@ theorem named_traits_keep_it (bound : Nat) (strategy : Strategy) (factory : Fact
     (alone : rank (kind strategy factory) ≤ bound)
     (each : ∀ trait ∈ traits, rank (kind strategy (trait.apply factory)) ≤ bound) :
     rank (kind strategy (traits.foldl Trait.apply factory)) ≤ bound := by
-  have go : ∀ (rest : List Trait) (run : Factory), (∀ trait ∈ rest, rank (kind strategy (trait.apply factory)) ≤ bound) →
-      rank (kind strategy run) ≤ bound → rank (kind strategy (rest.foldl Trait.apply run)) ≤ bound := by
-    intro rest
-    induction rest with
-    | nil => intro run _ before; exact before
-    | cons trait rest ih =>
-      intro run given before
-      exact ih _ (fun t m => given t (List.mem_cons_of_mem _ m))
-        (one_more_trait_keeps_it bound strategy factory run trait (given trait (List.mem_cons_self ..)) before)
-  exact go traits factory each alone
+  refine List.foldlRecOn (motive := fun run => rank (kind strategy run) ≤ bound) traits Trait.apply alone ?_
+  intro run before trait member
+  exact one_more_trait_keeps_it bound strategy factory run trait (each trait member) before
 
 /-- The calls the conformance makes, each a strategy on one of its
     factories, a trait of the first factory that skips the create, two of

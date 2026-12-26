@@ -100,11 +100,9 @@ theorem stringify_gives_strings (hash : List (Key N × V)) : allStrings (stringi
 theorem puts_keep_strings (store : Store N V) (pairs : List (Key N × V)) (hs : allStrings store = true)
     (each : ∀ pair ∈ pairs, pair.1.isStr = true) :
     allStrings (pairs.foldl (fun s pair => put s pair.1 pair.2) store) = true := by
-  induction pairs generalizing store with
-  | nil => exact hs
-  | cons pair rest ih =>
-    simp only [List.foldl_cons]
-    exact ih _ (put_keeps_strings store pair.1 pair.2 hs (each pair (by simp))) (fun p mem => each p (by simp [mem]))
+  refine List.foldlRecOn (motive := fun s => allStrings s = true) pairs (fun s p => put s p.1 p.2) hs ?_
+  intro s before pair member
+  exact put_keeps_strings s pair.1 pair.2 before (each pair member)
 
 theorem apply_keeps_strings (store : Store N V) (op : Op N V) (hs : allStrings store = true) :
     allStrings (apply store op) = true := by
@@ -119,11 +117,9 @@ theorem apply_keeps_strings (store : Store N V) (op : Op N V) (hs : allStrings s
 /-- Whatever the code does, every key is a String: keys gives Strings. -/
 theorem keys_are_strings (start : Store N V) (ops : List (Op N V)) (hs : allStrings start = true) :
     ∀ key ∈ keys (run start ops), key.isStr = true := by
-  have : allStrings (run start ops) = true := by
-    induction ops generalizing start with
-    | nil => exact hs
-    | cons op rest ih => exact ih _ (apply_keeps_strings start op hs)
-  simpa [keys, allStrings] using this
+  have held := List.foldlRecOn (motive := fun s => allStrings s = true) ops apply hs
+    (fun s before op _ => apply_keeps_strings s op before)
+  simpa [keys, allStrings, run] using held
 
 /-- A read by a Symbol and by the String of the same name agree. -/
 theorem either_spelling (store : Store N V) (name : N) : read store (.sym name) = read store (.str name) := rfl

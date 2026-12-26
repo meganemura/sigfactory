@@ -41,12 +41,10 @@ def Step.own : Step → Bool
 /-- A body of own steps gives a text for a text, with any number of
     patterns and rules. -/
 theorem made_is_text (steps : List Step) (own : steps.all Step.own = true) : run steps .text = .text := by
-  unfold run
-  induction steps with
-  | nil => rfl
-  | cons step rest ih =>
-    simp only [List.all_cons, Bool.and_eq_true] at own
-    cases step <;> simp_all [Step.run, Step.own]
+  refine List.foldlRecOn (motive := (· = Kind.text)) steps Step.run rfl ?_
+  intro _ rfl step member
+  have allowed := List.all_eq_true.mp own step member
+  cases step <;> simp_all [Step.run, Step.own]
 
 /-- `remove` with these patterns: a copy, changed once for each. -/
 def remove (patterns : List Nat) : List Step := .copy :: patterns.map .changed
