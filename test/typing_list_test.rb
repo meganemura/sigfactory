@@ -69,4 +69,26 @@ class TypingListTest < Minitest::Test
     assert_equal 2, price[:bodies].size
     assert_includes price[:missing].map { _1[:slot] }, ["place", 0]
   end
+
+  def test_variable_readers_and_their_callers
+    files = FILES.merge("lib/again.rb" => <<~RUBY)
+      class Item
+        attr_reader :amount
+        def total = @amount + @amount
+        def default = @amount ||= 1
+        def self.ignore = @amount
+        def assign = @amount = 2
+      end
+      class Other
+        def unrelated = @amount
+      end
+      item.total
+      item.amount
+    RUBY
+    rows = TypingList.report(files, [RBS], RESULTS)[:files].values.flatten
+    readers = rows.find { _1[:subject] == "Item @amount" }.fetch(:possible_readers)
+    assert_equal %w[amount default total], readers.map { _1[:method] }.sort
+    assert_equal %w[item.amount item.total], readers.flat_map { _1[:possible_callers] }.map { _1[:code] }.sort
+    assert_equal ["lib/again.rb"], readers.map { _1[:path] }.uniq
+  end
 end
