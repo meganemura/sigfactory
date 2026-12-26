@@ -124,26 +124,25 @@ jobs:
               # nor probes load them. On a tools-only PR run their tests on
               # this runner before changes can succeed. Keep the ordinary
               # jobs if a command or its test has gone away.
-              tools=()
+              tools=false
               while IFS= read -r -d '' path; do
                 case "$path" in
-                  bin/check-hand|test/check_hand_test.rb) tool=check-hand ;;
-                  bin/typing-loss|test/typing_loss_test.rb) tool=typing-loss ;;
-                  bin/typing-list|test/typing_list_test.rb) tool=typing-list ;;
+                  bin/check-hand|bin/typing-loss|bin/typing-list|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb) tools=true ;;
                   docs/*.md|.agents/skills/*/SKILL.md|changelog/unreleased/*.md) continue ;;
-                  *) tools=(); break ;;
+                  *) tools=false; break ;;
                 esac
-                file="test/${tool//-/_}_test.rb"
-                if [[ ! -f "bin/$tool" || ! -f "$file" ]]; then
-                  tools=()
-                  break
-                fi
-                tools+=("$file")
               done < "$paths"
-              if (( ${#tools[@]} )); then
+              if [ "$tools" = true ]; then
+                for tool in check-hand typing-loss typing-list; do
+                  if [[ ! -f "bin/$tool" || ! -f "test/${tool//-/_}_test.rb" ]]; then
+                    tools=false
+                    break
+                  fi
+                done
+              fi
+              if [ "$tools" = true ]; then
                 tests=false
                 probes=false
-                printf '%s\n' "${tools[@]}" | sort -u > "$RUNNER_TEMP/tool-tests"
                 echo "tools=true" >> "$GITHUB_OUTPUT"
               fi
             fi
@@ -156,15 +155,17 @@ jobs:
         with:
           ruby-version: "4.1"
           bundler-cache: true
-      - name: Test the changed reporting tools
+      # A change to one report can break its callers. Use a fresh Ruby
+      # for each so a preceding test cannot supply a missing dependency.
+      - name: Test all three reporting tools
         if: steps.paths.outputs.tools == 'true'
         env:
           SIGFACTORY_CHECKER: scarp
           SIGFACTORY_FIXTURE: required
         run: |
-          mapfile -t files < "$RUNNER_TEMP/tool-tests"
-          (( ${#files[@]} ))
-          bundle exec bin/test "${files[@]}"
+          bundle exec bin/test test/check_hand_test.rb
+          bundle exec bin/test test/typing_loss_test.rb
+          bundle exec bin/test test/typing_list_test.rb
 
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
