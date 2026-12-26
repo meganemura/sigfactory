@@ -156,19 +156,20 @@ module Sigfactory
         end
         next unless node.name == :initialize && node.receiver.nil?
 
-        names = (node.parameters&.compact_child_nodes || []).filter_map do |param|
-          case param
-          when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode
-            param.name
-          end
-        end
-        writes = node.compact_child_nodes
-        writes.each do |write|
-          writes.concat(write.compact_child_nodes)
-          next unless write.is_a?(Prism::InstanceVariableWriteNode)
+        next unless node.parameters
 
-          value = write.value
-          found << write.name if value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name)
+        # An argument may pass through a local, a branch or a wrapper
+        # before it reaches the variable. A local in the value could
+        # hold any parameter, including one captured by a splat.
+        Trees.nodes(node).each do |write|
+          case write
+          when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+            if Trees.nodes(write.value).any? { _1.is_a?(Prism::LocalVariableReadNode) || _1.is_a?(Prism::InstanceVariableReadNode) }
+              found << write.name
+            end
+          when Prism::InstanceVariableTargetNode
+            found << write.name
+          end
         end
       end
       found
@@ -189,7 +190,17 @@ module Sigfactory
       when Prism::CallNode
         one = render(node, around)
         receiver = node.receiver
-        one = one.with(named: true) if one && receiver.is_a?(Prism::InstanceVariableReadNode) && stored.include?(receiver.name)
+        if one && receiver && !stored.empty?
+          uses = Trees.nodes(receiver).any? do |part|
+            case part
+            when Prism::InstanceVariableReadNode then stored.include?(part.name)
+            when Prism::LocalVariableReadNode then stored.any? { around.include?(_1.to_s) }
+            when Prism::CallNode then (part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)) && stored.include?(:"@#{part.name}")
+            else false
+            end
+          end
+          one = one.with(named: true) if uses
+        end
         one ? [one, *found] : found
       else found
       end
