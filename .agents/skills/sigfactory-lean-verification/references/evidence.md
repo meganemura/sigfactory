@@ -52,7 +52,7 @@ To check that the extractor rejects stale evidence, add a newline to a copy of t
 
 ## Target evidence
 
-Use the pinned copies, permissions and test isolation in [the plan](../../../../verification/PLAN.md) and [archive instructions](../../../../verification/README.md). Keep the static lock untouched, anchor missing checksums and record platform and Bundler versions separately for each target. Use Shop for executable reproductions when target execution is unavailable.
+Use the pinned copies, permissions and test isolation in [the plan](../../../../verification/PLAN.md) and [archive instructions](../../../../verification/README.md). Keep the static lock untouched, anchor missing checksums and record platform and Bundler versions separately for each target. Only boot explicitly approved pinned copies in test mode. Keep other applications static and reproduce on Shop.
 
 
 Record each result as one record per unit, one item per line, so the counts in [the goals](../../../../docs/goals.md#target-applications) can be made from it.
@@ -70,7 +70,7 @@ Keep declarations grounded in evidence. Record unknowns and excluded cases with 
 
 ## Say what a Lean proof holds for
 
-[Choosing a proof for a contract](proofs.md) covers sources, repeated writes, and how to check whether a premise can go.
+[Choosing a proof for a contract](../proofs.md) covers sources, repeated writes, and how to check whether a premise can go.
 
 The machine of a gem user has no Lean. A proof helps that user only when it holds for every application: sigfactory then ships what the proof allows, and not the proof.
 

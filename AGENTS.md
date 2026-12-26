@@ -21,7 +21,7 @@ Read [the research goals](docs/goals.md) and [the verification plan](verificatio
 For generation rules, start with [Verified RBS Generation](docs/verified-rbs-generation.md) for the proof boundary, test commands and next experiment.
 
 Use the [repo-local sigfactory-lean-verification skill](.agents/skills/sigfactory-lean-verification/SKILL.md) when inferring a Ruby or Rails contract, writing a Lean model, checking a counterexample, or measuring generated RBS.
-The skill starts with a repeatable shop fixture run and links to the experiment-specific commands in [the verification notes](verification/README.md).
+The skill links to a repeatable Shop fixture run and the experiment-specific commands in [the verification notes](verification/README.md).
 
 A contract under `verification/` is keyed on premises about the library's code, never on a gem version, and no list of versions lives in the code.
 The rules, with examples in the skill’s evidence reference:
