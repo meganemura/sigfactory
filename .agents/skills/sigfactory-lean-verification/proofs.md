@@ -20,6 +20,11 @@ example {S E : Type} (step : S → E → S) (holds : S → Prop)
     (fun t ht e member => keep t e ht (ok e member))
 ```
 
+When a step needs a fact about a particular event, use its membership
+directly. In `Strategies.named_traits_keep_it`, `each trait member` supplies
+the bound for that trait alone. The step applies `one_more_trait_keeps_it`
+to that bound and the running bound. No lemma about the tail is needed.
+
 For `PlainText.kept_is_text`, the cache can be empty. Use “every present
 value is text” as the invariant. For `ZonedReads.holds_times`, use `Times`,
 with `made_times` for the start and `read_times` for the step.

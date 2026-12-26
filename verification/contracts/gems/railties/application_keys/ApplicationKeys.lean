@@ -58,9 +58,8 @@ theorem keep_gives_what_the_def_makes [DecidableEq Key] (good : Value → Prop) 
 theorem reads_keep_the_table_good [DecidableEq Key] (good : Value → Prop) (made : Key → Value)
     (makes : ∀ key, good (made key)) (keys : List Key) (table : Table Key Value) (before : holds good table) :
     holds good (keys.foldl (fun held key => (keep made held key).2) table) := by
-  induction keys generalizing table with
-  | nil => exact before
-  | cons key rest ih => exact ih _ (keep_gives_what_the_def_makes good made makes table before key).2
+  exact List.foldlRecOn (motive := holds good) keys (fun t key => (keep made t key).2) before
+    (fun t held key _ => (keep_gives_what_the_def_makes good made makes t held key).2)
 
 /-- A second read gives the same value. -/
 theorem a_second_read_gives_the_same [DecidableEq Key] (made : Key → Value) (table : Table Key Value) (key : Key) :

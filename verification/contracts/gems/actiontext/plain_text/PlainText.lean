@@ -39,19 +39,13 @@ def read (held : Option Value) (document : Node) : Option Value := held.or (plai
 
 theorem kept_is_text (document : Node) (reads : Nat) (value : Value)
     (kept : (List.range reads).foldl (fun held _ => read held document) none = some value) : ∃ length, value = .text length := by
-  have all : ∀ (calls : List Nat) (held : Option Value), (∀ v, held = some v → ∃ length, v = .text length) →
-      ∀ v, calls.foldl (fun held _ => read held document) held = some v → ∃ length, v = .text length := by
-    intro calls
-    induction calls with
-    | nil => intro held text; exact text
-    | cons _ rest step =>
-      intro held text
-      refine step _ ?_
-      intro v h
-      cases held with
-      | none => exact given_is_text document v (by simpa [read] using h)
-      | some w => exact text v (by simpa [read] using h)
-  exact all _ none (by simp) value kept
+  let text := fun held : Option Value => ∀ v, held = some v → ∃ n, v = Value.text n
+  refine List.foldlRecOn (motive := text) (List.range reads)
+    (fun held _ => read held document) (b := none) (by simp [text]) ?_ value kept
+  intro held ih _ _ v h
+  cases held with
+  | none => exact given_is_text document v (by simpa [read] using h)
+  | some w => exact ih v (by simpa [read] using h)
 
 /-- The classes that the conformance saw. -/
 def agrees (seen : List String) : Bool := !seen.isEmpty && seen.all (· == "String")
