@@ -52,6 +52,20 @@ class TypingListTest < Minitest::Test
     assert_match(/No reason/, by_subject.fetch("parameter 1 of Item.price"))
   end
 
+  def test_saved_declarations_include_all_sides_even_without_a_gap
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sigfactory"))
+      File.write(File.join(dir, "sigfactory/item.rbs"), RBS)
+      hand = { "sig/item.rbs" => "class Item\n  def self?.price: () -> Integer\n  def cost: () -> Integer\nend\n" }
+      rows = TypingList.review({ "files" => {} }, hand, before: dir).fetch(:claims)
+      prior = rows.to_h { [_1[:subject], _1[:previous]] }
+      assert_equal [2], prior.fetch("the result of Item#price").map { _1[:line] }
+      assert_equal [3], prior.fetch("the result of Item.price").map { _1[:line] }
+      assert_empty prior.fetch("the result of Item#cost")
+      assert rows.all? { _1[:prior_reason].nil? }
+    end
+  end
+
   def test_inventory
     report = TypingList.report(FILES, [RBS], RESULTS, "Item#price" => 7)
     rows = report[:files].fetch("lib/item.rb")
