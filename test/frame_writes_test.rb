@@ -6,6 +6,20 @@ require "sigfactory/doubts/frame_writes"
 # Which texts of an app may write a local by its name, and which defs then
 # hold a local that the checkers type from its writes alone.
 class FrameWritesTest < Minitest::Test
+  def test_later_reads_of_lists_that_an_assertion_changes
+    scan = lambda do |source, name|
+      text = "def get; #{name} = [1]; #{source}; #{name}.last; end\ndef other; x = 1; x; end"
+      Sigfactory::FrameWrites.scan(text, nil).defs.keys
+    end
+    %w[items @items].product(["<< 1", ".push(1)", ".replace([1])", "[0] = 1", ".concat([1])"], %w[assert_no_difference assert_no_changes]).each do |name, change, assertion|
+      call = "#{assertion}('#{name}#{change}; 0') {}"
+      assert_equal [1], scan.call(call, name), call
+      assert_empty scan.call(call, "other"), call
+      assert_empty scan.call("#{assertion}('#{name}.size') {}", name)
+    end
+    assert_equal [1], scan.call("assert_no_difference('@items = [1]; 0') {}", "@items")
+  end
+
   ONE = "def a\n  x = 1\n  take(x)\n  x\nend\n"
 
   # An assertion runs its string also where the text calls it by a send, a
