@@ -43,10 +43,52 @@ class MisreadFormsTest < Minitest::Test
     ["order.note ||= (kept = 1)", "order&.note ||= 1", "order&.note = (kept = 1)"].each { |line| assert_empty scan("def get(order) = (#{line})").defs, line }
   end
 
+  def test_a_receiver_read_through_another_name
+    defs = ->(body) { Sigfactory::MisreadForms.scan("def get(x); #{body}; end").defs.keys }
+    ["*, y, z = [x]", "a, *, y, z = [1, x]", "a, *rest, y, z = [1, x]", "*, y, z = [*xs, x]"].each do |copy|
+      assert_equal [1], defs.call("#{copy}; x&.to_s and return 0; y"), copy
+      assert_equal [1], defs.call("#{copy}; y&.to_s and return 0; x"), copy
+    end
+    ["*, y, z = [x]", "a, *, y, z = [1, x]", "*, y, z = [x, 2]"].each do |copy|
+      assert_empty defs.call("#{copy}; x&.to_s and return 0; z"), copy
+    end
+    ["y, *rest = [x, 2]", "*, y = [2, x]", "_, *, y = [1, 2, x]", "y, * = [x, *xs]", "*, y = [*xs, x]",
+     "y = begin; x; end", "y = (x if true)", "y = (x unless false)", "y = true ? x : 2", "y = (false || x)"].each do |copy|
+      assert_equal [1], defs.call("#{copy}; y&.to_s and return 0; x"), copy
+      assert_equal [1], defs.call("#{copy}; x&.to_s and return 0; y"), copy
+    end
+    ["y, *rest = [2, x]", "*, y = [x, 2]", "y = begin; x; 2; end"].each do |copy|
+      assert_empty defs.call("#{copy}; x&.to_s and return 0; y"), copy
+    end
+    ["y = (x)", "y = ((x))", "y = (z = x)", "y = z = (x)", "y, = [x]", "_, y = nil, x",
+     "(y, _), = [[x, 2]]", "y, z = (x), 1", "y = (1; x)", "@a = x; y = @a"].each do |copy|
+      assert_equal [1], defs.call("#{copy}; y&.to_s and return 0; x"), copy
+      assert_equal [1], defs.call("#{copy}; x&.to_s and return 0; y"), copy
+      assert_empty defs.call("#{copy}; x&.to_s and return 0; 2"), copy
+    end
+    ["y = x; y&.to_s and return 0; x", "y = x; x&.to_s and return 0; y", "(y = x)&.to_s and return 0; y",
+     "y = x; z = y; z&.to_s and return 0; x", "y = x; z = y; x&.to_s and return 0; z",
+     "x&.to_s and return 0; { x: }[:x]", "x&.to_s and (case @a when 1 then return 0 else return 1 end); x",
+     "self.top&.to_s and return 0; top", "top()&.to_s and return 0; top", "top&.to_s and return 0; @top",
+     "@top&.to_s and return 0; top"].each { assert_equal [1], defs.call(_1), _1 }
+    ["y = 2; x&.to_s and return 0; y", "x&.to_s and return 0; @x", "x&.to_s and (case @a when 1 then return 0 end); x"].each { assert_empty defs.call(_1), _1 }
+  end
+
+  def test_a_local_read_after_a_chain_of_three_terms
+    defs = ->(guard) { Sigfactory::MisreadForms.scan("def got(x); #{guard}; x; end").defs.keys }
+    ["1", "0", "x", "x.size"].product(["return 4 if true", "raise unless false", "4", "4 if true", "nil"]).each do |middle, last|
+      assert_equal [1], defs.call("x&.size and #{middle} and (#{last})")
+      assert_empty defs.call("other&.size and #{middle} and (#{last})")
+    end
+    %w[true false nil].each { assert_empty defs.call("x&.size and #{_1} and (return 4 if true)") }
+    assert_empty Sigfactory::MisreadForms.scan("def got; @x&.size and 1 and (return 4 if true); @x; end").defs
+  end
+
   def test_an_exit_after_a_safe_call_with_the_receiver_read_after
     defs = ->(lines) { Sigfactory::MisreadForms.scan("def got(top)\n  #{lines.join("\n  ")}\nend\n").defs.keys }
     ["top&.succ and return 0", "top&.succ && (return 0)", "(top&.succ&.succ) and raise 'a'", "a = top&.succ and return 0", "top&.succ.zero? and return a",
      "top&.succ and begin return 0 end", "not((top&.size and x = 1)) or return 0", "!((top&.size and x = 1)) || (return 0)",
+     "top&.succ and (true ? (return 1) : (return 2))", "top&.succ and (raise rescue (return 1))",
      "top&.succ and @b = 1 and return", "(top)&.succ and (false or return)", "top&.succ(\n) and return"].each do |line|
       assert_equal [1], defs.([line, "top"]), line
       assert_empty defs.([line, "7"]), line

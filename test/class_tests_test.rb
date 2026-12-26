@@ -43,6 +43,15 @@ class ClassTestsTest < Minitest::Test
     ["v.is_a?(ActiveSupport::Duration)", "Integer === v", "case v when Integer then v end", "v.nil? ? v : 1"].each { refute held?(_1, type: "::ActiveSupport::Duration"), _1 }
   end
 
+  def test_a_bare_name_in_a_when_may_be_a_different_class
+    ["String = Integer", "String ||= Integer", "Q::String = Integer", "const_set(:String, Integer)", 'Q.const_set("String", ::Integer)'].each do |change|
+      other = { "b.rb" => change }
+      assert held?("case v when String then v end", others: other, stand_ins: [])
+      refute held?("case v when ::String then v end", others: other, stand_ins: [])
+      refute held?("case v when Symbol then v end", others: other, stand_ins: [])
+    end
+  end
+
   def test_a_constant_that_a_text_gives_the_class
     assert held?("v.is_a?(Moment)", others: { "b.rb" => "Moment = ::Time" })
     assert held?("v.is_a?(Later)", others: { "b.rb" => "Moment = Time\nLater ||= Moment" })
