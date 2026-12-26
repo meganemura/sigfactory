@@ -645,7 +645,7 @@ module Sigfactory
           paths |= listed(apart) if listing
           apart -= paths
           unless stored.empty?
-            direct = stored_files(added, stored) & stored
+            direct = stored_files(added, stored, roots) & stored
             paths.concat(direct)
             stored -= direct
           end
@@ -666,16 +666,18 @@ module Sigfactory
     # the real path so a directory link inside or outside a gem counts.
     # @rbs texts: Hash[String, String]
     # @rbs stored: Array[String]
-    #: (Hash[String, String], Array[String]) -> Array[String]
-    def stored_files(texts, stored)
+    # @rbs roots: Array[String]
+    #: (Hash[String, String], Array[String], Array[String]) -> Array[String]
+    def stored_files(texts, stored, roots)
       root = File.realpath(@root)
       found = [] #: Array[String]
       endings = Set.new #: Set[String]
-      spellings = Set.new #: Set[String]
+      mentioned = Set.new #: Set[String]
       texts.each do |file, text|
         next unless text.include?("/") || text.match?(LoadedFiles::WORDS)
 
         tree = Trees.of(text)
+        fragments = Set.new #: Set[String]
         names = text.scan(/[^\s"'\x60(){}\[\],;]+/).grep(/\//).map(&:to_s)
         if tree.success?
           directory = File.dirname(File.join(root, file))
@@ -694,13 +696,23 @@ module Sigfactory
                   parts.concat(part.compact_child_nodes)
                   literals << part if part.is_a?(Prism::StringNode)
                   value = RunPatterns.written_path(part, directory)
-                  endings << File.basename(value) if value && !value.include?("\0")
+                  next unless value && !value.include?("\0")
+
+                  fragments << value
+                  endings << File.basename(value)
                 end
-                # A helper may assemble even the filename from pieces.
-                # Consider their spelling in source order without running it.
-                if literals.size > 1
-                  joined = literals.sort_by { _1.location.start_offset }.map(&:unescaped).join
-                  spellings << joined.delete("/")
+                # File names can be computed by arbitrary helpers. When
+                # the argument spells a stored gem's location, keep that
+                # gem as a candidate, even if the leaf name is unknown.
+                unless literals.empty?
+                  words = literals.sort_by { _1.location.start_offset }.map(&:unescaped)
+                  components = words.flat_map { _1.split("/") }
+                  spelling = words.join.delete("/")
+                  roots.each do |prefix|
+                    if (prefix.split("/") - components).empty? || spelling.include?(prefix.delete("/"))
+                      mentioned << prefix
+                    end
+                  end
                 end
               end
             end
@@ -714,6 +726,11 @@ module Sigfactory
             full = File.expand_path(name, base)
             next unless full.start_with?("#{root}/")
 
+            # A directory link can name a subdirectory of a stored gem.
+            if fragments.include?(name) && File.directory?(full)
+              prefix = "#{File.realpath(full).delete_prefix("#{root}/")}/"
+              mentioned << prefix if prefix.start_with?(*roots)
+            end
             [full, "#{full}.rb"].each do |candidate|
               next unless File.file?(candidate)
 
@@ -724,11 +741,12 @@ module Sigfactory
           end
         end
       end
-      unless endings.empty? && spellings.empty?
+      prefixes = mentioned.to_a
+      found.concat(stored.select { _1.start_with?(*prefixes) }) unless prefixes.empty?
+      unless endings.empty?
         found.concat(stored.select do |candidate|
           !candidate.match?(INSTALLED_GEMS) &&
-            (endings.include?(File.basename(candidate)) || endings.include?(File.basename(candidate, ".rb")) ||
-             spellings.include?(candidate.delete("/")) || spellings.include?(candidate.delete("/").delete_suffix(".rb")))
+            (endings.include?(File.basename(candidate)) || endings.include?(File.basename(candidate, ".rb")))
         end)
       end
       found.uniq

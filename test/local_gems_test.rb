@@ -62,10 +62,12 @@ class LocalGemsTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(File.join(root, CACHE)))
       File.write(File.join(root, CACHE), "class Price; end")
       File.symlink("vendor/cache/kit/lib", File.join(root, "jump"))
-      File.write(File.join(root, "app.rb"), "load 'jump/price.rb'")
-      app = Sigfactory::Workspace.new(root)
-      def app.local_gems = ["vendor/cache/kit/"]
-      assert_includes app.other_texts([]), CACHE
+      ["load 'jump/price.rb'", 'load File.join("jump", %w[pri ce.rb].freeze.join)'].each do |line|
+        File.write(File.join(root, "app.rb"), line)
+        app = Sigfactory::Workspace.new(root)
+        def app.local_gems = ["vendor/cache/kit/"]
+        assert_includes app.other_texts([]), CACHE
+      end
     end
   end
 
@@ -205,6 +207,13 @@ class LocalGemsTest < Minitest::Test
                               %q{["vendor/cache/kit/lib/", %w[pri ce.rb]].flatten.join},
                               %q{["vendor/cache/kit/lib/", %w[pri ce.rb]] * ""},
                               %q{File.join("vendor", "cache", "kit", "lib", %w[pri ce.rb].freeze.join)}])
+          directories = ['"./vendor/cache/kit/lib"', '"vendor/cache/kit/lib"', '"vendor//cache/kit/./lib"',
+                         'File.join(%w[vendor cache kit lib])', 'File.expand_path("vendor/cache/kit/lib", __dir__)',
+                         '"vendor/cache/kit/lib/../lib"', 'File.join("vendor", "cache", "kit", "lib")']
+          filenames = ['%w[pri ce.rb].freeze.join', 'File.basename("price.rb.example", ".example")',
+                       '"price.%s" % "rb"', '%w[ce.rb pri].reverse.join', '"PRICE.RB".downcase',
+                       '"price.rb".dup', '"price.rb".freeze', '"price" + ".rb"', '"pri" << "ce.rb"', '"price.rb"']
+          expressions.concat(directories.product(filenames).map { |dir, name| "File.join(#{dir}, #{name})" })
           missing = expressions.product(%w[load require_relative]).reject do |expr, method|
             File.write("app.rb", "#{method} #{expr}")
             Sigfactory::Workspace.new(root).other_texts([]).key?(cached)
