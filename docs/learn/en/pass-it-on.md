@@ -26,7 +26,7 @@ end
 
 **Haru**: In the RBS of `Customer.create!`, `name` is a `String`. If you pass `7`, `sigfactory check` finds it.
 
-**Sora**: But for `SignUp.new.start(7)` it says nothing, because `name` is `untyped` there.
+**Sora**: What happens if I call `SignUp.new.start(7)` instead?
 
 **Haru**: What does `start` do with `name`?
 
@@ -165,7 +165,7 @@ example :
 
 ## 5. The real thing
 
-**Haru**: Let's run the real sigfactory. I turned on `infer_types`, the switch from chat 8. It is off by default.
+**Haru**: Let's run the real sigfactory. Before adding calls to either method, I turned on `infer_types`, the switch from chat 8. It is off by default.
 
 ```
 $ bundle exec sigfactory rbs
@@ -178,21 +178,19 @@ def polite: (_Needs_to_s name) -> …
 
 **Sora**: `start` takes a `String`. `polite` takes "something that has `to_s`".
 
-**Haru**: Now write `start(7)` and `polite(7)`, and run `check`.
+**Haru**: I shortened the signatures above. Now add calls to `start(7)` and `polite(7)` and run `check`. Here is the finding, wrapped to fit.
 
 ```
-app/services/desk.rb:4:21: [error]
-Cannot pass `Integer` as `name`:
-`SignUp#start` needs a value
-of type `String`
+app/services/sign_up.rb:3:27: [error]
+Customer.name takes String, not Integer.
 ```
 
-**Sora**: Only `start(7)`!
+**Sora**: That's inside `start`, on the line that calls `create!`!
 
-**Haru**: :ok:
+**Haru**: Yes. This time the calls let sigfactory infer `Integer` for both parameters. In `polite`, `to_s` turns it into a string before it reaches `create!`.
 
 ::: note
-This type asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
+The earlier type for `start` asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
 So sigfactory does not write this type when the method also uses the argument for something else.
 :::
 

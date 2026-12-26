@@ -171,9 +171,9 @@ module Dashboard
   # none of its own.
   SECTIONS = [
     ["Type slots", "Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. " \
-                   "The roadmap's gate is 70% in every app for phase 2 and 100% for phase 3, counting the types that stand on a library hypothesis.", [
+                   "The goal is a type in every place. This chart tracks generation alone.", [
       chart("types-slots", "Type slots with a type", "Method results, parameters, and instance variables whose type sigfactory writes, as a share of all of them.",
-            format: :share, goal: [[0.7, "phase 2"], [1.0, "phase 3"]], value: ratio("slots", "typed", "total"), slots: true)
+            format: :share, goal: 1.0, value: ratio("slots", "typed", "total"), slots: true)
     ]],
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",

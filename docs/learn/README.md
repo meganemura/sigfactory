@@ -1,6 +1,6 @@
 # Learning pages
 
-Fourteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean, five extra chats for someone who wants more of RBS, and six for someone who wants to know what sigfactory proves in Lean.
+Fifteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean, five extra chats for someone who wants more of RBS, and six for someone who wants to know what sigfactory proves in Lean.
 An article in plain prose, `for-rbs-users.md`, is for someone who already uses RBS and its tools.
 They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in blue, and at https://meganemura.github.io/sigfactory/learn/ja/ in Japanese, drawn in green.
 
@@ -12,6 +12,7 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 | 6 to 9 | Where a type comes from |
 | 10 to 12 | What a proof is, how to read a Lean theorem, and what sigfactory proves |
 | 13 and 14 | How far sigfactory is, and where it goes next |
+| 15 | How an agent writes a promise and a check closes a leak |
 | More RBS, 1 to 5 | More types of RBS: `top`, `bot`, `void`, `boolish`, `interface`, `self`, tuples, and records |
 | More Lean, 1 to 6 | One contract from its model to the type, taking types back, checking the answers of Ruby, arguments that are only passed on, your own code, and what a proof rests on |
 

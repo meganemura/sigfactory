@@ -142,10 +142,10 @@ class DashboardTest < Minitest::Test
     found = page[page.index('id="types-slots"')...page.index('id="types-methods"')]
 
     assert_operator hero.index("Type slots with a type"), :<, hero.index("False findings"), "the slots lead"
-    assert_includes hero, "(phase 2 70%, phase 3 100%)"
+    assert_includes hero, "(goal 100%)"
     assert_includes hero, "40 of 100"
-    assert_includes found, ">phase 2 70%</text>"
-    assert_includes found, ">phase 3 100%</text>"
+    refute_includes found, ">phase 2 70%</text>"
+    assert_includes found, ">goal 100%</text>"
     assert_includes found, %(<td class="num" title="Parameters: 6 of 30, 12-16 01:00 UTC">6 of 30</td>)
     assert_includes found, %(<span class="sure" style="width: 25.0%"></span><span class="assumed" style="width: 15.0%"></span>)
     assert_includes found, "25 + 15 of 100"

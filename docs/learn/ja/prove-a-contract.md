@@ -23,13 +23,13 @@ end
 ```
 ActiveRecord::
   AssociationTypeMismatch:
-Customer(#4352) expected,
+Customer(#…) expected,
 got #<Coupon …>
 which is an instance of
-Coupon(#4336)
+Coupon(#…)
 ```
 
-**ソラ**: 「`Customer` がほしいのに、`Coupon` が来た」。Rails が止めてくれた。(`Coupon` の中身は長いので省いたよ。)
+**ソラ**: 「`Customer` がほしいのに、`Coupon` が来た」。Rails が止めてくれた。(オブジェクトの番号と `Coupon` の中身は省いたよ。)
 
 **ハル**: `Order` には `belongs_to :customer` がある。その `customer` に値を入れるメソッドが、クラスを調べているんだ。
 

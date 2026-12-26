@@ -114,6 +114,7 @@ flowchart TB
 | 6 to 9 | How sigfactory works |
 | 10 to 12 | Lean from zero, and what sigfactory proves with it |
 | 13 and 14 | How far it is today, and where it goes next |
+| 15 | How to check a type an agent writes |
 | More RBS, 1 to 5 | More of RBS, for when you want it |
 | More Lean, 1 to 6 | The proofs of sigfactory in detail |
 

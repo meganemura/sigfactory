@@ -119,8 +119,8 @@ or "I do not know"
 
 **Haru**: That is the aim. But today there are two exceptions.
 
-1. Assumptions that it does not check, like "this record was saved". `sigfactory assumed` lists all of them.
-2. Holes, where it writes a wrong type. We still find them. When we find one, we fix it, or we stop writing that type. [Chat 14](the-road.md) has a story about that.
+1. Assumptions that it does not check, like "this record was saved". `sigfactory assumed` lists those saved-record reads.
+2. Holes, where it writes a wrong type. We still find them. When we find one, we fix it, or we stop writing that type.
 
 ## 5. The shape alone
 
@@ -138,7 +138,7 @@ ShippingQuote.new
 
 **Sora**: I forgot an argument.
 
-**Haru**: Most of the 636 files that `init` wrote are skeletons like this.
+**Haru**: Most of the 638 files that `init` wrote are skeletons like this.
 
 ::: summary What Sora learned
 - sigfactory starts the app, and asks for its columns, its associations, and the shape of its methods.

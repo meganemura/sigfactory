@@ -127,7 +127,7 @@ module Dashboard
       </ol>
       <p>We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p>
       <h3 id="derived">Derived is not proved</h3>
-      <p>A type on this page is <strong>derived</strong>: the rules of sigfactory worked it out from code. Two kinds of evidence support those rules, and they do not promise the same.</p>
+      <p>A <strong>derived</strong> type is one that sigfactory works out from code and facts about the app. Two kinds of evidence support those rules, and they do not promise the same.</p>
       <div class="research-lines two">
         <article><h4>Proved in Lean</h4>
         <p>Rules that choose contract types, withdraw them and check the written RBS, and the types of many contracts.</p>

@@ -64,8 +64,8 @@ Order.where(staus: "paid")
 (The finding is shortened here.)
 
 The price is size.
-For the sample shop app, the file for `Order` alone is about 460 KB, and it is not made for people to read or edit.
-rbs_rails [keeps to](https://github.com/pocke/rbs_rails/blob/master/DESIGN.md) the methods that Active Record generates, and its file for the same `Order` is about 17 KB.
+The generated file for `Order` in the sample shop is meant for tools to read.
+rbs_rails [keeps to](https://github.com/pocke/rbs_rails/blob/master/DESIGN.md) the methods that Active Record generates.
 If you want RBS of a size you can read, rbs_rails suits you better.
 
 ## Idea 2: build types from the bottom up
@@ -121,8 +121,8 @@ A contract keeps a type together with the body that the method had when the type
 | The premise | The body of `ActiveRecord::Core#present?` only returns `true` |
 | The type | `def present?: () -> true` |
 
-If the gem in your app has the method with the same body as in the contract, sigfactory writes the type.
-If not, it goes back to `untyped`.
+For this contract, sigfactory checks the fingerprint of the method and whether another definition takes its place.
+If a required check fails, the contract cannot supply the type.
 
 To make one contract, someone reads the gem's code and runs it to confirm the type.
 That takes work, so today the contracts cover only a very small part of the public API of Rails and a few other gems.
@@ -143,7 +143,7 @@ Trying examples did not feel like enough, so we proved in Lean 4 that this rule 
 | --- | --- |
 | The type of a contract is right for the model of it written in Lean | Proof |
 | When types are withdrawn, neither too few nor too many go | Proof |
-| The check that a contract's type reached the RBS unchanged misses no difference | Proof |
+| The checker detects differences in the supported forms of the Lean model | Proof |
 | The model matches the real Rails | We run Rails and compare |
 | The facts of the app were read correctly | Tests |
 | The types found in the app's code are right | Mostly tests. The proofs have just begun |
@@ -156,14 +156,13 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 
 ## What it cannot do yet
 
-- **Some findings are false.** In one of the three public apps we measure, false findings outnumber the true ones.
-  This was measured with types from the app's code on, and with views, tests, and migrations checked too. [Chat 13](how-far.md) has the numbers.
+- **Some findings are false.** Check a warning against the code before changing it.
 - **Finding types in the app's code is off by default.** With it on, sigfactory still reports some correct code as wrong.
 - **Many parameters have no type yet.** A parameter stays `untyped` when sigfactory cannot find every call, and the body does not show which methods it needs.
 - **Outside Rails, few types are found yet.** sigfactory runs on gems and other plain Ruby projects, but what it can do there is limited.
 - **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
 - **It supports Steep 2.2 only.** Other minor versions of Steep are not supported.
-  Ruby 3.4 or later is required.
+  Check the Ruby requirement in the gemspec of the version you install.
 - **It is before 1.0.** Settings and output can change.
   We checked this page with the version on GitHub that is still in development. The released 0.3.0 does not have all of it yet, such as the check of views and `untyped --lines`.
 
@@ -196,19 +195,14 @@ class ThankYouNote
 end
 ```
 
-Where a `true` or `false` argument changes which methods are needed, sigfactory writes overloads.
+When a `true` or `false` argument changes which methods are needed, sigfactory can sometimes write overloads.
 This is part of finding types in the app's code ([chat 9](what-it-needs.md)), so it is off by default.
-On four public apps, 451 of 1,430 parameters got an `interface`.
-356 got a class or the like, and the rest are `untyped`.
-These 356 include the ones shown to take any value (`top`).
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.
 
 To see whether the types are enough, we rename methods.
-The goal is to rename 90% of the names that an app is free to change, safely, with these types alone.
-Today it is 62% to 75% on three public apps.
-This too was measured with types from the app's code on, and with views, tests, and migrations checked too.
+The goal is to rename 90% of the names that an app is free to change, safely, with derived types alone.
 Some of these names still leave something for a person to check.
 The other goal is to have no false findings.
 
@@ -242,8 +236,3 @@ If something about another tool is wrong or missing, please tell us in [an issue
 | TypeProf | Ran 0.33.2 | [README](https://github.com/ruby/typeprof) |
 | rbs-inline | 0.14.0 | [README](https://github.com/soutaro/rbs-inline) |
 | rbs-trace | 0.7.0 | [README](https://github.com/sinsoku/rbs-trace) |
-
-The numbers of sigfactory were measured at these commits.
-The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit 3a77dd4](https://github.com/meganemura/sigfactory/commit/3a77dd4da542f0a16a6f36ee28d4aa3affde90a3), and `interface` is from [commit 73dae12](https://github.com/meganemura/sigfactory/commit/73dae1239ea3cb97e81527778fc0368e475605c7).
-By app, the parameters with an `interface` are 48 of 191 in CodeTriage, 77 of 271 in Writebook, 195 of 482 in Lobsters, and 131 of 486 in Campfire.
