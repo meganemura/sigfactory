@@ -118,6 +118,8 @@ module Sigfactory
       # A reason that says again what HandLines shows by its place.
       SAID: Regexp
 
+      DEFAULTED: Regexp
+
       # @rbs judged: Judged
       # : (Judged) -> void
       def initialize: (Judged) -> void

@@ -183,6 +183,8 @@ module Sigfactory
       # A reason that says again what HandLines shows by its place.
       SAID = /\A(?:the value its body ends with|a value it returns)\b.* (?:is|has) untyped\b|passes? (?:an )?untyped|\bis untyped\b/ #: Regexp
 
+      DEFAULTED = /\Athe call at \S+ leaves it to its default\z/ #: Regexp
+
       # @rbs judged: Judged
       #: (Judged) -> void
       def initialize(judged)
@@ -217,6 +219,9 @@ module Sigfactory
 
           ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
         end #: Array[[String, String?, String]]
+        # Such calls all bring one value, the default's, so one row says it.
+        left, rows = rows.partition { _1.last.match?(DEFAULTED) }
+        rows.concat(left.first(1).map { |kind, at, what| [kind, at, left.size > 1 ? "#{what}, as #{left.size - 1} more do" : what] })
         # Results gives its first reason alone.
         rows << ["unread", nil, HIDDEN] if claim.kind != "argument" && !rows.empty?
         rows
