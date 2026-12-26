@@ -40,6 +40,13 @@ module Sigfactory
     # : (String) -> bool
     def self.direct_test_loads?: (String) -> bool
 
+    # A query assertion name is evidence of a call only in an ordinary
+    # call position. A symbol, an alias, a def or an argument to a
+    # visibility macro may instead replace or hide the method. Even a
+    # computed removal can revoke the method without spelling its name.
+    # : (String) -> bool
+    def self.query_methods_intact?: (String) -> bool
+
     # The files the facts of a project with no Rails app depend on: its
     # gemspec, its lock, which says which libraries its bundle holds, and
     # the switches of config/sigfactory.rb. Its classes and modules are

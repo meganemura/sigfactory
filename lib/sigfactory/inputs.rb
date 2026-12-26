@@ -58,19 +58,37 @@ module Sigfactory
         source.each_line.lazy.map(&:strip).find { !_1.empty? && !_1.start_with?("#") }.to_s
       end #: ^(String) -> String
       through = File.file?(File.join(root, base)) && direct.include?(first.call(text(File.join(root, base))))
-      Dir.glob("{test,spec}/**/*.rb", base: root).all? do |path|
-        source = text(File.join(root, path))
-        # The helper and later test code can revoke a method after
-        # inclusion. A literal removal of an unrelated name is harmless.
-        next false if source.match?(/\b(?:undef|undef_method|remove_method|remove_const)\b/) &&
-          source.match?(/\b(?:assert_(?:no_)?queries\w*|QueryAssertions|TestCase)\b/)
-        next false if source.match?(/\b(?:def|alias|define_method|private|protected)\s*\(?\s*[:'"]?(?:self\.)?assert_(?:no_)?queries/)
-        next true if path == QUERY_HELPER
+      # A helper can load code anywhere in the project, including
+      # through another support file. Check all Ruby sources for later
+      # changes, without requiring them or trusting the load order.
+      Dir.glob("**/*.{rb,rake}", File::FNM_DOTMATCH, base: root).all? do |path|
+        file = File.join(root, path)
+        next false unless File.file?(file)
+
+        source = text(file)
+        next false unless query_methods_intact?(source)
+        next true if path == QUERY_HELPER || !path.start_with?("test/", "spec/")
         next true unless path.end_with?("_test.rb") || source.match?(%r{\b(?:test_helper|rails/test_help|application_system_test_case)\b})
 
         line = first.call(source)
         direct.include?(line) || (through && system.include?(line))
       end
+    end
+
+    # A query assertion name is evidence of a call only in an ordinary
+    # call position. A symbol, an alias, a def or an argument to a
+    # visibility macro may instead replace or hide the method. Even a
+    # computed removal can revoke the method without spelling its name.
+    #: (String) -> bool
+    def self.query_methods_intact?(source)
+      return false unless source.valid_encoding?
+      return false if source.match?(/\b(?:undef(?!:)|undef_method|remove_const)\b/)
+      return false if source.match?(/\bremove_method\b(?!\(\s*:(?!assert_)\w+[!?=]?\s*\))/)
+      return false if source.match?(/\bQueryAssertions\s*[.=]/)
+      return true unless source.match?(/\bassert_(?:no_)?queries\w*\b/)
+
+      calls = /(?:^|[;={])[ \t]*assert_(?:no_)?queries\w*\b(?=[ \t]*(?:\(|\{|do\b))/
+      !source.gsub(calls, "").match?(/\bassert_(?:no_)?queries\w*\b/)
     end
 
     # The files the facts of a project with no Rails app depend on: its
