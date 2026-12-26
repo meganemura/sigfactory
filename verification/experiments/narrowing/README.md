@@ -68,3 +68,16 @@ compare the default reader on static source, run inventory.rb at the project
 root with each version of lib on the load path. Save the JSON locally and
 compare the two files with inventory_diff.rb. This measures the direct rule
 only. Its count cannot be used as a change in the final signatures.
+
+## Check the premise and compare a static index
+
+Run Lean 4.36 on Defaults.lean. The proof assumes all bindings are covered
+by the supplied arguments or the literal default. It does not prove that
+the extractor sees every call, or that a later read sees the same value.
+
+Run index.rb with rubydex 0.4.4 in an independent bundle inside the isolated
+environment. Pass the local slots JSON as the only argument, from the root
+of the matching app with its installed bundle under vendor/bundle. Compare
+like-named declarations only in shared namespaces. The reported separation
+is a search hint: a block can run with another receiver even where the index
+returns a declaration.
