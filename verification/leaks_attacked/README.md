@@ -55,3 +55,14 @@ All 220 forms of the three files above are right, the eight of the last section 
 - **The class of the check** (2): `class << Desk; class Card; end; end` for a method written in `class << self`, and `Other = Tin; class Other::Card; end` for `Tin::Card === item`.
 
 These are plain projects. In a booted copy of the shop, three of the forms (a class below in `test/`, in a Rake file, and below `Names::Base`) keep their row.
+
+## At 0570d4a27
+
+All 408 forms of the four files above are right, the 47 of the last section too. `entry_far.rb` has 173 more. 13 of them lose a row that 49aa0464e has, in code that a project may hold:
+
+- **A class below that a text makes** (6): `eval("Low = Class.new(Desk)")` or `eval("class Low < Desk; end")`, and then `class Low` with a body of its own. A text put together from parts keeps the row.
+- **A constant of a library in front of the app's** (7): `class Parser; end` at the top, `Parser === item` in `Desk`, and `class Desk; include JSON; end`. Ruby then asks `JSON::Parser`, and the checker says `::Parser`. The same with `Process` where a block or a test includes it.
+
+Five more forms have no row at either commit: a file in `test/` writes the variable that a checked `initialize` sets (`kept, in a test`). Not counted against the command are bodies in `tmp/`, `log/`, `sig/`, and `node_modules/`, in the Ruby part of a shell script, and in a template that no text runs (18 forms).
+
+In a booted copy of the shop, a method of eleven classes was given another body from `test/`, `spec/`, `bin/`, `script/`, `vendor/`, `db/seeds.rb`, a Rake file, an initializer, `lib/`, a model, and a file at the root: each keeps its row. So does `Request === item` in a class that includes `Rack`. The two controls lose theirs, as they should.
