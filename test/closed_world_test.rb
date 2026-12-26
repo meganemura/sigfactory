@@ -8,6 +8,15 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_an_unbound_method_can_run_on_an_object_without_the_module
+    %w[Quoted ::Quoted Sales::Quoted ::Sales::Quoted].product(["instance_method", "public_instance_method", "send(:instance_method, :quote)", "public_send('public_instance_method', :quote)"], ["bind(self).call", "bind_call(self)"]).each do |owner, lookup, use|
+      call = "#{owner}.#{lookup.include?("(") ? lookup : "#{lookup}(:quote)"}"
+      assert_equal Set["Quoted"], Sigfactory::ClosedWorld.rebound("a.rb" => "#{call}.#{use}")
+      assert_equal Set["Quoted"], Sigfactory::ClosedWorld.rebound("a.rb" => "def pick = #{call}", "b.rb" => "pick.#{use}")
+      assert_empty Sigfactory::ClosedWorld.rebound("a.rb" => "#{call}.source_location")
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 

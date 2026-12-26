@@ -566,6 +566,33 @@ module Sigfactory
       found.to_a
     end
 
+    # An unbound method of a module can run on an object that does not
+    # include it. The lookup and the binding can be in different files.
+    # Only the receiver lists on the interfaces need this question.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.rebound(texts)
+      found = Set.new #: Set[String]
+      return found unless texts.each_value.any? { _1.match?(/\bbind(?:_call)?\b/) }
+
+      texts.each do |path, text|
+        next unless text.include?("instance_method")
+
+        calls(path, text).each do |node, _, _|
+          name = node.name.to_s
+          if SENDS.include?(node.name)
+            first = node.arguments&.arguments&.first
+            name = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          end
+          next unless %w[instance_method public_instance_method].include?(name)
+
+          on = node.receiver
+          found << on.name.to_s if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
+        end
+      end
+      found
+    end
+
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
     MIXED = "modules mixed in after the boot" #: String
