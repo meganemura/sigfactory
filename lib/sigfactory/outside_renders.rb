@@ -141,18 +141,55 @@ module Sigfactory
       reads == asked
     end
 
+    # A caller can hand a service ApplicationController.renderer without
+    # the controller's name appearing anywhere in the service's file.
+    # @rbs scope: Prism::Node
+    #: (Prism::Node) -> Set[Symbol]
+    def self.kept(scope)
+      found = Set.new #: Set[Symbol]
+      nodes = scope.compact_child_nodes
+      nodes.each do |node|
+        next if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        unless node.is_a?(Prism::DefNode)
+          nodes.concat(node.compact_child_nodes)
+          next
+        end
+        next unless node.name == :initialize && node.receiver.nil?
+
+        names = (node.parameters&.compact_child_nodes || []).filter_map do |param|
+          case param
+          when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode
+            param.name
+          end
+        end
+        writes = node.compact_child_nodes
+        writes.each do |write|
+          writes.concat(write.compact_child_nodes)
+          next unless write.is_a?(Prism::InstanceVariableWriteNode)
+
+          value = write.value
+          found << write.name if value.is_a?(Prism::LocalVariableReadNode) && names.include?(value.name)
+        end
+      end
+      found
+    end
+
     # @rbs node: Prism::Node
     # @rbs around: String -- the def that holds the node, or the whole text
-    #: (Prism::Node, String) -> Array[Found]
-    def self.walk(node, around)
+    # @rbs stored: Set[Symbol]
+    #: (Prism::Node, String, ?Set[Symbol]) -> Array[Found]
+    def self.walk(node, around, stored = Set.new)
+      stored = kept(node) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
       around = node.slice if node.is_a?(Prism::DefNode)
-      found = node.compact_child_nodes.flat_map { walk(_1, around) }
+      found = node.compact_child_nodes.flat_map { walk(_1, around, stored) }
       case node
       when Prism::AliasMethodNode
         # No call stands there, and the new name runs on self alone.
         found
       when Prism::CallNode
         one = render(node, around)
+        receiver = node.receiver
+        one = one.with(named: true) if one && receiver.is_a?(Prism::InstanceVariableReadNode) && stored.include?(receiver.name)
         one ? [one, *found] : found
       else found
       end
@@ -207,6 +244,6 @@ module Sigfactory
       false
     end
 
-    private_class_method :children, :still, :asked_in_turn?, :walk, :render, :render_name?, :named?
+    private_class_method :kept, :children, :still, :asked_in_turn?, :walk, :render, :render_name?, :named?
   end
 end

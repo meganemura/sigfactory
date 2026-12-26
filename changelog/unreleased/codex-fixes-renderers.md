@@ -1,0 +1,1 @@
+- Account for pages rendered outside an action through a renderer kept by a service when checking template variables.
