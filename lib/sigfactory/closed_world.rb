@@ -595,25 +595,31 @@ module Sigfactory
             looked_up << argument.unescaped
           else
             dynamic = true
-            # Both the module and the method name may arrive through
-            # locals. Keep the possible constants and names of this file.
-            Trees.nodes(Trees.of(text).value).each do |part|
-              case part
-              when Prism::ConstantReadNode, Prism::ConstantPathNode then found << part.name.to_s
-              when Prism::SymbolNode, Prism::StringNode then looked_up << part.unescaped
-              end
-            end
           end
           on = node.receiver
           found << on.name.to_s if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
         end
       end
-      # A helper in a different file can return both the module and
-      # the name. Count its symbols and strings as possible lookups.
+      # A helper in another file can supply the module and construct
+      # the method name. The constant naming the module then matters
+      # even where nothing spells the method. A declaration or a plain
+      # inclusion on its own does not hand the module on as a value.
       if dynamic
         texts.each_value do |text|
+          structural = Set.new #: Set[Prism::Node]
           Trees.nodes(Trees.of(text).value).each do |part|
-            looked_up << part.unescaped if part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode)
+            case part
+            when Prism::ModuleNode, Prism::ClassNode then structural << part.constant_path
+            when Prism::CallNode
+              if part.receiver.nil? && %i[include prepend extend].include?(part.name)
+                structural.merge(part.arguments&.arguments || [])
+              end
+            when Prism::ConstantReadNode, Prism::ConstantPathNode
+              found << part.name.to_s unless structural.include?(part)
+            when Prism::SymbolNode, Prism::StringNode
+              looked_up << part.unescaped
+              found << part.unescaped.split("::").last.to_s if part.unescaped.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+            end
           end
         end
       end

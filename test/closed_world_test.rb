@@ -55,6 +55,19 @@ class ClosedWorldTest < Minitest::Test
     end
   end
 
+  def test_a_module_value_can_travel_with_a_computed_method_name
+    defs = "module Quoted; def quote_total = total; end; module Plain; def title = 1; end; class A; include Plain; end"
+    ["Quoted", "::Quoted", "Outer::Quoted", "Object.const_get(:Quoted)", "Object.const_get('Quoted')"].product(
+      ["instance_method", "public_instance_method"], ["bind(self).call", "bind_call(self)"]
+    ).each do |owner, take, invoke|
+      pair = "module Pair; def self.values = [#{owner}, %w[quote total].join('_').to_sym]; end"
+      text = "source, key = Pair.values; source.#{take}(key).#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs, "c.rb" => pair)
+      assert_includes owners, "Quoted", text
+      refute_includes owners, "Plain", text
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 
