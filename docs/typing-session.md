@@ -1,0 +1,207 @@
+# Type a Rails app in batches
+
+Work from the app root. Use a sigfactory checkout matching the bundle.
+The tools in `bin/` below live in that checkout. Keep the report directory
+private and outside the app. Reports contain application code.
+
+## 1. Establish the baseline once
+
+Start with a disposable offline copy that already [runs sigfactory](../README.md#quick-start).
+Pin the app revision, Ruby, dependencies, checker and test seed. Prefetch
+dependencies and keep gems and caches outside the project. Never copy a
+dependency's source into the app. Use the test environment with no secrets.
+Run the suite and record failures by name. Record active time separately
+from time waiting for commands. Use a single clock for overlapping work.
+
+Read the Steepfile. Include the intended application folders, usually
+`check "app", "lib"`, and `signature "sig"`. Use the same scope throughout.
+Keep the Steepfile produced for a rename check inside its own output directory.
+Enable `Sigfactory.infer_types = true` in `config/sigfactory.rb`.
+
+```sh
+export RAILS_ENV=test
+tools=/path/to/sigfactory/bin
+work=$(mktemp -d)
+time bundle exec sigfactory rbs
+cp -R sig "$work/before"
+time bundle exec sigfactory check --no-baseline --json > "$work/before.check"
+time bundle exec sigfactory stats --json > "$work/before.stats"
+time bundle exec ruby "$tools/check-hand" > "$work/before.draft"
+time bundle exec ruby "$tools/typing-list" > "$work/list.json"
+```
+
+Inspect every command's status. Record the wall time of the full run and
+the checks. Look for gem copies in `.sigfactory/results.json`. If a folder
+was missed or a cache was counted, correct the setup and start over.
+Keep the whole generated tree, including interfaces the drafts may use.
+Save an untouched copy of this baseline for comparisons.
+
+For a 95% target, calculate the gap once. With 200 places and 45
+untyped, 155 are typed and 35 more are needed to reach 190. Count places,
+not lines of RBS. A declaration can fill several places or replace one
+that was already typed. Track the remaining gap after each full run.
+Report how far you fell short if the evidence runs out.
+
+## 2. Draft all supportable signatures by file
+
+Open `list.json`. Its `counts.untyped` must match `types.untyped` in
+`before.stats`. Start with files containing methods used in many places.
+If you already have output from `bundle exec sigfactory untyped --lines --json`
+for the baseline, pass that file to `typing-list`. The estimated number of
+affected calls is an upper bound. Avoid rerunning `untyped --lines` for
+each batch. A changed lockfile can trigger another full computation.
+
+For each method, read the body, the reason inference stopped and the
+possible callers. Confirm each receiver. Search separately for indirect
+uses, aliases and calls through blocks. Check defaults, early returns,
+rescues, unsaved records and every write to an instance variable.
+A test can disprove a signature. Values observed in tests cannot justify it.
+
+Keep a note beside each proposed type with the reason it was missing and
+the evidence that answers that reason. For example, if the recorded reason
+names an untyped argument, follow it to its producer. If another definition
+can replace a method, inspect both definitions. Resolve a shared source
+once before writing promises for each caller. A successful draft check
+does not clear the original reason.
+
+Write declarations under `sig/hand/`. Copy each existing parameter,
+keyword, block and result that must survive. Tighten only the position
+you can explain. Prefer the interface a caller needs when the class is
+unknown. Leave a gap open if you cannot justify a useful type. Never fill
+gaps with broad types such as `Object?` just to move the count.
+
+Before copying a generated interface, follow the value past the first
+method. For example, a constructor might call only `cart.id` and save
+`@cart`. A reader can then expose the same object to code that calls
+`cart.items`. A draft promising only `id` may pass against the old reader
+signature. After regeneration the reader may lose `items`. Check that
+every producer supports both operations and their result types before
+writing an interface under `sig/hand/`. Check forwarded arguments and
+overridden framework readers in the same way. When the list includes
+`possible_readers`, inspect their `possible_callers` too. Look for
+inherited and dynamic reads separately.
+
+## 3. Check each batch without regenerating
+
+```sh
+time bundle exec ruby "$tools/check-hand" > "$work/after.draft"
+diff -u "$work/before.draft" "$work/after.draft"
+```
+
+The checker substitutes drafts in a temporary signature tree and checks
+bodies and callers together. Compare against the same draft command.
+Its diagnostics differ from the full check. Read the summary on stderr.
+For `check-hand`, exit 1 includes existing diagnostics. Exit 2 indicates
+a setup or parsing problem. Exit 3 means no diagnostics but incomplete
+evidence. Treat any unexpected exit or missing summary as a failed run.
+If a file was skipped or the checker stopped, fix that first.
+
+Resolve argument and return mismatches. Investigate every untracked value,
+even with a clean diff. Dynamic calls, untyped receivers and declarations
+with no body can hide errors. Keep an uncertain draft outside `sig/` until
+you can support it. Repeat the draft check after edits. Avoid
+`check --frozen` here because a changed declaration can trigger inference.
+
+If the [comparison tool](typing-list.md) in your checkout supports
+`--draft`, check for directly displaced types before paying for another
+full run.
+
+```sh
+time bundle exec ruby "$tools/typing-loss" --draft "$work/before"
+```
+
+Check for `"draft": true` in the output. Exit 1 means a place lost its
+type. Repair direct losses now. Without this option, skip this step.
+An ordinary comparison before regeneration can miss a lost result
+because its old generated declaration is still present. Always repeat
+the comparison after regeneration to find indirect losses.
+
+## 4. Regenerate and compare individual places
+
+Budget the remaining time using your baseline timings. In a four-hour
+trial aim for one baseline, one combined run, a repair run if needed and
+a final confirmation. Reserve enough time for leak checks and the suite.
+Count actual inference runs, including those triggered by other commands.
+Leak analysis can run another series of rounds even when it leaves the
+generated files unchanged. Time it separately. Before starting another
+batch, check that you can still run generation, checks, leak analysis
+and the suite on the exact version you intend to report.
+
+```sh
+time bundle exec sigfactory rbs
+time bundle exec ruby "$tools/typing-loss" "$work/before"
+time bundle exec sigfactory check --no-baseline --json > "$work/after.check"
+time bundle exec sigfactory stats --json > "$work/after.stats"
+```
+
+```sh
+LC_ALL=C sort "$work/before.check" > "$work/old"
+LC_ALL=C sort "$work/after.check" > "$work/new"
+LC_ALL=C comm -13 "$work/old" "$work/new" > "$work/added.check"
+```
+
+Compare the full diagnostics with `before.check` by location, kind and
+message. A draft can change the types of other methods only after
+regeneration. Follow new errors back through changed results and their
+callers, even when the draft comparison was clean. A stable number of
+diagnostics can hide one new error and one resolved error.
+
+Exit 1 from `typing-loss` means at least one newly untyped place.
+If a place lost its type, inspect the reported hand line. Restore just the
+missing part of its earlier declaration. The tool tries replacements in
+memory. An unresolved loss needs a smaller comparison in a fresh copy.
+Group edits by shared state, forwarded calls and method names. Inspect
+the generated signature diff across all files, including other classes
+with the same method name. Split the suspected group and regenerate in
+separate copies from the same baseline to confirm the cause. Keep
+independent changes. Never accept a loss simply because the total improved.
+
+## 5. Close leaks and report what remains
+
+```sh
+time bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
+```
+
+Read the `assumed`, `leaks` and `roots` arrays there. The command already
+ran both checks. On versions without `--with-inputs`, run
+`bundle exec sigfactory assumed --json` and
+`bundle exec sigfactory assumed --leaks --json` instead. A separate
+roots run repeats both checks.
+
+If you have `review.json`, start with the assumptions shared by several
+declarations. From the combined report, make a private reading list
+without running inference again.
+
+```sh
+ruby -rjson -e '
+  rows = JSON.parse(File.read(ARGV.fetch(0))).fetch("roots")
+  groups = rows.select { |row| row.fetch("declarations").any? }
+  groups.sort_by { |row| -row.fetch("declarations").uniq.size }.each do |row|
+    puts JSON.generate(row.slice("kind", "site", "premise", "declarations"))
+  end
+' "$work/review.json" > "$work/groups.jsonl"
+```
+
+For each group, trace the common input once, then check each declaration
+against every remaining path. Record the evidence or withdraw the
+unsupported part. A declaration may occur in multiple groups. Do not sum
+the group sizes or treat a missing group as proof. Check raw leaks and
+groups without matched declarations separately. Batch the repairs before
+the next full run. Leave enough time to verify the repaired version.
+
+Even when the writer-alone count is zero, inspect leaks, including unread
+rows. Record which input would break each claim and where it is checked.
+Use [premise roots](premise-roots.md) to find shared assumptions. Check
+circular support and later writes to collections. Only add a guard if
+the application should reject the excluded values. Remove redundant
+promises. After corrections repeat full generation, comparisons and leak
+checks. Run the same tests with the original seed and compare failing names.
+
+Report `types.total - types.untyped` over the fixed `types.total` before
+and after, with separate class, interface and void counts. The
+`type_coverage` field measures method results alone. Separate handwritten
+from derived types. Include gains, losses, active and waiting time, full
+runs, known wrong types, unchecked places and remaining assumptions.
+List existing test failures separately. A matching failure set still
+leaves the suite red. Exclude unsupported declarations and broad fillers
+from the result. Never present an unverified draft as a confirmed gain.

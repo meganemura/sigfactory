@@ -1,7 +1,8 @@
 # Add types to a Rails app with a coding agent
 
 Use this procedure when a Rails app already [runs sigfactory](../README.md#quick-start).
-Aim to leave the next maintainer as few signatures and assumptions to check as possible.
+For a first pass over the whole application, follow [Type a Rails app in batches](typing-session.md).
+The steps below describe how to investigate one remaining type.
 
 1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile,
    sigfactory revision and checker.

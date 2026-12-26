@@ -5,11 +5,11 @@ description: Finish typing an application with handwritten RBS and check what ea
 
 ## Outcome
 
-Reach the requested method coverage on a fixed file set. Tie each handwritten type to callers and returns. Guard or test remaining assumptions and deliver the reviewed declarations with a repeatable baseline.
+Measure the requested coverage on a fixed file set. For whole-app coverage, include results, parameters and instance variables. Tie each handwritten type to callers and returns. Guard or test remaining assumptions and deliver the reviewed declarations with a repeatable baseline.
 
 ## Evidence
 
-Run `bundle exec sigfactory check` and the suite on each revision. Require clean results and compare counts and denominators with `bundle exec sigfactory stats --json`. Run `bundle exec sigfactory assumed --leaks --json` after each correction. Diff leaks by subject and location. Explain new, cleared and remaining rows.
+Run `bundle exec sigfactory check` and the suite on each revision. Require clean results and compare counts and denominators with `bundle exec sigfactory stats --json`. Check drafts together. Review leaks after regenerating the corrected batch. Use the saved leaks from the combined report when available for that revision. Diff leaks by subject and location. Explain new, cleared and remaining rows.
 
 ## Constraints
 
@@ -17,7 +17,7 @@ Follow [application and disclosure rules](../../../AGENTS.md#visibility). Work i
 
 ## Start
 
-Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Start with `bundle exec sigfactory check` and confirm inference is enabled for leaks.
+Read the project Steepfile, `config/sigfactory.rb` and `sig/`. Follow the [batch procedure](../../../docs/typing-session.md) and confirm inference is enabled for leaks.
 
 ## Traps
 
