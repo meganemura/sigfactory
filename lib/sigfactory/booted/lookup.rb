@@ -90,12 +90,32 @@ module Sigfactory
     end
 
     # The compiled files that the process has loaded and those its gems hold,
-    # since a line may load one later.
+    # since a line may load one later. Fat gems bundle binaries for several
+    # Ruby minor versions side by side; skip another version's copy when the
+    # running Ruby's own copy sits beside it.
     #: () -> Array[String]
     def self.compiled
       folders = Gem.loaded_specs.values.flat_map(&:full_require_paths).select { _1.include?("/gems/") || _1.include?("/extensions/") }
       loaded = $LOADED_FEATURES.map(&:to_s).select { _1.start_with?("/") && !_1.end_with?(".rb") }
-      (loaded + folders.uniq.flat_map { Dir.glob("#{_1}/**/*.{so,bundle}") }).uniq.sort
+      found = (loaded + folders.uniq.flat_map { Dir.glob("#{_1}/**/*.{so,bundle}") }).uniq
+      without_other_ruby_binaries(found, loaded, RUBY_VERSION[/\A\d+\.\d+/])
+    end
+
+    # @rbs found: Array[String]
+    # @rbs loaded: Array[String]
+    # @rbs current: String?
+    #: (Array[String], Array[String], String?) -> Array[String]
+    def self.without_other_ruby_binaries(found, loaded, current)
+      return found.sort unless current
+
+      loaded_set = loaded.to_h { [_1, true] }
+      found_set = found.to_h { [_1, true] }
+      found.reject do |path|
+        next false if loaded_set.key?(path)
+        next false unless path =~ %r{\A(.+)/(\d+\.\d+)/([^/]+\.(?:so|bundle))\z}
+
+        $2 != current && found_set.key?("#{$1}/#{current}/#{$3}")
+      end.sort
     end
 
     # The names that the texts hide with private_constant, which

@@ -69,9 +69,17 @@ module Sigfactory
     def self.texts: () -> Array[String]
 
     # The compiled files that the process has loaded and those its gems hold,
-    # since a line may load one later.
+    # since a line may load one later. Fat gems bundle binaries for several
+    # Ruby minor versions side by side; skip another version's copy when the
+    # running Ruby's own copy sits beside it.
     # : () -> Array[String]
     def self.compiled: () -> Array[String]
+
+    # @rbs found: Array[String]
+    # @rbs loaded: Array[String]
+    # @rbs current: String?
+    # : (Array[String], Array[String], String?) -> Array[String]
+    def self.without_other_ruby_binaries: (Array[String], Array[String], String?) -> Array[String]
 
     # The names that the texts hide with private_constant, which
     # Module#constants leaves out. Where the text of a call holds more than names, as

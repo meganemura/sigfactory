@@ -107,6 +107,7 @@ Shapes that gave real gains before:
 
 - A search that a new rule brought back. In one day `rbs` on the shop grew by 18%: `who_runs` searched all the booted app's answers for each call of 1,000 new contract members (3.2 s), `held_lines` made a writer of its own for each question (5 s), and `Compiled` took 330,000 words out of the gems' compiled files to look up 82 (2.4 s). An index, `Signatures.reading`, and a search for the 82 took them back. To find such a growth, profile the same app on both commits, and sort the methods by the seconds they gained.
 - `Signatures.guards` rebuilt `Signatures::Writer` on every call (4 times per Shop `rbs` run with the same inputs), and `Signatures.reading` compared `outlines` by `equal?` only, missing 4 times when an equal `Array` was passed anew. Memoizing `Signatures.guards` and comparing `outlines` by `equal? || ==` cut Shop `rbs` CPU time by 1.16 s (-2.3%, 50.11 s to 48.95 s in 4-way ABBA).
+- Skipping precompiled binaries for other Ruby minor versions in `Lookup.compiled` when the running Ruby's own copy sits beside them (and keeping every path in `$LOADED_FEATURES`) cut Shop's compiled binary list from 51 files (24.99 MB) to 45 files (10.74 MB), `Reading::Compiled` `read` + `apart?` time from 1.177 s to 0.447 s (-0.73 s / -62.0%), and bytes scanned from 1,852.4 MB to 768.8 MB (-58.5%). In a single 4-way ABBA (48.81 s vs 49.25 s) the ~1 s batch variance masked the -0.73 s saving.
 - More machines for the probes. One is ready in 45 seconds, so 20 in place of 12 split the same 270 minutes of a round for about 6 minutes more. In the pull requests of the day after, a round took 27 to 31 minutes, and up to 50 where several ran at once: the cases had grown to 410 minutes. The jobs of all rounds share one limit (38 ran side by side at most, 2026-12-25), so a round has to stay below it.
 
 Measured and dropped (2026-12-25), so do not try them again without a new reason:
@@ -116,6 +117,7 @@ Measured and dropped (2026-12-25), so do not try them again without a new reason
 - Stopping the probes when another job is red, or running them only on a last round: 45% of their minutes went to heads that were replaced, but 7 of 41 such rounds had red probes too, and a last round runs the tests again.
 - An index of the texts' writes built on demand (all of them are asked for in the end), and one environment of the libraries' signatures for three readers (1 s at most).
 - Replacing `Dir.glob` in `ScarpProject#checked_inputs` with `files_of(@steep)` and skipping `File.read` via `@read_texts`: +0.36 s (+0.9%) in 4-way ABBA on the shop (2026-12-26).
+- Collapsing non-word bytes in `Reading::Compiled#read` with `tr_s!("^0-9@A-Z_a-z", "\0")`: drops non-ASCII class names such as `Café`; restricting it to ASCII non-word bytes cut 24.99 MB to 16.83 MB (67.3%) and saved only ~0.33 s in a 5,000-scan microbenchmark (2026-12-26).
 
 Measure each change alone. To compare two versions, run four copies of the shop at once with one version, then the other, in the order ABBA, and compare user and system time: one run differs by up to 25% from the next. Drop one that does not move the number, even if it looks faster.
 

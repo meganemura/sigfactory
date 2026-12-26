@@ -1,0 +1,1 @@
+- Skip precompiled binaries built for other Ruby minor versions in `Lookup.compiled` when the running Ruby's own copy sits beside them, reducing the compiled library bytes scanned during `sigfactory rbs` (51 to 45 files, 24.99 MB to 10.74 MB on the sample shop).

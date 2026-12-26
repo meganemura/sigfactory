@@ -277,6 +277,30 @@ class ReadingTest < Minitest::Test
     assert_equal plain.merge("Page#number" => nil, "Other#number" => nil), beside_compiled("RUST_BACKTRACE", "rb_ivar_set", "@number", between: "x")
   end
 
+  def test_lookup_compiled_skips_other_ruby_versions_with_sibling
+    require "sigfactory/booted/lookup"
+    found = [
+      "/gems/nokogiri-1.19/lib/nokogiri/3.2/nokogiri.bundle",
+      "/gems/nokogiri-1.19/lib/nokogiri/3.4/nokogiri.bundle",
+      "/gems/nokogiri-1.19/lib/nokogiri/4.0/nokogiri.bundle",
+      "/gems/sqlite3-2.10/lib/sqlite3/3.4/sqlite3_native.so",
+      "/gems/sqlite3-2.10/lib/sqlite3/4.0/sqlite3_native.so",
+      "/gems/foo-2.0/lib/foo/2.0/bar.so",
+      "/gems/custom-1.0/lib/custom/3.4/extra.bundle",
+      "/gems/custom-1.0/lib/custom/4.0/extra.bundle"
+    ]
+    loaded = ["/gems/custom-1.0/lib/custom/3.4/extra.bundle"]
+    expected = [
+      "/gems/custom-1.0/lib/custom/3.4/extra.bundle",
+      "/gems/custom-1.0/lib/custom/4.0/extra.bundle",
+      "/gems/foo-2.0/lib/foo/2.0/bar.so",
+      "/gems/nokogiri-1.19/lib/nokogiri/4.0/nokogiri.bundle",
+      "/gems/sqlite3-2.10/lib/sqlite3/4.0/sqlite3_native.so"
+    ]
+    assert_equal expected, Sigfactory::Lookup.without_other_ruby_binaries(found, loaded, "4.0")
+    assert_equal found.sort, Sigfactory::Lookup.without_other_ruby_binaries(found, loaded, nil)
+  end
+
   # What code that no boot ran may put ahead of a method, with what is left of
   # the types that the bodies give: text, a value of the library's; pick, an
   # object that new of a class of the library makes; none, a call on nil.
