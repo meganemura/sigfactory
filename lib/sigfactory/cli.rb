@@ -84,6 +84,7 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
              sigfactory assumed [--roots | --leaks] [--json] [PATH ...]
+             sigfactory assumed --roots --json --with-inputs
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
              sigfactory checked [--frozen] DIR
@@ -146,6 +147,7 @@ module Sigfactory
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
+      parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--since REF") { |value| ref = value } if command == "rbs"
@@ -172,7 +174,8 @@ module Sigfactory
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed"
         return usage if options[:roots] && (options[:leaks] || !paths.empty?)
-        return premise_roots(json: options.fetch(:json)) if options[:roots]
+        return usage if options[:inputs] && !(options[:roots] && options[:json])
+        return premise_roots(json: options.fetch(:json), inputs: options.fetch(:inputs, false)) if options[:roots]
 
         options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
@@ -1033,22 +1036,37 @@ module Sigfactory
     end
 
     # @rbs json: bool
-    #: (json: bool) -> Integer
-    def premise_roots(json:)
+    # @rbs inputs: bool
+    #: (json: bool, inputs: bool) -> Integer
+    def premise_roots(json:, inputs:)
       report = PremiseRoots.new(@workspace.root)
       HandLines.claims(signature_texts).each { report.declare(_1) }
-      Tempfile.create("sigfactory-assumed") do |file|
-        commands = [%w[assumed --json]]
-        commands << %w[assumed --leaks --json] unless signature_texts.empty?
-        commands.each do |args|
+      # Keep the raw rows only on request. Re-running the two commands
+      # separately can repeat a full round of leak analysis.
+      assumed = [] #: Array[untyped]
+      leaks = [] #: Array[untyped]
+      commands = [%w[assumed --json]]
+      commands << %w[assumed --leaks --json] unless signature_texts.empty?
+      commands.each do |args|
+        Tempfile.create("sigfactory-assumed") do |file|
           reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
           status = reader.run(args)
           return status unless status.zero?
+
+          file.rewind
+          file.each_line do |line|
+            row = JSON.parse(line)
+            report.add(row)
+            (args.include?("--leaks") ? leaks : assumed) << row if inputs
+          end
         end
-        file.rewind
-        file.each_line { |line| report.add(JSON.parse(line)) }
       end
-      report.lines(json:).each { |line| @out.puts line }
+      lines = report.lines(json:)
+      if inputs
+        @out.puts JSON.generate(assumed:, leaks:, roots: lines.map { JSON.parse(_1) })
+      else
+        lines.each { |line| @out.puts line }
+      end
       0
     rescue PremiseRoots::Invalid => e
       @err.puts "sigfactory: #{e.message}"
