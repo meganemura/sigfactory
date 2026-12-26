@@ -1432,7 +1432,7 @@ module Sigfactory
     def self.arms(type)
       text = type.strip
       text = text[1...-1].to_s.strip while wrapped?(text)
-      return [text] if text.start_with?("^")
+      return [text] if !text.include?("|") || text.start_with?("^")
 
       arms = [] #: Array[String]
       depth = 0
@@ -1468,6 +1468,8 @@ module Sigfactory
     #: (String) -> Array[String]
     def self.arms_of_arguments(text)
       inner = text[(text.index("[").to_i + 1)...-1].to_s
+      return [inner.strip] unless inner.include?(",")
+
       found = [] #: Array[String]
       depth = 0
       start = 0
