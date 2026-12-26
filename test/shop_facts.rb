@@ -24,7 +24,7 @@ module ShopFacts
 
   # The Ruby whose sigfactory wrote the committed signatures. They hold what
   # Ruby defines where a library adds to it, so another Ruby writes others.
-  SIGNATURES_RUBY = "4.0"
+  SIGNATURES_RUBY = "4.1"
 
   # What no copy of the shop holds: the database, the logs, and what a run
   # of sigfactory in the fixture itself leaves there.
