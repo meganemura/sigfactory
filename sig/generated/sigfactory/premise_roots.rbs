@@ -22,6 +22,10 @@ module Sigfactory
 
     @groups: Hash[String, Array[String]]
 
+    @keys: Array[String]
+
+    @leaks: Array[Leaks::Leak]
+
     # @rbs root: String
     def initialize: (String root) -> void
 
