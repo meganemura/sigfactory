@@ -264,8 +264,8 @@ module Sigfactory
     # needing holds the names whose method cannot run without an argument:
     # Ruby raises on a call written with none, so it runs nothing.
     # @rbs needing: Set[String]
-    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
-    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?mailbox: Set[Integer]) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?mailbox: Set[Integer]) -> Array[String]
 
     # Whether the text defines a method of the name whose body calls super
     # in any form. A bare super hands on the parameters, and one of them may

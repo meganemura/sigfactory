@@ -1347,6 +1347,16 @@ module Sigfactory
     # : (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
     def own_writers: (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
 
+    # A checked Rails mailbox group answers process itself. A different
+    # body of it or describe can instead run the block on a mailer.
+    # : (Array[Outline::Namespace], Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+    def self.mailboxes: (Array[Outline::Namespace], Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+
+    # Count every other process call, even in the same file. Only an
+    # immediate statement in the example runs with the group's self.
+    # : (String, String, Set[String]) -> Set[Integer]
+    def self.mailbox_calls: (String, String, Set[String]) -> Set[Integer]
+
     # A helper inherited from the outer group still runs on an instance
     # of the innermost group. Its methods and memoized helpers, and those
     # of modules mixed into it, can answer before the library does.
