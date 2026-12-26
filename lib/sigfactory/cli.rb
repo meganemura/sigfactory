@@ -896,6 +896,7 @@ module Sigfactory
     #: (json: bool) -> Integer
     def premise_roots(json:)
       report = PremiseRoots.new(@workspace.root)
+      HandLines.claims(signature_texts).each { report.declare(_1) }
       Tempfile.create("sigfactory-assumed") do |file|
         commands = [%w[assumed --json]]
         commands << %w[assumed --leaks --json] unless signature_texts.empty?
