@@ -90,6 +90,12 @@ module Sigfactory
     #: (String) -> String?
     def self.inspection(reason)
       case reason
+      when /\Ano call the checker read reaches it/
+        "Check arguments on entry, including calls from outside the checked code."
+      when /\Athe value passed at .* is untyped/
+        "Check the value once at the call site and pass that same checked value."
+      when /\Aprepend of .* may replace it/
+        "Inspect the prepended method and each path that returns without calling super."
       when /instance_variable_set at /
         "Identify the receiver and the variable name at runtime before relying on this write."
       when /\Ait is Ruby's attribute reader of /
@@ -116,8 +122,13 @@ module Sigfactory
       row = rows.fetch(lines.fetch(0) - 1)
       reason = row.what == HIDDEN ? "further reasons behind this refusal were not checked" : row.what
       hint = inspection(reason) if row.kind == "rule"
+      if row.kind == "unread" && row.subject.start_with?("*")
+        hint = "Check every extra positional argument or keyword value, including values supplied through splats."
+      elsif row.kind == "result" && reason.include?("for a reason not found")
+        hint = "Compare each return path with the written type, including implicit nil."
+      end
       location ||= "#{row.path}:#{row.line}"
-      example = "#{location}: #{row.kind} to #{row.subject}: #{reason}#{" (#{row.at})" if row.at}"
+      example = "#{location}: #{row.kind} to #{row.subject} (written `#{row.type}`): #{reason}#{" (#{row.at})" if row.at}"
       example += ". #{hint}" if hint
       places = lines.filter_map { rows.fetch(_1 - 1).at }.uniq.size
       across = places > 1 ? " at #{places} places" : ""
