@@ -209,14 +209,45 @@ module Sigfactory
           node.compact_child_nodes.each { |child| NextValues::SCOPES.any? { child.is_a?(_1) } ? scopes << child : nodes << [child, again] }
         end
         ands.each do |one, again|
-          on = safe_receivers(one.left)
+          on = safe_receivers(one.left).uniq
           next if on.empty?
 
           at = one.location
-          found << at.start_offset if nodes.any? { |node, _| (again || node.location.start_offset >= at.end_offset) && on.include?(node.slice) }
+          copy_names(on, nodes, at.end_offset)
+          found << at.start_offset if nodes.any? { |node, _| (again || node.location.start_offset >= at.end_offset) && on.include?(read_name(node)) }
         end
       end
       found
+    end
+
+    # The receiver can be read through a copy made before the exit,
+    # including a copy made by the receiver expression itself.
+    # @rbs on: Array[String]
+    # @rbs nodes: Array[[Prism::Node, bool]]
+    # @rbs finish: Integer
+    #: (Array[String], Array[[Prism::Node, bool]], Integer) -> void
+    def self.copy_names(on, nodes, finish)
+      pairs = nodes.filter_map do |node, _|
+        next unless node.is_a?(Prism::LocalVariableWriteNode) && node.location.end_offset <= finish
+
+        [node.name.to_s, read_name(node.value)]
+      end #: Array[[String, String]]
+      loop do
+        before = on.size
+        pairs.each { |pair| on.replace(on | pair) if on.intersect?(pair) }
+        break if before == on.size
+      end
+    end
+
+    # A bare call may read the variable of its name. Match top, top()
+    # and self.top with @top. A local is distinct even in a short hash.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String
+    def self.read_name(node)
+      return node.name.to_s if node.is_a?(Prism::LocalVariableReadNode)
+      return "@#{node.name}" if node.is_a?(Prism::CallNode) && node.arguments.nil? && !node.block && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+      node.slice
     end
 
     # In x&.size and 1 and y the checkers can lose nil from the local
@@ -258,8 +289,8 @@ module Sigfactory
         on = node.receiver or return []
         safe ||= node.safe_navigation?
         found = safe_receivers(on, safe)
-        safe ? [on.slice, *found] : found
-      else safe && node ? [node.slice] : []
+        safe ? [read_name(on), *found] : found
+      else safe && node ? [read_name(node)] : []
       end
     end
 
@@ -271,7 +302,8 @@ module Sigfactory
       when Prism::AndNode, Prism::OrNode then leaves?(node.right)
       when Prism::IfNode then leaves?(node.statements) && leaves?(node.subsequent)
       when Prism::UnlessNode then leaves?(node.statements) && leaves?(node.else_clause)
-      when Prism::ElseNode then leaves?(node.statements)
+      when Prism::CaseNode then leaves?(node.else_clause) && node.conditions.all? { leaves?(_1) }
+      when Prism::WhenNode, Prism::ElseNode then leaves?(node.statements)
       when Prism::RescueModifierNode then leaves?(node.expression) && leaves?(node.rescue_expression)
       when Prism::BeginNode then leaves?(node.statements)
       when Prism::ParenthesesNode then leaves?(node.body)
