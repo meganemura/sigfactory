@@ -1,3 +1,4 @@
 - Leave results untyped when a safe call can skip an early exit and the checker drops nil from a later read of its receiver.
 - Keep nil possible for picks from arrays and sets made only of expansions, including empty keyword expansions.
 - Leave results untyped when a block packs several values with `next` and a method such as a custom `sort_by` can return that array.
+- Read classes and mixins without invoking an application override of `equal?` when comparing their identities.

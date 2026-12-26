@@ -246,6 +246,27 @@ class ReflectTest < Minitest::Test
     assert_nil reader.resolve("Missing", ["ReflectTest::Unloaded"])
   end
 
+  module Marked
+    def self.equal? = false
+  end
+
+  class Marker
+    def self.equal? = true
+  end
+
+  class MarkedItem < Marker
+    include Marked
+    def self.equal?(*) = raise
+  end
+
+  def test_a_namespace_never_asks_the_application_which_object_it_is
+    result = reader.send(:namespace, MarkedItem, outside: true)
+    assert_equal "ReflectTest::Marker", result[:superclass]
+    assert_equal ["ReflectTest::Marked"], result[:includes]
+    assert Sigfactory::Reflect.public_constant?(Marker)
+    assert Sigfactory::Reflect.public_constant?(MarkedItem)
+  end
+
   def test_the_superclass_skips_anonymous_classes_and_stops_at_the_root
     asked = { "instance" => [], "singleton" => [], "constants" => [], "ancestors" => false }
     answers = Sigfactory::Reflect::Answers.new({ Item.name => asked, "BasicObject" => asked }).read
