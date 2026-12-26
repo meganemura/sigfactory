@@ -23,6 +23,11 @@ end
     ['.push("x")', '.size'].each { |op| indirect << [name, op, "assert_no_difference", "(#{choice})"] }
   end
 end
+%w[items @items].product(["tap { |v| v.OP }", "then { _1.OP }", "yield_self { it.OP }", "tap { |v| v.then { |w| w.OP } }"]).each do |name, route|
+  ['push("x")', 'method(:push).call("x")', 'size'].each do |operation|
+    indirect << [name, ".#{route.sub('OP', operation)}", "assert_no_difference"]
+  end
+end
 CASES = (direct + indirect).map do |name, operation, assertion, receiver|
   expression = "#{receiver || name}#{operation}"
   name = name.delete("()")
