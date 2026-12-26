@@ -317,6 +317,11 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[String]
     def self.rebound: (Hash[String, String]) -> Set[String]
 
+    # A dynamic lookup can join literal pieces of either name. Keep
+    # reachable offsets so overlapping pieces need no backtracking.
+    # : (String, Set[String], Array[Integer]) -> bool
+    def self.assembled?: (String, Set[String], Array[Integer]) -> bool
+
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
     MIXED: String

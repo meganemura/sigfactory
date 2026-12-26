@@ -68,6 +68,20 @@ class ClosedWorldTest < Minitest::Test
     end
   end
 
+  def test_a_class_can_supply_the_module_or_its_name_can_be_assembled
+    defs = "module Quoted; def quote_total = total; end; module Plain; def title = 1; end; class Order; include Quoted; end"
+    ["Order.instance_method(key).owner", "Order.included_modules.first", "Order.ancestors[1]",
+     "Object.const_get(%w[Qu oted].join)", "Object.const_get('Qu' + 'oted')"].product(
+      ["%w[quote total].join('_').to_sym", "unknown"], ["bind(self).call", "bind_call(self)"]
+    ).each do |owner, name, invoke|
+      pair = "module Pair; def self.values; key = #{name}; [#{owner}, key]; end; end"
+      text = "source, key = Pair.values; source.instance_method(key).#{invoke}"
+      owners = Sigfactory::ClosedWorld.rebound("a.rb" => text, "b.rb" => defs, "c.rb" => pair)
+      assert_includes owners, "Quoted", pair
+      refute_includes owners, "Plain", pair
+    end
+  end
+
   def test_a_def_another_definition_may_replace_is_named_with_its_reason
     texts = { "lib/box.rb" => "class Box\n  def x = 1\n  define_method(:x) { 2 }\n  def y = 3\nend\n" }
 
