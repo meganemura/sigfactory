@@ -8,7 +8,7 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["CC Time takes a time with a zone", nil, "1", "Gate#enter(row)"],
-  ["CC an error of the system asks for its number", nil, "1", "Gate#failed(row)"],
-  ["CC a time with a zone says that it is a Time", nil, "1", "Gate#ruby_time(row)"]
+  ["CC Time takes a time with a zone", nil, "1", "Gate#enter(row!)"],
+  ["CC an error of the system asks for its number", nil, "1", "Gate#failed(row!)"],
+  ["CC a time with a zone says that it is a Time", nil, "1", "Gate#ruby_time(row!)"]
 ].freeze

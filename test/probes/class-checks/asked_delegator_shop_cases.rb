@@ -7,4 +7,4 @@ SHOP = {
     "app/models/guest.rb" => "class Guest\n  delegate :is_a?, to: :customer\n\n  def customer = Customer.first!\nend\n"
   }
 }.freeze
-CASES = [["CC an is_a? that a delegate line hands on", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC an is_a? that a delegate line hands on", nil, "1", "Gate#enter(row!)"]].freeze

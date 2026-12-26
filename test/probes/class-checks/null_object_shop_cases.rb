@@ -7,4 +7,4 @@ SHOP = {
     "app/models/guest.rb" => "class Guest\n  def nil? = true\nend\n"
   }
 }.freeze
-CASES = [["CC a nil? of a null object", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC a nil? of a null object", nil, "1", "Gate#enter(row!)"]].freeze

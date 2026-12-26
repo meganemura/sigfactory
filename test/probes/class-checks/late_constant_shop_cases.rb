@@ -7,4 +7,4 @@ SHOP = {
     "lib/late_customer.rb" => "Object.send(:remove_const, :Customer)\nCustomer = Integer\n"
   }
 }.freeze
-CASES = [["CC another value of the constant", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC another value of the constant", nil, "1", "Gate#enter(row!)"]].freeze

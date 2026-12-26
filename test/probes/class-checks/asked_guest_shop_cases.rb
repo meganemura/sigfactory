@@ -7,4 +7,4 @@ SHOP = {
     "app/models/guest.rb" => "class Guest\n  def is_a?(_kind) = true\nend\n"
   }
 }.freeze
-CASES = [["CC an is_a? of the object's own", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC an is_a? of the object's own", nil, "1", "Gate#enter(row!)"]].freeze

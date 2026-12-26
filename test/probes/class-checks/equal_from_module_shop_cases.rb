@@ -7,4 +7,4 @@ SHOP = {
     "lib/wide_equal.rb" => "module WideEqual\n  def ===(_other) = true\nend\nCustomer.extend(WideEqual)\n"
   }
 }.freeze
-CASES = [["CC a === from a module", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC a === from a module", nil, "1", "Gate#enter(row!)"]].freeze

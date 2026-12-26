@@ -7,4 +7,4 @@ SHOP = {
     "lib/open_gate.rb" => "module OpenGate\n  def enter(row) = row.to_s\nend\nGate.prepend(OpenGate)\n"
   }
 }.freeze
-CASES = [["CC a def of a prepended module", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC a def of a prepended module", nil, "1", "Gate#enter(row!)"]].freeze

@@ -7,4 +7,4 @@ SHOP = {
     "app/models/guest.rb" => "class Guest < BasicObject\n  def method_missing(*) = true\n\n  def respond_to_missing?(*) = true\nend\n"
   }
 }.freeze
-CASES = [["CC an is_a? through method_missing", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC an is_a? through method_missing", nil, "1", "Gate#enter(row!)"]].freeze

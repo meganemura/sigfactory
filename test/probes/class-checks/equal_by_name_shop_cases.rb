@@ -7,4 +7,4 @@ SHOP = {
     "lib/late_equal.rb" => "def widen(kind) = kind.define_singleton_method(\"=\" + \"==\") { |_| true }\n"
   }
 }.freeze
-CASES = [["CC a === by a computed name", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC a === by a computed name", nil, "1", "Gate#enter(row!)"]].freeze

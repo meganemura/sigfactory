@@ -19,6 +19,7 @@ Some counterexamples need a booted Rails app, such as an association that extend
 Their file sets `SHOP` as well: the files to write into a copy of the fixture shop, the text to insert before an anchor in a file, and lines for `config/sigfactory.rb`.
 Each case of such a file reads one row of the types the copy's rounds decided (`Owner#name`, or `Owner#name(parameter)` for the type of a parameter, where a `*` in the owner matches a class sigfactory names itself, as `Sigfactory::Specs::Group*L8` for the RSpec group opened on line 8), and its expression is the value the real library gives at run time, written as a literal of Ruby's own classes.
 A value of the app's own classes is written as `Instance[%w[...]]`, the names of its class's ancestors as a run showed them, class first, and a member of the type holds it when it names one of them.
+`Owner#name(parameter!)` reads what the written signature asks the callers to pass instead, an interface or a class that the body asks for: the value is one that the method takes without an error.
 When the type also names an interface, write `Answered[ancestors, methods]`: `methods` maps each public method the object answers to its `Method#parameters`, as a run showed them. The check then asks what RBS::Test asks of an interface.
 One copy serves every case of a file.
 

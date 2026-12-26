@@ -7,4 +7,4 @@ SHOP = {
     "app/models/side_gate.rb" => "class SideGate < Gate\n  def enter(row) = row.to_s\nend\n"
   }
 }.freeze
-CASES = [["CC a def of a class below", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC a def of a class below", nil, "1", "Gate#enter(row!)"]].freeze

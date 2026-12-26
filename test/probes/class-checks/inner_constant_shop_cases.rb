@@ -7,4 +7,4 @@ SHOP = {
     "lib/late_customer.rb" => "class Gate\n  Customer = Integer\nend\n"
   }
 }.freeze
-CASES = [["CC a nearer class of the name", nil, "1", "Gate#enter(row)"]].freeze
+CASES = [["CC a nearer class of the name", nil, "1", "Gate#enter(row!)"]].freeze
