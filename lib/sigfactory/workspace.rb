@@ -1759,8 +1759,8 @@ module Sigfactory
       resting = resting_members(expanded)
       # A file that a load runs is code of the checked files too. All of it
       # runs after the boot, so a mixin anywhere in it is a late one.
-      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) - texts.keys #: Set[String]
-      mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
+      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) #: Set[String]
+      mixing = (loaded - texts.keys).sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
       # What the texts show of a module is in the definitions below, so one
       # that they show whole says nothing by being mixed in. The files that the
       # check leaves out are asked too: the boot ran an initializer, and what a
@@ -1782,6 +1782,15 @@ module Sigfactory
       # A load of a path that an initializer computes runs a file of the texts,
       # which are all here.
       unread = unread.reject { _1.label.start_with?("load of a computed path") }
+      # A test may prepend a patch to a library's driver module. Use
+      # the ancestry checks below only when the test cannot also mix
+      # the driver into a class that the contract relies on.
+      patches, inventory = inventory.partition do |each|
+        owners = each.owners
+        each.path.start_with?("test/", "spec/") && !loaded.include?(each.path) && each.label.match?(ClosedWorld::PREPENDED) &&
+          mixed && owners && owners.none? { mixed.include?(_1.split("::").last.to_s) }
+      end
+      unread += patches
       elsewhere = unread.empty? ? ->(*) { false } : defined_elsewhere(whole, facts)
       near = {} #: Hash[Array[String], Array[Redefined::Definition]]
       shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
