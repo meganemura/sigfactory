@@ -14,7 +14,7 @@ Inspect author, patch and the latest verdicts for later holds. Require the CI pa
 
 ## Constraints
 
-Never bypass holds, branch protection or permission limits. A handoff is not authorization. Leave blocked work open with the reason and required evidence.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Never bypass holds, branch protection or permission limits. A handoff is not authorization. Leave blocked work open with the reason and required evidence.
 
 ## Start
 

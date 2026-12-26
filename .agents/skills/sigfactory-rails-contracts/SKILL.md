@@ -13,7 +13,7 @@ Run the folder tests, `bundle exec ruby verification/contracts/contracts_test.rb
 
 ## Constraints
 
-No coverage-driven additions. Read the locked implementation and verify actual dispatch. Withdraw unsupported claims. Include run links and slot costs and follow default output changes through changelog and runtime review. Never bless an unread body.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). No coverage-driven additions. Read the locked implementation and verify actual dispatch. Withdraw unsupported claims. Include run links and slot costs and follow default output changes through changelog and runtime review. Never bless an unread body.
 
 ## Start
 

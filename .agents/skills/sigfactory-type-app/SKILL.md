@@ -13,7 +13,7 @@ Compare `bundle exec sigfactory stats --json` before and after `bundle exec sigf
 
 ## Constraints
 
-Work in a permitted test copy. Preserve behavior, checks and the original scope. Never count an untyped escape or a skipped file as success. Obtain approval for behavior changes.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Work in a permitted test copy. Preserve behavior, checks and the original scope. Never count an untyped escape or a skipped file as success. Obtain approval for behavior changes.
 
 ## Start
 

@@ -15,7 +15,7 @@ For generation, run the [Shop smoke and certificate checks](references/evidence.
 
 ## Constraints
 
-Preserve models during proof refactors. No sorry or new axioms. Tie premises to reviewed bodies and observed dispatch. Separate conditional proofs from finite observations and end-to-end checks.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Preserve models during proof refactors. No sorry or new axioms. Tie premises to reviewed bodies and observed dispatch. Separate conditional proofs from finite observations and end-to-end checks.
 
 ## Start
 

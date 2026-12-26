@@ -13,7 +13,7 @@ Run `docs/learn/build.sh OUTPUT` in a fresh directory with Node 22.18 or newer. 
 
 ## Constraints
 
-Follow the editorial and independent reader checks in the learning guide. Use invented examples. Do not publish directly.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Follow the editorial and independent reader checks in the learning guide. Use invented examples. Do not publish directly.
 
 ## Start
 

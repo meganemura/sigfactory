@@ -14,7 +14,7 @@ For crashes, preserve the failing command and require normal completion on both 
 
 ## Constraints
 
-Separate hunt-only findings from authorized corrections. Keep cases under `test/probes/`. Never suppress a mismatch or broaden inference to recover a count.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Separate hunt-only findings from authorized corrections. Keep cases under `test/probes/`. Never suppress a mismatch or broaden inference to recover a count.
 
 ## Start
 

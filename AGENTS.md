@@ -363,6 +363,9 @@ This repository is intended for public release.
 Write all committed text in English: code, comments, docs, commit messages.
 Japanese is for three places. The chats of `docs/learn/ja/` follow `docs/learn/en/` in the same commit (`docs/learn/README.md`). `README.ja.md` follows `README.md` in the same commit, in natural Japanese, one sentence per line, with no em dash. `verification/metrics/page.ja.txt` holds the Japanese of the project page, and a change to an English sentence of the page changes it in the same commit; `verification/metrics/japanese_test.rb` names each sentence that has none.
 Do not reference private tools, private repositories, or internal working documents in committed content. Fixtures use the invented shop, never a real app's names, code, or schema.
+Publish only aggregate counts and percentages for real applications. Keep file and line findings, leak lists, premise tables and lists of reasons for `untyped` private.
+Use Shop or invented code for examples. Report possible security issues privately to the maintainer alone.
+Check `verification/targets/APPROVED_APPS.md` and the scope of authorization before running an application. Never infer permission from a missing list.
 
 ## Rules
 

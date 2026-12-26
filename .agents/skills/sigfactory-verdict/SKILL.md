@@ -13,7 +13,7 @@ Deliver a decision for one full head SHA against one base. Record hypotheses, ca
 
 ## Constraints
 
-Never judge a change you authored or helped design. Read the full diff before the author’s claims. Respect the requested case minimum and application permissions. A verdict neither approves nor merges.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Never judge a change you authored or helped design. Read the full diff before the author’s claims. Respect the requested case minimum and application permissions. A verdict neither approves nor merges.
 
 ## Start
 

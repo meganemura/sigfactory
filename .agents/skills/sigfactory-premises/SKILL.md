@@ -14,7 +14,7 @@ For an authorized application inventory, group `bundle exec sigfactory assumed -
 
 ## Constraints
 
-A digest alone cannot justify a claim. Read the diff before recording acceptance. Keep explicit refusals and never raise a ratchet to pass.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). A digest alone cannot justify a claim. Read the diff before recording acceptance. Keep explicit refusals and never raise a ratchet to pass.
 
 ## Start
 

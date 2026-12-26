@@ -13,7 +13,7 @@ Time identical commands repeatedly on both revisions. Record Ruby, CPU quota, me
 
 ## Constraints
 
-Keep every supported Ruby, test and check. Preserve signatures, results and diagnostics byte for byte. Require soundness review of cache keys. Measure peak memory and elapsed time including setup.
+Follow [application and disclosure rules](../../../AGENTS.md#visibility). Keep every supported Ruby, test and check. Preserve signatures, results and diagnostics byte for byte. Require soundness review of cache keys. Measure peak memory and elapsed time including setup.
 
 ## Start
 
