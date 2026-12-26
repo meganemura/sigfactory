@@ -33,8 +33,8 @@ theorem preserved {p : Program} {pr : Promises} {lines : Flow.Lines}
   have mem := covered _ (first_break_in_combined ord ran sent prev broken)
   simp [empty] at mem
 
--- A single new result leak with no suggested edit. CLI#leaks_since can
--- return zero here. The fresh count is still one.
+-- A single new result leak with no suggested edit. Returning success
+-- on empty advice would miss it. Test fresh.empty? before filtering.
 theorem noAdvice : Compare 0 1 1 ∧ ([none] : List (Option String)).filterMap id = [] ∧
     ¬ Compare 0 1 0 :=
   ⟨.finish _ _, rfl, fun h => absurd (unmatched h) (by decide)⟩
