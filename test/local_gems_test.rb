@@ -70,10 +70,14 @@ class LocalGemsTest < Minitest::Test
     end
   end
 
-  def test_a_dynamic_send_can_load_any_path_except_a_known_new_file
+  def test_a_dynamic_send_can_load_even_a_new_file
     assert_empty apart("file = input; send(operation, file.path)")
     assert_empty apart("Tempfile.create do |file|; file = input; send(operation, file.path); end")
-    assert_equal [CACHE, OTHER, PATH], apart("Tempfile.create do |file|; send(operation, file.path); end")
+    assert_empty apart("Tempfile.create do |file|; send(operation, file.path); end")
+    ["f.write(File.read('#{CACHE}')); f.flush", "f.reopen('#{CACHE}', 'r')",
+     "def f.path = '#{CACHE}'"].each do |setup|
+      assert_empty apart("Tempfile.create { |f| #{setup}; Kernel.public_send(ENV.fetch('HOW'), f.path) }")
+    end
     assert_equal [CACHE, OTHER, PATH], apart("true", "app/show.erb" => '<form method="post">')
     assert_empty apart("true", "app/show.erb" => '<form method="post"><% send(name, file) %>')
   end
