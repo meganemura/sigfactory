@@ -1588,6 +1588,13 @@ module Sigfactory
     # : (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
 
+    # Looking up a name inside a reopened test class also loads the
+    # enclosing class, even if the name itself belongs to a library.
+    # @rbs reference: Hash[String, untyped]
+    # @rbs deferred: Array[String]
+    # : (Hash[String, untyped], Array[String]) -> bool
+    def self.test_reference?: (Hash[String, untyped], Array[String]) -> bool
+
     # The class each `Path[number]` the checked code writes gives, as an
     # ActiveRecord::Migration[8.0] superclass gives a class of
     # Migration::Compatibility, by the path with its class or module
@@ -3259,8 +3266,9 @@ module Sigfactory
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       # @rbs named: Array[String]
-      # : (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
-      def outside: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
+      # @rbs prepends: bool
+      # : (Array[Hash[Symbol, untyped]], Set[String], ?Array[String], ?prepends: bool) -> Array[Hash[Symbol, untyped]]
+      def outside: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String], ?prepends: bool) -> Array[Hash[Symbol, untyped]]
 
       # Whether a library made the class or module inside a class of the
       # app's or inside a model, as Active Record makes a model's relation

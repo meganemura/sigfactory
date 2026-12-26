@@ -1,0 +1,2 @@
+- Checking Rails integration tests no longer adds the public testing replacements for private streaming methods to the application's controller actions. The tests still see the integration session's methods.
+- Reading a test that includes ActiveJob::TestHelper no longer adds the test queue adapter to the signature of ActiveJob::Base.
