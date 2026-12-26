@@ -114,7 +114,7 @@ class HookDoor
 end
 R
 "app/models/badge_use.rb" => "class BadgeUse\n  def set\n    Current.badge = Customer.first!\n  end\n  def read = Current.badge\nend\n",
-"app/models/current.rb" => File.read("/home/user/wt-joins/test/fixture/shop/app/models/current.rb").sub(/^end\s*\z/, "\n  attribute :badge\n  def badge=(value)\n    raise TypeError unless Customer === value\n    super\n  end\nend\n"),
+"app/models/current.rb" => File.read("#{CHECKOUT}/test/fixture/shop/app/models/current.rb").sub(/^end\s*\z/, "\n  attribute :badge\n  def badge=(value)\n    raise TypeError unless Customer === value\n    super\n  end\nend\n"),
 }
 RUNNER = <<'R'
 Customer.first || Customer.new(email: "a@b", name: "x").save(validate: false)

@@ -2,6 +2,7 @@
 
 # ruby run.rb CHECKOUT CASEFILE : one booted shop; each written parameter of the classes of SHOW, check, assumed
 checkout, file = ARGV
+CHECKOUT = File.expand_path(checkout)
 $LOAD_PATH.unshift("#{checkout}/lib", "#{checkout}/test")
 require "minitest"; Minitest.singleton_class.define_method(:autorun) {}
 require "test_helper"; load file
