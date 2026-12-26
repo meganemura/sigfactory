@@ -1366,7 +1366,7 @@ module Sigfactory
       return false if @defined.include?("exec_query")
 
       query = result.arguments&.arguments&.first
-      query = only(query.name.to_s) if query.is_a?(Prism::LocalVariableReadNode)
+      query = only(query) if query.is_a?(Prism::LocalVariableReadNode)
       text = written_text(query)
       # `*` gives the columns of a table, which no text need spell, and so does
       # another statement, as a pragma. PostgreSQL gives a name in lower case.
@@ -1388,21 +1388,32 @@ module Sigfactory
       end
     end
 
-    # The one value that the method gives the local, nil where it is written
-    # in any other way.
-    # @rbs name: String
-    #: (String) -> Prism::Node?
-    def only(name)
+    # The query text determines all the keys only if it has a single
+    # assignment and the query is its only use. Another read can hand the
+    # mutable string to a helper, an alias or a container that changes it.
+    # @rbs query: Prism::LocalVariableReadNode
+    #: (Prism::LocalVariableReadNode) -> Prism::Node?
+    def only(query)
+      # A nested assignment can give the string to another expression
+      # without a second read, as in "other = sql = ...".
+      scope = @scope
+      return unless scope.is_a?(Prism::DefNode) && (body = scope.body).is_a?(Prism::StatementsNode)
+
+      name = query.name.to_s
       values = [] #: Array[Prism::Node]
       nodes = [@scope].compact #: Array[Prism::Node]
       until nodes.empty?
         node = nodes.shift or break
         case node
-        when Prism::LocalVariableWriteNode then values << node.value if node.name.to_s == name
-        when Prism::LocalVariableReadNode then nil
-        when Prism::CallNode
-          # A text that a call changes in place holds words that it does not show.
-          return if node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.name.to_s == name
+        when Prism::LocalVariableWriteNode
+          if node.name.to_s == name
+            return unless body.body.include?(node) && node.location.end_offset < query.location.start_offset
+
+            values << node.value
+          end
+        when Prism::LocalVariableReadNode
+          return if node.name == query.name && !node.equal?(query)
+        when Prism::CallNode then nil
         else return if named?(node, name)
         end
         nodes.concat(node.compact_child_nodes)

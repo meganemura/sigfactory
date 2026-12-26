@@ -212,6 +212,25 @@ class WriterCallsTest < Minitest::Test
     assert_nil why("Box.new(colour: 1, lids_attributes: [{ depth: 1 }])")
   end
 
+  def test_the_assignment_itself_can_lend_the_query_string
+    ["other = sql = %s; other", "(sql = %s)", "[sql = %s].first", "a = (sql = %s); a", "@kept = sql = %s; @kept"].each do |form|
+      setup = form % '"select 1 as si"'
+      text = "def make; #{setup} << 'ze'; row = Lid.connection.exec_query(sql).first; Box.new(row); end"
+      refute_nil why(BASE + text), form
+    end
+  end
+
+  def test_a_second_read_can_change_a_query_before_it_runs
+    changes = ["other = sql; other << 'ze'", "finish(sql)", "[sql].first << 'ze'", "{ key: sql }[:key] << 'ze'",
+               "@saved = sql; @saved << 'ze'", "hold { sql } << 'ze'", "sql.concat('ze')", "sql << 'ze'",
+               "a, b = sql, 1; a << 'ze'", "a = [sql]; a.pop << 'ze'"]
+    changes.product(["sql", "query"]).each do |change, var|
+      text = "def make; sql = \"select 1 as si\"; #{change}; row = Lid.connection.exec_query(sql).first; Box.new(row); end"
+      refute_nil why(BASE + text.gsub("sql", var)), change
+    end
+    assert_nil why(BASE + 'def make; sql = "select 1 as si"; row = Lid.connection.exec_query(sql).first; Box.new(row); end')
+  end
+
   # A hash of which the text shows every key, on the way to the record.
   def test_a_hash_whose_keys_the_text_shows_opens_no_other_writer
     held = "the call of new at a.rb:1 may hand it a hash whose keys no text spells"

@@ -1,0 +1,1 @@
+- Keep record writers untyped when another use of a query string can change which keys its rows contain.
