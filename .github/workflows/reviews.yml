@@ -41,11 +41,14 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           # Keep group 7 (runs 448–511) through the transition. Start
-          # group 8 at run 512 for shard 0, 515 for shard 1, and so on.
+          # a new series at run 512 for shard 0, 515 for shard 1, etc.
           # Later groups last 96 runs each. Staggering the boundaries
           # lets the other shards keep waiting for their base rows.
+          # Use distinct names even if the old workflow ran past 511.
           batches=$(jq -cn --argjson run "$GITHUB_RUN_NUMBER" \
-            '[range(12) | 8 + ((($run - 512 - 3 * .) / 96) | floor)]')
+            '[range(12) | ($run - 512 - 3 * .) as $offset |
+              if $offset < 0 then "7"
+              else "spread-" + ($offset / 96 | floor | tostring) end]')
           echo "batches=$batches" >> "$GITHUB_OUTPUT"
           if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory; then
             echo "types=false" >> "$GITHUB_OUTPUT"
