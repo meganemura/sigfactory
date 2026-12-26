@@ -122,6 +122,11 @@ module Sigfactory
     # : (Array[String], Array[[Prism::Node, bool]], Integer) -> void
     def self.copy_names: (Array[String], Array[[ Prism::Node, bool ]], Integer) -> void
 
+    # A call can return its receiver, an argument or an element of a
+    # container. A later guard on either name can affect the other.
+    # : (String, Prism::Node, Array[[String, String]]) -> void
+    def self.copy_sources: (String, Prism::Node, Array[[ String, String ]]) -> void
+
     # The targets beside a rest argument take values from the corresponding
     # ends. A rest target itself holds a new array, not the original value.
     # @rbs node: Prism::MultiWriteNode | Prism::MultiTargetNode
