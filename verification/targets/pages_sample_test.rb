@@ -59,6 +59,8 @@ class PagesSampleTest < Minitest::Test
       File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
       File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
       stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: { typed: 2, total: 3, incomplete: false })
+      Dir.mkdir("#{app}/test")
+      File.write("#{app}/test/example.rb", "")
       ran = []
       responses = lambda do |_, command, *, switches: {}, **|
         ran << [command, switches["SIGFACTORY_BOT_RESULTS"]]
@@ -70,9 +72,11 @@ class PagesSampleTest < Minitest::Test
       output = "#{app}/sample.json"
       sampler = PagesSample.dup
       sampler.define_singleton_method(:read, responses)
+      sampler.define_singleton_method(:test_calls) { |_| { typed: ran.length } }
       capture_io { sampler.run(app, "a", "b", output) }
       assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
       report = JSON.parse(File.read(output))
+      assert_equal 8, report.dig("test_calls", "typed")
       assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2]], report.values_at("default", "body", "forms").map { _1["total"].values_at("typed", "interface", "total") }
     end
   end

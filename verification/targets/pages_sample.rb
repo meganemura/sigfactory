@@ -5,6 +5,7 @@ require "bundler"
 require "open3"
 require "time"
 require_relative "declaration_coverage"
+require_relative "../metrics/test_call_counts"
 
 module PagesSample
   # Every finished form of a type that is off unless a switch turns it on:
@@ -49,6 +50,19 @@ module PagesSample
     slots.merge(calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
   end
 
+  # Run last, so the test signatures never enter an application count.
+  def self.test_calls(app)
+    File.open("#{app}/config/sigfactory.rb", "a") do |file|
+      file.puts "\nSigfactory.infer_types = false", "Sigfactory.check_tests = true"
+    end
+    script = File.expand_path("test_calls.rb", __dir__)
+    text, status = Open3.capture2(Bundler.unbundled_env.merge("RAILS_ENV" => "test"),
+                                 "bundle", "exec", "ruby", script, chdir: app, unsetenv_others: true)
+    raise "failed to measure tests" unless [0, 1].include?(status.exitstatus)
+
+    TestCallCounts.extract(JSON.parse(text))
+  end
+
   def self.save(output, report)
     File.write("#{output}.tmp", JSON.generate(report))
     File.rename("#{output}.tmp", output)
@@ -82,6 +96,11 @@ module PagesSample
     read(app, "rbs", switches: FORMS)
     report[:forms] = snapshot(app, inventory, FORMS)
     save(output, report)
+
+    if Dir.glob("#{app}/{spec,test}/**/*.rb").any?
+      report[:test_calls] = test_calls(app)
+      save(output, report)
+    end
   end
 end
 
