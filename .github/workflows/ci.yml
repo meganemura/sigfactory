@@ -74,13 +74,17 @@ jobs:
               if ! grep -qvP "$unread" <<< "$paths"; then
                 tests=false
               fi
-              # Only skip probes when every changed file is known not to affect
-              # probe runs; unknown paths default to running probes.
-              probes_unread='^(docs|verification|changelog|\.agents)/|\.md$|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/)'
+              # Probes are skipped only when every changed file is known not to
+              # reach them. bin/probe loads test_helper.rb and what that file
+              # requires, so under test/ the test files alone are known.
+              probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
               if ! grep -qvP "$probes_unread" <<< "$paths"; then
                 probes=false
               fi
-              verified_needed='^lib/sigfactory/(signatures|contracts)|^verification/(contracts|lean|metrics/verified_|check\.sh)|^test/fixture/|^docs/learn/examples/|^Gemfile(\.lock)?$|^\.github/(workflows/ci\.yml|actions/shop-bundle/)'
+              # A push to main that changes verification/ or docs/ alone starts no
+              # run (paths-ignore above), so what the job reads there is checked
+              # here or not before the night.
+              verified_needed='^lib/sigfactory/(signatures|contracts)|^verification/|^test/fixture/|^docs/learn/examples/|^Gemfile(\.lock)?$|^\.github/(workflows/ci\.yml|actions/shop-bundle/)'
               if ! grep -qP "$verified_needed" <<< "$paths"; then
                 verified=false
               fi
@@ -324,9 +328,9 @@ jobs:
   # that the Lean models do not take would otherwise merge on green and
   # show only as a failed coverage measurement after it. It boots
   # the shop once for the facts, so the shop's bundle is installed. On a pull
-  # request it runs when the change touches the Writer, contracts, fixtures,
-  # verified metrics, Lean files, or CI configuration; every other event runs
-  # it unconditionally.
+  # request it runs when the change touches the Writer, the contracts, the
+  # fixture, verification/, the learning examples, the bundle, or this file;
+  # every other event runs it, so a push to main covers the rest of lib/.
   verified:
     needs: changes
     if: needs.changes.outputs.verified == 'true'
