@@ -324,8 +324,8 @@ Default skeletons preserve method shapes. To fill in parameters we need evidence
 <a1>Counting rules and limitations</a> · <a2>Measurement runs</a>
 <a1>数え方と限界(英語)</a> · <a2>計測の実行記録</a>
 
-02 / Verify · Research today
-02 / 検証 · 今の研究
+Research today
+今の研究
 
 Why trust generated types?
 生成された型を、なぜ信じられる?
@@ -988,13 +988,13 @@ App
 アプリ
 
 App code · places
-本体の場所
+本体の型
 
 Tests · calls
 テストの呼び出し
 
-App code uses inference. Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.
-本体では型推論をオンにしました。テストでは、準備の処理やテストの例の中の呼び出しも数えます。<code>order.save</code> なら、受け手は <code>order</code> です。
+Tests include examples and setup blocks. In <code>order.save</code>, the receiver is <code>order</code>.
+テストでは、準備の処理やテストの例の中の呼び出しも数えます。<code>order.save</code> なら、受け手は <code>order</code> です。
 
 First test measurement · 26 December 2026 · <a1>b981288</a>. Ruby 4.1.0, scarp 0.4.8, pinned apps without handwritten types. Only <code>check_tests</code> was switched on. Template checks stayed on and inference stayed off.
 テストの 1 回目の計測 · 2026 年 12 月 26 日 · <a1>b981288</a>。Ruby 4.1.0 と scarp 0.4.8 を使い、各アプリの版を固定し、手書きの型を加えずに計測しました。設定を変えたのは <code>check_tests</code> をオンにしたことだけです。テンプレートのチェックはオン、型推論はオフのままです。
@@ -1028,3 +1028,69 @@ Start without handwritten types. Review each warning. The checker can miss mista
 
 Latest reviewed test measurement for all four apps · {1!} UTC · <a1><code>{2!}</code></a>. Test and template checks were on. Inference was off.
 4 つのアプリのテストでレビューが済んだ最新の計測 · {1} UTC · <a1><code>{2}</code></a>。テストとテンプレートのチェックはオン、型推論はオフです。
+
+Install
+導入
+
+Coverage
+計測結果
+
+Shop has a <code>status</code> column. The checker spots <code>staus</code> before the query runs.
+Shop アプリのカラムは <code>status</code> です。クエリを実行する前に、<code>staus</code> という打ち間違いを見つけられます。
+
+<a1>Try the typo in the sample shop →</a> <a2>Install in your Rails app ↓</a>
+<a1>Shop アプリで試す →</a> <a2>自分の Rails アプリに入れる ↓</a>
+
+Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile. The init command boots Rails and runs the first check.
+Ruby 4.0 以上と Steep 2.2 を使います。Gemfile に gem を追加すると、init コマンドで Rails を起動して最初のチェックを実行できます。
+
+<a1>Full setup guide</a>
+<a1>セットアップの詳しい手順</a>
+
+See the signature generated for Order in Shop
+Shop アプリの Order から生成した型を見る
+
+<a1>Explore Shop</a>
+<a1>Shop アプリのコードを見る</a>
+
+What if an agent writes the type?
+エージェントが書いた型はどう確かめる？
+
+An agent says a gift message is a string. What if a caller sends the number 42? Our goal is to narrow the assumptions behind the types to a list you can review.
+エージェントが贈り物のメッセージに文字列の型を付けました。呼び出す側が数値の 42 を渡したらどうなるでしょう。型を支える前提を、人が読み切れる数まで減らすのが目標です。
+
+<a1>Find the call and check the value →</a>
+<a1>呼び出し元を探して値を確かめる →</a>
+
+How much can sigfactory derive on real Rails apps?
+実際の Rails アプリでどれだけ型を導ける？
+
+Compare default settings with inference and see the history
+初期設定と型推論の結果を比べて推移を見る
+
+Explore the evidence
+検証と今後の計画
+
+Which rules have proofs? What do tests cover?
+どの規則に証明がある？ テストで何を確かめる？
+
+Preview a change review in a simulation
+変更レビューのデモを見る
+
+Compare types, proofs and renames across apps
+型と証明の範囲や名前変更の結果をアプリごとに比べる
+
+Track coverage, false findings and safe renames over time
+型の付いた割合と誤検出の数、安全に名前を変えられる割合の推移を見る
+
+<a1>Learn it in short chats</a> (<a2>日本語</a>)
+<a1>ほかの会話を読む</a>
+
+App code counts method results, parameters and instance variables with a derived type. Tests count calls where the checker knows the receiver class. Read each column separately.
+アプリ本体では、メソッドの戻り値、引数、インスタンス変数のうち、型を導けた割合を示します。テストでは、呼び出し先のオブジェクト（レシーバー）のクラスがわかる呼び出しの割合を示します。二つの割合は別々に読みます。
+
+App code uses inference. We have no official count yet for types written by an agent.
+アプリ本体は型推論を有効にした結果です。エージェントが書いた型の公式な計測はまだありません。
+
+How were these two columns measured?
+集計方法とテストの対象を見る

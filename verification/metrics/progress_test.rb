@@ -27,6 +27,17 @@ class ProgressTest < Minitest::Test
     assert_includes page, %(href="./learn/ja/")
   end
 
+  def test_first_check_before_evidence_in_both_languages
+    english = Dashboard.page([])
+    [english, Japanese.page(english).first].each do |html|
+      steps = %w[the-typo.html id="generate" a-promise.html id="generation" class="app-tests" id="research" id="kpis"]
+      offsets = steps.map { |step| html.index(step) }
+      assert_equal offsets.sort, offsets
+      assert_includes html, '<details class="topic"><summary>'
+      assert_equal html.scan("<details").size, html.scan("</details>").size
+    end
+  end
+
   def test_required_comparisons_after_attachment
     row = CoverageSummary.of(example)
     kpi = {}
