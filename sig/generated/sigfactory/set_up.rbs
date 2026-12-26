@@ -75,18 +75,22 @@ module Sigfactory
     # One test, or a method that the tests call: where its text opens, and the
     # reads in it.
     class Test < Data
+      attr_reader owner(): String
+
+      attr_reader early(): Array[Symbol]
+
       attr_reader node(): Prism::Node
 
       attr_reader at(): Integer
 
       attr_reader reads(): Array[Prism::InstanceVariableReadNode]
 
-      def self.new: (Prism::Node node, Integer at, Array[Prism::InstanceVariableReadNode] reads) -> instance
-                  | (node: Prism::Node, at: Integer, reads: Array[Prism::InstanceVariableReadNode]) -> instance
+      def self.new: (String owner, Array[Symbol] early, Prism::Node node, Integer at, Array[Prism::InstanceVariableReadNode] reads) -> instance
+                  | (owner: String, early: Array[Symbol], node: Prism::Node, at: Integer, reads: Array[Prism::InstanceVariableReadNode]) -> instance
 
-      def self.members: () -> [ :node, :at, :reads ]
+      def self.members: () -> [ :owner, :early, :node, :at, :reads ]
 
-      def members: () -> [ :node, :at, :reads ]
+      def members: () -> [ :owner, :early, :node, :at, :reads ]
     end
 
     # Whether the texts leave the order of `setup` and the tests to the
@@ -132,6 +136,56 @@ module Sigfactory
     # The text the checker is to read, or nil where it holds no such read.
     # : () -> String?
     def written: () -> String?
+
+    # The guard is checker input only. A case may add a call to ===.
+    # It starts after the last source token of the opening line, so a
+    # call written anywhere in the original text keeps its position.
+    class Narrowed < Data
+      attr_reader text(): String
+
+      attr_reader openings(): Hash[Integer, Integer]
+
+      def self.new: (String text, Hash[Integer, Integer] openings) -> instance
+                  | (text: String, openings: Hash[Integer, Integer]) -> instance
+
+      def self.members: () -> [ :text, :openings ]
+
+      def members: () -> [ :text, :openings ]
+    end
+
+    class Narrowed
+      # : (Integer, Integer) -> bool
+      def added?: (Integer, Integer) -> bool
+    end
+
+    # Only a single write of a literal fixture lookup in this file can
+    # supply a type. The caller checks its owner, fixture contract, other
+    # files and the type of the assignment with the checker.
+    # : (String) -> Hash[String, Prism::InstanceVariableWriteNode]
+    def self.lookups: (String) -> Hash[String, Prism::InstanceVariableWriteNode]
+
+    # Only an ordinary instance method of a class can be a second
+    # definition of setup without also changing the callback DSL.
+    # : (Array[String]) -> bool
+    def self.fixture_callbacks?: (Array[String]) -> bool
+
+    # A method in a module, a class_eval or a callback can write the
+    # variable on another class. An assignment inside an unrelated
+    # class is local to it, but an indirect writer names no owner.
+    # : (Array[String], String, Set[String]) -> bool
+    def self.open_write?: (Array[String], String, Set[String]) -> bool
+
+    # A controller concern can write the same name on a controller.
+    # Accept only one top-level module whose only uses are direct
+    # includes in classes the boot identified as controllers.
+    # : (Prism::ProgramNode, Array[String], Set[String]) -> bool
+    def self.controller_concern?: (Prism::ProgramNode, Array[String], Set[String]) -> bool
+
+    # The caller supplies the single, unconditional fixture assignments
+    # of setup, keyed by class and variable. Use the guards in test bodies
+    # alone. In particular a helper may run before any setup has run.
+    # : (Hash[[String, String], String]) -> Narrowed?
+    def narrowed: (Hash[[ String, String ], String]) -> Narrowed?
 
     # The refusals of a nil that the checker takes back once it reads that
     # text: before holds what it said of the file, and after of the text. A

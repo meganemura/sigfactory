@@ -1888,12 +1888,72 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
+      setup_lookups(project, facts) if facts.check_tests && !facts.infer_types
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
       hints = [] #: Array[[Diagnostic, (Call | Read)?]]
       found = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
       found + hints
+    end
+
+    # A setup lookup can tell the checker what an instance variable
+    # holds in an example without declaring it on the whole test class.
+    # Read both the dispatch and the result before narrowing any read.
+    #: (Project, Facts) -> void
+    def setup_lookups(project, facts)
+      classes = @test_classes
+      sets = facts.expansions&.fetch("fixture_sets", nil)
+      return unless facts.check_tests && classes && sets && !sets.empty?
+
+      files = ruby_texts(project).select { |path, text| path.start_with?("test/") && text.include?("setup") && SetUp.may?(text) }
+      candidates = files.transform_values { SetUp.lookups(_1) }.reject { |_, found| found.empty? }
+      return if candidates.empty?
+
+      code = @workspace.other_texts([])
+      return unless SetUp.fixture_callbacks?(code.values)
+
+      blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
+      yields = SetUp.yields?(code.values)
+      answering = project.answering_results
+      writes = answering.assignments(candidates.keys).group_by { [_1.owner.to_s.delete_prefix("::"), _1.name] }
+      edits = {} #: Hash[String, SetUp::Narrowed]
+      controllers = facts.controllers.to_set { _1.name.delete_prefix("::") }
+      open = {} #: Hash[String, bool]
+      answering.call_files(candidates.keys).each do |file|
+        path = file.fetch("path").to_s
+        calls = file["calls"] or next
+        types = {} #: Hash[[String, String], String]
+        known = lambda do |owner, name|
+          write = candidates.fetch(path)[name] or next false
+          call = write.value
+          next false unless call.is_a?(Prism::CallNode)
+          label = call.arguments&.arguments&.first
+          next false unless label.is_a?(Prism::SymbolNode)
+
+          rows = writes.fetch([owner, name], [])
+          row = rows.first
+          next false unless rows.one? && row && row.path == path && row.line == write.location.start_line
+          next false unless sets.any? { _1["accessor"] == call.name.to_s && "::#{_1["model"]}" == row.type && _1["names"].to_s.split(" | ").include?(label.slice) }
+          next false unless calls.any? do |entry|
+            entry.dig("start", "line") == call.location.start_line && entry.dig("start", "column") == call.location.start_character_column &&
+              entry["method_decls"] == ["::ActiveSupport::TestCase##{call.name}"]
+          end
+
+          above = classes.above.call(owner)
+          next false unless above.intersect?(SetUp::CASES)
+          next false unless code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1
+          next false if written_above?(code, above - [owner], name)
+          next false if open.fetch(name) { open[name] = SetUp.open_write?(code.values, name, controllers) }
+
+          types[[owner, name]] = row.type
+          true
+        end #: ^(String, String) -> bool
+        setup = SetUp.new(files.fetch(path), known, blocks:, yields:)
+        edit = setup.narrowed(types)
+        edits[path] = edit if edit
+      end
+      project.setup_reads(edits) unless edits.empty?
     end
 
     # The app's own signature files by path, each with its text.

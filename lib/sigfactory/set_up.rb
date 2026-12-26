@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "assigned"
 require_relative "diagnosis"
 require_relative "reader_tests"
 require_relative "trees"
@@ -93,6 +94,8 @@ module Sigfactory
     # One test, or a method that the tests call: where its text opens, and the
     # reads in it.
     Test = Data.define(
+      :owner, #: String
+      :early, #: Array[Symbol]
       :node, #: Prism::Node
       :at, #: Integer
       :reads #: Array[Prism::InstanceVariableReadNode]
@@ -162,6 +165,178 @@ module Sigfactory
       bytes.force_encoding(@text.encoding)
     end
 
+    # The guard is checker input only. A case may add a call to ===.
+    # It starts after the last source token of the opening line, so a
+    # call written anywhere in the original text keeps its position.
+    Narrowed = Data.define(
+      :text, #: String
+      :openings #: Hash[Integer, Integer]
+    )
+
+    class Narrowed
+      #: (Integer, Integer) -> bool
+      def added?(line, column)
+        from = openings[line]
+        !from.nil? && column >= from
+      end
+    end
+
+    # Only a single write of a literal fixture lookup in this file can
+    # supply a type. The caller checks its owner, fixture contract, other
+    # files and the type of the assignment with the checker.
+    #: (String) -> Hash[String, Prism::InstanceVariableWriteNode]
+    def self.lookups(text)
+      return {} if text.match?(/\b(?:instance_variable_set|remove_instance_variable|attr|attr_accessor|attr_writer|class_eval|module_eval|instance_eval)\b/)
+
+      nodes = Trees.nodes(Trees.of(text).value)
+      return {} if nodes.count { _1.is_a?(Prism::DefNode) && _1.name == :setup } > 1
+
+      writes = Assigned::Code.written_names(nodes).tally
+      found = {} #: Hash[String, Prism::InstanceVariableWriteNode]
+      nodes.each do |write|
+        next unless write.is_a?(Prism::InstanceVariableWriteNode)
+
+        call = write.value
+        next unless call.is_a?(Prism::CallNode) && !call.receiver && !call.block
+        args = call.arguments&.arguments
+        next unless args && args.one? && args.first.is_a?(Prism::SymbolNode)
+        next unless writes[write.name] == 1
+
+        found[write.name.to_s] = write
+      end
+      found
+    end
+
+    # Only an ordinary instance method of a class can be a second
+    # definition of setup without also changing the callback DSL.
+    #: (Array[String]) -> bool
+    def self.fixture_callbacks?(texts)
+      return false unless settled?(texts)
+
+      texts.none? do |text|
+        next true if text.match?(/\b(?:reset_callbacks|def\s+(?:before_setup|run_callbacks|run_setup_callbacks))\b/)
+        next false unless text.match?(/\bdef\s+setup\b/)
+
+        nodes = Trees.nodes(Trees.of(text).value)
+        methods = nodes.select { _1.is_a?(Prism::DefNode) && _1.name == :setup }
+        nodes.each do |node|
+          next unless node.is_a?(Prism::ClassNode)
+
+          body = node.body
+          methods -= body.body if body.is_a?(Prism::StatementsNode)
+        end
+        !methods.empty?
+      end
+    end
+
+    # A method in a module, a class_eval or a callback can write the
+    # variable on another class. An assignment inside an unrelated
+    # class is local to it, but an indirect writer names no owner.
+    #: (Array[String], String, Set[String]) -> bool
+    def self.open_write?(texts, name, controllers)
+      word = Regexp.escape(name.delete_prefix("@"))
+      texts.any? do |text|
+        count = text.scan(/\b(?:instance_variable_set|remove_instance_variable)\b/).size
+        if count.positive?
+          other = Trees.nodes(Trees.of(text).value).count do |node|
+            next false unless node.is_a?(Prism::CallNode) && %i[instance_variable_set remove_instance_variable].include?(node.name)
+
+            first = node.arguments&.arguments&.first
+            first.is_a?(Prism::SymbolNode) && first.unescaped != name
+          end
+          next true if count != other
+        end
+        next true if text.match?(/\battr(?:_writer|_accessor)?\b.*\b#{word}\b/)
+        if text.match?(/\battr(?:_writer|_accessor)?\b/) && text.match?(/\b(?:module|class_eval|module_eval|included|on_load)\b/)
+          writer = Trees.nodes(Trees.of(text).value).any? do |node|
+            next false unless node.is_a?(Prism::CallNode) && %i[attr attr_accessor attr_writer].include?(node.name)
+
+            args = node.arguments&.arguments
+            args && args.any? do |arg|
+              case arg
+              when Prism::StringNode then "@#{arg.unescaped}" == name
+              when Prism::SymbolNode then "@#{arg.unescaped}" == name
+              else true
+              end
+            end
+          end
+          next true if writer
+        end
+        next false unless text.include?(name) && text.match?(/\b(?:module|class_eval|module_eval|instance_eval|instance_exec|define_method|included|on_load|extend_object)\b/)
+
+        tree = Trees.of(text).value
+        next false unless Assigned::Code.written_names(Trees.nodes(tree)).include?(name.to_sym)
+
+        !controller_concern?(tree, texts, controllers)
+      end
+    end
+
+    # A controller concern can write the same name on a controller.
+    # Accept only one top-level module whose only uses are direct
+    # includes in classes the boot identified as controllers.
+    #: (Prism::ProgramNode, Array[String], Set[String]) -> bool
+    def self.controller_concern?(tree, texts, controllers)
+      mod = tree.statements.body.first
+      return false unless tree.statements.body.one? && mod.is_a?(Prism::ModuleNode)
+      return false unless mod.constant_path.is_a?(Prism::ConstantReadNode)
+      return false if Trees.nodes(mod).any? { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::SingletonClassNode) }
+
+      name = mod.constant_path.slice
+      mentions = texts.sum { _1.scan(/\b#{Regexp.escape(name)}\b/).size }
+      return false if mentions < 2
+
+      uses = 0
+      texts.each do |text|
+        next unless text.include?(name)
+
+        Trees.of(text).value.statements.body.each do |node|
+          next unless node.is_a?(Prism::ClassNode) && controllers.include?(node.constant_path.slice.delete_prefix("::"))
+          body = node.body
+          next unless body.is_a?(Prism::StatementsNode)
+
+          body.body.each do |call|
+            next unless call.is_a?(Prism::CallNode) && call.name == :include && call.receiver.nil?
+            args = call.arguments&.arguments or next
+            next unless args.all? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+
+            uses += args.count { _1.slice == name }
+          end
+        end
+      end
+      uses == mentions - 1
+    end
+
+    # The caller supplies the single, unconditional fixture assignments
+    # of setup, keyed by class and variable. Use the guards in test bodies
+    # alone. In particular a helper may run before any setup has run.
+    #: (Hash[[String, String], String]) -> Narrowed?
+    def narrowed(types)
+      bytes = @text.b
+      openings = {} #: Hash[Integer, Integer]
+      @tests.sort_by { -_1.at }.each do |test|
+        next unless test_body(test.node)
+
+        guard = test.node.is_a?(Prism::DefNode) ? "return" : "next"
+        parts = test.reads.group_by { _1.name.to_s }.filter_map do |name, reads|
+          next unless test.early.include?(name.to_sym)
+          next if @text.match?(/(?<![\w@])#{Regexp.escape(local(name))}(?!\w)/)
+
+          type = types[[test.owner, name]]
+          next unless type && type.match?(/\A(?:::[A-Z]\w*)+\z/)
+
+          reads.each { bytes[_1.location.start_offset, 1] = "_" }
+          var = local(name)
+          "#{var} = #{name}; case #{var}; when #{type}; else; #{guard}; end"
+        end
+        next if parts.empty?
+
+        prefix = @text.byteslice(0, test.at).to_s
+        openings[prefix.count("\n") + 1] = prefix.rpartition("\n").last.length
+        bytes.insert(test.at, " #{parts.join("; ")}".b)
+      end
+      Narrowed.new(text: bytes.force_encoding(@text.encoding), openings:) unless openings.empty?
+    end
+
     # The refusals of a nil that the checker takes back once it reads that
     # text: before holds what it said of the file, and after of the text. A
     # test with a refusal that only the text has keeps all of its own: the
@@ -228,7 +403,7 @@ module Sigfactory
         reads(inside, named?(node, :setup) ? [] : held, found)
         found.select! { |read| valued.fetch(read.name) { valued[read.name] = known.call(name, read.name.to_s) } }
         taken = found.any? { |one| node.slice.match?(/(?<![\w@])#{local(one.name.to_s)}(?!\w)/) }
-        Test.new(node: node, at: at, reads: found) unless found.empty? || taken
+        Test.new(owner: name, early: written, node: node, at: at, reads: found) unless found.empty? || taken
       end
     end
 

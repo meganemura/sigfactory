@@ -13,6 +13,76 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
+  def test_a_second_write_rules_out_a_fixture_lookup
+    set = "@order = orders(:paid)\n"
+    assert_equal ["@order"], Sigfactory::SetUp.lookups(set + "@orders = []").keys
+    ["@order = nil", "@order ||= other", "@order &&= nil", "@order += 1", "@order, value = pair",
+     "attr_writer :order", "instance_variable_set(key, value)"].each do |change|
+      assert_empty Sigfactory::SetUp.lookups(set + change), change
+    end
+    ["orders(key)", "orders(:first, :second)", "other.orders(:paid)", "orders(:paid) { 1 }"].each do |other|
+      assert_empty Sigfactory::SetUp.lookups("@order = #{other}"), other
+    end
+    inside = in_class("test 'one' do\n  #{set}  @order.save\nend\n")
+    assert_nil Sigfactory::SetUp.new(inside, ->(_, _) { true }).narrowed({ ["OrderTest", "@order"] => "::Order" })
+  end
+
+  def test_a_replaced_setup_cannot_guarantee_a_fixture
+    setup = "def setup; @order = orders(:paid); end\n"
+    assert_equal ["@order"], Sigfactory::SetUp.lookups(in_class(setup)).keys
+    assert_empty Sigfactory::SetUp.lookups(in_class(setup + "def setup; end\n"))
+    ["class << self; def setup(&block); end; end", "module Helpers; def setup; end; end",
+     "def before_setup; end", "def run_callbacks(*); end", "reset_callbacks(:setup)"].each do |other|
+      refute Sigfactory::SetUp.fixture_callbacks?([in_class(setup), other]), other
+    end
+    assert Sigfactory::SetUp.fixture_callbacks?([in_class(setup), "class Other; def setup; end; end"])
+    ["attr_writer(\n :order\n)", "attr_accessor(*fields)", "attr_writer name"].each do |other|
+      assert Sigfactory::SetUp.open_write?(["module Helper; #{other}; end"], "@order", Set.new), other
+    end
+  end
+
+  def test_a_writer_mixed_into_a_controller_must_stay_on_that_controller
+    concern = "module Paid; def changes = @order = 1; end"
+    owner = "class OrdersController; include Paid; end"
+    known = Set["OrdersController"]
+    refute Sigfactory::SetUp.open_write?([concern, owner], "@order", known)
+    refute Sigfactory::SetUp.open_write?(["instance_variable_set(:@other, 1)"], "@order", known)
+    assert Sigfactory::SetUp.open_write?(["instance_variable_set(:@order, 1)"], "@order", known)
+    assert Sigfactory::SetUp.open_write?(["send(:instance_variable_set, name, 1)"], "@order", known)
+    assert Sigfactory::SetUp.open_write?([concern, owner], "@order", Set.new)
+    ["class OtherTest; include Paid; end", "other.extend(Paid)", "Other = Paid", "instance_variable_set(name, 1)",
+     "module Helper; attr_writer :order; end", "module Support; def reset = @order = nil; end"].each do |extra|
+      assert Sigfactory::SetUp.open_write?([concern, owner, extra], "@order", known), extra
+    end
+  end
+
+  def test_a_fixture_guard_keeps_call_positions_and_leaves_other_blocks_alone
+    body = <<~RUBY
+      setup { @order = orders(:paid) }
+      test "paid" do
+        @order.total
+        other { @order.total }
+      end
+      def test_a
+        @order.save
+      end
+    RUBY
+    setup = Sigfactory::SetUp.new(in_class(body), ->(_, _) { true })
+    key = ["OrderTest", "@order"]
+    assert_nil setup.narrowed({ ["AnotherTest", "@order"] => "::Order" })
+    assert_nil setup.narrowed({ key => "::Order | nil" })
+    narrowed = setup.narrowed({ key => "::Order" })
+    assert Prism.parse(narrowed.text).success?
+    assert_equal in_class(body).lines.size, narrowed.text.lines.size
+    assert_includes narrowed.text, "when ::Order; else; next; end"
+    assert_includes narrowed.text, "when ::Order; else; return; end"
+    assert_includes narrowed.text, "  _order.total\n  other { @order.total }"
+    assert_includes narrowed.text, "  _order.save"
+    refute narrowed.added?(3, 0)
+    assert narrowed.added?(3, 32)
+    refute narrowed.added?(4, 32)
+  end
+
   def test_a_test_reads_what_setup_wrote
     opened = " _order = (@order || raise)"
     {
@@ -112,6 +182,43 @@ class SetUpTest < Minitest::Test
     ["def test(name) = 1", "def self.test(name) = 1", "def self.setup = 1", "skip_callback(:setup, :before)", "remove_instance_variable(:@order)", "def assert_difference(*) = 1", "def stub(*) = 1",
      "def self.travel_to(*) = 1", "alias_method :setup, :old", "undef_method :setup", "define_singleton_method(:test) { |name| name }"].each do |line|
       refute Sigfactory::SetUp.settled?([in_class(WRITE), line]), line
+    end
+  end
+
+  def test_the_check_reads_a_fixture_in_setup_without_inferring_application_types
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n", mode: "a")
+      FileUtils.mkdir_p(File.join(dir, "test/fixtures"))
+      File.write(File.join(dir, "test/fixtures/customers.yml"), "aki:\n  name: Aki\n")
+      File.write(File.join(dir, "test/test_helper.rb"), "\nclass ActiveSupport::TestCase\n  fixtures :all\nend\n", mode: "a")
+      File.write(File.join(dir, "test/fixture_reads_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class FixtureReadsTest < ActiveSupport::TestCase
+          setup do
+            @customer = customers(:aki)
+            @other = customers(:aki)
+            @other = replace(@other)
+          end
+
+          test "reads" do
+            @customer.name
+            @other.nmae
+            @customer.nmae
+          end
+
+          def test_also_reads
+            @customer.nmae
+          end
+
+          def replace(value) = value
+          def helper = @customer.nmae
+          def teardown = @customer.nmae
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[13 17], out.lines.filter_map { _1[%r{\Atest/fixture_reads_test\.rb:(\d+):}, 1] }, out + err
     end
   end
 
