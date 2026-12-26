@@ -1,0 +1,1 @@
+- `assumed --roots` and `assumed --leaks` share a human summary of leaks, with line references to the original JSON reports. Review IDs and declarations stay separate.
