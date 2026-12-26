@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class PatchFormsTest < Minitest::Test
+  def test_only_a_new_untyped_query_result
+    body = "def query = params[:q]"
+    assert_includes rewrite(body), "params[:q].to_s"
+    assert_nil rewrite(body, added: Set.new)
+    assert_nil rewrite(body, previous: "untyped")
+    assert_nil rewrite(body, result: "String")
+    assert_nil rewrite("def query = params[:q].to_s")
+    assert_nil rewrite("def query = params[:id]")
+    assert_nil rewrite("def query = params[:q]", path: "app/models/search.rb")
+  end
+
+  def test_all_the_names_in_a_computed_call_are_known
+    body = <<~'RUBY'
+      def query(order, paid)
+        state = paid ? "paid" : "due"
+        order.public_send("mark_as_#{state}")
+      end
+    RUBY
+    fix = rewrite(body, added: Set[4])
+    assert_includes fix, 'when "paid" then order.mark_as_paid'
+    assert_includes fix, 'when "due" then order.mark_as_due'
+    assert_includes fix, "else raise ArgumentError"
+    assert_nil rewrite(body.sub('paid ? "paid" : "due"', 'params[:state]'), added: Set[4])
+  end
+
+  private
+
+  def rewrite(body, added: Set[2], previous: nil, result: "untyped", path: "app/controllers/search_controller.rb")
+    text = { path => "class SearchController\n#{body}\nend\n" }
+    signature = ->(type) { "class SearchController\n  def query: () -> #{type}\nend\n" }
+    rows = Sigfactory::PatchedSignatures.rows(before: {}, after: text,
+      signed_before: previous ? [signature.call(previous)] : [], signed_after: [signature.call(result)],
+      decisions: Sigfactory::Results::NONE)
+    row = rows.fetch(0)
+    Sigfactory::PatchForms.rewrite(row.definition, added) if row.new_result
+  end
+end

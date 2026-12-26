@@ -17,6 +17,7 @@ require_relative "hand_lines"
 require_relative "change"
 require_relative "leaks"
 require_relative "patched_signatures"
+require_relative "patch_forms"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
@@ -308,7 +309,12 @@ module Sigfactory
       calls = project.calls(texts.keys.reject { _1.start_with?(*NO_APP_CODE) }) + project.template_calls
       reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
       @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
-      0
+      unknown = rows.select { _1.touched && _1.new_result }
+      findings = unknown.filter_map { PatchForms.rewrite(_1.definition, change.added.fetch(_1.path, Set.new)) }
+      findings.each { @out.puts "", _1 }
+      rest = unknown.size - findings.size
+      @err.puts "sigfactory: #{count(rest, "new untyped result")} with no known rewrite" if rest.positive?
+      findings.empty? ? 0 : 1
     rescue Change::Unknown => e
       @err.puts "sigfactory: #{e.message}"
       2

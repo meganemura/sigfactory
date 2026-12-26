@@ -1,0 +1,12 @@
+# Generated from lib/sigfactory/patch_forms.rb with RBS::Inline
+
+module Sigfactory
+  # Only the expression that supplies a new untyped result is eligible.
+  # Another call in the same method may be unrelated to that result.
+  module PatchForms
+    # @rbs definition: PatchedSignatures::Def
+    # @rbs added: Set[Integer]
+    # : (PatchedSignatures::Def, Set[Integer]) -> String?
+    def self.rewrite: (PatchedSignatures::Def, Set[Integer]) -> String?
+  end
+end

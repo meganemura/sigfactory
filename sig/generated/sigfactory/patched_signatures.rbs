@@ -52,14 +52,18 @@ module Sigfactory
 
       attr_reader touched(): bool
 
+      attr_reader definition(): Def
+
+      attr_reader new_result(): bool
+
       attr_reader notes(): Array[String]
 
-      def self.new: (String owner, String name, String path, Integer line, String? before, String? after, bool touched, Array[String] notes) -> instance
-                  | (owner: String, name: String, path: String, line: Integer, before: String?, after: String?, touched: bool, notes: Array[String]) -> instance
+      def self.new: (String owner, String name, String path, Integer line, String? before, String? after, bool touched, Def definition, bool new_result, Array[String] notes) -> instance
+                  | (owner: String, name: String, path: String, line: Integer, before: String?, after: String?, touched: bool, definition: Def, new_result: bool, notes: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :notes ]
+      def self.members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :definition, :new_result, :notes ]
 
-      def members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :notes ]
+      def members: () -> [ :owner, :name, :path, :line, :before, :after, :touched, :definition, :new_result, :notes ]
     end
 
     type signature = RBS::AST::Members::MethodDefinition

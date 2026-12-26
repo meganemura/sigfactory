@@ -40,6 +40,8 @@ module Sigfactory
       :before, #: String?
       :after, #: String?
       :touched, #: bool
+      :definition, #: Def
+      :new_result, #: bool
       :notes #: Array[String]
     )
 
@@ -71,7 +73,10 @@ module Sigfactory
         member = new[key] && now[key]
         notes = [] #: Array[String]
         notes = notes(at, member, origins) if member
-        Row.new(owner: at.owner, name: at.name, path: at.path, line: at.line, before: sides[0], after: sides[1], touched:, notes:)
+        previous = was[key]
+        unknown = member && member.overloads.any? { _1.method_type.type.return_type.to_s.match?(/\buntyped\b/) }
+        fresh = !previous || previous.overloads.none? { _1.method_type.type.return_type.to_s.match?(/\buntyped\b/) }
+        Row.new(definition: at, new_result: !!unknown && fresh, owner: at.owner, name: at.name, path: at.path, line: at.line, before: sides[0], after: sides[1], touched:, notes:)
       end
     end
 
