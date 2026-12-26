@@ -3,7 +3,6 @@
 
 require "fileutils"
 require "open3"
-require "rbs"
 require "set"
 
 module Sigfactory
@@ -11,7 +10,7 @@ module Sigfactory
   # what the signatures of that commit said. It asks git, reads the commit's
   # sig/sigfactory/ as it was committed, and runs nothing of the project
   # there: an older commit of an app may need another bundle, or none that
-  # still installs. It decides nothing about types; TypedForms does.
+  # still installs. PatchedSignatures parses the RBS once for both readers.
   class Change
     # git cannot say what changed, with why.
     class Unknown < StandardError; end
@@ -20,13 +19,8 @@ module Sigfactory
     # @rbs!
     #   type lines = [Hash[String, Set[Integer]], Set[String]]
 
-    # A place of a type: how it is kept in the tables below.
-    # @rbs!
-    #   type key = [Symbol, String, String]
-
     HUNK = /\A@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/ #: Regexp
 
-    # @rbs @before: Written
     # @rbs @texts: Hash[String, String]
     # @rbs @ruby: Array[String]
 
@@ -83,7 +77,6 @@ module Sigfactory
       status.success? ? out.force_encoding(Encoding::UTF_8).scrub : nil
     end
 
-
     # What the files held at the commit, by path; one git process reads them
     # all, since an app has some hundred signature files.
     # @rbs root: String
@@ -105,7 +98,6 @@ module Sigfactory
       end
       held
     end
-
 
     # Reads a diff with no lines of context. The counts of each hunk say
     # which lines belong to it, since a line of code may start with `++`.
@@ -145,7 +137,6 @@ module Sigfactory
       @commit = commit
       @added = added
       @signatures = signatures
-      @before = Written.new(signatures)
       @texts = texts
       @ruby = ruby
     end
@@ -182,84 +173,5 @@ module Sigfactory
     # @rbs now: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def ruby_before(now) = now.except(*@ruby).merge(@texts)
-
-    # What the commit's signatures gave a place, nil where it had none. An
-    # instance variable with no type is in no signature, so one that a
-    # changed file wrote before counts as `untyped` there.
-    # @rbs kind: Symbol
-    # @rbs owner: String
-    # @rbs name: String
-    #: (Symbol, String, String) -> String?
-    def type_before(kind, owner, name)
-      type = @before.type(kind, owner, name) and return type
-
-      "untyped" if kind == :variable && @texts.each_value.any? { _1.match?(/#{Regexp.escape(name.delete_prefix("self."))}\b/) }
-    end
-
-    # The types that signature files write, by place: :result, :parameter,
-    # or :variable, the owner, and the name as TypedForms::Place has it. Both
-    # sides of a change are read this way, since the decisions of a run say
-    # less than its files do: a parameter that takes any value is `top` in
-    # the file alone.
-    class Written
-      # @rbs @types: Hash[key, String]
-
-      # @rbs signatures: Array[String]
-      #: (Array[String]) -> void
-      def initialize(signatures)
-        @types = {}
-        signatures.each { |text| RBS::Parser.parse_signature(text).last.each { read(_1, "") } }
-      end
-
-      # @rbs kind: Symbol
-      # @rbs owner: String
-      # @rbs name: String
-      #: (Symbol, String, String) -> String?
-      def type(kind, owner, name) = @types.fetch([kind, owner, name], nil)
-
-      private
-
-      # @rbs declaration: untyped
-      # @rbs outer: String
-      #: (untyped, String) -> void
-      def read(declaration, outer)
-        case declaration
-        when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
-          named = declaration.name.to_s
-          owner = named.start_with?("::") ? named : "#{outer}::#{named}"
-          declaration.members.each do |member|
-            case member
-            when RBS::AST::Members::MethodDefinition then method(owner, member)
-            when RBS::AST::Members::InstanceVariable then @types[[:variable, owner, member.name.to_s]] = member.type.to_s
-            when RBS::AST::Members::ClassInstanceVariable then @types[[:variable, owner, "self.#{member.name}"]] = member.type.to_s
-            else read(member, owner)
-            end
-          end
-        end
-      end
-
-      # @rbs owner: String
-      # @rbs member: RBS::AST::Members::MethodDefinition
-      #: (String, RBS::AST::Members::MethodDefinition) -> void
-      def method(owner, member)
-        name = "#{"self." if member.kind == :singleton}#{member.name}"
-        member.overloads.each do |overload|
-          function = overload.method_type.type
-          join([:result, owner, name], function.return_type)
-          next unless function.is_a?(RBS::Types::Function)
-
-          rests = [function.rest_positionals, function.rest_keywords].compact
-          [*function.required_positionals, *function.optional_positionals, *function.trailing_positionals, *rests].each { |param| join([:parameter, owner, "#{name}(#{param.name})"], param.type) if param.name }
-          function.required_keywords.merge(function.optional_keywords).each { |keyword, param| join([:parameter, owner, "#{name}(#{keyword})"], param.type) }
-        end
-      end
-
-      # @rbs key: key
-      # @rbs type: untyped
-      #: (key, untyped) -> void
-      def join(key, type)
-        @types[key] = [@types[key], type.to_s].compact.uniq.join(" | ")
-      end
-    end
   end
 end

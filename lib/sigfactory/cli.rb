@@ -320,9 +320,13 @@ module Sigfactory
       end
 
       @out.puts PatchedSignatures.text(rows)
-      calls = project.calls(texts.keys.reject { _1.start_with?(*NO_APP_CODE) }) + project.template_calls
-      reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
-      @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
+      @out.flush
+      # Reading all callers is a checker pass. Only a new result can reach one.
+      if rows.any? { _1.before && _1.after && _1.before != _1.after && !ReachedCalls.gains(_1).empty? }
+        calls = project.calls(texts.keys.reject { _1.start_with?(*NO_APP_CODE) }) + project.template_calls
+        reached = ReachedCalls.of(rows, calls) { |path, line| change.added.fetch(path, Set.new).include?(line) }
+        @out.puts "", ReachedCalls.text(reached) { |path, line| text_of(path)&.lines&.at(line - 1) } unless reached.empty?
+      end
       unknown = rows.select { _1.touched && _1.new_result }
       findings = unknown.filter_map(&:rewrite)
       findings.each { @out.puts "", _1 }

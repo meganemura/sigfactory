@@ -155,6 +155,11 @@ Measure each change alone. To compare two versions, run four copies of the shop 
 - `actions/download-artifact` with `merge-multiple` writes the artifacts side by side. Files of one name in two of them can end up as a mix of both. Download to a folder each and copy them in turn.
 - What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and what the children had looked up was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
 
+For `rbs --since`, time `Change.since` separately from `PatchedSignatures.rows`.
+Reading the Git objects and parsing the base RBS are distinct costs. On a Shop
+copy with 603 signatures, building an unused second index of the base types
+raised the median from 1.18 s to 7.25 s. Compare the diff and exit status as well as the files.
+
 ## Improve this skill
 
 After the work, follow [Keep a skill current](../README.md#keep-a-skill-current): add the speed-ups that worked, the ones that did not, and the traps you hit, with numbers.

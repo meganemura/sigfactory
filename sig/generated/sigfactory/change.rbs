@@ -5,7 +5,7 @@ module Sigfactory
   # what the signatures of that commit said. It asks git, reads the commit's
   # sig/sigfactory/ as it was committed, and runs nothing of the project
   # there: an older commit of an app may need another bundle, or none that
-  # still installs. It decides nothing about types; TypedForms does.
+  # still installs. PatchedSignatures parses the RBS once for both readers.
   class Change
     # git cannot say what changed, with why.
     class Unknown < StandardError
@@ -13,15 +13,11 @@ module Sigfactory
 
     type lines = [ Hash[String, Set[Integer]], Set[String] ]
 
-    type key = [ Symbol, String, String ]
-
     HUNK: Regexp
-
-    @ruby: Array[String]
 
     @texts: Hash[String, String]
 
-    @before: Written
+    @ruby: Array[String]
 
     # The lines the change adds, by path. A line that the change also
     # removes, whatever its indentation, was moved and is no new code.
@@ -81,50 +77,5 @@ module Sigfactory
     # @rbs now: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def ruby_before: (Hash[String, String]) -> Hash[String, String]
-
-    # What the commit's signatures gave a place, nil where it had none. An
-    # instance variable with no type is in no signature, so one that a
-    # changed file wrote before counts as `untyped` there.
-    # @rbs kind: Symbol
-    # @rbs owner: String
-    # @rbs name: String
-    # : (Symbol, String, String) -> String?
-    def type_before: (Symbol, String, String) -> String?
-
-    # The types that signature files write, by place: :result, :parameter,
-    # or :variable, the owner, and the name as TypedForms::Place has it. Both
-    # sides of a change are read this way, since the decisions of a run say
-    # less than its files do: a parameter that takes any value is `top` in
-    # the file alone.
-    class Written
-      @types: Hash[key, String]
-
-      # @rbs signatures: Array[String]
-      # : (Array[String]) -> void
-      def initialize: (Array[String]) -> void
-
-      # @rbs kind: Symbol
-      # @rbs owner: String
-      # @rbs name: String
-      # : (Symbol, String, String) -> String?
-      def type: (Symbol, String, String) -> String?
-
-      private
-
-      # @rbs declaration: untyped
-      # @rbs outer: String
-      # : (untyped, String) -> void
-      def read: (untyped, String) -> void
-
-      # @rbs owner: String
-      # @rbs member: RBS::AST::Members::MethodDefinition
-      # : (String, RBS::AST::Members::MethodDefinition) -> void
-      def method: (String, RBS::AST::Members::MethodDefinition) -> void
-
-      # @rbs key: key
-      # @rbs type: untyped
-      # : (key, untyped) -> void
-      def join: (key, untyped) -> void
-    end
   end
 end
