@@ -566,6 +566,73 @@ module Sigfactory
       found.to_a
     end
 
+    # An unbound method of a module can run on an object that does not
+    # include it. The lookup and the binding can be in different files.
+    # Only the receiver lists on the interfaces need this question.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.rebound(texts)
+      found = Set.new #: Set[String]
+      return found unless texts.each_value.any? { _1.match?(/\bbind(?:_call)?\b/) }
+
+      looked_up = Set.new #: Set[String]
+      dynamic = false
+      texts.each do |path, text|
+        next unless text.include?("instance_method")
+
+        calls(path, text).each do |node, _, _|
+          name = node.name.to_s
+          if SENDS.include?(node.name)
+            first = node.arguments&.arguments&.first
+            name = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          end
+          next unless %w[instance_method public_instance_method].include?(name)
+
+          # A local or another constant can hold the module. A literal
+          # method name still identifies the definitions it can supply.
+          argument = node.arguments&.arguments&.at(SENDS.include?(node.name) ? 1 : 0)
+          if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
+            looked_up << argument.unescaped
+          else
+            dynamic = true
+          end
+          on = node.receiver
+          found << on.name.to_s if on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)
+        end
+      end
+      # A helper in another file can supply the module and construct
+      # the method name. The constant naming the module then matters
+      # even where nothing spells the method. A declaration or a plain
+      # inclusion on its own does not hand the module on as a value.
+      if dynamic
+        texts.each_value do |text|
+          structural = Set.new #: Set[Prism::Node]
+          Trees.nodes(Trees.of(text).value).each do |part|
+            case part
+            when Prism::ModuleNode, Prism::ClassNode then structural << part.constant_path
+            when Prism::CallNode
+              if part.receiver.nil? && %i[include prepend extend].include?(part.name)
+                structural.merge(part.arguments&.arguments || [])
+              end
+            when Prism::ConstantReadNode, Prism::ConstantPathNode
+              found << part.name.to_s unless structural.include?(part)
+            when Prism::SymbolNode, Prism::StringNode
+              looked_up << part.unescaped
+              found << part.unescaped.split("::").last.to_s if part.unescaped.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+            end
+          end
+        end
+      end
+      unless looked_up.empty?
+        Redefined.definitions(texts).each do |place|
+          next unless place.names&.any? { |key| key.is_a?(String) ? looked_up.include?(key) : looked_up.any? { key.match?(_1) } }
+
+          place.owners&.each { |owner| found << owner.split("::").last.to_s }
+        end
+      end
+      found
+    end
+
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
     MIXED = "modules mixed in after the boot" #: String

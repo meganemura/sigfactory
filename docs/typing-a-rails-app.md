@@ -29,7 +29,8 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
    keep `DIR/Steepfile` in the output directory. Replacing the app's
    `Steepfile` with it can widen the next run's scope and change generated
    signatures even when the Ruby code stays the same.
-3. **Pick one missing type.** Run `bundle exec sigfactory untyped --lines`.
+3. **Pick one missing type.** For a batch, [read all remaining places by file](typing-list.md).
+   Run `bundle exec sigfactory untyped --lines`.
    Start with a line that affects several callers. Read the implementation,
    callers, defaults and rescue paths. Check unsaved records and omitted
    blocks. A test can disprove a type, but it cannot tell you all the values

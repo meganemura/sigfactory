@@ -57,6 +57,7 @@ module Sigfactory
     # @rbs @shadowed: Set[String]
     # @rbs @parameters: ^(String) -> Integer
     # @rbs @equal: bool
+    # @rbs @negation: bool
     # @rbs @asked: Array[Symbol]
     # @rbs @nesting: Hash[String, Hash[Integer, Array[String]]]
     # @rbs @held: HeldConstants?
@@ -72,9 +73,10 @@ module Sigfactory
     # @rbs later: Set[String]? -- the last names of the modules that code run after the boot mixes in, nil for any
     # @rbs parameters: ^(String) -> Integer -- how many type parameters a class has
     # @rbs equal: bool -- whether no code of the app gives a class or a module a `===`
+    # @rbs negation: bool -- whether the app leaves boolean negation alone
     # @rbs asked: Array[Symbol] -- the tests that count of those that the value answers itself
-    #: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?asked: Array[Symbol]) -> void
-    def initialize(texts, own:, known:, apart:, shadowed:, inside: [], later: Set.new, parameters: ->(_) { 0 }, equal: true, asked: QUESTIONS)
+    #: (Hash[String, String] texts, own: Set[String], known: ^(String) -> bool, apart: Array[String], shadowed: Array[String], ?inside: Array[String], ?later: Set[String]?, ?parameters: ^(String) -> Integer, ?equal: bool, ?negation: bool, ?asked: Array[Symbol]) -> void
+    def initialize(texts, own:, known:, apart:, shadowed:, inside: [], later: Set.new, parameters: ->(_) { 0 }, equal: true, negation: true, asked: QUESTIONS)
       @texts = texts
       @own = own
       @known = known
@@ -87,6 +89,7 @@ module Sigfactory
       @shadowed = (shadowed + brought).to_set
       @parameters = parameters
       @equal = equal
+      @negation = negation
       @asked = asked
       @nesting = {}
       @held = nil
@@ -114,7 +117,7 @@ module Sigfactory
         condition.is_a?(Prism::AndNode) == truth ? left + right : left.product(right).map { |one, other| one | other }
       when Prism::CallNode
         receiver = condition.receiver
-        return receiver ? told(path, definition, receiver, !truth, &holds) : [] if condition.name == :! && condition.arguments.nil?
+        return @negation && receiver ? told(path, definition, receiver, !truth, &holds) : [] if condition.name == :! && condition.arguments.nil?
 
         type = truth ? tested(path, definition, condition, &holds) : nil
         type ? [[type]] : []

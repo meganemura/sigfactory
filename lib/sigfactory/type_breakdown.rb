@@ -134,8 +134,10 @@ module Sigfactory
     # page hold them. "typed" holds what no caller reads (`void`) too, and
     # leaves out what is known only by the methods it needs ("interface").
     # @rbs signatures: Array[String]
-    #: (Array[String]) -> Hash[Symbol, untyped]
-    def measure(signatures)
+    # A work list needs the very places counted as untyped, including
+    # definitions the rounds never visited. A nil slot denotes a result.
+    #: (Array[String]) ?{ (String, slot?) -> void } -> Hash[Symbol, untyped]
+    def measure(signatures, &missing)
       return unavailable("no generated RBS") if signatures.empty?
 
       methods = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[untyped]]
@@ -156,21 +158,35 @@ module Sigfactory
         mappings = methods[key].map { |function| parameter_types(function) }
         slots = slots(key, shapes, mappings)
         parameters += slots.size
-        next unless shapes.size == 1 && !mappings.empty?
+        missing&.call(key, nil) unless returns.include?(key) || needing.include?(key)
+        unless shapes.size == 1 && !mappings.empty? && mappings.all? { |mapping| mapping.keys.to_set == slots }
+          slots.each { |slot| missing&.call(key, slot) } if missing
+          next
+        end
 
-        next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
-
-        given, open = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.partition { |types| types.all? { concrete?(_1) } }
-        hinted += open.count { |types| types.any? { OpenType.hint?(_1) } }
-        asked = given.count { |types| types.any? { InterfaceOnly.in?(_1.to_s) } }
-        needed += asked
-        typed += given.size - asked
+        slots.each do |slot|
+          types = mappings.map { |mapping| mapping.fetch(slot) }
+          if !types.all? { concrete?(_1) }
+            missing&.call(key, slot)
+            hinted += 1 if types.any? { OpenType.hint?(_1) }
+          elsif types.any? { InterfaceOnly.in?(_1.to_s) }
+            needed += 1
+          else
+            typed += 1
+          end
+        end
       end
       results = (@methods.keys.to_set & returns).size
       answered = (@methods.keys.to_set & (needing - returns)).size
       # `void` says that no caller reads the result: neither a class nor untyped.
       nothing = (@methods.keys.to_set & returns).count { |key| void?(methods[key]) }
       hints = @methods.keys.to_set & (hinting - returns - needing)
+      if missing
+        @variables.each do |owner, name|
+          type = variables[[owner, name]]
+          missing.call(owner, ["ivar", name.to_s]) unless type && concrete?(type)
+        end
+      end
       held, open = variables.values_at(*@variables.to_a).compact.partition { concrete?(_1) }
       kept = held.count { InterfaceOnly.in?(_1.to_s) }
       ivars = held.size - kept

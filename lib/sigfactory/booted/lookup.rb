@@ -14,6 +14,7 @@ module Sigfactory
   # its own. It knows nothing of types.
   module Lookup
     SAME = BasicObject.instance_method(:equal?) #: UnboundMethod
+    SUPERCLASS = Class.instance_method(:superclass) #: UnboundMethod
     NAME = Module.instance_method(:name) #: UnboundMethod
     ANCESTORS = Module.instance_method(:ancestors) #: UnboundMethod
     SINGLETON = Kernel.instance_method(:singleton_class) #: UnboundMethod
@@ -73,7 +74,7 @@ module Sigfactory
           later.concat(waiting)
         end
         [named(mod, names), {
-          class: mod.is_a?(Class), objects: ANCESTORS.bind_call(mod).map { named(_1, names) }, itself: ANCESTORS.bind_call(itself).map { named(_1, names) },
+          class: Class === mod, objects: ANCESTORS.bind_call(mod).map { named(_1, names) }, itself: ANCESTORS.bind_call(itself).map { named(_1, names) },
           methods: methods(mod), own: methods(itself), writers: writers(mod), own_writers: writers(itself)
         }]
       end
@@ -195,7 +196,7 @@ module Sigfactory
     # @rbs mod: Module
     #: (Module) -> Hash[String, ([String, Integer, String] | Integer)?]
     def self.undefined(mod)
-      above = mod.is_a?(Class) && mod.superclass
+      above = Class === mod && SUPERCLASS.bind_call(mod)
       return {} unless above
 
       (PUBLIC.bind_call(above) + PRIVATE.bind_call(above)).reject { DEFINED.bind_call(mod, _1) || HIDDEN.bind_call(mod, _1) }.to_h { [_1.to_s, nil] }

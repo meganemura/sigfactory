@@ -70,8 +70,10 @@ module Sigfactory
     # page hold them. "typed" holds what no caller reads (`void`) too, and
     # leaves out what is known only by the methods it needs ("interface").
     # @rbs signatures: Array[String]
-    # : (Array[String]) -> Hash[Symbol, untyped]
-    def measure: (Array[String]) -> Hash[Symbol, untyped]
+    # A work list needs the very places counted as untyped, including
+    # definitions the rounds never visited. A nil slot denotes a result.
+    # : (Array[String]) ?{ (String, slot?) -> void } -> Hash[Symbol, untyped]
+    def measure: (Array[String]) ?{ (String, slot?) -> void } -> Hash[Symbol, untyped]
 
     private
 
