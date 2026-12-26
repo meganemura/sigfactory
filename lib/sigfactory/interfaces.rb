@@ -912,13 +912,46 @@ module Sigfactory
           # The run is over before anything asks, so no line is ever sure.
           value.empty? ? silent << row : rows << row.with(decision: row.decision.with(asks: value, passes:, reason: nil, kept: true), later: true)
         end
-        rows.concat(here, free.map do |row|
+        rows.concat(here, free.filter_map do |row|
           called = [key, *family].flat_map { |each| needs.some(each, row.place).to_h.values.flat_map(&:to_a) }.uniq.select { known.everyone.call(_1) }
+          if called == ["to_s"] && skips_string?(definition.node, row.decision.parameter)
+            refused << row.decision.with(reason: "a path through the method does not ask the parameter for to_s")
+            next
+          end
           row.with(decision: row.decision.with(asks: [TOP, *called.sort], reason: nil))
         end)
         refused.concat(silent.map(&:decision))
       end
       [rows, refused]
+    end
+
+    # An early return or a short circuit can accept even a BasicObject.
+    # A call that converts the parameter before that point still needs to_s.
+    # @rbs node: Prism::DefNode
+    # @rbs name: String
+    #: (Prism::DefNode, String) -> bool
+    def self.skips_string?(node, name)
+      body = node.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      unused = ->(part) { !part || Trees.nodes(part).none? { _1.is_a?(Prism::LocalVariableReadNode) && _1.name.to_s == name } } #: ^(Prism::Node?) -> bool
+      body.body.each_with_index do |part, index|
+        last = index == body.body.size - 1
+        case part
+        when Prism::IfNode, Prism::UnlessNode
+          return false unless unused.call(part.predicate)
+
+          other = part.is_a?(Prism::IfNode) ? part.subsequent : part.else_clause
+          return true if last && (unused.call(part.statements) || unused.call(other))
+
+          exit = part.statements&.body&.first
+          return true if exit.is_a?(Prism::ReturnNode) && unused.call(exit)
+        when Prism::AndNode, Prism::OrNode
+          return true if last && unused.call(part.left)
+        end
+        return false unless unused.call(part)
+      end
+      false
     end
 
     # What is asked beside a class: the methods that its signature shows are
