@@ -645,7 +645,7 @@ module Sigfactory
           paths |= listed(apart) if listing
           apart -= paths
           unless stored.empty?
-            direct = stored_files(added) & stored
+            direct = stored_files(added, stored) & stored
             paths.concat(direct)
             stored -= direct
           end
@@ -665,10 +665,12 @@ module Sigfactory
     # Follow written paths from the caller and the project root. Use
     # the real path so a directory link inside or outside a gem counts.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Array[String]
-    def stored_files(texts)
+    # @rbs stored: Array[String]
+    #: (Hash[String, String], Array[String]) -> Array[String]
+    def stored_files(texts, stored)
       root = File.realpath(@root)
       found = [] #: Array[String]
+      endings = Set.new #: Set[String]
       texts.each do |file, text|
         next unless text.include?("/") || text.match?(LoadedFiles::WORDS)
 
@@ -679,6 +681,20 @@ module Sigfactory
           nodes = [tree.value] #: Array[Prism::Node]
           nodes.each do |node|
             nodes.concat(node.compact_child_nodes)
+            # Array operations and user helpers can put written path
+            # components together in many ways. Keep every matching
+            # basename when the call spells parts of a computed path.
+            if node.is_a?(Prism::CallNode) && %i[load require_relative require autoload].include?(node.name)
+              arg = node.arguments&.arguments&.at(node.name == :autoload ? 1 : 0)
+              if arg && !arg.is_a?(Prism::StringNode)
+                parts = [arg] #: Array[Prism::Node]
+                parts.each do |part|
+                  parts.concat(part.compact_child_nodes)
+                  value = RunPatterns.written_path(part, directory)
+                  endings << File.basename(value) if value && !value.include?("\0")
+                end
+              end
+            end
             name = RunPatterns.written_path(node, directory)
             names << name if name
           end
@@ -698,6 +714,12 @@ module Sigfactory
             next
           end
         end
+      end
+      unless endings.empty?
+        found.concat(stored.select do |candidate|
+          !candidate.match?(INSTALLED_GEMS) &&
+            (endings.include?(File.basename(candidate)) || endings.include?(File.basename(candidate, ".rb")))
+        end)
       end
       found.uniq
     end
