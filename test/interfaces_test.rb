@@ -429,15 +429,16 @@ class InterfacesTest < Minitest::Test
 
   def test_a_short_path_does_not_require_to_s_of_a_basic_object
     choices = ["return unless @ready; x.to_s", "return false if @skip; x.to_s", "@ready && x.to_s", "@skip || x.to_s", "@ready ? x.to_s : nil", "x.to_s unless @skip", "on = @ready; return unless on; x.to_s", "@skip ? false : x.to_s"]
-    bodies = choices + ["x.to_s", "return unless x.to_s; x.to_s", "@skip ? x.to_s : x.to_s.size", "x.to_s; return if @skip; x.to_s"]
+    choices += ["x.to_s if @ready; 9", "@ready && x.to_s; 9", "x.to_s unless @skip; 9", "@skip || x.to_s; 9"]
+    bodies = choices + ["x.to_s if @ready; x.to_s", "x.to_s", "return unless x.to_s; x.to_s", "@skip ? x.to_s : x.to_s.size", "x.to_s; return if @skip; x.to_s"]
     source = "class Q\n" + bodies.each_with_index.map { |body, i| "  def m#{i}(x); #{body}; end\n" }.join + "end"
     targets = ->(_, _) { [] }
     needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
     everyone = ->(name) { name == "to_s" }
     known = Interfaces::Known.new(open: {}, families: bodies.each_index.to_h { ["::Q#m#{_1}", []] }, typed: Set.new, later: Set.new, makes: Set.new, everyone:, null: everyone, falsy: everyone)
     rows, refused = Interfaces.candidates(needs, known, Sigfactory::AnyValue.new(needs.methods, targets, everyone:))
-    assert_equal %w[m0 m1 m2 m3 m4 m5 m6 m7], refused.map(&:method)
-    assert_equal %w[m8 m9 m10 m11], rows.map { _1.decision.method }
+    assert_equal %w[m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11], refused.map(&:method)
+    assert_equal %w[m12 m13 m14 m15 m16], rows.map { _1.decision.method }
     rows.each { assert_includes _1.decision.asks, "to_s" }
   end
 
