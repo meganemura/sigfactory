@@ -140,6 +140,9 @@ module Contracts
       "page" => "() -> ::Capybara::Session",
       "using_session" => "(*untyped) { (*untyped) -> untyped } -> untyped"
     ).freeze
+    gives "Capybara::DSL#page", DSL_EXACT.fetch("page"),
+      by: ["Capybara::DSL#page", "Capybara::<<self#current_session"]
+
     ELEMENT_EXACT = { "text" => SESSION_EXACT.fetch("text") }.freeze
     # The names the class bodies write as aliases, each with the method it
     # names. A name whose alias the locked body does not write stays out of

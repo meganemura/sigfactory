@@ -1,0 +1,76 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "capybara/capybara: Capybara::DSL#page",
+      "premises": [
+        {
+          "gem": "capybara",
+          "path": "lib/capybara/dsl.rb",
+          "key": "Capybara::DSL#page@0",
+          "bodies": [
+            "37cae7c6f4976f6b87060487b142d8b77b8f38bd0a93d6164967512ce4c9ad36"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "capybara",
+          "path": "lib/capybara.rb",
+          "key": "Capybara::<<self#current_session@0",
+          "bodies": [
+            "910f3a057cee19ad336dd6f89f5d3ec63afc2b6adbd2212cf2c0cfe9a06261af"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Capybara::DSL",
+          "name": "page",
+          "gem": "capybara",
+          "path": "lib/capybara/dsl.rb",
+          "shape": "()",
+          "type": "() -> ::Capybara::Session",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Capybara::DSL#page",
+            "Capybara::<<self#current_session"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "The supplied session or the session pool entry for this driver, name and app is a Capybara session.",
+        "The session keeps the scope it pushes for within until the block exits and then restores the previous one.",
+        "the test helper includes Capybara::DSL in ActionDispatch::IntegrationTest",
+        "rack_test returns for the pinned Capybara",
+        "visit returns the driver's result and stays untyped",
+        "within returns its block and stays untyped"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
