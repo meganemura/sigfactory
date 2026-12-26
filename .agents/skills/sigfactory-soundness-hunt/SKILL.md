@@ -20,6 +20,7 @@ For crashes, preserve the failing command and require normal completion on both 
 - Native writers: use a non-ASCII class name and load a compatible extension after lookup. Put a harmless sibling in the current Ruby directory, then compare the inferred reader with the actual value before and after the write.
 - Guard advice: use a zero-argument method that returns a string once and an integer next. Count evaluations and repeat with a local definition of `raise` that returns nil.
 - Dispatch advice: compare `public_send` with the suggested direct call after overriding it via `alias`, multiline `alias_method`, `send(:alias_method, ...)` or `define_method`. Also try a `BasicObject` receiver whose `method_missing` returns 42 while the target returns a string.
+- Reopened receivers: create the class with `Class.new(BasicObject)` or in a conditional before reopening it without a superclass. Check that the rewrite preserves the original dispatch result.
 - Boot recording: compare a same-process `exec` with a child started by `system` or `spawn`. The recorder must survive the first and leave a child's minimal model stub alone.
 - Runtime upgrades: run the same comparison on each supported Ruby with a cold cache. Try replacing `NilClass#==` before the scan and pass integers, flags and nil to an ioctl accepting those values.
 - Truth tests: let a missing constant trigger a callback before the first argument is read. Capture the frame with `binding`, `send(:binding)` and an external `TracePoint` on method entry, then reset the local to nil.
