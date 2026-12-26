@@ -135,6 +135,18 @@ module Sigfactory
           # With every caller taken away, none is left, which says nothing.
           next if !gone.empty? && (reason.include?(Parameters::UNREACHED) || reason.start_with?("no call the checker read reaches it"))
 
+          # The kept-object rule remembers a name without its sites.
+          # Literal mentions are leads, not evidence that a call reaches
+          # this receiver. Do not remove any calls at those lines.
+          if reason.start_with?("a text calls ")
+            bare = Parameters.called_as(method)
+            sites = names.filter_map do |name|
+              next unless name.name == bare && %w[symbol string].include?(name.how)
+
+              "check whether `#{bare}` at #{name.path}:#{name.line} supplies the method name for an indirect call"
+            end
+            found[row.parameter] |= sites
+          end
           found[row.parameter] |= [reason]
           reason.scan(PLACE) { |path, line| fresh << [path.to_s, line.to_i] }
           row.parameter
@@ -296,7 +308,8 @@ module Sigfactory
         end
         # Even a compatible value at an unresolved call is only a candidate.
         # Give the reader its location without treating it as a reached call.
-        if claim.kind == "argument" && found.any? { _1.last == UNSEEN }
+        unreachable = said.any? { |kind, _, why| kind == "rule" && why == Parameters::UNREACHED }
+        if claim.kind == "argument" && (unreachable || found.any? { _1.last == UNSEEN })
           candidates = unmatched.fetch(claim.name, []).select do |call|
             claim.name != "initialize" || call.receiver_type == "singleton(::#{claim.owner})"
           end
@@ -461,6 +474,13 @@ module Sigfactory
                  end
                end #: [Array[String], String?]?
         reasons = more ? more[0] : [first] if reasons.empty?
+        # No ordinary call remains to inspect. A caller outside the
+        # checked code can still supply any value, even through a name.
+        # Point at each matching definition, never at an unrelated method.
+        if claim.kind == "argument" && reasons.last == HIDDEN && reasons[-2]&.start_with?(Parameters::UNREACHED)
+          definitions = @judged.seen[0].select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+          reasons = reasons.take(reasons.size - 1) unless definitions.empty?
+        end
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
         rows = reasons.filter_map do |reason|
           next ["unread", nil, HIDDEN] if reason == HIDDEN
@@ -470,6 +490,9 @@ module Sigfactory
 
           ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
         end #: Array[[String, String?, String]]
+        definitions&.each do |body|
+          rows << ["unread", "#{body.path}:#{body.line}", "check `#{claim.parameter}` at entry to `#{claim.name}`: a caller the checker cannot follow may supply it"]
+        end
         # Such calls all bring one value, the default's, so one row says it.
         left, rows = rows.partition { _1.last.match?(DEFAULTED) }
         rows.concat(left.first(1).map { |kind, at, what| [kind, at, left.size > 1 ? "#{what}, as #{left.size - 1} more do" : what] })
