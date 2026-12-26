@@ -30,7 +30,7 @@ if [[ $mode != shipped-off && $mode != tests ]]; then
     fi
     for command in facts rbs; do
       if [[ $mode == bare-* ]]; then
-        bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' "$command"
+        bundle exec ruby -rbundler/setup -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' "$command"
       elif [[ ($mode == shipped-on || $mode == templates-on) && $command == rbs ]]; then
         # Only the body rounds use the pinned binary. Keep diagnostics on their usual checker.
         SIGFACTORY_CHECKER=scarp SCARP_EXECUTABLE=${5:?pinned scarp} bundle exec sigfactory "$command"
@@ -70,7 +70,7 @@ cp -R "$app/sig" "$checked/sig"
   elif [[ $mode == templates* ]]; then
     bundle exec sigfactory templates "$run/compiled"
   elif [[ $mode == bare-* ]]; then
-    bundle exec ruby -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' checked "$run/compiled"
+    bundle exec ruby -rbundler/setup -rsigfactory -e 'exit Sigfactory::CLI.new(contracts: []).run(ARGV)' checked "$run/compiled"
   else
     bundle exec sigfactory checked "$run/compiled"
   fi
