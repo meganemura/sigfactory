@@ -91,9 +91,9 @@ module Sigfactory
     # Replaying the rule without a call must also remove it from the
     # independent list of possible sites. Otherwise the replay reports the
     # very call just removed as one that the checker failed to read.
-    #: (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def self.remaining(held, owner, singleton, gone)
-      return held if gone.empty?
+    #: (Hash[[String, bool], UnsharedObjects::Kept], String, bool, Set[[String, Integer]], ?except: String?) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def self.remaining(held, owner, singleton, gone, except: nil)
+      return held if gone.empty? && !except
 
       key = [owner, singleton] #: [String, bool]
       sites = held.fetch(key, nil)
@@ -101,7 +101,8 @@ module Sigfactory
 
       calls = sites.calls.reject { gone.include?([_1, _2]) }.to_set
       maybe = sites.maybe.reject { gone.include?([_1, _2]) }.to_set
-      { key => sites.with(calls:, maybe:) }
+      named = except ? sites.named - [except] : sites.named
+      { key => sites.with(calls:, maybe:, named:) }
     end
 
 
@@ -170,7 +171,8 @@ module Sigfactory
 
     # Once the first refusal agrees with the rule, remove just that value
     # and ask again. The type left over can itself exceed the written type.
-    # A refusal from a different stage still needs the unread row.
+    # Keep a refusal from an earlier stage alongside the exits. A lost
+    # hash shape is reported only after the rule has visited every exit.
     class Inputs
       #: (String, String, bool, String) -> [Array[String], String?]?
       def exits(owner, name, singleton, first)
@@ -192,7 +194,8 @@ module Sigfactory
         end
         loop do
           type, reason = Results.verdict(method, [body], Set.new)
-          return if found.empty? && reason != first
+          found << first if found.empty? && reason != first
+          return [found + [reason], nil] if reason && reason.include?(Results::KEYS_LOST)
           return [found, type] unless reason
           return unless reason.start_with?("the value its body ends with", "a value it returns")
 

@@ -368,6 +368,34 @@ class LeaksTest < Minitest::Test
     assert_equal ["interface member", "interface member", "superclass", "include", "self type", "extend", "prepend"], claims.map(&:parameter)
   end
 
+  def test_external_refusal_keeps_the_body_and_its_other_returns_visible
+    method = Sigfactory::Results::Method.new(owner: "::Desk", name: "read", singleton: false, overloaded: false, declared: false, family: [], library: nil)
+    body = Sigfactory::Results::Result.new(path: "desk.rb", line: 4, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: ["::Integer"])
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [method], [body], [], [])
+    refusal = "another implementation may answer"
+    reasons, type = inputs.exits("::Desk", "read", false, refusal)
+    assert_equal refusal, reasons.first
+    assert_match(/body ends with/, reasons.last)
+    assert_equal "::Integer", type
+    assert_nil inputs.with(results: [body, body]).exits("::Desk", "read", false, refusal)
+
+    hash = body.with(body: "::Hash[::Symbol, ::String]", returns: [], built: true)
+    reasons, type = inputs.with(results: [hash]).exits("::Desk", "read", false, refusal)
+    assert_equal refusal, reasons.first
+    assert_includes reasons.last, Sigfactory::Results::KEYS_LOST
+    assert_nil type
+  end
+
+  def test_removing_a_reported_name_does_not_remove_the_calls
+    key = ["::Desk", false]
+    site = ["desk.rb", 3, "save"]
+    held = Sigfactory::UnsharedObjects::Kept.new(Set[site], Set["save", "other"], Set.new, Set.new, true, false)
+    replay = Sigfactory::Leaks.remaining({ key => held }, *key, Set.new, except: "save").fetch(key)
+    assert_equal Set["other"], replay.named
+    assert_equal Set[site], replay.calls
+    assert_equal Set["save", "other"], held.named
+  end
+
   def test_a_known_return_can_disagree_behind_an_untyped_exit
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"

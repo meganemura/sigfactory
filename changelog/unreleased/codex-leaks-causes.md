@@ -1,0 +1,1 @@
+- `sigfactory assumed --leaks` follows the returns of a single implementation even when another implementation may answer, and checks ordinary callers after reporting a call by name.
