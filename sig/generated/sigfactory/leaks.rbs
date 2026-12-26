@@ -214,6 +214,11 @@ module Sigfactory
       # : (HandLines::Claim, String) -> Array[[String, String?, String]]
       def held: (HandLines::Claim, String) -> Array[[ String, String?, String ]]
 
+      # A class covers its literals. The converse would hide a different
+      # literal of the same class, or a value known only by its class.
+      # : (String, String) -> Array[String]
+      def self.outside: (String, String) -> Array[String]
+
       # @rbs type: String
       # : (String) -> Array[String]
       def self.arms: (String) -> Array[String]

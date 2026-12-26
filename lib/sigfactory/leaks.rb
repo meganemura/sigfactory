@@ -255,7 +255,7 @@ module Sigfactory
 
         given = "untyped"
       end
-      return if (Rules.arms(given) - Rules.arms(claim.type)).empty?
+      return if Rules.outside(given, claim.type).empty?
 
       at = "#{call.path}:#{call.line}".sub(TEMPLATE, "\\1")
       why = ["", "untyped"].include?(receiver) ? "a call of `#{call.name}` that the checker follows to no method" : "the checker refuses the call of `#{call.name}` on `#{receiver}`, which"
@@ -395,7 +395,7 @@ module Sigfactory
       def wider(claim, type, line)
         return [] if type == "void"
 
-        open, extra = (self.class.arms(type) - self.class.arms(claim.type)).partition { _1.match?(/\buntyped\b/) }
+        open, extra = self.class.outside(type, claim.type).partition { _1.match?(/\buntyped\b/) }
         # A value with no type is asked for where it comes to the line. What
         # is put into a list or a hash later comes to no line, and only the
         # rule tells of it.
@@ -435,6 +435,21 @@ module Sigfactory
         rows << ["fill", nil, "the rules give `#{type}`: code may change what it holds in a way that is not followed"]
       end
 
+      # A class covers its literals. The converse would hide a different
+      # literal of the same class, or a value known only by its class.
+      #: (String, String) -> Array[String]
+      def self.outside(given, written)
+        allowed = arms(written)
+        (arms(given) - allowed).reject do |arm|
+          case arm
+          when /\A["']/ then allowed.include?("String")
+          when /\A:(?!:)/ then allowed.include?("Symbol")
+          when /\A-?\d+\z/ then allowed.include?("Integer")
+          else false
+          end
+        end
+      end
+
       # @rbs type: String
       #: (String) -> Array[String]
       def self.arms(type)
@@ -444,9 +459,7 @@ module Sigfactory
           next ["nil"] if arm == "::NilClass"
           next %w[true false] if arm.delete_prefix("(").delete_suffix(")") == "bool"
           next arms(arm.delete_suffix("?")) + ["nil"] if arm.end_with?("?")
-          next ["String"] if arm.start_with?("\"")
-          next ["Symbol"] if arm.start_with?(":") && !arm.start_with?("::")
-          next ["Integer"] if arm.match?(/\A-?\d+\z/)
+          next [arm] if arm.start_with?('"', "'") || (arm.start_with?(":") && !arm.start_with?("::"))
 
           # What sigfactory adds to a class with & makes it narrower. One checker
           # writes a union in a list with parentheses and a person without.

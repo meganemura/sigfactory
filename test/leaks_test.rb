@@ -34,6 +34,28 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_distinct_literals_are_not_the_same_promise
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def color = "red"
+        def key = :red
+        def count = 17
+        def label = "red"
+      end
+    RUBY
+      class Desk
+        def color: () -> "blue"
+        def key: () -> :blue
+        def count: () -> 19
+        def label: () -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal %w[color count key], found.map { _1.first.split("#").last }.uniq.sort
+    assert_empty Sigfactory::Leaks::Rules.outside('"red" | :blue | 17', '"red" | Symbol | Integer')
+    assert_equal ["String"], Sigfactory::Leaks::Rules.outside("::String", '"blue"')
+  end
+
   def test_an_attribute_promises_more_than_storage
     source = <<~RUBY
       class Desk
