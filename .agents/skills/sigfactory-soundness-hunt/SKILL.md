@@ -115,6 +115,8 @@ Tell the author of the rule, with each hole: the case name and file, the source,
 
 ## Traps
 
+- A single assignment to a SQL string does not fix the column names of an `exec_query` result. Try appending a column suffix through an alias, a helper and a container. Compare direct mutation and an unchanged query. Test both `Box.new(row)` and bare `new(row)` inside a class method. The bare call can leave the writer untyped and hide a mismatch in the explicit call.
+
 - `--base main` reads your local `main` branch. Update it first (`git fetch origin main && git branch -f main origin/main`), or the base is stale and old holes look new.
 - `--ref` with an old commit and a `SHOP` file can fail, because the shop case loads this checkout's `test/test_helper.rb` with the old `lib/`. Test an old commit from a worktree (`bin/worktree REF`) with the new `bin/probe` copied in and a fresh `SIGFACTORY_PROBE_CACHE`.
 - The row cache sits in `~/.cache/sigfactory/probe` by default. Keep it on the local disk: a cache of many small files on a network folder is slow and can hit the folder's file limit.
