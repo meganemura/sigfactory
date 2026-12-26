@@ -1,0 +1,1 @@
+- Passing an empty hash or array from a test no longer removes a parameter's inferred interface just because the checker asks for the collection's element types. The warning remains visible in `sigfactory check`.

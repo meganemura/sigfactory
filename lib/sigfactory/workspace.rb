@@ -8418,7 +8418,13 @@ module Sigfactory
     # @rbs diagnostics: Array[Diagnostic]
     #: (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
     def said(diagnostics)
-      diagnostics.to_h do |row|
+      # An interface may expose an empty collection that the checker
+      # previously accepted as untyped. Its request for element types
+      # says nothing about the methods the collection answers. Keep
+      # that warning in check, but not as evidence against the interface.
+      diagnostics.reject do |row|
+        row.path.start_with?("test/", "spec/") && row.id == "Ruby::UnannotatedEmptyCollection" && row.severity == "warning"
+      end.to_h do |row|
         message = row.message.gsub(/\(\d+\)/, "()")
         [[row.path, row.line, row.column, message.scan(/[\w:]+|[^\w\s]/).sort.join(" ")], Interfaces::Line.new(path: row.path, line: row.line, column: row.column, message:, gone: false, plain: false)]
       end
