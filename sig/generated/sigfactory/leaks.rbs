@@ -25,6 +25,8 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader inputs(): Inputs?
+
       attr_reader decisions(): Results::Decisions
 
       attr_reader more(): Hash[[ String, String, String ], Array[String]]
@@ -41,12 +43,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -93,6 +95,34 @@ module Sigfactory
 
     # The rule stops at a reason that nothing here can take away.
     HIDDEN: String
+
+    class Inputs < Data
+      attr_reader methods(): Array[Results::Method]
+
+      attr_reader results(): Array[Results::Result]
+
+      attr_reader writes(): Array[Results::Assignment]
+
+      attr_reader settled(): Array[[ String, String ]]
+
+      def self.new: (Array[Results::Method] methods, Array[Results::Result] results, Array[Results::Assignment] writes, Array[[ String, String ]] settled) -> instance
+                  | (methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[ String, String ]]) -> instance
+
+      def self.members: () -> [ :methods, :results, :writes, :settled ]
+
+      def members: () -> [ :methods, :results, :writes, :settled ]
+    end
+
+    # Once the first refusal agrees with the rule, remove just that value
+    # and ask again. The type left over can itself exceed the written type.
+    # A refusal from a different stage still needs the unread row.
+    class Inputs
+      # : (String, String, bool, String) -> [Array[String], String?]?
+      def exits: (String, String, bool, String) -> [ Array[String], String? ]?
+
+      # : (String, String, String) -> [Array[String], String?]?
+      def stores: (String, String, String) -> [ Array[String], String? ]?
+    end
 
     class Early < Data
       attr_reader variables(): Array[Assigned::Variable]

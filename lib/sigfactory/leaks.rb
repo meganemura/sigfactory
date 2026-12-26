@@ -33,6 +33,7 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :inputs, #: Inputs?
       :decisions, #: Results::Decisions
       :more, #: Hash[[String, String, String], Array[String]]
       :seen, #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
@@ -107,6 +108,74 @@ module Sigfactory
 
     # The rule stops at a reason that nothing here can take away.
     HIDDEN = "what else the rule says behind the reason above was not asked" #: String
+
+    Inputs = Data.define(
+      :methods, #: Array[Results::Method]
+      :results, #: Array[Results::Result]
+      :writes, #: Array[Results::Assignment]
+      :settled #: Array[[String, String]]
+    )
+
+    # Once the first refusal agrees with the rule, remove just that value
+    # and ask again. The type left over can itself exceed the written type.
+    # A refusal from a different stage still needs the unread row.
+    class Inputs
+      #: (String, String, bool, String) -> [Array[String], String?]?
+      def exits(owner, name, singleton, first)
+        method = methods.find { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        return unless method
+
+        defs = results.select { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        return unless defs.one?
+
+        body = defs.first
+        found = [] #: Array[String]
+        loop do
+          type, reason = Results.verdict(method, [body], Set.new)
+          return if found.empty? && reason != first
+          return [found, type] unless reason
+          return unless reason.start_with?("the value its body ends with", "a value it returns")
+
+          found << reason
+          if reason.start_with?("the value its body ends with")
+            return if body.body == "bot"
+
+            body = body.with(body: "bot")
+          else
+            rest = body.returns.dup
+            at = rest.index { |value| Results.unwritten(value, selfs: true) }
+            return unless at
+
+            rest.delete_at(at)
+            body = body.with(returns: rest)
+          end
+          return [found, nil] if body.body == "bot" && body.returns.empty?
+        end
+      end
+
+      #: (String, String, String) -> [Array[String], String?]?
+      def stores(owner, name, first)
+        left = writes.select { _1.name == name }
+        # A mixin or a subclass may share this variable. Without the
+        # rule's family table we cannot tell which writes reach it.
+        return if left.empty? || left.any? { _1.owner != owner }
+
+        found = [] #: Array[String]
+        ready = settled.include?([owner, name])
+        loop do
+          type, reason = Results.variable(left, false, ready)
+          return if found.empty? && reason != first
+          return [found, type] unless reason
+
+          write = left.find { Results.write_reason(_1) == reason }
+          return unless write
+
+          found << reason
+          left.delete(write)
+          return [found, ready ? nil : "nil"] if left.empty?
+        end
+      end
+    end
 
     Early = Data.define(
       :variables, #: Array[Assigned::Variable]
@@ -241,7 +310,20 @@ module Sigfactory
         return wider(claim, row.type, line) if row.type
 
         reasons = claim.kind == "argument" ? @judged.more.fetch([claim.owner, method, claim.parameter.to_s], []) : [] #: Array[String]
-        reasons = [row.reason.to_s] if reasons.empty?
+        first = row.reason.to_s
+        owner = "::#{claim.owner}"
+        inputs = @judged.inputs
+        more = if claim.kind == "store"
+                 inputs&.stores(owner, claim.name, first)
+               elsif claim.kind == "result"
+                 if (reader = first.match(/\A(it is Ruby's attribute reader of (@\w+), which stays untyped: )(.*)\z/))
+                   values = inputs&.stores(owner, reader[2].to_s, reader[3].to_s)
+                   [values[0].map { |why| "#{reader[1]}#{why}" }, values[1]] if values
+                 else
+                   inputs&.exits(owner, claim.name, claim.singleton, first)
+                 end
+               end #: [Array[String], String?]?
+        reasons = more ? more[0] : [first] if reasons.empty?
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
         rows = reasons.filter_map do |reason|
           next ["unread", nil, HIDDEN] if reason == HIDDEN
@@ -254,8 +336,8 @@ module Sigfactory
         # Such calls all bring one value, the default's, so one row says it.
         left, rows = rows.partition { _1.last.match?(DEFAULTED) }
         rows.concat(left.first(1).map { |kind, at, what| [kind, at, left.size > 1 ? "#{what}, as #{left.size - 1} more do" : what] })
-        # Results gives its first reason alone.
-        rows << ["unread", nil, HIDDEN] if claim.kind != "argument" && !rows.empty?
+        rows.concat(wider(claim, more[1], line)) if more && more[1]
+        rows << ["unread", nil, HIDDEN] if !more && claim.kind != "argument" && !rows.empty?
         rows
       end
 
