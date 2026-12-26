@@ -78,6 +78,16 @@ module Sigfactory
 
     PLACE: Regexp
 
+    # Group by the reason the rule gives, keeping the original row numbers.
+    # A generic refusal at a call or write has no identifying detail beyond
+    # its location. A wider type alone says nothing about another promise.
+    # : (Array[Leak]) -> Array[Array[Integer]]
+    def self.groups: (Array[Leak]) -> Array[Array[Integer]]
+
+    # These are one-based line numbers in the ungrouped JSON stream.
+    # : (Array[Integer]) -> String
+    def self.ranges: (Array[Integer]) -> String
+
     # Replaying the rule without a call must also remove it from the
     # independent list of possible sites. Otherwise the replay reports the
     # very call just removed as one that the checker failed to read.

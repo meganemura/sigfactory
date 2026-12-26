@@ -763,3 +763,18 @@ class LeaksKeysTest < Minitest::Test
     assert_equal %w[desk.rb:1 desk.rb:2], reasons.map { _1[/desk\.rb:\d+/] }
   end
 end
+
+class LeaksGroupsTest < Minitest::Test
+  def test_groups_retain_every_json_line_and_distinguish_unrelated_calls
+    rows = (1..7).map do |n|
+      at = "lib/example.rb:#{n}"
+      reason = [3, 5].include?(n) ? "the value passed at #{at} is untyped" : "a call of `draw` that the checker follows to no method passes `untyped`"
+      Sigfactory::Leaks::Leak.new("sig/hand/desk.rbs", n, "String", "item of Desk#draw", "argument", at, reason)
+    end
+    groups = Sigfactory::Leaks.groups(rows)
+    assert_equal [[1, 2, 4, 6, 7], [3], [5]], groups
+    assert_equal "1-2,4,6-7", Sigfactory::Leaks.ranges(groups.first)
+    assert_equal rows, groups.flatten.sort.map { rows.fetch(_1 - 1) }
+    assert_empty Sigfactory::Leaks.groups([])
+  end
+end

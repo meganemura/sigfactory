@@ -57,6 +57,37 @@ module Sigfactory
     )
 
     PLACE = /(?<![\w\/.])([\w\/.\-]+\.\w+):(\d+)/ #: Regexp
+    # Group by the reason the rule gives, keeping the original row numbers.
+    # A generic refusal at a call or write has no identifying detail beyond
+    # its location. A wider type alone says nothing about another promise.
+    #: (Array[Leak]) -> Array[Array[Integer]]
+    def self.groups(rows)
+      groups = {} #: Hash[[String, String, String?], Array[Integer]]
+      rows.each_with_index do |row, index|
+        reason = row.what
+        site = row.at
+        if row.kind == "other" || row.kind == "fill"
+          site = row.subject
+        elsif reason.match?(/\A(?:the value (?:passed|written)|the check does not read the call|the block's parameter|the local |the parameter |the body |the empty hash|what the template)/)
+          # These describe distinct sources, even when they share wording.
+          site ||= row.subject
+        else
+          reason = reason.gsub(PLACE, "the reported location")
+          site = nil
+        end
+        (groups[[row.kind, reason, site]] ||= []) << index + 1
+      end
+      groups.values.sort_by { |lines| [-lines.size, lines.first] }
+    end
+
+    # These are one-based line numbers in the ungrouped JSON stream.
+    #: (Array[Integer]) -> String
+    def self.ranges(lines)
+      lines.chunk_while { |a, b| b == a + 1 }.map do |part|
+        part.one? ? part.first.to_s : "#{part.first}-#{part.last}"
+      end.join(",")
+    end
+
     # Replaying the rule without a call must also remove it from the
     # independent list of possible sites. Otherwise the replay reports the
     # very call just removed as one that the checker failed to read.
