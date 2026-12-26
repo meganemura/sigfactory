@@ -3439,8 +3439,9 @@ module Sigfactory
 
     # The options that load BOOT in every start of the process, ahead of
     # the person's own. Ruby splits them at each space and reads no quotes,
-    # so a path with one is left to -r alone.
-    # : () -> Hash[String, String]
-    def boot_options: () -> Hash[String, String]
+    # so a path with one is left to -r alone. BOOT_OF_SIGFACTORY is what
+    # BOOT keeps the process id in, and no run around this one has a say.
+    # : () -> Hash[String, String?]
+    def boot_options: () -> Hash[String, String?]
   end
 end

@@ -19,10 +19,12 @@ class RecordersTest < Minitest::Test
 
   # Starts the process again with the script and its arguments alone, as
   # Bundler does where the lock names another version of it. Bundler runs
-  # the script by its first line.
+  # the script by its first line. A Ruby that the app starts beside itself
+  # may hold another ActiveRecord::Base, where nothing is to record.
   AGAIN = <<~RUBY
     #!/usr/bin/env ruby
     exec({ "STARTED" => "1" }, RbConfig.ruby, __FILE__, *ARGV) unless ENV["STARTED"]
+    abort "no child" unless system(RbConfig.ruby, "-e", "module ActiveRecord; class Base; end; end")
     APP_PATH = File.expand_path("../config/application", __dir__)
     require_relative "../config/boot"
     require "rails/commands"

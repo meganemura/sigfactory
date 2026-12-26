@@ -9119,12 +9119,13 @@ module Sigfactory
 
     # The options that load BOOT in every start of the process, ahead of
     # the person's own. Ruby splits them at each space and reads no quotes,
-    # so a path with one is left to -r alone.
-    #: () -> Hash[String, String]
+    # so a path with one is left to -r alone. BOOT_OF_SIGFACTORY is what
+    # BOOT keeps the process id in, and no run around this one has a say.
+    #: () -> Hash[String, String?]
     def boot_options
-      return {} if BOOT.match?(/\s/)
-
-      { "RUBYOPT" => ["-r#{BOOT}", ENV["RUBYOPT"]].compact.join(" ") }
+      options = { "BOOT_OF_SIGFACTORY" => nil } #: Hash[String, String?]
+      options["RUBYOPT"] = ["-r#{BOOT}", ENV["RUBYOPT"]].compact.join(" ") unless BOOT.match?(/\s/)
+      options
     end
   end
 end
