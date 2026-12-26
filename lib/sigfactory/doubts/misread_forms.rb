@@ -256,6 +256,10 @@ module Sigfactory
     def self.leaves?(node)
       case node
       when Prism::AndNode, Prism::OrNode then leaves?(node.right)
+      when Prism::IfNode then leaves?(node.statements) && leaves?(node.subsequent)
+      when Prism::UnlessNode then leaves?(node.statements) && leaves?(node.else_clause)
+      when Prism::ElseNode then leaves?(node.statements)
+      when Prism::RescueModifierNode then leaves?(node.expression) && leaves?(node.rescue_expression)
       when Prism::BeginNode then leaves?(node.statements)
       when Prism::ParenthesesNode then leaves?(node.body)
       when Prism::StatementsNode then leaves?(node.body.last)
