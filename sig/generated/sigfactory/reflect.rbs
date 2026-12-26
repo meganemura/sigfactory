@@ -1759,6 +1759,13 @@ module Sigfactory
     # : (Set[String]) -> Hash[Symbol, Array[String]]
     def self.class_checks: (Set[String]) -> Hash[Symbol, Array[String]]
 
+    # Whether two values are one object. A class of the app may have an
+    # `equal?`, an `eql?`, or a `hash` of its own, so none of them is asked.
+    # @rbs one: untyped
+    # @rbs other: untyped
+    # : (untyped, untyped) -> bool
+    def self.same?: (untyped, untyped) -> bool
+
     # @rbs mods: Array[untyped]
     # : (Array[untyped]) -> Array[String]
     def self.inside: (Array[untyped]) -> Array[String]
