@@ -33,19 +33,39 @@ module Sigfactory
     # A missing superclass in an outline can mean either Object or an
     # expression the outline cannot name. Keep the distinction for dispatch.
     # A class opened without a parent may also have been assigned earlier.
-    #: (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String]]
+    #: (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String], Set[String]?]
     def self.entry_classes(parents, texts, nested)
       nested = nested.dup
       names = parents.keys.flat_map { _1.split("::") }.uniq
-      uncertain = ClosedWorld.constants_given(texts, names, beside: true).to_set
+      uncertain = Set.new #: Set[String]
+      mixed = Set.new #: Set[String]
       texts.each do |text|
-        next unless text.match?(/\b(?:class|module)\b/)
-
         root = Trees.of(text).value
         top = root.statements.body
+        direct = {} #: Hash[Prism::Node, String]
+        top.each do |space|
+          next unless space.is_a?(Prism::ClassNode) || space.is_a?(Prism::ModuleNode)
+          next unless space.body.is_a?(Prism::StatementsNode)
+
+          space.body.body.each { direct[_1] = space.name.to_s }
+        end
         nodes = [root] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          # A string can create a class before a parentless reopening.
+          # Read the decoded text, including heredocs and quoted escapes.
+          if node.is_a?(Prism::StringNode)
+            node.unescaped.scrub.scan(/[[:upper:]][[:alnum:]_]*/) { |word| uncertain << word.to_s }
+          end
+          if node.is_a?(Prism::CallNode) && %i[include prepend].include?(node.name)
+            receiver = node.receiver
+            receiver = receiver.receiver if receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class
+            target = receiver ? Outline.written(receiver) : direct[node]
+            mixed << (target&.split("::")&.last || Redefined::ANY)
+          elsif (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && %w[include prepend].include?(node.unescaped)
+            # send, a method object or a name passed through a variable.
+            mixed << Redefined::ANY
+          end
           next unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
 
           name = node.name.to_s
@@ -57,8 +77,24 @@ module Sigfactory
           uncertain << name unless parent.is_a?(Prism::ConstantReadNode) && top.include?(node) && parents[name] == parent.name.to_s
         end
       end
+      uncertain.merge(ClosedWorld.constants_given(texts, names | mixed.to_a, beside: true))
       known = parents.reject { |name, _| name.split("::").any? { uncertain.include?(_1) } }
-      [known, nested]
+      # Library modules can supply constants absent from the source trees.
+      # Only a top-level class with a complete, unaffected ancestry can
+      # still rely on a short guard name. Absolute names skip that lookup.
+      unmixed = nil #: Set[String]?
+      unless mixed.empty?
+        unmixed = Set.new
+        if mixed.disjoint?(uncertain) && !mixed.include?(Redefined::ANY) && (Receivers::ROOTS & mixed.to_a).empty?
+          known.each_key do |name|
+            next if name.include?("::") || nested.include?(name)
+
+            above, complete = Receivers.ancestry(known, name)
+            unmixed << name if complete && above.none? { mixed.include?(_1) }
+          end
+        end
+      end
+      [known, nested, unmixed]
     end
 
     # What the rules said of the written lines. more holds, by the owner, the
@@ -66,6 +102,7 @@ module Sigfactory
     Judged = Data.define(
       :parents, #: Hash[String, String?]
       :nested, #: Set[String]
+      :unmixed, #: Set[String]?
       :inventory, #: Array[Redefined::Definition]
       :named, #: Hash[[String, Integer], String]
       :other_each, #: bool
@@ -366,7 +403,7 @@ module Sigfactory
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
     def self.of(signatures, judged, early, &text)
       claims = HandLines.claims(signatures, true)
-      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, &text)
+      roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
@@ -744,6 +781,7 @@ module Sigfactory
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
       # @rbs @nested: Set[String]
+      # @rbs @unmixed: Set[String]?
       # @rbs @text: ^(String) -> String?
 
       attr_reader :caller_checks #: Set[[HandLines::Claim, String]]
@@ -751,8 +789,9 @@ module Sigfactory
       # @rbs calls: Array[Parameters::Call]
       # @rbs results: Array[Results::Result]
       # @rbs &text: (String) -> String?
-      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String]) { (String) -> String? } -> void
-      def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, &text)
+      #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
+      def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, unmixed = nil, &text)
+        @unmixed = unmixed
         @nested = nested
         @caller_checks = Set.new
         @class_tests = class_tests
@@ -948,7 +987,7 @@ module Sigfactory
           next unless simple_raise?(guard.statements, value.name) && guard.predicate.is_a?(Prism::CallNode)
           next unless guard.predicate.receiver.is_a?(Prism::ConstantReadNode)
 
-          found = accepts?(guard.predicate, value.name, write.path, claim.type, initialization: true)
+          found = accepts?(guard.predicate, value.name, write.path, claim.type, initialization: true, owner: claim.owner)
         end
         found
       end
@@ -1011,12 +1050,12 @@ module Sigfactory
               params.keywords.any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == other.name }
 
             !raises?(statement.statements, result.path) || !simple_raise?(statement.statements, other.name) ||
-              !accepts?(test, other.name, result.path, test.receiver.slice, initialization: true)
+              !accepts?(test, other.name, result.path, test.receiver.slice, initialization: true, owner: claim.owner)
           end
           checked = local
         end
         return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && simple_raise?(guard.statements, checked)
-        return unless accepts?(guard.predicate, checked, result.path, claim.type)
+        return unless accepts?(guard.predicate, checked, result.path, claim.type, owner: claim.owner)
 
         writes = [] #: Array[String]
         reads = Set.new #: Set[Integer]
@@ -1166,8 +1205,8 @@ module Sigfactory
         end
       end
 
-      #: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
-      def accepts?(predicate, local, path, type, initialization: false)
+      #: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
+      def accepts?(predicate, local, path, type, initialization: false, owner: nil)
         checks = predicate.is_a?(Prism::OrNode) ? [predicate.left, predicate.right] : [predicate]
         return false unless checks.all? do |test|
           next false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block
@@ -1177,6 +1216,7 @@ module Sigfactory
           # top-level guard class even if the checker reports that class.
           if test.receiver.is_a?(Prism::ConstantReadNode)
             next false if @nested.include?(test.receiver.name.to_s)
+            next false if (unmixed = @unmixed) && (!owner || !unmixed.include?(owner))
           else
             next false if test.receiver.parent
           end
