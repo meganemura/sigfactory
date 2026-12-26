@@ -250,6 +250,9 @@ module Sigfactory
     # : (Prism::CallNode) -> Set[String]
     def self.changed_lists: (Prism::CallNode) -> Set[String]
 
+    # : (Prism::Node?, Set[String]) -> void
+    def self.list_reads: (Prism::Node?, Set[String]) -> void
+
     # @rbs body: Prism::Node
     # @rbs lines: Set[Integer]
     # : (Prism::Node, Set[Integer]) -> Integer?
