@@ -1,0 +1,19 @@
+# Generated from lib/sigfactory/init_progress.rb with RBS::Inline
+
+module Sigfactory
+  # Booting the app or one inference round can take minutes without
+  # returning control to the CLI. Wake even when the stage hasn't changed.
+  class InitProgress
+    @err: IO
+
+    @workspace: Workspace
+
+    attr_writer stage: String
+
+    # : (IO, Workspace) -> void
+    def initialize: (IO, Workspace) -> void
+
+    # : (?interval: Float) { () -> Integer } -> Integer
+    def watch: (?interval: Float) { () -> Integer } -> Integer
+  end
+end

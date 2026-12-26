@@ -5422,6 +5422,8 @@ module Sigfactory
       end
     end
 
+    attr_reader :inference_round #: Integer?
+
     # What the rules said of the written lines in a settle with judged.
     attr_reader :judged #: Leaks::Judged?
 
@@ -6126,6 +6128,7 @@ module Sigfactory
         current_marked.call(files)
       end
       loop do
+        @inference_round = rounds + 1
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
@@ -6624,6 +6627,7 @@ module Sigfactory
         decisions = found
         project.locals_at(local_notes.notes)
       end
+      @inference_round = nil
       if judged
         # The files stay as the run that settled left them.
         # What the checker says before that is what the leaks are read from,
@@ -6774,6 +6778,7 @@ module Sigfactory
       write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
+      @inference_round = nil
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)

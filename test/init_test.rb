@@ -12,6 +12,10 @@ require "digest"
 # SIGFACTORY_FIXTURE=required and SIGFACTORY_COLLECTION=required turn the
 # skips into failures.
 class InitTest < Minitest::Test
+  def diagnostics(err)
+    err.lines.reject { _1.match?(/\Asigfactory init \(\d+s elapsed\) /) }.join
+  end
+
   # What sigfactory writes for itself or reads from the app, which a copy
   # that has not met sigfactory yet does not have.
   SET_UP = ["Steepfile", "config/sigfactory.rb", ".sigfactory", "sig/sigfactory"].freeze
@@ -132,7 +136,7 @@ class InitTest < Minitest::Test
     Dir.mktmpdir do |dir|
       bare(dir, collection: true)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, diagnostics(err)]
         wrote Steepfile
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (8 models)
@@ -159,7 +163,7 @@ class InitTest < Minitest::Test
 
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, diagnostics(err)]
         Steepfile is already there
         config/sigfactory.rb is already there
         .sigfactory/facts.json is up to date
@@ -182,7 +186,7 @@ class InitTest < Minitest::Test
       File.write(File.join(dir, "Steepfile"), steepfile)
       status, out, err = Shop.sigfactory(dir, "init")
       libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
-      assert_equal [1, <<~TEXT + NEXT, ""], [status, out, err]
+      assert_equal [1, <<~TEXT + NEXT, ""], [status, out, diagnostics(err)]
         Steepfile reads no signature in sig/sigfactory; add this line to a target: signature "sig/sigfactory"
         wrote config/sigfactory.rb
         Steepfile does not name every standard library the app can call; sigfactory reads them all the same. For plain Steep, add this line to a target: library #{libraries.loaded.map(&:inspect).join(", ")}
@@ -230,7 +234,7 @@ class InitTest < Minitest::Test
       libraries = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries or flunk
       assert_includes libraries.loaded, "json"
       assert_equal libraries.loaded, libraries.read
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, diagnostics(err)]
         wrote Steepfile
         wrote config/sigfactory.rb
         added library #{libraries.loaded.map(&:inspect).join(", ")} to Steepfile
@@ -259,7 +263,7 @@ class InitTest < Minitest::Test
 
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, diagnostics(err)]
         Steepfile is already there
         config/sigfactory.rb is already there
         .sigfactory/facts.json is up to date
@@ -319,7 +323,7 @@ class InitTest < Minitest::Test
 
         Commit Steepfile, config/sigfactory.rb, .sigfactory/, and sig/sigfactory/.
       TEXT
-      assert_equal "sigfactory: rbs_collection.lock.yaml is missing; run bundle exec rbs collection install, then sigfactory baseline\n", err
+      assert_equal "sigfactory: rbs_collection.lock.yaml is missing; run bundle exec rbs collection install, then sigfactory baseline\n", diagnostics(err)
       assert_equal Sigfactory::Init.steepfile(%w[app]), File.read(File.join(dir, "Steepfile"))
       refute File.exist?(File.join(dir, "rbs_collection.lock.yaml"))
       refute File.exist?(File.join(dir, Sigfactory::Workspace::BASELINE))
