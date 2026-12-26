@@ -29,6 +29,15 @@ class ClassChecksTest < Minitest::Test
 
   def value(...) = asked(...).fetch(:value)
 
+  def test_a_negation_the_application_can_replace_is_no_class_check
+    ["User === x", "x.is_a?(User)", "x.kind_of?(User)", "(User === x)", "(x.is_a?(User))"].each do |test|
+      ["raise if !(#{test})", "raise if not(#{test})", "raise unless !!(#{test})", "raise if y || !(#{test})"].each do |line|
+        assert_empty value(line, negation: false), line
+      end
+      assert_equal %w[::User], value("raise unless #{test}", negation: false)
+    end
+  end
+
   User = Class.new
   FORMS = {
     "raise unless User === x" => [%w[::User], []],

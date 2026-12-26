@@ -1,1 +1,2 @@
 - Keep an application override of `NilClass#==` from making an unknown comparison look boolean or stopping the reader on a call it does not recognize.
+- Leave a parameter untyped when a class check relies on negation and application code can replace `!`.
