@@ -49,6 +49,19 @@ class CoverageHistoryTest < Minitest::Test
     refute_includes text, "default"
   end
 
+  def test_test_calls_are_separate_and_partial_samples_have_no_rate
+    calls = { "typed" => 10, "interface" => 2, "untyped" => 4, "error" => 1, "total" => 17,
+              "files" => 3, "unread" => 1, "check_tests" => true, "infer_types" => false, "check_templates" => true }
+    given = sample("a", "2026-12-20T01:00:00Z").merge("test_calls" => calls.merge("percentage" => 59, "path" => "private"))
+    row = JSON.parse(history({ "lobsters" => given }))
+    assert_equal calls, row["test_calls"]
+    assert_equal 1, row.dig("off", "calls", "typed")
+    %w[typed check_tests].each do |key|
+      given["test_calls"] = calls.merge(key => "private")
+      assert_raises(ArgumentError) { history({ "lobsters" => given }) }
+    end
+  end
+
   def test_versions_and_costs_are_kept_and_only_as_such
     given = sample("a", "2026-12-20T01:00:00Z").merge("versions" => { "ruby" => "3.4.10", "rails" => "<b>", "other" => "1.0" },
                                                       "init_cost" => { "seconds" => 30.2, "peak_kib" => 5, "more" => 1 })
