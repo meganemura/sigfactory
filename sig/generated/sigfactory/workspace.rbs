@@ -638,6 +638,7 @@ module Sigfactory
     # Resolving an integration test class can load action_controller/test_case,
     # which installs test methods on real controllers. Leave names written
     # only in tests until after reading the application's controllers.
+    # ActiveJob::TestHelper likewise extends the base job with a test adapter.
     # : (Array[String], Array[Facts::Reference]) -> Array[String]
     def test_references: (Array[String], Array[Facts::Reference]) -> Array[String]
 

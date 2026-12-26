@@ -1369,16 +1369,23 @@ module Sigfactory
     # Resolving an integration test class can load action_controller/test_case,
     # which installs test methods on real controllers. Leave names written
     # only in tests until after reading the application's controllers.
+    # ActiveJob::TestHelper likewise extends the base job with a test adapter.
     #: (Array[String], Array[Facts::Reference]) -> Array[String]
     def test_references(checked, referenced)
-      names = referenced.map { _1.path.delete_prefix("::") }.uniq.grep(/\A(?:ActionDispatch::(?:Integration(?:Test)?|SystemTestCase|TestProcess|TestRequest)|Action(?:View|Controller|Mailer)::TestCase)(?:::|\z)/)
+      names = referenced.map { _1.path.delete_prefix("::") }.uniq.grep(%r{
+        \A(?:
+          ActionDispatch::(?:Integration(?:Test)?|SystemTestCase|TestProcess|TestRequest)
+          |Action(?:View|Controller|Mailer)::TestCase
+          |ActiveJob::(?:TestCase|TestHelper)
+        )(?:::|\z)
+      }x)
       return [] if names.empty?
 
       tests, app = checked.select { Project.ruby?(_1) }.partition { _1.start_with?("test/", "spec/") }
       written = lambda do |files|
         files.flat_map do |path|
           text = Inputs.text(File.join(@root, path))
-          next [] unless text.match?(/Action(?:Dispatch|View|Controller|Mailer)/)
+          next [] unless text.match?(/Action(?:Dispatch|View|Controller|Mailer)|ActiveJob/)
 
           Outline.references(text).map { _1.path.delete_prefix("::") }
         end
