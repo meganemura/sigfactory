@@ -475,12 +475,15 @@ module Sigfactory
         tree = Trees.parse(code.unescaped)
         next unless tree.success?
 
+        yielding = [] #: Array[[Prism::BlockNode, Prism::CallNode]]
         nodes = [tree.value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
           when Prism::InstanceVariableWriteNode then names << node.name.to_s
           when Prism::CallNode
+            block = node.block
+            yielding << [block, node] if block.is_a?(Prism::BlockNode)
             on = WrittenValues.unwrapped(node.receiver)
             next unless on
 
@@ -500,18 +503,33 @@ module Sigfactory
             # The receiver can be a branch, or a call that hands back
             # its receiver or an argument. Any list the expression
             # reads could be the one changed, even through a bound method.
-            Trees.nodes(on).each do |read|
-              case read
-              when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
-                names << read.name.to_s
-              when Prism::CallNode
-                names << read.name.to_s if read.receiver.nil? && read.arguments.nil?
-              end
-            end
+            list_reads(on, names)
           end
+        end
+        # A block argument may be the receiver, an element of it or
+        # one of the arguments. Follow nested blocks inside out.
+        yielding.reverse_each do |block, source|
+          next unless block.locals.any? { names.include?(_1.to_s) } || (block.parameters.is_a?(Prism::ItParametersNode) && names.include?("it"))
+
+          list_reads(source.receiver, names)
+          list_reads(source.arguments, names)
         end
       end
       names
+    end
+
+    #: (Prism::Node?, Set[String]) -> void
+    def self.list_reads(node, names)
+      return unless node
+
+      Trees.nodes(node).each do |read|
+        case read
+        when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then names << read.name.to_s
+        when Prism::ItLocalVariableReadNode then names << "it"
+        when Prism::CallNode
+          names << read.name.to_s if read.receiver.nil? && read.arguments.nil?
+        end
+      end
     end
 
     # @rbs body: Prism::Node
@@ -662,6 +680,6 @@ module Sigfactory
       own
     end
 
-    private_class_method :changed_lists, :changed_read, :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads, :hands_on?, :gives_frame?
+    private_class_method :list_reads, :changed_lists, :changed_read, :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads, :hands_on?, :gives_frame?
   end
 end
