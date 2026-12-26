@@ -1376,6 +1376,7 @@ module Sigfactory
         \A(?:
           ActionDispatch::(?:Integration(?:Test)?|SystemTestCase|TestProcess|TestRequest)
           |Action(?:View|Controller|Mailer)::TestCase
+          |ActionMailer::TestHelper
           |ActiveJob::(?:TestCase|TestHelper)
         )(?:::|\z)
       }x)

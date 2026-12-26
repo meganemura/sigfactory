@@ -354,7 +354,7 @@ def self.check_scripts = @check_scripts
       all_references = referenced
       test_names = [] #: Array[Hash[String, untyped]]
       if referenced && (deferred = asked["test_references"]) && !deferred.empty?
-        test_names, referenced = referenced.partition { deferred.include?(_1.fetch("path").delete_prefix("::")) }
+        test_names, referenced = referenced.partition { test_reference?(_1, deferred) }
       end
       # Reading a library constant may autoload a test case, which puts
       # public testing methods on controllers. Read their actions first.
@@ -471,7 +471,7 @@ def self.check_scripts = @check_scripts
       if declared && !late.empty?
         outside = (_ = facts[:outside]) || [] #: Array[Hash[Symbol, untyped]]
         known = outside.to_set { _1.dig(:namespace, :name) }
-        facts[:outside] = [*outside, *reader.outside([], declared, late).reject { known.include?(_1.dig(:namespace, :name)) }]
+        facts[:outside] = [*outside, *reader.outside([], declared, late, prepends: !test_names.empty?).reject { known.include?(_1.dig(:namespace, :name)) }]
       end
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
@@ -3932,6 +3932,16 @@ def self.check_scripts = @check_scripts
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[String]
     def self.expanded_classes(expansions)
       (expansions || {}).values.flatten.flat_map { _1.values_at("application", "definition", "table", "routes", "connection").compact }.uniq - [APPLICATION_OBJECT]
+    end
+
+    # Looking up a name inside a reopened test class also loads the
+    # enclosing class, even if the name itself belongs to a library.
+    # @rbs reference: Hash[String, untyped]
+    # @rbs deferred: Array[String]
+    #: (Hash[String, untyped], Array[String]) -> bool
+    def self.test_reference?(reference, deferred)
+      deferred.include?(reference.fetch("path").delete_prefix("::")) ||
+        reference.fetch("nesting").any? { |name| deferred.include?(name.delete_prefix("::")) }
     end
 
     # The class each `Path[number]` the checked code writes gives, as an
@@ -7916,8 +7926,9 @@ def self.check_scripts = @check_scripts
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       # @rbs named: Array[String]
-      #: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String]) -> Array[Hash[Symbol, untyped]]
-      def outside(read, declared, named = [])
+      # @rbs prepends: bool
+      #: (Array[Hash[Symbol, untyped]], Set[String], ?Array[String], ?prepends: bool) -> Array[Hash[Symbol, untyped]]
+      def outside(read, declared, named = [], prepends: false)
         own = read.to_set { _1[:name] }
         queue = read.flat_map { [_1[:superclass], *_1[:includes], *_1[:extends], _1[:self_type]] }.compact + named
         found = {} #: Hash[String, Hash[Symbol, untyped]]
@@ -7931,6 +7942,9 @@ def self.check_scripts = @check_scripts
           found[name] = { library: library(mod), namespace: described, app_methods: defined_methods([mod], app: true) }
           parts = name.split("::")
           queue.concat([described[:superclass], *described[:includes], *described[:extends]].compact)
+          # A test helper can get its assertions from a prepended
+          # module that the booted app had no reason to load.
+          queue.concat(described[:prepends]) if prepends
           queue.concat((1...parts.size).map { parts.take(_1).join("::") })
         end
         found.sort.map(&:last)

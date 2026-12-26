@@ -8,6 +8,11 @@ class IntegrationSessionShopTest < Minitest::Test
     "test/integration/host_test.rb" => <<~'RUBY',
       require "test_helper"
 
+      class ActionDispatch::IntegrationTest
+        include ActionMailer::TestHelper
+        def parcel_class = URI::Generic
+      end
+
       class HostTest < ActionDispatch::IntegrationTest
         test "a host" do
           host! "shop.example"
