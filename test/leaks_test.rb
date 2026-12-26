@@ -34,6 +34,28 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_an_attribute_promises_more_than_storage
+    source = <<~RUBY
+      class Desk
+        attr_reader :color
+        def initialize = @color = 'blue'
+        def color=(v)
+          @seen = v
+          @color = 'green'
+        end
+        def self.probe = new.color = 17
+      end
+      class Ticket < Desk
+        def color = 17
+      end
+    RUBY
+    status, rows, err, = leaks(source, "class Desk\n  attr_accessor color: String\nend\n")
+    assert_equal 0, status, err
+    assert_includes err, "1 type written by hand"
+    assert rows.any? { _1.last.start_with?("reader color:") }, rows.inspect
+    assert rows.any? { _1.last.start_with?("writer color=:") }, rows.inspect
+  end
+
   def test_a_removed_namespace_keeps_its_old_signature_tree
     source = "class Desk\n  def name = 'desk'\nend\n"
     signature = "class Desk\n  def name: () -> String\nend\n"

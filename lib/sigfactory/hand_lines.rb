@@ -76,11 +76,11 @@ module Sigfactory
 
     # Every written type of the files but untyped and top, which claim nothing.
     # @rbs signatures: Hash[String, String]
-    #: (Hash[String, String]) -> Array[Claim]
-    def self.claims(signatures)
+    #: (Hash[String, String], ?bool) -> Array[Claim]
+    def self.claims(signatures, accessors = false)
       signatures.flat_map do |path, text|
         _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
-        decls.flat_map { claimed(_1, "", path) }.compact
+        decls.flat_map { claimed(_1, "", path) }.compact.reject { !accessors && %w[reader writer].include?(_1.kind) }
       rescue RBS::ParsingError => e
         [Claim.new(path:, line: e.location&.start_line || 1, column: 0, type: "", subject: "a file that does not parse", kind: "other", owner: "", name: "", singleton: false, parameter: nil, number: nil)]
       end
@@ -127,7 +127,13 @@ module Sigfactory
                when RBS::AST::Members::ClassVariable then [claim(member.type, "#{member.name} of #{owner}", path, "other", owner, member.name.to_s, true)]
                when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
                  name = member.ivar_name == false ? nil : (member.ivar_name || "@#{member.name}").to_s
-                 [claim(member.type, "#{name || member.name} of #{owner}", path, name ? "store" : "other", owner, name || member.name.to_s, member.kind == :singleton)]
+                 own = member.kind == :singleton
+                 subject = "#{name || member.name} of #{owner}"
+                 # An override need not return the stored value or store its input.
+                 parts = [claim(member.type, subject, path, name ? "store" : "other", owner, name || member.name.to_s, own)]
+                 parts << claim(member.type, subject, path, "reader", owner, member.name.to_s, own) unless member.is_a?(RBS::AST::Members::AttrWriter)
+                 parts << claim(member.type, subject, path, "writer", owner, "#{member.name}=", own, nil, 0) unless member.is_a?(RBS::AST::Members::AttrReader)
+                 parts
                when RBS::AST::Members::MethodDefinition
                  (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_claims(owner, member, singleton, path) }
                when RBS::AST::Members::Alias

@@ -94,8 +94,8 @@ module Sigfactory
 
     # Every written type of the files but untyped and top, which claim nothing.
     # @rbs signatures: Hash[String, String]
-    # : (Hash[String, String]) -> Array[Claim]
-    def self.claims: (Hash[String, String]) -> Array[Claim]
+    # : (Hash[String, String], ?bool) -> Array[Claim]
+    def self.claims: (Hash[String, String], ?bool) -> Array[Claim]
 
     # @rbs decl: untyped
     # @rbs around: String

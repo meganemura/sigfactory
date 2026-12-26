@@ -9,3 +9,4 @@
 - `sigfactory assumed --leaks` reports captured and forwarded block uses even when the method also yields directly.
 - `sigfactory assumed --leaks` includes the self type of a block and class and module aliases.
 - Block diagnostics include default expressions and access through a binding.
+- `sigfactory assumed --leaks` checks attribute readers and writers independently of the stored value.

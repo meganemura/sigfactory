@@ -190,7 +190,7 @@ module Sigfactory
     # @rbs &text: (String) -> String?
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak]]
     def self.of(signatures, judged, early, &text)
-      claims = HandLines.claims(signatures)
+      claims = HandLines.claims(signatures, true)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       rules = Rules.new(judged, early)
@@ -203,14 +203,18 @@ module Sigfactory
           # Only the result follows from the parameter. Keep every caller.
           next [] if inputs.one? && inputs.first.type == claim.type
         end
-        line = seen[[claim.path, claim.line, claim.column]]
+        # The comparison at the attribute's column concerns storage only.
+        accessor = %w[reader writer].include?(claim.kind)
+        line = seen[[claim.path, claim.line, claim.column]] unless accessor
+        role = claim.kind
+        claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
         found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
         said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
         # The rule names why no value was seen, where it says anything.
-        found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
+        found.reject! { |kind, _, what| kind == "unread" && what == UNSEEN } if (accessor && !said.empty?) || found.size > 1 || said.any? { |kind, _, what| %w[rule other].include?(kind) && (claim.kind != "argument" || what.match?(/no call the checker read|passe[sd]|leaves it to its default/)) }
         # Where the rule names the same call, its reason says the same twice.
         found.reject! { |kind, at, what| kind == "argument" && what.end_with?("passes `untyped`") && said.any? { |_, _, other| other.include?(at.to_s) } }
         # The rule may have widened a checked local in the round without
@@ -225,11 +229,12 @@ module Sigfactory
         end
         found.concat(said)
         found.uniq.map do |kind, at, what|
+          what = "#{role} #{claim.name}: #{what}" if accessor
           what = "#{what}. Check the argument at the call site" if kind == "argument"
           Leak.new(path: claim.path, line: claim.line, type: claim.type, subject: claim.subject, kind:, at:, what:)
         end
       end
-      [claims, leaks]
+      [claims.reject { %w[reader writer].include?(_1.kind) }, leaks]
     end
 
     UNSEEN = "no value was compared with it" #: String
