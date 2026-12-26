@@ -693,12 +693,12 @@ module Sigfactory
     #: (Module, UnboundMethod?) -> Array[UnboundMethod]
     def own(mod, method)
       return [] unless method
-      return [method].select { _1.owner.equal?(mod) } unless prepended?(mod)
+      return [method].select { ask(_1.owner, :equal?, mod) } unless prepended?(mod)
 
       found = [] #: Array[UnboundMethod]
       chain = [method] #: Array[UnboundMethod]
       chain.each do |each|
-        found << each if each.owner.equal?(mod)
+        found << each if ask(each.owner, :equal?, mod)
         above = each.super_method
         chain << above if above
       end
@@ -710,7 +710,7 @@ module Sigfactory
     # @rbs mod: Module
     #: (Module) -> bool
     def prepended?(mod)
-      @prepended.fetch(mod) { @prepended[mod] = !ask(mod, :ancestors).first.equal?(mod) }
+      @prepended.fetch(mod) { @prepended[mod] = !ask(ask(mod, :ancestors).first, :equal?, mod) }
     end
 
     # The place of a body, other than Ruby's own, that may run where a body
@@ -900,7 +900,7 @@ module Sigfactory
     # @rbs method: UnboundMethod
     #: (UnboundMethod) -> bool
     def copied?(method)
-      defined?(::Delegator) && named(method.owner).nil? && ask(::Delegator, :ancestors).any? { _1.equal?(method.owner) } && COMPILED.include?("Kernel##{method.original_name}")
+      defined?(::Delegator) && named(method.owner).nil? && ask(::Delegator, :ancestors).any? { ask(_1, :equal?, method.owner) } && COMPILED.include?("Kernel##{method.original_name}")
     end
 
     # @rbs path: String

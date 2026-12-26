@@ -13,6 +13,7 @@ module Sigfactory
   # of Module itself, since a class may define `name` or `instance_method` of
   # its own. It knows nothing of types.
   module Lookup
+    SAME = BasicObject.instance_method(:equal?) #: UnboundMethod
     NAME = Module.instance_method(:name) #: UnboundMethod
     ANCESTORS = Module.instance_method(:ancestors) #: UnboundMethod
     SINGLETON = Kernel.instance_method(:singleton_class) #: UnboundMethod
@@ -151,7 +152,7 @@ module Sigfactory
       (PUBLIC.bind_call(mod, false) + PRIVATE.bind_call(mod, false)).uniq.filter_map do |name|
         method = METHOD.bind_call(mod, name)
         made = method.original_name.to_s
-        "@#{made.delete_suffix("=")}" if made.end_with?("=") && method.owner.equal?(mod) && method.parameters.flatten.size == 1
+        "@#{made.delete_suffix("=")}" if made.end_with?("=") && SAME.bind_call(method.owner, mod) && method.parameters.flatten.size == 1
       rescue NameError
         next
       end
@@ -179,7 +180,7 @@ module Sigfactory
       found = undefined(mod) #: Hash[String, ([String, Integer, String] | Integer)?]
       (PUBLIC.bind_call(mod, false) + PRIVATE.bind_call(mod, false)).uniq.each do |name|
         method = METHOD.bind_call(mod, name)
-        next unless method.owner.equal?(mod)
+        next unless SAME.bind_call(method.owner, mod)
 
         file, line = method.source_location
         found[name.to_s] = file ? [file, line, method.original_name.to_s] : 0
@@ -207,7 +208,7 @@ module Sigfactory
     # @rbs hidden: Array[String] -- names that it may hold as private
     #: (Module, Array[String]) -> [Array[String], Array[String], Array[String]]
     def self.held(mod, hidden)
-      prefix = mod.equal?(Object) ? "" : "#{NAME.bind_call(mod)}::"
+      prefix = SAME.bind_call(mod, Object) ? "" : "#{NAME.bind_call(mod)}::"
       every = CONSTANTS.bind_call(mod, false).map(&:to_s)
       every |= hidden.select { HELD.bind_call(mod, _1, false) }
       waiting, names = every.partition { AUTOLOAD.bind_call(mod, _1, false) }

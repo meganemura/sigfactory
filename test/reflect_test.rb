@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "sigfactory/booted/lookup"
 require "tmpdir"
 require "sigfactory/reflect"
 
@@ -251,12 +252,21 @@ class ReflectTest < Minitest::Test
   end
 
   class Marker
+    TOKEN = 1
+    attr_writer :tag
+
     def self.equal? = true
   end
 
   class MarkedItem < Marker
     include Marked
     def self.equal?(*) = raise
+  end
+
+  def test_booted_lookup_reads_owners_and_constants_without_calling_equal
+    assert_equal [["ReflectTest::Marker::TOKEN"], []], Sigfactory::Lookup.held(Marker, []).drop(1)
+    assert_equal ["@tag"], Sigfactory::Lookup.writers(Marker)
+    assert_includes Sigfactory::Lookup.methods(Marker), "tag="
   end
 
   def test_a_namespace_never_asks_the_application_which_object_it_is

@@ -10,6 +10,8 @@ module Sigfactory
   # of Module itself, since a class may define `name` or `instance_method` of
   # its own. It knows nothing of types.
   module Lookup
+    SAME: UnboundMethod
+
     NAME: UnboundMethod
 
     ANCESTORS: UnboundMethod
