@@ -71,6 +71,13 @@ module CheckHand
     Dir.mktmpdir("check-hand") do |dir|
       mirror(root, dir, hand)
       project = Sigfactory::Project.open(dir)
+      # A short Steepfile can omit standard libraries the app loaded.
+      # Read the last boot's list as check does, without booting again.
+      facts = File.join(root, Sigfactory::Workspace::FACTS)
+      if File.file?(facts)
+        loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
+        project.reading(loaded & Sigfactory::Signatures::STANDARD_LIBRARIES.to_a)
+      end
       files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
       ignored = hand.keys.reject { project.reads?(_1) }
       unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
@@ -97,7 +104,7 @@ module CheckHand
 
       incomplete.zero? ? 0 : 3
     end
-  rescue RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
+  rescue JSON::ParserError, RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
     err.puts e.message
     2
   end
