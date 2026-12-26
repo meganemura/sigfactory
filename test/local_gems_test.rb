@@ -14,12 +14,11 @@ class LocalGemsTest < Minitest::Test
               MANUAL => "class Manual; end", PATH => "class Box; end",
               "vendor/cache/kit-extra/lib/note.rb" => "class Note; end" }
     Dir.mktmpdir do |dir|
-      files.merge(extra).merge("Gemfile.lock" => LOCK).each do |path, text|
+      files.merge(extra).merge("Gemfile.lock" => LOCK + "PATH\n  remote: vendor/cache/kit\n  specs:\n    kit (1.0)\n").each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
       app = Sigfactory::Workspace.new(dir)
-      def app.local_gems = ["vendor/cache/kit/"]
       files.keys.reject { app.other_texts([]).key?(_1) }.sort
     end
   end
@@ -166,11 +165,12 @@ class LocalGemsTest < Minitest::Test
           cached = "vendor/cache/kit/lib/price.rb"
           abort "wrong copy" unless gem == File.join(root, "vendor/cache/kit")
           abort "foreign bundle" unless Sigfactory::Workspace.new("parts").local_gems.empty?
-          ["", "loader = Kernel; loader.load 'vendor/cache/kit/lib/price.rb'", "load 'vendor//cache/kit/lib/price.rb'", "load '#{cached}'", "load ARGV.first"].each do |source|
+          File.symlink("lib", "vendor/cache/kit/linked")
+          ["", "load 'vendor/cache/kit/linked/price.rb'", "require_relative 'vendor/cache/kit/linked/price'", "loader = Kernel; loader.load 'vendor/cache/kit/lib/price.rb'", "load 'vendor//cache/kit/lib/price.rb'", "load '#{cached}'", "load ARGV.first"].each do |source|
             File.write("app.rb", source)
             files = Sigfactory::Workspace.new(root).other_texts([])
             abort "lost checkout" unless files.key?("parts/kit/lib/price.rb")
-            abort "wrong files for #{source}" unless files.key?(cached) == !source.empty?
+            abort "wrong files for #{source}" unless files.key?(cached) == source.include?("vendor/")
           end
         end
       CODE

@@ -1,1 +1,1 @@
-- Keep activated gems in Bundler's local cache with the libraries when looking for calls in the app. Files the app loads directly still count, as do possible targets of a dynamic load.
+- Treat activated, locked gems in Bundler's local stores like external libraries when looking for calls in the app. A file the app loads by a written path still counts, including through directory links.

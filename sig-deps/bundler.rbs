@@ -4,6 +4,9 @@
 module Bundler
   class BundlerError < StandardError
   end
+  class LazySpecification
+    def full_name: () -> String
+  end
   def self.root: () -> Pathname
   def self.app_cache: () -> Pathname
   def self.with_original_env: [T] () { () -> T } -> T
