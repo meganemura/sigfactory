@@ -15,11 +15,10 @@ def step {α : Type} (s : Nat × α) : Event α → Nat × α
 
 theorem clock {α : Type} (events : List (Event α)) (s : Nat × α) :
     s.1 ≤ (events.foldl step s).1 := by
-  induction events generalizing s with
-  | nil => exact Nat.le_refl _
-  | cons e es ih =>
-    apply Nat.le_trans _ (ih (step s e))
-    cases e <;> simp [step]
+  refine List.foldlRecOn (motive := fun state => s.1 ≤ state.1) events step (Nat.le_refl _) ?_
+  intro state ih e _
+  apply Nat.le_trans ih
+  cases e <;> simp [step]
 
 theorem unchanged {α : Type} (events : List (Event α)) (s : Nat × α)
     (same : (events.foldl step s).1 = s.1) : events.foldl step s = s := by

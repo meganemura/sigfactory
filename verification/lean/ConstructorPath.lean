@@ -23,14 +23,12 @@ def transfer (rewrite : Frame V → Frame V) (f : Frame V) : Event → Frame V
 theorem preserved (events : List Event) (safe : Event.escape ∉ events)
     (rewrite : Frame V → Frame V) (f : Frame V) :
     events.foldl (transfer rewrite) f = f := by
-  induction events generalizing f with
-  | nil => rfl
-  | cons e es ih =>
-    simp only [List.mem_cons, not_or] at safe
-    rw [List.foldl_cons, ih safe.2]
-    cases e with
-    | escape => exact False.elim (safe.1 rfl)
-    | _ => rfl
+  refine List.foldlRecOn (motive := fun frame => frame = f) events (transfer rewrite) rfl ?_
+  intro frame ih e mem
+  subst frame
+  cases e with
+  | escape => exact False.elim (safe mem)
+  | _ => rfl
 
 -- The entry rule now follows from the call step, instead of being supplied
 -- separately for each caller. This covers only paths represented by events.

@@ -314,14 +314,13 @@ def advance {α : Type} (f : α → α) (s : Ledger α) : Action α → Ledger �
 theorem bounded {α : Type} (f : α → α) (s : Ledger α) (xs : List (Action α))
     (inv : s.applications = s.recorded.toNat) :
     (xs.foldl (advance f) s).applications = (xs.foldl (advance f) s).recorded.toNat := by
-  induction xs generalizing s with
-  | nil => exact inv
-  | cons x xs ih =>
-    apply ih
-    obtain ⟨a, b, n⟩ := s
-    cases x with
-    | outside => exact inv
-    | attempt ok => cases ok <;> cases b <;> simp_all [advance]
+  refine List.foldlRecOn (motive := fun l => l.applications = l.recorded.toNat)
+    xs (advance f) (b := s) inv ?_
+  intro l ih x _
+  obtain ⟨a, b, n⟩ := l
+  cases x with
+  | outside => exact ih
+  | attempt ok => cases ok <;> cases b <;> simp_all [advance]
 
 theorem oneApplication {α : Type} (f : α → α) (a : α) (xs : List (Action α)) :
     (advance f (xs.foldl (advance f) ⟨a, false, 0⟩) (.attempt true)).applications = 1 := by

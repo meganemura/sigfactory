@@ -45,12 +45,10 @@ example : winner [some (.body 2), some (.body 1)] = some 2 := rfl
 
 theorem retained (k : Nat) (ws : List Write) (h : Heap)
     (ok : disjoint k ws = true) : ws.foldl put h k = h k := by
-  induction ws generalizing h with
-  | nil => rfl
-  | cons w tail ih =>
-    simp only [disjoint, List.all_cons, Bool.and_eq_true, bne_iff_ne] at ok
-    rw [List.foldl_cons, ih _ ok.2]
-    simp [put, Ne.symm ok.1]
+  refine List.foldlRecOn (motive := fun heap => heap k = h k) ws put rfl ?_
+  intro heap ih w mem
+  have other := bne_iff_ne.mp (List.all_eq_true.mp ok w mem)
+  simp [put, Ne.symm other, ih]
 
 def unary : Shape := ⟨1, 0, false, 0⟩
 
