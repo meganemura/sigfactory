@@ -10,3 +10,11 @@ Questions to `verification/promises/Promises.lean` at commit 8b7d7750a, on Lean 
 `lean -o Promises.olean Promises.lean`, then `LEAN_PATH=. lean Attack.lean`, in a folder that holds both. `ruby locals.rb` prints what arrives.
 
 Asked again of d3a752caf: a def with no body runs as unread code and its result is listed, so `nothing_listed` and `stuck` no longer hold and `Attack.lean` stops at them, as it should. The file says what `eval`, `rescue`, and `new` have to become.
+
+## Checks, asked of 5c2a40c34
+
+The runs of a check are wide enough: the method that answers may be given any object, do anything its body does, change the table, and say yes or no. The figures of the README for Active Support are the same here. `checks.rb` and `Extended.lean` hold what its table of Ruby forms lets through:
+
+- **An object that takes a module while the program runs.** `ring(Guest.new.extend(Loud))` passes `Loud === value`, and `value.show(1)` runs `Guest#show`. With the classes as their texts write them the list is empty (`nothing_listed`). It needs a row in `above` (`listed`). A method that is written on one object (`def guest.quiet`) is not named either.
+- **A constant that is given another class.** `User === value` asks what `User` holds then, and the question of the README answers yes for the new class.
+- **`return`.** The value that leaves a method early is not the end of its body.
