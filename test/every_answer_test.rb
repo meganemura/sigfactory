@@ -96,8 +96,13 @@ class EveryAnswerTest < Minitest::Test
 
   def test_the_copy_of_resolv_in_rubygems_counts_as_resolv
     require "resolv"
-    require "rubygems/vendor/resolv/lib/resolv"
-    senders = [Resolv, Gem::Resolv].map { _1::DNS::Requester::TCP::Sender }
+    # RubyGems of Ruby 4.1 holds no copy any more.
+    begin
+      require "rubygems/vendor/resolv/lib/resolv"
+    rescue LoadError
+      nil
+    end
+    senders = [Resolv, *(Gem::Resolv if Gem.const_defined?(:Resolv, false))].map { _1::DNS::Requester::TCP::Sender }
 
     assert_nil Sigfactory::EveryAnswer.new([BasicObject, Kernel, Object, *senders]) { _1 }.send(:leaning, "send")
   end
@@ -122,7 +127,7 @@ class EveryAnswerTest < Minitest::Test
   end
 
   def test_ruby_itself_gives_true_or_false
-    given = answers([BasicObject, Kernel, NilClass, Object, Delegator, SimpleDelegator, *Delegator.ancestors])
+    given = answers([BasicObject, Kernel, NilClass, TrueClass, FalseClass, IO::Buffer, Comparable, Object, Delegator, SimpleDelegator, *Delegator.ancestors])
 
     assert_equal({ "!" => "bool", "!=" => "bool", "equal?" => "bool", "is_a?" => "bool", "kind_of?" => "bool", "instance_of?" => "bool", "nil?" => "bool", "==" => "bool", "eql?" => "bool" },
                  given.transform_values(&:gives).except("present?", "blank?"))

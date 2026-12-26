@@ -23,7 +23,8 @@ module Sigfactory
     # What Ruby's own methods, and those of a compiled library, give. No text
     # of theirs is there to read. Array#empty? is what Array#blank? is an
     # alias of. Active Record's promise takes Kernel's `is_a?` for itself,
-    # and the two classes of the AWS SDK are a Hash and an Array.
+    # and the two classes of the AWS SDK are a Hash and an Array. Ruby 4.1
+    # gives nil, true, false, and IO::Buffer an `==` of their own.
     COMPILED: Set[String]
 
     # The methods that only raise.

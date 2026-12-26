@@ -34,14 +34,15 @@ module Sigfactory
     # What Ruby's own methods, and those of a compiled library, give. No text
     # of theirs is there to read. Array#empty? is what Array#blank? is an
     # alias of. Active Record's promise takes Kernel's `is_a?` for itself,
-    # and the two classes of the AWS SDK are a Hash and an Array.
+    # and the two classes of the AWS SDK are a Hash and an Array. Ruby 4.1
+    # gives nil, true, false, and IO::Buffer an `==` of their own.
     COMPILED = %w[
       BasicObject#! BasicObject#!= BasicObject#equal? Kernel#is_a? Kernel#kind_of? Kernel#instance_of? Kernel#nil? NilClass#nil?
       Hash#empty? Array#empty? Symbol#empty? String#empty? Nokogiri::XML::Node#blank?
-      Array#== BasicObject#== BigDecimal#== Comparable#== Complex#== Data#== Digest::Instance#== Enumerator::ArithmeticSequence#== Exception#==
-      FFI::Pointer#== Float#== Hash#== Integer#== MatchData#== Method#== Module#== NameError::message#== OpenSSL::ASN1::ObjectId#== OpenSSL::BN#==
+      Array#== BasicObject#== BigDecimal#== Comparable#== Complex#== Data#== Digest::Instance#== FalseClass#== Enumerator::ArithmeticSequence#== Exception#==
+      FFI::Pointer#== Float#== Hash#== IO::Buffer#== Integer#== MatchData#== Method#== Module#== NameError::message#== NilClass#== OpenSSL::ASN1::ObjectId#== OpenSSL::BN#==
       OpenSSL::PKey::EC::Group#eql? OpenSSL::PKey::EC::Point#eql? OpenSSL::SSL::Session#== OpenSSL::X509::Certificate#== Pathname#== Proc#== Process::Status#== Random#==
-      Range#== Rational#== Regexp#== Set#== String#== Struct#== Symbol#== UnboundMethod#== TZInfo::Timestamp#== Parser::Source::Range#== ActionView::LookupContext::DetailsKey#equal?
+      Range#== Rational#== Regexp#== Set#== String#== Struct#== Symbol#== TrueClass#== UnboundMethod#== TZInfo::Timestamp#== Parser::Source::Range#== ActionView::LookupContext::DetailsKey#equal?
       Array#eql? BigDecimal#eql? Complex#eql? Data#eql? Date#eql? Enumerator::ArithmeticSequence#eql? Float#eql? Hash#eql? Kernel#eql? MatchData#eql? Method#eql? Numeric#eql?
       OpenSSL::BN#eql? OpenSSL::X509::Name#eql? Pathname#eql? Proc#eql? Range#eql? Regexp#eql? Set#eql? String#eql? Struct#eql? Time#eql? UnboundMethod#eql?
       ActiveRecord::Promise#is_a? Aws::Xml::DefaultMap#empty? Aws::Xml::DefaultList#empty?
