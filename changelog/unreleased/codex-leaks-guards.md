@@ -2,3 +2,4 @@
 - `sigfactory assumed --leaks` points to calls that can bypass initialization and tells callers where to check an argument.
 - `sigfactory assumed --leaks` restores signatures for a namespace removed since the previous run, even if an inference round fails.
 - `sigfactory assumed --leaks` recognizes a checked local passed directly as the first positional or keyword argument.
+- `sigfactory assumed --leaks` follows remaining returns and writes after a rule reports an untyped value.

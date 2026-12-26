@@ -6619,7 +6619,10 @@ module Sigfactory
         nested = (outlines + facts.namespaces).map { _1.name.delete_prefix("::") }.grep(/::/).to_set { _1.split("::").last.to_s }
         simple = classes.reject { _1.include?("::") || nested.include?(_1) || facts.stand_ins.include?(_1) }.to_a
         known_classes = simple - ClosedWorld.constants_given(every_text.values, simple, beside: true)
-        @judged = Leaks::Judged.new(records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        # The checker sees the handwritten types again in asked. The
+        # reasons, however, refer to the values of the last rule round.
+        inputs = seen && Leaks::Inputs.new(methods:, results: seen[0], writes: seen[2], settled:)
+        @judged = Leaks::Judged.new(inputs:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

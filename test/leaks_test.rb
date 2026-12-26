@@ -51,6 +51,26 @@ class LeaksTest < Minitest::Test
     assert_equal before, written
   end
 
+  def test_a_known_return_can_disagree_behind_an_untyped_exit
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def read(text)
+          return 1 if text.empty?
+          JSON.parse(text)
+        end
+      end
+    RUBY
+      class Desk
+        def read: (String text) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    rows = found.select { _1.first == "the result of Desk#read" }
+    assert rows.any? { _1.last.include?("JSON.parse") }, rows.inspect
+    assert rows.any? { _1[1] == "other" && _1.last.include?("Integer") }, rows.inspect
+  end
+
   def test_a_guard_closes_only_the_call_that_passes_the_checked_value
     signature = <<~RBS
       class Desk
