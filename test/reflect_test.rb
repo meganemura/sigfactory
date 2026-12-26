@@ -37,6 +37,150 @@ class ReflectTest < Minitest::Test
     assert_equal %w[Helper], names.call(Set["Assertions"])
   end
 
+  def test_the_load_path_must_be_known_on_the_way_into_the_helper
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
+      refute direct.call
+      File.write(File.join(root, "test/test_helper.rb"), "require 'rails/test_help'")
+      entry = File.join(root, "test/queries_test.rb")
+      File.write(entry, "# frozen_string_literal: true\nrequire 'test_helper'\n")
+      assert direct.call
+      File.write(entry, "require 'application_system_test_case'")
+      refute direct.call
+      system = File.join(root, "test/application_system_test_case.rb")
+      File.write(system, "require 'test_helper'")
+      assert direct.call
+      File.write(system, "require_relative 'redirect'\nrequire 'test_helper'")
+      refute direct.call
+      File.write(system, "require 'test_helper'")
+      File.write(File.join(root, "test/other.rb"), "$:.unshift(dir)\nrequire 'test_helper'")
+      refute direct.call
+    end
+  end
+
+  def test_test_runner_search_paths_and_changes_after_the_helper
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      helper = File.join(root, "test/test_helper.rb")
+      preamble = "require 'rails/test_help'\n"
+      File.write(helper, preamble)
+      direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
+      %w[lib/test_helper spec/test_helper test/support/test_helper lib/application_system_test_case
+         test/rails/test_help test/active_record/testing/query_assertions support/rails/test_help].each do |feature|
+        path = File.join(root, "#{feature}.rb")
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, "require 'active_support/test_case'")
+        refute direct.call, feature
+        File.rename(path, File.join(root, "saved.rb"))
+        assert direct.call
+      end
+      ["undef_method :assert_no_queries", "undef assert_queries_count", "remove_method(:assert_queries_match)",
+       "def assert_no_queries_match = nil", "private :assert_no_queries"].each do |change|
+        File.write(helper, preamble + "class ActiveSupport::TestCase; #{change}; end\n")
+        refute direct.call, change
+      end
+      File.write(helper, preamble)
+      test = File.join(root, "test/queries_test.rb")
+      File.write(test, "require 'test_helper'\nclass QueryTest < ActiveSupport::TestCase; undef_method :assert_no_queries; end")
+      refute direct.call
+      File.write(test, "require 'test_helper'\nassert_no_queries { 1 }")
+      assert direct.call
+    end
+  end
+
+  def test_query_assertions_require_an_unambiguous_chain_of_features
+    features = %w[application_system_test_case test_helper rails/test_help active_record/testing/query_assertions]
+    # -Itest, -Ilib:test, -Itest:lib, or a directory put first in Ruby.
+    paths = %w[test lib:test test:lib helper caller]
+    paths.product(features, [false, true]).each do |path, feature, collision|
+      Dir.mktmpdir do |root|
+        Dir.mkdir(File.join(root, "test"))
+        add = '$LOAD_PATH.unshift(File.expand_path("../extra", __dir__))' + "\n"
+        helper = File.join(root, "test/test_helper.rb")
+        boot = "require_relative '../config/environment'\nrequire 'rails/test_help'\n"
+        File.write(helper, (path == "helper" ? add : "") + boot)
+        system = feature == "application_system_test_case"
+        File.write(File.join(root, "test/application_system_test_case.rb"), "require 'test_helper'\n") if system
+        entry = system ? "application_system_test_case" : "test_helper"
+        File.write(File.join(root, "test/query_test.rb"), (path == "caller" ? add : "") + "require '#{entry}'\n")
+        if collision
+          first = case path
+                  when "test" then "test"
+                  when "lib:test" then "lib"
+                  when "test:lib" then system || feature == "test_helper" ? "lib" : "test"
+                  else "extra"
+                  end
+          other = File.join(root, first, "#{feature}.rb")
+          FileUtils.mkdir_p(File.dirname(other))
+          File.write(other, "require 'active_support/test_case'\n")
+        end
+
+        direct = Sigfactory::Inputs.direct_test_loads?(root) && Sigfactory::Reflect.query_helper?(File.read(helper))
+        assert_equal !collision && !%w[helper caller].include?(path), direct, [path, feature, collision].inspect
+      end
+    end
+  end
+
+  def test_late_changes_to_query_assertions_in_support_files
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      helper = File.join(root, "test/test_helper.rb")
+      direct = -> { Sigfactory::Inputs.direct_test_loads?(root) }
+      changes = ["undef_method :assert_no_queries", "undef assert_queries_count", "def assert_no_queries = 1",
+                 "private :assert_queries_match", "alias_method :assert_no_queries, :other",
+                 "alias assert_no_queries other", "define_method('assert_no_queries_match') {}", "protected :assert_no_queries",
+                 "remove_method(:assert_queries_count)", "undef_method name"]
+      %w[lib app support test spec].each do |folder|
+        path = File.join(root, folder, "test_support.rb")
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(helper, "require 'rails/test_help'\nrequire_relative '../#{folder}/test_support'\n")
+        changes.each do |change|
+          File.write(path, "class ActiveSupport::TestCase; #{change}; end\n")
+          refute direct.call, [folder, change].inspect
+        end
+        File.write(path, "class QueryTest < ActiveSupport::TestCase\n  def probe = assert_no_queries { 1 }\nend\n")
+        assert direct.call, folder
+      end
+    end
+  end
+
+  def test_query_assertions_require_a_known_helper_preamble
+    preamble = "ENV[\"RAILS_ENV\"] ||= \"test\"\nrequire_relative \"../config/environment\"\n"
+    helper = "require \"rails/test_help\"\n"
+    reads = ->(text) { Sigfactory::Reflect.query_helper?(text) }
+    assert reads.call("# frozen_string_literal: true\n#{preamble}\n#{helper}class Later; end")
+    assert reads.call((preamble + helper).tr('"', "'"))
+    ['$LOAD_PATH.unshift(dir)', '$: << dir', '$LOADED_FEATURES.clear', 'require_relative "setup"', 'redirect_requires'].each do |before|
+      refute reads.call("#{preamble}#{before}\n#{helper}"), before
+    end
+    refute reads.call("if false\n#{preamble}#{helper}end")
+  end
+
+  def test_the_query_helper_must_be_the_one_rails_would_require
+    Dir.mktmpdir do |dir|
+      feature = "example_queries"
+      path = File.join(dir, "#{feature}.rb")
+      Dir.mkdir(File.join(dir, "other"))
+      shadow = File.join(dir, "other", "#{feature}.rb")
+      File.write(path, "")
+      File.write(shadow, "")
+      begin
+        $LOAD_PATH.unshift(dir)
+        assert Sigfactory::Reflect.fixture_feature?(feature, path)
+        $LOAD_PATH.unshift(File.dirname(shadow))
+        refute Sigfactory::Reflect.fixture_feature?(feature, path)
+        $LOAD_PATH.delete(File.dirname(shadow))
+        $LOADED_FEATURES << shadow
+        refute Sigfactory::Reflect.fixture_feature?(feature, path)
+      ensure
+        $LOAD_PATH.delete(dir)
+        $LOAD_PATH.delete(File.dirname(shadow))
+        $LOADED_FEATURES.delete(shadow)
+      end
+    end
+  end
+
   class Product; end
   class Item < Class.new(Class.new(Product)); end
   class CustomType; end

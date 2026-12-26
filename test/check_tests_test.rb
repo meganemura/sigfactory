@@ -128,9 +128,75 @@ class CheckTestsTest < Minitest::Test
         end
 
         Order.fixtures(:all)
+        class QueryTest < ActiveSupport::TestCase
+          def test_queries
+            assert_no_queries { 1 }
+            assert_no_queries_match(/SELECT/) { 1 }
+            assert_no_query_match(/SELECT/) { 1 }
+          end
+        end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal %w[5 10 14], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      # Change only the load path, keeping the same literal requires.
+      # The previous reflection must not survive this edit.
+      helper = File.join(dir, "test/test_helper.rb")
+      # With -Ilib:test even the entry point can be a different file.
+      other = File.join(dir, "lib/test_helper.rb")
+      FileUtils.mkdir_p(File.dirname(other))
+      File.write(other, "require_relative '../config/environment'\nrequire 'active_support/test_case'\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.rename(other, File.join(dir, "other.rb"))
+
+      # With ruby -Itest the test directory already precedes the gems.
+      shadow = File.join(dir, "test/active_record/testing/query_assertions.rb")
+      FileUtils.mkdir_p(File.dirname(shadow))
+      File.write(shadow, "module ActiveRecord::Assertions; module QueryAssertions; end; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      File.rename(shadow, File.join(dir, "unused.rb"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      preamble = File.read(helper)
+      support = File.join(dir, "lib/test_support.rb")
+      File.write(helper, preamble + "\nrequire_relative '../lib/test_support'\n")
+      File.write(support, "class ActiveSupport::TestCase; undef_method :assert_no_queries; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      # Only the support file changes. Reuse neither decision on the
+      # strength of the same literal requires in the helper.
+      File.write(support, "class ActiveSupport::TestCase; def other = 1; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.write(support, "class ActiveSupport::TestCase; alias_method :assert_no_queries, :to_s; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.write(support, "")
+      File.write(helper, preamble)
+
+      fake = File.join(dir, "fake/active_record/testing")
+      FileUtils.mkdir_p(fake)
+      File.write(File.join(fake, "query_assertions.rb"), "module ActiveRecord::Assertions; module QueryAssertions; end; end\n")
+
+      # The test file can change lookup before entering the helper too.
+      test = File.join(dir, "test/fixtures_test.rb")
+      original = File.read(test)
+      File.write(test, '$LOAD_PATH.unshift(File.expand_path("../fake", __dir__))' + "\n" + original)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[6 11 15 18 19 20], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+
+      File.write(test, original)
+      File.write(helper, File.read(helper).sub('require "rails/test_help"', <<~CODE))
+        $LOAD_PATH.unshift(File.expand_path("../fake", __dir__))
+        require "rails/test_help"
+      CODE
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
     end
   end
 

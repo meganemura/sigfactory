@@ -1,0 +1,1 @@
+- Test checking follows the query assertions that Rails includes in ActiveSupport::TestCase.
