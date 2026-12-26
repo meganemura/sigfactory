@@ -837,9 +837,7 @@ mutual
       | .ivarRead _ =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
       | .ivarWrite (x := y) (rhs := rhs) (s2 := s2') (v := v) hrhs =>
-        simp only [Expr.hasHavoc] at hnoHavoc
-        simp only [Expr.hypsIn] at hhyps
-        simp only [Expr.mixinsClosed] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed] at hnoHavoc hhyps hmc
         have hsafe_rhs : WritesSafe sub c x ts exprTy self rhs s1 := by
           intro o ho hk r hr
           apply hsafe o ho hk r
@@ -874,9 +872,7 @@ mutual
           · simp only [if_neg hid]
             exact hdom oid
       | .seq (e1 := e1) (e2 := e2) (s2 := s2') he1 he2 =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 :=
           safeHere (List.subset_append_left ..)
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog he1 hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
@@ -885,17 +881,13 @@ mutual
         obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog he2 hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .seqExhausted (e1 := e1) (e2 := e2) he1 =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self e1 s1 :=
           safeHere (List.subset_append_left ..)
         obtain ⟨_, _, _, hne⟩ := go_eval hGamma hlib hprog he1 hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
         exact absurd rfl hne
       | .branchTrue (cond := cond) (t := t) (e := e) (s2 := s2') hcond ht =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
           safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsafe1
@@ -904,9 +896,7 @@ mutual
         obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog ht hinv2 hnoHavoc.1.2 hhyps.1.2 hmc.1.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .branchFalse (cond := cond) (t := t) (e := e) (s2 := s2') hcond he =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
           safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsafe1
@@ -915,9 +905,7 @@ mutual
         obtain ⟨hinv3, hstab2, hdom2, hne⟩ := go_eval hGamma hlib hprog he hinv2 hnoHavoc.2 hhyps.2 hmc.2 hsafe2
         exact ⟨hinv3, heapClassStable_trans hstab1 hstab2, fun oid => (hdom2 oid).trans (hdom1 oid), hne⟩
       | .loopDone (cond := cond) (b := b) hcond =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
           safeHere (List.subset_append_left ..)
         obtain ⟨hinv2, hstab, hdom, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
@@ -926,9 +914,7 @@ mutual
         have hnoHavoc_loop := hnoHavoc
         have hhyps_loop := hhyps
         have hmc_loop := hmc
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self cond s1 :=
           safeHere (List.subset_append_left ..)
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hcond hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
@@ -942,9 +928,7 @@ mutual
         obtain ⟨hinv4, hstab3, hdom3, hne⟩ := go_eval hGamma hlib hprog hrest hinv3 hnoHavoc_loop hhyps_loop hmc_loop hsafe3
         exact ⟨hinv4, heapClassStable_trans hstab12 hstab3, fun oid => (hdom3 oid).trans (hdom12 oid), hne⟩
       | .callRecv (recv := recv) (args := args) (blk := blk) (s2 := s2') (s3 := s3') (s4 := s4) (rid := rid) (rklass := rklass) (body := body) hrecv hargs hblk hrid hanc hmeth hbody =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsaferecv : WritesSafe sub c x ts exprTy self recv s1 :=
           safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog hrecv hinv hnoHavoc.1.1 hhyps.1.1 hmc.1.1 hsaferecv
@@ -975,9 +959,7 @@ mutual
         obtain ⟨hinv5, hstab4, hdom4, hne⟩ := go_eval hGamma hlib hprog hbody hinv4 hbodyNoHavoc hbodyHyps hbodyMC hsafebody
         exact ⟨hinv5, heapClassStable_trans hstab123 hstab4, fun oid => (hdom4 oid).trans (hdom123 oid), hne⟩
       | .callSelf (args := args) (blk := blk) (s2 := s2') (s3 := s3) (o := o) (body := body) hargs hblk hself hanc hmeth hbody =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafeargs : ListWritesSafe sub c x ts exprTy self args s1 := by
           intro o1 h1 hk1 r hr
           exact hsafe o1 h1 hk1 r (List.mem_append_left _ (List.mem_append_right _ hr))
@@ -1032,9 +1014,7 @@ mutual
           · simp only [if_neg hha] at hmem
             exact hinv.2.2.2.1 a m hm hmem
       | .singletonDef (target := target) (m := m) (body := body) =>
-        simp only [Expr.hasHavoc] at hnoHavoc
-        simp only [Expr.hypsIn] at hhyps
-        simp only [Expr.mixinsClosed] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed] at hnoHavoc hhyps hmc
         refine ⟨⟨hinv.1, hinv.2.1, hinv.2.2.1, hinv.2.2.2.1, ?_, hinv.2.2.2.2.2⟩, heapClassStable_refl s1, fun _ => Iff.rfl, by simp⟩
         intro k n b hsm
         simp only [State.defineSingleton] at hsm
@@ -1045,9 +1025,7 @@ mutual
         · simp only [if_neg hkn] at hsm
           exact hinv.2.2.2.2.1 k n b hsm
       | .singletonCall (args := args) (s2 := s2') (classOid := classOid) (o := o) (body := body) hargs hco hclass hsm hbody =>
-        simp only [Expr.hasHavoc] at hnoHavoc
-        simp only [Expr.hypsIn] at hhyps
-        simp only [Expr.mixinsClosed] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed] at hnoHavoc hhyps hmc
         have hsafeargs : ListWritesSafe sub c x ts exprTy self args s1 := by
           intro o1 h1 hk1 r hr
           exact hsafe o1 h1 hk1 r hr
@@ -1075,9 +1053,7 @@ mutual
         · simp only [if_neg htm] at hmeth
           exact hinv.2.1 owner m body hmeth
       | .ext (hyps := hyps) (recv := recv) (args := args) (blk := blk) (s2 := s2') (s3 := s3') (s4 := s4) hrecv hargs hblk hstep =>
-        simp only [Expr.hasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsaferecv : OptWritesSafe sub c x ts exprTy self recv s1 :=
           safeHere (List.Subset.trans (List.subset_append_left ..) (List.subset_append_left ..))
         obtain ⟨hinv2, hstab1, hdom1⟩ := go_opt hGamma hlib hprog hrecv hinv hnoHavoc.1.1 hhyps.1.1.2 hmc.1.1 hsaferecv
@@ -1094,9 +1070,7 @@ mutual
         obtain ⟨hinv5, hstab4, hdom4⟩ := hlib hyps s4 _ _ hhyps.1.1.1 hinv4 hstep
         exact ⟨hinv5, heapClassStable_trans hstab123 hstab4, fun oid => (hdom4 oid).trans (hdom123 oid), by simp⟩
       | .given (inner := inner) hinner =>
-        simp only [Expr.hasHavoc] at hnoHavoc
-        simp only [Expr.hypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.mixinsClosed] at hmc
+        simp only [Expr.hasHavoc, Expr.hypsIn, Expr.mixinsClosed, Bool.and_eq_true] at hnoHavoc hhyps hmc
         exact go_eval hGamma hlib hprog hinner hinv hnoHavoc hhyps.2 hmc hsafe
       | .havocAt (host := host) (s2 := s2') hstep =>
         simp only [Expr.mixinsClosed, Bool.not_eq_true'] at hmc
@@ -1164,9 +1138,7 @@ mutual
       | .nil =>
         exact ⟨hinv, heapClassStable_refl s1, fun _ => Iff.rfl⟩
       | .cons (e := e) (es := es') (s2 := s2') he hes =>
-        simp only [Expr.listHasHavoc, Bool.or_eq_false_iff] at hnoHavoc
-        simp only [Expr.listHypsIn, Bool.and_eq_true] at hhyps
-        simp only [Expr.listMixinsClosed, Bool.and_eq_true] at hmc
+        simp only [Expr.listHasHavoc, Expr.listHypsIn, Expr.listMixinsClosed, Bool.or_eq_false_iff, Bool.and_eq_true] at hnoHavoc hhyps hmc
         have hsafe1 : WritesSafe sub c x ts exprTy self e s1 :=
           fun o ho hk r hr => hsafe o ho hk r (List.mem_append_left _ hr)
         obtain ⟨hinv2, hstab1, hdom1, _⟩ := go_eval hGamma hlib hprog he hinv hnoHavoc.1 hhyps.1 hmc.1 hsafe1
@@ -1545,8 +1517,7 @@ mutual
         · simp only [if_neg htm] at hmeth
           exact hfrom owner m body hmeth
     | .singletonDef =>
-      simp only [Expr.aliasesOutside] at heAl
-      simp only [Expr.hypsIn] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn] at heAl heHyps
       refine ⟨fun _ _ => rfl, hfrom, ?_⟩
       intro t m b hb
       simp only [State.defineSingleton] at hb
@@ -1554,13 +1525,11 @@ mutual
       · cases hb; exact ⟨heAl, heHyps⟩
       · exact hsing t m b hb
     | .ivarWrite hrhs =>
-      simp only [Expr.aliasesOutside] at heAl
-      simp only [Expr.hypsIn] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl heHyps hfrom hsing hrhs
       exact ⟨hk1, hf1, hs1⟩
     | .given hinner =>
-      simp only [Expr.aliasesOutside] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       exact eval_methods_on hframe hal hhypsP heAl heHyps.2 hfrom hsing hinner
     | .havocAt hstep =>
       refine ⟨fun k _ => by rw [hstep.1], methodsFrom_of_eq hstep.1 hfrom, ?_⟩
@@ -1568,43 +1537,36 @@ mutual
       rw [hstep.2.1] at hb
       exact hsing t m b hb
     | .seq he1 he2 =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing he1
       obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 he2
       exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
     | .seqExhausted he1 =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       exact eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing he1
     | .branchTrue hc ht =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1 hfrom hsing hc
       obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hf1 hs1 ht
       exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
     | .branchFalse hc he =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1 hfrom hsing hc
       obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 he
       exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
     | .loopDone hc =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       exact eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing hc
     | .loopStep hc hb hloop =>
       have heAl0 := heAl
       have heHyps0 := heHyps
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing hc
       obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 hb
       obtain ⟨hk3, hf3, hs3⟩ := eval_methods_on hframe hal hhypsP heAl0 heHyps0 hf2 hs2 hloop
       exact ⟨methodsKept_trans (methodsKept_trans hk1 hk2) hk3, hf3, hs3⟩
     | .callRecv hrecv hargs hblk _ _ hm hbody =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1 hfrom hsing hrecv
       obtain ⟨hk2, hf2, hs2⟩ := evalList_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hf1 hs1 hargs
       obtain ⟨hk3, hf3, hs3⟩ := evalOpt_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf2 hs2 hblk
@@ -1613,8 +1575,7 @@ mutual
         (hbd ▸ hpHy cls hcls md hmd) hf3 hs3 hbody
       exact ⟨methodsKept_trans (methodsKept_trans (methodsKept_trans hk1 hk2) hk3) hk4, hf4, hs4⟩
     | .callSelf hargs hblk _ _ hm hbody =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := evalList_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hfrom hsing hargs
       obtain ⟨hk2, hf2, hs2⟩ := evalOpt_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 hblk
       obtain ⟨cls, hcls, _, md, hmd, hbd⟩ := hf2 _ _ _ hm
@@ -1622,15 +1583,13 @@ mutual
         (hbd ▸ hpHy cls hcls md hmd) hf2 hs2 hbody
       exact ⟨methodsKept_trans (methodsKept_trans hk1 hk2) hk3, hf3, hs3⟩
     | .singletonCall hargs _ _ hm hbody =>
-      simp only [Expr.aliasesOutside] at heAl
-      simp only [Expr.hypsIn] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := evalList_methods_on hframe hal hhypsP heAl heHyps hfrom hsing hargs
       obtain ⟨hbA, hbH⟩ := hs1 _ _ _ hm
       obtain ⟨hk2, hf2, hs2⟩ := eval_methods_on hframe hal hhypsP hbA hbH hf1 hs1 hbody
       exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
     | .ext (hyps := hyps) hrecv hargs hblk hstep =>
-      simp only [Expr.aliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.hypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.aliasesOutside, Expr.hypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := evalOpt_methods_on hframe hal hhypsP heAl.1.1 heHyps.1.1.2 hfrom hsing hrecv
       obtain ⟨hk2, hf2, hs2⟩ := evalList_methods_on hframe hal hhypsP heAl.1.2 heHyps.1.2 hf1 hs1 hargs
       obtain ⟨hk3, hf3, hs3⟩ := evalOpt_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf2 hs2 hblk
@@ -1654,8 +1613,7 @@ mutual
     match heval with
     | .nil => exact ⟨fun _ _ => rfl, hfrom, hsing⟩
     | .cons he hes =>
-      simp only [Expr.listAliasesOutside, Bool.and_eq_true] at heAl
-      simp only [Expr.listHypsIn, Bool.and_eq_true] at heHyps
+      simp only [Expr.listAliasesOutside, Expr.listHypsIn, Bool.and_eq_true] at heAl heHyps
       obtain ⟨hk1, hf1, hs1⟩ := eval_methods_on hframe hal hhypsP heAl.1 heHyps.1 hfrom hsing he
       obtain ⟨hk2, hf2, hs2⟩ := evalList_methods_on hframe hal hhypsP heAl.2 heHyps.2 hf1 hs1 hes
       exact ⟨methodsKept_trans hk1 hk2, hf2, hs2⟩
@@ -1673,8 +1631,7 @@ mutual
     match heval with
     | .none => exact ⟨fun _ _ => rfl, hfrom, hsing⟩
     | .some he =>
-      simp only [Expr.optAliasesOutside] at heAl
-      simp only [Expr.optHypsIn] at heHyps
+      simp only [Expr.optAliasesOutside, Expr.optHypsIn] at heAl heHyps
       exact eval_methods_on hframe hal hhypsP heAl heHyps hfrom hsing he
 end
 
