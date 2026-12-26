@@ -142,6 +142,14 @@ class CheckTestsTest < Minitest::Test
       # Change only the load path, keeping the same literal requires.
       # The previous reflection must not survive this edit.
       helper = File.join(dir, "test/test_helper.rb")
+      # With -Ilib:test even the entry point can be a different file.
+      other = File.join(dir, "lib/test_helper.rb")
+      FileUtils.mkdir_p(File.dirname(other))
+      File.write(other, "require_relative '../config/environment'\nrequire 'active_support/test_case'\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5 10 14 17 18 19], out.lines.filter_map { _1[%r{\Atest/fixtures_test\.rb:(\d+):}, 1] }, out + err
+      File.rename(other, File.join(dir, "other.rb"))
+
       # With ruby -Itest the test directory already precedes the gems.
       shadow = File.join(dir, "test/active_record/testing/query_assertions.rb")
       FileUtils.mkdir_p(File.dirname(shadow))

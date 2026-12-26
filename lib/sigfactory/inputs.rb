@@ -44,17 +44,19 @@ module Sigfactory
     def self.direct_test_loads?(root)
       return false unless File.file?(File.join(root, QUERY_HELPER))
 
-      # A test runner can add -Itest before starting Ruby. These files
-      # would win even when neither the test nor its helper changes $:.
-      shadows = "{test,spec,lib}/{rails/test_help,active_record/testing/query_assertions}.{rb,so,bundle}"
-      return false unless Dir.glob(shadows, base: root).empty?
+      # The runner can put any project directory first with -I, even
+      # before test/. Require unique entry points all the way from the
+      # system test base through test_helper to the Rails features.
+      base = "test/application_system_test_case.rb"
+      features = "**/{application_system_test_case,test_helper,rails/test_help,active_record/testing/query_assertions,active_support/test_case}.{rb,so,bundle}"
+      candidates = Dir.glob(features, File::FNM_DOTMATCH, base: root)
+      return false unless (candidates - [QUERY_HELPER, base]).empty?
 
       direct = [%q[require "test_helper"], %q[require 'test_helper']]
       system = [%q[require "application_system_test_case"], %q[require 'application_system_test_case']]
       first = lambda do |source|
         source.each_line.lazy.map(&:strip).find { !_1.empty? && !_1.start_with?("#") }.to_s
       end #: ^(String) -> String
-      base = "test/application_system_test_case.rb"
       through = File.file?(File.join(root, base)) && direct.include?(first.call(text(File.join(root, base))))
       Dir.glob("{test,spec}/**/*.rb", base: root).all? do |path|
         source = text(File.join(root, path))
