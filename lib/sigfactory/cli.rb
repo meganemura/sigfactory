@@ -2359,7 +2359,7 @@ module Sigfactory
     #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils(project, facts, checked)
       rows = checked.map(&:first).group_by(&:path)
-      settled = SettledLocals.new(writers(facts)) { text_of(_1) }
+      settled = settled_locals(facts)
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       built = built_values(project, facts)
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
@@ -2596,7 +2596,7 @@ module Sigfactory
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       given = GivenBlocks.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       loaded = LoadedMethods.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
-      settled = SettledLocals.new(writers(facts)) { text_of(_1) }
+      settled = settled_locals(facts)
       cleared = ClearedColumns.new(facts, writers(facts)) { text_of(_1) }
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
@@ -2637,6 +2637,18 @@ module Sigfactory
         (writer ||= Signatures::Writer.new(facts, declarations(project), outlines(project, facts), @workspace.contracts)).above(owner)
       end #: ^(String) -> Array[String]
       MissedNils.new(signature_texts, asked, above) { text_of(_1) }.findings(hints)
+    end
+
+    # A trace callback in another file may change a parameter between
+    # its truth test and its read, even where the method has no block.
+    # @rbs facts: Facts
+    #: (Facts) -> SettledLocals
+    def settled_locals(facts)
+      exposed = lambda do
+        texts = @workspace.other_texts([])
+        texts.each_value.any? { BindingUses.traces?(_1) } || @workspace.binding_writer(texts, [], facts)&.blocks == false
+      end
+      SettledLocals.new(writers(facts), exposed:) { text_of(_1) }
     end
 
     # Whether the app may define a method of a name, on an object of the

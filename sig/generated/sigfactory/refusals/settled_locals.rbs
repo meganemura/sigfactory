@@ -56,14 +56,17 @@ module Sigfactory
 
     @defines: ^(String, String?) -> bool
 
+    @exposed: ^() -> bool
+
     @text: ^(String) -> String?
 
     # defines says whether the app may define a method of that name itself, on
     # an object of the class where the text names it.
     # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    # : (^(String, String?) -> bool) { (String) -> String? } -> void
-    def initialize: (^(String, String?) -> bool) { (String) -> String? } -> void
+    # @rbs exposed: ^() -> bool
+    # : (^(String, String?) -> bool, ?exposed: ^() -> bool) { (String) -> String? } -> void
+    def initialize: (^(String, String?) -> bool, ?exposed: ^() -> bool) { (String) -> String? } -> void
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool

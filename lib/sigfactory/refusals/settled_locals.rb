@@ -60,6 +60,7 @@ module Sigfactory
     ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time timeout perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
 
     # @rbs @text: ^(String) -> String?
+    # @rbs @exposed: ^() -> bool
     # @rbs @defines: ^(String, String?) -> bool
     # @rbs @trees: Hash[String, Prism::ProgramNode]
 
@@ -67,8 +68,10 @@ module Sigfactory
     # an object of the class where the text names it.
     # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    #: (^(String, String?) -> bool) { (String) -> String? } -> void
-    def initialize(defines, &text)
+    # @rbs exposed: ^() -> bool
+    #: (^(String, String?) -> bool, ?exposed: ^() -> bool) { (String) -> String? } -> void
+    def initialize(defines, exposed: -> { true }, &text)
+      @exposed = exposed
       @defines = defines
       @text = text
       @trees = {}
@@ -86,7 +89,7 @@ module Sigfactory
       read = way.last
       case read
       when Prism::LocalVariableReadNode
-        return tested_string?(way, read) if STRING_ARGUMENT.match?(diagnostic.message)
+        return tested_string?(way, read) && !@exposed.call if STRING_ARGUMENT.match?(diagnostic.message)
 
         NIL.match?(diagnostic.message) && once?(way, read.name) && above?(way) { said(_1, read.name) }
       when Prism::CallNode
