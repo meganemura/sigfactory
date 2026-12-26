@@ -6678,7 +6678,7 @@ module Sigfactory
         inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
         inventory = Redefined.definitions(whole)
         other_each = Interfaces.replaced_on_lists(inventory, whole, facts.namespaces).call(:each)
-        @judged = Leaks::Judged.new(inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        @judged = Leaks::Judged.new(hierarchy:, nested:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

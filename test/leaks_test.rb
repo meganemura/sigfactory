@@ -471,6 +471,54 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_constructor_checks_do_not_cover_other_initializers
+    desk = <<~RUBY
+      class Desk
+        def initialize(name)
+          raise unless String === name
+          @name = name
+        end
+      end
+    RUBY
+    signature = "class Desk\n  def initialize: (String name) -> void\nend\n"
+    status, rows, err, = leaks(desk, signature)
+    assert_equal 0, status, err
+    assert_empty rows
+    assert_includes err, "1 parameter checked at entry"
+    alternative = "module Alternative; def initialize(name) = @name = name; end\n"
+    [
+      "class Small < Desk; def initialize(name) = @name = name; end",
+      "class Small < Desk; define_method(:initialize) { |name| @name = name }; end",
+      "class Small < Desk; end; Small.class_eval { def initialize(name) = @name = name }",
+      "class Small < Desk; def load(name) = @name = name; alias initialize load; end",
+      alternative + "class Small < Desk; include Alternative; end",
+      alternative + "class Small < Desk; prepend Alternative; end",
+      alternative + "Desk.send(:prepend, Alternative)"
+    ].each do |extra|
+      status, rows, err, = leaks(desk + extra, signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "name of Desk#initialize", extra
+    end
+  end
+
+  def test_a_guard_constant_can_be_shadowed_through_an_alias
+    source = <<~RUBY
+      class Card; end
+      class Desk
+        def take(item)
+          raise unless Card === item
+          item
+        end
+      end
+      AliasDesk = Desk
+      class AliasDesk::Card; end
+    RUBY
+    signature = "class Desk\n  def take: (::Card item) -> void\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk#take"
+  end
+
   def test_entry_guards_need_a_unique_body_and_an_unchanged_frame
     signature = "class Desk\n  def take: (String item) -> void\nend\n"
     source = "class Desk\n  def take(item)\n    raise unless String === item\n    item\n  end\nend\n"
