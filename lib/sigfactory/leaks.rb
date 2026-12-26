@@ -21,6 +21,9 @@ module Sigfactory
   # first write. They answer for the written lines as if those were not there,
   # while the checker reads them (Judged).
   #
+  # A list or a hash that is changed later brings its new elements to no line,
+  # so there the rules alone speak, and each has a leak of the kind `fill`.
+  #
   # What neither can read is a leak with a name too (`unread`), so a line with
   # no row has been asked in full by both.
   #
@@ -206,7 +209,7 @@ module Sigfactory
               else return [["unread", nil, "a line of this form is not asked about"]]
               end
         return [["unread", nil, unasked(claim)]] unless row
-        return wider(claim, row.type) if row.type
+        return wider(claim, row.type, line) if row.type
 
         reasons = claim.kind == "argument" ? @judged.more.fetch([claim.owner, method, claim.parameter.to_s], []) : [] #: Array[String]
         reasons = [row.reason.to_s] if reasons.empty?
@@ -240,16 +243,40 @@ module Sigfactory
       # A type the rules give that has an arm the written one lacks.
       # @rbs claim: HandLines::Claim
       # @rbs type: String
-      #: (HandLines::Claim, String) -> Array[[String, String?, String]]
-      def wider(claim, type)
+      # @rbs line: HandLines::Line?
+      #: (HandLines::Claim, String, HandLines::Line?) -> Array[[String, String?, String]]
+      def wider(claim, type, line)
         return [] if type == "void"
 
-        # What has no type is asked for by its values.
-        extra = (self.class.arms(type) - self.class.arms(claim.type)).reject { _1.match?(/\buntyped\b/) }
-        return [] if extra.empty?
-        return [["early", nil, "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"]] if extra == ["nil"] && claim.kind == "store"
+        open, extra = (self.class.arms(type) - self.class.arms(claim.type)).partition { _1.match?(/\buntyped\b/) }
+        # A value with no type is asked for where it comes to the line. What
+        # is put into a list or a hash later comes to no line, and only the
+        # rule tells of it.
+        rows = open.any? { _1.include?("[") || _1.include?("{") } || (!open.empty? && (line.nil? || line.open.empty?)) ? held(claim, type) : [] #: Array[[String, String?, String]]
+        return rows if extra.empty?
+        return rows << ["early", nil, "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"] if extra == ["nil"] && claim.kind == "store"
 
-        [["other", nil, "the rules give `#{type}`"]]
+        rows << ["other", nil, "the rules give `#{type}`"]
+      end
+
+      # The methods that put a value into what they are called on.
+      FILLS = %w[<< push append unshift prepend insert concat replace fill []= store add merge! update merge add? default=].to_set.freeze #: Set[String]
+
+      # What a list or a hash of the line may come to hold. The calls are found
+      # by the type of their receiver, since the line may be reached under
+      # any name. A list that goes by a local with no type, or a send, is not
+      # found so, and the rule's own word stands behind the calls for these.
+      # @rbs claim: HandLines::Claim
+      # @rbs type: String
+      #: (HandLines::Claim, String) -> Array[[String, String?, String]]
+      def held(claim, type)
+        written = self.class.arms(claim.type)
+        fills = @judged.seen[1].select do |call|
+          FILLS.include?(call.name) && call.receiver_type && (call.spread || (call.arguments.filter_map(&:last) + call.keywords.values).any? { _1.to_s.match?(/\buntyped\b/) }) &&
+            self.class.arms(call.receiver_type.to_s).any? { _1.include?("[") && written.include?(_1) }
+        end
+        rows = fills.map { ["fill", "#{_1.path}:#{_1.line}".sub(TEMPLATE, "\\1"), "`#{_1.name}` puts a value with no type into a `#{_1.receiver_type}`"] } #: Array[[String, String?, String]]
+        rows << ["fill", nil, "the rules give `#{type}`: code may change what it holds in a way that is not followed"]
       end
 
       # @rbs type: String
@@ -264,8 +291,9 @@ module Sigfactory
           next ["Symbol"] if arm.start_with?(":") && !arm.start_with?("::")
           next ["Integer"] if arm.match?(/\A-?\d+\z/)
 
-          # What sigfactory adds to a class with & makes it narrower.
-          [arm.split(" & ").reject { _1.include?("::_") || _1.include?("Sigfactory") }.first.to_s.delete_prefix("(").gsub(/(?<![\w:])::/, "")]
+          # What sigfactory adds to a class with & makes it narrower. One checker
+          # writes a union in a list with parentheses and a person without.
+          [arm.split(" & ").reject { _1.include?("::_") || _1.include?("Sigfactory") }.first.to_s.gsub(/(?<![\w:])::/, "").delete("()")]
         end
       end
     end

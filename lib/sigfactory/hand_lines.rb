@@ -108,6 +108,10 @@ module Sigfactory
           [claim(member.type, "#{name || member.name} of #{owner}", path, name ? "store" : "other", owner, name || member.name.to_s, member.kind == :singleton)]
         when RBS::AST::Members::MethodDefinition
           (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_claims(owner, member, singleton, path) }
+        when RBS::AST::Members::Alias
+          # The new name has the type of the old one, whatever Ruby has there.
+          at = member.location
+          [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0, type: "alias of #{member.old_name}", subject: "#{owner}#{member.kind == :singleton ? "." : "#"}#{member.new_name}", kind: "other", owner:, name: member.new_name.to_s, singleton: member.kind == :singleton, parameter: nil, number: nil)]
         when RBS::AST::Members::Base then []
         else claimed(member, owner, path)
         end

@@ -13,6 +13,9 @@ module Sigfactory
   # first write. They answer for the written lines as if those were not there,
   # while the checker reads them (Judged).
   #
+  # A list or a hash that is changed later brings its new elements to no line,
+  # so there the rules alone speak, and each has a leak of the kind `fill`.
+  #
   # What neither can read is a leak with a name too (`unread`), so a line with
   # no row has been asked in full by both.
   #
@@ -136,8 +139,21 @@ module Sigfactory
       # A type the rules give that has an arm the written one lacks.
       # @rbs claim: HandLines::Claim
       # @rbs type: String
+      # @rbs line: HandLines::Line?
+      # : (HandLines::Claim, String, HandLines::Line?) -> Array[[String, String?, String]]
+      def wider: (HandLines::Claim, String, HandLines::Line?) -> Array[[ String, String?, String ]]
+
+      # The methods that put a value into what they are called on.
+      FILLS: Set[String]
+
+      # What a list or a hash of the line may come to hold. The calls are found
+      # by the type of their receiver, since the line may be reached under
+      # any name. A list that goes by a local with no type, or a send, is not
+      # found so, and the rule's own word stands behind the calls for these.
+      # @rbs claim: HandLines::Claim
+      # @rbs type: String
       # : (HandLines::Claim, String) -> Array[[String, String?, String]]
-      def wider: (HandLines::Claim, String) -> Array[[ String, String?, String ]]
+      def held: (HandLines::Claim, String) -> Array[[ String, String?, String ]]
 
       # @rbs type: String
       # : (String) -> Array[String]

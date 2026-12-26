@@ -98,11 +98,70 @@ class LeaksTest < Minitest::Test
     assert_includes found.select { _1.first.include?("names") }.map { _1[1] }, "unread"
   end
 
+  def test_what_is_put_into_a_list_later_is_named
+    _, found, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+
+      class Desk
+        def initialize
+          @sizes = [1]
+          @prices = { pen: 1 }
+        end
+
+        def add(text)
+          @sizes << JSON.parse(text)
+          local = @prices
+          local.send(:store, :cup, JSON.parse(text))
+        end
+
+        def sizes = @sizes
+        def prices = @prices
+      end
+    RUBY
+      class Desk
+        @sizes: Array[Integer]
+        @prices: Hash[Symbol, Integer]
+      end
+    RBS
+    unseen = "code may change what it holds in a way that is not followed"
+    assert_equal [
+      ["@sizes of Desk", "fill", "lib/desk.rb:10", "`<<` puts a value with no type into a `::Array[::Integer]`"],
+      ["@sizes of Desk", "fill", nil, "the rules give `::Array[untyped]`: #{unseen}"]
+    ], found.select { _1.first.start_with?("@sizes") }
+    # A call that no one can follow leaves the rule's word.
+    assert_equal [["@prices of Desk", "fill", nil]], found.select { _1.first.start_with?("@prices") }.map { _1.first(3) }
+  end
+
+  def test_an_alias_in_a_signature_is_a_line_of_its_own
+    _, found, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def size = 1
+        def title = "desk"
+      end
+    RUBY
+      class Desk
+        def size: () -> Integer
+        alias title size
+      end
+    RBS
+    assert_equal [["Desk#title", "unread", nil]], found.map { _1.first(3) }
+  end
+
   def test_without_types_from_bodies_there_is_nobody_to_ask
     status, found, err, = leaks("class Desk\n  def size = 1\nend\n", "class Desk\n  def size: () -> Integer\nend\n", config: "Sigfactory.infer_types = false\n")
     assert_equal 2, status
     assert_empty found
     assert_includes err, "needs Sigfactory.infer_types = true"
+  end
+end
+
+# How two spellings of a type are compared.
+class LeaksArmsTest < Minitest::Test
+  def arms(type) = Sigfactory::Leaks::Rules.arms(type)
+
+  def test_parentheses_in_a_list_say_nothing
+    assert_equal arms("::Hash[::Symbol | ::String, untyped]"), arms("::Hash[(::Symbol | ::String), untyped]")
+    refute_equal arms("::Hash[::Symbol, untyped]"), arms("::Hash[(::Symbol | ::String), untyped]")
   end
 end
 
