@@ -154,9 +154,7 @@ module Sigfactory
           nodes.concat(node.compact_child_nodes)
           next
         end
-        next unless node.name == :initialize && node.receiver.nil?
-
-        next unless node.parameters
+        next unless node.name == :initialize && node.receiver.nil? && node.parameters
 
         # An argument may pass through a local, a branch or a wrapper
         # before it reaches the variable. A local in the value could
@@ -194,8 +192,10 @@ module Sigfactory
           uses = Trees.nodes(receiver).any? do |part|
             case part
             when Prism::InstanceVariableReadNode then stored.include?(part.name)
-            when Prism::LocalVariableReadNode then stored.any? { around.include?(_1.to_s) }
-            when Prism::CallNode then (part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)) && stored.include?(:"@#{part.name}")
+            # A local or a reader with another name can return the
+            # supplied renderer, including through another helper.
+            when Prism::LocalVariableReadNode then true
+            when Prism::CallNode then part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)
             else false
             end
           end
