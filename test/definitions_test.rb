@@ -115,6 +115,33 @@ class DefinitionsTest < Minitest::Test
 
   def running(key) = Sigfactory::Definitions.running(key, @file, SHEET, @dir)
 
+  def test_expect_must_still_be_the_definition_installed_on_matchers
+    source = <<~RUBY
+      module RSpec
+        module Matchers
+        end
+        module Expectations
+          module Syntax
+            def self.enable(host)
+              host.module_exec do
+                def expect(value) = value
+              end
+            end
+            enable(Matchers)
+          end
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    check = -> { definitions.running("RSpec::Expectations::Syntax#expect@0", @file, source, @dir) }
+    assert_equal ["active", nil], check.call
+    scope.const_get("RSpec::Matchers").prepend(Module.new { def expect(value) = super })
+    assert_equal "displaced", check.call.first
+  end
+
   def test_the_def_the_owner_answers_with_is_active
     assert_equal ["active", nil], running("DefinitionsProbe::Sheet#fold@0")
     assert_equal ["active", nil], running("DefinitionsProbe::Sheet#crease@1")
