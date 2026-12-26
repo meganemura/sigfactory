@@ -4617,6 +4617,14 @@ module Sigfactory
     # : (Facts::Model, Facts) -> Array[String]
     def self.tables: (Facts::Model, Facts) -> Array[String]
 
+    # Every public writer of the model that is not a column's, an
+    # attribute's, or an association's, by the keyword an assignment of
+    # attributes hands to it.
+    # @rbs model: Facts::Model
+    # @rbs namespace: Facts::Namespace?
+    # : (Facts::Model, Facts::Namespace?) -> Array[String]
+    def self.assignment_writers: (Facts::Model, Facts::Namespace?) -> Array[String]
+
     # Each keyword an assignment of attributes takes, with its type: a
     # column, an attribute with no column, or an alias of either, and an
     # association by what its writer takes. Rails hands every other key to
@@ -4905,12 +4913,6 @@ module Sigfactory
       # @rbs keywords: Hash[String, String]
       # : (Hash[String, String]) -> Hash[String, String]
       def open_keywords: (Hash[String, String]) -> Hash[String, String]
-
-      # Every public writer of the model that is not a column's, an
-      # attribute's, or an association's, by the keyword an assignment of
-      # attributes hands to it.
-      # : () -> Array[String]
-      def writers: () -> Array[String]
 
       # : () -> Array[String?]
       def accessor_methods: () -> Array[String?]

@@ -8720,6 +8720,18 @@ module Sigfactory
       tables.uniq
     end
 
+    # Every public writer of the model that is not a column's, an
+    # attribute's, or an association's, by the keyword an assignment of
+    # attributes hands to it.
+    # @rbs model: Facts::Model
+    # @rbs namespace: Facts::Namespace?
+    #: (Facts::Model, Facts::Namespace?) -> Array[String]
+    def self.assignment_writers(model, namespace)
+      names = model.generated_methods.select { _1.visibility == "public" }.map(&:name) + model.accessors.map { "#{_1}=" }
+      names += namespace.defined_methods.select { !_1.singleton && _1.visibility == "public" }.map(&:name) if namespace
+      names.filter_map { _1.delete_suffix("=") if _1.match?(/\A[A-Za-z_][A-Za-z0-9_]*=\z/) }
+    end
+
     # Each keyword an assignment of attributes takes, with its type: a
     # column, an attribute with no column, or an alias of either, and an
     # association by what its writer takes. Rails hands every other key to
@@ -9404,16 +9416,6 @@ module Sigfactory
         keywords
       end
 
-      # Every public writer of the model that is not a column's, an
-      # attribute's, or an association's, by the keyword an assignment of
-      # attributes hands to it.
-      #: () -> Array[String]
-      def writers
-        names = @model.generated_methods.select { _1.visibility == "public" }.map(&:name) + @model.accessors.map { "#{_1}=" }
-        names += @skeleton.namespace.defined_methods.select { !_1.singleton && _1.visibility == "public" }.map(&:name)
-        names.filter_map { _1.delete_suffix("=") if _1.match?(/\A[A-Za-z_][A-Za-z0-9_]*=\z/) }
-      end
-
       #: () -> Array[String?]
       def accessor_methods
         @model.accessors.flat_map { [define(_1, ["() -> untyped"]), define("#{_1}=", ["(untyped) -> untyped"])] }
@@ -9923,6 +9925,7 @@ module Sigfactory
           open ? [open] : named(conditions, "conditions", entry, returns)
         when :attributes
           open = taken_otherwise(entry, returns)
+          writers = Signatures.assignment_writers(@model, @skeleton.namespace)
           open ? [open] : [*named(open_keywords(Signatures.assignments(@model, writers)), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
            *permitted_parameters(entry, returns)]
         when :columns then column_overloads(entry, returns)

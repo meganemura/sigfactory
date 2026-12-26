@@ -44,6 +44,16 @@ class DiagnosisTest < Minitest::Test
                  rewrite("joins", "singleton(::Coupon)", symbol("order")).message
   end
 
+  def test_an_assignment_accepts_a_public_writer_even_when_another_value_is_wrong
+    facts = Shop.facts
+    public_writer = facts.with(models: facts.models.map { _1.name == "LineItem" ? _1.with(accessors: ["note"]) : _1 })
+    arguments = [keyword("note"), keyword("quantity", "::String")]
+    call = Sigfactory::Call.new(method: "create!", receiver: "::LineItem::ActiveRecord_Associations_CollectionProxy", arguments:)
+    assert_equal "LineItem.quantity takes Integer, not String.", Sigfactory::Diagnosis.rewrite(STEEP, call, public_writer).message
+    assert_equal "missing_column", Sigfactory::Diagnosis.rewrite(STEEP, call.with(method: "where"), public_writer).kind
+    assert_equal "missing_column", rewrite("update", "::LineItem", keyword("quantity_text")).kind
+  end
+
   def test_a_wrong_value_is_named_at_the_value
     diagnostic = rewrite("where", "singleton(::LineItem)", keyword("quantity", "::String"))
     assert_equal ["LineItem.quantity takes Integer, not String.", 3, 16],

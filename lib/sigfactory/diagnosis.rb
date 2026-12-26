@@ -199,8 +199,8 @@ module Sigfactory
         missing_column(model, call.arguments.select(&:keyword), Signatures.conditions(model, facts).keys) ||
           wrong_type(model, call.arguments, Signatures.conditions(model, facts).keys, query: true)
       when :attributes
-        missing_column(model, call.arguments.select(&:keyword), Signatures.assignments(model).keys) ||
-          wrong_type(model, call.arguments, Signatures.assignments(model).keys, query: false)
+        names = Signatures.assignments(model, Signatures.assignment_writers(model, facts.namespace(model.name))).keys
+        missing_column(model, call.arguments.select(&:keyword), names) || wrong_type(model, call.arguments, names, query: false)
       when :columns
         entry.many ? missing_in_list(model, call.arguments, facts) : missing_column(model, call.arguments.select { _1.symbol || _1.keyword }, Signatures.queried(model).map(&:name))
       when :column_values
