@@ -102,6 +102,13 @@ module Sigfactory
     # : (String, Array[String], Hash[String, String], Array[String]) -> bool
     def self.handed?: (String, Array[String], Hash[String, String], Array[String]) -> bool
 
+    # Files a gem loads from outside its source folders, including files
+    # loaded by such a file. An unrelated example or test stays separate.
+    # @rbs sources: Array[String]
+    # @rbs outside: Hash[String, String]
+    # : (Array[String], Hash[String, String]) -> Hash[String, String]
+    def self.loaded: (Array[String], Hash[String, String]) -> Hash[String, String]
+
     # Whether one of the texts runs a file of the app that starts it, itself
     # or by another file that it runs.
     # @rbs texts: Array[String]

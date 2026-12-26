@@ -664,7 +664,11 @@ module Sigfactory
       return texts unless plain?
 
       folders = read.filter_map { |path| path.split("/").first if path.include?("/") }.to_set
-      texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
+      beside = texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
+      return beside if beside.size == texts.size
+
+      sources = other_texts([]).slice(*read).values + beside.values
+      beside.merge(ToolFiles.loaded(sources, texts.except(*beside.keys)))
     end
 
     # The secret that Rails writes for one machine and reads as a string. A

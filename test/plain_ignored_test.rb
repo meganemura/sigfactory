@@ -39,6 +39,12 @@ class PlainIgnoredTest < Minitest::Test
     end
   end
 
+  def test_a_private_identity_method_can_receive_a_value_from_a_loaded_extension
+    source = ARGUMENT + "load 'vendor/cache/kit/lib/price.rb'\n"
+    side = { "vendor/cache/kit/lib/price.rb" => "class Shop; def extra = total('other'); end" }
+    assert_equal "Value", total(source, side)
+  end
+
   private
 
   # The type decided for Shop#total, nil where it stays untyped.
