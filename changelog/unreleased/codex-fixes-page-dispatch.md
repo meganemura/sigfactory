@@ -1,0 +1,1 @@
+- Leave Capybara's `page` untyped because an inherited helper can receive a different value in a nested example group. Also withdraw RSpec's `expect` result when a group can replace the method.
