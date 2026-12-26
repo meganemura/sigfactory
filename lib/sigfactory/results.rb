@@ -1323,8 +1323,26 @@ module Sigfactory
         [before.variables.to_h { [[_1.owner, _1.name], _1.type] }, after.variables.to_h { [[_1.owner, _1.name], _1.type] }],
         [before.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }, after.parameters.to_h { [[_1.owner, _1.method, _1.parameter], _1.type] }]
       ] #: Array[[Hash[Array[untyped], String?], Hash[Array[untyped], String?]]]
-      pairs.all? { |old, new| old.all? { |key, type| type.nil? || type == new[key] || (new[key] && (arms(type) - arms(new[key].to_s)).empty?) } } &&
-        pairs.any? { |old, new| new.any? { |key, type| type && !(arms(type) - arms(old[key].to_s)).empty? } }
+      # Filling an array result can coincide with the next link of an
+      # unrelated chain. Give the checker another full round only while
+      # some previously untyped row acquires a type. This is a scheduling
+      # decision, never a reason to keep either type. LONGEST still applies.
+      filled = false
+      pairs.each_with_index do |(old, current), index|
+        old.each do |key, type|
+          next unless type
+
+          value = current[key]
+          return false unless value
+          next if type == value || (arms(type) - arms(value)).empty?
+          return false unless index.zero? && type == "::Array[untyped]" && /\A::Array\[(?:::[A-Z]\w*)+\]\z/.match?(value)
+
+          filled = true
+        end
+      end
+      return pairs.any? { |old, current| current.any? { |key, type| type && !old[key] } } if filled
+
+      pairs.any? { |old, current| current.any? { |key, type| type && !(arms(type) - arms(old[key].to_s)).empty? } }
     end
 
     # The type, or nil and the reason when RBS cannot read it: the checker
