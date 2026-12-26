@@ -122,20 +122,39 @@ module Sigfactory
       test = guard.predicate
       return false unless test.is_a?(Prism::LocalVariableReadNode) && test.name == read.name
 
-      # Looking up a constant can run code, including a closure that
-      # changes the local between the truth test and the first argument.
-      scope = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return false
-      nodes = [scope] #: Array[Prism::Node]
-      nodes.none? do |node|
-        nodes.concat(node.compact_child_nodes)
-        if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
-          changed = false
-          each(node) { |inner| changed = true if writes?(inner, read.name) }
-          changed
-        else
-          node.is_a?(Prism::CallNode) && %i[binding eval].include?(node.name)
-        end
+      # Constant lookup may invoke const_missing. Even a closure that
+      # never mentions the local can expose its binding to that callback.
+      # Allow only the argument list and the class check before the test.
+      body_of_method = way[-6]
+      scope = way[-7]
+      return false unless scope.is_a?(Prism::DefNode) && scope.body.equal?(body_of_method) && body_of_method.is_a?(Prism::StatementsNode)
+      return false unless (params = scope.parameters) && params.compact_child_nodes.all? { _1.is_a?(Prism::RequiredParameterNode) }
+      return false unless params.requireds.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+
+      first, second = body_of_method.body
+      first.equal?(guard) || (second.equal?(guard) && checked_argument?(first, read.name))
+    end
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    #: (Prism::Node?, Symbol) -> bool
+    def checked_argument?(node, name)
+      return false unless node.is_a?(Prism::UnlessNode) && node.else_clause.nil?
+      check = node.predicate
+      return false unless check.is_a?(Prism::OrNode)
+
+      tests = [check.left, check.right].map do |arm|
+        next unless arm.is_a?(Prism::CallNode) && arm.name == :=== && !arm.block
+        next unless arm.receiver.is_a?(Prism::ConstantReadNode) && of?(arm.arguments&.arguments&.first, name) && arm.arguments&.arguments&.one?
+
+        arm.receiver.slice
       end
+      return false unless tests.include?("NilClass") && tests.include?("String")
+
+      statements = node.statements&.body || []
+      stop = statements.first
+      statements.one? && stop.is_a?(Prism::CallNode) && stop.name == :raise && !stop.receiver && !stop.block &&
+        (stop.arguments&.arguments || []).all? { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::StringNode) }
     end
 
     # The nodes from the file down to the value that the diagnostic refuses:

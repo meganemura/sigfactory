@@ -79,6 +79,11 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::LocalVariableReadNode) -> bool
     def tested_string?: (Array[Prism::Node], Prism::LocalVariableReadNode) -> bool
 
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def checked_argument?: (Prism::Node?, Symbol) -> bool
+
     # The nodes from the file down to the value that the diagnostic refuses:
     # the receiver of the call whose name it points at, or the argument.
     # @rbs node: Prism::Node

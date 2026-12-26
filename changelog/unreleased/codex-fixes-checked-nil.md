@@ -1,1 +1,1 @@
-- Omit a false argument error when a truth test rules out `NilClass` just before a local is passed as a string, as in `JSON.parse(raw) if raw`.
+- Omit a false string argument error in calls such as `JSON.parse(raw) if raw` at the start of a method or immediately after a `NilClass` and `String` check on a required parameter.

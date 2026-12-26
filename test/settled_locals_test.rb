@@ -23,7 +23,13 @@ class SettledLocalsTest < Minitest::Test
         assert settled?("#{prefix}#{body}\nend", reported)
       end
     end
-    ["@update = -> { raw = nil }; Reader.parse(«raw») if raw",
+    ["$b = send(:binding); Absent.take(«raw») if raw",
+     "$b = __send__('binding'); Absent.take(«raw») if raw",
+     "$b = method(:binding).call; Absent.take(«raw») if raw",
+     "$b = send(key); Absent.take(«raw») if raw",
+     "$b = capture; Absent.take(«raw») if raw",
+     "save { }; Absent.take(«raw») if raw",
+     "@update = -> { raw = nil }; Reader.parse(«raw») if raw",
      "save { raw, other = pair }; Reader.parse(«raw») if raw",
      "save(binding); Reader.parse(«raw») if raw",
      "accept(«raw»)", "accept(«raw») unless raw", "accept(«raw») if other",
@@ -35,6 +41,9 @@ class SettledLocalsTest < Minitest::Test
      "if raw; 1; else; accept(«raw»); end"].each do |body|
       refute settled?("#{prefix}#{body}\nend", message), body
     end
+    refute settled?("def get(raw, retained = send(:binding)); Absent.take(«raw») if raw; end", message)
+    refute settled?("def get(raw); send(:binding); Absent.take(«raw») if raw; end", message)
+    refute settled?("def get(raw); raise unless send(:binding) || String === raw; Absent.take(«raw») if raw; end", message)
     refute settled?("#{prefix}accept(«raw») if raw\nend", message.sub("type `::String`", "type `::Integer`"))
   end
 
