@@ -180,7 +180,7 @@ module Dashboard
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
             format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true)
     ]],
-    ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.", [
+    ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.", [
       chart("check-false", "False findings", "Places where the check reports a fault that the code does not have. The goal is 0.",
             goal: 0, value: at("everything_on", "check_false")),
       chart("check-graded", "Findings with a verdict", "The share of places that have a verdict. The count of false findings is complete only where this is 100%.",
@@ -194,7 +194,7 @@ module Dashboard
       chart("trust-shipped", "Shipped contracts", "Types of library methods that the gem ships, each checked against the library's code.",
             shared: true, value: at("trust", "shipped_contracts"),
             parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
-      chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
+      chart("trust-theorems", "Lean theorems", "This counts theorem and lemma declarations in the Lean models. The count alone does not tell you which assumptions a proof uses.",
             shared: true, value: at("trust", "lean_theorems"),
             parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem and by rule", name: method(:part_name),
                          kind: method(:part_kind), about: RULES))
@@ -781,8 +781,8 @@ module Dashboard
       "<tr><th scope=\"row\" class=\"cause\"#{AS_IS}>#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
     end
     "<details class=\"parts\" open><summary>What would raise it</summary>" \
-      "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
-      "which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
+      "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app at the time of the run. " \
+      "A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
       "The last column is every slot the cause holds, in all the apps.</p>" \
       "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead>" \
       "<tbody>#{rows.first(CAUSES_SHOWN).join}</tbody></table></div>#{more_causes(rows, head)}</details>"

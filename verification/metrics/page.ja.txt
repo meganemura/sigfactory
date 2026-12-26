@@ -774,8 +774,8 @@ derived also from a hypothesis about a library that a shipped contract assumes. 
 What would raise it
 割合を上げるもの
 
-What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. The last column is every slot the cause holds, in all the apps.
-今の割合と 100% の間にあるもの、つまり型がつかない原因の一覧です。数字は、そのアプリで、その原因だけのために型がついていない場所の数で、原因がなくなれば型がつきます。2 つの原因が重なる場所はどちらにも数えないので、足しても型のない場所の数にはなりません。最後の列は、その原因が関わるすべてのアプリの場所の数です。原因の名前は、sigfactory が出力する英語のままです。
+What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app at the time of the run. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. The last column is every slot the cause holds, in all the apps.
+今の割合と 100% の間にあるもの、つまり型がつかない原因の一覧です。数字は、計測時にそのアプリでその原因だけのために型がついていなかった場所の数です。2 つの原因が重なる場所はどちらにも数えないので、足しても型のない場所の数にはなりません。最後の列は、その原因が関わるすべてのアプリの場所の数です。原因の名前は、sigfactory が出力する英語のままです。
 
 Cause
 原因
@@ -804,8 +804,8 @@ gem がつけた型を支えているもの
 Truth of the check
 チェックの正しさ
 
-What <code>sigfactory check</code> prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.
-アプリとそのテストに対する <code>sigfactory check</code> の指摘です。テンプレートとテストも読みます。指摘された場所の 1 つずつを、手作業で判定します。
+What <code>sigfactory check</code> prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.
+アプリとそのテストに対する <code>sigfactory check</code> の指摘です。テンプレートとテストも読みます。指摘は人が一つずつ判定します。判定を待っているものもあります。
 
 Places where the check reports a fault that the code does not have. The goal is 0.
 コードに間違いがないのに、チェックが間違いだと指摘した場所の数です。目標は 0 です。
@@ -846,8 +846,8 @@ gem 別
 Lean theorems
 Lean の定理
 
-Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.
-契約を支えるルールを証明する定理です。sorry(証明の抜け)と、追加した公理の数は 0 のままです。
+This counts theorem and lemma declarations in the Lean models. The count alone does not tell you which assumptions a proof uses.
+Lean の模型(model)で宣言された定理と補題を数えます。この数だけでは、証明がどの前提に頼っているかは分かりません。
 
 By gem and by rule
 gem 別とルール別
