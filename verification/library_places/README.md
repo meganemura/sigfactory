@@ -14,10 +14,12 @@ A row is a claim on the callers: a value without what the row asks for makes the
 ```sh
 ruby verification/library_places/candidates.rb > candidates.json          # needs rbs
 ruby verification/library_places/conformance.rb candidates.json > rows-4.0.json   # on each Ruby
-ruby verification/library_places/rows.rb candidates.json rows-3.4.json rows-4.0.json > lib/sigfactory/ruby_places.json
+ruby verification/library_places/rows.rb candidates.json rows-4.0.json rows-4.1.json > lib/sigfactory/ruby_places.json
 ```
 
-The rows in the repository come from Ruby 3.4.10 and 4.0.6, and hold in an application on 3.4 or 4.0 alone: `sleep(nil)` raised before 3.3 and does not since.
+The rows in the repository come from Ruby 3.4.10 and 4.0.6, and hold in an application on 3.4, 4.0, or 4.1 alone: `sleep(nil)` raised before 3.3 and does not since.
+On 2026-12-26, with one list of candidates on one machine, 4.0.10 and 4.1.0 gave every row that 3.4.10 and 4.0.6 gave, and two more for `IO.readlines`, so 4.1 was added with no change of a row.
+That run also gave rows for `Time` and `IO` that the repository does not hold, with the older Rubies too. They are left out until someone reviews them.
 
 ## Where a row does not hold
 

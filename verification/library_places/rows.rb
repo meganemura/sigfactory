@@ -2,7 +2,7 @@
 
 # Writes lib/sigfactory/ruby_places.json from what RBS declares and what
 # the methods did on each Ruby:
-#   ruby verification/library_places/rows.rb candidates.json rows-3.4.json rows-4.0.json > lib/sigfactory/ruby_places.json
+#   ruby verification/library_places/rows.rb candidates.json rows-4.0.json rows-4.1.json > lib/sigfactory/ruby_places.json
 # A row is written where every value that came back from the place, on every
 # Ruby, is of the type the row says. RBS often declares less than a method
 # takes ("::Time.at" takes an object that answers to_int), so a conversion

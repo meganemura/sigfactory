@@ -2,7 +2,7 @@
 
 # Holds what RBS declares of the arguments of Ruby's own methods to the
 # methods themselves, on the Ruby that runs this:
-#   ruby verification/library_places/conformance.rb candidates.json > rows-3.4.json
+#   ruby verification/library_places/conformance.rb candidates.json > rows-4.1.json
 # Ruby's methods are C, so there is no body to review. Each is called with
 # every value of samples.rb at each place, on several receivers, with and
 # without a block, and the names of the values that came back are written.
