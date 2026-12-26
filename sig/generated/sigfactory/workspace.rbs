@@ -34,7 +34,11 @@ module Sigfactory
 
     RUNNER: String
 
-    # The file that process loads before bin/rails.
+    # The file that process loads before bin/rails. RUBYOPT names it, and
+    # not only ruby's -r: where the app's lock names another version of
+    # Bundler than the one that runs, Bundler starts the process again
+    # with the script and its arguments alone, and what the app loads
+    # eagerly would go unrecorded.
     BOOT: String
 
     # The file that process runs where the app's bin/rails is no Ruby.
@@ -3445,5 +3449,12 @@ module Sigfactory
     # @rbs [T] &block: () -> T
     # : [T] () { () -> T } -> T
     def unbundled: [T] () { () -> T } -> T
+
+    # The options that load BOOT in every start of the process, ahead of
+    # the person's own. Ruby splits them at each space and reads no quotes,
+    # so a path with one is left to -r alone. BOOT_OF_SIGFACTORY is what
+    # BOOT keeps the process id in, and no run around this one has a say.
+    # : () -> Hash[String, String?]
+    def boot_options: () -> Hash[String, String?]
   end
 end

@@ -189,7 +189,11 @@ module Sigfactory
     SIGNATURES = "sig/sigfactory" #: String
     RUNNER = File.expand_path("runner.rb", File.dirname(__FILE__)) #: String
 
-    # The file that process loads before bin/rails.
+    # The file that process loads before bin/rails. RUBYOPT names it, and
+    # not only ruby's -r: where the app's lock names another version of
+    # Bundler than the one that runs, Bundler starts the process again
+    # with the script and its arguments alone, and what the app loads
+    # eagerly would go unrecorded.
     BOOT = File.expand_path("boot.rb", File.dirname(__FILE__)) #: String
 
     # The file that process runs where the app's bin/rails is no Ruby.
@@ -469,7 +473,7 @@ module Sigfactory
                                             lookup: (lookup unless brief),
                                             core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS } }),
                    encoding: "UTF-8")
-        output, status = unbundled { Open3.capture2e(RbConfig.ruby, "-r", BOOT, rails, "runner", RUNNER, scratch, request, chdir: @root) }
+        output, status = unbundled { Open3.capture2e(boot_options, RbConfig.ruby, "-r", BOOT, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
           raise BootFailed.new("bin/rails runner failed while sigfactory read the app's models (exit #{status.exitstatus})", output)
         end
@@ -9186,6 +9190,17 @@ module Sigfactory
         ENV.delete("BUNDLE_LOCKFILE")
         block.call
       end
+    end
+
+    # The options that load BOOT in every start of the process, ahead of
+    # the person's own. Ruby splits them at each space and reads no quotes,
+    # so a path with one is left to -r alone. BOOT_OF_SIGFACTORY is what
+    # BOOT keeps the process id in, and no run around this one has a say.
+    #: () -> Hash[String, String?]
+    def boot_options
+      options = { "BOOT_OF_SIGFACTORY" => nil } #: Hash[String, String?]
+      options["RUBYOPT"] = ["-r#{BOOT}", ENV["RUBYOPT"]].compact.join(" ") unless BOOT.match?(/\s/)
+      options
     end
   end
 end

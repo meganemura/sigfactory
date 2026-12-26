@@ -329,19 +329,22 @@ module Sigfactory
     # Whether the method runs a block or a method object that was handed to
     # define_method, as `define_method(:hour, &:zone)` hands one that has no
     # source location. Ruby's entry of such a method holds a Proc, and the
-    # entry of an alias of it holds that entry.
+    # entry of an alias of it holds that entry. An entry is known by its
+    # address, which its inspect gives: to ask one for its
+    # internal_object_id makes Ruby 4.1 keep the id in a new internal object
+    # that the entry then holds, so such a walk never ends.
     # @rbs method: UnboundMethod
     #: (UnboundMethod) -> bool
     def self.from_block?(method)
       require "objspace"
       objects = [method] #: Array[untyped]
-      seen = Set.new #: Set[Integer]
+      seen = Set.new #: Set[String]
       objects.each do |object|
         (ObjectSpace.reachable_objects_from(object) || []).each do |held|
           return true if Proc === held
           next unless ObjectSpace::InternalObjectWrapper === held && held.type == :T_IMEMO
 
-          objects << held if seen.add?(held.internal_object_id)
+          objects << held if seen.add?(held.inspect)
         end
       end
       false

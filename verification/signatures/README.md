@@ -5,7 +5,7 @@ Experiment notes for this directory. See [the verification index](../README.md) 
 ## Checking positional calls
 
 Run `bash verification/check.sh` from the project root with Lean 4.36.0
-and Ruby 3.4 with RBS installed. The check uses Lean's standard library.
+and Ruby 4.1 with RBS installed. The check uses Lean's standard library.
 It runs independently of a Rails boot and the gem's runtime.
 
 [Positionals.lean](../lean/Positionals.lean) defines a call by how many optional

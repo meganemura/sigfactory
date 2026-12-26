@@ -171,6 +171,15 @@ class LibraryPlacesTest < Minitest::Test
     end
   end
 
+  # What the last argument of ioctl must be hangs on the command, which no
+  # row can say. FIOCLEX takes any argument and closes the file on exec.
+  def test_the_argument_of_ioctl_asks_for_nothing
+    if RUBY_PLATFORM.include?("linux")
+      File.open(__FILE__) { |file| [1, true, false, nil].each { assert_equal 0, file.ioctl(0x5451, _1) } }
+    end
+    assert_equal [0], Places::RUBY.select { _1.method == "::IO#ioctl" }.map(&:place)
+  end
+
   # A row goes where something outside Ruby wrote the method again, and
   # every row goes where the app was asked about other methods.
   def test_rubys_rows_stand_where_the_app_holds_rubys_methods

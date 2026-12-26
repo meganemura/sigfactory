@@ -14,7 +14,7 @@ module Sigfactory
   # always one short. So every name those sources hold as an ID counts,
   # which costs a type of a few methods that Ruby never calls.
   #
-  # verification/dependencies/ruby_calls.rb writes NAMES. The sources of Ruby 3.4.10 and 4.0.6 give it.
+  # verification/dependencies/ruby_calls.rb writes NAMES. The sources of Ruby 3.4.10 and 4.0.10 and 4.1.0 give it.
   # initialize is left out: each rule reads the calls of new on its own.
   module RubyCalls
     NAMES: Set[String]

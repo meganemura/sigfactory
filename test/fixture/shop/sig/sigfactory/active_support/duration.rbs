@@ -85,6 +85,7 @@ class ::ActiveSupport::Duration
   def anybits?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def arg: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def between?: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
+  def bit_count: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def bit_length: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def byte: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def bytes: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped

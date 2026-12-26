@@ -227,11 +227,12 @@ class OutlinePropertyTest < Minitest::Test
           next if record && method.source_location.nil?
 
           parameters = method.parameters.map { |kind, parameter| Sigfactory::Facts::Parameter.new(kind: kind.to_s, name: parameter&.to_s) }
-          # Ruby names every parameter of a method written in Ruby; only attr_writer
-          # (and attr_accessor) makes a writer whose one parameter has no name.
+          # Ruby gives no name to the one parameter of what attr_writer (and
+          # attr_accessor) makes, nor to one that is taken apart, as in
+          # `def alpha((a, b))`, but only the second has instructions.
           # The outline marks a writer of the instance side only, as Outline#put does,
           # and an alias of one, whose own source location Ruby leaves nil.
-          writer = !singleton && method.parameters == [[:req]] && !holder.instance_method(method.original_name).source_location.nil?
+          writer = !singleton && method.parameters == [[:req]] && !RubyVM::InstructionSequence.of(method) && !holder.instance_method(method.original_name).source_location.nil?
           Sigfactory::Facts::Method.new(name: name.to_s, singleton: singleton, visibility: visibility, parameters: parameters, attribute_writer: writer)
         end
       end

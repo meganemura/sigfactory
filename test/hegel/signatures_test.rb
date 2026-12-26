@@ -144,7 +144,7 @@ class SignaturesPropertyTest < Minitest::Test
     namespaces = models.map { namespace(tc, _1.name, names, superclass: _1.superclass) } + others.map { namespace(tc, _1, names) }
     Sigfactory::Facts.new(
       read_from: "app",
-      ruby: tc.draw(sampled_from(%w[3.4 4.0 4.1])),
+      ruby: tc.draw(sampled_from(%w[4.0 4.1])),
       rails: tc.draw(sampled_from(%w[7.2.2 8.0.4 8.1.0 8.1.4.1 9.0.0])),
       inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }, rendering: nil),
       routes: [], route_extensions: [], route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,

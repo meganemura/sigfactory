@@ -1701,6 +1701,10 @@ module Sigfactory
       # : (Frame) -> bool?
       def forwardable: (Frame) -> bool?
 
+      # Whether this Ruby, which is the one that runs the text, leaves a name
+      # as it is where an alias gives it the definition that it has.
+      ALIAS_KEPT: bool
+
       # An alias is a copy of the method as it is now, with its visibility.
       # The method of a superclass or a library is not in the text. Ruby
       # raises where there is none, so the alias is a method for sure, and

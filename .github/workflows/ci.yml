@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        ruby: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'push' && '["4.0"]' || '["3.4", "4.0"]') }}
+        ruby: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'push' && '["4.1"]' || '["4.0", "4.1"]') }}
         # sigfactory checks with scarp where its gem is installed, as it is
         # in this bundle, and with Steep anywhere else. A push or a pull
         # request has no inputs, so it runs scarp alone.
@@ -96,15 +96,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - name: Install the fixture's bundle
-        working-directory: test/fixture/shop
-        run: bundle install
-        env:
-          BUNDLE_FROZEN: "true"
+        uses: ./.github/actions/shop-bundle
       - run: bundle exec bin/test --shard=${{ matrix.shard }}/6
       - run: bundle exec ruby verification/contracts/contracts_test.rb
         if: matrix.shard == 0
@@ -139,15 +136,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
       - name: Install the fixture's bundle
-        working-directory: test/fixture/shop
-        run: bundle install
-        env:
-          BUNDLE_FROZEN: "true"
+        uses: ./.github/actions/shop-bundle
       # rbs comes from sigfactory's own bundle; the fixture's bundle has none.
       - name: Install the RBS collection
         working-directory: test/fixture/collection
@@ -166,9 +160,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           bundler-cache: true
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: git add --intent-to-add sig && git diff --exit-code sig
@@ -195,9 +189,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           bundler-cache: true
       - run: bundle exec rbs-inline --output=sig/generated lib
       - run: bundle exec scarp check --severity-level=hint
@@ -230,16 +224,15 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
+          # The base has to run too, and a base before Ruby 4.1 was supported
+          # never ends there. 4.1 once such bases are gone.
           ruby-version: "4.0"
           bundler-cache: true
       # A shop case boots a copy of the fixture, as the fixture tests do.
       - name: Install the fixture's bundle
-        working-directory: test/fixture/shop
-        run: bundle install
-        env:
-          BUNDLE_FROZEN: "true"
+        uses: ./.github/actions/shop-bundle
       # A pull request keys its cache on the base it compares with. The
       # Reviews workflow saves each push to main under its own code, which is
       # the base of the next pull request.
@@ -315,15 +308,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           bundler-cache: true
       - name: Install the fixture's bundle
-        working-directory: test/fixture/shop
-        run: bundle install
-        env:
-          BUNDLE_FROZEN: "true"
+        uses: ./.github/actions/shop-bundle
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
@@ -390,9 +380,9 @@ jobs:
           ref: 0c696b4ca7d8a6ca93176ccbaccc097fb277c819
           path: tydy
           persist-credentials: false
-      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
         with:
-          ruby-version: "3.4"
+          ruby-version: "4.1"
           bundler-cache: true
           working-directory: judge
       # The lines go into the summary as indented code, so a commit's subject

@@ -1,4 +1,4 @@
-{"rubies": ["3.4.10","4.0.6"], "places": [
+{"rubies": ["3.4.10","4.0.10","4.1.0"], "places": [
   {"method":"::Array#&","place":0,"asks":["to_ary"],"passes":[],"any":false,"shapes":["1","1&"]},
   {"method":"::Array#*","place":0,"asks":["::Integer | ::String | ::_ToInt | ::_ToStr"],"passes":[],"any":false,"shapes":["1","1&"]},
   {"method":"::Array#+","place":0,"asks":["to_ary"],"passes":[],"any":false,"shapes":["1","1&"]},
@@ -164,7 +164,6 @@
   {"method":"::IO#gets","place":0,"asks":["::Integer | ::String | ::_ToInt | ::_ToStr"],"passes":["nil"],"any":false,"shapes":["1","1&","2","2&"]},
   {"method":"::IO#gets","place":1,"asks":["to_int"],"passes":["nil"],"any":false,"shapes":["2","2&"]},
   {"method":"::IO#ioctl","place":0,"asks":["to_int"],"passes":[],"any":false,"shapes":["2","2&"]},
-  {"method":"::IO#ioctl","place":1,"asks":["to_str"],"passes":[],"any":false,"shapes":["2","2&"]},
   {"method":"::IO#lineno=","place":0,"asks":["to_int"],"passes":[],"any":false,"shapes":["1","1&"]},
   {"method":"::IO#pathconf","place":0,"asks":["to_int"],"passes":[],"any":false,"shapes":["1","1&"]},
   {"method":"::IO#pos=","place":0,"asks":["to_int"],"passes":[],"any":false,"shapes":["1","1&"]},

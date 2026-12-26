@@ -1,0 +1,3 @@
+- sigfactory runs on Ruby 4.1. Before, reading an app there could go on forever, at the first method whose definition holds a block. The signatures have the methods Ruby 4.1 adds, such as `Integer#bit_count` on a Duration.
+- Ruby 3.4 is no longer tested. The gem still installs there, but nothing shows that it works. Use Ruby 4.0 or 4.1.
+- In an app that loads its models as it boots, sigfactory records what `delegate_missing_to`, `scope` and `enum` are given where the app's lock names another version of Bundler than the installed Ruby brings. Bundler then starts the process a second time, and the recorder was missing there.

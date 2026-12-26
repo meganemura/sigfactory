@@ -122,6 +122,6 @@ class FormWritesTest < Minitest::Test
   # The folder the shop's bundle is installed in, as its settings say.
   def bundle
     config = File.join(Shop::DIR, ".bundle/config")
-    File.file?(config) ? File.read(config)[/BUNDLE_PATH: "(.*)"/, 1].to_s : "none"
+    (File.read(config)[/^BUNDLE_PATH: "?([^"\n]+)/, 1] if File.file?(config)) || "none"
   end
 end

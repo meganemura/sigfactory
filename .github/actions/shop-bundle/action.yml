@@ -1,0 +1,31 @@
+name: Install the shop's bundle
+description: Installs the bundle of test/fixture/shop, from a cache where one is kept
+
+# nokogiri and sqlite3 publish no binary for a new Ruby in its first weeks, so
+# the bundle builds them from source. That takes over a minute, and some 30
+# jobs of a round install the bundle. setup-ruby's cache holds one bundle
+# alone, sigfactory's own.
+#
+# A job calls it after actions/checkout and ruby/setup-ruby.
+runs:
+  using: composite
+  steps:
+    - id: ruby
+      shell: bash
+      run: |
+        ruby -e 'puts "version=#{RUBY_VERSION}-#{RUBY_PLATFORM}"' >> "$GITHUB_OUTPUT"
+        . /etc/os-release && echo "os=$ID$VERSION_ID" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/shop-bundle
+        key: shop-bundle-${{ steps.ruby.outputs.os }}-${{ steps.ruby.outputs.version }}-${{ hashFiles('test/fixture/shop/Gemfile.lock') }}
+    # The settings are the shop's own and not the environment's, since the
+    # tests and bin/probe run in copies of the shop, which take them along.
+    - shell: bash
+      working-directory: test/fixture/shop
+      env:
+        BUNDLE_GEMFILE: Gemfile
+      run: |
+        bundle config set --local path "$HOME/shop-bundle"
+        bundle config set --local frozen true
+        bundle install

@@ -339,7 +339,7 @@ nothing about unverified methods outside that denominator.
 
 Each issue in [the verification queue](https://github.com/meganemura/sigfactory/issues?q=is%3Aissue+is%3Aopen+label%3A%22queue%3A+verified-rbs%22)
 includes the base, allowed edits, statement or behavior, examples and checks.
-Use Ruby 3.4 and an authenticated GitHub CLI with issue comment access.
+Use Ruby 4.1 and an authenticated GitHub CLI with issue comment access.
 Read [AGENTS.md](../AGENTS.md) and the issue. No separate coordination
 service is needed. Use a unique name and keep it for the whole assignment.
 

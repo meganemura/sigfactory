@@ -5,6 +5,5 @@ module ObjectSpace
 
   class InternalObjectWrapper
     def type: () -> Symbol
-    def internal_object_id: () -> Integer
   end
 end

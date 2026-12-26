@@ -369,6 +369,18 @@ class OutlineTest < Minitest::Test
     RUBY
   end
 
+  # A class kept the name as it was before Ruby 4.1, and a module never did.
+  def test_an_alias_of_the_definition_the_name_has_is_what_this_ruby_makes_of_it
+    %w[class module].each_with_index do |kind, index|
+      name = "AliasedAgain#{index}"
+      text = "#{kind} #{name}\n  def price = 1\n  private alias_method :cost, :price\n  alias cost price\nend\n"
+      eval(text, TOPLEVEL_BINDING)
+      read = Sigfactory::Outline.of(text).first.defined_methods.find { _1.name == "cost" }
+
+      assert_equal Object.const_get(name).private_method_defined?(:cost) ? "private" : "public", read.visibility, text
+    end
+  end
+
   def test_an_alias_copies_the_method_with_its_visibility
     assert_equal [
       "public cost [[\"req\", \"parcel\"]]", "private fee [[\"req\", \"parcel\"]]", "public name [[\"rest\", \"*\"], [\"keyrest\", \"**\"], [\"block\", \"&\"]]",

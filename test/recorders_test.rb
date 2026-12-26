@@ -17,6 +17,19 @@ class RecordersTest < Minitest::Test
       def self.shipped = [7]
   RUBY
 
+  # Starts the process again with the script and its arguments alone, as
+  # Bundler does where the lock names another version of it. Bundler runs
+  # the script by its first line. A Ruby that the app starts beside itself
+  # may hold another ActiveRecord::Base, where nothing is to record.
+  AGAIN = <<~RUBY
+    #!/usr/bin/env ruby
+    exec({ "STARTED" => "1" }, RbConfig.ruby, __FILE__, *ARGV) unless ENV["STARTED"]
+    abort "no child" unless system(RbConfig.ruby, "-e", "module ActiveRecord; class Base; end; end")
+    APP_PATH = File.expand_path("../config/application", __dir__)
+    require_relative "../config/boot"
+    require "rails/commands"
+  RUBY
+
   # A library that keeps Rails' def under another name and calls it from
   # its own. A module put in front of both would be called without end.
   ALIASED = <<~RUBY
@@ -30,7 +43,8 @@ class RecordersTest < Minitest::Test
 
   def test_an_app_that_loads_eagerly_has_the_same_models
     Shop.require!(self)
-    lazy, eager, aliased = [{}, { "eager.rb" => "Rails.application.config.eager_load = true\n" }, { "eager.rb" => "Rails.application.config.eager_load = true\n", "aliased.rb" => ALIASED }].map { models(_1) }
+    eager_load = { "config/initializers/eager.rb" => "Rails.application.config.eager_load = true\n" }
+    lazy, eager, aliased = [{}, eager_load.merge("bin/rails" => AGAIN), eager_load.merge("config/initializers/aliased.rb" => ALIASED)].map { models(_1) }
 
     order = lazy.find { _1.fetch("name") == "Order" }
     refute_empty order.fetch("enums")
@@ -46,12 +60,12 @@ class RecordersTest < Minitest::Test
     assert_equal order.fetch("untyped"), kept.fetch("untyped").reject { _1.fetch("subject") == "scope scope_as_rails_has_it" }
   end
 
-  def models(initializers)
+  def models(files)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       path = File.join(dir, "app/models/order.rb")
       File.write(path, File.read(path).sub(/^  enum :status, .*\n/) { "#{_1}  #{SCOPES}" })
-      initializers.each { |name, text| File.write(File.join(dir, "config/initializers", name), text) }
+      files.each { |name, text| File.write(File.join(dir, name), text) }
       status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
       JSON.parse(out).fetch("models")

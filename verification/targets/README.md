@@ -37,6 +37,7 @@ The last stage of the pipeline is `with_candidates` in `<output folder>/portable
 The script needs:
 
 - Ruby and Bundler on the PATH, with `LANG=C.UTF-8`. The script writes the running versions into its own copy and leaves the submodule unchanged.
+  CI runs the targets on Ruby 4.0. Ruby 4.1 cannot install their locks, which name the published binaries of nokogiri and sqlite3 alone. Writebook pins Ruby 3.4, so its booted copy gets the `benchmark` gem, which Ruby 4.0 no longer finds by itself.
 - The network, the first time, to fetch the gems.
 - For CodeTriage, a Postgres server and an empty database, named in `SIGFACTORY_POSTGRES_URL`, such as `postgres://<user>:<password>@localhost/<database>`. The conformance of its datetime columns makes and drops a table of its own there. Set the variable in your shell: the script holds no password.
   Lobsters needs no server: its booted copy loads its schema into SQLite.
