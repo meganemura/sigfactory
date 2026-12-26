@@ -577,6 +577,7 @@ module Sigfactory
 
       looked_up = Set.new #: Set[String]
       dynamic = false
+      sources = Set.new #: Set[String]
       texts.each do |path, text|
         next unless text.include?("instance_method")
 
@@ -611,6 +612,11 @@ module Sigfactory
             case part
             when Prism::ModuleNode, Prism::ClassNode then structural << part.constant_path
             when Prism::CallNode
+              receiver = part.receiver
+              if %i[instance_method public_instance_method included_modules ancestors].include?(part.name) &&
+                 (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode))
+                sources << receiver.name.to_s
+              end
               if part.receiver.nil? && %i[include prepend extend].include?(part.name)
                 structural.merge(part.arguments&.arguments || [])
               end
@@ -623,15 +629,54 @@ module Sigfactory
           end
         end
       end
-      unless looked_up.empty?
-        Redefined.definitions(texts).each do |place|
-          next unless place.names&.any? { |key| key.is_a?(String) ? looked_up.include?(key) : looked_up.any? { key.match?(_1) } }
+      # A class can supply the module through the owner of an inherited
+      # method, or by letting a caller search its included modules.
+      unless sources.empty?
+        texts.each do |path, text|
+          next unless text.include?("include") || text.include?("prepend")
 
-          place.owners&.each { |owner| found << owner.split("::").last.to_s }
+          Outline.of(text, path: path).each do |space|
+            next unless sources.include?(space.name.split("::").last.to_s)
+
+            space.includes.each { |ref| found << ref.path.split("::").last.to_s }
+          end
+        end
+      end
+      unless looked_up.empty?
+        lengths = dynamic ? looked_up.map(&:bytesize).uniq.sort : [] #: Array[Integer]
+        Redefined.definitions(texts).each do |place|
+          named = place.names&.any? do |key|
+            key.is_a?(String) ? assembled?(key, looked_up, lengths) : looked_up.any? { key.match?(_1) }
+          end
+          place.owners&.each do |owner|
+            last = owner.split("::").last.to_s
+            found << last if named || (dynamic && assembled?(last, looked_up, lengths))
+          end
         end
       end
       found
     end
+
+    # A dynamic lookup can join literal pieces of either name. Keep
+    # reachable offsets so overlapping pieces need no backtracking.
+    #: (String, Set[String], Array[Integer]) -> bool
+    def self.assembled?(name, pieces, lengths)
+      return true if pieces.include?(name)
+      return false if lengths.empty? || name.empty?
+
+      offsets = Set[0]
+      name.bytesize.times do |start|
+        next unless offsets.include?(start)
+
+        lengths.each do |size|
+          break if start + size > name.bytesize
+
+          offsets << start + size if size.positive? && pieces.include?(name.byteslice(start, size).to_s)
+        end
+      end
+      offsets.include?(name.bytesize)
+    end
+    private_class_method :assembled?
 
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
