@@ -25,6 +25,12 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader inventory(): Array[Redefined::Definition]
+
+      attr_reader named(): Hash[[ String, Integer ], String]
+
+      attr_reader other_each(): bool
+
       attr_reader inputs(): Inputs?
 
       attr_reader decisions(): Results::Decisions
@@ -43,12 +49,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -304,8 +310,8 @@ module Sigfactory
       def guarded_write?: (HandLines::Claim, Inputs?) -> bool
 
       # Only this definition's body benefits. The call itself still happened.
-      # : (HandLines::Claim, Inputs?) -> [String, Array[String]]?
-      def entry: (HandLines::Claim, Inputs?) -> [ String, Array[String] ]?
+      # : (HandLines::Claim, Judged) -> [String, Array[String]]?
+      def entry: (HandLines::Claim, Judged) -> [ String, Array[String] ]?
 
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
@@ -316,8 +322,13 @@ module Sigfactory
       private
 
       # Evaluating a message must not publish self or exit before the write.
-      # : (Prism::StatementsNode?) -> bool
-      def literal_raise?: (Prism::StatementsNode?) -> bool
+      # : (Prism::StatementsNode?, Symbol) -> bool
+      def simple_raise?: (Prism::StatementsNode?, Symbol) -> bool
+
+      # Interpolation runs only on the failing branch. Permit a read of
+      # the rejected argument, never an assignment or an arbitrary send.
+      # : (Prism::Node, Symbol) -> bool
+      def message?: (Prism::Node, Symbol) -> bool
 
       # : (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
       def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool

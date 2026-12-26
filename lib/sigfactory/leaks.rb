@@ -33,6 +33,9 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :inventory, #: Array[Redefined::Definition]
+      :named, #: Hash[[String, Integer], String]
+      :other_each, #: bool
       :inputs, #: Inputs?
       :decisions, #: Results::Decisions
       :more, #: Hash[[String, String, String], Array[String]]
@@ -407,7 +410,7 @@ module Sigfactory
         guards.fetch([claim.kind, key], []).each do |at, why|
           found << ["unread", at, why]
         end
-        if !found.empty? && %w[argument rest].include?(role) && (entry = roots.entry(claim, judged.inputs))
+        if !found.empty? && %w[argument rest].include?(role) && (entry = roots.entry(claim, judged))
           site, writes = entry
           entries << [claim, site]
           found.clear
@@ -907,7 +910,7 @@ module Sigfactory
           value = store.value
           next unless value.is_a?(Prism::LocalVariableReadNode) && node.parameters&.slice == value.name.to_s
           next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, write.path)
-          next unless literal_raise?(guard.statements) && guard.predicate.is_a?(Prism::CallNode)
+          next unless simple_raise?(guard.statements, value.name) && guard.predicate.is_a?(Prism::CallNode)
           next unless guard.predicate.receiver.is_a?(Prism::ConstantReadNode)
 
           found = accepts?(guard.predicate, value.name, write.path, claim.type, initialization: true)
@@ -916,13 +919,32 @@ module Sigfactory
       end
 
       # Only this definition's body benefits. The call itself still happened.
-      #: (HandLines::Claim, Inputs?) -> [String, Array[String]]?
-      def entry(claim, inputs)
+      #: (HandLines::Claim, Judged) -> [String, Array[String]]?
+      def entry(claim, judged)
+        inputs = judged.inputs
         return unless inputs && claim.parameter
         owner = "::#{claim.owner}"
         defs = inputs.results.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
         result = defs.first
         return unless defs.one? && result
+
+        return if judged.named.key?([result.path, result.line])
+
+        # The checker may see only the ordinary def. Count every way the
+        # application can install another body, including on one object.
+        candidates = judged.inventory.select do |definition|
+          next false if !definition.singleton.nil? && definition.singleton != claim.singleton
+          owners = definition.owners
+          next false if owners && (owners & [claim.owner, Redefined::ANY, Redefined::OBJECT]).empty?
+
+          # As in ClosedWorld, a prepend contributes its module's own
+          # definitions and a computed load contributes the loaded texts.
+          next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) unless definition.names
+
+          ClosedWorld.gives?(definition, claim.name)
+        end
+        only = candidates.first
+        return unless candidates.one? && only && only.def && only.path == result.path && only.line == result.line
 
         methods = inputs.methods.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
         return if methods.empty? && claim.name != "initialize"
@@ -945,7 +967,7 @@ module Sigfactory
         if claim.kind == "rest"
           return unless params.rest.is_a?(Prism::RestParameterNode) && params.rest.name == local && params.requireds.size == claim.number
           return unless first.is_a?(Prism::CallNode) && first.name == :each && !first.arguments && first.receiver.is_a?(Prism::LocalVariableReadNode) && first.receiver.name == local
-          return if inputs.results.any? { _1.name == "each" && _1.owner == "::Array" }
+          return if judged.other_each
           each = @calls.fetch([result.path, first.location.start_line, "each"], [])
           return unless each.one? && each.first.reached == ["::Array#each"]
           block = first.block
@@ -960,10 +982,23 @@ module Sigfactory
           param = claim.number ? params.requireds[claim.number] : params.keywords.find { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == local }
           return unless (param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::RequiredKeywordParameterNode)) && param.name == local
 
-          guard = first
+          # Only skip a check of another required parameter. Its success
+          # path reads just that parameter and runs the built-in class test.
+          guard = node.body.body.find do |statement|
+            next true unless statement.is_a?(Prism::UnlessNode) && !statement.else_clause
+            test = statement.predicate
+            next true unless test.is_a?(Prism::CallNode) && test.receiver.is_a?(Prism::ConstantReadNode)
+            other = test.arguments&.arguments&.first
+            next true unless other.is_a?(Prism::LocalVariableReadNode) && other.name != local
+            next true unless params.requireds.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == other.name } ||
+              params.keywords.any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == other.name }
+
+            !raises?(statement.statements, result.path) || !simple_raise?(statement.statements, other.name) ||
+              !accepts?(test, other.name, result.path, test.receiver.slice, initialization: true)
+          end
           checked = local
         end
-        return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && literal_raise?(guard.statements)
+        return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && simple_raise?(guard.statements, checked)
         return unless accepts?(guard.predicate, checked, result.path, claim.type)
 
         writes = [] #: Array[String]
@@ -1045,18 +1080,35 @@ module Sigfactory
       private
 
       # Evaluating a message must not publish self or exit before the write.
-      #: (Prism::StatementsNode?) -> bool
-      def literal_raise?(statements)
+      #: (Prism::StatementsNode?, Symbol) -> bool
+      def simple_raise?(statements, local)
         call = statements&.body&.first
         return false unless call.is_a?(Prism::CallNode)
 
         args = call.arguments&.arguments || []
         return true if args.empty?
-        return true if args.one? && args.first.is_a?(Prism::StringNode)
+        return true if args.one? && message?(args.first, local)
 
         exception, message = args
         !exception.nil? && args.size <= 2 && %w[TypeError ArgumentError RuntimeError StandardError].include?(exception.slice.delete_prefix("::")) &&
-          (message.nil? || message.is_a?(Prism::StringNode))
+          (message.nil? || message?(message, local))
+      end
+
+      # Interpolation runs only on the failing branch. Permit a read of
+      # the rejected argument, never an assignment or an arbitrary send.
+      #: (Prism::Node, Symbol) -> bool
+      def message?(message, local)
+        return true if message.is_a?(Prism::StringNode)
+        return false unless message.is_a?(Prism::InterpolatedStringNode) && @class_tests&.inspect_replaced? == false
+
+        message.parts.all? do |part|
+          next true if part.is_a?(Prism::StringNode)
+          next false unless part.is_a?(Prism::EmbeddedStatementsNode) && part.statements&.body&.one?
+
+          read = part.statements&.body&.first
+          read.is_a?(Prism::CallNode) && read.name == :inspect && !read.arguments && !read.block &&
+            read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == local
+        end
       end
 
       #: (Prism::Node, Symbol, String, String, ?initialization: bool) -> bool
