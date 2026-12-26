@@ -12,6 +12,7 @@ require_relative "../redefined"
 require_relative "../trees"
 require_relative "reassigned"
 require_relative "collection_flow"
+require_relative "written_values"
 require_relative "../next_values"
 
 module Sigfactory
@@ -476,8 +477,21 @@ module Sigfactory
           case node
           when Prism::InstanceVariableWriteNode then names << node.name.to_s
           when Prism::CallNode
-            on = node.receiver
-            names << on.slice if on && CollectionFlow::MUTATORS.include?(node.name)
+            on = WrittenValues.unwrapped(node.receiver)
+            next unless on
+
+            method = node.name
+            if SENDERS.include?(method)
+              (node.arguments&.arguments || []).each do |argument|
+                sent = CollectionFlow.literal_name(argument)
+                break unless sent
+
+                method = sent
+                break unless SENDERS.include?(method)
+              end
+            end
+            # An unresolved send can also name a mutator.
+            names << on.slice if SENDERS.include?(method) || CollectionFlow::MUTATORS.include?(method)
           end
         end
       end
