@@ -92,6 +92,10 @@ If a run fails to load the project or
 parse RBS, fix that before comparing the reports. A plain
 `sigfactory check --frozen` can recompute the rounds when the draft changes.
 
+The tool reads standard library names saved by the last boot. Check that
+the Steepfile covers all intended source folders. A file outside the
+target supplies no caller evidence.
+
 The tool uses scarp when available, otherwise Steep. It copies signatures
 into a temporary directory and removes generated definitions of the same
 methods and instance variables there. This avoids duplicate definitions.

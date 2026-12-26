@@ -30,6 +30,24 @@ class CheckHandTest < Minitest::Test
     RBS::Parser.parse_signature(copy)
   end
 
+  def test_standard_library_from_saved_facts
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory .sigfactory])
+        File.write("Steepfile", "target :app do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+        File.write("lib/item.rb", "class Item\n  def label = 1\nend\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\n  include MonitorMixin\nend\n")
+        File.write("sig/item.rbs", "class Item\n  def label: () -> String\nend\n")
+        File.write(".sigfactory/facts.json", JSON.generate(libraries: { loaded: ["monitor"] }))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new)
+        assert_includes out.string, "lib/item.rb:"
+        refute_includes out.string, "MonitorMixin"
+        refute_includes out.string, "none of it is checked"
+      end
+    end
+  end
+
   def test_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
