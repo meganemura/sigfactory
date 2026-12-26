@@ -61,6 +61,20 @@ FORMS = {
                                   inner: "FOUND = def set_NAME = super\ndef go_NAME = send(FOUND)"),
   "bycallbackself" => Form.new(concern: "module HasName\n  extend ActiveSupport::Concern\n  included { before_action :set_NAME, only: :show }\n  def set_NAME\n    #{READ}\n  end\nend\n", index: "go_NAME",
                                files: { "app/models/goes_NAME.rb" => "module GoesName\n  def set_NAME = super\n  def go_NAME = method(GoesName.instance_methods(false).min_by(&:size) == :go_NAME ? GoesName.instance_methods(false).max_by(&:size) : :to_s).call\nend\n" }, inner: "include GoesName"),
+  # The read stands in a block, and its value goes to a def.
+  "blockown" => Form.new(head: "", inner: "before_action { keep_NAME(params[:id]) }\ndef keep_NAME(given) = @NAME = given", index: "1"),
+  "blockdo" => Form.new(head: "", inner: "before_action do |one|\n  keep_NAME(params[:id])\nend\ndef keep_NAME(given)\n  @NAME = given\nend", index: "1"),
+  "blockother" => Form.new(head: "", inner: "before_action do |one|\n  one.keep_NAME(one.params[:id])\nend\ndef keep_NAME(given)\n  @NAME = given\nend", index: "1"),
+  "blocklambda" => Form.new(head: "", inner: "before_action -> { keep_NAME(params[:id]) }\ndef keep_NAME(given) = @NAME = given", index: "1"),
+  "blockif" => Form.new(head: "", inner: "before_action(:look_NAME, if: -> { keep_NAME(params[:id]) })\ndef look_NAME = 1\ndef keep_NAME(given) = @NAME = given", index: "1"),
+  "blockrescue" => Form.new(head: "", inner: "rescue_from(ArgumentError) do |e|\n  keep_NAME(params[:id])\n  head :ok\nend\ndef keep_NAME(given)\n  @NAME = given\nend", index: "raise ArgumentError"),
+  "blockconcern" => Form.new(concern: "module HasName\n  extend ActiveSupport::Concern\n  included do\n    before_action do\n      keep_NAME(params[:id])\n    end\n  end\n  def keep_NAME(given)\n    @NAME = given\n  end\nend\n", index: "1"),
+  "blockdefine" => Form.new(head: "", inner: "define_method(:find_NAME) do\n  keep_NAME(params[:id])\nend\ndef keep_NAME(given)\n  @NAME = given\nend"),
+  "blockdefinein" => Form.new(concern: "module HasName\n  extend ActiveSupport::Concern\n  included do\n    define_method(:find_NAME) { keep_NAME(params[:id]) }\n  end\n  def keep_NAME(given)\n    @NAME = given\n  end\nend\n"),
+  "blockconcernline" => Form.new(concern: "module HasName\n  extend ActiveSupport::Concern\n  included { before_action { keep_NAME(params[:id]) } }\n  def keep_NAME(given)\n    @NAME = given\n  end\nend\n", index: "1"),
+  "blockconcernlib" => Form.new(files: { "lib/has_NAME.rb" => "module HasName\n  extend ActiveSupport::Concern\n  included { before_action { keep_NAME(params[:id]) } }\n  def keep_NAME(given)\n    @NAME = given\n  end\nend\n", "config/initializers/NAME.rb" => "require Rails.root.join(\"lib/has_NAME\").to_s\n" }, index: "1"),
+  "righthandon" => Form.new(head: "", inner: "before_action :look_NAME\ndef look_NAME = take_NAME(params)\ndef take_NAME(given)\n  @NAME = given[:id]\nend", index: "1", routes: "resources :NAMEs, only: :show"),
+  "rightblock" => Form.new(head: "", inner: "before_action :look_NAME\ndef look_NAME = keep_NAME(params[:id])\ndef keep_NAME(given) = @NAME = given", index: "1", routes: "resources :NAMEs, only: :show"),
   # Two concerns have a def of the callback's name (Has reads the key, Inner does not), and Has's runs for `index` all the same.
   "righttwo" => Form.new(concern: ON_SHOW, head: "include InnerName\n  include HasName", files: TWO, index: "1", routes: "resources :NAMEs, only: %i[index show]"),
   "twoown" => Form.new(concern: ON_SHOW, head: "include InnerName\n  include HasName\n  before_action :set_NAME", files: TWO, index: "1"),
@@ -108,7 +122,8 @@ names.each do |name|
   held = facts.select { _1["controller"].downcase.include?(name) }.map { "#{_1["controller"]}: #{_1["names"][/:\w+/]}" }
   types = found.map { "#{_1["owner"]} #{_1["type"] || "untyped"}" }.join(", ")
   # A query gives a path with no :id any value under the key, and nil where there is none.
-  wrong = found.any? { _1["type"].to_s.match?(/String/) }
+  # A type that holds a list too, as that of every value of a query, is right.
+  wrong = found.any? { _1["type"].to_s.match?(/String/) && !_1["type"].to_s.match?(/Array|untyped/) }
   verdict = name.start_with?("right") ? (wrong || own&.fetch("type", nil) ? "ok   " : "LOST ") : (wrong ? "TYPED" : "ok   ")
   puts "      #{(found.first || own).to_h["reason"].to_s[0, 230]}" if verdict == "LOST "
   puts "#{verdict} #{name}: #{types.empty? ? "no row" : types}; own #{own && own["type"] || "untyped"}; #{held.join(", ")}"
