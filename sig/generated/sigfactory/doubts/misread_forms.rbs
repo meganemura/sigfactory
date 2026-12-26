@@ -114,6 +114,13 @@ module Sigfactory
     # : (Prism::Node) -> Set[Integer]
     def self.left_behind: (Prism::Node) -> Set[Integer]
 
+    # In x&.size and 1 and y the checkers can lose nil from the local
+    # even when y does not leave. A literal boolean or nil in the middle
+    # keeps both paths, as does a read of an instance variable.
+    # @rbs node: Prism::AndNode
+    # : (Prism::AndNode) -> bool
+    def self.chain?: (Prism::AndNode) -> bool
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Prism::AndNode?
     def self.conjunction: (Prism::Node?) -> Prism::AndNode?

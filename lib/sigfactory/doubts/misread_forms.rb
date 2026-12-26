@@ -76,7 +76,7 @@ module Sigfactory
       return NextValues::NONE unless blocks || safe || taken.any? || left.any?
 
       reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
-      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || ("it leaves with a safe call and `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) || (unread_write(node) if safe) || ("it reads a receiver again after a safe call with `and`" if node.is_a?(Prism::AndNode) && left.include?(node.location.start_offset)) }
       return within unless taken.value?(true)
 
       # Where the def alone gives the value, no write in it holds it.
@@ -197,7 +197,7 @@ module Sigfactory
         nodes = [[scope, false]] #: Array[[Prism::Node, bool]]
         nodes.each do |node, again|
           again ||= [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode].any? { node.is_a?(_1) }
-          if node.is_a?(Prism::AndNode) && leaves?(node.right)
+          if node.is_a?(Prism::AndNode) && (leaves?(node.right) || chain?(node))
             ands << [node, again]
           elsif node.is_a?(Prism::OrNode) && leaves?(node.right)
             # !(a&.m and b) or return leaves on the same path.
@@ -217,6 +217,19 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # In x&.size and 1 and y the checkers can lose nil from the local
+    # even when y does not leave. A literal boolean or nil in the middle
+    # keeps both paths, as does a read of an instance variable.
+    # @rbs node: Prism::AndNode
+    #: (Prism::AndNode) -> bool
+    def self.chain?(node)
+      inner = conjunction(node.left) or return false
+      case inner.right
+      when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then false
+      else safe_receivers(inner.left).any? { _1.match?(/\A[[:lower:]_][[:alnum:]_]*\z/) }
+      end
     end
 
     # @rbs node: Prism::Node?
