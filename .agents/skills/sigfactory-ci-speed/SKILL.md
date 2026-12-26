@@ -22,6 +22,7 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 ## Traps
 
 - Separate cache hits from fresh work. A fast skipped job proves nothing.
+- Check scheduled runs for zero jobs. Two of fourteen were cancelled before starting. Keep nightly CI separate from pushes and limit its two large matrices to three concurrent jobs each. One night used 28 runners at once. Replaying the same durations at these limits peaked at ten and took about 72 minutes instead of 23. Compare actual wall time and concurrent runners after rollout.
 - Shared cores and duplicated caches can erase parallel gains.
 - Count cancelled draft runs as well as completed runs. Sum start-to-finish time only for jobs assigned a runner. A queued job can have a start timestamp without ever running.
 - A draft defers the CI workload until ready for review. Check both events on the same commit. The draft gate must fail even when its dependencies skip.
