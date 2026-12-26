@@ -19,6 +19,22 @@ class PatchLeaksTest < Minitest::Test
     assert_equal [[], 1], Sigfactory::PatchLeaks.compare(before, [])
   end
 
+  def test_a_rule_without_a_location_follows_only_a_unique_method_rename
+    before = { "lib/desk.rb" => "class Desk\n  def title = nil\nend" }
+    after = { "lib/desk.rb" => "class Desk\n  def label = nil\nend" }
+    original, renamed = %w[title label].map do |name|
+      leak = entry(name:).leak.with(kind: "rule", what: "the rules give `nil`", at: nil)
+      Sigfactory::PatchLeaks.entries([leak]) { nil }.first
+    end
+    names = Sigfactory::PatchLeaks.renames(before, after)
+    assert_equal [[], 0], Sigfactory::PatchLeaks.compare([original], [renamed], renames: names)
+    ["def label = false", "def self.label = nil", "def label(x) = nil", "def label = nil\n  def extra = nil"].each do |body|
+      changed = { "lib/desk.rb" => "class Desk\n  #{body}\nend" }
+      names = Sigfactory::PatchLeaks.renames(before, changed)
+      assert_equal [[renamed], 1], Sigfactory::PatchLeaks.compare([original], [renamed], renames: names)
+    end
+  end
+
   def test_a_second_occurrence_is_new_and_a_different_parser_is_not_a_rename
     extra = entry(name: "other")
     assert_equal [[extra], 0], Sigfactory::PatchLeaks.compare([entry], [extra, entry(line: 9)])

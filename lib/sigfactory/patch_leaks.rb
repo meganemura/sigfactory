@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "leaks"
+require_relative "patched_signatures"
 
 module Sigfactory
   # A location explains a leak to the reader. It cannot identify a leak
@@ -90,10 +91,43 @@ module Sigfactory
       name
     end
 
+    # A rule can report a result without a source location. In that case
+    # the reason alone (for example, "the rules give nil") is too broad
+    # to identify a rename. Require an unambiguous pair of definitions
+    # with the same owner, receiver, parameters and body.
+    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.renames(before, after)
+      old = PatchedSignatures.defs(before)
+      now = PatchedSignatures.defs(after)
+      gone = old.except(*now.keys).values.group_by { identity(_1) }
+      added = now.except(*old.keys).values.group_by { identity(_1) }
+      names = {} #: Hash[String, String]
+      gone.each do |key, removed|
+        found = added[key]
+        next unless removed.one? && found&.one?
+
+        names[method_name(removed.fetch(0))] = method_name(found.fetch(0))
+      end
+      names
+    end
+
+    #: (PatchedSignatures::Def) -> [String, bool, String?, String?]
+    def self.identity(definition)
+      node = definition.node
+      [definition.owner, definition.name.start_with?("self."), node.parameters&.slice, node.body&.slice]
+    end
+
+    #: (PatchedSignatures::Def) -> String
+    def self.method_name(definition)
+      owner = definition.owner.delete_prefix("::")
+      name = definition.name
+      name.start_with?("self.") ? "#{owner}.#{name.delete_prefix("self.")}" : "#{owner}##{name}"
+    end
+
     # Match occurrences one for one. Prefer a surviving subject to a rename
     # so a second copy cannot consume the evidence for the original.
-    #: (Array[Entry], Array[Entry]) -> [Array[Entry], Integer]
-    def self.compare(before, after)
+    #: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [Array[Entry], Integer]
+    def self.compare(before, after, renames: {})
       left = before.dup
       fresh = after.dup
       [false, true].each do |rename|
@@ -101,7 +135,11 @@ module Sigfactory
           index = left.index do |old|
             next false unless old.leak.kind == item.leak.kind && old.leak.type == item.leak.type
 
-            if rename
+            if rename && !old.leak.at && !item.leak.at
+              prefix, separator, name = old.leak.subject.rpartition(" of ")
+              renamed = renames[name]
+              renamed && !separator.empty? && item.leak.subject == prefix + separator + renamed && reason(old) == reason(item)
+            elsif rename
               !item.source.empty? && shape(old) == shape(item) &&
                 reason(old).sub(old.source, "<source>") == reason(item).sub(item.source, "<source>")
             else

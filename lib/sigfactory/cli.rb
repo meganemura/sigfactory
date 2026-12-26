@@ -356,7 +356,12 @@ module Sigfactory
       return 2 unless before
 
       after = patch_entries(facts) or return 2
-      fresh, fixed = PatchLeaks.compare(before, after)
+      subjects = before.to_set { _1.leak.subject }
+      renames = {} #: Hash[String, String]
+      if after.any? { !_1.leak.at && !subjects.include?(_1.leak.subject) }
+        renames = PatchLeaks.renames(change.ruby_before(texts), texts)
+      end
+      fresh, fixed = PatchLeaks.compare(before, after, renames:)
       messages = fresh.map { PatchLeaks.advice(_1) }
       # A guard the checker cannot trust leaves the same leak on a rerun.
       if messages.any?
