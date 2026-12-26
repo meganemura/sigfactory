@@ -26,7 +26,7 @@ end
 
 **ハル**: `Customer.create!` の RBS では、`name` は `String`。`7` を渡すと、`sigfactory check` が見つける。
 
-**ソラ**: でも `SignUp.new.start(7)` のほうは、`name` が `untyped` だから、何も言われない。
+**ソラ**: じゃあ、`SignUp.new.start(7)` と書いたら?
 
 **ハル**: `start` は、`name` に何をしている?
 
@@ -164,7 +164,7 @@ example :
 
 ## 5. 本物で見る
 
-**ハル**: 本物の sigfactory を動かしてみよう。第8話の `infer_types` をオンにする。初期設定ではオフだよ。
+**ハル**: どちらのメソッドもまだ呼ばずに、Shop アプリで動かしてみよう。第8話の `infer_types` をオンにする。初期設定ではオフだよ。
 
 ```
 $ bundle exec sigfactory rbs
@@ -177,21 +177,29 @@ def polite: (_Needs_to_s name) -> …
 
 **ソラ**: `start` は `String`。`polite` は「`to_s` を持っているもの」。
 
-**ハル**: `start(7)` と `polite(7)` を書いて、`check` すると?
+**ハル**: 上の型は一部を省いたよ。`SignUp` はファイル名のコメントを省いて `app/services/sign_up.rb` に保存してね。次に `start(7)` と `polite(7)` を呼んで、`check` してみよう。指摘を一つ抜き出して、途中で改行したよ。
+
+```ruby
+# app/services/desk.rb
+class Desk
+  def run
+    SignUp.new.polite(7)
+    SignUp.new.start(7)
+  end
+end
+```
 
 ```
-app/services/desk.rb:4:21: [error]
-Cannot pass `Integer` as `name`:
-`SignUp#start` needs a value
-of type `String`
+app/services/sign_up.rb:3:27: [error]
+Customer.name takes String, not Integer.
 ```
 
-**ソラ**: `start(7)` だけ!
+**ソラ**: `start` の中だ。`create!` を呼ぶ行だね!
 
-**ハル**: :ok:
+**ハル**: うん。今度は呼び出しから、どちらの引数も `Integer` と分かった。`polite` は `create!` に渡す前に `to_s` で文字列にしているね。
 
 ::: note
-この型は、「呼ぶ人は `String` を渡して」というお願い。「中の `name` はかならず `String`」という保証ではない。型のわからない値は、今までどおり渡せるから。
+最初の `start` の型は、「呼ぶ人は `String` を渡して」というお願い。「中の `name` はかならず `String`」という保証ではない。型のわからない値は、今までどおり渡せるから。
 だから sigfactory は、引数をほかのことにも使っているメソッドには、この型を書かない。
 :::
 
@@ -205,7 +213,7 @@ of type `String`
 | 決まり | 今の証拠 |
 | --- | --- |
 | 渡すだけの引数は、渡す先と同じ型 | 模型の上で、Lean の証明 |
-| `belongs_to` に渡す引数は、そのクラス | 渡す先の契約(contract)に、Lean の証明 |
+| 第9話の `belongs_to` に渡す引数の型は `Customer` か `nil` | 渡す先の契約(contract)に、Lean の証明 |
 | かならず呼ぶメソッドを `interface` にする | テスト |
 | Ruby のコードから、上の形を読み取るところ | テスト |
 :::
@@ -219,7 +227,7 @@ of type `String`
 
 ::: summary ソラのまとめ
 - 引数をそのまま渡すだけなら、渡す先と同じ型と書いていい。`↔` は、広すぎも狭すぎもしないという意味。
-- 条件をゆるめられないことは、反例で示す。
+- 値を変えてから渡す場合まで含めると何が困るかを、反例で示した。
 - 型は、呼ぶ人へのお願い。値の保証ではない。
 - `infer_types` をオンにするとつく型で、初期設定ではオフ。第9話の `interface` の決まりには、まだ証明がない。
 :::

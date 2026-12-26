@@ -23,10 +23,10 @@ orders = Order.where(staus: "paid")
 **Haru**: `where` only writes down what to look for.
 Rails asks the database later, when you use the result.
 
-**Haru**: So the error comes later too.
+**Haru**: So the error comes later too. Here is its first line.
 
 ```
-SQLite3::SQLException: no such column: orders.staus
+SQLite3::SQLException: no such column: orders.staus:
 ```
 
 **Sora**: Then the first person to notice may be a user who opens the page.
@@ -114,6 +114,7 @@ flowchart TB
 | 6 to 9 | How sigfactory works |
 | 10 to 12 | Lean from zero, and what sigfactory proves with it |
 | 13 and 14 | How far it is today, and where it goes next |
+| 15 | How to check a type an agent writes |
 | More RBS, 1 to 5 | More of RBS, for when you want it |
 | More Lean, 1 to 6 | The proofs of sigfactory in detail |
 

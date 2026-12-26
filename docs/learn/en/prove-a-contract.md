@@ -23,13 +23,13 @@ end
 ```
 ActiveRecord::
   AssociationTypeMismatch:
-Customer(#4352) expected,
+Customer(#…) expected,
 got #<Coupon …>
 which is an instance of
-Coupon(#4336)
+Coupon(#…)
 ```
 
-**Sora**: "I want a `Customer`, and I got a `Coupon`." Rails stopped me. (I cut out the long middle part.)
+**Sora**: "I want a `Customer`, and I got a `Coupon`." Rails stopped me. (I left out the object IDs and the details of the coupon.)
 
 **Haru**: `Order` says `belongs_to :customer`. The method that sets that `customer` checks the class.
 

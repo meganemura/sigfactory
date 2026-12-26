@@ -59,13 +59,13 @@ Rails 8.1 以上で SQLite か PostgreSQL を使うアプリなら、データ�
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 636 files in sig/sigfactory
+wrote 640 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**ハル**: サンプルの Shop アプリでは、こうなる。1 分もかからなかった。
+**ハル**: 開発に使っている Ruby 4.1 で Shop アプリを動かしたときの出力を抜き出したよ。ファイルの数は Ruby のバージョンや使う gem によって変わるよ。
 
-**ソラ**: 636 個もファイルができてる。読まなきゃだめ?
+**ソラ**: 640 個もファイルができてる。読まなきゃだめ?
 
 **ハル**: 読まなくていい。sigfactory が書いて、sigfactory が直すファイルだから。手で直すこともない。
 
@@ -154,19 +154,19 @@ Order.where(customer: @customer, status: %w[paid shipped])
 
 **ソラ**: じゃあ、新しい RBS をコミットし忘れたら?
 
-**ハル**: 古いファイルの名前を教えて、止まる。
+**ハル**: 古いファイルの名前を教えて、止まる。環境の部分を省いて、途中で改行したよ。
 
 ```
 $ bundle exec sigfactory check --frozen
 sigfactory: sig/sigfactory/order.rbs is not
 what sigfactory rbs writes here
-(Ruby 4.0, RAILS_ENV development);
+…
 run sigfactory rbs and commit sig/sigfactory/
 ```
 
 **ハル**: だから、`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/` はコミットしておく。
 
-**ソラ**: 636 個のファイルも?
+**ソラ**: 640 個のファイルも?
 
 **ハル**: うん。そうすれば、アプリを起動しなくても型を読めるし、型がどう変わったかも差分で見える。
 アプリに聞いたメモの `facts.json` は git に入れない。なければ sigfactory が作り直す。

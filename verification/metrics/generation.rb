@@ -170,7 +170,7 @@ module Dashboard
 
         names << "#{label} #{cost['seconds']} s / #{(cost['peak_kib'] / 1024.0).round(1)} MiB peak RSS"
       end
-      "<li>#{NAMES.fetch(app)} · #{names.join(' · ')}</li>"
+      "<li#{AS_IS}>#{NAMES.fetch(app)} · #{names.join(' · ')}</li>"
     end
     <<~HTML
       <section class="overview" id="generate">
@@ -214,7 +214,7 @@ module Dashboard
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
         #{%(<details class="trend"><summary>Runtime and gem versions</summary><p>Single CI runs on Linux. Wall time includes Bundler startup. Peak RSS is the largest resident set reported by GNU time across processes, without adding concurrent workers.</p><ul>#{environment.join}</ul></details>) unless environment.empty?}
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
-        <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
+        <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults. When calls leave the class of a parameter unknown, sigfactory can sometimes write an RBS interface listing methods the body always calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
         #{generation_table(samples, "body")}</details>
         #{interface_note(samples)}
         #{coverage(history)}

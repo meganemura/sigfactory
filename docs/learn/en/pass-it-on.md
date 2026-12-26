@@ -26,7 +26,7 @@ end
 
 **Haru**: In the RBS of `Customer.create!`, `name` is a `String`. If you pass `7`, `sigfactory check` finds it.
 
-**Sora**: But for `SignUp.new.start(7)` it says nothing, because `name` is `untyped` there.
+**Sora**: What happens if I call `SignUp.new.start(7)` instead?
 
 **Haru**: What does `start` do with `name`?
 
@@ -165,7 +165,7 @@ example :
 
 ## 5. The real thing
 
-**Haru**: Let's run the real sigfactory. I turned on `infer_types`, the switch from chat 8. It is off by default.
+**Haru**: Let's run the real sigfactory. Before adding calls to either method, I turned on `infer_types`, the switch from chat 8. It is off by default.
 
 ```
 $ bundle exec sigfactory rbs
@@ -178,21 +178,29 @@ def polite: (_Needs_to_s name) -> …
 
 **Sora**: `start` takes a `String`. `polite` takes "something that has `to_s`".
 
-**Haru**: Now write `start(7)` and `polite(7)`, and run `check`.
+**Haru**: I shortened the signatures above. Save `SignUp` in `app/services/sign_up.rb` without a file name comment. Add calls to `start(7)` and `polite(7)` and run `check`. Here is the finding, wrapped to fit.
+
+```ruby
+# app/services/desk.rb
+class Desk
+  def run
+    SignUp.new.polite(7)
+    SignUp.new.start(7)
+  end
+end
+```
 
 ```
-app/services/desk.rb:4:21: [error]
-Cannot pass `Integer` as `name`:
-`SignUp#start` needs a value
-of type `String`
+app/services/sign_up.rb:3:27: [error]
+Customer.name takes String, not Integer.
 ```
 
-**Sora**: Only `start(7)`!
+**Sora**: That's inside `start`, on the line that calls `create!`!
 
-**Haru**: :ok:
+**Haru**: Yes. This time the calls let sigfactory infer `Integer` for both parameters. In `polite`, `to_s` turns it into a string before it reaches `create!`.
 
 ::: note
-This type asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
+The earlier type for `start` asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
 So sigfactory does not write this type when the method also uses the argument for something else.
 :::
 
@@ -206,7 +214,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 | Rule | What we have today |
 | --- | --- |
 | An argument that is only passed on has the type of the next place | A proof in Lean, about the model |
-| An argument that goes to a `belongs_to` has its class | A proof in Lean of the contract at that place |
+| The type for the `belongs_to` argument in chat 9 allows a `Customer` or `nil` | A proof in Lean of the contract at that place |
 | A method that is always called becomes an `interface` | Tests |
 | Reading these forms from Ruby code | Tests |
 :::
@@ -220,7 +228,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 
 ::: summary What Sora learned
 - When a method only passes an argument on, it can have the type of the next place. The `↔` says that this is not too wide and not too narrow.
-- A counterexample shows that the conditions cannot be weaker.
+- A counterexample shows what goes wrong if we allow the method to change the value before passing it on.
 - The type is a request to the caller. It is no promise about the value.
 - These types come with `infer_types`, which is off by default. The `interface` rule of chat 9 has no proof yet.
 :::

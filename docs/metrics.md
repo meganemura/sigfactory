@@ -106,7 +106,7 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 | `interface` | The slots with no class whose signature names only the methods the value needs. `typed` leaves them out, and `causes` counts them, since a cause still keeps the class unknown |
 | `by_kind` | `total`, `typed`, and `interface` for each kind: `results`, `parameters`, `ivars` |
 | `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
-| `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), which get a type once it goes away |
+| `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), where removing that cause may reveal another one |
 
 ## E. Refusals (`refusals`)
 
@@ -256,7 +256,7 @@ two on `app`, `revision`, and `key`.
 The page is in English at the root and in [Japanese](https://meganemura.github.io/sigfactory/ja/) under `ja/`, with a switch at the top right of both. `japanese.rb` makes the second from the first with the sentences of `page.ja.txt`, so both show the same numbers.
 The page draws at most ten charts, chosen to say what sigfactory gives an app, with one line per target:
 
-- Type slots: the share of the slots with a type, with the roadmap's gates at 70% (phase 2) and 100% (phase 3), and under it the counts by kind, what the typed slots stand on, and each cause with the slots it alone keeps untyped in each target (`slots`).
+- Type slots: the share of the slots with a type, with a goal of 100%, and under it the counts by kind, what the typed slots stand on, and each cause with the slots it alone keeps untyped in each target (`slots`).
 - Types: the share of the app's own methods with a type (`types`), with what the gem's types stand on under the first (`gamma`).
 - Truth of the check: the false findings and the share of places with a verdict, on the app and its tests together (`everything_on`).
 - Reach: the share of Ruby files the checker reads (`read`).
@@ -273,7 +273,7 @@ The page has one share, the places that are not `untyped`, so every number of th
 The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.
 Each chart has a table with the last value of each target and its change over a day. Hover a run to see each target's value there.
-A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs.
+A failed run is not drawn: a line goes on from the run before, a value from an earlier run says its time, and the folded health table lists the last twenty runs. Once a detailed report expires, its chart link points to the corresponding line in `kpi.jsonl`.
 A number that a run does not have shows its reason, never a zero. Every other number of this document stays in `kpi.jsonl` and in each run's document.
 The same workflow writes the README badges from the last run that did not fail: the share of methods with a type and the false findings. The Lean theorems come from the latest run, since a run that failed on an app still counts them. `badge-rename.json` is still written for links to it.
 

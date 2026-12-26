@@ -23,10 +23,10 @@ orders = Order.where(staus: "paid")
 **ハル**: `where` は「こう探す予定」というメモを作るだけなんだ。
 データベースに聞きに行くのは、結果を使うとき。
 
-**ハル**: だから、エラーはあとから出る。
+**ハル**: だから、エラーはあとから出る。最初の一行を見てみよう。
 
 ```
-SQLite3::SQLException: no such column: orders.staus
+SQLite3::SQLException: no such column: orders.staus:
 ```
 
 **ソラ**: 画面を開いた人が、最初に気づくかもしれないんだ。
@@ -113,6 +113,7 @@ flowchart TB
 | 第6話から第9話 | sigfactory のしくみ |
 | 第10話から第12話 | Lean をゼロから。sigfactory が何を証明しているか |
 | 第13話、第14話 | 今どこまで来て、どこへ向かうか |
+| 第15話 | エージェントが書いた型を確かめる |
 | RBS 発展編 1 から 5 | RBS のもう少し先。読みたくなったときに |
 | Lean 発展編 1 から 6 | sigfactory の証明を、もっとくわしく |
 

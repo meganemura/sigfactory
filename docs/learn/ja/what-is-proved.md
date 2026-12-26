@@ -147,7 +147,7 @@ Lean が動くのは、sigfactory を作っているときだけ。だから、L
 
 **ソラ**: 「Verified」は、「全部正しい」という意味じゃないんだ。
 
-**ハル**: 今は、契約の型について、選び方、引っこめ方、RBS に書かれたかの調べ方に証明がある、という意味。ほかは、まだ証明していない。
+**ハル**: 今は、契約の型について、選び方、引っこめ方、RBS に書かれたかの調べ方に証明がある、という意味。型ができるすべての経路をこの証明でカバーしているわけではないよ。
 くわしい境目は [文書](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md) にもある。証明の中身は、[Lean 発展編](prove-a-contract.md) で話すよ。
 
 ::: unpin

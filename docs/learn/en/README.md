@@ -5,6 +5,7 @@ Sora has written a little Rails and asks the questions. Haru knows sigfactory an
 
 Types, RBS, proofs, and Lean are all explained from zero.
 Chats 1 to 3 are about RBS, 4 and 5 about using sigfactory, 6 to 9 about how it works, 10 to 12 about Lean, and 13 and 14 about today and the road ahead.
+Chat 15 follows a promise from an agent to a check in the shop.
 If you want to try it now, read chat 1 and go on to chat 4.
 
 At the end there are two sets of extra chats.

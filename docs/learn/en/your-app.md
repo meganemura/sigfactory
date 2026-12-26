@@ -59,13 +59,13 @@ Keep the database running if those files do not settle every table (a database v
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 636 files in sig/sigfactory
+wrote 640 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
-**Haru**: This is what the sample shop app prints. It took less than a minute.
+**Haru**: These are excerpts from the sample shop app on Ruby 4.1, the version used for development. The file count can change with the Ruby version and the gems in the bundle.
 
-**Sora**: 636 files! Do I have to read them?
+**Sora**: 640 files! Do I have to read them?
 
 **Haru**: No. sigfactory writes those files and keeps them up to date. You never edit them.
 
@@ -155,19 +155,19 @@ Order.where(customer: @customer, status: %w[paid shipped])
 
 **Sora**: What if I forget to commit the new RBS?
 
-**Haru**: It names a file that is old, and stops.
+**Haru**: It names a file that is old, and stops. I left out the environment and wrapped the line.
 
 ```
 $ bundle exec sigfactory check --frozen
 sigfactory: sig/sigfactory/order.rbs is not
 what sigfactory rbs writes here
-(Ruby 4.0, RAILS_ENV development);
+…
 run sigfactory rbs and commit sig/sigfactory/
 ```
 
 **Haru**: So commit `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`.
 
-**Sora**: All 636 files?
+**Sora**: All 640 files?
 
 **Haru**: Yes. Then you can read the types without starting the app, and a diff shows how they change.
 The answers from the app, `facts.json`, stay out of git. sigfactory makes them again when they are missing.

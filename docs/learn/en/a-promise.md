@@ -1,0 +1,89 @@
+---
+title: "The road · Chat 15: Can I trust this label?"
+---
+
+::: summary In this chat
+A coding agent writes a type for a gift label. We find a call where that promise can break and check the value before we print it.
+:::
+
+## 1. What the shop accepts
+
+**Sora**: In our sample shop, a gift message must be text. The string `"42"` is fine, but the integer `42` is a mistake.
+
+**Haru**: Let's add a printer. It gets a message encoded as JSON, a way to send values as text. Ruby reads it back with `JSON.parse`.
+
+**Haru**: Leave out the file name comments when saving the examples to match the line numbers below.
+
+```ruby
+# app/models/gift_printer.rb
+class GiftPrinter
+  def read(text)
+    value = JSON.parse(text)
+    print_label(value)
+  end
+
+  private def print_label(value) = puts(value)
+end
+```
+
+**Sora**: The input is text. Isn't the result text too?
+
+**Haru**: Try `JSON.parse('42')`. It gives the integer `42`. To get a string, the JSON needs quotes inside it, like `'"42"'`.
+
+**Sora**: I asked a coding agent to write the missing types from the shop's rule.
+
+```rbs
+# sig/gift_printer.rbs
+class GiftPrinter
+  def read: (String text) -> void
+  private def print_label: (String value) -> void
+end
+```
+
+**Haru**: Those are promises. The agent wrote them. sigfactory did not derive them. The printer is private, so look first at the call inside the class.
+
+## 2. Find the weak spot
+
+**Haru**: Turn on inference from the code. It is off by default.
+
+```ruby
+# config/sigfactory.rb
+Sigfactory.infer_types = true
+```
+
+**Sora**: I ran this on the shop. We quote one line of output each time, wrapped to fit.
+
+```
+$ bundle exec sigfactory assumed --leaks
+sig/gift_printer.rbs:3: argument to value
+of GiftPrinter#print_label:
+`JSON.parse(text)`: ::JSON#parse gives
+`untyped`. Check the argument at the call
+site (app/models/gift_printer.rb:3)
+```
+
+**Haru**: The first address is the promise. The last one shows where the value comes from. The checker has no type for that result. That's a **leak**, a place the promise could break.
+
+## 3. Check before printing
+
+**Sora**: The shop wants to reject numbers. I'll check just before the call.
+
+```ruby
+raise TypeError unless String === value
+```
+
+**Haru**: With Ruby’s usual `String.===`, that asks whether the value is a string. If it isn't, Ruby stops with an error before printing. If the shop allowed numbers, we'd have to rethink the type instead.
+
+**Sora**: I ran the same command again. The warning about `print_label` is gone. Why is this still here?
+
+```
+sig/gift_printer.rbs:2: rule to text
+of GiftPrinter#read: no call the
+checker read reaches it
+```
+
+**Haru**: We checked what goes into the printer. The checker still hasn't seen who calls `read`. Its input is a separate promise.
+
+**Sora**: So I can cross one question off my list and still have another.
+
+**Haru**: For more, try [more RBS](bot-and-top.md) or [the Lean proofs](prove-a-contract.md).

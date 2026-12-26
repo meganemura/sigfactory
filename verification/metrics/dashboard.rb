@@ -17,6 +17,7 @@
 require "json"
 require "time"
 require "fileutils"
+require_relative "../targets/keep_runs"
 
 module Dashboard
   REPOSITORY = "https://github.com/meganemura/sigfactory"
@@ -171,15 +172,15 @@ module Dashboard
   # none of its own.
   SECTIONS = [
     ["Type slots", "Every place in the app's own code that can hold a type: each method's result, each parameter, and each instance variable. " \
-                   "The roadmap's gate is 70% in every app for phase 2 and 100% for phase 3, counting the types that stand on a library hypothesis.", [
+                   "The goal is a type in every place. This chart tracks generation alone.", [
       chart("types-slots", "Type slots with a type", "Method results, parameters, and instance variables whose type sigfactory writes, as a share of all of them.",
-            format: :share, goal: [[0.7, "phase 2"], [1.0, "phase 3"]], value: ratio("slots", "typed", "total"), slots: true)
+            format: :share, goal: 1.0, value: ratio("slots", "typed", "total"), slots: true)
     ]],
     ["Types", "What sigfactory types in the app's own code, with types from bodies on.", [
       chart("types-methods", "Methods with a type", "The app's own methods whose type sigfactory writes, as a share of all of them.",
             format: :share, value: ratio("types", "methods_typed", "methods"), stands_on: true)
     ]],
-    ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Each place gets a verdict by hand.", [
+    ["Truth of the check", "What `sigfactory check` prints on the app and its tests, with templates and tests read. Reviewers grade findings by hand. Some are still waiting for a verdict.", [
       chart("check-false", "False findings", "Places where the check reports a fault that the code does not have. The goal is 0.",
             goal: 0, value: at("everything_on", "check_false")),
       chart("check-graded", "Findings with a verdict", "The share of places that have a verdict. The count of false findings is complete only where this is 100%.",
@@ -193,7 +194,7 @@ module Dashboard
       chart("trust-shipped", "Shipped contracts", "Types of library methods that the gem ships, each checked against the library's code.",
             shared: true, value: at("trust", "shipped_contracts"),
             parts: Parts.new(group: "trust", key: "shipped_contracts_by_gem", heading: "By gem", name: :itself.to_proc)),
-      chart("trust-theorems", "Lean theorems", "Theorems that prove the rules the contracts stand on. The count of sorry and axioms stays at 0.",
+      chart("trust-theorems", "Lean theorems", "This counts theorem and lemma declarations in the Lean models. The count alone does not tell you which assumptions a proof uses.",
             shared: true, value: at("trust", "lean_theorems"),
             parts: Parts.new(group: "trust", key: "lean_theorems_by_part", heading: "By gem and by rule", name: method(:part_name),
                          kind: method(:part_kind), about: RULES))
@@ -213,8 +214,8 @@ module Dashboard
   # A run's numbers are official unless the commit it measured holds a
   # merged change whose review is still open (pending counts those);
   # then they are preliminary.
-  Run = Data.define(:name, :at, :sigfactory, :targets, :pending) do
-    def initialize(name:, at:, sigfactory:, targets:, pending: 0) = super
+  Run = Data.define(:name, :at, :sigfactory, :targets, :pending, :history_line) do
+    def initialize(name:, at:, sigfactory:, targets:, pending: 0, history_line: nil) = super
     def official? = pending.zero?
   end
 
@@ -245,13 +246,18 @@ module Dashboard
   end
 
   def self.runs(text)
-    text.each_line.filter_map do |line|
+    rows = text.each_line.with_index(1).filter_map do |line, number|
       next if line.strip.empty?
 
       row = JSON.parse(line)
       Run.new(name: row.fetch("run"), at: Time.strptime(row.fetch("run")[0, 16], "%Y-%m-%dT%H%M%z"), sigfactory: row["sigfactory"],
-              targets: row.fetch("targets"))
-    end.sort_by(&:at)
+              targets: row.fetch("targets"), history_line: number)
+    end.sort_by(&:name)
+    # KeepRuns sorts full names, including the suffix when two runs share a minute.
+    # Older runs lose their detailed reports but keep their row in kpi.jsonl.
+    rows.each_with_index.map do |run, index|
+      index < rows.size - KeepRuns::KEPT ? run : run.with(history_line: nil)
+    end
   end
 
   def self.targets(runs)
@@ -401,7 +407,7 @@ module Dashboard
     ["tydy", "https://github.com/meganemura/tydy",
      "Refactors Ruby code and RBS signatures together, where the types prove that the change is safe. The rename goal measures what it can rename with sigfactory's signatures."],
     ["scarp", "https://github.com/meganemura/scarp",
-     "A Ruby type checker in Rust that reports what Steep 2.1.0 reports. sigfactory uses it in place of Steep where it is installed."],
+     "A Ruby type checker written in Rust. By default, sigfactory check uses scarp when the bundled gem has a binary for the platform. Otherwise it uses Steep."],
     ["sigtap", "https://github.com/meganemura/sigtap",
      "Checks real calls against a project's RBS signatures while the code runs. It runs the target apps' tests against the types sigfactory derives."],
     ["typegap", "https://github.com/meganemura/typegap",
@@ -776,8 +782,8 @@ module Dashboard
       "<tr><th scope=\"row\" class=\"cause\"#{AS_IS}>#{h(cause)}</th>#{cells.join}<td class=\"num dim\">#{held[cause]}</td></tr>"
     end
     "<details class=\"parts\" open><summary>What would raise it</summary>" \
-      "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app, " \
-      "which get a type once it goes away. A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
+      "<p class=\"what\">What stands between these shares and 100%: each cause that keeps slots untyped. A number is the slots that cause alone keeps untyped in that app at the time of the run. " \
+      "A slot that two causes hold counts for neither, so the numbers do not add up to the untyped slots. " \
       "The last column is every slot the cause holds, in all the apps.</p>" \
       "<div class=\"wide\"><table><thead><tr><th>Cause</th>#{head}<th class=\"num\">holds</th></tr></thead>" \
       "<tbody>#{rows.first(CAUSES_SHOWN).join}</tbody></table></div>#{more_causes(rows, head)}</details>"
@@ -796,6 +802,9 @@ module Dashboard
 
   def self.link(point, target, text)
     return h(text) if target == "sigfactory"
+    if point.run.history_line
+      return %(<a href="#{REPOSITORY}/blob/targets/kpi.jsonl#L#{point.run.history_line}">#{h(text)}</a>)
+    end
 
     "<a href=\"#{REPOSITORY}/blob/targets/runs/#{h(point.run.name)}/#{h(target)}.json\">#{h(text)}</a>"
   end

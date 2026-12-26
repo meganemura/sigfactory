@@ -1,27 +1,11 @@
-<!-- The roadmap section of the project page. verification/metrics/dashboard.rb puts it above the KPIs. -->
+<!-- The roadmap section of the project page. -->
 <section id="roadmap">
 <h2>Roadmap</h2>
-<p>Verified Ruby Development starts with a measurable goal for RBS. Give every place in an app a type with the help of a coding agent, show what those types take on trust as a short list and aim for zero false findings. These are targets, not current results.</p>
-<p>The phases below track the type foundation. <a href="#vision">Behavioral Diff and Verified Merge</a> also need evidence about execution and effects.</p>
-<h3>Layers</h3>
-<ol start="0">
-<li>L0 axioms: the RBS of Ruby's core and standard library, and specs of C extensions and runtime-defined methods.</li>
-<li>L1 Rails, as hypotheses.</li>
-<li>L2 other gems, derived leaf-first along the lock's dependency graph under L1.</li>
-<li>L3 the app, from boot facts and source.</li>
-<li>L4 discharge: prove the Rails hypotheses from Rails' own code.</li>
+<p>These are goals. The charts below show what we have measured.</p>
+<ol>
+<li>Make checks useful. Aim for zero false findings and safe renames for nine in ten names the app is free to change.</li>
+<li>Give every method result, parameter and instance variable in the app a type. sigfactory derives types from evidence. A coding agent writes the remaining types as promises where the code supports them. Count the two separately.</li>
+<li>Keep the list of assumptions short. Find the lines where a promise might break. Check values there when the app requires it. Check library facts against the locked source and leave the remaining assumptions about the app for a person to review.</li>
 </ol>
-<h3>Phases</h3>
-<p class="note">A phase advances when its gate holds, not by date. Targets marked (proposed) are not settled. The apps are Lobsters, Writebook, and CodeTriage.</p>
-<table>
-<tr><th>Phase</th><th>Work</th><th>Gate</th><th>Earlier milestones</th></tr>
-<tr><td>0 Re-type</td><td>Restore types withdrawn by the redefinition rule, keeping it sound</td><td>Lobsters ≥ 504/1353 type slots; 0 run-time contradictions</td><td>498/1353 (36.8%) on <a href="https://github.com/meganemura/sigfactory/commit/a4bf6ed9">a4bf6ed9</a>; 504 on 1f0c526b</td></tr>
-<tr><td>1 Gems (L0–L2)</td><td>Derive every gem of the three apps' locks</td><td>Every gem in the ledger, 0 checker stops, 0 contradictions</td><td>Measurement not yet published</td></tr>
-<tr><td>2 Apps (L3)</td><td>Classify what stays untyped and add the Rails contracts and rules that type the most</td><td>Each app ≥ 70% of type slots (proposed); a reason for every slot without a type</td><td>Lobsters 36.8% on a4bf6ed9; Writebook and CodeTriage not yet published</td></tr>
-<tr><td>3 Conditional 100%</td><td>Type the rest under the Rails hypotheses</td><td>100% of type slots in the three apps</td><td>Lobsters 36.8% on a4bf6ed9</td></tr>
-<tr><td>4 Discharge</td><td>Prove each Rails hypothesis</td><td>0 open Rails hypotheses, each discharge a Lean theorem</td><td>Not yet measured</td></tr>
-<tr><td>5 Refactor</td><td>Safe rename and move with tydy on real apps</td><td>Net gain in safely renamable names, 0 wrong edits</td><td>Not yet measured</td></tr>
-</table>
-<h3>Run-time check</h3>
-<p>The apps' test suites run under <a href="https://github.com/meganemura/sigtap">sigtap</a>, which compares real arguments and results with the derived types. Lobsters and CodeTriage: 0 contradictions of a derived type on 1f0c526b.</p>
+<p>Set <code>Sigfactory.infer_types = true</code> in <code>config/sigfactory.rb</code> first (off by default). Try <code>sigfactory assumed --leaks</code> on handwritten signatures. It can point to a call that passes a value of unknown type. A complete list for a running Rails app is still a goal. <a href="./learn/a-promise.html">Try it in the shop</a>.</p>
 </section>

@@ -3,10 +3,12 @@ title: "RBS を使っている人に向けた sigfactory の紹介"
 description: "rbs、Steep、rbs_rails、TypeProf などを知っている人へ。考え方と、今できること、まだできないこと。"
 ---
 
-2026 年 12 月 24 日
+2026 年 12 月 26 日更新
 
 sigfactory は、Rails アプリを一度起動して、そのアプリ用の RBS を生成するツールです。
 その RBS を使って、Steep がアプリのコードを検査します。
+利用できる scarp のバイナリが bundle にある場合、初期設定の `sigfactory check` は scarp を使います。
+Steep を使うには `SIGFACTORY_CHECKER=steep` を指定します。
 rbs と Steep、そして RBS コミュニティが築いてきたエコシステムの上で動いています。
 
 この文章では、sigfactory がどんな考えで作られていて、今どこまでできるかを紹介します。
@@ -37,16 +39,15 @@ sigfactory が生成するのは、標準的な RBS です。
 | ツール | してくれること | sigfactory とのつながり |
 | --- | --- | --- |
 | [rbs](https://github.com/ruby/rbs) | 型を書く言語。Ruby 本体と標準ライブラリの型 | 土台です。Ruby 本体の型は、rbs に入っているものをそのまま使います |
-| [Steep](https://github.com/soutaro/steep) | 宣言された型とコードの照合 | 検査を任せています。アプリのコードの型を推論するときも Steep を使います |
+| [Steep](https://github.com/soutaro/steep) | 宣言された型とコードの照合 | アプリのコードの検査や型の推論に Steep を使えます |
 | [gem_rbs_collection](https://github.com/ruby/gem_rbs_collection) | コミュニティが手入れする gem の RBS | アプリに入っていれば、その宣言を優先して使います |
-| [rbs_rails](https://github.com/pocke/rbs_rails) | 起動した Rails アプリから、モデルとパスヘルパーの RBS を生成する | 2020 年から続く先行ツールです。アプリを起動して読み取る点が共通しています |
+| [rbs_rails](https://github.com/pocke/rbs_rails) | 起動した Rails アプリから、モデルとパスヘルパーの RBS を生成する | アプリを起動して読み取る点が共通しています |
 | [TypeProf](https://github.com/ruby/typeprof) | 型を書いていないコードの型を推論し、エディタで見せる | コードから型を推論する部分が重なります |
 | [rbs-inline](https://github.com/soutaro/rbs-inline) と rbs 本体のインライン宣言 | 人が考えた型をコードのすぐ隣に書ける。rbs-inline の機能は rbs 本体へ取り込まれていく予定 | 人が型を書くためのツールです。sigfactory にはこの役割はありません |
 | [rbs-trace](https://github.com/sinsoku/rbs-trace) | コードを実行して、実際に渡された値の型を集める | 型の手がかりが異なります。sigfactory はカラムやメソッドの定義を読み取ります |
 
 `sig/` に人が書いた RBS は sigfactory も読み込み、そこで宣言されたものは上書きしません。
 rbs_rails が生成した RBS も同じです。
-サンプルの Shop アプリに、rbs_rails の RBS と gem_rbs_collection の RBS を一緒に置いても、指摘の数は変わりませんでした。
 
 ## 考え方 1: アプリごとの RBS を生成する
 
@@ -63,9 +64,8 @@ Order.where(staus: "paid")
 (指摘は短くしてあります。)
 
 その代わり、RBS は大きくなります。
-サンプルの Shop アプリでは、`Order` のファイルだけで約 460 KB です。
 人が読んだり手を入れたりするのには向きません。
-rbs_rails は Active Record が作るメソッドに[範囲をしぼって](https://github.com/pocke/rbs_rails/blob/master/DESIGN.md)おり、同じ `Order` のファイルが約 17 KB です。
+rbs_rails は Active Record が作るメソッドに[範囲をしぼっています](https://github.com/pocke/rbs_rails/blob/master/DESIGN.md)。
 人が読める大きさの RBS がほしいときは、rbs_rails のほうが合います。
 
 ## 考え方 2: 型を下から積み上げる
@@ -99,13 +99,11 @@ end
 このように推論が進むところは TypeProf と同じです。
 上の 4 つは、TypeProf でも同じ型になりました。
 
-`greeting(person)` に `Customer` を渡す呼び出しがあれば、TypeProf は `person` が `Customer` だと教えてくれます。
+`greeting(person)` の呼び出しを一つだけ書いて `Customer.new` を渡すと、TypeProf は `person` の型を `Customer` と推論しました。
 コードを理解するのに、とても役に立つ情報です。
-sigfactory も、アプリのメソッドの引数の型は呼び出しから決めます。
-ただし、生成した型をもとに合わない呼び出しをエラーとして断るので、呼び出しをすべて見つけられたときにだけ型を書きます。
-gem が同じ名前のメソッドを呼ぶかもしれないときや、型のわからない値を渡す呼び出しがあるときは、クラスを書きません。
-gem のコードを調べるときは、使う人の呼び出しが見えないので、公開メソッドの引数を `untyped` のままにします。
-慎重にする分、推論できる範囲は狭くなります。
+引数のクラスを呼び出しから推論する規則は、呼び出しをすべて把握できるときに使えます。
+たとえば gem の公開メソッドは、gem の外からの呼び出しがすべて見えるわけではありません。
+ほかの規則で、本体が呼ぶメソッドや値を渡す先から型が分かることもあります。[第9話](what-it-needs.md) で例を紹介します。
 
 ## 考え方 3: わからないところは untyped のまま残す
 
@@ -121,8 +119,8 @@ gem のメソッドには、契約という方法を試しています。
 | 前提 | `ActiveRecord::Core#present?` の中身は、`true` を返すだけ |
 | 型 | `def present?: () -> true` |
 
-アプリに入っているメソッドの中身が記録と同じなら、型を出力します。
-違えば、`untyped` に戻します。
+この契約では、メソッドの中身から作った指紋が合うか、別の定義に置き換わっていないかを調べます。
+必要な検査を通らなければ、その契約からは型を出せません。
 
 契約を 1 つ作るには、gem のコードを読み、実際に動かして確かめます。
 手間がかかるため、今あるのは Rails などの公開 API のごく一部です。
@@ -143,7 +141,7 @@ sigfactory の紹介文には「Verified RBS Generation」(検証された RBS �
 | --- | --- |
 | 契約の型は、Lean で書いた模型(model)の上で正しいか | 証明 |
 | 型を取り消すとき、残しすぎも消しすぎもないか | 証明 |
-| 契約の型がそのまま RBS に出たかを調べる検査は、違いを見落とさないか | 証明 |
+| Lean の模型が扱う形式の範囲で、検査は型の違いを見つけられるか | 証明 |
 | 模型は、本物の Rails と合うか | 本物を動かして比べる |
 | アプリの事実を、正しく読めたか | テスト |
 | アプリのコードから推論した型は、正しいか | おもにテスト。証明は始めたばかり |
@@ -156,12 +154,11 @@ Lean が動くのは sigfactory を開発するときだけで、利用者のア
 
 ## まだできないこと
 
-- **間違った指摘が残っています。** 計測している 3 つの公開アプリのうち 1 つでは、間違った指摘のほうが正しい指摘より多いです。
-  これは、コードの型を推論する機能をオンにして、ビュー、テスト、マイグレーションも検査した計測です。数字は[第13話](how-far.md)にあります。
+- **間違った指摘が残っています。** コードを直す前に、指摘が当たっているか確かめてください。
 - **アプリのコードから型を推論する機能は、初期設定ではオフです。** 正しいコードを間違いと指摘してしまうケースがまだあるためです。
-- **引数には、型が付かないことがまだ多いです。** 呼び出しをすべて見つけられず、本体を見ても必要なメソッドがわからない引数は、`untyped` のままです。
+- **引数には、型が付かないことがまだ多いです。** 呼び出しからも本体からも十分な情報が得られないときは、`untyped` のままです。
 - **Rails 以外では、付く型がまだ少ないです。** gem や通常の Ruby プロジェクトでも動きますが、できることは限られます。
-- **RBS を生成するときに、Rails アプリの起動が必要です。** 起動せずに使えるツールのほうが手軽です。
+- **Rails の情報を集めるには、起動できるアプリが必要です。** 情報のもとになるファイルに変更がなければ、集めた情報を再利用できます。
 - **対応している Steep は 2.2 系だけです。** ほかの系列の Steep には対応していません。
   Ruby は 4.0 以上が必要です。
 - **1.0 の前です。** 設定や出力の形は変わることがあります。
@@ -196,19 +193,14 @@ class ThankYouNote
 end
 ```
 
-`true` か `false` の引数で必要なメソッドが変わるときは、オーバーロードに分けて書きます。
+`true` か `false` の引数で必要なメソッドが変わるときは、オーバーロードに分けて書けることがあります。
 これも、コードから型を推論する機能の一部です([第9話](what-it-needs.md))。初期設定ではオフです。
-4 つの公開アプリで試すと、引数 1,430 個のうち 451 個に `interface` が付きました。
-クラスなどの型が付いた引数は 356 個で、残りは `untyped` です。
-この 356 個には、どんな値でもよいとわかった引数(`top`)も入っています。
 
 人に書いてもらう型は、そのアプリを知っている人なら迷わず書けるものだけにしたいと考えています。
 外から来る値のクラスが、その例です。
 
 型が足りているかは、リネームで確かめています。
-型だけを頼りに、アプリが自由に変えられる名前の 90% を安全にリネームできることが目標です。
-今は 3 つの公開アプリで 62% から 75% です。
-これも、コードの型を推論する機能をオンにして、ビュー、テスト、マイグレーションも検査した計測です。
+導出した型(derived type)だけを頼りに、アプリが自由に変えられる名前の 90% を安全にリネームできることが目標です。
 リネームできる名前の中には、人が見て確かめることが残るものもあります。
 もう 1 つの目標は、間違った指摘を 0 にすることです。
 
@@ -231,6 +223,7 @@ sigfactory が RBS を出力する場所は、`sig/sigfactory/` の中だけで�
 ## 確認したバージョンと資料
 
 ほかのツールは、2026 年 12 月 23 日に次のバージョンで確認しました。
+12 月 26 日には Steep 2.2.0 でも例を動かし、型推論の例を TypeProf 0.30.1 と RBS 3.8.0 でも確認しました。
 ほかのツールの説明に間違いや足りないところがあれば、[issue](https://github.com/meganemura/sigfactory/issues) で教えてください。
 
 | ツール | バージョン | 見たもの |
@@ -242,8 +235,3 @@ sigfactory が RBS を出力する場所は、`sig/sigfactory/` の中だけで�
 | TypeProf | 0.33.2 で実行 | [README](https://github.com/ruby/typeprof) |
 | rbs-inline | 0.14.0 | [README](https://github.com/soutaro/rbs-inline) |
 | rbs-trace | 0.7.0 | [README](https://github.com/sinsoku/rbs-trace) |
-
-sigfactory の数字は、次のコミットでの計測です。
-`Order` のファイルの大きさは[コミット 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs) のものです。
-リネームと指摘は[コミット 3a77dd4](https://github.com/meganemura/sigfactory/commit/3a77dd4da542f0a16a6f36ee28d4aa3affde90a3)、`interface` は[コミット 73dae12](https://github.com/meganemura/sigfactory/commit/73dae1239ea3cb97e81527778fc0368e475605c7) のものです。
-`interface` の内訳は、CodeTriage が 191 個中 48 個、Writebook が 271 個中 77 個、Lobsters が 482 個中 195 個、Campfire が 486 個中 131 個です。

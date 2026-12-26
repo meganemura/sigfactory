@@ -7,6 +7,24 @@ require_relative "dashboard"
 # The page and the badges from invented lines of kpi.jsonl: a number, a
 # number the run does not have, and a failed run.
 class DashboardTest < Minitest::Test
+  def test_a_report_that_aged_out_links_to_its_line_in_the_history
+    history = (0..KeepRuns::KEPT).map do |i|
+      line((Time.utc(2026) + i * 3600).strftime("%Y-%m-%dT%H%MZ-abcdef0"), {})
+    end
+    oldest, kept = Dashboard.runs(history.reverse.join)
+    link = ->(run) { Dashboard.link(Dashboard::Point.new(run:, value: 1, reason: nil, failed: false), "crates", "1") }
+    assert_includes link.call(oldest), "kpi.jsonl#L#{history.size}"
+    assert_includes link.call(kept), "runs/#{kept.name}/crates.json"
+  end
+  def test_reports_from_the_same_minute_expire_in_run_name_order
+    history = (0..KeepRuns::KEPT).map { |i| line(format("2026-01-01T0000Z-%07x", i), {}) }
+    runs = Dashboard.runs("\n" + history.reverse.join)
+    expired, kept = runs.sort_by(&:name)
+    assert_equal history.size + 1, expired.history_line
+    assert_nil kept.history_line
+  end
+
+
   def test_a_request_for_a_type_counts_as_graded
     counts = { "places" => 4, "real" => 1, "false" => 0, "unsure" => 1, "asks" => 1, "ungraded" => 1 }
     assert_equal [0.75, nil], Dashboard.graded.call("check" => counts)
@@ -142,10 +160,10 @@ class DashboardTest < Minitest::Test
     found = page[page.index('id="types-slots"')...page.index('id="types-methods"')]
 
     assert_operator hero.index("Type slots with a type"), :<, hero.index("False findings"), "the slots lead"
-    assert_includes hero, "(phase 2 70%, phase 3 100%)"
+    assert_includes hero, "(goal 100%)"
     assert_includes hero, "40 of 100"
-    assert_includes found, ">phase 2 70%</text>"
-    assert_includes found, ">phase 3 100%</text>"
+    refute_includes found, ">phase 2 70%</text>"
+    assert_includes found, ">goal 100%</text>"
     assert_includes found, %(<td class="num" title="Parameters: 6 of 30, 12-16 01:00 UTC">6 of 30</td>)
     assert_includes found, %(<span class="sure" style="width: 25.0%"></span><span class="assumed" style="width: 15.0%"></span>)
     assert_includes found, "25 + 15 of 100"

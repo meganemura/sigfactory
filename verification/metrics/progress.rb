@@ -127,7 +127,7 @@ module Dashboard
       </ol>
       <p>We rely on Ruby to collect evidence and parse RBS. The proof does not cover all generator paths or the type checker itself.</p>
       <h3 id="derived">Derived is not proved</h3>
-      <p>A type on this page is <strong>derived</strong>: the rules of sigfactory worked it out from code. Two kinds of evidence support those rules, and they do not promise the same.</p>
+      <p>A <strong>derived</strong> type is one that sigfactory works out from code and facts about the app. Two kinds of evidence support those rules, and they do not promise the same.</p>
       <div class="research-lines two">
         <article><h4>Proved in Lean</h4>
         <p>Rules that choose contract types, withdraw them and check the written RBS, and the types of many contracts.</p>
@@ -141,7 +141,7 @@ module Dashboard
       <p class="note">Contract types with no proof rest on a comparison with real runs of the library. The shares of typed places do not yet say which kind of evidence each type has. <a href="#{REPOSITORY}/tree/main/test/probes">See the counterexamples</a></p></section>
       <section class="overview"><p class="eyebrow">03 / Change · Verified Ruby Development</p>
       <h2>Review behavior, not code.</h2>
-      <p>Fold edits that preserve behavior. Keep the intended change and every unresolved question in view.</p></section>
+      <p>This simulation lets you hide edits marked as preserving behavior. It does not verify your pull request.</p></section>
       #{DEMO}
       <section class="overview" id="vision">
         <p class="eyebrow">Future work · No automated merge decisions today</p>
