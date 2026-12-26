@@ -1,0 +1,1 @@
+- `params[:id]` is no longer typed `String` where an action whose path has no `:id` may read it: in a module that one controller includes, in a block of the class body, in a method that `params` is handed to, and in an object that reads `controller.params[:id]`.
