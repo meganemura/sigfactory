@@ -29,6 +29,10 @@ For `PlainText.kept_is_text`, the cache can be empty. Use “every present
 value is text” as the invariant. For `ZonedReads.holds_times`, use `Times`,
 with `made_times` for the start and `read_times` for the step.
 
+When two folds track the same edits, use `List.foldl_hom`. For example,
+`AttributeRead.history` projects a row to `present row.cell`. After
+`symm`, prove that projecting one update gives one tracking step.
+
 Check the starting state first. In `RichTextFragments.canonical_gives_a_fragment`
 the input may be raw. The last successful step establishes the property,
 so split off that step. For a trace of outputs, a final state alone says
