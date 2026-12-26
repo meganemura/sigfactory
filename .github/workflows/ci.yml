@@ -12,8 +12,7 @@ on:
       - "verification/**"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
-  # job leaves the tests out instead. Draft pull requests skip probes until
-  # they are marked ready for review.
+  # job selects checks when ready. On a draft only the failing gate runs.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   # Every night, on a push to main, and in a release, CI tests each Ruby that
@@ -46,6 +45,9 @@ jobs:
   # the base, so the diff to the first parent is the change. A rename counts
   # as both of its paths. Every other event runs every job.
   changes:
+    # A draft can be updated many times before review. Defer the entire
+    # dependency tree to ready_for_review, including on an unchanged SHA.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
@@ -60,7 +62,6 @@ jobs:
       - id: paths
         env:
           EVENT: ${{ github.event_name }}
-          DRAFT: ${{ github.event.pull_request.draft || false }}
         run: |
           tests=true
           probes=true
@@ -95,9 +96,6 @@ jobs:
               if ! grep -zqP "$verified_needed" "$paths"; then
                 verified=false
               fi
-            fi
-            if [ "$DRAFT" = true ]; then
-              probes=false
             fi
           fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
@@ -395,7 +393,7 @@ jobs:
   # change. The job starts after the probes, which need the machines.
   safe:
     needs: probes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -458,5 +456,5 @@ jobs:
       - name: Fail while pull request is a draft
         if: github.event_name == 'pull_request' && github.event.pull_request.draft
         run: |
-          echo "Draft pull requests skip probes; mark ready for review to run the full pre-merge check." >&2
+          echo "Draft pull request. Mark ready for review to run CI." >&2
           exit 1
