@@ -102,6 +102,19 @@ with no body can hide errors. Keep an uncertain draft outside `sig/` until
 you can support it. Repeat the draft check after edits. Avoid
 `check --frozen` here because a changed declaration can trigger inference.
 
+Compare each claim with the reason inference stopped, including claims
+that produced no diagnostic.
+
+```sh
+bundle exec ruby "$tools/typing-list" --review "$work/list.json" > "$work/claims.json"
+```
+
+Read `prior_reason` alongside the source evidence you recorded. If it is
+null, inspect the old declarations under `$work/before`. A change can
+replace an already typed position. Check every overload, interface and
+caller affected by that replacement. A missing reason does not clear
+a claim.
+
 If the [comparison tool](typing-list.md) in your checkout supports
 `--draft`, check for directly displaced types before paying for another
 full run.
