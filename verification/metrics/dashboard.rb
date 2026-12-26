@@ -378,10 +378,14 @@ module Dashboard
       <body>
       <main class="viz-root">
       #{progress(runs, targets, samples:, history:, preliminary:)}
+      <details class="topic"><summary>Roadmap</summary>
       #{ROADMAP}
+      </details>
+      <details class="topic"><summary>Track coverage, false findings and safe renames over time</summary>
       <h2 id="kpis">Detailed KPIs</h2>
       <p class="note">sigfactory writes RBS for a Rails app from the booted app. These charts show how much of each target app it types, whether its check tells the truth, and what the types stand on. The numbers come from the scheduled runs of the Targets workflow on main, as <a href="#{REPOSITORY}/blob/main/docs/metrics.md">docs/metrics.md</a> defines them. A missing number shows its reason. It is never shown as 0.</p>
       #{body}
+      </details>
       #{related}
       #{FOOTER}
       </main>
@@ -424,7 +428,7 @@ module Dashboard
 
   def self.related
     items = RELATED.map { |name, url, what| "<li><a href=\"#{h(url)}\">#{h(name)}</a>: #{h(what)}</li>" }
-    "<section id=\"related\"><h2>Related projects</h2><ul class=\"related\">#{items.join}</ul></section>"
+    "<details class=\"topic\" id=\"related\"><summary>Related projects</summary><ul class=\"related\">#{items.join}</ul></details>"
   end
 
   # Official numbers come from a commit whose merged changes have all been
@@ -479,8 +483,8 @@ module Dashboard
   def self.swatch(targets, target) = "<span class=\"swatch s#{slot(targets, target)}\"></span>"
 
   def self.section(runs, targets, title, note, charts)
-    "<section><h2>#{h(title)}</h2><p class=\"note\">#{code(note)}</p>" \
-      "<div class=\"charts\">#{charts.map { figure(runs, targets, _1) }.join}</div></section>"
+    "<details class=\"fold\"><summary><h2>#{h(title)}</h2></summary><p class=\"note\">#{code(note)}</p>" \
+      "<div class=\"charts\">#{charts.map { figure(runs, targets, _1) }.join}</div></details>"
   end
 
   def self.kept(runs, targets)
