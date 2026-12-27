@@ -43,6 +43,15 @@ class MisreadFormsTest < Minitest::Test
     ["order.note ||= (kept = 1)", "order&.note ||= 1", "order&.note = (kept = 1)"].each { |line| assert_empty scan("def get(order) = (#{line})").defs, line }
   end
 
+  def test_block_locals_can_still_be_nil
+    ["[1].map { |v; x| x }.first", "[1].then { |v; x| x }", "->(v; x) { x }.call(1)",
+     "[1].map { |v; x| [2].map { x }.first }.first", "[1].map { |v; x| x = v if false; x }.first"].each do |expr|
+      ["x&.to_s and return 0; y", "y&.to_s and return 0; x"].each do |tail|
+        assert_equal [1], Sigfactory::MisreadForms.scan("def get(x); y = #{expr}; #{tail}; end").defs.keys, expr
+      end
+    end
+  end
+
   def test_copies_follow_captured_variables_but_not_block_parameters
     defs = ->(expr) { Sigfactory::MisreadForms.scan("def get(x); y = #{expr}; x&.to_s and return 0; y; end").defs.keys }
     ["[1].map { |x| x }", "[1].map { |x| [2].map { x } }", "[1].then { |x| x.first }",

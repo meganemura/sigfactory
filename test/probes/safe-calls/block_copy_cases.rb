@@ -1,7 +1,15 @@
 # frozen_string_literal: true
 
 # The same spelling can be a new parameter or a captured variable.
-CASES = ["[1].map { |item| item }.first", "[1].map { |other| item }.first",
+CASES = ["[1].map { |v; item| item }.first", "[1].then { |v; item| item }",
+         "->(v; item) { item }.call(1)", "[1].map { |v; item| [2].map { item }.first }.first",
+         "[1].map { |v; item| item = v if false; item }.first",
+         "[1].map { |v; item| item = v; item }.first",
+         "[1].map { |v; item| item ||= v; item }.first",
+         "[1].map { |v; item| item = item; item }.first",
+         "[1].map { |v; item| item = nil; item }.first",
+         "[1].map { |v; item| [item].first }.first",
+         "[1].map { |item| item }.first", "[1].map { |other| item }.first",
          "[1].then { |item| item.first }", "[1].then { |other| item }",
          "[1].map { |item| [2].map { item }.first }.first", "[1].map { |other| [2].map { item }.first }.first",
          "[item].map { |item| item }.first", "item.then { |item| item }",
