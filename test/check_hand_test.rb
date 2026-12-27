@@ -896,6 +896,8 @@ class CheckHandTest < Minitest::Test
           missing << "#{prefix}.dup; item.clear; item#{read}"
           missing << "#{prefix}.clone; item.clear; item#{read}"
           missing << "#{prefix}.dup; row.clear; item[1]"
+          missing << "#{prefix}; item[1]"
+          safe << "#{prefix}; item#{read}"
           safe << "#{prefix}.dup; row.clear; item#{read}"
           safe << "#{prefix}.clone; row.clear; item#{read}"
         end

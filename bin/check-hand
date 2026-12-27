@@ -513,8 +513,14 @@ module CheckHand
     return false unless literal_choice?(row.value, read.arguments&.arguments&.first)
     return false unless source.is_a?(Prism::CallNode) && !source.block
     return false unless source.receiver.is_a?(Prism::LocalVariableReadNode) && source.receiver.name == rows.name
-    return false unless %i[first last at []].include?(source.name)
-    return false if source.arguments && !source.arguments.arguments.all? { _1.is_a?(Prism::IntegerNode) && [0, -1].include?(_1.value) }
+    if %i[at []].include?(source.name)
+      return false unless source.arguments&.arguments&.one?
+
+      slot = source.arguments.arguments.first
+      return false unless slot.is_a?(Prism::IntegerNode) && [0, -1].include?(slot.value)
+    else
+      return false unless %i[first last].include?(source.name) && !source.arguments
+    end
 
     list = literal_array(rows.value)
     return false unless list && list.elements.one?
@@ -544,10 +550,9 @@ module CheckHand
       return unless assignment
 
       receiver = unwrapped(assignment.value)
-      if receiver.is_a?(Prism::CallNode) && %i[dup clone].include?(receiver.name) && !receiver.arguments && !receiver.block
-        receiver = unwrapped(receiver.receiver)
-        return if untouched_row?(prefix, assignment, receiver, read)
-      end
+      copied = receiver.is_a?(Prism::CallNode) && %i[dup clone].include?(receiver.name) && !receiver.arguments && !receiver.block
+      receiver = unwrapped(receiver.receiver) if copied
+      return if (copied || assignment.equal?(prefix.last)) && untouched_row?(prefix, assignment, receiver, read)
     end
     return unless receiver.is_a?(Prism::CallNode)
     return unless pick_name(receiver, picks, {}, nil)
