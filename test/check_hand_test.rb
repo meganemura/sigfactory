@@ -304,6 +304,29 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_hash_aliases_with_boolean_values_and_literal_keys
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        entries = %w[true false nil 1.5 :a 1 -1 'a'].map { |key| [key, 1, "Integer"] }
+        entries += [true, false].map { |value| [":a", value, "bool"] }
+        cases = entries.product(["clear", "delete(KEY)", "shift", "replace({})"], ["h", "h.dup", "h.clone"])
+        draft = cases.map.with_index { |((_, _, type), _, _), i| "  def item#{i}: () -> #{type}" }
+        body = cases.map.with_index do |((key, value, _), edit, source), i|
+          "  def item#{i}; h = {#{key} => #{value}}; other = #{source}; other.#{edit.sub('KEY', key)}; h[#{key}]; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map { |i| i + 2 if cases[i].last == "h" }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_missing_keys_in_a_visible_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

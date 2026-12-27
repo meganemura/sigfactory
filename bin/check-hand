@@ -111,10 +111,11 @@ module CheckHand
   # Limit hash reviews to lookups on a visible table or a freshly
   # filtered mapping. A hash supplied by the caller may have a default.
   def literal_key(node)
+    node = unwrapped(node)
     case node
-    when Prism::SymbolNode then [:symbol, node.unescaped]
-    when Prism::StringNode then [:string, node.unescaped]
-    when Prism::IntegerNode then [:integer, node.value]
+    when Prism::StringNode, Prism::SymbolNode then [node.type, node.unescaped]
+    when Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode, Prism::ImaginaryNode then [node.type, node.value]
+    when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then [node.type]
     end
   end
 
@@ -145,7 +146,7 @@ module CheckHand
     return unless node.is_a?(Prism::HashNode)
 
     node.elements.map do |entry|
-      return unless entry.is_a?(Prism::AssocNode) && literal_key(entry.value)
+      return unless entry.is_a?(Prism::AssocNode) && entry.value.static_literal?
 
       literal_key(entry.key) or return
     end.uniq
