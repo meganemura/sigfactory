@@ -211,6 +211,73 @@
       "routed_tests": []
     },
     {
+      "name": "activerecord/record_persistence: %{model}#delete",
+      "premises": [
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "key": "ActiveRecord::Persistence#delete@0",
+          "bodies": [
+            "7bb5a6be2ef0978c66afa642ff8cfc4d6a480687368c7eeeb5b8b30ab7b5cd9f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/core.rb",
+          "key": "ActiveRecord::Core#freeze@0",
+          "bodies": [
+            "151be76717c9ff6a5bba7dd1d358b39ebb211d336193ebe7153e04a37f4f18d6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "%{model}",
+          "name": "delete",
+          "gem": "activerecord",
+          "path": "lib/active_record/persistence.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> ::%{model}",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "models",
+          "answered_by": "ActiveRecord::Persistence",
+          "by": [
+            "ActiveRecord::Persistence#delete",
+            "ActiveRecord::Core#freeze"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveRecord::Core#freeze"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activerecord/record_persistence: %{model}#destroy",
       "premises": [
         {

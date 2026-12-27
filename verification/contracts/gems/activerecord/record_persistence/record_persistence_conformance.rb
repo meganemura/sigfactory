@@ -45,6 +45,7 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     toggle: [ActiveRecord::Persistence, persistence], toggle!: [ActiveRecord::Persistence, persistence],
     increment!: [ActiveRecord::Callbacks, callbacks], decrement!: [ActiveRecord::Persistence, persistence],
     save: [ActiveRecord::Suppressor, suppressor], save!: [ActiveRecord::Suppressor, suppressor],
+    delete: [ActiveRecord::Persistence, persistence],
     destroy!: [ActiveRecord::Persistence, persistence],
     destroy: [ActiveRecord::Transactions, File.join(root, "lib/active_record/transactions.rb")],
     touch: [ActiveRecord::NoTouching, File.join(root, "lib/active_record/no_touching.rb")]
@@ -143,6 +144,13 @@ check.observing do
       results = [held.save, held.save!, held.update(label: "x"), held.update!(label: "y"), held.toggle!(:open)]
       results.all?(&:nil?) && rolled.find(held.id).label == "held" && rolled.find(held.id).open == false
     end
+check.holds("delete ignores a block and returns the frozen record with no row left") do
+  [record.new, record.create!(label: "deleted")].all? do |item|
+    result = item.delete { raise "unexpected yield" }
+    result.equal?(item) && item.destroyed? && item.frozen? && !record.exists?(item.id)
+  end
+end
+
 check.holds("destroy! gives the record itself, frozen, and removes its row") do
   doomed = record.create!(label: "doomed")
   doomed.destroy!.equal?(doomed) && doomed.frozen? && !record.exists?(doomed.id)

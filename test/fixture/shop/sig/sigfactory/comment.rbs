@@ -113,6 +113,7 @@ class ::Comment < ::ApplicationRecord
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
   def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
+  def delete: () ?{ (untyped) -> untyped } -> ::Comment
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
   def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
@@ -295,6 +296,7 @@ interface ::Comment::_Unsaved
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
   def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment & ::Comment::_Unsaved)
+  def delete: () ?{ (untyped) -> untyped } -> (::Comment & ::Comment::_Unsaved)
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
   def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment & ::Comment::_Unsaved)
   def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> (::Comment & ::Comment::_Unsaved)

@@ -238,6 +238,7 @@ class ::Order < ::ApplicationRecord
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
   def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def delete: () ?{ (untyped) -> untyped } -> ::Order
   def destroy: () -> (::Order | bool)?
   def destroy!: () -> (::Order | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
@@ -456,6 +457,7 @@ interface ::Order::_Unsaved
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
   def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> (::Order & ::Order::_Unsaved)
+  def delete: () ?{ (untyped) -> untyped } -> (::Order & ::Order::_Unsaved)
   def destroy: () -> ((::Order & ::Order::_Unsaved) | bool)?
   def destroy!: () -> ((::Order & ::Order::_Unsaved) | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)

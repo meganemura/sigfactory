@@ -31,7 +31,7 @@ require_relative "../../../contract"
 
 module Contracts
   class RecordPersistence < Contract
-    about "save, update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, their ! forms, destroy, destroy!, and touch on a record: " \
+    about "save, update, update!, assign_attributes, update_columns, update_column, increment, decrement, toggle, their ! forms, delete, destroy, destroy!, and touch on a record: " \
           "the arguments the registry builds from the model, and the result the body gives."
     after "record_finders"
 
@@ -55,6 +55,7 @@ module Contracts
         "ActiveRecord::Persistence#toggle: self",
         "ActiveRecord::Persistence#toggle!: toggle(attribute).update_attribute(attribute, self[attribute])",
         "ActiveRecord::Persistence#update_attribute: save(validate: false)",
+        "ActiveRecord::Persistence#delete: @destroyed = true",
         "ActiveRecord::Persistence#destroy!: destroy || _raise_record_not_destroyed",
         "ActiveRecord::Persistence#destroy: freeze",
         "ActiveRecord::Persistence#touch: @_trigger_update_callback = affected_rows == 1",
@@ -189,6 +190,11 @@ module Contracts
     gives "%{model}#touch", "(*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?", by: TOUCH, expands: "models", answered_by: "ActiveRecord::NoTouching",
       calls: [WRAP], kept_names: KEPT_BY.fetch("touch")
 
+    # delete ends in freeze even on a new record. A model can override
+    # freeze and change the result without redefining delete.
+    gives "%{model}#delete", "() ?{ (untyped) -> untyped } -> ::%{model}", by: ["ActiveRecord::Persistence#delete", FREEZE],
+      expands: "models", answered_by: "ActiveRecord::Persistence", calls: [FREEZE]
+
     def self.write(page)
       page.observed
       nil
@@ -206,7 +212,7 @@ module Contracts
         name = given.fetch(:method).delete_prefix("%{model}#")
         lean.tuple(lean.string(name), RESULTS.fetch(given.fetch(:type)[/.*-> (.+)\z/, 1].to_s, ".other"))
       end
-      lean.decide "agrees", lean.list(rows), about: "Each shipped result is the one the bodies give: a bool or nil for save, true or nil for save!, the record or true for destroy!, the record, a bool, or nil for destroy, and a bool, nil, or two nils for touch."
+      lean.decide "agrees", lean.list(rows), about: "Each shipped result is the one the bodies give: a bool or nil for save, true or nil for save!, the record for delete, the record or true for destroy!, the record, a bool, or nil for destroy, and a bool, nil, or two nils for touch."
     end
 
     def self.examples(_probe, _report) = nil
