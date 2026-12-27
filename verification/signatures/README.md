@@ -147,6 +147,43 @@ Use these counts to choose what to read next. For example, `Array[untyped]`
 counts as `other` even though the element type is unknown. A count does
 not establish that the annotation is sound or would change a signature.
 
+## Trace results reviewed against Rails inline comments
+
+List the shipped contracts whose results came from reviewing an inline
+comment. Pass a local Rails checkout to also read each annotation at its
+recorded commit. The checkout must contain those commits.
+
+```sh
+bundle exec ruby verification/signatures/rails_inline_origins.rb
+bundle exec ruby verification/signatures/rails_inline_origins.rb "$RAILS"
+bundle exec ruby verification/signatures/rails_inline_origins_test.rb
+```
+
+Each entry in `RailsInlineOrigins::ORIGINS` names the source method, the
+full Rails commit, the shipped member and which part was adopted. Add
+an entry when a review leads to a new contract. Leave out earlier
+contracts that happen to agree. The annotation guides the review.
+The shipped result still stands on the checked bodies and runtime
+assumptions of its own contract.
+
+To measure the contribution of these contracts in a verification run,
+use the same facts, declarations and outlines in both calls. This
+compares signatures before body inference.
+
+```ruby
+require_relative "verification/signatures/rails_inline_origins"
+
+all = Sigfactory::Contracts.shipped
+remaining = RailsInlineOrigins.without(all)
+before = Sigfactory::Signatures.of(facts, declared, outlines, remaining)
+after = Sigfactory::Signatures.of(facts, declared, outlines, all)
+```
+
+This only filters the array for that run. The shipped files stay intact.
+Give each reviewed member its own contract so that omitting it cannot
+silently remove a second typed member. Missing, duplicate or shared
+contracts stop the comparison.
+
 ## Comparing Rails inline comments
 
 Run the inventory against a local Git checkout of Rails. Use a fixed commit
