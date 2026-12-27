@@ -5094,8 +5094,9 @@ module Sigfactory
       # @rbs string_id: bool
       # @rbs relation: String
       # @rbs scans: bool
-      # : (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
-      def overloads_of: (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
+      # @rbs built: bool
+      # : (Registry::Entry, bool, String, ?scans: bool, ?built: bool) -> Array[String]
+      def overloads_of: (Registry::Entry, bool, String, ?scans: bool, ?built: bool) -> Array[String]
 
       # The arms that name each key: as keywords, and as one braced Hash.
       # @rbs types: Hash[String, String]
@@ -5143,8 +5144,9 @@ module Sigfactory
 
       # @rbs entry: Registry::Entry
       # @rbs returns: String
-      # : (Registry::Entry, String) -> Array[String]
-      def column_overloads: (Registry::Entry, String) -> Array[String]
+      # @rbs built: bool
+      # : (Registry::Entry, String, bool) -> Array[String]
+      def column_overloads: (Registry::Entry, String, bool) -> Array[String]
 
       # What one argument of a method that takes several columns is: a
       # column or an expression, a Hash that names columns, or an Array of

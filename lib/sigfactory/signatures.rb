@@ -9539,7 +9539,8 @@ module Sigfactory
         end
         return methods unless ids
 
-        key_reads = key&.reads || "untyped"
+        # The target includes built records even on a persisted parent.
+        key_reads = Signatures.optional(key&.reads || "untyped")
         key_writes = Signatures.group(key&.writes || "untyped")
         # The ids writer gives what replace gives the records it found, not
         # the keys. The checker types `record.ids = keys` as the keys, as
@@ -9947,6 +9948,8 @@ module Sigfactory
       def overloads(entry, receiver)
         scans = @scanned && receiver == :proxy && entry.kind == :key
         relation = relation_of(receiver)
+        # A loaded proxy plucks from unsaved children as well as rows.
+        return overloads_of(entry, @string_id, relation, built: true) if receiver == :proxy && entry.returns == :each_read
         return overloads_of(entry, @string_id && entry.kind == :key, relation, scans: scans) if (@string_id && receiver == :proxy && entry.kind == :conditions) || scans
 
         fresh = {} #: Hash[Registry::Entry, Array[String]]
@@ -9962,8 +9965,9 @@ module Sigfactory
       # @rbs string_id: bool
       # @rbs relation: String
       # @rbs scans: bool
-      #: (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
-      def overloads_of(entry, string_id, relation, scans: false)
+      # @rbs built: bool
+      #: (Registry::Entry, bool, String, ?scans: bool, ?built: bool) -> Array[String]
+      def overloads_of(entry, string_id, relation, scans: false, built: false)
         returns = returns(entry.returns, relation)
         written = case entry.kind
         when :conditions
@@ -9979,7 +9983,7 @@ module Sigfactory
           open = taken_otherwise(entry, returns)
           open ? [open] : [*named(open_keywords(Signatures.assignments(@model, writers)), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
            *permitted_parameters(entry, returns)]
-        when :columns then column_overloads(entry, returns)
+        when :columns then column_overloads(entry, returns, built)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]
         when :column_values
           [*named(Signatures.column_values(@model, @facts), "attributes", nil, returns), "(::Hash[::String, untyped] attributes) -> #{returns}"]
@@ -10090,8 +10094,9 @@ module Sigfactory
 
       # @rbs entry: Registry::Entry
       # @rbs returns: String
-      #: (Registry::Entry, String) -> Array[String]
-      def column_overloads(entry, returns)
+      # @rbs built: bool
+      #: (Registry::Entry, String, bool) -> Array[String]
+      def column_overloads(entry, returns, built)
         any = "#{columns} | #{expression}"
         case entry.returns
         when :each_read, :one_read
@@ -10103,7 +10108,8 @@ module Sigfactory
           tags = @skeleton.column_tags(each)
           other = Signatures.tagged(EXPRESSION_TAG)
           typed = Signatures.queried(@model).group_by { tags.fetch(_1.name) }.map do |tag, attributes|
-            reads = Signatures.column_read(attributes.first || raise, each)
+            reads = Signatures.column_read(attributes.first || raise, each && !built)
+            reads = Signatures.optional(reads) if built
             names = attributes.map { Signatures.symbol(_1.name) }.join(" | ")
             "#{Signatures.tagged(tag)}(#{names} column) -> #{each ? "::Array[#{reads}]" : Signatures.optional(reads)}"
           end

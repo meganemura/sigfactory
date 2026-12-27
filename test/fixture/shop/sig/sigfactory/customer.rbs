@@ -168,7 +168,7 @@ class ::Customer < ::ApplicationRecord
   def theme=: (untyped) -> untyped
   def orders: () -> (::Order::ActiveRecord_Associations_CollectionProxy & ::OrderListing)
   def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order])?
-  def order_ids: () -> ::Array[::Order::Id]
+  def order_ids: () -> ::Array[::Order::Id?]
   def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
   %a{pure} def last_order: () -> ::Order?
   def last_order=: (::Order?) -> ::Order?
@@ -179,11 +179,11 @@ class ::Customer < ::ApplicationRecord
   def reset_last_order: () -> void
   def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
   def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem])?
-  def line_item_ids: () -> ::Array[::Integer]
+  def line_item_ids: () -> ::Array[::Integer?]
   def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]?
   def comments: () -> ::Comment::ActiveRecord_Associations_CollectionProxy
   def comments=: (::Comment::ActiveRecord_Associations_CollectionProxy | ::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Array[::Comment]) -> (::Comment::ActiveRecord_Associations_CollectionProxy | ::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Array[::Comment])?
-  def comment_ids: () -> ::Array[::Integer]
+  def comment_ids: () -> ::Array[::Integer?]
   def comment_ids=: (::Array[::Integer]) -> ::Array[::Comment]?
   def assign_attributes: (?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order], ?last_order: ::Order?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem], ?comments: ::Comment::ActiveRecord_Associations_CollectionProxy | ::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Array[::Comment], ?theme: untyped) -> void
                        | ({ ?id: (::Customer::Id | ::Integer | ::String), ?name: ::String, ?email: ::String?, ?preferences: untyped, ?settings: untyped, ?invite_token: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time | ::Date), ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order], ?last_order: ::Order?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem], ?comments: ::Comment::ActiveRecord_Associations_CollectionProxy | ::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Array[::Comment], ?theme: untyped } attributes) -> void
@@ -873,11 +873,11 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
             | (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects])) -> untyped
             | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
-           | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
+  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id?]
+           | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String?]
            | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
            | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]
-           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+           | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
            | [T1] (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
            | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
            | [T1] (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads])) -> ::Array[untyped]

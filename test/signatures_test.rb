@@ -335,7 +335,7 @@ class SignaturesTest < Minitest::Test
         def id_before_type_cast: () -> untyped
         def id_for_database: () -> untyped
         def id_will_change!: () -> void
-        def order_ids: () -> ::Array[::Order::Id]
+        def order_ids: () -> ::Array[::Order::Id?]
         def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
         def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order])?
         def restore_id!: () -> void

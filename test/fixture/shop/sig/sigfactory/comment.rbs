@@ -764,9 +764,9 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
             | (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Comment::sigfactory_selects | ::Array[:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Comment::sigfactory_selects])) -> untyped
             | () { (::Comment) -> boolish } -> ::Array[::Comment]
   def group: (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Comment::sigfactory_reads | ::Array[:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Comment::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id | :commentable_id column) -> ::Array[::Integer]
-           | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::Array[::String]
-           | [T1, T2, T3] (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone]
+  def pluck: [T1, T2] (:id | :commentable_id column) -> ::Array[::Integer?]
+           | [T1, T2, T3, T4] (:commentable_type | :body column) -> ::Array[::String?]
+           | [T1, T2, T3] (:created_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
            | [T1] (:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
            | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
            | [T1] (*(:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Comment::sigfactory_reads | ::Array[:id | :commentable_type | :commentable_id | :body | :created_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Comment::sigfactory_reads])) -> ::Array[untyped]

@@ -758,8 +758,8 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
             | (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Scan::sigfactory_selects | ::Array[:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Scan::sigfactory_selects])) -> untyped
             | () { (::Tracking::Scan) -> boolish } -> ::Array[::Tracking::Scan]
   def group: (*(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Scan::sigfactory_reads | ::Array[:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Tracking::Scan::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id | :shipment_id column) -> ::Array[::Integer]
-           | [T1, T2, T3] (:place column) -> ::Array[::String]
+  def pluck: [T1, T2] (:id | :shipment_id column) -> ::Array[::Integer?]
+           | [T1, T2, T3] (:place column) -> ::Array[::String?]
            | [T1, T2, T3, T4] (:scanned_at column) -> ::Array[::ActiveSupport::TimeWithZone?]
            | [T1] (:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *(:id | :shipment_id | :place | :scanned_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute)) -> ::Array[::Array[untyped]]
            | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped]
