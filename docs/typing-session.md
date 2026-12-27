@@ -136,14 +136,15 @@ Compare each claim with the reason inference stopped, including claims
 that produced no diagnostic.
 
 ```sh
-bundle exec ruby "$tools/typing-list" --review "$work/list.json" > "$work/claims.json"
+bundle exec ruby "$tools/typing-list" --review "$work/list.json" "$work/before" > "$work/claims.json"
 ```
 
-Read `prior_reason` alongside the source evidence you recorded. If it is
-null, inspect the old declarations under `$work/before`. A change can
-replace an already typed position. Check every overload, interface and
-caller affected by that replacement. A missing reason does not clear
-a claim.
+Read `prior_reason` alongside your evidence. Compare each claim with
+every declaration in `previous`, even when the reason is null. A change
+can replace an already typed position. Check every overload, interface
+and caller affected by that replacement. If `previous` is empty, look
+in `$work/before` for declarations the tool could not match. A missing
+reason or declaration does not clear a claim.
 
 If the [comparison tool](typing-list.md) in your checkout supports
 `--draft`, check for directly displaced types before paying for another
