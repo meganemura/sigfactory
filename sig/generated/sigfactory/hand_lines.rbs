@@ -108,6 +108,10 @@ module Sigfactory
     # : (signatures, ?bool) -> Array[Claim]
     def self.claims: (signatures, ?bool) -> Array[Claim]
 
+    # A leading :: starts at the root even inside another declaration.
+    # : (String, String) -> String
+    def self.qualified: (String, String) -> String
+
     # @rbs decl: untyped
     # @rbs around: String
     # @rbs path: String

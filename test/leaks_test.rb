@@ -34,6 +34,18 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_an_absolute_declaration_does_not_borrow_the_nested_methods_result
+    ruby = "class Desk\n  def name = unknown\nend\nmodule Outer\n  class Desk\n    def name = 'ok'\n  end\nend\n"
+    rbs = "module Outer\n  class ::Desk\n    def name: () -> String\n  end\nend\n"
+    status, rows, err, = leaks(ruby, rbs)
+    assert_equal 0, status, err
+    assert_equal [["the result of Desk#name", "result", "lib/desk.rb:2"]], rows.map { _1.first(3) }
+
+    status, rows, err, = leaks(ruby, rbs.sub("::Desk", "Desk"))
+    assert_equal 0, status, err
+    assert_empty rows
+  end
+
   def test_a_stopped_checker_can_hide_the_call_site
     ruby = "class Desk\n  def label(n) = n\nend\n"
     rbs = "class Desk\n  def label: (String n) -> String\nend\n"

@@ -109,6 +109,12 @@ module Sigfactory
       end
     end
 
+    # A leading :: starts at the root even inside another declaration.
+    #: (String, String) -> String
+    def self.qualified(around, target)
+      target.start_with?("::") ? target.delete_prefix("::") : [around, target].reject(&:empty?).join("::")
+    end
+
     # @rbs decl: untyped
     # @rbs around: String
     # @rbs path: String
@@ -117,7 +123,7 @@ module Sigfactory
       if decl.is_a?(RBS::AST::Declarations::ClassAlias) || decl.is_a?(RBS::AST::Declarations::ModuleAlias)
         role = decl.is_a?(RBS::AST::Declarations::ClassAlias) ? "class alias" : "module alias"
         target = decl.new_name.to_s
-        owner = target.start_with?("::") ? target.delete_prefix("::") : [around, target].reject(&:empty?).join("::")
+        owner = qualified(around, target)
         at = decl.location
         return [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0,
                           type: decl.old_name.to_s, subject: "#{role} #{owner}", kind: "relation",
@@ -125,7 +131,7 @@ module Sigfactory
       end
 
       if decl.is_a?(RBS::AST::Declarations::Interface)
-        interface = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+        interface = qualified(around, decl.name.to_s)
         return decl.members.map { relation(_1, interface, "interface member", path) }
       end
 
@@ -134,7 +140,7 @@ module Sigfactory
         return [type && claim(type, "#{decl.name}", path, "other", around, decl.name.to_s, false)]
       end
 
-      owner = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+      owner = qualified(around, decl.name.to_s)
       ancestors = if decl.is_a?(RBS::AST::Declarations::Module)
                     decl.self_types.map { relation(_1, owner, "self type", path) }
                   elsif decl.super_class
@@ -282,7 +288,7 @@ module Sigfactory
     def self.members(decl, around, path, seen)
       return [] unless decl.is_a?(RBS::AST::Declarations::Class) || decl.is_a?(RBS::AST::Declarations::Module)
 
-      owner = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+      owner = qualified(around, decl.name.to_s)
       decl.members.flat_map do |member|
         case member
         when RBS::AST::Members::InstanceVariable then [line(member.type, "#{member.name} of #{owner}", path, seen.written(owner, member.name.to_s, false))]

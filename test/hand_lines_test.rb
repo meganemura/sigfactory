@@ -8,6 +8,25 @@ require "tmpdir"
 # `check` names the ones that leave out a nil the code gives (MissedNils), and
 # `assumed` the ones that some value with no type stands behind (HandLines).
 class HandLinesTest < Minitest::Test
+  def test_absolute_declarations_reset_the_owner_for_claims_and_observations
+    files = { "desk.rbs" => <<~RBS }
+      module Outer
+        module ::Office
+          class Desk
+            @label: String
+          end
+        end
+        interface ::_Label
+          def name: () -> String
+        end
+      end
+    RBS
+    claims = Sigfactory::HandLines.claims(files)
+    assert_equal [["Office::Desk", 4], ["_Label", 8]], claims.map { [_1.owner, _1.line] }
+    lines = Sigfactory::HandLines.of(files, [], [], []) { nil }
+    assert_equal ["@label of Office::Desk"], lines.map(&:subject)
+  end
+
   def test_a_shared_parse_keeps_spelling_and_resolves_against_only_this_report
     files = { "desk.rbs" => "class Label\nend\nclass Desk\n  def label: () -> Label\nend\n" }
     original = Sigfactory::HandLines.sources(files)
