@@ -21,6 +21,8 @@ Never count broad fillers, unsupported claims or unverified gains.
 
 Use an [approved isolated test copy](../../../verification/targets/APPROVED_APPS.md).
 Prepare gems, caches and the database before timing. Keep reports private.
+[Candidate](private-reading.md) · Read source, callers and diagnostics directly in the private
+workspace. Keep paths, lines and excerpts there. Publish only aggregate counts and percentages.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 
 ## Progress
