@@ -902,8 +902,75 @@ module CheckHand
     param.is_a?(RBS::Types::Variable) && param.name == type.type_params.first.name && function.return_type == param
   end
 
+  # A parent can supply the writer or the store. Look for receivers
+  # that inherit both, not siblings that merely share a superclass.
+  def writer_receivers(root, files)
+    known = Set.new
+    links = []
+    files.each do |path|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      next unless text.match?(/\b(?:class|module|include|prepend|extend)\b/)
+
+      nodes = [[Prism.parse(text).value, [], false]]
+      nodes.each do |node, nesting, eigen|
+        case node
+        when Prism::DefNode then next
+        when Prism::ClassNode, Prism::ModuleNode
+          owner = Sigfactory::Redefined.nested_name(node, nesting.first)
+          known << owner
+          if node.is_a?(Prism::ClassNode) && node.superclass
+            links << [node.superclass, nesting, owner, :inherit]
+          end
+          nesting = [owner, *nesting]
+          eigen = false
+        when Prism::SingletonClassNode
+          next unless node.expression.is_a?(Prism::SelfNode)
+
+          eigen = true
+        when Prism::CallNode
+          if %i[include prepend extend].include?(node.name)
+            receiver = node.receiver
+            host = receiver && !receiver.is_a?(Prism::SelfNode) ? receiver : nesting.first
+            kind = eigen || node.name == :extend ? :singleton : :instance
+            node.arguments&.arguments&.each { |arg| links << [arg, nesting, host, kind] } if host
+          end
+        end
+        node.compact_child_nodes.each { nodes << [_1, nesting, eigen] }
+      end
+    end
+    children = Hash.new { |hash, key| hash[key] = [] }
+    links.each do |source, nesting, host, kind|
+      resolve = lambda do |node|
+        next "::#{node}" if node.is_a?(String)
+
+        ref = unwrapped(node)
+        next unless ref.is_a?(Prism::ConstantReadNode) || ref.is_a?(Prism::ConstantPathNode)
+
+        path = ref.slice
+        next path if path.start_with?("::")
+
+        nested = nesting.map { "#{_1}::#{path}" }.find { known.include?(_1) }
+        "::#{nested || path}"
+      end
+      parent = resolve.call(source) or next
+      owner = resolve.call(host) or next
+      if kind == :inherit
+        %i[instance singleton].each { |side| children[[parent, side]] << [owner, side] }
+      else
+        children[[parent, :instance]] << [owner, kind]
+      end
+    end
+    Hash.new do |cache, key|
+      found = Set[key]
+      queue = [key]
+      queue.each { |item| children.fetch(item, []).each { queue << _1 if found.add?(_1) } }
+      cache[key] = found
+    end
+  end
+
   # Ask whether the generated writer and the draft declaration share storage.
-  def review_writers(writers, claims)
+  def review_writers(writers, claims, receivers = nil)
+    by_name = writers.group_by { |key, _| key.last }
     claims.filter_map do |claim|
       attribute = case claim.kind
                   when "result" then claim.name unless claim.type == "void"
@@ -912,7 +979,15 @@ module CheckHand
       next unless attribute
 
       name = :"#{attribute}="
-      where = writers[["::#{claim.owner}", claim.singleton ? :singleton : :instance, name]] or next
+      owner = ["::#{claim.owner}", claim.singleton ? :singleton : :instance]
+      where = writers[[*owner, name]]
+      if !where && receivers && by_name.key?(name)
+        # A class instance variable belongs to just one class object.
+        possible = claim.singleton && claim.kind == "store" ? Set[owner] : receivers[owner]
+        match = by_name.fetch(name).find { |key, _| possible.intersect?(receivers[key.first(2)]) }
+        where = match&.last
+      end
+      next unless where
       "#{claim.path}:#{claim.line}: Review #{claim.subject}: can #{name} store a value outside #{claim.type}? " \
         "The generated writer accepts any type (#{where})."
     end.uniq
@@ -1018,7 +1093,7 @@ module CheckHand
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)
-      reviews.concat(review_writers(writers, claims))
+      reviews.concat(review_writers(writers, claims, writer_receivers(root, files))) unless writers.empty?
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
       reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))
