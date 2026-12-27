@@ -21,6 +21,10 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 
 ## Traps
 
+- When profiling `assumed --leaks` through `Shop.sigfactory`, sample the forked CLI and the worker inside `Workspace#library_types`.
+  A parent profile can measure only the pipe wait. The first method that reads a variable also pays for the whole write index.
+  Time `Reading::Writes#index` separately, then compare identical Shop copies in both orders with no concurrent test runs and compare the full JSON byte for byte.
+  In one Shop run, 2,217 of 2,220 parent samples were waiting. The child spent 3.36 seconds building the index once.
 - Compare pull requests that ran the full and selected suites separately. Count test files, Shop groups, elapsed time to the gate and assigned runner minutes. Include the cost of filling deferred rows in Reviews. Replay the expectation owner and session reader regressions before narrowing checks. Keep the complete main, nightly and release runs.
 - Separate cache hits from fresh work. A fast skipped job proves nothing.
 - Check scheduled runs for zero jobs. Two of fourteen were cancelled before starting. Keep nightly CI separate from pushes and limit its two large matrices to three concurrent jobs each. One night used 28 runners at once. Replaying the same durations at these limits peaked at ten and took about 72 minutes instead of 23. Compare actual wall time and concurrent runners after rollout.
