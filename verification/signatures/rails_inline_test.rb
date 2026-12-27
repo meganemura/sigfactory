@@ -7,6 +7,34 @@ require_relative "rails_inline"
 class RailsInlineTest < Minitest::Test
   def rows(text) = RailsInline::Source.new(text, "lib/paper.rb").rows
 
+  def test_visibility_cannot_turn_another_singleton_into_the_owner
+    found = rows(<<~RUBY)
+      class Paper
+        def self.fold = 1
+        OTHER = self.dup
+        class << OTHER
+          private :fold
+          public
+          #: () -> Integer
+          def size = 2
+          attr_reader :name #: String
+        end
+        class << self
+          #: () -> Integer
+          def self.width = 3
+          class << self
+            def height = 4
+          end
+          def pack = 5
+        end
+        def weight = 6
+      end
+    RUBY
+    assert_equal %i[public unknown unknown unknown unknown public public], found.map { _1[:visibility] }
+    assert_equal ["Paper::<<self#fold", "Paper::<<self#pack", "Paper#weight"], found.select { _1[:visibility] == :public }.map { _1[:key] }
+    assert_equal ["() -> String"], found.fetch(2)[:types]
+  end
+
   def test_owner_visibility_and_overloads
     found = rows(<<~RUBY)
       module Paper
