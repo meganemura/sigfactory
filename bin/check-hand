@@ -1142,6 +1142,7 @@ module CheckHand
     switches = switches(root)
     return [] unless switches.values_at(:check_tests, :check_db, :check_scripts).any?
 
+    thaw(root, dir, Sigfactory::Project.open(root).scripts) if switches[:check_scripts]
     project = Sigfactory::Project.open(dir)
     project.reading(loaded) if loaded
     project.exact_joins(true)
@@ -1159,6 +1160,19 @@ module CheckHand
     end.to_h
     project.saying_anew(literals) unless literals.empty?
     project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
+  end
+
+  # The search for scripts starts at the root and does not enter a linked
+  # directory, so give the mirror real directories down to each script.
+  def thaw(root, dir, scripts)
+    scripts.flat_map { |path| Pathname(path).dirname.descend.map(&:to_s) }.uniq.each do |folder|
+      copy = File.join(dir, folder)
+      next unless File.symlink?(copy)
+
+      File.unlink(copy)
+      Dir.mkdir(copy)
+      Dir.children(File.join(root, folder)).each { File.symlink(File.join(root, folder, _1), File.join(copy, _1)) }
+    end
   end
 
   # The last boot's answers, with what the config has said since.
