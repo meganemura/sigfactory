@@ -1005,7 +1005,7 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
-      @helper_views: Hash[String, Array[Facts::View]]
+      @shared: Hash[String, Array[String]]
 
       @nil_names: Set[String]?
 
@@ -1054,7 +1054,7 @@ module Sigfactory
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
-      @below: Hash[[ String, bool ], Hash[String?, String]]
+      @helper_views: Hash[String, Array[Facts::View]]
 
       @handed_parameters: Hash[[ String, String ], String]
 
@@ -1101,8 +1101,6 @@ module Sigfactory
       @facts: Facts
 
       @models: Hash[String, Model]
-
-      @shared: Hash[String, Array[String]]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
 
@@ -1152,6 +1150,8 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
+      @below: Hash[[ String, bool ], Hash[String?, String]]
+
       @module_calls: Hash[String, Array[String]?]?
 
       @hypotheses: Array[String]
@@ -1171,8 +1171,6 @@ module Sigfactory
       @every_prepended: Set[String]?
 
       @libraries_ahead: Hash[[ String, bool ], Array[String]]?
-
-      @lines_through: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
 
       @lines_ahead: Hash[String, Array[String]]?
 
@@ -2513,8 +2511,10 @@ module Sigfactory
       # @rbs name: String
       # @rbs overrides: Overrides
       # @rbs loose: Set[String]
-      # : (String, bool, String, Overrides, Set[String]) -> String?
-      def super_unseen: (String, bool, String, Overrides, Set[String]) -> String?
+      # @rbs line: Set[[String, Symbol]]
+      # @rbs unlisted: Hash[[String, bool], Array[Redefined::Definition]]
+      # : (String, bool, String, Overrides, Set[String], Set[[String, Symbol]], Hash[[String, bool], Array[Redefined::Definition]]) -> String?
+      def super_unseen: (String, bool, String, Overrides, Set[String], Set[[ String, Symbol ]], Hash[[ String, bool ], Array[Redefined::Definition]]) -> String?
 
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
