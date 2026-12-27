@@ -1652,6 +1652,29 @@ end
     end
   end
 
+  def test_a_child_can_change_the_strategy_of_an_inherited_list
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/kit.rb", <<~RUBY)
+        class ParentKit
+          include FactoryBot::Syntax::Methods
+          def pair
+            a, b = create_list(:customer, 2)
+            b.nme
+          end
+        end
+        class Kit < ParentKit
+          def create(*) = nil
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/kit.rb")
+      assert_match(/kit\.rb:5:.*nil.*nme/, out, err)
+    end
+  end
+
   def test_super_can_return_a_list_that_the_override_shortens
     Shop.require!(self)
     Dir.mktmpdir do |dir|

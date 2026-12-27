@@ -1015,6 +1015,8 @@ module Sigfactory
 
       @asked: Hash[String, Array[String]]
 
+      @shadowed_list_strategies: Set[String]?
+
       @strategy_collections: Array[[ String, String ]]?
 
       @contracted: Hash[[ String, String ], String]
@@ -3222,6 +3224,12 @@ module Sigfactory
       # @rbs singleton: bool
       # : (String, bool) -> bool
       def model_made?: (String, bool) -> bool
+
+      # An inherited method can unpack the list on an instance of a
+      # subclass. Its own signature cannot see a shadow on that subclass.
+      # Keep the array overload if the strategy can supply nil there.
+      # : () -> Set[String]
+      def shadowed_list_strategies: () -> Set[String]
 
       # Only the list overloads carry tuple results. Keep the original
       # array overload wherever a caller can hold on to the list.

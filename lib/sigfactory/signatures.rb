@@ -1596,6 +1596,7 @@ module Sigfactory
       # @rbs @model_class_methods: Array[[String, String]]?
       # @rbs @before_enumerable: Hash[String, Array[[String, String]]]
       # @rbs @asked: Hash[String, Array[String]]
+      # @rbs @shadowed_list_strategies: Set[String]?
       # @rbs @strategy_collections: Array[[String, String]]?
       # @rbs @contracted: Hash[[String, String], String]
       # @rbs @params_with_keys: Hash[String, Hash[String, String]]?
@@ -5731,6 +5732,30 @@ module Sigfactory
         !made.nil? && !@facts.model(made).nil?
       end
 
+      # An inherited method can unpack the list on an instance of a
+      # subclass. Its own signature cannot see a shadow on that subclass.
+      # Keep the array overload if the strategy can supply nil there.
+      #: () -> Set[String]
+      def shadowed_list_strategies
+        @shadowed_list_strategies ||= begin
+          names = Set.new #: Set[String]
+          @facts.namespaces.each do |space|
+            next if outside?(space.name) || space.kind != "class"
+
+            [false, true].each do |singleton|
+              chain = strategy_lookup(space.name, singleton)
+              position = chain.index(["FactoryBot::Syntax::Methods", :instance]) or next
+              chain.take(position).each do |owner, kind|
+                namespace_named(owner)&.defined_methods&.each do |method|
+                  names << method.name if method.singleton == (kind == :singleton)
+                end
+              end
+            end
+          end
+          names
+        end
+      end
+
       # Only the list overloads carry tuple results. Keep the original
       # array overload wherever a caller can hold on to the list.
       #: (Contracts::Member) -> String
@@ -5738,10 +5763,12 @@ module Sigfactory
         return member.type unless member.owner == "FactoryBot::Syntax::Methods" && member.name.end_with?("_list")
         return member.type unless member.type.include?("-> [")
 
+        shadows = shadowed_list_strategies
         Signatures.overloads_of(member.type).reject do |overload|
           function = overload.type
           type = function.return_type
           next false unless type.is_a?(RBS::Types::Tuple)
+          next true if shadows.include?("send") || shadows.include?(member.name.delete_suffix("_list"))
           next true unless function.is_a?(RBS::Types::Function)
 
           first = function.required_positionals.fetch(0)
