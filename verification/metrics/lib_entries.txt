@@ -8,6 +8,7 @@ FormatArms metrics/format_obligations.rb
 HandLines inference/review_evidence.rb
 InterfaceOnly targets/slots.rb
 Leaks inference/review_evidence.rb
+Leaks leaks/render.rb
 LibraryPlaces contracts/shipped.rb
 MemoEnds inference/memo_result.rb
 MessageShape targets/ledger.rb
