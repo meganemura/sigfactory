@@ -17,7 +17,7 @@ module Sigfactory
 
     # The lines a change adds by path, and the lines it removes, as text.
     # @rbs!
-    #   type lines = [Hash[String, Set[Integer]], Set[String]]
+    #   type lines = [Hash[String, Set[Integer]], Hash[String, Set[String]]]
 
     HUNK = /\A@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/ #: Regexp
 
@@ -50,11 +50,13 @@ module Sigfactory
       # deletion can also hide a new line in a second file. Git shows no
       # hunk for a pure rename, but a document becoming Ruby is new code.
       status = git(root, "diff", "-M", "--relative", "--name-status", "-z", "--no-ext-diff", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
+      deleted = [] #: Array[String]
       names = [] #: Array[String]
       fields = status.split("\0")
       while (kind = fields.shift)
         path = fields.shift or raise Unknown, "incomplete git diff"
         names << path
+        deleted << path if kind == "D"
         next unless kind.start_with?("R")
 
         destination = fields.shift or raise Unknown, "incomplete git diff"
@@ -63,12 +65,9 @@ module Sigfactory
       end
       texts = {} #: Hash[String, String]
       untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", ".", ":(exclude)sig", ":(exclude).sigfactory") || ""
-      untracked.split("\0").each { |path| added[path] = Set.new(1..File.foreach(File.join(root, path)).count) if File.file?(File.join(root, path)) }
+      pending = untracked.split("\0")
+      pending.each { |path| added[path] = Set.new(1..File.foreach(File.join(root, path)).count) if File.file?(File.join(root, path)) }
       added.keep_if { |path, _| File.file?(File.join(root, path)) }
-      added.each do |path, numbers|
-        rows = File.readlines(File.join(root, path), encoding: "UTF-8")
-        numbers.delete_if { removed.include?(rows[_1 - 1].to_s.scrub.strip) }
-      end
 
       listed = (git(root, "ls-tree", "-r", "-z", "--name-only", base, "--", "sig/sigfactory") || "").split("\0")
       signatures = listed.select { _1.end_with?(".rbs") }
@@ -79,6 +78,28 @@ module Sigfactory
       ruby = (added.keys | names).select { _1.end_with?(".rb", ".ru", ".rake") }
       held = contents(root, base, signatures + ruby)
       ruby.each { |path| held[path]&.then { texts[path] = _1 } }
+      # Git cannot pair an untracked destination with its deleted source.
+      # Reserve exact moves first so they cannot cancel a second addition.
+      missing = texts.slice(*deleted).keys.group_by { |path| texts.fetch(path) }
+      unless missing.empty?
+        pending.each do |path|
+          next unless added.key?(path) && Project.ruby?(path)
+
+          source = missing[File.read(File.join(root, path), encoding: "UTF-8")]&.shift
+          next unless source
+
+          removed.delete(source)
+          added.fetch(path).clear
+        end
+      end
+      moved = Set.new #: Set[String]
+      removed.each_value { moved.merge(_1) }
+      added.each do |path, numbers|
+        next if numbers.empty? || moved.empty?
+
+        rows = File.readlines(File.join(root, path), encoding: "UTF-8")
+        numbers.delete_if { moved.include?(rows[_1 - 1].to_s.scrub.strip) }
+      end
       new(base, added, held.values_at(*signatures).compact, texts, ruby)
     end
 
@@ -119,16 +140,16 @@ module Sigfactory
     #: (String) -> lines
     def self.lines(diff)
       added = {} #: Hash[String, Set[Integer]]
-      removed = Set.new #: Set[String]
+      removed = {} #: Hash[String, Set[String]]
       path = nil #: String?
-      ruby = false
+      old = nil #: String?
       gone = 0
       new = 0
       at = 0
       diff.each_line(chomp: true) do |line|
         if gone.positive? && line.start_with?("-")
           gone -= 1
-          removed << line[1..].to_s.strip if ruby
+          (removed[old] ||= Set.new) << line[1..].to_s.strip if old
         elsif new.positive? && line.start_with?("+")
           new -= 1
           (added[path] ||= Set.new) << at if path
@@ -138,7 +159,7 @@ module Sigfactory
         elsif line.start_with?("--- ")
           # Removing a code example from a document cannot move a Ruby line.
           old = line.delete_suffix("\t").delete_prefix("--- ")[%r{\Aa/(.*)\z}, 1]
-          ruby = !!old && Project.ruby?(old)
+          old = nil if old && !Project.ruby?(old)
         elsif line.start_with?("+++ ")
           path = line.delete_suffix("\t").delete_prefix("+++ ")[%r{\Ab/(.*)\z}, 1]
         end

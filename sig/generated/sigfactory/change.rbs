@@ -11,7 +11,7 @@ module Sigfactory
     class Unknown < StandardError
     end
 
-    type lines = [ Hash[String, Set[Integer]], Set[String] ]
+    type lines = [ Hash[String, Set[Integer]], Hash[String, Set[String]] ]
 
     HUNK: Regexp
 
