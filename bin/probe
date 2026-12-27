@@ -386,7 +386,8 @@ module ProbeTool
     # Shop.copy prepares facts with inference off and reads the gems
     # again with it on. Here only the second configuration is used.
     # Other Rubies need the signatures that Shop.copy regenerates.
-    if Sigfactory::Inputs::RUBY == ShopFacts::SIGNATURES_RUBY
+    # Keep using a prepared shop on repeated runs in the same checkout.
+    if Sigfactory::Inputs::RUBY == ShopFacts::SIGNATURES_RUBY && Dir.glob("shop-*", base: ShopFacts::KEPT).empty?
       ShopFacts.lay_shop(dir)
       FileUtils.cp(ShopFacts.database, File.join(dir, ShopFacts::DATABASE))
     else
