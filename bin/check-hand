@@ -39,12 +39,19 @@ module CheckHand
 
   # Match the whole member, including overloads. A name alone would drop the
   # same method on other owners, or a class method for an instance method.
-  def members(nodes, outer = "", draft: false, &block)
+  def members(nodes, outer = "", draft: false, links: nil, &block)
     nodes.each do |node|
       case node
       when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
         name = node.name.to_s
-        members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", draft:, &block)
+        owner = name.start_with?("::") ? name : "#{outer}::#{name}"
+        if links && node.is_a?(RBS::AST::Declarations::Class) && node.super_class
+          links << [node.super_class.name, [outer.delete_prefix("::")], owner.delete_prefix("::"), :inherit]
+        end
+        members(node.members, owner, draft:, links:, &block)
+      when RBS::AST::Members::Include, RBS::AST::Members::Prepend, RBS::AST::Members::Extend
+        kind = node.is_a?(RBS::AST::Members::Extend) ? :singleton : :instance
+        links << [node.name, [outer.delete_prefix("::")], outer.delete_prefix("::"), kind] if links
       when RBS::AST::Declarations::Constant
         name = node.name.to_s
         full = name.start_with?("::") ? name : "#{outer}::#{name}"
@@ -71,14 +78,14 @@ module CheckHand
     end
   end
 
-  def declarations(path, text, draft: false, &block)
+  def declarations(path, text, draft: false, links: nil, &block)
     buffer = RBS::Buffer.new(name: path, content: text)
-    members(RBS::Parser.parse_signature(buffer).last, draft:, &block)
+    members(RBS::Parser.parse_signature(buffer).last, draft:, links:, &block)
   end
 
-  def overlay(path, text, names, writers: nil)
+  def overlay(path, text, names, writers: nil, links: nil)
     copy = text.dup
-    declarations(path, text) do |key, at, member|
+    declarations(path, text, links:) do |key, at, member|
       next if key[1] == :constant && !path.start_with?("sig/sigfactory/")
 
       unless names.include?(key)
@@ -110,14 +117,14 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand, names = draft_names(hand), writers: nil)
+  def mirror(root, dir, hand, names = draft_names(hand), writers: nil, links: nil)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
     Dir.glob("sig/**/*.rbs", base: root).each do |path|
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
-      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:) }
+      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:, links:) }
       File.write(target, text)
     end
   end
@@ -995,9 +1002,8 @@ module CheckHand
 
   # A parent can supply the writer or the store. Look for receivers
   # that inherit both, not siblings that merely share a superclass.
-  def writer_receivers(root, files)
+  def writer_receivers(root, files, links = [])
     known = Set.new
-    links = []
     files.each do |path|
       text = Sigfactory::Inputs.text(File.join(root, path))
       next unless text.match?(/\b(?:class|module|include|prepend|extend)\b/)
@@ -1015,14 +1021,16 @@ module CheckHand
           nesting = [owner, *nesting]
           eigen = false
         when Prism::SingletonClassNode
-          next unless node.expression.is_a?(Prism::SelfNode)
-
-          eigen = true
+          eigen = node.expression.is_a?(Prism::SelfNode) ? nesting.first : node.expression
         when Prism::CallNode
           if %i[include prepend extend].include?(node.name)
             receiver = node.receiver
-            host = receiver && !receiver.is_a?(Prism::SelfNode) ? receiver : nesting.first
+            host = receiver && !receiver.is_a?(Prism::SelfNode) ? receiver : (eigen || nesting.first)
             kind = eigen || node.name == :extend ? :singleton : :instance
+            if host.is_a?(Prism::CallNode) && host.name == :singleton_class
+              host = host.receiver || nesting.first
+              kind = :singleton
+            end
             node.arguments&.arguments&.each { |arg| links << [arg, nesting, host, kind] } if host
           end
         end
@@ -1035,9 +1043,11 @@ module CheckHand
         next "::#{node}" if node.is_a?(String)
 
         ref = unwrapped(node)
-        next unless ref.is_a?(Prism::ConstantReadNode) || ref.is_a?(Prism::ConstantPathNode)
-
-        path = ref.slice
+        path = case ref
+               when Prism::ConstantReadNode, Prism::ConstantPathNode then ref.slice
+               when RBS::TypeName then ref.to_s
+               else next
+               end
         next path if path.start_with?("::")
 
         nested = nesting.map { "#{_1}::#{path}" }.find { known.include?(_1) }
@@ -1125,7 +1135,8 @@ module CheckHand
     Dir.mktmpdir("check-hand") do |dir|
       draft = draft_names(hand)
       writers = {}
-      mirror(root, dir, hand, draft, writers:)
+      links = []
+      mirror(root, dir, hand, draft, writers:, links:)
       draft.delete_if { |_, kind, _| kind == :constant }
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
@@ -1185,7 +1196,7 @@ module CheckHand
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)
-      reviews.concat(review_writers(writers, claims, writer_receivers(root, files))) unless writers.empty?
+      reviews.concat(review_writers(writers, claims, writer_receivers(root, files, links))) unless writers.empty?
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
       reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))
