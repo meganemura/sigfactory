@@ -184,6 +184,28 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_missing_keys_in_a_visible_hash
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/picker.rbs", "class Picker\nend\n")
+        missing = ["{ 1 => 2 }[0]", "h = { 1 => 2 }; h[0]", "{ 1 => 2 }.freeze[0]", "{ 1 => 2 }.reject { true }[1]",
+                   "{ 1 => 2 }.merge({ 2 => 3 })[0]", "[1].to_h { |v| [v, v] }[2]"]
+        safe = ["{ 1 => 2 }[1]", "h = { 1 => 2 }; h[1]", "{ 1 => 2 }.freeze[1]", "{ 1 => 2 }.merge({ 2 => 3 })[2]",
+                "h = { 1 => 2 }; h.key?(0) ? h[0] : 0", "Hash.new(1).merge({ 1 => 2 })[0]", "{ 1 => 2 }[0] || 0"]
+        examples = missing + safe
+        draft = examples.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = examples.map.with_index { |example, i| "  def item#{i}; #{example}; end" }
+        File.write("sig/hand/picker.rbs", ["class Picker", *draft, "end"].join("\n"))
+        File.write("lib/picker.rb", ["class Picker", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal missing.each_index.map { _1 + 2 }, out.string.scan(/picker\.rb:(\d+):\d+: Review Hash#\[\]/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_an_array_index_may_be_out_of_bounds
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
