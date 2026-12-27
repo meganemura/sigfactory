@@ -1,0 +1,1 @@
+- Keep new Ruby lines visible in `rbs --since` when a matching example leaves a document, and read removed `.ru` and `.rake` files from the base commit.

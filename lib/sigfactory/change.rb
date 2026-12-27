@@ -61,8 +61,8 @@ module Sigfactory
 
       # A file with nothing but lines taken out, and one taken away, are in
       # no list of added lines. A moved file stands under both its paths.
-      named = git(root, "diff", "--name-only", "--no-renames", "-z", "--relative", base, "--", "*.rb") or raise Unknown, "git diff #{base} failed"
-      ruby = added.keys.grep(/\.rb\z/) | named.split("\0")
+      named = git(root, "diff", "--name-only", "--no-renames", "-z", "--relative", base, "--", "*.rb", "*.ru", "*.rake") or raise Unknown, "git diff #{base} failed"
+      ruby = added.keys.select { _1.end_with?(".rb", ".ru", ".rake") } | named.split("\0")
       held = contents(root, base, signatures + ruby)
       ruby.each { |path| held[path]&.then { texts[path] = _1 } }
       new(base, added, held.values_at(*signatures).compact, texts, ruby)
@@ -107,19 +107,24 @@ module Sigfactory
       added = {} #: Hash[String, Set[Integer]]
       removed = Set.new #: Set[String]
       path = nil #: String?
+      ruby = false
       gone = 0
       new = 0
       at = 0
       diff.each_line(chomp: true) do |line|
         if gone.positive? && line.start_with?("-")
           gone -= 1
-          removed << line[1..].to_s.strip
+          removed << line[1..].to_s.strip if ruby
         elsif new.positive? && line.start_with?("+")
           new -= 1
           (added[path] ||= Set.new) << at if path
           at += 1
         elsif (hunk = HUNK.match(line))
           gone, at, new = (hunk[1] || 1).to_i, hunk[2].to_i, (hunk[3] || 1).to_i
+        elsif line.start_with?("--- ")
+          # Removing a code example from a document cannot move a Ruby line.
+          old = line.delete_suffix("\t").delete_prefix("--- ")[%r{\Aa/(.*)\z}, 1]
+          ruby = !!old && Project.ruby?(old)
         elsif line.start_with?("+++ ")
           path = line.delete_suffix("\t").delete_prefix("+++ ")[%r{\Ab/(.*)\z}, 1]
         end
