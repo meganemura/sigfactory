@@ -491,9 +491,13 @@ module Sigfactory
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
       entries = [] #: Array[[HandLines::Claim, String]]
+      first_arguments = nil #: Hash[[String, String, bool], Array[HandLines::Claim]]?
       leaks = claims.flat_map do |claim|
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
-          inputs = claims.select { |other| other.kind == "argument" && other.owner == claim.owner && other.name == claim.name && other.singleton == claim.singleton && other.number == 0 }
+          by_writer = first_arguments ||= claims.select { _1.kind == "argument" && _1.number == 0 }.group_by do |input|
+            [input.owner, input.name, input.singleton] #: [String, String, bool]
+          end
+          inputs = by_writer.fetch([claim.owner, claim.name, claim.singleton], [])
           # Only the result follows from the parameter. Keep every caller.
           next [] if inputs.one? && inputs.first.type == claim.type
         end

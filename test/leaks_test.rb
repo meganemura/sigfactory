@@ -536,6 +536,27 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_only_the_matching_writers_first_argument_explains_its_result
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_writer :raw
+      end
+      class Box
+        attr_writer :raw
+      end
+    RUBY
+      class Desk
+        def raw=: (String value) -> String
+      end
+      class Box
+        def raw=: (Integer value) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    results = found.map(&:first).grep(/the result of/)
+    assert_equal ["the result of Box#raw="], results.uniq
+  end
+
   def test_an_override_can_return_something_other_than_the_written_value
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"

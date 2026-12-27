@@ -1,0 +1,1 @@
+- Speed up `assumed --leaks` for handwritten writer signatures by looking up their first arguments together.
