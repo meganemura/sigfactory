@@ -29,7 +29,9 @@ module Sigfactory
     # Whether the checker refuses a value only since the type that sigfactory
     # wrote for its place also says what the association may hold in memory,
     # as `Array[LineItem]` for `Array[LineItem & LineItem::_Unsaved]`: a list
-    # takes no list of a narrower type, though the value is right there.
+    # takes no list of a narrower type, though the value is right there. A
+    # result that a body gives is written with the nil beside it too, as
+    # `(LineItem & LineItem::_Unsaved)?`, and takes each of its members.
     # @rbs message: String
     # : (String) -> bool
     def self.wider?: (String) -> bool
