@@ -5320,13 +5320,15 @@ module Sigfactory
 
       # Whether the name is a class that the app defines and no library: the
       # booted app showed it, or a checked text defines it and neither a
-      # signature nor the booted app has one of the name.
+      # signature of a library nor the booted app has one of the name. The
+      # app's own signature files may declare it: the booted app was asked
+      # about each name that they alone declare, and says which is a library's.
       # @rbs name: String
       #: (String) -> bool
       def own_class?(name)
         return false unless namespace_named(name)&.kind == "class"
 
-        @booted.include?(name) || !(@declared.declared?(name) || outside?(name) || ControllerTests::ABOVE.include?(name))
+        @booted.include?(name) || !((@declared.declared?(name) && !@declared.own?(name)) || (@facts.outside || []).any? { _1.namespace.name == name } || ControllerTests::ABOVE.include?(name))
       end
 
       # Why the test below ActionController::TestCase gets no route helper,
