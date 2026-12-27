@@ -42,6 +42,13 @@ git add .sigfactory/.gitignore
 
 Writes `sig/sigfactory/` from the facts and the app's own signature files.
 
+During a plain `rbs` run, standard error shows the stage and elapsed time
+every 30 seconds and the duration of each completed inference round.
+For Rails apps after three rounds, the estimate uses their running average and a range of
+14 to 24 rounds observed on Rails apps. A run can end earlier or later.
+The estimate covers only the rounds and excludes the final checks. It
+returns to `unknown` if the run outlasts that range.
+
 ### Before a pull request
 
 Run `bundle exec sigfactory rbs --since origin/main` from the app root.
