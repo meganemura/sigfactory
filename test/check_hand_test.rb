@@ -65,13 +65,20 @@ class CheckHandTest < Minitest::Test
                       "Kernel.instance_method(OP).bind(cart).to_proc.yield(KEY, false)",
                       "cart.method(OP).public_send(:call, KEY, false)", "cart.public_send(:method, OP).call(KEY, false)",
                       "cart.__send__(:public_send, :send, OP, KEY, false)", "cart.method(:public_send).call(:send, OP, KEY, false)"])
+        calls.concat(["cart.method(OP).curry.call.call(KEY, false)", "cart.method(OP).curry.call(KEY).call(false)",
+                      "cart.method(OP).curry[].yield(KEY)[false]", "cart.method(OP).curry.call.call.call(KEY, false)",
+                      "(cart.method(OP) >> :itself.to_proc).call(KEY, false)",
+                      "(:itself.to_proc << cart.method(OP)).call(KEY, false)",
+                      "(cart.method(OP).to_proc >> :itself.to_proc).yield(KEY, false)",
+                      "(cart.method(OP).curry >> :itself.to_proc).call(KEY).call(false)"])
         writes = calls.product([":instance_variable_set", '("instance_" "variable_set")'], [":@size", '("@si" "ze")']).map do |call, op, key|
           call.sub("OP", op).sub("KEY", key)
         end
         controls = writes.flat_map do |line|
-          [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "")]
+          [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "").sub(".call(false)", "").sub("[false]", "")]
         end
         writes << "cart.instance_variable_set(:@size, *values)"
+        controls << "cart.method(:instance_variable_set).curry.call(:@size)" << "cart.method(:instance_variable_set).curry.call.call(:@size)"
         controls << "cart.method(:instance_variable_set).yield(:@size, false)"
         controls << "cart.send(*args, :@size, false)" << "cart.method(name).call(:@size, false)"
         File.write("test/cart_test.rb", (writes + controls).join("\n"))

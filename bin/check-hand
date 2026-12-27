@@ -419,6 +419,8 @@ module CheckHand
       unbound = operation == :bind_call
       args.shift if unbound
       converted = false
+      partial = false
+      curried = false
       loop do
         return unless receiver.is_a?(Prism::CallNode)
 
@@ -427,16 +429,30 @@ module CheckHand
         receiver = unwrapped(receiver.receiver)
         case step
         when :dup, :clone then next
-        when :to_proc, :curry then converted = true
+        # The first callable in a composition receives the original
+        # arguments. The second receives only its result.
+        when :to_proc, :>> then converted = true
+        when :<<
+          converted = true
+          receiver = unwrapped(parts.first)
+        when :call, :[], :===, :yield
+          partial = true
+          args.unshift(*parts)
+        when :curry
+          # A curried setter only writes once it has both arguments.
+          partial = false
+          curried = true
+          converted = true
         when :bind then unbound = true
         else
           # Proc accepts yield, Method does not.
-          return if operation == :yield && !converted
+          return if partial || (operation == :yield && !converted)
 
           lookups = unbound ? %i[instance_method public_instance_method] : %i[method public_method]
           return unless lookups.include?(step)
 
           operation = reflective_dispatch(reflective_literal(parts.first)&.to_sym, args)
+          return if curried && operation == :instance_variable_set && args.size < 2
           break
         end
       end
