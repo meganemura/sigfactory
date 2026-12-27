@@ -171,6 +171,100 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_parentheses_around_a_choice_do_not_hide_a_nil_argument
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\nend\n")
+        File.write("sig/hand/item.rbs", "class Item\n  def use: (k: Integer) -> String\nend\n")
+        calls = %w[first last sample min max].flat_map do |method|
+          ["item.use(k: (([2].take(0)).#{method}))", "v = (([2].drop(1).#{method})); item.use(k: (v))",
+           "item.use(k: (([2].#{method})))", "item.use(k: ([2].take(0).#{method} || 1))"]
+        end
+        File.write("lib/item.rb", ["class Item", "  def use(k:) = k.even?.to_s", "end", "item = Item.new", *calls].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = calls.each_index.select { _1 % 4 < 2 }.map { _1 + 5 }
+        assert_equal expected, out.string.scan(/item\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_array_choices_at_a_draft_return
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/picker.rbs", "class Picker\nend\n")
+        methods = %w[first last sample min max].product(["[1] - [1]", "[1]", "[1].select { false }", "[1].drop(1)"])
+        draft = methods.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = methods.map.with_index { |(pick, list), i| "  def item#{i} = (#{list}).#{pick}" }
+        File.write("sig/hand/picker.rbs", ["class Picker", *draft, "end"].join("\n"))
+        File.write("lib/picker.rb", ["class Picker", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = methods.each_index.reject { |i| methods[i].last == "[1]" }.map { |i| i + 2 }
+        assert_equal expected, out.string.scan(/picker\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+        refute_includes out.string, "[error]"
+      end
+    end
+  end
+
+  def test_an_array_index_may_be_out_of_bounds
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/picker.rbs", "class Picker\nend\n")
+        reads = %w[[INDEX] .at(INDEX) .delete_at(INDEX) .slice(INDEX) .slice!(INDEX)]
+        missing = reads.product([1, -2]).map { |read, i| "[2]#{read.sub('INDEX', i.to_s)}" }
+        safe = reads.product([0, -1]).map { |read, i| "[2]#{read.sub('INDEX', i.to_s)}" }
+        more = [".shift", ".min { |a, b| a <=> b }", ".max { |a, b| a <=> b }", ".sample(random: Random.new)"]
+        missing.concat(more.map { "[2].drop(1)#{_1}" })
+        safe.concat(more.map { "[2]#{_1}" })
+        missing << "label = 'caf\u00e9'; [2][1]"
+        missing << "label = 'caf\u00e9'; return [2].at(-2)"
+        safe << "[2][0]; { 1 => 2 }[1]"
+        safe << "[2].drop(1)[0] || 0"
+        examples = missing + safe
+        draft = examples.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = examples.map.with_index { |example, i| "  def item#{i}; #{example}; end" }
+        File.write("sig/hand/picker.rbs", ["class Picker", *draft, "end"].join("\n"))
+        File.write("lib/picker.rb", ["class Picker", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal missing.each_index.map { _1 + 2 }, out.string.scan(/picker\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+        assert_includes out.string, "can the index be out of bounds?"
+      end
+    end
+  end
+
+  def test_draft_pick_returns_through_assignments_and_explicit_returns
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/picker.rbs", "class Picker\nend\n")
+        examples = %w[first last sample min max].flat_map do |method|
+          value = "[1].drop(1).#{method}"
+          ["return #{value}", "v = #{value}; v", "v = #{value}", "v = #{value}; copy = v; return (copy)",
+           "return #{value} if flag; 0", "v = #{value}; return v unless flag; 0", "if flag; #{value}; else; 0; end",
+           "v = #{value}; return v if v; 0", "return [1].#{method} if flag; 0", "if flag; [1].#{method}; else; 0; end",
+           "return [1].#{method}", "v = #{value}; v || 0", "v = [1].#{method}", "v = #{value}; v = 1; return v"]
+        end
+        draft = examples.each_index.map { |i| "  def item#{i}: (?bool) -> Integer" }
+        body = examples.map.with_index { |example, i| "  def item#{i}(flag = true); #{example}; end" }
+        File.write("sig/hand/picker.rbs", ["class Picker", *draft, "end"].join("\n"))
+        File.write("lib/picker.rb", ["class Picker", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = examples.each_index.select { _1 % 14 < 7 }.map { _1 + 2 }
+        assert_equal expected, out.string.scan(/picker\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
