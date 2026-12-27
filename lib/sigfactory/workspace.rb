@@ -4475,7 +4475,7 @@ module Sigfactory
 
         # Rails caches the instance under name.to_sym. An override can
         # make either class return the other's value, in either call order.
-        shared_key ||= namespace.defined_methods.any? { _1.singleton && _1.name == "name" }
+        shared_key ||= namespace.defined_methods.any? { _1.singleton && %w[name current_instances_key].include?(_1.name) }
         defined = namespace.defined_methods.reject { _1.singleton || _1.visibility != "public" || namespace.gem_method?(_1) }.map(&:name).to_set
         made = namespace.generated_methods.select(&:singleton).map(&:name)
         made.each { found[["::#{namespace.name}", _1]] = ["::#{namespace.name}", _1] if defined.include?(_1) }
@@ -4483,7 +4483,7 @@ module Sigfactory
       return [found, {}] if found.empty?
 
       why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED)
-      why ||= "a CurrentAttributes class overrides name and may share its instance with another class" if shared_key
+      why ||= "a CurrentAttributes class overrides its instance key and may share its instance with another class" if shared_key
       return [found, {}] unless why
 
       [{}, found.transform_values { why }]
