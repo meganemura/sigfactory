@@ -369,6 +369,16 @@ module CheckHand
     end.uniq
   end
 
+  # Prism groups adjacent strings like interpolation. Only literal parts
+  # have a known value without evaluating application code.
+  def reflective_name(key)
+    case key
+    when Prism::SymbolNode, Prism::StringNode then key.unescaped
+    when Prism::InterpolatedStringNode
+      key.parts.map(&:unescaped).join if key.parts.all?(Prism::StringNode)
+    end
+  end
+
   # A reflective write can bypass a typed writer. A name match alone
   # cannot identify the receiver, so ask for review without inferring a type.
   def reflective_writes(root, paths, claims)
@@ -386,14 +396,12 @@ module CheckHand
       nodes.grep(Prism::CallNode).filter_map do |call|
         next unless call.name == :instance_variable_set
 
-        key = unwrapped(call.arguments&.arguments&.first)
-        next unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
-
-        matches = stores[key.unescaped]
+        name = reflective_name(unwrapped(call.arguments&.arguments&.first))
+        matches = stores[name]
         next unless matches
 
         sites = matches.map { "#{_1.path}:#{_1.line}" }.uniq.join(", ")
-        "#{path}:#{call.location.start_line}: Review instance_variable_set for #{key.unescaped}. " \
+        "#{path}:#{call.location.start_line}: Review instance_variable_set for #{name}. " \
           "Does the receiver match a handwritten store at #{sites}, and does the value fit?"
       end
     end.uniq
