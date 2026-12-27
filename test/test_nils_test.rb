@@ -22,6 +22,37 @@ class TestNilsTest < Minitest::Test
     assert_equal "(orders.first||raise)[1] = 2", written("orders.first[1] = 2", [1, 16, "[]="])
   end
 
+  def test_a_writer_can_be_reported_at_the_equal_sign_or_at_its_name
+    text = "order.note = value"
+    [6, 11].each do |column|
+      assert_equal "(order||raise).note = value", written(text, [1, column, "note="])
+    end
+    assert_nil written(text, [1, 11, "other="])
+    assert_nil written("order&.note = value", [1, 12, "note="])
+    assert_nil written(text, [1, 11, "note="], path: "app/order.rb")
+  end
+
+  def test_the_check_rechecks_the_writer_on_a_nullable_receiver
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "test/order_writer_test.rb"), <<~RUBY)
+        require "test_helper"
+        class OrderWriterTest < ActiveSupport::TestCase
+          test "writes" do
+            order = Order.first
+            order.note = "sent"
+            order.nte = "sent"
+            order.note = 42
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/order_writer_test.rb")
+      assert_equal %w[6 7], out.lines.filter_map { _1[/order_writer_test\.rb:(\d+):/, 1] }.uniq, out + err
+      assert_match(/nte=/, out)
+    end
+  end
+
   # The checker's second reading brings a refusal on the line `now`. The first
   # call's own stays where its value may reach that line.
   def gone?(text, now:)
