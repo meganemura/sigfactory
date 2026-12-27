@@ -893,14 +893,19 @@ if options[:changes]
   end
   File.write(options[:changes], JSON.pretty_generate("rows" => rows[:head].size, "changed" => moved))
 end
-added = changed.count { !bad.include?(_1) && bad.include?(_2) }
   # The job's log holds every changed row; a new HOLE or error is what
   # stops a change, so it is said again at the end, with the case's file
   # and target, and on GitHub as an annotation and in the job's summary.
   fresh = sorted.(rows[:head]).filter_map do |row|
     old = before[[row.name, row.checker]]
-    [cases.find { _1.name == row.name }, old, row] if bad.include?(row.verdict) && !bad.include?(old.verdict)
+    # A missing signature on the base cannot excuse a new type that misses the value.
+    next unless bad.include?(row.verdict)
+    next if old.verdict == "HOLE"
+    next if old.verdict == row.verdict
+
+    [cases.find { _1.name == row.name }, old, row]
   end
+  added = fresh.size
   said = ->(row) { [row.verdict, row.type].compact.uniq.join(" ") }
   unless fresh.empty?
     puts "", "New HOLE or error (the type written does not hold the value the case gives at run time, or no type was written):"
