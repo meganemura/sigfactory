@@ -11,11 +11,11 @@ Return the signatures, evidence for each claim and reasons for every remaining g
 
 ## Evidence
 
-At 20, 40 and 60 minutes record the latest confirmed count and percentage.
-Keep draft estimates separate. Use “pending” when no baseline exists.
-Require unchanged scope, no lost types, no new diagnostics or test failures,
-and reviewed assumptions on the exact revision. Report existing failures.
-Never count broad fillers, unsupported claims or unverified gains.
+At 20, 40 and 60 minutes report typed places and percentage, split into
+derived and promised, plus leaking promises over all promises. Mark missing
+measurements pending. Keep drafts separate. Count a supported promise
+with open leaks as promised. Exclude guesses, broad fillers and known errors.
+Verify the exact revision for losses, new diagnostics and test regressions.
 
 ## Constraints
 
@@ -30,15 +30,19 @@ Start the clock and [background generation](../../../docs/typing-session.md#base
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
-- Match notes to every [missing slot](../../../docs/typing-session.md#inventory).
-  Record a declaration with evidence or a specific blocker for each.
-- Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
-  between edits. Investigate every new diagnostic and gap in evidence.
-- Reserve the measured generation and check times plus leak and suite time.
-  [Regenerate together](../../../docs/typing-session.md#comparison) once and
-  [review leaks](../../../docs/typing-session.md#leaks) while time remains.
-  Only run a third generation to verify repairs for lost types or new errors.
-  Keep any unverified repairs separate.
+Reserve generation, check, leak and suite time before dividing the hour.
+
+1. **Write across the whole app.** After saving the baseline, visit every
+   [missing slot](../../../docs/typing-session.md#inventory). Write a useful
+   promise if you can cite one concrete reason from the body or its callers
+   and know no counterexample. Note open paths and move on. Otherwise record
+   the blocker. Do not wait for all leaks to close before writing the next type.
+2. **Repair the batch.** Use [draft checks](../../../docs/typing-session.md#draft-checks)
+   to correct or remove every contradiction. Tackle shared premises first.
+   [Regenerate together](../../../docs/typing-session.md#comparison) once,
+   [review leaks](../../../docs/typing-session.md#leaks) and run the suite.
+   A third generation is only for losses or new errors. Report any
+   unfinished checks, existing failures and unresolved premises.
 
 ## Traps
 

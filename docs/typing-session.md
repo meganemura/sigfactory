@@ -85,18 +85,12 @@ for the baseline, pass that file to `typing-list`. The estimated number of
 affected calls is an upper bound. Avoid rerunning `untyped --lines` for
 each batch. A changed lockfile can trigger another full computation.
 
-For each method, read the body, the reason inference stopped and the
-possible callers. Confirm each receiver. Search separately for indirect
-uses, aliases and calls through blocks. Check defaults, early returns,
-rescues, unsaved records and every write to an instance variable.
+For each promise, record one concrete reason and any unresolved inputs.
+For example, a caller may construct a specific record even though the
+checker cannot follow its argument. Mark the other callers for review.
+During repair, trace untyped arguments to their producers. Check alternate
+definitions, defaults, early returns, rescues and later writes.
 A test can disprove a signature. Values observed in tests cannot justify it.
-
-Keep a note beside each proposed type with the reason it was missing and
-the evidence that answers that reason. For example, if the recorded reason
-names an untyped argument, follow it to its producer. If another definition
-can replace a method, inspect both definitions. Resolve a shared source
-once before writing promises for each caller. A successful draft check
-does not clear the original reason.
 
 Write declarations under `sig/hand/`. Copy each existing parameter,
 keyword, block and result that must survive. Tighten only the position
@@ -108,9 +102,9 @@ Before copying a generated interface, follow the value past the first
 method. For example, a constructor might call only `cart.id` and save
 `@cart`. A reader can then expose the same object to code that calls
 `cart.items`. A draft promising only `id` may pass against the old reader
-signature. After regeneration the reader may lose `items`. Check that
-every producer supports both operations and their result types before
-writing an interface under `sig/hand/`. Check forwarded arguments and
+signature. After regeneration the reader may lose `items`. Include both
+operations in the draft. During repair check their result types and
+whether each producer supports both. Check forwarded arguments and
 overridden framework readers in the same way. When the list includes
 `possible_readers`, inspect their `possible_callers` too. Look for
 inherited and dynamic reads separately.
@@ -132,8 +126,8 @@ If a file was skipped or the checker stopped, fix that first.
 
 Resolve argument and return mismatches. Investigate every untracked value,
 even with a clean diff. Dynamic calls, untyped receivers and declarations
-with no body can hide errors. Keep an uncertain draft outside `sig/` until
-you can support it. Repeat the draft check after edits. Avoid
+with no body can hide errors. Withdraw a contradicted or baseless promise.
+Record an unchecked path as an open assumption. Repeat the draft check after edits. Avoid
 `check --frozen` here because a changed declaration can trigger inference.
 
 Compare each claim with the reason inference stopped, including claims
@@ -241,8 +235,8 @@ ruby -rjson -e '
 ```
 
 For each group, trace the common input once, then check each declaration
-against every remaining path. Record the evidence or withdraw the
-unsupported part. A declaration may occur in multiple groups. Do not sum
+against every remaining path. Record unresolved premises and correct
+or remove any claim refuted by the code. A declaration may occur in multiple groups. Do not sum
 the group sizes or treat a missing group as proof. Check raw leaks and
 groups without matched declarations separately. Batch the repairs before
 the next full run. Keep unverified edits out of the reported revision.
@@ -266,8 +260,11 @@ wall clock. Record setup time separately and stop work at minute 60.
 
 Report `types.total - types.untyped` over the fixed `types.total` before
 and after, with separate class, interface and void counts. The
-`type_coverage` field measures method results alone. Separate handwritten
-from derived types. Include gains, losses, active and waiting time, full
+`type_coverage` field measures method results alone. Count each place once. Follow the
+[distinction between derived types and promises](goals.md#derived-types-and-promised-types).
+Separate places dependent on promises from those derived independently.
+Count distinct leaking promises even when several sites refer to one.
+Report unknown attribution explicitly. Include gains, losses, active and waiting time, full
 runs, known wrong types, unchecked places and remaining assumptions.
 List existing test failures separately. A matching failure set still
 leaves the suite red. Exclude unsupported declarations and broad fillers
