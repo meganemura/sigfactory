@@ -73,6 +73,16 @@ module Advice
            end
     rows = check(label, source, signature, run, "item of Box::Desk#take", prefix.lines.size + 5)
     raise "#{label}: #{rows.inspect}" if rows.empty? || rows.any? { _1.include?("Use `::Card ===") }
+    return unless guard == "Card"
+
+    replacements = rows.flat_map { _1.scan(/Use `([^`]+)`/).flatten }
+    raise "#{label}: #{rows.inspect}" unless replacements == ["::Box::Card === item"]
+
+    repaired = source.sub("Card === item", replacements.first)
+    wrong = top ? "::Card.new" : "7"
+    witness = run.sub("desk.take(7)", "desk.take(#{wrong})")
+    left = check("#{label}/repaired", repaired, signature, witness, "item of Box::Desk#take", prefix.lines.size + 5)
+    raise "#{label}: #{left.inspect}" unless left.empty?
   end
 
   def self.run
@@ -80,6 +90,6 @@ module Advice
     repairs.each { |(name, mod), site, explicit| repair(name, mod, site, explicit) }
     controls = [true, false].product(%w[Card ::Card])
     controls.each { |top, guard| nested(top, guard) }
-    puts "#{repairs.size} repairs, #{controls.size} namespace controls, 0 mismatches"
+    puts "#{repairs.size} top-level repairs, 2 nested repairs, #{controls.size} namespace controls, 0 mismatches"
   end
 end

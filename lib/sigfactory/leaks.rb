@@ -121,6 +121,7 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :dynamic_constants, #: bool
       :outside_writes, #: Hash[String?, Set[String]]
       :parents, #: Hash[String, String?]
       :nested, #: Set[String]
@@ -1129,14 +1130,17 @@ module Sigfactory
         end
         return unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, result.path) && simple_raise?(guard.statements, checked)
         site = "#{result.path}:#{guard.location.start_line}"
-        unless accepts?(guard.predicate, checked, result.path, claim.type, owner: claim.owner)
+        qualified = !judged.dynamic_constants && judged.parents.key?(claim.type.delete_prefix("::")) &&
+          declared_path?(tree, claim.type, node.location.start_offset)
+        unless accepts?(guard.predicate, checked, result.path, claim.type, owner: claim.owner, qualified:)
           test = guard.predicate
           if test.is_a?(Prism::CallNode) && test.name == :=== && test.receiver.is_a?(Prism::ConstantReadNode)
             name = test.receiver.name.to_s
             argument = test.arguments&.arguments&.first
             if argument.is_a?(Prism::LocalVariableReadNode) && argument.name == checked
               if claim.type.start_with?("::") && claim.type.end_with?("::#{name}") && claim.type != "::#{name}"
-                yield "At #{site}, check which class `#{name}` denotes. The written type resolves to `#{claim.type}`"
+                hint = ". Use `#{claim.type} === #{checked}` to test that class" if qualified
+                yield "At #{site}, check which class `#{name}` denotes. The written type resolves to `#{claim.type}`#{hint}"
                 return
               end
               return unless claim.type == "::#{name}" || (claim.type == name && !@nested.include?(name))
@@ -1312,8 +1316,32 @@ module Sigfactory
         end
       end
 
-      #: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
-      def accepts?(predicate, local, path, type, initialization: false, owner: nil)
+      # Require each constant directly in its namespace, before this
+      # method. An inherited constant or a class opened through an alias
+      # does not establish that the path names the written class.
+      #: (Prism::ProgramNode, String, Integer) -> bool
+      def declared_path?(tree, type, before)
+        return false unless type.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)+\z/)
+
+        parts = type.delete_prefix("::").split("::")
+        body = tree.statements
+        parts.each_with_index do |name, index|
+          space = body.body.find do |part|
+            (part.is_a?(Prism::ClassNode) || part.is_a?(Prism::ModuleNode)) &&
+              part.constant_path.is_a?(Prism::ConstantReadNode) && part.name.to_s == name
+          end
+          return false unless space.is_a?(Prism::ClassNode) || space.is_a?(Prism::ModuleNode)
+          return false if @class_tests&.shadowed?(space.constant_path)
+          return space.is_a?(Prism::ClassNode) && space.location.end_offset <= before if index == parts.size - 1
+
+          return false unless space.body.is_a?(Prism::StatementsNode)
+          body = space.body
+        end
+        false
+      end
+
+      #: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?, ?qualified: bool) -> bool
+      def accepts?(predicate, local, path, type, initialization: false, owner: nil, qualified: false)
         checks = predicate.is_a?(Prism::OrNode) ? [predicate.left, predicate.right] : [predicate]
         return false unless checks.all? do |test|
           next false unless test.is_a?(Prism::CallNode) && test.name == :=== && !test.block
@@ -1321,7 +1349,9 @@ module Sigfactory
 
           # A namespace opened through a constant alias may hide the
           # top-level guard class even if the checker reports that class.
-          if test.receiver.is_a?(Prism::ConstantReadNode)
+          if qualified
+            next false unless checks.one? && Outline.written(test.receiver) == type
+          elsif test.receiver.is_a?(Prism::ConstantReadNode)
             next false if @nested.include?(test.receiver.name.to_s)
             next false if (unmixed = @unmixed) && (!owner || !unmixed.include?(owner))
           else
