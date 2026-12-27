@@ -21,6 +21,8 @@ Never count broad fillers, unsupported claims or unverified gains.
 
 Use an [approved isolated test copy](../../../verification/targets/APPROVED_APPS.md).
 Prepare gems, caches and the database before timing. Keep reports private.
+[Candidate](source-review.md) · A summary hid `&.`. Check operators and branches in the
+original source inside the isolated copy. Share only aggregate results.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 
 ## Progress
@@ -42,6 +44,8 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 
 - Visit every [missing slot](../../../docs/typing-session.md#inventory) once before leak analysis.
   Draft with evidence or skip with a specific reason. Keep moving through the list.
+  Trial 4 began two leak analyses with 86 untouched. See the [candidate rule](first-pass.md).
+  Never mark unseen slots skipped.
 - After saving the baseline, apply batches and repeat [draft checks](../../../docs/typing-session.md#draft-checks).
   [Compare each overlay](../../../docs/typing-session.md#comparison) with the original tree.
   Preserve existing types, isolate conflicts and flag gaps in evidence.
