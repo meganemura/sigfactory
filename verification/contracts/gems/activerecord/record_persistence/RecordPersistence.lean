@@ -12,7 +12,8 @@
    `destroy || _raise_record_not_destroyed`, and `destroy` gives the
    record it freezes, true while the record's own destroy callbacks run,
    or false or nil for a halted or rolled back callback. The counters
-   and `toggle` end in `self`, and `update_columns` in
+   and `toggle` end in `self`. `delete` ends in the record’s `freeze`,
+   which returns `self`. `update_columns` ends in
    `affected_rows == 1`. `touch` gives nil inside `no_touching`, two
    nils in a list where `touch_later` put a touch off before, and else
    whether one row was written, or nil for a rollback.
@@ -118,7 +119,7 @@ def modelled : String → Result
   | "save" | "update" | "toggle!" => .boolOrNil
   | "save!" | "update!" => .trueOrNil
   | "update_columns" | "update_column" => .bool
-  | "increment" | "decrement" | "toggle" | "increment!" | "decrement!" => .record
+  | "increment" | "decrement" | "toggle" | "increment!" | "decrement!" | "delete" => .record
   | "destroy!" => .recordOrTrue
   | "destroy" => .recordOrBoolOrNil
   | "touch" => .boolOrNilsOrNil
@@ -128,7 +129,7 @@ def modelled : String → Result
 /-- What the shipped types say, for each method: its result is the one
     the model gives, and every method of the contract is there. -/
 def agrees (rows : List (String × Result)) : Bool :=
-  rows.length = 16 && rows.all (fun (name, written) => decide (written = modelled name) && written != .other)
+  rows.length = 17 && rows.all (fun (name, written) => decide (written = modelled name) && written != .other)
 
 theorem agrees_sound (rows : List (String × Result)) (h : agrees rows = true) :
     ∀ row ∈ rows, row.2 = modelled row.1 := by

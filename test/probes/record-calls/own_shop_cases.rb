@@ -8,7 +8,7 @@ SHOP = {
   "write" => {
     "app/models/odd_calls.rb" => "module OddCalls\n  def touch(*) = :odd\n  def destroy = :odd\nend\n",
     "app/models/odd_destroys.rb" => "module OddDestroys\n  def destroy_all(*) = :odd\n  def destroy_by(*) = :odd\n  def with(*) = :odd\n  def with_recursive(*) = :odd\nend\n",
-    "app/models/gift_coupon.rb" => "class GiftCoupon < Coupon\n  def destroy = :odd\nend\n"
+    "app/models/gift_coupon.rb" => "class GiftCoupon < Coupon\n  def destroy = :odd\n  def freeze = :odd\nend\n"
   },
   "insert" => [
     ["app/models/customer.rb", "  normalizes :email", <<~RUBY.gsub(/^(?=.)/, "  ")],
@@ -17,6 +17,7 @@ SHOP = {
       def r0 = Comment.new.touch
       def r1 = Order.new.destroy
       def r3 = Coupon.first!.destroy
+      def r9 = Coupon.first!.delete
       def r4 = odd_orders.where(id: 0).destroy_all
       def r5 = odd_orders.where(id: 0).destroy_by(id: 1)
       def r6 = Customer.extending(OddDestroys).destroy_all
@@ -32,6 +33,7 @@ CASES = [
   ["r0 included touch", nil, ":odd", "Customer#r0"],
   ["r1 prepended destroy", nil, ":odd", "Customer#r1"],
   ["r3 destroy of a subclass", nil, ":odd", "Customer#r3"],
+  ["r9 subclass freeze", nil, ":odd", "Customer#r9"],
   ["r4 extended destroy_all", nil, ":odd", "Customer#r4"],
   ["r5 extended destroy_by", nil, ":odd", "Customer#r5"],
   ["r6 extending destroy_all", nil, ":odd", "Customer#r6"],

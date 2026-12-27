@@ -114,6 +114,7 @@ class ::Coupon < ::ApplicationRecord
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::Coupon
+  def delete: () ?{ (untyped) -> untyped } -> ::Coupon
   def destroy: () -> (::Coupon | bool)?
   def destroy!: () -> (::Coupon | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::Coupon
@@ -303,6 +304,7 @@ interface ::Coupon::_Unsaved
   %a{pure} def percent: () -> ::Integer?
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::Coupon & ::Coupon::_Unsaved)
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::Coupon & ::Coupon::_Unsaved)
+  def delete: () ?{ (untyped) -> untyped } -> (::Coupon & ::Coupon::_Unsaved)
   def destroy: () -> ((::Coupon & ::Coupon::_Unsaved) | bool)?
   def destroy!: () -> ((::Coupon & ::Coupon::_Unsaved) | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::Coupon & ::Coupon::_Unsaved)

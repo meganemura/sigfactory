@@ -11,15 +11,21 @@ The results are the ones the gem ships (`gives`), for the record of each model. 
 - `save!` and `update!` give true, nil where a callback raises `ActiveRecord::Rollback`, or raise.
 - `assign_attributes` gives nothing to use.
 - `increment`, `decrement`, `toggle`, `increment!`, and `decrement!` give the record.
+- `delete` ignores a block and returns the record through `ActiveRecord::Core#freeze`, even for a new record. A model that replaces `freeze` loses this guarantee.
 - `destroy` gives the record, true where the record's own destroy callbacks call it again, false where a callback halts, and nil where one raises `ActiveRecord::Rollback`.
 - `touch` gives whether it wrote one row, and nil inside `no_touching` or where a callback raises `ActiveRecord::Rollback`. Where `touch_later` put a touch off before, as a `belongs_to` with `touch: true` does, it ends in a multiple assignment and gives `[nil, nil]`, so its type is `(bool | [ nil, nil ])?`.
 - `destroy!` gives the record, or true where the record's own destroy callbacks call it again, and raises where a callback halts or raises `ActiveRecord::Rollback`. It takes no argument.
 
-`save`, `save!`, `destroy`, `destroy!`, and `touch` have no registry entry: the first two take the options of a save, untyped, and a block. The registry entry of the others must give the result the contract holds. Where it does not, or where a premise does not hold, or the app holds another method under the name, the method is untyped, with the reason that `sigfactory untyped` lists. `update`, `update!`, and `toggle!` give what `save` or `save!` gives, so where `save` or `save!` is untyped, they are untyped too: an app or a gem that defines `save` on a model takes their types away.
+`save`, `save!`, `destroy`, `destroy!`, `delete`, and `touch` have no registry entry: the first two take the options of a save, untyped, and a block. The registry entry of the others must give the result the contract holds. Where it does not, or where a premise does not hold, or the app holds another method under the name, the method is untyped, with the reason that `sigfactory untyped` lists. `update`, `update!`, and `toggle!` give what `save` or `save!` gives, so where `save` or `save!` is untyped, they are untyped too: an app or a gem that defines `save` on a model takes their types away.
 
 The pipeline writes nothing for these methods, so this contract writes nothing there.
 
 ## What it stands on
+
+Rails at `ae2b7b9d31db2833648537b149ad41aeefc6089d` annotates `delete` in
+`activerecord/lib/active_record/persistence.rb` as returning `self`. The
+contract gives the model type and preserves the optional block of the
+skeleton. A new record keeps the unsaved interface after deletion.
 
 - The marker lines of `stands_on` in the locked Active Record and Active Model: each method, and the defs it reaches on the way to the row: `save` and `save!` of `Suppressor`, `Transactions`, `Validations`, and `Persistence`, `create_or_update` of `Callbacks` and `Persistence`, `with_transaction_returning_status`, `update_attribute`, Active Model's `assign_attributes`, and `destroy` of `Transactions`, `Callbacks`, and `Persistence` with the record's `freeze`.
 - `record_persistence_conformance.rb` runs on the booted application. On a table of its own in memory, it runs each method, with a failed validation for `save`, `save!`, `update`, `update!`, and `toggle!`, with a suppressed class for `save` and `save!`, with an `after_update` callback that raises `ActiveRecord::Rollback` for `save`, `save!`, `update`, `update!`, and `toggle!`, with a row that is gone for `update_columns` and `update_column`, and for `destroy!` with a `before_destroy` that halts, an `after_destroy` that raises `ActiveRecord::Rollback`, and a `before_destroy` that calls it again. It runs `destroy` the same way, and `touch` on a row, with no row, inside `no_touching`, with a rollback, and after `touch_later`. It also checks which def answers each name on the record, and that `save` and `save!` run `Suppressor`, `Transactions`, `Validations`, and `Persistence` in that order.

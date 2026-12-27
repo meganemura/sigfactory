@@ -191,6 +191,7 @@ class ::Customer < ::ApplicationRecord
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
   def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Customer
+  def delete: () ?{ (untyped) -> untyped } -> ::Customer
   def destroy: () -> (::Customer | bool)?
   def destroy!: () -> (::Customer | true)
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> ::Customer
@@ -387,6 +388,7 @@ interface ::Customer::_Unsaved
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::Customer & ::Customer::_Unsaved)
   def decrement!: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Customer & ::Customer::_Unsaved)
+  def delete: () ?{ (untyped) -> untyped } -> (::Customer & ::Customer::_Unsaved)
   def destroy: () -> ((::Customer & ::Customer::_Unsaved) | bool)?
   def destroy!: () -> ((::Customer & ::Customer::_Unsaved) | true)
   def increment: (:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String attribute, ?untyped by) -> (::Customer & ::Customer::_Unsaved)
