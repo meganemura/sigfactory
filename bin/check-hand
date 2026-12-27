@@ -386,7 +386,7 @@ module CheckHand
       nodes.grep(Prism::CallNode).filter_map do |call|
         next unless call.name == :instance_variable_set
 
-        key = call.arguments&.arguments&.first
+        key = unwrapped(call.arguments&.arguments&.first)
         next unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
 
         matches = stores[key.unescaped]
