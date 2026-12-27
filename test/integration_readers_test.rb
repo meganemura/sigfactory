@@ -58,6 +58,28 @@ class IntegrationReadersTest < Minitest::Test
     end
   end
 
+  def test_open_session_only_promises_a_copy_on_normal_return_without_a_block
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n", mode: "a")
+      File.write(File.join(dir, "test/session_copy_test.rb"), <<~RUBY)
+        require "test_helper"
+        class SessionCopyTest < ActionDispatch::IntegrationTest
+          def own_helper = true
+          test "the other visitor" do
+            visitor = open_session
+            visitor.own_helper
+            visitor.missing_label
+            escaped = open_session { break "other" }
+            escaped.upcase
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["7"], out.scan(%r{^test/session_copy_test\.rb:(\d+):}).flatten, out + err
+    end
+  end
+
   def test_only_the_checked_code_brings_in_the_test_class
     Dir.mktmpdir do |dir|
       shop = Sigfactory::Workspace.new(dir)

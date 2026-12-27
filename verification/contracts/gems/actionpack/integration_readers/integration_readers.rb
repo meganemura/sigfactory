@@ -13,6 +13,7 @@ module Contracts
     stands_on "actionpack", "lib/action_dispatch/testing/test_response.rb" => [
       "ActionDispatch::TestResponse.from_response: new response.status, response.headers, response.body"
     ], "lib/action_dispatch/testing/integration.rb" => [
+      "ActionDispatch::Integration::Runner#open_session: dup.tap do |session|",
       "ActionDispatch::Integration::Runner#copy_session_variables!: @response   = @integration_session.response",
       ['result = integration_session.#{method}(...)', "ActionDispatch::Integration::Runner#get: result = integration_session.get(...)"],
       ['result = integration_session.#{method}(...)', "ActionDispatch::Integration::Runner#post: result = integration_session.post(...)"],
@@ -35,6 +36,10 @@ module Contracts
     BY = %w[method_missing respond_to_missing? integration_session create_session].map { "#{RUNNER}##{_1}" }.freeze
     NAMES = %w[request response].freeze
     SESSION = "ActionDispatch::Integration::Session"
+    # A block can exit the call with break, so only the form without
+    # a block promises the class of the runner.
+    gives "#{RUNNER}#open_session", "() -> self | () { (untyped) -> untyped } -> untyped",
+      by: ["#{RUNNER}#open_session"], closed: true, core: %w[Kernel#dup Kernel#tap]
     # The loop makes several methods from one statement. Hold its
     # digest and the corresponding public session helper independently.
     REQUEST_LOOP = <<~'SOURCE'.chomp

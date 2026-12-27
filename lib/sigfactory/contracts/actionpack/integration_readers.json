@@ -116,6 +116,66 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/integration_readers: ActionDispatch::Integration::Runner#open_session",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#open_session@0",
+          "bodies": [
+            "0a4c90961bfa9d6cfb0257451c15a2f5f8f0c7ebf5f05010707a41ab055a1e0b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "open_session",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "shape": "()",
+          "type": "() -> self | () { (untyped) -> untyped } -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#open_session"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "Kernel#dup",
+            "Kernel#tap"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/integration_readers: ActionDispatch::Integration::Runner#post",
       "premises": [
         {
