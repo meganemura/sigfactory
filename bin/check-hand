@@ -565,6 +565,7 @@ module CheckHand
 
           value = unwrapped(node.body.body.last)
           value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
+          value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
           # A final local can carry the same nil through consecutive
           # assignments. Stop before any intervening guard or other work.
           if value.is_a?(Prism::LocalVariableReadNode)
@@ -802,6 +803,14 @@ module CheckHand
         return 2
       end
       project.exact_joins(true)
+      # The temporary project links source directories. Make literal
+      # edits visible even to checkers whose globs skip these links.
+      literals = files.filter_map do |path|
+        text = Sigfactory::Inputs.text(File.join(root, path))
+        written = Sigfactory::Project.literal_calls(text)
+        [path, written] unless written == text
+      end.to_h
+      project.saying_anew(literals) unless literals.empty?
       diagnostics = project.diagnostics
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)

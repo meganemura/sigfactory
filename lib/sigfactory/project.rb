@@ -946,6 +946,37 @@ module Sigfactory
       end
     end
 
+    # A literal receiver cannot short-circuit to nil. Replace only the
+    # ampersand so the checker sees a normal call at the same offsets.
+    # @rbs text: String
+    #: (String) -> String
+    def self.literal_calls(text)
+      return text unless text.include?("&.")
+
+      tree = Trees.of(text)
+      return text unless tree.success?
+
+      copy = nil #: String?
+      Trees.nodes(tree.value).each do |node|
+        next unless node.is_a?(Prism::CallNode) && node.safe_navigation?
+
+        receiver = node.receiver
+        while receiver.is_a?(Prism::ParenthesesNode) && (body = receiver.body).is_a?(Prism::StatementsNode) && body.body.one?
+          receiver = body.body.first
+        end
+        case receiver
+        when Prism::StringNode, Prism::SymbolNode, Prism::TrueNode, Prism::FalseNode,
+             Prism::IntegerNode, Prism::FloatNode, Prism::HashNode, Prism::ArrayNode
+          at = node.call_operator_loc or next
+          (copy ||= text.b).setbyte(at.start_offset, 32)
+        end
+      end
+      return text unless copy
+
+      copy.force_encoding(text.encoding)
+      Trees.of(copy).success? ? copy : text
+    end
+
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
     # a request's value.
@@ -986,7 +1017,7 @@ module Sigfactory
       return text unless path.end_with?(".rb")
 
       text = @in_place.fetch(path) { @setups[path]&.text || text }
-      text = with_picks(text)
+      text = with_picks(Project.literal_calls(text))
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.

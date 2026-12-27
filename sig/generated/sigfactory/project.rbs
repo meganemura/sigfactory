@@ -620,6 +620,12 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
+    # A literal receiver cannot short-circuit to nil. Replace only the
+    # ampersand so the checker sees a normal call at the same offsets.
+    # @rbs text: String
+    # : (String) -> String
+    def self.literal_calls: (String) -> String
+
     # The text with an element in place of each pick from a list written out,
     # and, in the rounds, a method with a type in place of each conversion of
     # a request's value.
