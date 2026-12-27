@@ -11,7 +11,7 @@ Each folder here holds one skill: a procedure that an agent runs from start to e
 | [sigfactory-soundness-hunt](sigfactory-soundness-hunt/SKILL.md) | find run-time values that a type sigfactory writes does not hold, and keep each as a case in `test/probes/` |
 | [sigfactory-runtime-review](sigfactory-runtime-review/SKILL.md) | check with sigtap that the types a merged change writes for a Rails app hold while its suite runs |
 | [sigfactory-verdict](sigfactory-verdict/SKILL.md) | Deliver an independent exact-SHA CLEAR or HOLD with controls and limits. |
-| [sigfactory-type-app](sigfactory-type-app/SKILL.md) | Type a Rails app in one hour and verify whole-app coverage, leaks and tests. |
+| [sigfactory-type-app](sigfactory-type-app/SKILL.md) | Type a Rails app in 30 minutes and verify whole-app coverage, leaks and tests. |
 | [sigfactory-premises](sigfactory-premises/SKILL.md) | Reduce unsupported trust and reconcile the remaining ledger with pinned evidence. |
 | [sigfactory-integration](sigfactory-integration/SKILL.md) | Check ordering, exact-head reviews and CI. Leave integration to an authorized maintainer and verify main afterward. |
 | [sigfactory-learning-pages](sigfactory-learning-pages/SKILL.md) | Align both languages with shipped behavior and verify the built site and published links. |
