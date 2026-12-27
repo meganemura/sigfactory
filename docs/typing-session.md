@@ -76,8 +76,12 @@ Report how far you fell short if the evidence runs out.
 
 Use `files` in `list.json` to group work by folder. Track each row's
 `subject` and each `missing` entry's `slot`. Keep the baseline list intact.
-Mark a slot drafted with its evidence, or blocked with a concrete reason.
-Check for untouched slots at each checkpoint. Report any unfinished ones.
+For each slot, record a draft with evidence or a reason to skip it after
+examining its source. A shared reason may cover several slots only if you
+checked it applies to each. Never mark unseen slots blocked to finish a pass.
+At each stage and checkpoint, report attempted (drafted plus skipped),
+skipped and untouched. Attempted plus untouched must equal the original
+untyped count. Before the list exists, report these counts as pending.
 
 Its `counts.untyped` must match `types.untyped` in
 `before.stats`. Start with files containing methods used in many places.
@@ -182,7 +186,8 @@ overlay private and provisional until full verification in a separate copy.
 ## Leaks
 
 The combined report can rewrite generated signatures even with zero leaks.
-After checking the full batch, freeze that revision for review.
+If any baseline slot is untouched, return to the inventory. Otherwise
+freeze the checked draft for review.
 Stop other writers. Copy only a self-contained disposable app with no links
 or configuration pointing back to writable files in the original. Otherwise
 use a fresh isolated environment with the same paths. Keep the same offline
@@ -268,10 +273,12 @@ from work in progress.
 
 Append one row per trial to the private record. At each checkpoint save the
 last verified revision and any pending measurements separately. Use one
-wall clock. Record setup time separately and stop work at minute 60.
+wall clock. Split time into reading, writing, checking and waiting.
+Record idle time waiting for leak analysis separately from its elapsed time.
+Record setup time separately and stop work at minute 60.
 
-| Revision and change | 10 min | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup | Startup / inference / drafting / checks (s) | First estimate / actual | Largest timing error | Longest silence |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Revision and change | Model | Reasoning effort | 10 min | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / skipped / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup | Startup / inference / drafting / checks (s) | First estimate / actual | Largest timing error | Longest silence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Report `types.total - types.untyped` over the fixed `types.total` at baseline
 and give the overlay estimate separately, with separate class, interface and void counts. The

@@ -27,7 +27,7 @@ Preserve behavior, dependencies and checks. Never infer a type from test values.
 
 Start by naming the stages (startup, inference, drafting, checks), what
 survives a stop and the [estimated time left](../../../docs/typing-session.md#timing).
-At each stage end, give one number, the next step and a revised range in
+At each stage end, report attempted, skipped and untouched slots, next step and ETA in
 one or two lines. Refresh the estimate every two minutes. Explain slips immediately.
 Share baseline coverage as soon as available. By minute ten report derived
 and promised coverage separately, the number of open assumptions and the
@@ -40,16 +40,14 @@ Use the start of [background generation](../../../docs/typing-session.md#baselin
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
-- Match notes to every [missing slot](../../../docs/typing-session.md#inventory).
-  Record a declaration with evidence or a specific blocker for each.
-- Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
-  between edits. Investigate every new diagnostic and gap in evidence.
-- Keep the original generated signatures. [Compare the overlay](../../../docs/typing-session.md#comparison)
-  after each batch. Retain existing types and isolate conflicting claims.
-  Do not regenerate during this trial. Start [leak analysis](../../../docs/typing-session.md#leaks)
-  on a separate copy while tracing callers. Run the suite. Report additions
-  as provisional promises. A clean
-  comparison cannot certify them or predict a later regeneration.
+- Visit every [missing slot](../../../docs/typing-session.md#inventory) once before leak analysis.
+  Draft with evidence or skip with a specific reason. Keep moving through the list.
+- After saving the baseline, apply batches and repeat [draft checks](../../../docs/typing-session.md#draft-checks).
+  [Compare each overlay](../../../docs/typing-session.md#comparison) with the original tree.
+  Preserve existing types, isolate conflicts and flag gaps in evidence.
+- Only when no slot is untouched, start [leak analysis](../../../docs/typing-session.md#leaks)
+  on a separate copy while tracing callers. Run the suite. Keep the original
+  tree fixed and all gains provisional. Stop at minute 60 even mid-pass.
 
 ## Traps
 
