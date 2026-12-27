@@ -11,6 +11,7 @@ require_relative "names/held_constants"
 require_relative "outline"
 require_relative "rails/record_mails"
 require_relative "names/ruby_calls"
+require_relative "names/written_code"
 require_relative "trees"
 require "set"
 
@@ -452,6 +453,27 @@ module Sigfactory
       "#{places.first(SHOWN).join(", ")} (the first #{SHOWN} of #{places.size} places)"
     end
 
+    # @rbs self.@from_bodies: bool?
+
+    # Runs the block for the types from bodies, which take code from outside
+    # to change no type (ClosedWorld::OUTSIDE): a load of a path that no text
+    # settles is then no definition. The files of the project that it may run
+    # are among the texts, and where the project itself writes the code of a
+    # class into a string (WrittenCode), it is a definition of the names in
+    # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
+    # own, which ask what the scripts of the project do to a library too, so
+    # the caller asks about those with `on: false`.
+    # @rbs [T] (?on: bool) { () -> T } -> T
+    def self.from_bodies(on: true)
+      before = @from_bodies
+      begin
+        @from_bodies = on
+        yield
+      ensure
+        @from_bodies = before
+      end
+    end
+
     # How many places a reason names.
     SHOWN = 3 #: Integer
 
@@ -465,7 +487,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
-      key = [texts, GivenNames.known, GivenNames.whole?].hash #: Integer
+      key = [texts, GivenNames.known, GivenNames.whole?, @from_bodies == true].hash #: Integer
       kept = @read ||= {} #: Hash[Integer, [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
       read = kept.delete(key) || analyze(texts)
       # One text alone, as each template is asked for, is read faster than
@@ -809,7 +831,8 @@ module Sigfactory
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
     # rule here reads; that it is no file the program wrote is part of
-    # ClosedWorld::METHOD_PREMISE. A load of a gem's executable by literal names
+    # ClosedWorld::METHOD_PREMISE. A type from a body takes a load as one too
+    # (from_bodies). A load of a gem's executable by literal names
     # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
     # the same: it runs a file of a gem, which is code outside the texts as
     # the gem's library files are, and never one of the app's own files.
@@ -832,6 +855,7 @@ module Sigfactory
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
+      written = {} #: Hash[Symbol, Array[String]?]
       trees.each do |path, tree|
         Trees.nodes(tree).each do |node|
           # A runner's name made a proc (`each(&:result)`,
@@ -864,13 +888,17 @@ module Sigfactory
                     elsif kernel?(node.receiver) && computed?(arguments.first) && !listed.include?(node) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
                        !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
-                      COMPUTED_LOAD
+                      written[:names] = (WrittenCode.names(trees.map(&:last)) if @from_bodies) unless written.key?(:names)
+                      names = written[:names]
+                      next if names&.empty?
+
+                      names ? WRITTEN_LOAD : COMPUTED_LOAD
                     end
                   end
           next unless label
 
           found << Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
-                                  names: nil, label: "#{sent}#{label}", settled: false, def: false)
+                                  names: label == WRITTEN_LOAD ? names : nil, label: "#{sent}#{label}", settled: false, def: false)
         end
       end
       found
@@ -1966,6 +1994,9 @@ module Sigfactory
 
     # The label of a load of a path that the text does not give.
     COMPUTED_LOAD = "load of a computed path" #: String
+    # What a load gives where the project writes the code of a class into a
+    # string, which that file may hold: the names of WrittenCode alone.
+    WRITTEN_LOAD = "load of code that a string holds" #: String
 
     # The label of an extend of an object that the text does not name.
     EXTENDED = "extend on an object" #: String

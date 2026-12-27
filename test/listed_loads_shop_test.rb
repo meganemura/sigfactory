@@ -40,17 +40,22 @@ class ListedLoadsShopTest < Minitest::Test
       { "app/models/greets.rb" => "class Greets\n  def greeting = \"Dear\"\n  def number = 7\nend\n", TASK => "task(:count) { puts 1 }\n",
         ENGINE => engine('Dir[File.join(__dir__, "tasks/", "**/*.rake")]') }.each { |path, text| Probe.write(dir, path, text) }
       assert_equal %w[::String ::Integer], types(dir)
-      # A `load` that a module holds itself is another method. One of the
-      # engine's own takes the call.
+      # A `load` that a module holds itself is another method, and one of the
+      # engine's own takes the call. What that one runs lies outside the app,
+      # which changes no type (ClosedWorld::OUTSIDE).
       Probe.write(dir, "app/models/shelf.rb", "module Shelf\n  class << self\n    def load = 1\n  end\nend\n")
       assert_equal %w[::String ::Integer], types(dir)
       Probe.write(dir, "app/models/shelf.rb", "module Tally\n  class Engine\n    def load(_file) = super(ENV[\"LATE\"])\n  end\nend\n")
-      assert_equal [nil, nil], types(dir)
+      assert_equal %w[::String ::Integer], types(dir)
       File.delete(File.join(dir, "app/models/shelf.rb"))
       # A file of the list is read as any other text.
       Probe.write(dir, "lib/tally/tasks/late.rake", "class Greets\n  def greeting = 7\nend\n")
       assert_equal [nil, "::Integer"], types(dir)
+      # So is it where the text does not say which files the load runs.
       Probe.write(dir, ENGINE, engine('Dir["#{ENV["TALLY"]}/*.rake"]'))
+      assert_equal [nil, "::Integer"], types(dir)
+      # Code that the app writes into a string may be what the load runs.
+      Probe.write(dir, "app/models/writer.rb", "class Writer\n  def write(path) = File.write(path, \"class Greets\n  def number = \#{path}\nend\n\")\nend\n")
       assert_equal [nil, nil], types(dir)
     end
   end

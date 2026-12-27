@@ -161,6 +161,26 @@ Every caller of `load` in the app writes `:first`, so the `public_send` counts f
 - **What it is worth.** Copy the sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "library names: ..."`. Each of these calls then counts for any name, and `sigfactory stats` before and after gives the number of typed calls that needed it.
 - **Where it does not hold.** Keep that line.
 
+#### The premise on code from outside the project
+
+The texts of a project do not hold all the code that runs with it. The user of a gem can open one of its classes again, or inherit from one and override a method, and no line of the gem shows it:
+
+```ruby
+class Step
+  def title = "plain"
+  def label = title      # String, unless a user's class overrides title
+end
+
+def self.settings(path) = load(path)      # a file that the user names
+```
+
+Every type from the code of methods takes for granted that such code changes no type. The premise is named **outside code**. A `load` of a path that the text does not settle makes such a change no more likely, so it stands on the same premise as a `require`.
+
+- **What it does not cover.** The project's own code gets no premise. A file of the project that a `load` may run is read like any other, a `load` into a module of its own still counts, and where a string in the project holds the code of a class (`File.write(path, "class Step; def title = 1; end")`), each such `load` counts as code that may define the methods named in that string, since the project may run that very file. Where the string does more, as with a variable that it writes, it may define any method. A block or a module that a caller passes in (`instance_exec(&block)`) still counts as code that may define any method.
+- **Code that the project makes from strings.** A string that holds the code of a class as it is written is read. Code that the program changes or puts together before it runs it (`code.split("one").join("two")`) is not, and the types take it to change none of them. So `B#title` keeps its type where such a file gives `B` another `title`.
+- **Where it is used.** `sigfactory assumed | grep "outside code"` prints it with the number of types that stand on it, and one line for each place where a `load`, a `require`, or a `require_relative` runs a file by a path that the text does not settle. Those are the places to read if the project makes code. The list does not have a require that is called through a method object (`each(&method(:require))`), under another name, by a send whose name is not one symbol or string there (`send(*all)`), by a `super`, or in the code of a string, nor an `autoload` of a computed path.
+- **Where it does not hold.** Copy the sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "outside code: ..."`. The types from the code of methods all stand on it, so none is written then.
+
 ### Parameters with an interface of what the body asks
 
 With types from bodies on, a parameter that has no type gets an RBS interface of the methods its body needs.

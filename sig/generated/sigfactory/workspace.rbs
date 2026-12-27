@@ -70,44 +70,46 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    @foreign: [ Hash[String, String], String? ]?
+    @other_texts: Hash[String, String]?
 
-    @known_names: [ Facts, Array[String], bool, GivenNames::Known ]?
+    @code_texts: [ Hash[String, String], Set[String] ]?
 
-    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
+    @evaluations: Hash[String, Array[String]]
 
-    @made: Array[Redefined::Definition]
+    @renamed: Renamed?
 
-    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
 
-    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
+    @loaded_blocks: bool?
 
-    @linked: bool
+    @replaced: String?
+
+    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
     # the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
     @command_files: Hash[String, String]
 
-    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+    @linked: bool
 
-    @replaced: String?
+    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
 
-    @loaded_blocks: bool?
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
 
-    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
+    @made: Array[Redefined::Definition]
 
-    @renamed: Renamed?
+    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
-    @evaluations: Hash[String, Array[String]]
+    @known_names: [ Facts, Array[String], bool, GivenNames::Known ]?
 
-    @code_texts: [ Hash[String, String], Set[String] ]?
-
-    @other_texts: Hash[String, String]?
+    @foreign: [ Hash[String, String], String? ]?
 
     @closed_world_unread: Hash[String, String]?
 
     @hypotheses: Array[String]
 
     @unread_premises: Set[Symbol]
+
+    @outside_code: bool
 
     @asked_classes: bool
 
@@ -145,6 +147,13 @@ module Sigfactory
     # The facts as written, or nil when there are none this sigfactory can read.
     # : (?Facts::Snapshot?) -> Facts?
     def facts: (?Facts::Snapshot?) -> Facts?
+
+    # The facts of an app that says that code from outside changes its types
+    # (ClosedWorld::OUTSIDE), as those of one that asks for no types from
+    # bodies: each of those types stands on that.
+    # @rbs facts: Facts
+    # : (Facts) -> Facts
+    def standing: (Facts) -> Facts
 
     # Writes the files of the facts that changed, and removes the file of
     # each gem that gives nothing now. facts.json goes first and comes back
@@ -441,6 +450,15 @@ module Sigfactory
     # @rbs brief: bool
     # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool, ?snapshot: Facts::Snapshot?) -> Facts
     def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool, ?snapshot: Facts::Snapshot?) -> Facts
+
+    # @rbs declared: Declarations
+    # @rbs libraries: bool
+    # @rbs checked: Array[String]
+    # @rbs reading: Array[String]
+    # @rbs brief: bool
+    # @rbs snapshot: Facts::Snapshot?
+    # : (Declarations, libraries: bool, checked: Array[String], reading: Array[String], brief: bool, snapshot: Facts::Snapshot?) -> Facts
+    def facts_now: (Declarations, libraries: bool, checked: Array[String], reading: Array[String], brief: bool, snapshot: Facts::Snapshot?) -> Facts
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of
@@ -1099,6 +1117,13 @@ module Sigfactory
     # @rbs declared: Declarations
     # : (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends: (Project, Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
+
+    # The lines that run a file by a path that no text settles (ComputedFiles),
+    # in the checked files and the app's other Ruby.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[[String, Integer]]
+    def computed_files: (Project, Facts) -> Array[[ String, Integer ]]
 
     # The first place that may write the locals of a frame by their names
     # (FrameWrites), for a caller that holds no rounds.

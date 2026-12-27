@@ -347,6 +347,19 @@ module Sigfactory
     # : (Array[String]) -> String
     def self.shown: (Array[String]) -> String
 
+    self.@from_bodies: bool?
+
+    # Runs the block for the types from bodies, which take code from outside
+    # to change no type (ClosedWorld::OUTSIDE): a load of a path that no text
+    # settles is then no definition. The files of the project that it may run
+    # are among the texts, and where the project itself writes the code of a
+    # class into a string (WrittenCode), it is a definition of the names in
+    # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
+    # own, which ask what the scripts of the project do to a library too, so
+    # the caller asks about those with `on: false`.
+    # @rbs [T] (?on: bool) { () -> T } -> T
+    def self.from_bodies: [T] (?on: bool) { () -> T } -> T
+
     # How many places a reason names.
     SHOWN: Integer
 
@@ -497,7 +510,8 @@ module Sigfactory
     # name too. A require loads a library file once: one of the texts is
     # read where it is, and another is code outside the texts, which no
     # rule here reads; that it is no file the program wrote is part of
-    # ClosedWorld::METHOD_PREMISE. A load of a gem's executable by literal names
+    # ClosedWorld::METHOD_PREMISE. A type from a body takes a load as one too
+    # (from_bodies). A load of a gem's executable by literal names
     # (`load Gem.bin_path("rake", "rake")`, as a Bundler binstub writes) is
     # the same: it runs a file of a gem, which is code outside the texts as
     # the gem's library files are, and never one of the app's own files.
@@ -969,6 +983,10 @@ module Sigfactory
 
     # The label of a load of a path that the text does not give.
     COMPUTED_LOAD: String
+
+    # What a load gives where the project writes the code of a class into a
+    # string, which that file may hold: the names of WrittenCode alone.
+    WRITTEN_LOAD: String
 
     # The label of an extend of an object that the text does not name.
     EXTENDED: String

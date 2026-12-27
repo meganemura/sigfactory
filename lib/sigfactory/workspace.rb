@@ -21,6 +21,7 @@ require_relative "init"
 require_relative "association_writes"
 require_relative "block_answers"
 require_relative "names/builder_keys"
+require_relative "names/computed_files"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
@@ -243,6 +244,7 @@ module Sigfactory
     # @rbs @library_names: bool
     # @rbs @literal_constants: bool
     # @rbs @asked_classes: bool
+    # @rbs @outside_code: bool
     # @rbs @unread_premises: Set[Symbol]
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
@@ -298,6 +300,8 @@ module Sigfactory
       @literal_constants = true #: bool
       # Whether that of ClassChecks does.
       @asked_classes = true #: bool
+      # Whether that of ClosedWorld::OUTSIDE does.
+      @outside_code = true #: bool
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
@@ -306,8 +310,9 @@ module Sigfactory
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
       @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
       @asked_classes = withdrawn.none? { _1.last == ClassChecks::PREMISE }
+      @outside_code = withdrawn.none? { _1.last == ClosedWorld::OUTSIDE }
       @unread_premises = Reading::Premises.withdrawn(withdrawn.map(&:last))
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, LiteralConstants::PREMISE, ClassChecks::PREMISE, *Reading::Premises::SENTENCES.values])
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, ClosedWorld::OUTSIDE, GivenNames::PREMISE, LiteralConstants::PREMISE, ClassChecks::PREMISE, *Reading::Premises::SENTENCES.values])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -320,10 +325,17 @@ module Sigfactory
       path = File.join(@root, FACTS)
       return unless File.file?(path)
 
-      snapshot ? snapshot.read(path) : Facts.load(path)
+      standing(snapshot ? snapshot.read(path) : Facts.load(path))
     rescue Facts::Invalid
       nil
     end
+
+    # The facts of an app that says that code from outside changes its types
+    # (ClosedWorld::OUTSIDE), as those of one that asks for no types from
+    # bodies: each of those types stands on that.
+    # @rbs facts: Facts
+    #: (Facts) -> Facts
+    def standing(facts) = @outside_code ? facts : facts.with(infer_types: false)
 
     # Writes the files of the facts that changed, and removes the file of
     # each gem that gives nothing now. facts.json goes first and comes back
@@ -1004,7 +1016,16 @@ module Sigfactory
     # what takes most of its time (reflect).
     # @rbs brief: bool
     #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool, ?snapshot: Facts::Snapshot?) -> Facts
-    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false, snapshot: nil)
+    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false, snapshot: nil) = standing(facts_now(declared, libraries:, checked:, reading:, brief:, snapshot:))
+
+    # @rbs declared: Declarations
+    # @rbs libraries: bool
+    # @rbs checked: Array[String]
+    # @rbs reading: Array[String]
+    # @rbs brief: bool
+    # @rbs snapshot: Facts::Snapshot?
+    #: (Declarations, libraries: bool, checked: Array[String], reading: Array[String], brief: bool, snapshot: Facts::Snapshot?) -> Facts
+    def facts_now(declared, libraries:, checked:, reading:, brief:, snapshot:)
       unheld = @unheld
       raise BootFailed.new(unheld, "") if unheld
 
@@ -1900,7 +1921,8 @@ module Sigfactory
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
-      found = knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts, declared) }
+      # These settle the types that sigfactory ships, also where a round asks.
+      found = Redefined.from_bodies(on: false) { knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts, declared) } }
       @written_variables = [facts, texts, found]
       found
     end
@@ -2842,7 +2864,7 @@ module Sigfactory
 
       kept = @known_names
       unless kept && kept[0].equal?(facts) && kept[1] == checked.sort && (kept[2] || declared.nil?)
-        kept = @known_names = [facts, checked.sort, !declared.nil?, known_names(checked, facts, declared)]
+        kept = @known_names = [facts, checked.sort, !declared.nil?, Redefined.from_bodies(on: false) { known_names(checked, facts, declared) }]
       end
       GivenNames.knowing(kept[3], &)
     end
@@ -2860,6 +2882,17 @@ module Sigfactory
       # A name that the text gives in part stands on no caller.
       found = seen.names.reject { |_, names| names.empty? }.keys + seen.code.keys
       (found + sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }).uniq.sort #: Array[[String, Integer]]
+    end
+
+    # The lines that run a file by a path that no text settles (ComputedFiles),
+    # in the checked files and the app's other Ruby.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[[String, Integer]]
+    def computed_files(project, facts)
+      checked = project.checked_files.select { Project.ruby?(_1) }
+      others, = other_code(checked, facts)
+      ComputedFiles.of(others.merge(checked.to_h { [_1, code_text(_1)] }))
     end
 
     # The first place that may write the locals of a frame by their names
@@ -5831,8 +5864,11 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
-      writing_out(project, facts) do
-        knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
+      # What the texts are written out as stands on the same definitions.
+      Redefined.from_bodies do
+        writing_out(project, facts) do
+          knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
+        end
       end
     end
 
