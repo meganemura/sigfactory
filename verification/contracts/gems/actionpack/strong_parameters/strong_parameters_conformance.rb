@@ -65,6 +65,14 @@ Contracts::Conformance.run("strong_parameters") do |check|
     [plain, mapped, empty].all?(ActiveSupport::HashWithIndifferentAccess) && mapped.key?("ORDER") && refused == :raised
   end
 
+  check.holds("permit! keeps the receiver including a subclass and ignores a supplied block") do
+    [ActionController::Parameters, Class.new(ActionController::Parameters)].all? do |type|
+      params = type.new(order: { note: "gift" }, list: [{ sku: "hat" }])
+      result = check.observing { params.permit! { raise "unexpected yield" } }
+      result.equal?(params) && params.permitted? && params[:order].permitted? && params[:list].first.permitted?
+    end
+  end
+
   check.holds("permit gives Parameters whatever the values, and so does require with one key before it") do
     params = ActionController::Parameters.new(note: "gift", order: { note: "gift", count: 2 }, list: [{ note: "a" }], text: "plain")
     permitted = check.observing { params.permit(:note, :missing) }
