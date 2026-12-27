@@ -206,18 +206,18 @@ class ::Order < ::ApplicationRecord
   alias remark? note?
   %a{pure} def customer: () -> ::Customer?
   def customer=: (::Customer?) -> ::Customer?
-  def build_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
-  def create_customer: (?untyped attributes) ?{ (::Customer) -> void } -> (::Customer & ::Customer::_Unsaved)
-  def create_customer!: (?untyped attributes) ?{ (::Customer) -> void } -> (::Customer & ::Customer::_Unsaved)
+  def build_customer: (?untyped attributes) ?{ ((::Customer & ::Customer::_Unsaved)) -> void } -> (::Customer & ::Customer::_Unsaved)
+  def create_customer: (?untyped attributes) ?{ ((::Customer & ::Customer::_Unsaved)) -> void } -> (::Customer & ::Customer::_Unsaved)
+  def create_customer!: (?untyped attributes) ?{ ((::Customer & ::Customer::_Unsaved)) -> void } -> (::Customer & ::Customer::_Unsaved)
   def reload_customer: () -> ::Customer?
   def reset_customer: () -> void
   def customer_changed?: () -> bool
   def customer_previously_changed?: () -> bool
   %a{pure} def coupon: () -> ::Coupon?
   def coupon=: (::Coupon?) -> ::Coupon?
-  def build_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
-  def create_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> (::Coupon & ::Coupon::_Unsaved)
-  def create_coupon!: (?untyped attributes) ?{ (::Coupon) -> void } -> (::Coupon & ::Coupon::_Unsaved)
+  def build_coupon: (?untyped attributes) ?{ ((::Coupon & ::Coupon::_Unsaved)) -> void } -> (::Coupon & ::Coupon::_Unsaved)
+  def create_coupon: (?untyped attributes) ?{ ((::Coupon & ::Coupon::_Unsaved)) -> void } -> (::Coupon & ::Coupon::_Unsaved)
+  def create_coupon!: (?untyped attributes) ?{ ((::Coupon & ::Coupon::_Unsaved)) -> void } -> (::Coupon & ::Coupon::_Unsaved)
   def reload_coupon: () -> ::Coupon?
   def reset_coupon: () -> void
   def coupon_changed?: () -> bool

@@ -42,6 +42,9 @@ module Sigfactory
         name = sent.to_sym
         args = args.drop(1)
       end
+      if (constructor = /\A(?:build|create)_(\w+)!?\z/.match(name.to_s))
+        return [constructor[1]]
+      end
       return [key(args.first)] if SINGLE.include?(name)
       return keys(args.last) if BULK.include?(name) && !args.empty?
       return keys(call) if name == :permit
@@ -50,14 +53,18 @@ module Sigfactory
       []
     end
 
-    #: (Hash[String, String], Array[Facts::Model], ?unknown: bool) -> Hash[String, String]
-    def self.found(texts, models, unknown: true)
+    #: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String]) -> Hash[String, String]
+    def self.found(texts, models, unknown: true, targets: {})
       pending = {} #: Hash[String, Array[String]]
       models.each do |model|
         model.associations.each do |association|
-          next unless association.held && association.macro == "belongs_to"
+          next if association.collection || association.model.nil?
 
-          keys = [association.name, *Array(association.foreign_key)]
+          keys = [association.name]
+          if association.macro == "belongs_to"
+            foreign = association.foreign_key
+            keys.concat(foreign.is_a?(Array) ? foreign : [foreign])
+          end
           keys.concat(model.aliases.filter_map { |name, column| name if keys.include?(column) })
           pending["#{model.name}##{association.name}"] = keys
         end
@@ -65,7 +72,7 @@ module Sigfactory
       found = {} #: Hash[String, String]
       texts.each do |path, text|
         break if pending.empty?
-        next unless text.match?(/=|update|assign_attributes|write_attribute|permit/)
+        next unless text.match?(/=|update|assign_attributes|write_attribute|permit|build_|create_/)
 
         names = Set.new #: Set[String?]
         Trees.nodes(Trees.of(text).value).each do |node|
@@ -81,7 +88,12 @@ module Sigfactory
         pending.delete_if do |subject, keys|
           next false unless (unknown && names.include?(nil)) || keys.any? { names.include?(_1) }
 
-          found[subject] = path
+          # An id change alone can lose the target, but cannot put a
+          # newly built record into the cache. Keep looking for that.
+          found[subject] ||= path
+          next false unless (unknown && names.include?(nil)) || names.include?(keys.fetch(0))
+
+          targets[subject] = path
           true
         end
       end

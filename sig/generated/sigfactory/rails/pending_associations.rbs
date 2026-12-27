@@ -21,7 +21,7 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[String?]
     def self.written: (Prism::CallNode) -> Array[String?]
 
-    # : (Hash[String, String], Array[Facts::Model], ?unknown: bool) -> Hash[String, String]
-    def self.found: (Hash[String, String], Array[Facts::Model], ?unknown: bool) -> Hash[String, String]
+    # : (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String]) -> Hash[String, String]
   end
 end

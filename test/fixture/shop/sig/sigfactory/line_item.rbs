@@ -143,9 +143,9 @@ class ::LineItem < ::ApplicationRecord
   def updated_at_for_database: () -> untyped
   def order: () -> ::Order
   def order=: (::Order?) -> ::Order?
-  def build_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order
-  def create_order: (?untyped attributes) ?{ (::Order) -> void } -> (::Order & ::Order::_Unsaved)
-  def create_order!: (?untyped attributes) ?{ (::Order) -> void } -> (::Order & ::Order::_Unsaved)
+  def build_order: (?untyped attributes) ?{ ((::Order & ::Order::_Unsaved)) -> void } -> (::Order & ::Order::_Unsaved)
+  def create_order: (?untyped attributes) ?{ ((::Order & ::Order::_Unsaved)) -> void } -> (::Order & ::Order::_Unsaved)
+  def create_order!: (?untyped attributes) ?{ ((::Order & ::Order::_Unsaved)) -> void } -> (::Order & ::Order::_Unsaved)
   def reload_order: () -> ::Order?
   def reset_order: () -> void
   def order_changed?: () -> bool

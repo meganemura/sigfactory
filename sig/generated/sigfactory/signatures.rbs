@@ -276,6 +276,8 @@ module Sigfactory
 
     ASSOCIATION_WRITE: String
 
+    ASSOCIATION_TARGET: String
+
     # The key, among what the app's files write, of a model whose values
     # before a change some text reads (EarlierValues).
     EARLIER: String
@@ -1797,6 +1799,10 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # The association cache can outlive a failed save or a build.
+      # : (String, String) -> bool
+      def pending_association?: (String, String) -> bool
 
       # Where a text of the app may read the list of columns a relation was
       # given (EarlierValues.chosen_list).
@@ -3878,6 +3884,9 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # : (String, String) -> bool
+      def pending_association?: (String, String) -> bool
 
       # As the writer says.
       # : () -> String?

@@ -83,12 +83,12 @@ module Sigfactory
     SINGULAR_METHODS = [
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
-      ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      ["build_%s", "(?untyped attributes) ?{ (%{unsaved}) -> void } -> %{unsaved}"],
       # create_ gives the record whether its save wrote the row or not, and so
       # does create_!: an after_create that raises ActiveRecord::Rollback ends
       # the save without an error, and the record stays unsaved.
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
-      ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
+      ["create_%s", "(?untyped attributes) ?{ (%{unsaved}) -> void } -> %{unsaved}"],
+      ["create_%s!", "(?untyped attributes) ?{ (%{unsaved}) -> void } -> %{unsaved}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
     ].freeze #: Array[[String, String]]
@@ -393,6 +393,7 @@ module Sigfactory
     # (ProjectedScopes).
     PROJECTED = "projected " #: String
     ASSOCIATION_WRITE = "association write " #: String
+    ASSOCIATION_TARGET = "association target " #: String
 
     # The key, among what the app's files write, of a model whose values
     # before a change some text reads (EarlierValues).
@@ -2878,6 +2879,10 @@ module Sigfactory
       # @rbs model: String
       #: (String) -> String?
       def earlier_read(model) = @written[EARLIER + model]
+
+      # The association cache can outlive a failed save or a build.
+      #: (String, String) -> bool
+      def pending_association?(model, name) = @written.key?("#{ASSOCIATION_TARGET}#{model}##{name}")
 
       # Where a text of the app may read the list of columns a relation was
       # given (EarlierValues.chosen_list).
@@ -7443,6 +7448,9 @@ module Sigfactory
       #: (String) -> String?
       def earlier_read(model) = @writer.earlier_read(model)
 
+      #: (String, String) -> bool
+      def pending_association?(model, name) = @writer.pending_association?(model, name)
+
       # As the writer says.
       #: () -> String?
       def chosen_list = @writer.chosen_list
@@ -9518,9 +9526,10 @@ module Sigfactory
         # validation and the row may be older than it. Where the database
         # does hold it, the reader is nil only until the row is written,
         # which is the state the unsaved interface speaks of.
+        unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
         reads = association.held ? target : "#{target}?"
+        reads = "#{unsaved}?" if @skeleton.pending_association?(@model.name, association.name)
         methods.map do |pattern, type|
-          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 

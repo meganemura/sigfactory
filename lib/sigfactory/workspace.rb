@@ -1929,7 +1929,9 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
-      PendingAssociations.found(whole, facts.models).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
+      targets = {} #: Hash[String, String]
+      PendingAssociations.found(whole, facts.models, targets:).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
+      targets.each { |member, path| found[Signatures::ASSOCIATION_TARGET + member] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
       ModelLists.found(whole, facts.models.map(&:name)).each { |model, place| found[Signatures::LISTED + model] = place }
@@ -4712,7 +4714,9 @@ module Sigfactory
           target = association.model
           next if association.collection || target.nil?
 
-          found[[owner, association.name]] = association.held ? "::#{target}" : "::#{target}?"
+          reads = association.held ? "::#{target}" : "::#{target}?"
+          reads = "(::#{target} & #{Signatures.unsaved_interface(target)})?" if writer.pending_association?(model.name, association.name)
+          found[[owner, association.name]] = reads
         end
         found.reject! { |(name, method), _| name == owner && (model.replaced.key?(method) || declared.answers?(model.name, :instance, method) || writer.late(model.name, false, method)) }
       end
