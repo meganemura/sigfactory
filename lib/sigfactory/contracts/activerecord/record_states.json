@@ -608,7 +608,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "core": [
+            "BasicObject#!"
+          ]
         }
       ],
       "guards": [],
@@ -994,6 +997,9 @@
             "ActiveRecord::Persistence#destroyed?"
           ],
           "closed": false,
+          "core": [
+            "BasicObject#!"
+          ],
           "kept_names": [
             "init_internals",
             "init_with_attributes",

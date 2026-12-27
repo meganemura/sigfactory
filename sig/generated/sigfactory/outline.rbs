@@ -16,6 +16,28 @@ module Sigfactory
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
   module Outline
+    # Numeric lookups use the shared, mutable array returned by all.
+    # A copy or a query does not expose the array itself. Withhold the dependent
+    # readers if the list escapes, even through a local assignment.
+    ZONE_QUERIES: Array[Symbol]
+
+    # A yielded value or a method argument may itself be destructured.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.zone_bindings: (Prism::Node) -> Array[Symbol]
+
+    # A class alias or an argument can reach a reader in another file.
+    # Revisit candidate files when another such name becomes known.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> String?
+    def self.zone_list_write: (Hash[String, String]) -> String?
+
+    # @rbs text: String
+    # @rbs shared: Set[Symbol]
+    # @rbs forwarded: Set[[Symbol, Integer | String | Symbol]]
+    # : (String, ?Set[Symbol], ?Set[[Symbol, Integer | String | Symbol]]) -> bool
+    def self.zone_list_safe?: (String, ?Set[Symbol], ?Set[[ Symbol, Integer | String | Symbol ]]) -> bool
+
     # Unlike a constant, the unnamed module has no lexical nesting.
     ROUTES: String
 

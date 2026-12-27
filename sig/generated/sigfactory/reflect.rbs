@@ -1113,6 +1113,11 @@ module Sigfactory
       # : () -> bool
       def self.strings?: () -> bool
 
+      # SafeBuffer#to_s returns self. Inflector then asks that same
+      # subclass for both bounds and cuts it through a private helper.
+      # : () -> bool
+      def self.demodulized?: () -> bool
+
       # The classes of the libraries with a reject of their own that gives a
       # hash of the class. The contract stands on the body of each.
       REJECTING: Array[String]

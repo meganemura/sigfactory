@@ -107,6 +107,34 @@ class LibraryCacheTest < Minitest::Test
     end
   end
 
+  def test_a_name_literal_keeps_the_refusal_but_explains_the_match
+    in_dir do |dir|
+      cache = Sigfactory::LibraryCache.new
+      file = File.join(dir, "catalog.rb")
+      methods = %w[total subtotal].product([[%w[req x], %w[req y]]])
+      literal = "name literal at a library catalog.rb:1"
+      call = "a library catalog.rb:1"
+      {
+        'WORDS = Set.new ["total", "width"]' => literal,
+        'WORDS = [:total]' => literal,
+        'WORDS = %w[total width]' => literal,
+        'WORDS = %i[total width]' => literal,
+        'x.total(1, 2)' => call,
+        'x.send(:total, 1, 2)' => call,
+        'x.public_send("total", 1, 2)' => call,
+        'x.total(1)' => nil,
+        'x.respond_to?(:total)' => nil,
+        'x.total(1, 2); names = [:total]' => call
+      }.each do |text, expected|
+        File.write(file, text)
+        2.times do
+          actual = Sigfactory::Reflect.library_runs(methods, [file], cache).to_h { [_1[:name], _1[:place]] }
+          assert_equal({ "total" => expected, "subtotal" => nil }, actual, text)
+        end
+      end
+    end
+  end
+
   def test_a_place_that_runs_a_method_is_read_for_the_methods_that_are_new
     in_dir do |dir|
       cache = Sigfactory::LibraryCache.new

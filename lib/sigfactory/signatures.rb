@@ -273,6 +273,7 @@ module Sigfactory
                         "or a class below Time answers current itself or a text writes the zone past Time.zone=, so it stays untyped",
       "zoned_times" => "sigfactory types it where the library alone makes a zoned time, and here a class may inherit from ActiveSupport::TimeWithZone, or one below Time or Date may answer a move itself, so it stays untyped",
       "plain_strings" => "sigfactory types it where each String copies itself and gives its text with Ruby's own methods, and here a class below String has a dup, a to_s, or a part of its own, so it stays untyped",
+      "demodulized_strings" => "sigfactory types it where String and SafeBuffer give the text after the last ::, and here a class can change the bounds or the text of that slice, so it stays untyped",
       "transliterated_strings" => "sigfactory types it where I18n's own backend transliterates with a table, and here a locale's rule may be a Proc, the backend is another one, " \
                                   "or a class below String has a dup or a to_s of its own, so it stays untyped",
       "plain_lists" => "sigfactory types it where Ruby's own reject answers, and here a class below Array or Hash has its own, so it stays untyped",
@@ -3552,7 +3553,12 @@ module Sigfactory
         else
           run = (@library_runs ||= (@facts.library_runs || []).group_by(&:name)).fetch(name, []).find { _1.parameters == method.parameters }
           if run.nil? then "the facts do not say whether a library calls #{name}"
-          elsif (place = run.place) then "#{place} may call #{name}"
+          elsif (place = run.place)
+            if place.start_with?("name literal at ")
+              "#{place} could be used to call #{name} dynamically"
+            else
+              "#{place} may call #{name}"
+            end
           end
         end
       end

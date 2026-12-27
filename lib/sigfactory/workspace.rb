@@ -1911,6 +1911,10 @@ module Sigfactory
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
       writers = (typed.flat_map(&:writers) + expanded.flat_map(&:answered).flat_map(&:overridden_by)).uniq
+      # Replacing the flash on a request affects every reader delegating
+      # to it. Assigning an entry on the FlashHash leaves its class alone.
+      flash = typed.select { _1.by.include?("ActionDispatch::Flash::RequestMethods#flash") }
+      writers |= ["flash="] unless flash.empty?
       # A call that groups a relation takes away what a contract says of a
       # read that a group changes.
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
@@ -1933,6 +1937,9 @@ module Sigfactory
       found = {} #: Hash[String, String]
       later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
       found[ClosedWorld::MIXED] = later unless later.empty?
+      if readers.key?("@zones") && (zones = Outline.zone_list_write(whole))
+        found["@zones"] = zones
+      end
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
@@ -2136,6 +2143,9 @@ module Sigfactory
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:, mailbox:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
+      if (place = found["flash="])
+        flash.each { found[_1.method_name] ||= place }
+      end
       found
     end
 
@@ -4076,6 +4086,9 @@ module Sigfactory
     #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
     def aside(facts, lines, held)
       held = held.map { _1.delete_prefix("::") }
+      # Even an ordinary application class can supply a BasicObject operator.
+      return Set.new if held.include?("BasicObject")
+
       mailers = lines.empty? ? {} : (facts.expansions&.fetch(RecordMails::EXPANSION, nil) || []).to_h { [_1.fetch("listed"), _1.fetch("above").split.to_set] } #: Hash[String, Set[String]]
       Set[Redefined::MADE].merge(facts.models.map { _1.name.delete_prefix("::") }).merge(mailers.merge(lines).reject { |_, ancestors| ancestors.intersect?(held) }.keys)
     end

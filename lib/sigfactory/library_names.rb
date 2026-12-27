@@ -77,8 +77,9 @@ module Sigfactory
     # @rbs text: String
     # @rbs kind: String -- the end of the file's name, as `.rb`
     # @rbs asked: Hash[String, Array[parameters]] -- what the methods of each name take
-    #: (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
-    def self.in(text, kind, asked)
+    # @rbs literals: Set[[String, parameters]]
+    #: (String, String, Hash[String, Array[parameters]], ?Set[[String, parameters]]) -> Hash[[String, parameters], Integer]
+    def self.in(text, kind, asked, literals = Set.new)
       raw = text.b
       return every(compiled(raw, asked)) { 0 } if COMPILED.include?(kind)
 
@@ -93,7 +94,7 @@ module Sigfactory
       return {} if asked.empty?
 
       result = Trees.parse(text) if RUBY.include?(kind)
-      return Reading.new(asked).read(result.value) if result&.success?
+      return Reading.new(asked, literals).read(result.value) if result&.success?
 
       every(asked) { |name| raw.byteslice(0, (raw =~ word(name)).to_i).to_s.count("\n") + 1 }
     end
@@ -170,10 +171,13 @@ module Sigfactory
       # @rbs @words: Hash[String, Regexp]
       # @rbs @any: Regexp
       # @rbs @found: Hash[[String, parameters], Integer]
+      # @rbs @literals: Set[[String, parameters]]
 
       # @rbs asked: Hash[String, Array[parameters]]
-      #: (Hash[String, Array[parameters]]) -> void
-      def initialize(asked)
+      # @rbs literals: Set[[String, parameters]]
+      #: (Hash[String, Array[parameters]], ?Set[[String, parameters]]) -> void
+      def initialize(asked, literals = Set.new)
+        @literals = literals
         @asked = asked
         @words = asked.keys.to_h { [_1, LibraryNames.word(_1)] }
         @any = Regexp.union(*@words.values)
@@ -199,7 +203,7 @@ module Sigfactory
           when Prism::SuperNode, Prism::ForwardingSuperNode then open(method, line || node.location.start_line) if method
           when Prism::CallNode then settled.merge(call(node, line))
           when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then open(node.read_name.to_s, line || node.location.start_line, NOTHING)
-          when Prism::SymbolNode then open(node.unescaped, line || node.location.start_line) if @asked.key?(node.unescaped) && !settled.include?(node)
+          when Prism::SymbolNode then literal(node.unescaped, line || node.location.start_line) if @asked.key?(node.unescaped) && !settled.include?(node)
           when Prism::StringNode, Prism::XStringNode then string(node.unescaped, node, line) unless settled.include?(node)
           end
           node.compact_child_nodes.each do |part|
@@ -221,6 +225,20 @@ module Sigfactory
       #: (String, Integer, ?Passed?) -> void
       def open(name, line, passed = nil)
         @asked[name]&.each { |parameters| @found[[name, parameters]] ||= line if passed.nil? || LibraryNames.takes?(parameters, passed) }
+      end
+
+      # Keep the same first match and arities. A literal is evidence of
+      # a possible reflective call, not a call with known arguments.
+      # @rbs name: String
+      # @rbs line: Integer
+      #: (String, Integer) -> void
+      def literal(name, line)
+        @asked.fetch(name).each do |parameters|
+          next if @found.key?([name, parameters])
+
+          @found[[name, parameters]] = line
+          @literals << [name, parameters]
+        end
       end
 
       # Reads what one call runs, and returns the names in it that run
@@ -260,7 +278,7 @@ module Sigfactory
       # @rbs line: Integer?
       #: (String, Prism::Node, Integer?) -> void
       def string(text, node, line)
-        return open(text, line || node.location.start_line) if @asked.key?(text)
+        return literal(text, line || node.location.start_line) if @asked.key?(text)
 
         raw = text.b
         return unless raw.match?(@any)

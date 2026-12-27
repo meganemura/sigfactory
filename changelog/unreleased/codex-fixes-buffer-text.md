@@ -1,0 +1,1 @@
+- Withhold the String result of demodulize when a SafeBuffer subclass changes the slice bounds or the helper that returns the slice.

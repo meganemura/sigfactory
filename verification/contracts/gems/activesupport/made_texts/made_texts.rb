@@ -74,8 +74,8 @@ module Contracts
     stands_on "globalid", { "lib/global_id/verifier.rb" => ["GlobalID::Verifier#encode: ::Base64.urlsafe_encode64(data)"] }, where_loaded: true
     stands_on "base64", "lib/base64.rb" => ["Base64#strict_encode64: [bin].pack(\"m0\")", "Base64#urlsafe_encode64: str.tr!(\"+/\", \"-_\")"]
 
-    at_run_time "a class below String, Array, or Hash", guarded: "the booted app says that Ruby, Active Support, or a library whose def the contract read answers dup, to_s, to_str, [], gsub, and reject on each " \
-      "(the plain_strings and plain_lists gates), and the texts of the app are read on each run"
+    at_run_time "a class below String, Array, or Hash", guarded: "the booted app says that Ruby, Active Support, or a library whose def the contract read answers dup, to_s, to_str, [], gsub, and reject, plus rindex, length, and string_into_safe_buffer on SafeBuffer descendants " \
+      "(the plain_strings, demodulized_strings and plain_lists gates), and the texts of the app are read on each run"
     at_run_time "the inflection rules", free: "each rule is put in the copy of the word with sub!, so the word stays the String it is"
     at_run_time "the transliteration rule of each locale", guarded: "the booted app holds a table or nothing for each locale, and I18n's own backend reads it (the transliterated_strings gate), since a rule that is a Proc gives any value"
     at_run_time "a locale that no list names, and I18n's handler of its own errors", guarded: "the booted app refuses such a locale (enforce_available_locales), the handler is I18n's own, which raises, and no text of the app writes either " \
@@ -107,7 +107,7 @@ module Contracts
     # original receiver even when a subclass supplies gsub!.
     text "remove!", "(*untyped patterns) ?{ (untyped) -> untyped } -> self"
     text "squish", "() -> ::String", by: ["String#squish!"], calls: ["String#squish!"]
-    text "demodulize", "() -> ::String", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]", "#{INFLECTS}#demodulize"]
+    text "demodulize", "() -> ::String", expands: "demodulized_strings", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]", "#{INFLECTS}#demodulize"]
     text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub", "#{INFLECTS}#underscore"]
     # A count of one returns dup directly. All other paths return the
     # Inflector's copy, even when the count is a locale.

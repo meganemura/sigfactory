@@ -25,6 +25,306 @@ module Sigfactory
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
   module Outline
+    # Numeric lookups use the shared, mutable array returned by all.
+    # A copy or a query does not expose the array itself. Withhold the dependent
+    # readers if the list escapes, even through a local assignment.
+    ZONE_QUERIES = %i[map collect filter_map select filter reject sort sort_by dup clone size length count empty? first last find detect any? all? none? include? index].freeze #: Array[Symbol]
+
+    # A yielded value or a method argument may itself be destructured.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def self.zone_bindings(node)
+      Trees.nodes(node).filter_map do |param|
+        case param
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::LocalVariableTargetNode,
+             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::RestParameterNode, Prism::KeywordRestParameterNode
+          param.name
+        end
+      end
+    end
+
+    # A class alias or an argument can reach a reader in another file.
+    # Revisit candidate files when another such name becomes known.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.zone_list_write(texts)
+      shared = Set[:TimeZone] #: Set[Symbol]
+      forwarded = Set.new #: Set[[Symbol, Integer | String | Symbol]]
+      loop do
+        before = shared.size + forwarded.size
+        texts.each do |path, text|
+          return path unless zone_list_safe?(text, shared, forwarded)
+        end
+        return nil if before == shared.size + forwarded.size
+      end
+    end
+
+    # @rbs text: String
+    # @rbs shared: Set[Symbol]
+    # @rbs forwarded: Set[[Symbol, Integer | String | Symbol]]
+    #: (String, ?Set[Symbol], ?Set[[Symbol, Integer | String | Symbol]]) -> bool
+    def self.zone_list_safe?(text, shared = Set[:TimeZone], forwarded = Set.new)
+      callbacks = forwarded.include?([:call, :indirect]) && text.match?(/method|->|\{|\bdo\b/)
+      return true unless callbacks || shared.any? { text.include?(_1.to_s) } || forwarded.any? { |name, _| text.include?(name.to_s) }
+
+      parsed = Trees.parse(text)
+      return false unless parsed.success?
+
+      nodes = Trees.nodes(parsed.value)
+      # A local can pass the class itself to another receiver. Follow
+      # chains in either source order (a block may run after a write).
+      # Keep unrelated methods' locals separate.
+      scopes = {} #: Hash[Prism::Node, Prism::Node]
+      nodes.each do |part|
+        scope = case part
+                when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then part
+                else scopes.fetch(part, parsed.value)
+                end
+        part.compact_child_nodes.each { |child| scopes[child] = scope }
+      end
+      aliases = Set.new #: Set[[Prism::Node, Symbol]]
+      implicit = Set.new #: Set[Prism::Node]
+      yielded = Set.new #: Set[Prism::Node]
+      mentions_zone = ->(root) do
+        Trees.nodes(root).any? do |part|
+          next true if yielded.include?(part)
+
+          scope = scopes.fetch(part, parsed.value)
+          case part
+          when Prism::CallNode then forwarded.include?([part.name, :result])
+          when Prism::YieldNode then scope.is_a?(Prism::DefNode) && forwarded.include?([scope.name, :yielded])
+          when Prism::ForwardingArgumentsNode, Prism::SplatNode, Prism::AssocSplatNode
+            anonymous = case part
+                        when Prism::SplatNode then part.expression.nil?
+                        when Prism::AssocSplatNode then part.value.nil?
+                        else true
+                        end
+            anonymous && scope.is_a?(Prism::DefNode) && forwarded.any? { |name, slot| name == scope.name && slot != :result }
+          when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode
+            shared.include?(part.name)
+          when Prism::LocalVariableReadNode then aliases.include?([scopes.fetch(part), part.name])
+          else false
+          end
+        end
+      end #: ^(Prism::Node) -> bool
+      # Both alias syntaxes send the same slots to the original and
+      # return the same value to callers of the new name.
+      link = ->(other, original) do
+        if original && other
+          if %w[method public_method instance_method public_instance_method].include?(original)
+            forwarded << [other.to_sym, :lookup]
+          elsif %w[define_method define_singleton_method].include?(original)
+            forwarded << [other.to_sym, :defines]
+          end
+          forwarded.to_a.each do |name, slot|
+            forwarded << [original.to_sym, slot] if name.to_s == other
+            forwarded << [other.to_sym, slot] if name.to_s == original && %i[result yields lookup defines].include?(slot)
+          end
+        end
+        nil
+      end #: ^(String?, String?) -> nil
+      # A callable may travel through arbitrary containers and arguments.
+      # Once the class reaches an indirect call, consider every method
+      # object and closure, including those built in another file.
+      loop do
+        indirect = forwarded.include?([:call, :indirect])
+        before = aliases.size + shared.size + forwarded.size + yielded.size
+        nodes.each do |part|
+          case part
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
+               Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode
+            scope = scopes.fetch(part)
+            value = part.value
+            aliases << [scope, part.name] if mentions_zone.call(value)
+          when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::ForNode, Prism::CaseMatchNode
+            # Assignment, pattern matching and iteration all bind targets.
+            # Only the input is evidence, never the code inside the body.
+            value = case part
+                    when Prism::ForNode then part.collection
+                    when Prism::CaseMatchNode then part.predicate
+                    else part.value
+                    end
+            next unless value && mentions_zone.call(value)
+
+            targets = case part
+                      when Prism::ForNode then [part.index]
+                      when Prism::CaseMatchNode then part.conditions.map(&:pattern)
+                      else [part]
+                      end
+            targets.flat_map { Trees.nodes(_1) }.each do |target|
+              aliases << [scopes.fetch(target), target.name] if target.is_a?(Prism::LocalVariableTargetNode)
+              case target
+              when Prism::ConstantTargetNode, Prism::InstanceVariableTargetNode, Prism::ClassVariableTargetNode, Prism::GlobalVariableTargetNode
+                shared << target.name
+              end
+            end
+          when Prism::LambdaNode
+            next unless indirect && part.parameters
+
+            names = part.parameters.is_a?(Prism::NumberedParametersNode) ? part.locals : zone_bindings(part.parameters)
+            Trees.nodes(part).each do |read|
+              yielded << read if read.is_a?(Prism::ItLocalVariableReadNode) && part.parameters.is_a?(Prism::ItParametersNode)
+              yielded << read if read.is_a?(Prism::LocalVariableReadNode) && names.include?(read.name)
+            end
+          when Prism::AliasMethodNode
+            link.call(literal_name(part.new_name), literal_name(part.old_name))
+          when Prism::CallNode
+            args = part.arguments
+            receiver = part.receiver
+            block = part.block
+            if part.name == :alias_method && args
+              link.call(literal_name(args.arguments.first), literal_name(args.arguments[1]))
+            end
+            # A block installed as a method receives that method's
+            # arguments, even without an explicit call on a Proc.
+            sent = %i[send public_send __send__].include?(part.name)
+            operation = sent ? literal_name(args&.arguments&.first)&.to_sym : part.name
+            target = literal_name(args&.arguments&.at(sent ? 1 : 0))
+            if operation && (%i[define_method define_singleton_method].include?(operation) || forwarded.include?([operation, :defines]))
+              if forwarded.any? { |method, slot| (!target || method.to_s == target) && !%i[result yielded yields lookup defines indirect].include?(slot) }
+                forwarded << [:call, :indirect]
+              end
+            end
+            if indirect && operation && (%i[method public_method instance_method public_instance_method].include?(operation) || forwarded.include?([operation, :lookup]))
+              forwarded << [target.to_sym, :positional] << [target.to_sym, :keywords] if target
+            end
+            carries = args && mentions_zone.call(args)
+            if carries
+              if sent
+                name = literal_name(part.arguments&.arguments&.first)
+                forwarded << [name.to_sym, :positional] << [name.to_sym, :keywords] if name
+                forwarded << [:call, :indirect] if %w[call [] === yield bind_call].include?(name.to_s)
+              elsif %i[call [] === yield bind_call].include?(part.name)
+                forwarded << [:call, :indirect]
+              end
+            end
+            reaches_block = carries || forwarded.include?([part.name, :yields]) || (receiver && mentions_zone.call(receiver))
+            forwarded << [:call, :indirect] if block.is_a?(Prism::BlockArgumentNode) && reaches_block
+            # After a splat the argument index is no longer a parameter
+            # index. A keyword hash also fills a positional slot when
+            # the method takes no keyword parameters.
+            spread = false
+            part.arguments&.arguments&.each_with_index do |arg, index|
+              if arg.is_a?(Prism::ForwardingArgumentsNode) && mentions_zone.call(arg)
+                forwarded << [part.name, :positional] << [part.name, :keywords]
+                next
+              end
+              spread = true if arg.is_a?(Prism::SplatNode)
+              next unless mentions_zone.call(arg)
+
+              if arg.is_a?(Prism::KeywordHashNode)
+                forwarded << [part.name, :hash]
+                arg.elements.each do |pair|
+                  next unless mentions_zone.call(pair)
+
+                  key = pair.is_a?(Prism::AssocNode) ? literal_name(pair.key) : nil
+                  forwarded << [part.name, key || :keywords]
+                end
+              else
+                forwarded << [part.name, spread ? :positional : index]
+              end
+            end
+            next unless block.is_a?(Prism::BlockNode)
+
+            forwarded << [part.name, :yielded] if block.body && mentions_zone.call(block.body)
+            # The receiver or an argument can reach the block through
+            # any iterator, including one implemented by the application.
+            # Any block can escape as a Proc through a wrapper or alias.
+            next unless reaches_block || indirect
+
+            if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
+              implicit.merge(Trees.nodes(block))
+            end
+            if block.parameters
+              parameters = block.parameters
+              names = parameters.is_a?(Prism::NumberedParametersNode) ? block.locals : zone_bindings(parameters)
+              Trees.nodes(block).each do |read|
+                yielded << read if read.is_a?(Prism::ItLocalVariableReadNode) && parameters.is_a?(Prism::ItParametersNode)
+                yielded << read if read.is_a?(Prism::LocalVariableReadNode) && names.include?(read.name)
+              end
+            end
+          when Prism::YieldNode
+            scope = scopes.fetch(part)
+            if scope.is_a?(Prism::DefNode) && part.arguments && mentions_zone.call(part.arguments)
+              forwarded << [scope.name, :yields]
+            end
+          when Prism::DefNode
+            body = part.body
+            if body.is_a?(Prism::StatementsNode) && (last = body.body.last) && mentions_zone.call(last)
+              forwarded << [part.name, :result]
+            end
+            params = part.parameters
+            next unless params
+
+            forwarded.each do |method, slot|
+              next unless method == part.name
+              next if %i[result yielded yields lookup defines indirect].include?(slot)
+
+              if slot == :hash || slot == :positional
+                next if slot == :hash && (!params.keywords.empty? || params.keyword_rest)
+
+                targets = [*params.requireds, *params.optionals, params.rest, *params.posts].compact
+              elsif slot == :keywords
+                targets = [*params.keywords, params.keyword_rest].compact
+              elsif slot.is_a?(Integer)
+                # The trailing arguments bind from the end. Without a
+                # known total count they may also take an optional slot.
+                if slot < params.requireds.size
+                  targets = [params.requireds.fetch(slot)]
+                else
+                  targets = [params.optionals[slot - params.requireds.size], params.rest, *params.posts].compact
+                end
+              else
+                keyword = params.keywords.find { _1.name.to_s == slot }
+                targets = [keyword || params.keyword_rest].compact
+              end
+              targets.each do |target|
+                zone_bindings(target).each { |name| aliases << [part, name] }
+              end
+            end
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+            name = part.target.name
+            shared << name if name && mentions_zone.call(part.value)
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+               Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+               Prism::ClassVariableWriteNode, Prism::ClassVariableOrWriteNode, Prism::ClassVariableAndWriteNode,
+               Prism::GlobalVariableWriteNode, Prism::GlobalVariableOrWriteNode, Prism::GlobalVariableAndWriteNode
+            shared << part.name if mentions_zone.call(part.value)
+          end
+        end
+        break if before == aliases.size + shared.size + forwarded.size + yielded.size
+      end
+      queries = nodes.filter_map do |node|
+        next unless node.is_a?(Prism::CallNode) && ZONE_QUERIES.include?(node.name)
+        next if %i[map collect filter_map select filter reject sort_by].include?(node.name) && !node.block
+
+        node.receiver
+      end.to_set
+      # A copy of the bound Method still returns the shared array.
+      # Only a query on its invocation result protects the list.
+      invoked = queries.filter_map do |query|
+        next unless query.is_a?(Prism::CallNode) && %i[call [] ===].include?(query.name)
+
+        query.receiver
+      end.to_set
+      nodes.all? do |node|
+        next true unless node.is_a?(Prism::CallNode)
+
+        sent = %i[send public_send __send__ method public_method].include?(node.name) && literal_name(node.arguments&.arguments&.first) == "all"
+        next true unless node.name == :all || sent
+        safe = %i[method public_method].include?(node.name) ? invoked : queries
+        next true if safe.include?(node)
+
+        # A parenthesized or conditional receiver can still name the
+        # shared list. Look inside the receiver, not at its outer node.
+        owner = node.receiver
+        next !implicit.include?(node) if !owner || owner.is_a?(Prism::SelfNode)
+
+        !mentions_zone.call(owner)
+      end
+    end
+
     # Unlike a constant, the unnamed module has no lexical nesting.
     ROUTES = "Rails.application.routes.url_helpers" #: String
 

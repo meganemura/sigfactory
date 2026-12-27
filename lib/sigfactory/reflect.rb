@@ -1360,6 +1360,7 @@ def self.check_scripts = @check_scripts
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
+      "demodulized_strings" => [], #: Array[String]
       "transliterated_strings" => [], #: Array[String]
       "plain_lists" => [], #: Array[String]
       "library_digests" => [], #: Array[String]
@@ -1758,6 +1759,7 @@ def self.check_scripts = @check_scripts
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.
       "plain_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? } },
+      "demodulized_strings" => -> { LibraryTexts.gate { LibraryTexts.demodulized? } },
       "transliterated_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? && LibraryTexts.transliterated? } },
       "plain_lists" => -> { LibraryTexts.gate { LibraryTexts.lists? } },
       "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
@@ -3064,6 +3066,16 @@ def self.check_scripts = @check_scripts
         made = [buffer.new("a b"), buffer.new("a b").tap { _1.gsub!(" ", "-") }] #: Array[untyped]
         %i[dup to_s to_str [] gsub].all? { answered_by?(String, _1, [String, Kernel, buffer]) } &&
           made.all? { |text| [text.dup, text.to_s, text.to_str, text[0, 1], text.gsub("a", "b")].all? { String === _1 } }
+      end
+
+      # SafeBuffer#to_s returns self. Inflector then asks that same
+      # subclass for both bounds and cuts it through a private helper.
+      #: () -> bool
+      def self.demodulized?
+        buffer = Object.const_get("ActiveSupport::SafeBuffer") #: untyped
+        strings? && answered_by?(buffer, :rindex, [String]) &&
+          answered_by?(buffer, :length, [String]) &&
+          answered_by?(buffer, :string_into_safe_buffer, [buffer])
       end
 
       # The classes of the libraries with a reject of their own that gives a
@@ -4894,15 +4906,16 @@ def self.check_scripts = @check_scripts
         LibraryCache.add(key, File.extname(file))
         LibraryCache.add(key, File.binread(file))
       end
-      known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer]?]
+      known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer, bool]?]
       left = methods.reject { known.key?(_1) }.group_by(&:first).transform_values { |rows| rows.map(&:last) }
       unless left.empty?
         parts = SideBySide.read(files.each_with_index.to_a) do |part|
           asked = left.dup
-          first = {} #: Hash[[String, Array[[String, String?]]], [Integer, Integer]]
+          first = {} #: Hash[[String, Array[[String, String?]]], [Integer, Integer, bool]]
           part.each do |file, index|
-            LibraryNames.in(Inputs.text(file), File.extname(file), asked).each do |(name, parameters), line|
-              first[[name, parameters]] = [index, line]
+            literals = Set.new #: Set[[String, Array[[String, String?]]]]
+            LibraryNames.in(Inputs.text(file), File.extname(file), asked, literals).each do |(name, parameters), line|
+              first[[name, parameters]] = [index, line, literals.include?([name, parameters])]
               asked[name] = asked.fetch(name) - [parameters]
               asked.delete(name) if asked.fetch(name).empty?
             end
@@ -4916,10 +4929,10 @@ def self.check_scripts = @check_scripts
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]
       gems += RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").filter_map { real(_1.to_s) }.map { ["#{_1}/", "ruby"] }
       methods.sort_by(&:to_json).map do |name, parameters|
-        index, line = known[[name, parameters]]
+        index, line, literal = known[[name, parameters]]
         file = files.fetch(index) if index
         home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] if file #: [String, String]?
-        { name:, parameters: parameters.map(&:compact), place: ("#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.to_i.positive?}" if file && home) }
+        { name:, parameters: parameters.map(&:compact), place: ("#{"name literal at " if literal}#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.to_i.positive?}" if file && home) }
       end
     end
 

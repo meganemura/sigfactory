@@ -27,6 +27,13 @@ class OwnPublicsTest < Minitest::Test
     assert_equal({ "self.stow" => nil, "self.give" => "actionpack lib/a.rb:3 may call give", "self.take" => nil }, found)
   end
 
+  def test_a_literal_keeps_the_method_open_without_claiming_a_direct_call
+    method = method_fact("give", "public")
+    run = Facts::LibraryRun.new(name: "give", parameters: method.parameters, place: "name literal at a library catalog.rb:1")
+    assert_equal({ "self.give" => "name literal at a library catalog.rb:1 could be used to call give dynamically" },
+                 open_of("Drawer", [method], [run]))
+  end
+
   # What Reflect asks the libraries about.
   def test_a_private_class_method_is_asked_about
     require "sigfactory/reflect"

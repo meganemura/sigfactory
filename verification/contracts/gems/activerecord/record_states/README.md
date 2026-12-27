@@ -10,9 +10,9 @@ Each of the seven questions gives `bool`. None gives nil.
 
 One type for each question (`gives`).
 
-- `persisted?` is `!(@new_record || @destroyed)`. A negation gives true or false whatever the variables hold, so it stands on its own body alone.
+- `persisted?` is `!(@new_record || @destroyed)`. This returns a boolean when the value answers `!` with Ruby’s built-in negation. A custom state reader can supply another object through `becomes`.
 - `new_record?`, `destroyed?`, `previously_new_record?`, `readonly?`, and `marked_for_destruction?` each give what one variable holds. Each stands on its own body and on every def of Active Record that writes its variable. Each write puts true or false there, or what the same variable of a record held before (`becomes`, and a rollback).
-- `previously_persisted?` is `!new_record? && destroyed?`, so it gives false or what `destroyed?` gives.
+- `previously_persisted?` is `!new_record? && destroyed?`, so with the same built-in negation it gives false or what `destroyed?` gives.
 
 A model that defines one of these methods itself declares it in its own skeleton, which hides the module's.
 A file of the application that writes one of the variables on an object that is not plain keeps that question untyped.
@@ -41,6 +41,6 @@ These keep the questions that read a variable untyped too, since a record may ho
 
 - `library_keeps_them_bools`: for every application, after any sequence of steps, each variable holds true or false.
 - `every_question_gives_a_bool`: then each of the seven questions gives true or false.
-- `persisted_gives_a_bool`: `persisted?` does so whatever the variables hold.
+- `persisted_gives_a_bool`: `persisted?` does so for any values under the built-in negation modeled here.
 - `an_outside_write_breaks_it`: another value written from outside is what a question gives, which is why the contract assumes that no gem writes one.
 - `agrees_sound`: the checker that `certify` asks about one run holds the answers of each step to the model, and each written return to `bool`.

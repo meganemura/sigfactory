@@ -15,6 +15,8 @@ The time in the app's zone: `Time.zone`, `Time.current`, `Time.zone.now`, and `T
 - the booted app has no default zone (`config.time_zone = nil`), since `Time.zone` is then nil and `Time.current` a plain `Time`,
 - the app's code calls `Time.zone_default=`.
 
+Numeric zone lookups search the shared array from `ActiveSupport::TimeZone.all`. If the app may change or pass on the array, `Time.zone`, `Time.current`, `Date.current`, `Date.tomorrow`, `Date.yesterday` and `DateTime.current` keep the skeleton’s type. A query such as `all.map(&:name)` or a copy with `all.dup` leaves the array alone.
+
 `Time.zone` and `Time.zone_default` also keep it where a class inherits from `Time`: the default is a variable of the class object, so `Zip::DOSTime.zone_default` of rubyzip is nil.
 `Time.current` names `::Time` in its body and reads no self, so such a class takes its type away only by a `current` of its own.
 
