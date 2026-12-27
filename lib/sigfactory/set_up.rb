@@ -54,6 +54,38 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
+    # A setup in a different file may replace the helper or its
+    # constructor before the example runs. A dynamic stub can name
+    # either. Treat receive as a matcher only with RSpec in use.
+    #: (Array[String], String, String, rspec: bool) -> bool
+    def self.helper_stubbed?(texts, name, target, rspec:)
+      held = [name, "new", "allocate"]
+      texts.any? do |text|
+        next false unless text.match?(/\b(?:stub|stubs|expects|receive|stub_const|define_singleton_method)\b/)
+
+        tree = Trees.of(text)
+        !tree.success? || Trees.nodes(tree.value).any? do |node|
+          next false unless node.is_a?(Prism::CallNode)
+          next false unless %i[stub stubs expects receive stub_const define_singleton_method].include?(node.name)
+          next false if node.name == :receive && !rspec
+
+          args = node.arguments&.arguments
+          label = args&.first
+          if node.name == :stub_const
+            if label.is_a?(Prism::ConstantReadNode) || label.is_a?(Prism::ConstantPathNode)
+              label = args&.at(1)
+            end
+            next true unless label.is_a?(Prism::SymbolNode) || label.is_a?(Prism::StringNode)
+
+            next target.split("::").include?(label.unescaped) || target == label.unescaped
+          end
+          next true unless label.is_a?(Prism::SymbolNode) || label.is_a?(Prism::StringNode)
+
+          held.include?(label.unescaped)
+        end
+      end
+    end
+
     # A new inherited from an application superclass may be a factory
     # returning an unrelated object. Do not rely on a synthesized .new
     # declaration when that lookup has changed.

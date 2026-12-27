@@ -46,6 +46,12 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
+    # A setup in a different file may replace the helper or its
+    # constructor before the example runs. A dynamic stub can name
+    # either. Treat receive as a matcher only with RSpec in use.
+    # : (Array[String], String, String, rspec: bool) -> bool
+    def self.helper_stubbed?: (Array[String], String, String, rspec: bool) -> bool
+
     # A new inherited from an application superclass may be a factory
     # returning an unrelated object. Do not rely on a synthesized .new
     # declaration when that lookup has changed.

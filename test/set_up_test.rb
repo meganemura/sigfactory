@@ -13,6 +13,20 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
+  def test_a_shared_setup_can_replace_the_constructor_or_the_helper
+    stubbed = ->(text, rspec = false) { Sigfactory::SetUp.helper_stubbed?([text], "meter", "Parcel::Meter", rspec:) }
+    assert stubbed.call("setup { Meter.stubs(:new) }")
+    assert stubbed.call("def setup; stub(:meter, nil); end")
+    assert stubbed.call("Meter.define_singleton_method(:allocate) { nil }")
+    assert stubbed.call("stub_const(Parcel, :Meter, replacement)")
+    assert stubbed.call('stub_const("Parcel::Meter", replacement)')
+    assert stubbed.call("Meter.stub(name, nil)")
+    assert stubbed.call("allow(Meter).to receive(:new)", true)
+    refute stubbed.call("receive(data)")
+    refute stubbed.call("Meter.stubs(:default)")
+    refute stubbed.call("stub_const(Parcel, :Other, replacement)")
+  end
+
   def test_the_constructor_must_be_ordinary_on_the_parent_as_well
     method = Struct.new(:name, :singleton)
     space = Struct.new(:kind, :superclass, :extends, :defined_methods)
@@ -60,6 +74,11 @@ class SetUpTest < Minitest::Test
           def weight = 1
         end
       RUBY
+      File.write(File.join(dir, "app/models/draft_contact.rb"), <<~RUBY)
+        class DraftContact < ApplicationRecord
+          self.table_name = "customers"
+        end
+      RUBY
       File.write(File.join(dir, "test/parcel_meter_test.rb"), <<~RUBY)
         require "test_helper"
         class ParcelMeterTest < ActiveSupport::TestCase
@@ -74,11 +93,24 @@ class SetUpTest < Minitest::Test
             copy.weigth
             other.upcase
           end
+          def unsaved_contact = DraftContact.new
+          test "a new record" do
+            draft = unsaved_contact
+            draft.nme
+          end
+          def extended_customer = Customer.new
+          test "an extended class" do
+            extended_customer.nme
+          end
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/parcel_meter_test.rb")
       assert_match(/parcel_meter_test\.rb:11:.*ParcelMeter.*weigth/, out, err)
       refute_match(/parcel_meter_test\.rb:(10|12):/, out, err)
+      assert_match(/parcel_meter_test\.rb:17:.*DraftContact.*_Unsaved.*nme/, out, err)
+      signature = File.read(File.join(dir, "sig/sigfactory/parcel_meter_test.rbs"))
+      refute_match(/parcel_meter_test\.rb:21:/, out, err)
+      assert_match(/def unsaved_contact: .* -> untyped$/, signature)
     end
   end
 

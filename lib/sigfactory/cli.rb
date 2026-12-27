@@ -2018,11 +2018,13 @@ module Sigfactory
 
       changes = {} #: Hash[String, String]
       sources = @workspace.other_texts([]).values
+      rspec = facts.test_libraries.nil? || !!facts.test_libraries&.any? { _1.feature.include?("rspec") }
       project.call_files(candidates.keys).each do |file|
         calls = file["calls"] or next
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
           target = call.receiver&.slice or next
           next unless SetUp.single_helper_owner?(sources, owner)
+          next if SetUp.helper_stubbed?(sources, name, target, rspec:)
           next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
           sites = calls.select do |row|
             row["method_name"] == "new" && row.dig("start", "line") == call.location.start_line &&
