@@ -7909,6 +7909,17 @@ module Sigfactory
       until left.empty?
         tried = decisions.with(blocks: left)
         more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?([_1.path, _1.line, _1.column, _1.id]) }
+        # A test can call the source both directly and through a
+        # wrapper. Check the direct send before discarding its source.
+        direct = wrappers.values.flatten.uniq.select { |target| BlockTypes.forwarded_class(target, left) }
+        allowed = [] #: Array[Diagnostic]
+        unless direct.empty?
+          allowed, more = more.partition do |row|
+            row.path.start_with?("test/") && row.path.end_with?("_test.rb") &&
+              %w[Ruby::NoMethod Ruby::InsufficientPositionalArguments].include?(row.id) &&
+              BlockTypes.wrapped_call?(texts.fetch(row.path, ""), direct, row.line, row.column, source: [row.path, calls])
+          end
+        end
         if more.empty?
           # Keep the source independent of the wrapper. A missing
           # method or argument in a test can be precisely what the
@@ -7921,6 +7932,7 @@ module Sigfactory
           end
           return tried if extra.empty?
 
+          allowed.each { known << [_1.path, _1.line, _1.column, _1.id] }
           forwarded = tried.with(blocks: left + extra)
           accepted = check.call(forwarded).all? do |row|
             next true if NewLines::UNREACHED.include?(row.id) || known.include?([row.path, row.line, row.column, row.id])

@@ -55,6 +55,8 @@ class CheckTestsTest < Minitest::Test
           test "the box" do
             with_box { |box| box.missing_label }
             with_box { |box| box.read }
+            ParcelBox.open { |box| box.missing_label }
+            ParcelBox.open { |box| box.read }
           end
 
           private
@@ -70,7 +72,7 @@ class CheckTestsTest < Minitest::Test
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = true\n", mode: "a")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_includes out, "missing_label", out + err
-      assert_equal %w[5 6], out.scan(%r{^test/models/probe_test\.rb:(\d+):}).flatten.sort, out + err
+      assert_equal %w[5 6 7 8], out.scan(%r{^test/models/probe_test\.rb:(\d+):}).flatten.sort, out + err
       sig = File.read(File.join(dir, "sig/sigfactory/parcel_box.rbs"))
       assert_match(/def self\.open: .*\{ \(::ParcelBox\)/, sig)
       probe = Dir[File.join(dir, "sig/sigfactory/**/probe_test.rbs")].map { File.read(_1) }.join

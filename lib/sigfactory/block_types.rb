@@ -150,10 +150,16 @@ module Sigfactory
 
     # A new refusal must point at the send to the parameter itself,
     # not just somewhere on the same line or in a block of the same name.
-    #: (String, Array[String], Integer, Integer) -> bool
-    def self.wrapped_call?(text, names, line, column)
+    #: (String, Array[String], Integer, Integer, ?source: [String, Array[Parameters::Call]]?) -> bool
+    def self.wrapped_call?(text, names, line, column, source: nil)
       Trees.nodes(Trees.of(text).value).any? do |node|
-        next false unless node.is_a?(Prism::CallNode) && !node.receiver && names.include?(node.name.to_s)
+        next false unless node.is_a?(Prism::CallNode)
+        if source
+          target = forwarded_target(node, source[0], source[1])
+          next false unless target && names.include?(target)
+        else
+          next false unless !node.receiver && names.include?(node.name.to_s)
+        end
 
         block = node.block
         next false unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)

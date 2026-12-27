@@ -80,8 +80,8 @@ module Sigfactory
 
     # A new refusal must point at the send to the parameter itself,
     # not just somewhere on the same line or in a block of the same name.
-    # : (String, Array[String], Integer, Integer) -> bool
-    def self.wrapped_call?: (String, Array[String], Integer, Integer) -> bool
+    # : (String, Array[String], Integer, Integer, ?source: [String, Array[Parameters::Call]]?) -> bool
+    def self.wrapped_call?: (String, Array[String], Integer, Integer, ?source: [ String, Array[Parameters::Call] ]?) -> bool
 
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode

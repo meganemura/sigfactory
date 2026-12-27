@@ -47,6 +47,18 @@ class BlockTypesTest < Minitest::Test
     assert_nil target.call(call.with(reached: ["::Base.open"]))
     assert_nil target.call(call.with(path: "test/elsewhere.rb"))
     assert_nil target.call(call.with(line: 2))
+
+    direct = lambda do |body, *entries|
+      B.wrapped_call?(body, ["::Store.open"], 1, body.index("missing"), source: ["test/sample.rb", entries])
+    end
+    valid = "Store.open { |item| item.missing }"
+    assert direct.call(valid, call)
+    refute direct.call(valid, call, call)
+    refute direct.call(valid, call.with(kind: "error"))
+    refute direct.call(valid, call.with(reached: ["::Other.open"]))
+    refute direct.call("Other.open { |item| item.missing }", call)
+    refute direct.call("Store.open { |item| other.missing }", call)
+    refute direct.call("Store.open { |item| item = other; item.missing }", call)
   end
 
   def test_a_wrapper_passes_one_known_class
