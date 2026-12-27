@@ -3940,7 +3940,28 @@ module Sigfactory
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
-        return false if carrying.intersect?(@prepended || Set.new)
+        if carrying.intersect?(@prepended || Set.new)
+          # A direct prepend on an unrelated class cannot outrank this
+          # class's own method. Keep indirect or ambiguous hosts in play.
+          return false unless namespace_named(owner)&.kind == "class"
+
+          here = holders.fetch([owner, :instance], Set.new)
+          return false if here.empty?
+
+          mixed = carrying.to_set { last_name(_1) }
+          (@late_mixins || {}).each do |host, entries|
+            entries.each do |entry|
+              next unless entry.how == :prepend && mixed.include?(entry.mixed)
+
+              targets = namespaces_by_last.fetch(host, [])
+              return false unless entry.direct && targets.one?
+
+              target = targets.fetch(0)
+              return false unless namespace_named(target)&.kind == "class" && !OBJECT_ANCESTORS.include?(target)
+              return false if here.intersect?(holders.fetch([target, :instance], Set.new))
+            end
+          end
+        end
 
         prepended = @every_prepended ||= (@facts.namespaces + @facts.patches).flat_map(&:prepends).to_set
         return false if carrying.intersect?(prepended)
