@@ -12,13 +12,15 @@ module RailsInline
   class Source
     attr_reader :rows
 
-    def initialize(text, path, local_calls: false)
+    def initialize(text, path, local_calls: false, constants: nil)
       @local_calls = local_calls
       tree = Prism.parse(text)
       raise ArgumentError, "#{path}: #{tree.errors.first.message}" unless tree.success?
 
       @path = path
       @encoding = tree.source.encoding
+      @constants = constants
+      index_constants(tree.value) if constants
       @rows = []
       @comments = tree.comments.to_h { |c| [c.location.start_line, c] }
       @types = @comments.filter_map do |line, c|
@@ -30,6 +32,26 @@ module RailsInline
     end
 
     private
+
+    # Index candidates by spelling within a file. Even an identical write
+    # can run in a different scope or be followed by a mutation.
+    def index_constants(root)
+      root.breadth_first_search do |node|
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantPathWriteNode
+          name = node.respond_to?(:target) ? node.target.name : node.name
+          id = [@path, name]
+          entry = {line: node.location.start_line}
+          (@constants[id] ||= []) << entry
+          begin
+            entry[:digest] = TreeDigest.of(node, @encoding)
+          rescue TreeDigest::Unknown
+            # Keep the location so the candidate remains visible.
+          end
+        end
+        false
+      end
+    end
 
     def annotations(line)
       list = []
@@ -48,6 +70,14 @@ module RailsInline
       row = {path: @path, line: node.location.start_line, key:, visibility:, kind:, types:, invalid:}
       @rows << row
       row[:sends], row[:uses_super] = sends(node) if @local_calls && kind == :def
+      if @constants && kind == :def && !types.empty?
+        names = []
+        node.breadth_first_search do |part|
+          names << part.name if Prism::ConstantReadNode === part || Prism::ConstantPathNode === part
+          false
+        end
+        row[:reads] = names.compact.uniq
+      end
       row[:digest] = TreeDigest.of(node, @encoding) if kind == :def
     rescue TreeDigest::Unknown => e
       row[:reason] = e.message
@@ -178,10 +208,11 @@ end
 module RailsInline
   # Keep the path and owner together. A moved or repeated definition needs review.
   class Snapshot
-    attr_reader :sha, :rows
+    attr_reader :sha, :rows, :constants
 
-    def initialize(repo, ref, paths: nil, local_calls: false)
+    def initialize(repo, ref, paths: nil, local_calls: false, local_constants: false)
       @repo = repo
+      @constants = {} if local_constants
       @sha = git("rev-parse", "--verify", "--end-of-options", "#{ref}^{commit}").strip
       @rows = []
       IO.popen(["git", "-C", repo, "cat-file", "--batch"], "r+b") do |io|
@@ -202,7 +233,7 @@ module RailsInline
           raise "Invalid blob boundary" unless io.getc == "\n"
           next unless paths || text.match?(/#:\s/)
 
-          @rows.concat(Source.new(text, path, local_calls:).rows)
+          @rows.concat(Source.new(text, path, local_calls:, constants: @constants).rows)
         end
       end
     end
@@ -266,6 +297,30 @@ module RailsInline
     result
   end
 
+  def self.local_constants(row, source, target)
+    row.fetch(:reads).filter_map do |name|
+      key = [row.fetch(:path), name]
+      before = source.fetch(key, [])
+      after = target.fetch(key, [])
+      next if before.empty? && after.empty?
+
+      status = if before.size > 1 || after.size > 1
+        :ambiguous
+      elsif before.empty?
+        :target_only
+      elsif after.empty?
+        :source_only
+      elsif !before.first[:digest] || !after.first[:digest]
+        :unknown
+      elsif before.first[:digest] == after.first[:digest]
+        :same_syntax
+      else
+        :changed
+      end
+      {name:, status:, source_lines: before.map { _1[:line] }.sort, target_lines: after.map { _1[:line] }.sort}
+    end
+  end
+
   # Compare complete groups so a repeated key cannot overwrite an earlier def.
   def self.changes(previous, current)
     group = lambda do |rows|
@@ -310,13 +365,15 @@ end
 if $PROGRAM_NAME == __FILE__
   previous = nil
   local_calls = false
+  local_constants = false
   OptionParser.new do |options|
+    options.on("--local-constants") { local_constants = true }
     options.on("--local-calls") { local_calls = true }
     options.on("--previous FILE") { |file| previous = JSON.parse(File.read(file), symbolize_names: true) }
   end.parse!
   repo, ref, *targets = ARGV
   abort "Usage: ruby rails_inline.rb RAILS_REPO REF [TARGET ...]" unless ref
-  source = RailsInline::Snapshot.new(repo, ref, local_calls:)
+  source = RailsInline::Snapshot.new(repo, ref, local_calls:, local_constants:)
   definitions = RailsInline::Snapshot.index(source.rows) if local_calls
   rows = source.inventory
   paths = rows.map { _1[:path] }.to_set
@@ -326,17 +383,21 @@ if $PROGRAM_NAME == __FILE__
     row[:receivers] = inherited.fetch(row[:key], [])
   end
   targets.each do |target|
-    snapshot = RailsInline::Snapshot.new(repo, target, paths:, local_calls: false)
+    snapshot = RailsInline::Snapshot.new(repo, target, paths:, local_constants:)
     index = RailsInline::Snapshot.index(snapshot.rows)
     rows.each do |row|
       status = RailsInline::Snapshot.compare(row, index)
       (row[:comparisons] ||= {})[snapshot.sha] = status
+      if local_constants && status == :same
+        (row[:local_constants] ||= {})[snapshot.sha] = RailsInline.local_constants(row, source.constants, snapshot.constants)
+      end
       if local_calls && status == :same
         (row[:local_calls] ||= {})[snapshot.sha] = RailsInline.local_calls(row, definitions, index)
       end
     end
   end
   rows.each { _1.delete(:sends); _1.delete(:uses_super) } if local_calls
+  rows.each { _1.delete(:reads) } if local_constants
   report = {commit: source.sha, rows:}
   if previous
     report[:previous] = previous.fetch(:commit)

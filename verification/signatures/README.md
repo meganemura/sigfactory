@@ -131,6 +131,15 @@ or matching helpers give `no_difference_found`. Calls outside that search
 still need review. Select the commit the application uses before interpreting
 the counts.
 
+For matching bodies, `untyped_results_on_same_body` counts sites whose
+checker result is `untyped`. It groups them by the outer return type of
+the Rails annotation. The groups are `untyped`, `top`, `void` and `other`.
+Overloads that fall into different groups count once under `mixed`.
+Missing or invalid annotations give `unknown`. Unchecked calls stay out.
+Use these counts to choose what to read next. For example, `Array[untyped]`
+counts as `other` even though the element type is unknown. A count does
+not establish that the annotation is sound or would change a signature.
+
 ## Comparing Rails inline comments
 
 Run the inventory against a local Git checkout of Rails. Use a fixed commit
@@ -177,3 +186,19 @@ A block may change
 `self`. Other receivers, other files, inheritance, constants and dynamic
 sends can change the result even when this list is empty or all entries
 match. These hints do not affect the snapshot history.
+
+Pass `--local-constants` with targets to compare ordinary constant
+assignments in the same file as each matching method. For example, a
+method may still filter options with the same expression while the list of
+excluded keys changes. Each entry gives the name, the source and target
+line numbers and a status. `changed` includes syntax changes such as adding
+`.freeze`. `source_only` and `target_only` identify a missing assignment on
+the other side. Multiple candidates give `ambiguous`, and an unavailable
+digest gives `unknown`.
+
+The report matches names by spelling, including the parts of a qualified
+name. It skips names with no ordinary assignment on either side. Check the
+namespace, load order and subsequent writes yourself. `same_syntax` says
+only that the two assignment trees match. Compound assignments, mutations,
+dynamic writes and assignments in other files are outside this check.
+The hints leave method comparisons and snapshot history unchanged.

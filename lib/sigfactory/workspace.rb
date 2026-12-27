@@ -824,7 +824,7 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def listed(paths)
       paths.select do |path|
-        code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
+        Workspace.code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
       end
     end
 
@@ -895,7 +895,7 @@ module Sigfactory
     # Whether a file holds code by its kind.
     # @rbs path: String
     #: (String) -> bool
-    def code_kind?(path)
+    def self.code_kind?(path)
       CODE_KINDS.include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
         (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
     end
@@ -908,7 +908,7 @@ module Sigfactory
       return unless File.file?(full)
       return @written_out.fetch(path) if @written_out.key?(path)
 
-      by_kind = code_kind?(path)
+      by_kind = Workspace.code_kind?(path)
       return if !by_kind && File.binread(full, 200).to_s.include?("\0")
 
       text = Inputs.text(full)

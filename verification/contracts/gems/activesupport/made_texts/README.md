@@ -8,6 +8,7 @@ What the methods of Active Support that make a text or a list give: `title.squis
 | --- | --- |
 | `String#remove` | `(*untyped) -> ::String` |
 | `String#squish`, `demodulize`, `underscore` | `() -> ::String` |
+| `String#pluralize` | `(?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String` |
 | `String#singularize` | `(?untyped) -> ::String` |
 | `String#parameterize` | `(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String` |
 | `String#truncate` | `(untyped) -> ::String`, and `untyped` with options |
@@ -23,6 +24,12 @@ The parameters keep the shape of the skeleton, so no call that runs is refused.
 ## Why each body gives that
 
 - `remove` and `squish` copy the receiver, change the copy in place, and end with `self`.
+- Rails inline source `ae2b7b9d31db2833648537b149ad41aeefc6089d` in
+  `activesupport/lib/active_support/core_ext/string/inflections.rb` suggests
+  a String result for `pluralize`. A count equal to one copies the receiver.
+  Other counts delegate to the Inflector. Keep both optional inputs open,
+  since even a float equal to one takes the copy branch. Preserve the
+  optional block of the skeleton. Ruby accepts it without yielding.
 - The Inflector takes `to_s` of the word, and ends with it, with a part of it, or with a copy that `sub!` and `gsub!` changed. A rule changes the text and never the class.
 - `parameterize` changes what `transliterate` gives. That is a copy of an ASCII text, or what I18n's table gives for another: `string.gsub`.
 - `to_sentence` ends each way in a new String. The locale's words and the options stand between the parts.
@@ -51,4 +58,4 @@ Each of Ruby's own methods in these bodies is a `core:` method: the booted app s
 
 **`inquiry`.** Its String answers any name that ends with `?`, so its class would refuse calls that run.
 
-**`blank?`, `present?`, `presence`, `in?`, `pluralize`, and `megabytes`.** True types exist, and they freed one place in the four apps below in all.
+**`blank?`, `present?`, `presence`, `in?`, and `megabytes`.** These methods remain outside this contract.

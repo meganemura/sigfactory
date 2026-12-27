@@ -46,8 +46,8 @@ module Sigfactory
     # the reason alone (for example, "the rules give nil") is too broad
     # to identify a rename. Require an unambiguous pair of definitions
     # with the same owner, receiver, parameters and body.
-    # : (Hash[String, String], Hash[String, String]) -> Hash[String, String]
-    def self.renames: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    # : (Hash[String, String], Hash[String, String], ?surviving: Set[String]) -> Hash[String, String]
+    def self.renames: (Hash[String, String], Hash[String, String], ?surviving: Set[String]) -> Hash[String, String]
 
     # : (PatchedSignatures::Def) -> [String, bool, String]
     def self.identity: (PatchedSignatures::Def) -> [ String, bool, String ]
@@ -57,14 +57,14 @@ module Sigfactory
 
     # Match occurrences one for one. Prefer a surviving subject to a rename
     # so a second copy cannot consume the evidence for the original.
-    # : (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [Array[Entry], Integer]
-    def self.compare: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [ Array[Entry], Integer ]
+    # : (Array[Entry], Array[Entry], ?renames: Hash[String, String]) ?{ (Set[String]) -> Hash[String, String] } -> [Array[Entry], Integer]
+    def self.compare: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) ?{ (Set[String]) -> Hash[String, String] } -> [ Array[Entry], Integer ]
 
     # : (Entry) -> [String, String, String, String]
     def self.key: (Entry) -> [ String, String, String, String ]
 
-    # : (Entry, ?Hash[String, String]?) -> [String, String, bool, String, String]?
-    def self.rename_key: (Entry, ?Hash[String, String]?) -> [ String, String, bool, String, String ]?
+    # : (Entry, ?Hash[String, String]?, surviving: Set[String]) -> [String, String, bool, String, String, String?]?
+    def self.rename_key: (Entry, ?Hash[String, String]?, surviving: Set[String]) -> [ String, String, bool, String, String, String? ]?
 
     # : (Entry) -> String
     def self.reason: (Entry) -> String

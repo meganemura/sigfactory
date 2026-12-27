@@ -33,12 +33,16 @@ module Sigfactory
       # The calls that hand a def on as it is.
       WRAPS = %i[private public protected module_function private_class_method public_class_method class_methods].freeze #: Array[Symbol]
 
+      # @rbs @compare: bool
       # @rbs @trees: Hash[String, Prism::ProgramNode?]
       # @rbs @defs: Hash[String, Unknown | Hash[[Integer, Symbol], Unknown | Def]]
       # @rbs @found: Hash[[String, Integer, Symbol], Unknown | Def | Reads | Forwards]
 
-      #: () -> void
-      def initialize
+      # The constant lookup path omits singleton classes. When comparing
+      # two definitions we also need each class << self in its exact place.
+      #: (?compare: bool) -> void
+      def initialize(compare: false)
+        @compare = compare
         @trees = {}
         @defs = {}
         @found = {}
@@ -80,7 +84,8 @@ module Sigfactory
             queue << [node.body, [node.constant_path.slice, *nesting], plain] if node.body
             next
           when Prism::SingletonClassNode
-            queue << [node.body, nesting, plain && node.expression.is_a?(Prism::SelfNode)] if node.body
+            scope = @compare ? ["<<self", *nesting] : nesting
+            queue << [node.body, scope, plain && node.expression.is_a?(Prism::SelfNode)] if node.body
             next
           when Prism::DefNode
             key = [node.location.start_line, node.name] #: [Integer, Symbol]
