@@ -7,6 +7,25 @@ require "sigfactory/reading"
 # of an app are loaded in a process of their own, Lookup says there what
 # answers each name, and the reader reads the two texts by it.
 class ReadingTest < Minitest::Test
+  def test_macro_lookups_keep_the_file_line_name_and_order
+    Dir.mktmpdir do |dir|
+      first = File.join(dir, "first.rb")
+      second = File.join(dir, "second.rb")
+      File.write(first, <<~RUBY)
+        attr_reader :title, :price; delegate :title, to: :book
+        attr_accessor :title
+        other.attr_reader :title
+      RUBY
+      File.write(second, "delegate :title, to: :shelf, allow_nil: true\n")
+      sources = Sigfactory::Reading::Sources.new
+      assert_equal Sigfactory::Reading::Sources::Reads.new(:@price), sources.at([first, 1, :price])
+      assert_equal Sigfactory::Reading::Sources::Forwards.new("shelf", true), sources.at([second, 1, :title])
+      assert_equal Sigfactory::Reading::Sources::Forwards.new("book", false), sources.at([first, 1, :title])
+      assert_equal Sigfactory::Reading::Sources::Reads.new(:@title), sources.at([first, 2, :title])
+      assert_instance_of Sigfactory::Reading::Unknown, sources.at([first, 3, :title])
+    end
+  end
+
   LIBRARY = <<~RUBY
     module Shelf
       class Label

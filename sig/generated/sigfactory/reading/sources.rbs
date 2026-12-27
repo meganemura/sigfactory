@@ -51,11 +51,13 @@ module Sigfactory
       # The calls that hand a def on as it is.
       WRAPS: Array[Symbol]
 
-      @trees: Hash[String, Prism::ProgramNode?]
+      @found: Hash[[ String, Integer, Symbol ], Unknown | Def | Reads | Forwards]
 
       @defs: Hash[String, Unknown | Hash[[ Integer, Symbol ], Unknown | Def]]
 
-      @found: Hash[[ String, Integer, Symbol ], Unknown | Def | Reads | Forwards]
+      @macros: Hash[String, Hash[Integer, Array[Prism::CallNode]]]
+
+      @trees: Hash[String, Prism::ProgramNode?]
 
       # : () -> void
       def initialize: () -> void
