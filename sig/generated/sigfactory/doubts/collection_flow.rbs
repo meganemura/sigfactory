@@ -450,8 +450,8 @@ module Sigfactory
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
-    # : (Array[Assigned::Def], ?Set[String]) -> Set[String]
-    def scan: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    # : (Array[Assigned::Def], ?Set[String]) ?{ () -> void } -> Set[String]
+    def scan: (Array[Assigned::Def], ?Set[String]) ?{ () -> void } -> Set[String]
 
     # A class is scanned twice, and two defs may open on one line, which no
     # row of the checker tells apart.

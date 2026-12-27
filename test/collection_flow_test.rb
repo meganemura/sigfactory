@@ -2,6 +2,23 @@
 require "test_helper"
 
 class CollectionFlowTest < Minitest::Test
+  def test_a_write_in_a_parent_without_a_collection_literal_reaches_the_child
+    texts = { "a.rb" => <<~RUBY }
+      class Desk
+        def write(x) = @xs << x
+      end
+      class Child < Desk
+        def initialize = @xs = []
+        def read = @xs.last
+      end
+    RUBY
+    code = Sigfactory::Assigned::Code.new(texts)
+    assert_empty Sigfactory::CollectionFlow.new(code, texts:).lines
+    related = { "::Child" => ["::Desk"] }
+    flow = Sigfactory::CollectionFlow.new(code, {}, related, texts:)
+    assert_includes flow.lines, ["a.rb", 6]
+  end
+
   def test_reuse_requires_the_same_positive_and_negative_answers
     texts = { "a.rb" => "class Desk\n def read\n  x = load_data\n  x << 1\n  x\n end\nend\n" }
     code = Sigfactory::Assigned::Code.new(texts)

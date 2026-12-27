@@ -800,7 +800,11 @@ module Sigfactory
       # and a second takes them in.
       everywhere = exposed.fetch(ANY_OWNER, Set.new) | unheld | CollectionFlow.moved(texts)
       own = code.classes.to_h { |name, body| [name, exposed.fetch(name, Set.new)] }
-      first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere)] }
+      rescan = Set.new #: Set[String]
+      first = code.classes.to_h do |name, body|
+        found = scan(body.defs.values, own.fetch(name) | everywhere) { rescan << name }
+        [name, found]
+      end
       mixed = code.modules.each_value.map { scan(_1.defs.values, everywhere) }.reduce(Set.new, :|) #: Set[String]
       # Who else writes a variable that one of the other defs reads is not
       # known here, so any list a variable of theirs holds counts as changed.
@@ -809,6 +813,8 @@ module Sigfactory
         mixed |= found - [ANY_VARIABLE] unless own_object
       end
       code.classes.each do |name, body|
+        next unless rescan.include?(name)
+
         family = related.fetch(name, []).flat_map { first.fetch(_1, Set.new).to_a + own.fetch(_1, Set.new).to_a }
         scan(body.defs.values, own.fetch(name) | everywhere | mixed | family.to_set)
       end
@@ -816,7 +822,7 @@ module Sigfactory
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
-    #: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    #: (Array[Assigned::Def], ?Set[String]) ?{ () -> void } -> Set[String]
     def scan(methods, exposed = Set.new)
       edges = [] #: Array[[String, String]]
       arrays = Set.new #: Set[String]
@@ -1087,6 +1093,9 @@ module Sigfactory
         break if exposing.size == size
       end
       changed.merge(exposing.select { _1.start_with?("@") })
+      # Exposure can add changes but cannot create a collection. Keep the
+      # first scan's writes for relatives even when this class needs no revisit.
+      yield if block_given? && !arrays.empty?
       changed.merge(exposed)
       arrays.each { changed << _1 if _1.start_with?("@") } if exposed.include?(ANY_VARIABLE)
       [arrays, changed].each do |set|
