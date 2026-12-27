@@ -28,7 +28,7 @@ module Sigfactory
     def self.zone_list_write: (Hash[String, String]) -> String?
 
     # @rbs text: String
-    # @rbs constants: Set[Symbol]
+    # @rbs shared: Set[Symbol]
     # @rbs forwarded: Set[[Symbol, Integer | String]]
     # : (String, ?Set[Symbol], ?Set[[Symbol, Integer | String]]) -> bool
     def self.zone_list_safe?: (String, ?Set[Symbol], ?Set[[ Symbol, Integer | String ]]) -> bool

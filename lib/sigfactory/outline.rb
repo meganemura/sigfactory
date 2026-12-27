@@ -35,23 +35,23 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
     def self.zone_list_write(texts)
-      constants = Set[:TimeZone] #: Set[Symbol]
+      shared = Set[:TimeZone] #: Set[Symbol]
       forwarded = Set.new #: Set[[Symbol, Integer | String]]
       loop do
-        before = constants.size + forwarded.size
+        before = shared.size + forwarded.size
         texts.each do |path, text|
-          return path unless zone_list_safe?(text, constants, forwarded)
+          return path unless zone_list_safe?(text, shared, forwarded)
         end
-        return nil if before == constants.size + forwarded.size
+        return nil if before == shared.size + forwarded.size
       end
     end
 
     # @rbs text: String
-    # @rbs constants: Set[Symbol]
+    # @rbs shared: Set[Symbol]
     # @rbs forwarded: Set[[Symbol, Integer | String]]
     #: (String, ?Set[Symbol], ?Set[[Symbol, Integer | String]]) -> bool
-    def self.zone_list_safe?(text, constants = Set[:TimeZone], forwarded = Set.new)
-      return true unless constants.any? { text.include?(_1.to_s) } || forwarded.any? { |name, _| text.include?(name.to_s) }
+    def self.zone_list_safe?(text, shared = Set[:TimeZone], forwarded = Set.new)
+      return true unless shared.any? { text.include?(_1.to_s) } || forwarded.any? { |name, _| text.include?(name.to_s) }
 
       parsed = Trees.parse(text)
       return false unless parsed.success?
@@ -76,25 +76,29 @@ module Sigfactory
           next true if yielded.include?(part)
 
           case part
-          when Prism::ConstantReadNode, Prism::ConstantPathNode then constants.include?(part.name)
+          when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode
+            shared.include?(part.name)
           when Prism::LocalVariableReadNode then aliases.include?([scopes.fetch(part), part.name])
           else false
           end
         end
       end #: ^(Prism::Node) -> bool
       loop do
-        before = aliases.size + constants.size + forwarded.size + yielded.size
+        before = aliases.size + shared.size + forwarded.size + yielded.size
         nodes.each do |part|
           case part
           when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
                Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode
             aliases << [scopes.fetch(part), part.name] if mentions_zone.call(part.value)
-          when Prism::MultiWriteNode
+          when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode
             next unless mentions_zone.call(part.value)
 
             Trees.nodes(part).each do |target|
               aliases << [scopes.fetch(target), target.name] if target.is_a?(Prism::LocalVariableTargetNode)
-              constants << target.name if target.is_a?(Prism::ConstantTargetNode)
+              case target
+              when Prism::ConstantTargetNode, Prism::InstanceVariableTargetNode, Prism::ClassVariableTargetNode, Prism::GlobalVariableTargetNode
+                shared << target.name
+              end
             end
           when Prism::CallNode
             part.arguments&.arguments&.each_with_index do |arg, index|
@@ -114,7 +118,7 @@ module Sigfactory
 
             if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
               implicit.merge(Trees.nodes(block))
-            elsif %i[then yield_self tap].include?(part.name) && block.parameters
+            elsif %i[then yield_self tap each each_with_index map collect select filter reject find detect any? all? none?].include?(part.name) && block.parameters
               parameters = block.parameters
               names = Set.new #: Set[Symbol]
               if parameters.is_a?(Prism::NumberedParametersNode)
@@ -142,11 +146,17 @@ module Sigfactory
             params.keywords.each do |param|
               aliases << [part, param.name] if forwarded.include?([part.name, param.name.to_s])
             end
-          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
-            constants << part.name if mentions_zone.call(part.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+            name = part.target.name
+            shared << name if name && mentions_zone.call(part.value)
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+               Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+               Prism::ClassVariableWriteNode, Prism::ClassVariableOrWriteNode, Prism::ClassVariableAndWriteNode,
+               Prism::GlobalVariableWriteNode, Prism::GlobalVariableOrWriteNode, Prism::GlobalVariableAndWriteNode
+            shared << part.name if mentions_zone.call(part.value)
           end
         end
-        break if before == aliases.size + constants.size + forwarded.size + yielded.size
+        break if before == aliases.size + shared.size + forwarded.size + yielded.size
       end
       queries = nodes.filter_map do |node|
         next unless node.is_a?(Prism::CallNode) && ZONE_QUERIES.include?(node.name)
