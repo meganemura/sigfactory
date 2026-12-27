@@ -22,6 +22,8 @@ module Sigfactory
 
     @typed: Typed
 
+    @flat_reads: Hash[Array[untyped], bool]
+
     @apart: Hash[[ String, Integer, String ], Prism::Node]
 
     @clear: Set[[ [ String, Integer, String ], Integer | String ]]
@@ -516,6 +518,16 @@ module Sigfactory
     # from no name its receiver is written with.
     # : (Array[Assigned::Def]) -> Set[Prism::Node]
     def apiece: (Array[Assigned::Def]) -> Set[Prism::Node]
+
+    # Record both positive and negative answers. A later round may have
+    # learned about calls whose results this scan never needed.
+    # : (Array[untyped]) -> bool
+    def flat_at?: (Array[untyped]) -> bool
+
+    # With the same code and all other inputs fixed, the scan takes the
+    # same branches if every membership question still has its answer.
+    # : (Typed) -> bool
+    def same_answers?: (Typed) -> bool
 
     # Whether the checker said of a value of a call that it holds no
     # collection, or of its receiver that it is none.

@@ -2,6 +2,26 @@
 require "test_helper"
 
 class CollectionFlowTest < Minitest::Test
+  def test_reuse_requires_the_same_positive_and_negative_answers
+    texts = { "a.rb" => "class Desk\n def read\n  x = load_data\n  x << 1\n  x\n end\nend\n" }
+    code = Sigfactory::Assigned::Code.new(texts)
+    initial = Sigfactory::CollectionFlow::UNTYPED
+    unused = ["a.rb", 9, "elsewhere", :gives]
+    assignment = ["a.rb", 3, 2]
+    argument = ["a.rb", 4, "<<", 0]
+    flow = Sigfactory::CollectionFlow.new(code, texts:)
+    assert flow.same_answers?(initial.with(flat: Set[unused]))
+    refute flow.same_answers?(initial.with(flat: Set[assignment]))
+    refute flow.same_answers?(initial.with(flat: Set[argument]))
+    refute flow.same_answers?(initial.with(rows: { ["a.rb", 4, "<<"] => 2 }))
+    refute flow.same_answers?(initial.with(stores: Set[["a.rb", 4, "<<"]]))
+
+    typed = initial.with(flat: Set[assignment])
+    known = Sigfactory::CollectionFlow.new(code, texts:, typed:)
+    assert known.same_answers?(typed.with(flat: Set[assignment, unused]))
+    refute known.same_answers?(initial)
+  end
+
   # `Array(1)` gives a tuple, and `minmax` one of members that may be nil.
   def test_a_tuple_and_a_record_are_collections
     ["::Array[::Integer]", "[ ::Integer ]", "[::Integer, ::String]", "([::Integer] | nil)", "{ a: ::Integer }", "::Hash[::Symbol, untyped]", "::Cell[::Integer]", "[untyped, untyped]"].each { assert_match Sigfactory::CollectionFlow::COLLECTION, _1 }

@@ -6497,7 +6497,9 @@ module Sigfactory
         grown = made.with_more(now)
         if grown != made
           made = grown
-          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
+          unless collections.same_answers?(grown)
+            collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
+          end
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
         given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
