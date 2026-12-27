@@ -144,6 +144,26 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_parentheses_around_a_choice_do_not_hide_a_nil_argument
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\nend\n")
+        File.write("sig/hand/item.rbs", "class Item\n  def use: (k: Integer) -> String\nend\n")
+        calls = %w[first last sample min max].flat_map do |method|
+          ["item.use(k: (([2].take(0)).#{method}))", "v = (([2].drop(1).#{method})); item.use(k: (v))",
+           "item.use(k: (([2].#{method})))", "item.use(k: ([2].take(0).#{method} || 1))"]
+        end
+        File.write("lib/item.rb", ["class Item", "  def use(k:) = k.even?.to_s", "end", "item = Item.new", *calls].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = calls.each_index.select { _1 % 4 < 2 }.map { _1 + 5 }
+        assert_equal expected, out.string.scan(/item\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_array_choices_at_a_draft_return
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
