@@ -28,5 +28,8 @@ than the all-or-nothing count let through.
 | --- | --- | --- | --- | --- |
 | Claude Sonnet, first application | 455 derived, 0 promised | 455 derived, 134 promised of 670 (ended at minute 53) | not counted | 2 / 30, both reached only by a test |
 
+On the final signatures of that trial, leak analysis found an open leak on 106 of
+the 127 promised positions that had a reason before.
+
 In that trial one derived position was lost and left unrepaired. The writer could
 not start the reader, so a second agent read the sample after the hour.
