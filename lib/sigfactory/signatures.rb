@@ -1542,7 +1542,12 @@ module Sigfactory
         end
         stage = [stage, { "opt" => 1, "rest" => 2 }.fetch(parameter.kind, 0)].max
       end
-      positional = ["*untyped"] unless spellable
+      unless spellable
+        # A trailing required argument still sets a minimum. The fallback
+        # has no names or types to bind, so count it before the rest.
+        minimum = stage == 2 ? parameters.count { _1.kind == "req" } : 0
+        positional = Array.new(minimum, "untyped") << "*untyped"
+      end
       options.each do |keyword, type|
         next if keywords.key?(keyword)
 

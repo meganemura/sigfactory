@@ -9,7 +9,7 @@ class ::ActiveSupport::SafeBuffer < ::String
   def `[]`: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def `[]=`: (untyped arg1, untyped arg2, ?untyped arg3) ?{ (untyped) -> untyped } -> untyped
   def as_json: (*untyped) ?{ (untyped) -> untyped } -> untyped
-  def bytesplice: (*untyped) ?{ (untyped) -> untyped } -> untyped
+  def bytesplice: (untyped, *untyped) ?{ (untyped) -> untyped } -> untyped
   def capitalize: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def capitalize!: (*untyped args) ?{ (untyped) -> untyped } -> untyped
   def chomp: (*untyped args) ?{ (untyped) -> untyped } -> untyped
