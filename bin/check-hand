@@ -902,12 +902,16 @@ module CheckHand
     param.is_a?(RBS::Types::Variable) && param.name == type.type_params.first.name && function.return_type == param
   end
 
-  # Ask whether the generated writer and the draft reader share storage.
+  # Ask whether the generated writer and the draft declaration share storage.
   def review_writers(writers, claims)
     claims.filter_map do |claim|
-      next unless claim.kind == "result" && claim.type != "void"
+      attribute = case claim.kind
+                  when "result" then claim.name unless claim.type == "void"
+                  when "store" then claim.name.delete_prefix("@")
+                  end
+      next unless attribute
 
-      name = :"#{claim.name}="
+      name = :"#{attribute}="
       where = writers[["::#{claim.owner}", claim.singleton ? :singleton : :instance, name]] or next
       "#{claim.path}:#{claim.line}: Review #{claim.subject}: can #{name} store a value outside #{claim.type}? " \
         "The generated writer accepts any type (#{where})."
