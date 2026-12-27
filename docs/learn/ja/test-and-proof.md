@@ -75,7 +75,7 @@ but is expected to have type
   Nat
 ```
 
-**ソラ**: 「`"500"` は `String` なのに、ほしいのは `Nat`」。第2話で Steep が言ったことと、同じだ!
+**ソラ**: 「`"500"` は `String` なのに、ほしいのは `Nat`」。[第2話（型の基本）](what-is-a-type.md)で Steep が言ったことと、同じだ!
 
 ## 3. 主張を書く
 
@@ -159,7 +159,7 @@ theorem never_higher (price off : Nat) :
 **ハル**: 証明に間違いがあれば、Lean は受けつけない。
 だれが書いた証明でも、合っているかどうかは Lean が確かめてくれる。
 
-**ハル**: 第10話から第12話の Lean のコードのうち、Lean が受けつけるものは、[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean)。何も入れなくていい。
+**ハル**: [第10話（テストと証明）](test-and-proof.md)、[第11話（Leanの定理の読み方）](reading-lean.md)、[第12話（証明できた範囲）](what-is-proved.md)の Lean のコードのうち、Lean が受けつけるものは、[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean)。何も入れなくていい。
 
 ::: summary ソラのまとめ
 - テストは、試したものだけ。証明は、当てはまるもの全部。
@@ -173,5 +173,5 @@ theorem never_higher (price off : Nat) :
 
 **ソラ**: 違う答え!?
 
-**ハル**: そこには大事な話がある。第12話でするね。
+**ハル**: そこには大事な話がある。[第12話（証明できた範囲）](what-is-proved.md)でするね。
 その前に [次の話](reading-lean.md) で、定理をもう少し読んでみよう。

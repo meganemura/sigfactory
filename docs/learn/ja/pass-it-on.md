@@ -160,7 +160,7 @@ example :
 
 ## 5. 本物で見る
 
-**ハル**: どちらのメソッドもまだ呼ばずに、Shop アプリで動かしてみよう。第8話の `infer_types` をオンにする。初期設定ではオフだよ。
+**ハル**: どちらのメソッドもまだ呼ばずに、Shop アプリで動かしてみよう。[第8話（自分のコードの型推論）](your-own-code.md)の `infer_types` をオンにする。初期設定ではオフだよ。
 
 ```
 $ bundle exec sigfactory rbs
@@ -200,7 +200,7 @@ Customer.name takes String, not Integer.
 
 ## 6. 証明のないところ
 
-**ソラ**: 第9話の「かならず `name` を呼ぶ」の `interface` も、同じように証明してあるの?
+**ソラ**: [第9話（引数に必要な型）](what-it-needs.md)の「かならず `name` を呼ぶ」の `interface` も、同じように証明してあるの?
 
 **ハル**: いいや。考え方は似ているけれど、そちらの決まりには、まだ Lean の証明がない。テストで確かめている。
 
@@ -208,7 +208,7 @@ Customer.name takes String, not Integer.
 | 決まり | 今の証拠 |
 | --- | --- |
 | 渡すだけの引数は、渡す先と同じ型 | 模型の上で、Lean の証明 |
-| 第9話の `belongs_to` に渡す引数の型は `Customer` か `nil` | 渡す先の契約(contract)に、Lean の証明 |
+| [第9話（引数に必要な型）](what-it-needs.md)の `belongs_to` に渡す引数の型は `Customer` か `nil` | 渡す先の契約(contract)に、Lean の証明 |
 | かならず呼ぶメソッドを `interface` にする | テスト |
 | Ruby のコードから、上の形を読み取るところ | テスト |
 :::
@@ -224,7 +224,7 @@ Customer.name takes String, not Integer.
 - 引数をそのまま渡すだけなら、渡す先と同じ型と書いていい。`↔` は、広すぎも狭すぎもしないという意味。
 - 値を変えてから渡す場合まで含めると何が困るかを、反例で示した。
 - 型は、呼ぶ人へのお願い。値の保証ではない。
-- `infer_types` をオンにするとつく型で、初期設定ではオフ。第9話の `interface` の決まりには、まだ証明がない。
+- `infer_types` をオンにするとつく型で、初期設定ではオフ。[第9話（引数に必要な型）](what-it-needs.md)の `interface` の決まりには、まだ証明がない。
 :::
 
 **ソラ**: 形を読み取るところも、Lean に近づけられないの?

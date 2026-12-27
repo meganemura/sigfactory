@@ -15,9 +15,9 @@ From here on, we look inside sigfactory. It asks the running app what to write i
 | Source | Example | Chat |
 | --- | --- | --- |
 | The running app | Columns, associations, the names and arguments of methods | This one |
-| The code inside the methods of Rails and gems | What `params` returns | 7 |
-| The code you wrote | What your methods return | 8 |
-| A person | What no code says | 5 |
+| The code inside the methods of Rails and gems | What `params` returns | [Chat 7 (Rails methods)](rails-methods.md) |
+| The code you wrote | What your methods return | [Chat 8 (type inference)](your-own-code.md) |
+| A person | What no code says | [Chat 5 (reducing untyped)](unknowns.md) |
 
 **Sora**: So we start with the running app.
 
@@ -25,7 +25,7 @@ From here on, we look inside sigfactory. It asks the running app what to write i
 
 **Sora**: I opened the file of `Customer`. It does not mention `name` or `email`.
 
-**Haru**: As I said in chat 4, Rails makes those methods after the app starts. It makes them from this table.
+**Haru**: As I said in [chat 4 (setup)](your-app.md), Rails makes those methods after the app starts. It makes them from this table.
 
 ```ruby
 # db/schema.rb
@@ -63,7 +63,7 @@ def email: () -> ::String?
 
 **Haru**: `name` has `null: false`, so it cannot be empty. `email` does not have that.
 
-**Sora**: That is why it warned me about `email.upcase` in chat 1.
+**Sora**: That is why it warned me about `email.upcase` in [chat 1 (a typo in a query)](the-typo.md).
 
 **Haru**: +👍
 

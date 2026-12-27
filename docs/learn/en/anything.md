@@ -68,7 +68,7 @@ end
 
 ## 2. Do not use this
 
-**Haru**: Next, "anything" as a return value. That is `void`, from chat 3.
+**Haru**: Next, "anything" as a return value. That is `void`, from [chat 3 (reading RBS)](reading-rbs.md).
 
 **Sora**: "Do not use the return value." What if I use it?
 

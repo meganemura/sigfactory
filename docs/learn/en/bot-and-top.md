@@ -3,7 +3,7 @@ title: "More RBS · Extra 1: What is bot short for?"
 ---
 
 ::: summary In this chat
-More RBS, for after chat 5. `top` is the type that holds anything, and `bot` is the type that holds nothing. The one that holds nothing can find a value that your `case` forgot.
+More RBS, for after [chat 5 (reducing untyped)](unknowns.md). `top` is the type that holds anything, and `bot` is the type that holds nothing. The one that holds nothing can find a value that your `case` forgot.
 :::
 
 ## 1. Not a robot
@@ -202,7 +202,7 @@ you forgot
 ::: unpin
 :::
 
-**Haru**: The types in these extra chats are for the RBS you write yourself in `sig/`. In the types that sigfactory works out from your own code, there is no `bot` yet. For the `fail!` above, it writes `void`. It writes `top` for an argument that can be anything ([chat 9](what-it-needs.md)).
+**Haru**: The types in these extra chats are for the RBS you write yourself in `sig/`. In the types that sigfactory works out from your own code, there is no `bot` yet. For the `fail!` above, it writes `void`. It writes `top` for an argument that can be anything ([chat 9 (argument types)](what-it-needs.md)).
 
 ::: summary What Sora learned
 - Types are wide or narrow. `top` takes anything, and `bot` takes nothing.

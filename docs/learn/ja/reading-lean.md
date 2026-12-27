@@ -25,7 +25,7 @@ theorem lower (price off : Nat)
 
 **ハル**: +👍
 
-**ハル**: この「もし」を **前提(premise)** という。`some_price` は、1 つ目の前提につけた名前。第7話の契約(contract)にも出てきたね。
+**ハル**: この「もし」を **前提(premise)** という。`some_price` は、1 つ目の前提につけた名前。[第7話（Railsのメソッド）](rails-methods.md)の契約(contract)にも出てきたね。
 
 **ソラ**: 0 円引きのクーポンは?
 
@@ -33,7 +33,7 @@ theorem lower (price off : Nat)
 
 ## 2. 型は型に頼る
 
-**ハル**: 今度は、sigfactory の中の話。第8話のスイッチ `infer_types` をオンにしていて、ギフトの色を選べるコントローラがあるとする。
+**ハル**: 今度は、sigfactory の中の話。[第8話（自分のコードの型推論）](your-own-code.md)のスイッチ `infer_types` をオンにしていて、ギフトの色を選べるコントローラがあるとする。
 
 ::: pin
 ```ruby
@@ -56,7 +56,7 @@ flowchart TB
   D["page_title"] -->|"頼る"| E["shop_name"]
 ```
 
-**ハル**: 第7話で、だれかが `params` を置きかえたら、`params` の型を引っこめると言ったよね。
+**ハル**: [第7話（Railsのメソッド）](rails-methods.md)で、だれかが `params` を置きかえたら、`params` の型を引っこめると言ったよね。
 
 **ソラ**: すると、`gift_params` もわからなくなる。その次は `red_gift` も。
 
@@ -159,7 +159,7 @@ theorem nothing_left_over (rows : List Row)
 **ハル**: 契約どうしも、同じように頼り合っている。[本物の定理](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean) が扱うのは、契約の型を、変わらなくなるまで引っこめた結果だよ。
 どんなにたくさんの型が、どんな形で頼り合っていても、この 2 つが成り立つ。
 
-**ハル**: 残す条件には、「頼る相手がいる」のほかに、「別の定義に上書きされていない」も入っているよ。第7話の `params` の置きかえが、それだね。
+**ハル**: 残す条件には、「頼る相手がいる」のほかに、「別の定義に上書きされていない」も入っているよ。[第7話（Railsのメソッド）](rails-methods.md)の `params` の置きかえが、それだね。
 それから、この定理は契約の型だけの話。自分のコードの型は、まだ入っていない。
 
 ::: unpin

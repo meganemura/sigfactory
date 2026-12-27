@@ -140,7 +140,7 @@ end
 **ハル**: いつもではない。`Customer` と書けば、`name` のほかのメソッドも全部使える。
 決まったクラスだけを受け取るなら、クラスの名前。いろいろなクラスを受け取るなら、`interface`。
 
-**ハル**: sigfactory も、引数の `interface` を書くことがあるよ。[第9話](what-it-needs.md) で見たね。
+**ハル**: sigfactory も、引数の `interface` を書くことがあるよ。[第9話（引数に必要な型）](what-it-needs.md) で見たね。
 
 ::: summary ソラのまとめ
 - `interface` は、「このメソッドを持っているもの」という型。クラスの側に、`interface` の名前は書かなくていい。

@@ -8,9 +8,9 @@ sigfactory introduces itself with the words "Verified RBS Generation". This chat
 
 ## 1. Proved, and still below zero
 
-**Sora**: Back to chat 10! A coupon for 300 yen, on something that costs 100 yen. Ruby and Lean gave different answers.
+**Sora**: A coupon for 300 yen, on something that costs 100 yen. Ruby and Lean gave different answers.
 
-**Haru**: Yes. Let's prove in Lean that the price never goes below 0.
+**Haru**: Yes. Take the example from [chat 10 (tests and proofs)](test-and-proof.md). Let's prove in Lean that the price never goes below 0.
 
 ::: pin
 ```lean
@@ -105,7 +105,7 @@ theorem present_is_true (record : Rec) :
 
 **Haru**: `-> true` is the type of a method that always returns `true`. It says more than `bool`.
 
-**Sora**: In chat 7, a contract had only two parts, premises and types.
+**Sora**: In [chat 7 (Rails methods)](rails-methods.md), a contract had only two parts, premises and types.
 
 **Haru**: Your app uses only those two. The two in the middle are the evidence that we collect before the contract goes into sigfactory.
 
@@ -122,7 +122,7 @@ theorem present_is_true (record : Rec) :
 | Are the facts of the app right? | No | Tests |
 | Is the type of a contract right for its model? | For many | A theorem for the contract. For some, we only hold what we saw against the model |
 | Does the model match the real Rails? | No | Run the real one and compare |
-| When types are taken back, is nothing left over and nothing lost? | Yes | The two theorems of chat 11 |
+| When types are taken back, is nothing left over and nothing lost? | Yes | The two theorems of [chat 11 (reading Lean theorems)](reading-lean.md) |
 | Did the chosen types reach the RBS unchanged? | Yes | Read the RBS again and look for differences. A theorem says that this check misses none |
 | Are the types of your own code right? | Part | Only begun. Mostly tests |
 | The RBS parser and the type checker | No | We trust them |

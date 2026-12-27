@@ -137,7 +137,7 @@ only read
 
 **Sora**: Does sigfactory write tuples and records for me?
 
-**Haru**: Records, yes, if you turn on `infer_types`, the switch from chat 8. For `spec` it writes the same record as we did.
+**Haru**: Records, yes, if you turn on `infer_types`, the switch from [chat 8 (type inference)](your-own-code.md). For `spec` it writes the same record as we did.
 For `best` it still writes the wide `Array[String | Integer]`.
 
 **Sora**: Does it write a record for every hash like that?

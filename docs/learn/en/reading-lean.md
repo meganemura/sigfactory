@@ -25,7 +25,7 @@ theorem lower (price off : Nat)
 
 **Haru**: +👍
 
-**Haru**: Each "if" is a **premise**, and `some_price` is only a name for the first one. The contracts of chat 7 have premises too.
+**Haru**: Each "if" is a **premise**, and `some_price` is only a name for the first one. The contracts of [chat 7 (Rails methods)](rails-methods.md) have premises too.
 
 **Sora**: What about the coupon for 0 yen?
 
@@ -33,7 +33,7 @@ theorem lower (price off : Nat)
 
 ## 2. Types rely on types
 
-**Haru**: Now to sigfactory. Say the switch `infer_types` from chat 8 is on, and this is in a controller where people choose the color of a gift.
+**Haru**: Now to sigfactory. Say the switch `infer_types` from [chat 8 (type inference)](your-own-code.md) is on, and this is in a controller where people choose the color of a gift.
 
 ::: pin
 ```ruby
@@ -56,7 +56,7 @@ flowchart TB
   D["page_title"] -->|"relies on"| E["shop_name"]
 ```
 
-**Haru**: In chat 7, somebody replaced `params`, and sigfactory took its type back.
+**Haru**: In [chat 7 (Rails methods)](rails-methods.md), somebody replaced `params`, and sigfactory took its type back.
 
 **Sora**: Then we no longer know `gift_params`. And after that, `red_gift`.
 
@@ -159,7 +159,7 @@ So a person has to read that part with care.
 **Haru**: Contracts rely on each other in the same way. [The real theorems](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean) are about the types of contracts, after sigfactory took back types until nothing changed.
 Both promises hold for any number of types, however they rely on each other.
 
-**Haru**: "What it relies on is there" is one condition to stay. Another is "no other definition answers first". In chat 7, that is what went wrong with `params`.
+**Haru**: "What it relies on is there" is one condition to stay. Another is "no other definition answers first". In [chat 7 (Rails methods)](rails-methods.md), that is what went wrong with `params`.
 And these theorems are only about the types of contracts. The types of your own code are not in them yet.
 
 ::: unpin

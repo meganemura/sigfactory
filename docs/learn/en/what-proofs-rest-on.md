@@ -22,7 +22,7 @@ theorem free (price : Nat) :
 warning: declaration uses `sorry`
 ```
 
-**Sora**: That is the `sorry` warning from chat 11.
+**Sora**: That is the `sorry` warning from [chat 11 (reading Lean theorems)](reading-lean.md).
 
 **Haru**: One more. An **axiom** says "take this as true, without a proof".
 
@@ -128,7 +128,7 @@ With `native_decide`, you also trust the compiler, which is much larger.
 
 **Sora**: So if the ground is clean, I can relax?
 
-**Haru**: One thing is left. Do you remember what we said in chat 11?
+**Haru**: One thing is left. In [chat 11 (reading Lean theorems)](reading-lean.md), Lean checked the proof. What was left for us to read?
 
 **Sora**: "People read the claim."
 
@@ -150,7 +150,7 @@ empty promise
 
 ## 5. All of it in one place
 
-**Haru**: Let's take the table of chat 12, and add what we saw in these extra chats.
+**Haru**: Let's take the table of [chat 12 (what is proved)](what-is-proved.md), and add what we saw in these extra chats.
 
 ::: pin
 | Proved in Lean | About which world |
@@ -170,7 +170,7 @@ empty promise
 | The facts of the app are read correctly | Tests |
 | Ruby code is read correctly into the form of a model | Tests, and checked answers |
 | The Ruby rules that normally choose the types of your own code | Tests and probes |
-| The `interface` rule (chat 9) | Tests |
+| The `interface` rule in [chat 9 (argument types)](what-it-needs.md) | Tests |
 | The RBS parser and the type checker | We trust them |
 | The RBS of your app | Lean does not see it |
 :::

@@ -3,7 +3,7 @@ title: "More Lean · Extra 1: Prove one contract"
 ---
 
 ::: summary In this chat
-The contract in chat 12 had a proof of one line. This one needs a proof by cases. We follow it from the code of Rails to the type in your app. Read chats 10 to 12 first.
+The contract in [chat 12 (what is proved)](what-is-proved.md) had a proof of one line. This one needs a proof by cases. We follow it from the code of Rails to the type in your app. Read [chat 10 (tests and proofs)](test-and-proof.md), [chat 11 (reading Lean theorems)](reading-lean.md) and [chat 12 (what is proved)](what-is-proved.md) first.
 :::
 
 ## 1. The wrong argument
@@ -136,7 +136,7 @@ gets lost
 
 **Sora**: But what if we forgot to put the fourth form into the model?
 
-**Haru**: Good question. Lean cannot know that. It is the bad copy from chat 12. So in part 5 we compare the model with the real thing.
+**Haru**: Good question. Lean cannot know that. It is the bad copy from [chat 12 (what is proved)](what-is-proved.md). So in part 5 we compare the model with the real thing.
 
 ::: unpin
 :::
@@ -240,7 +240,7 @@ is false
 
 ## 6. It becomes a type
 
-**Haru**: Last, your app. Turn on `infer_types`, the switch from chat 8. Then the argument of `place` gets this type.
+**Haru**: Last, your app. Turn on `infer_types`, the switch from [chat 8 (type inference)](your-own-code.md). Then the argument of `place` gets this type.
 
 ```rbs
 def place:
@@ -287,4 +287,4 @@ of class `Customer`
 
 **Sora**: That is one contract. What if there are many, and they rely on each other?
 
-**Haru**: In [the next chat](take-types-back.md), we prove the two promises of chat 11 to the end.
+**Haru**: In [the next chat](take-types-back.md), we prove the two promises of [chat 11 (reading Lean theorems)](reading-lean.md) to the end.

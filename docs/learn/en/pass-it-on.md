@@ -160,7 +160,7 @@ example :
 
 ## 5. The real thing
 
-**Haru**: Let's run the real sigfactory. Before adding calls to either method, I turned on `infer_types`, the switch from chat 8. It is off by default.
+**Haru**: Let's run the real sigfactory. Before adding calls to either method, I turned on `infer_types`, the switch from [chat 8 (type inference)](your-own-code.md). It is off by default.
 
 ```
 $ bundle exec sigfactory rbs
@@ -200,7 +200,7 @@ Customer.name takes String, not Integer.
 
 ## 6. Where there is no proof
 
-**Sora**: In chat 9 there was an `interface` for "it always calls `name`". Is that proved in the same way?
+**Sora**: In [chat 9 (argument types)](what-it-needs.md) there was an `interface` for "it always calls `name`". Is that proved in the same way?
 
 **Haru**: No. The idea is similar, but that rule has no proof in Lean yet. Tests check it.
 
@@ -208,7 +208,7 @@ Customer.name takes String, not Integer.
 | Rule | What we have today |
 | --- | --- |
 | An argument that is only passed on has the type of the next place | A proof in Lean, about the model |
-| The type for the `belongs_to` argument in chat 9 allows a `Customer` or `nil` | A proof in Lean of the contract at that place |
+| The type for the `belongs_to` argument in [chat 9 (argument types)](what-it-needs.md) allows a `Customer` or `nil` | A proof in Lean of the contract at that place |
 | A method that is always called becomes an `interface` | Tests |
 | Reading these forms from Ruby code | Tests |
 :::
@@ -224,7 +224,7 @@ Customer.name takes String, not Integer.
 - When a method only passes an argument on, it can have the type of the next place. The `↔` says that this is not too wide and not too narrow.
 - A counterexample shows what goes wrong if we allow the method to change the value before passing it on.
 - The type is a request to the caller. It is no promise about the value.
-- These types come with `infer_types`, which is off by default. The `interface` rule of chat 9 has no proof yet.
+- These types come with `infer_types`, which is off by default. The `interface` rule of [chat 9 (argument types)](what-it-needs.md) has no proof yet.
 :::
 
 **Sora**: Can Lean get closer to the part that reads the Ruby code?

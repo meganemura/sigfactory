@@ -44,6 +44,20 @@ out = ARGV.fetch(0)
     html = File.read(path)
     next if html.include?('http-equiv="refresh"')
 
+    # Dialogue splits the series label and topic on a colon. Keep that
+    # split for the build, then show the topic in parentheses everywhere.
+    opening, closing = ja ? ["（", "）"] : [" (", ")"]
+    number = ja ? /第\d+話/ : /Chat \d+/
+    html.gsub!(%r{(#{number})</small><strong>([^<]+)</strong>}) do
+      "#{$1}</small><strong>#{opening}#{$2}#{closing}</strong>"
+    end
+    html.sub!("<body ", %(<body id="top" ))
+    html.gsub!(%r{<(title|h1)>([^<]*#{number}): ([^<]+)</\1>}) do
+      tag, series, topic = Regexp.last_match.captures
+      text = "#{series}#{opening}#{topic}#{closing}"
+      tag == "title" ? "<title>#{text}</title>" : %(<h1><a href="#top">#{text}</a></h1>)
+    end
+
     # Keep the same lesson when the reader switches languages.
     links = nav.sub(Dashboard.switch(language), Dashboard.switch(language, file: file))
     label = ja ? "メニュー" : "Menu"

@@ -6,8 +6,8 @@
 
 **Sora**: I misspelled a column name. Rails ran that line without a complaint. Could I have caught it sooner?
 
-**Haru**: [Let’s look at your query in chat 1](the-typo.md). We’ll see how to spot the typo before the query runs.
+**Haru**: Let’s look at your query in [chat 1 (a typo in a query)](the-typo.md). We’ll see how to spot the typo before the query runs.
 
 **Sora**: I’m new to types and RBS. Can I try this in my own app?
 
-**Haru**: Yes! [Chat 2 introduces types](what-is-a-type.md). To try it right away, jump to [setup in chat 4](your-app.md). There’s also [a guide for RBS users](for-rbs-users.md).
+**Haru**: Yes! Start with [chat 2 (type basics)](what-is-a-type.md). To try it right away, jump to [chat 4 (setup)](your-app.md). There’s also [a guide for RBS users](for-rbs-users.md).

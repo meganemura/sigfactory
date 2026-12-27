@@ -104,17 +104,17 @@ flowchart TB
 
 | Chats | What they are about |
 | --- | --- |
-| 2 and 3 | RBS from zero |
-| 4 and 5 | Use it on your own app |
-| 6 to 9 | How sigfactory works |
-| 10 to 12 | Lean from zero, and what sigfactory proves with it |
-| 13 and 14 | How far it is today, and where it goes next |
-| 15 | How to check a type an agent writes |
+| [Chat 2 (type basics)](what-is-a-type.md) [Chat 3 (reading RBS)](reading-rbs.md) | RBS from zero |
+| [Chat 4 (setup)](your-app.md) [Chat 5 (reducing untyped)](unknowns.md) | Use it on your own app |
+| [Chat 6 (the running app)](the-running-app.md) [Chat 7 (Rails methods)](rails-methods.md) [Chat 8 (type inference)](your-own-code.md) [Chat 9 (argument types)](what-it-needs.md) | How sigfactory works |
+| [Chat 10 (tests and proofs)](test-and-proof.md) [Chat 11 (reading Lean theorems)](reading-lean.md) [Chat 12 (what is proved)](what-is-proved.md) | Lean from zero, and what sigfactory proves with it |
+| [Chat 13 (current coverage)](how-far.md) [Chat 14 (future goals)](the-road.md) | How far it is today, and where it goes next |
+| [Chat 15 (checking agent-written types)](a-promise.md) | How to check a type an agent writes |
 | More RBS, 1 to 5 | More of RBS, for when you want it |
 | More Lean, 1 to 6 | The proofs of sigfactory in detail |
 
-**Haru**: If you know RBS, or want to try it now, you can jump to [chat 4](your-app.md).
-If you want to decide whether to use it, read [chat 13](how-far.md) and [chat 14](the-road.md) after chat 4.
+**Haru**: If you know RBS, or want to try it now, you can jump to [chat 4 (setup)](your-app.md).
+If you want to decide whether to use it, read [chat 13 (current coverage)](how-far.md) and [chat 14 (future goals)](the-road.md) after [chat 4 (setup)](your-app.md).
 
 ::: summary What Sora learned
 - A typo in `where` gives no error until you use the result.
