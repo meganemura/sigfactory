@@ -6252,6 +6252,7 @@ module Sigfactory
       # the values of its def hold.
       moved = Set.new #: Set[[String, Integer]]
       held_back = Set.new #: Set[[String, Integer]]
+      collection_only = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       definitions = Redefined.definitions(texts)
@@ -6595,7 +6596,11 @@ module Sigfactory
         moved.merge(affected) if affected
         # The defs whose locals or calls the checker may read wrong, though
         # what they give stands apart from that.
-        held_back = reasons.keys.to_set | changed_defs | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
+        other_holds = reasons.keys.to_set | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
+        held_back = other_holds | changed_defs
+        # A class method that hands a single value to a test wrapper
+        # needs no information about the contents of a local array.
+        collection_only = (doubts | changed_defs) - other_lines - other_holds if facts.check_tests
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, code_text(_1)] })
         unless current.empty?
           current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached + paged, names + page_names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
@@ -7016,7 +7021,7 @@ module Sigfactory
         decisions = without_followers(decisions, unbodied, ruled, bodied, around, &hinted) if unbodied && !bodied.empty?
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
-      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, tests: facts.check_tests, &hinted) if check
+      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, test_arrays: facts.check_tests ? collection_only : nil, &hinted) if check
       if check
         exits = lambda do |tried, places|
           project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))
@@ -7893,13 +7898,13 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
     # @rbs read: Hash[String, [Array[BlockTypes::Found], String]] -- as BlockTypes reads each text that yields
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], tests: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks(decisions, ruled, methods, results, texts, writer, project, doubted, calls, notes, read, tests:, &check)
+    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], test_arrays: Set[[String, Integer]]?) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks(decisions, ruled, methods, results, texts, writer, project, doubted, calls, notes, read, test_arrays:, &check)
       return decisions if read.empty?
 
       known = check.call(decisions).to_set { [_1.path, _1.line, _1.column, _1.id] }
       wrappers = {} #: Hash[[String, String], Array[String]]
-      left = handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read, tests ? wrappers : nil)
+      left = handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read, test_arrays ? wrappers : nil, test_arrays)
       scopes = texts.transform_values { NewLines.scopes(_1) }
       until left.empty?
         tried = decisions.with(blocks: left)
@@ -7955,8 +7960,8 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # @rbs read: Hash[String, [Array[BlockTypes::Found], String]]
-    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], ?Hash[[String, String], Array[String]]?) -> Array[Results::Block]
-    def handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read, wrappers = nil)
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], ?Hash[[String, String], Array[String]]?, ?Set[[String, Integer]]?) -> Array[Results::Block]
+    def handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read, wrappers = nil, test_arrays = nil)
       open = ruled.methods.select { _1.type || _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       # What the checker reads wrong in a def does not count where it yields nothing.
       bare = ruled.methods.select { _1.reason.to_s.match?(VALUES_UNREAD) }.to_set { [_1.owner, _1.name, _1.singleton] }
@@ -7983,13 +7988,17 @@ module Sigfactory
 
         nothing = found.yields.all?(&:empty?)
         next unless open.include?(key) || (nothing && bare.include?(key))
-        next if !nothing && found.lines.any? { doubted.include?([row.path, _1]) }
+        uncertain = !nothing && found.lines.any? { doubted.include?([row.path, _1]) }
 
-        if wrappers && !row.singleton && row.path.start_with?("test/") && row.path.end_with?("_test.rb") && !found.bound.empty?
+        if wrappers && test_arrays && !row.singleton && row.path.start_with?("test/") && row.path.end_with?("_test.rb") && !found.bound.empty?
+          next if uncertain && found.lines.any? { doubted.include?([row.path, _1]) && !test_arrays.include?([row.path, _1]) }
+
           site = BlockTypes.forwarded(texts.fetch(row.path), found)
           target = BlockTypes.forwarded_target(site, row.path, calls) if site
           (wrappers[[key[0], key[1]]] ||= []) << target if target
         end
+
+        next if uncertain
 
         moved = found.bound.reject { |_, blocks| blocks.all? { kept.call(row.path, _1) } }
         given = found.yields.flatten.to_h { [_1, moved.key?(_1) ? ["untyped"] : types.fetch([row.path, _1], [])] }

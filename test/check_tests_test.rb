@@ -60,7 +60,10 @@ class CheckTestsTest < Minitest::Test
           private
 
           def with_box
-            ParcelBox.open { yield it }
+            Tempfile.create(["box", ".txt"]) do |file|
+              file.write("contents")
+              ParcelBox.open { yield it }
+            end
           end
         end
       RUBY
