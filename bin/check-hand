@@ -369,6 +369,36 @@ module CheckHand
     end.uniq
   end
 
+  # A reflective write can bypass a typed writer. A name match alone
+  # cannot identify the receiver, so ask for review without inferring a type.
+  def reflective_writes(root, paths, claims)
+    stores = claims.select { _1.kind == "store" }.group_by(&:name)
+    return [] if stores.empty?
+
+    paths.flat_map do |path|
+      next [] unless Sigfactory::TestHelperSelf.test?(path) && Sigfactory::Project.ruby?(path)
+
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      next [] unless text.include?("instance_variable_set")
+
+      nodes = [Prism.parse(text).value]
+      nodes.each { |node| nodes.concat(node.compact_child_nodes) }
+      nodes.grep(Prism::CallNode).filter_map do |call|
+        next unless call.name == :instance_variable_set
+
+        key = call.arguments&.arguments&.first
+        next unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+
+        matches = stores[key.unescaped]
+        next unless matches
+
+        sites = matches.map { "#{_1.path}:#{_1.line}" }.uniq.join(", ")
+        "#{path}:#{call.location.start_line}: Review instance_variable_set for #{key.unescaped}. " \
+          "Does the receiver match a handwritten store at #{sites}, and does the value fit?"
+      end
+    end.uniq
+  end
+
   PICK_WORD = /\b#{Regexp.union(PICKS)}(?!\w)/
 
   # Extra test callers may reveal a counterexample. Keep them out of
@@ -444,8 +474,10 @@ module CheckHand
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
+      writes = reflective_writes(root, project.checked_files, claims)
+      writes.each { out.puts _1 }
       return 1 unless diagnostics.empty?
-      return 3 unless dependencies.empty?
+      return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
     end

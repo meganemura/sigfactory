@@ -195,6 +195,12 @@ running them. Their calls can raise review questions but cannot support
 a promise or change the app's diagnostic count. Inspect excluded callers
 manually, including any tests the checker could not add.
 
+For a handwritten instance variable, check test calls to
+`instance_variable_set` that use the same literal symbol or string.
+The draft check lists possible matches in the test sources it reads.
+Confirm the receiver and follow the assigned value to its readers.
+A name match alone proves nothing. Check dynamic names separately.
+
 Resolve argument and return mismatches. Investigate every untracked value,
 even with a clean diff. Dynamic calls, untyped receivers and declarations
 with no body can hide errors. Keep an uncertain draft outside `sig/` until

@@ -6,6 +6,37 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_reflective_test_writes_only_ask_about_matching_handwritten_stores
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app test sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def initialize: () -> void\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @size: Integer\nend\n")
+        File.write("app/cart.rb", "class Cart\n  def initialize = @size = 1\nend\n")
+        File.write("test/cart_test.rb", <<~RUBY)
+          raise "Do not run tests"
+          cart.instance_variable_set(:@other, false)
+          # cart.instance_variable_set(:@size, false)
+          cart.instance_variable_get(:@size)
+          cart.instance_variable_set(variable, false)
+        RUBY
+        before = StringIO.new
+        assert_equal 0, CheckHand.run(root, before, StringIO.new), before.string
+        File.open("test/cart_test.rb", "a") do |file|
+          file.puts 'cart.instance_variable_set(:@size, false)'
+          file.puts 'cart.instance_variable_set("@size", value)'
+        end
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews, rest = out.string.lines.partition { _1.include?("Review instance_variable_set") }
+        assert_equal before.string, rest.join
+        assert_equal %w[6 7], reviews.map { _1.split(":")[1] }
+        assert_includes reviews.first, "sig/hand/cart.rbs:2"
+      end
+    end
+  end
+
   def test_extra_test_callers_only_add_sample_reviews
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
