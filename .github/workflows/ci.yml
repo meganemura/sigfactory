@@ -98,7 +98,7 @@ jobs:
               # Probes are skipped only when every changed file is known not to
               # reach them. bin/probe loads test_helper.rb and what that file
               # requires, so under test/ the test files alone are known.
-              probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
+              probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/ISSUE_TEMPLATE/[^/]+\.md\z|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
               if ! grep -zqvP "$probes_unread" "$paths"; then
                 probes=false
               fi
