@@ -79,6 +79,33 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_body_only_overloads_depend_on_a_generated_alias
+    Dir.mktmpdir do |root|
+      dir = File.join(root, "sig/sigfactory")
+      FileUtils.mkdir_p(dir)
+      file = File.join(dir, "_needs.rbs")
+      File.write(file, "module Sigfactory\n  type for_the_body_alone = bot\nend\n")
+      hand = { "sig/draft.rbs" => <<~RBS }
+        module Store
+          class Item
+            # ::Sigfactory::for_the_body_alone
+            def save: (Integer price) -> String
+                    | (untyped price) { (?) -> ::Sigfactory::for_the_body_alone } -> String
+            def label: () { () -> String } -> String
+            def other: () { () -> ::Other::for_the_body_alone } -> String
+            def another: () { () -> Sigfactory::for_the_body_alone } -> String
+          end
+        end
+      RBS
+      rows = CheckHand.body_dependencies(root, hand)
+      assert_equal 2, rows.size
+      assert_match(/sig\/draft.rbs:5: save depends/, rows.first)
+      assert_match(/sig\/draft.rbs:8: another depends/, rows.last)
+      File.write(file, "module Sigfactory\nend\n")
+      assert_empty CheckHand.body_dependencies(root, hand)
+    end
+  end
+
   def test_standard_library_from_saved_facts
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

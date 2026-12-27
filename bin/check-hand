@@ -11,6 +11,32 @@ require_relative "../lib/sigfactory"
 module CheckHand
   module_function
 
+  # A generated overload can be copied into a draft while the alias
+  # it uses is still present. Regenerating after the copy can remove
+  # the last overload that caused the generator to write the alias.
+  def body_dependencies(root, hand)
+    name = Sigfactory::Interfaces::ALONE
+    owner = Sigfactory::Interfaces::NAMESPACE
+    generated = File.join(root, "sig/sigfactory", Sigfactory::Signatures::NEEDS_PATH)
+    return [] unless File.file?(generated) && Sigfactory::Inputs.text(generated).include?("type #{name} = bot")
+
+    hand.flat_map do |path, text|
+      next [] unless text.include?(name)
+
+      nodes = RBS::Parser.parse_signature(text).last.dup
+      nodes.each { |node| nodes.concat(node.members) if node.respond_to?(:members) }
+      nodes.grep(RBS::AST::Members::MethodDefinition).flat_map do |method|
+        method.overloads.filter_map do |overload|
+          result = overload.method_type.block&.type&.return_type
+          next unless result.is_a?(RBS::Types::Alias) && result.name.to_s.delete_prefix("::") == "#{owner}::#{name}"
+
+          "#{path}:#{result.location.start_line}: #{method.name} depends on the generated body-only alias #{result.name}. " \
+            "It can disappear on regeneration. Write the caller-facing signature without the body-only overload."
+        end
+      end
+    end
+  end
+
   # Match the whole member, including overloads. A name alone would drop the
   # same method on other owners, or a class method for an instance method.
   def members(nodes, outer = "", draft: false, &block)
@@ -117,6 +143,8 @@ module CheckHand
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
+      dependencies = body_dependencies(root, hand)
+      dependencies.each { out.puts _1 }
       # HandLines.of needs a body to follow. Claims also sees declarations
       # for aliases, overloads and methods outside the checked source.
       # A self?. declaration uses one location for two different methods.
@@ -128,6 +156,7 @@ module CheckHand
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
       return 1 unless diagnostics.empty?
+      return 3 unless dependencies.empty?
 
       incomplete.zero? ? 0 : 3
     end
