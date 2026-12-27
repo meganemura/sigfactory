@@ -161,6 +161,8 @@ module Sigfactory
     # tens of thousands: a walk over all of them for each method took a
     # minute of a run.
     class Names
+      @written: Names?
+
       @names: Array[Name]
 
       @said: Hash[Array[String], Array[Name]]
@@ -170,6 +172,10 @@ module Sigfactory
       # @rbs names: Array[Name]
       # : (Array[Name]) -> void
       def initialize: (Array[Name]) -> void
+
+      # The same names under the premise that callers spell the method name.
+      # : () -> Names
+      def written: () -> Names
 
       # The names that stand in one of the ways, in the order of the texts.
       # @rbs hows: Array[String]
@@ -378,8 +384,10 @@ module Sigfactory
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
     # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
     # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?, ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
+    # @rbs indexed: Names -- the index of these same names, shared until a site is removed
+    # @rbs sorted: sorted -- the groups of these same calls
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted, ?indexed: Names) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?, ?kept: Hash[[ String, bool ], UnsharedObjects::Kept], ?sorted: sorted, ?indexed: Names) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -452,8 +460,9 @@ module Sigfactory
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
     # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
     # @rbs sorted: sorted -- the calls as sorted gives them, for a caller that asks about the same ones again
-    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted) -> Array[Decision]
-    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept], ?sorted: sorted) -> Array[Decision]
+    # @rbs indexed: Names -- the index of these same names, shared until a site is removed
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted, ?indexed: Names) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept], ?sorted: sorted, ?indexed: Names) -> Array[Decision]
 
     # The method with the first of what runs it with no argument.
     # @rbs method: Method

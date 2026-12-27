@@ -153,6 +153,7 @@ module Sigfactory
     # tens of thousands: a walk over all of them for each method took a
     # minute of a run.
     class Names
+      # @rbs @written: Names?
       # @rbs @names: Array[Name]
       # @rbs @said: Hash[Array[String], Array[Name]]
       # @rbs @words: Hash[Array[String], Hash[String?, Array[[Name, Integer]]]]
@@ -164,6 +165,10 @@ module Sigfactory
         @said = {}
         @words = {}
       end
+
+      # The same names under the premise that callers spell the method name.
+      #: () -> Names
+      def written = @written ||= Names.new(Parameters.spelled(@names))
 
       # The names that stand in one of the ways, in the order of the texts.
       # @rbs hows: Array[String]
@@ -344,12 +349,13 @@ module Sigfactory
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
     # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
     # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, fitted: nil, defaults: nil, kept: {})
-      by_name = calls.group_by(&:name)
-      all = Names.new(names)
-      written = fitted ? Names.new(spelled(names)) : all
-      sends = by_value(calls)
+    # @rbs indexed: Names -- the index of these same names, shared until a site is removed
+    # @rbs sorted: sorted -- the groups of these same calls
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted, ?indexed: Names) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, fitted: nil, defaults: nil, kept: {}, sorted: sorted(calls), indexed: Names.new(names))
+      by_name, sends = sorted
+      all = indexed
+      written = fitted ? all.written : all
       # A call that takes its name from a value names nothing itself.
       named_sends = fitted ? sends.reject { BY_NAME.include?(_1.name) && !%w[sym str].include?(_1.arguments.first&.first) } : sends
       methods.flat_map do |method|
@@ -481,10 +487,11 @@ module Sigfactory
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
     # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
     # @rbs sorted: sorted -- the calls as sorted gives them, for a caller that asks about the same ones again
-    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted) -> Array[Decision]
-    def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {}, sorted: sorted(calls))
+    # @rbs indexed: Names -- the index of these same names, shared until a site is removed
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept], ?sorted: sorted, ?indexed: Names) -> Array[Decision]
+    def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {}, sorted: sorted(calls), indexed: Names.new(names))
       by_name, sends = sorted
-      all = Names.new(names)
+      all = indexed
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
