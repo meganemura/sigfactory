@@ -190,6 +190,11 @@ module Sigfactory
 
       nodes = Trees.nodes(Trees.of(text).value)
       return {} if nodes.count { _1.is_a?(Prism::DefNode) && _1.name == :setup } > 1
+      return {} if nodes.any? do |node|
+        next false unless node.is_a?(Prism::CallNode) && node.name == :attr_reader
+
+        (node.arguments&.arguments || []).any? { |arg| (Assigned::Code.literal_name(arg) || :setup) == :setup }
+      end
 
       writes = Assigned::Code.written_names(nodes).tally
       found = {} #: Hash[String, Prism::InstanceVariableWriteNode]
@@ -225,12 +230,12 @@ module Sigfactory
         callbacks = %i[test before_setup run_callbacks run_setup_callbacks]
         names = Assigned::Code.defined_names(tree.value)
         next true if names.intersect?(callbacks)
-        unknown = names.count(Assigned::Code::UNKNOWN)
-        next true if unknown.positive? && unknown != unrelated_attributes(tree.value, outside)
+        unknown, readers = class_readers(tree.value, outside)
+        next true unless names.count(Assigned::Code::UNKNOWN) == unknown
 
         nodes = Trees.nodes(tree.value)
         methods = nodes.select { _1.is_a?(Prism::DefNode) && _1.name == :setup && !_1.receiver }
-        next true unless names.count(:setup) == methods.size
+        next true unless names.count(:setup) == methods.size + readers
         next true if nodes.any? do |node|
           case node
           when Prism::UndefNode then node.names.any? { |entry| (callbacks + [:setup]).include?(Assigned::Code.literal_name(entry)) }
@@ -256,27 +261,33 @@ module Sigfactory
       end
     end
 
-    # A reader created directly on a different class cannot run on a
-    # test instance. A module could be mixed in later. Only count direct
-    # class-body macros, one unknown name for each nonliteral argument,
-    # just as Assigned::Code.defined_names does.
-    #: (Prism::ProgramNode, Set[String]) -> Integer
-    def self.unrelated_attributes(tree, outside)
-      count = 0
+    # A direct attr_reader :setup in a class is like a def. The lookup
+    # check rejects both on the candidate, and the caller checks that
+    # the class name appears only once. A computed reader might also
+    # replace another callback. Allow those only on an unrelated class.
+    # Count each argument the same way Assigned::Code.defined_names does.
+    #: (Prism::ProgramNode, Set[String]) -> [Integer, Integer]
+    def self.class_readers(tree, outside)
+      unknown = 0
+      readers = 0
       tree.statements.body.each do |node|
-        next unless node.is_a?(Prism::ClassNode) && outside.include?(node.constant_path.slice.delete_prefix("::"))
+        next unless node.is_a?(Prism::ClassNode)
 
         body = node.body
         next unless body.is_a?(Prism::StatementsNode)
 
+        other = outside.include?(node.constant_path.slice.delete_prefix("::"))
         body.body.each do |call|
           next unless call.is_a?(Prism::CallNode) && !call.receiver && Assigned::Code::READERS.include?(call.name)
 
-          args = call.arguments&.arguments || []
-          count += args.count { |arg| !Assigned::Code.literal_name(arg) }
+          (call.arguments&.arguments || []).each do |arg|
+            name = Assigned::Code.literal_name(arg)
+            readers += 1 if name == :setup
+            unknown += 1 if other && !name
+          end
         end
       end
-      count
+      [unknown, readers]
     end
 
     # A method in a module, a class_eval or a callback can write the
