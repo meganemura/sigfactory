@@ -504,6 +504,7 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
   def first!: () -> ::Order
+  def fourth: () ?{ (untyped) -> untyped } -> ::Order?
   def having: (untyped opts, *untyped rest) -> ::Order::ActiveRecord_Relation
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Order::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def last: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -526,6 +527,7 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def strict_loading: (?untyped value) -> ::Order::ActiveRecord_Relation
   def take: () -> ::Order? | (::Integer) -> ::Array[::Order]
   def take!: () -> ::Order
+  def third: () ?{ (untyped) -> untyped } -> ::Order?
   def to_a: () -> ::Array[::Order]
   def to_ary: () -> ::Array[::Order]
   def unscope: (*untyped args) -> ::Order::ActiveRecord_Relation
@@ -696,6 +698,7 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
   def first!: () -> ::Order
+  def fourth: () ?{ (untyped) -> untyped } -> ::Order?
   def having: (untyped opts, *untyped rest) -> ::Order::ActiveRecord_AssociationRelation
   def last: () -> ::Order? | (::Integer) -> ::Array[::Order]
   def last!: () -> ::Order
@@ -717,6 +720,7 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def strict_loading: (?untyped value) -> ::Order::ActiveRecord_AssociationRelation
   def take: () -> ::Order? | (::Integer) -> ::Array[::Order]
   def take!: () -> ::Order
+  def third: () ?{ (untyped) -> untyped } -> ::Order?
   def to_a: () -> ::Array[::Order]
   def to_ary: () -> ::Array[::Order]
   def unscope: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation

@@ -596,6 +596,7 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::LineItem]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::LineItem], nil]
   def first: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
   def first!: () -> ::LineItem
+  def fourth: () ?{ (untyped) -> untyped } -> ::LineItem?
   def having: (untyped opts, *untyped rest) -> ::LineItem::ActiveRecord_Relation
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::LineItem::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def last: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
@@ -618,6 +619,7 @@ class ::LineItem::ActiveRecord_Relation < ::ActiveRecord::Relation
   def strict_loading: (?untyped value) -> ::LineItem::ActiveRecord_Relation
   def take: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
   def take!: () -> ::LineItem
+  def third: () ?{ (untyped) -> untyped } -> ::LineItem?
   def to_a: () -> ::Array[::LineItem]
   def to_ary: () -> ::Array[::LineItem]
   def unscope: (*untyped args) -> ::LineItem::ActiveRecord_Relation
@@ -770,6 +772,7 @@ class ::LineItem::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::LineItem]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::LineItem], nil]
   def first: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
   def first!: () -> ::LineItem
+  def fourth: () ?{ (untyped) -> untyped } -> ::LineItem?
   def having: (untyped opts, *untyped rest) -> ::LineItem::ActiveRecord_AssociationRelation
   def last: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
   def last!: () -> ::LineItem
@@ -791,6 +794,7 @@ class ::LineItem::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
   def strict_loading: (?untyped value) -> ::LineItem::ActiveRecord_AssociationRelation
   def take: () -> ::LineItem? | (::Integer) -> ::Array[::LineItem]
   def take!: () -> ::LineItem
+  def third: () ?{ (untyped) -> untyped } -> ::LineItem?
   def to_a: () -> ::Array[::LineItem]
   def to_ary: () -> ::Array[::LineItem]
   def unscope: (*untyped args) -> ::LineItem::ActiveRecord_AssociationRelation

@@ -77,4 +77,19 @@ theorem agrees_sound (rows : List (Shape × Shape × Shape)) (h : agrees rows = 
   simp only [agrees, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   exact h.2
 
+/-- An ordinal finder reads the first row of a slice starting at its index. -/
+def ordinal {R : Type} (rows : List R) (index : Nat) : Option R :=
+  (rows.drop index).head?
+
+theorem ordinal_is_a_row {R : Type} (rows : List R) (index : Nat) (r : R)
+    (h : ordinal rows index = some r) : r ∈ rows :=
+  List.mem_of_mem_drop (List.mem_of_head? h)
+
+theorem ordinal_on_empty {R : Type} (index : Nat) : ordinal ([] : List R) index = none := by
+  simp [ordinal]
+
+/-- Two positions on both a relation and an association relation. -/
+def ordinalResults (results : List Shape) : Bool :=
+  decide (results = [.optional, .optional, .optional, .optional])
+
 end Sigfactory.RecordFinders
