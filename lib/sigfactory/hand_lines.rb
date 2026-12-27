@@ -185,19 +185,32 @@ module Sigfactory
           found << claim(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, param.name&.to_s, number)
         end
         function.required_keywords.merge(function.optional_keywords).each { |keyword, param| found << claim(param.type, "#{keyword} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, keyword.to_s) }
-        rests = [function.rest_positionals, function.rest_keywords, *function.trailing_positionals].compact
+        rests = [function.rest_positionals, function.rest_keywords].compact
         rests.each do |param|
           rest = !several && param.equal?(function.rest_positionals) && function.optional_positionals.empty? && function.trailing_positionals.empty?
-          found << claim(param.type, "*#{param.name} of #{whose}", path, rest ? "rest" : "other", owner, name, singleton, param.name&.to_s, rest ? function.required_positionals.size : nil)
+          prefix = param.equal?(function.rest_keywords) ? "**" : "*"
+          found << claim(param.type, "#{prefix}#{param.name} of #{whose}", path, rest ? "rest" : "other", owner, name, singleton, param.name&.to_s, rest ? function.required_positionals.size : nil)
+        end
+        function.trailing_positionals.each_with_index do |param, index|
+          label = param.name || "parameter #{function.trailing_positionals.size - index} from the end"
+          found << claim(param.type, "#{label} of #{whose}", path, "other", owner, name, singleton, param.name&.to_s)
         end
         block = type.block&.type
         if block.is_a?(RBS::Types::Function)
-          (block.required_positionals + block.optional_positionals).each { |param| found << claim(param.type, "what #{whose} hands its block", path, "yield", owner, name, singleton) }
+          positions = block.required_positionals + block.optional_positionals
+          positions.each_with_index do |param, index|
+            label = positions.one? && !block.rest_positionals && block.trailing_positionals.empty? ? "what #{whose} hands its block" : "block parameter #{index + 1} of #{whose}"
+            found << claim(param.type, label, path, "yield", owner, name, singleton)
+          end
           block.required_keywords.merge(block.optional_keywords).each do |key, param|
             found << claim(param.type, "keyword #{key} that #{whose} hands its block", path, "yield", owner, name, singleton)
           end
-          [block.rest_positionals, block.rest_keywords, *block.trailing_positionals].compact.each do |param|
-            found << claim(param.type, "what #{whose} hands its block through #{param == block.rest_keywords ? "**" : "*"}#{param.name}", path, "yield", owner, name, singleton)
+          [block.rest_positionals, block.rest_keywords].compact.each do |param|
+            found << claim(param.type, "what #{whose} hands its block through #{param.equal?(block.rest_keywords) ? "**" : "*"}#{param.name}", path, "yield", owner, name, singleton)
+          end
+          block.trailing_positionals.each_with_index do |param, index|
+            label = "block parameter #{block.trailing_positionals.size - index} from the end for #{whose}"
+            found << claim(param.type, label, path, "yield", owner, name, singleton)
           end
           found << claim(block.return_type, "what the block of #{whose} gives", path, "other", owner, name, singleton) unless block.return_type.to_s == "void"
         end

@@ -66,6 +66,7 @@ module Sigfactory
     # @rbs @written: ^(String, String) -> String?
     # @rbs @decided: Set[String]
     # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
+    # @rbs @blocks: Hash[String, Hash[Integer?, Array[[Integer, Integer, String?, Integer?]]]]
     # @rbs @passed: Hash[[String, Integer, String], Array[String]]
     # @rbs @taps: bool
     # @rbs @names: Hash[[String, Integer, String], Array[[String, Integer, String]]]
@@ -95,6 +96,7 @@ module Sigfactory
       @written = written
       @decided = decided
       @bodies = {}
+      @blocks = {}
       @passed = {}
       @names = {}
       @taps = texts.each_value.none? { _1.match?(TAPS) }
@@ -187,6 +189,10 @@ module Sigfactory
       end.uniq
     end
 
+    # A body wholly within one block of lines can only own calls there.
+    # Keep crossing bodies together, even a class spanning the whole file.
+    BLOCK_LINES = 64 #: Integer
+
     # Self in a def is an object of the def's owner. In the body of a class or
     # an example group the text does not say whether a block runs on the class
     # or an object.
@@ -194,7 +200,12 @@ module Sigfactory
     # @rbs owners: Hash[[String, Integer], [String, bool]]
     #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
     def own(call, owners)
-      _, _, name, from = @bodies.fetch(call.path, []).select { |first, last| call.line.between?(first, last) }.max_by { |first, last| [first, -last] }
+      blocks = @blocks[call.path] ||= @bodies.fetch(call.path, []).group_by do |first, last|
+        first / BLOCK_LINES if first / BLOCK_LINES == last / BLOCK_LINES
+      end
+      # Equal spans stay in the same list, in their original order.
+      spans = blocks.fetch(call.line / BLOCK_LINES, []) + blocks.fetch(nil, [])
+      _, _, name, from = spans.select { |first, last| call.line.between?(first, last) }.max_by { |first, last| [first, -last] }
       owner = from && owners.fetch([call.path, from], nil)
       return [owner] if owner
 

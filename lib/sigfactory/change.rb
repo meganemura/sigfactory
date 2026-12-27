@@ -23,6 +23,7 @@ module Sigfactory
 
     # @rbs @texts: Hash[String, String]
     # @rbs @ruby: Array[String]
+    # @rbs @yaml: Set[String]
 
     # The lines the change adds, by path. A line that the change also
     # removes, whatever its indentation, was moved and is no new code.
@@ -100,7 +101,8 @@ module Sigfactory
         rows = File.readlines(File.join(root, path), encoding: "UTF-8")
         numbers.delete_if { moved.include?(rows[_1 - 1].to_s.scrub.strip) }
       end
-      new(base, added, held.values_at(*signatures).compact, texts, ruby)
+      yaml = names.select { _1.end_with?(".yml", ".yaml") }.to_set
+      new(base, added, held.values_at(*signatures).compact, texts, ruby, yaml)
     end
 
     # @rbs root: String
@@ -172,13 +174,14 @@ module Sigfactory
     # @rbs signatures: Array[String]
     # @rbs texts: Hash[String, String]
     # @rbs ruby: Array[String]
-    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
-    def initialize(commit, added, signatures, texts, ruby)
+    #: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String]) -> void
+    def initialize(commit, added, signatures, texts, ruby, yaml = Set.new)
       @commit = commit
       @added = added
       @signatures = signatures
       @texts = texts
       @ruby = ruby
+      @yaml = yaml
     end
 
     #: (String) -> bool
@@ -196,9 +199,14 @@ module Sigfactory
       tracked = list.split("\0").to_set
       extra = context.to_set
       paths = tracked.select { |path| path.end_with?(".rbs") || Workspace.code_kind?(path) || extra.include?(path) }
+      # Deleted files and files that lost their last ERB expression or
+      # object tag are absent from the current workspace's code list.
+      inspect_yaml = (@yaml & tracked) - paths
+      paths.concat(inspect_yaml.to_a)
       raise Unknown, "cannot compare a path containing a newline" if paths.any? { _1.include?("\n") }
 
       self.class.contents(root, commit, paths).each do |path, text|
+        next if inspect_yaml.include?(path) && !Workspace.yaml_code?(path, text)
         file = File.join(target, path)
         FileUtils.mkdir_p(File.dirname(file))
         File.write(file, text)
@@ -206,6 +214,9 @@ module Sigfactory
       unless extra.subset?(tracked)
         ignored = self.class.git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ".") or raise Unknown, "cannot list ignored sources"
         (ignored.split("\0") & (extra - tracked).to_a).each do |path|
+          # A signature that also parses as Ruby is still a current claim.
+          next if path.end_with?(".rbs")
+
           file = File.join(target, path)
           FileUtils.mkdir_p(File.dirname(file))
           FileUtils.cp(File.join(root, path), file)

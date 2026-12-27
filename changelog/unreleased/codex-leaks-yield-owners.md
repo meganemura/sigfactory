@@ -1,0 +1,1 @@
+- `assumed --leaks` keeps the location of each method’s `yield` when several methods start on the same line.

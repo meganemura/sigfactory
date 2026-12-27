@@ -15,9 +15,11 @@ module Sigfactory
 
     HUNK: Regexp
 
-    @texts: Hash[String, String]
+    @yaml: Set[String]
 
     @ruby: Array[String]
+
+    @texts: Hash[String, String]
 
     # The lines the change adds, by path. A line that the change also
     # removes, whatever its indentation, was moved and is no new code.
@@ -61,8 +63,8 @@ module Sigfactory
     # @rbs signatures: Array[String]
     # @rbs texts: Hash[String, String]
     # @rbs ruby: Array[String]
-    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
-    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String]) -> void
+    # : (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String]) -> void
+    def initialize: (String, Hash[String, Set[Integer]], Array[String], Hash[String, String], Array[String], ?Set[String]) -> void
 
     # : (String) -> bool
     def handwritten?: (String) -> bool

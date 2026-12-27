@@ -82,11 +82,19 @@ module RailsInlineCalls
     :unknown
   end
 
+  def self.review_status(entries, expected)
+    return :not_checked unless entries
+    return :review if entries.any? { _1["status"] != expected }
+
+    :no_difference_found
+  end
+
   # Only uniquely matched sites have an inventory row to compare. Count a
   # site once, including when several helpers differ or call super.
   def self.by_version(sha, candidates, hits)
     bodies = Hash.new(0)
     local = Hash.new(0)
+    constants = Hash.new(0)
     results = Hash.new(0)
     hits.each do |key, totals|
       row = candidates.fetch(key).first
@@ -95,17 +103,11 @@ module RailsInlineCalls
       next unless status == "same"
 
       results[result_kind(row)] += totals[:untyped_result] if totals[:untyped_result].positive?
-      calls = row.dig("local_calls", sha)
-      check = if !calls
-        :not_checked
-      elsif calls.any? { _1["status"] != "same" }
-        :review
-      else
-        :no_difference_found
-      end
-      local[check] += totals[:sites]
+      local[review_status(row.dig("local_calls", sha), "same")] += totals[:sites]
+      constants[review_status(row.dig("local_constants", sha), "same_syntax")] += totals[:sites]
     end
-    {bodies:, local_calls_on_same_body: local, untyped_results_on_same_body: results}
+    {bodies:, local_calls_on_same_body: local, local_constants_on_same_body: constants,
+     untyped_results_on_same_body: results}
   end
 end
 
