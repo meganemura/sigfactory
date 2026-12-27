@@ -5847,9 +5847,9 @@ module Sigfactory
 
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       project.raise_ends(raise_ends(checked, facts, writer))
-      sources = checked.to_h { |path| [path, code_text(path)] }
-      unread = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
-      sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
+      checked_sources = checked.to_h { |path| [path, code_text(path)] }
+      unread = Assigned.run(left_out(checked_sources.keys + facts.templates.map(&:path))).except(*checked_sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
+      sources = Assigned.run(left_out(checked_sources.keys + facts.templates.map(&:path))).merge(checked_sources)
       # What the app may replace or call by name is read as in the files that
       # the check leaves out.
       own_names = by_own_names(sources)
@@ -5862,7 +5862,7 @@ module Sigfactory
       # rounds read those calls alone: a template gives no result, and its
       # variables have a rule of their own (ViewVariables).
       read_pages = @closed_world && facts.check_templates ? Templates.read(facts, @contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
-      default_values = DefaultValues.new(@closed_world ? sources.slice(*checked) : {})
+      default_values = DefaultValues.new(@closed_world ? checked_sources : {})
       read_there = read_pages + default_values.pages
       project.templating(read_there) unless read_there.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
@@ -5877,7 +5877,7 @@ module Sigfactory
       written_defs = Needs.new(sources, ->(_, _) { [] }).methods
       literals = Parameters.defaults(written_defs) #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
-      fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, code_text(_1)] }.merge(unread_code(project, checked, facts))) : nil
+      fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked_sources.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
       unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
       names = checked.flat_map { |path| Parameters.names_in(path, own_names.fetch(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
@@ -5896,7 +5896,7 @@ module Sigfactory
       # Each attribute writer, with the first line that spells the attribute.
       attribute_places = {} #: Hash[[String, String], [String, Integer]]
       checked.each do |path|
-        text = code_text(path)
+        text = checked_sources.fetch(path)
         Outline.attribute_writers(text, hooks: HOOKS).each do |owner, name|
           attribute_places[[owner, name]] ||= [path, text.each_line.find_index { _1.match?(/\battr.*\b#{name.delete_prefix("@")}\b/) }.to_i + 1]
         end
@@ -5913,7 +5913,7 @@ module Sigfactory
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
-        Outline.delegations(code_text(path), hooks: HOOKS).map do |owner, name, method, to, allow_nil|
+        Outline.delegations(checked_sources.fetch(path), hooks: HOOKS).map do |owner, name, method, to, allow_nil|
           Results::Delegation.new(owner:, name:, method:, to:, allow_nil:)
         end
       end
@@ -5921,23 +5921,23 @@ module Sigfactory
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
       readers_written = written_readers(facts, declared, writer)
-      readers = checked.flat_map { |path| Outline.attribute_readers(code_text(path), hooks: HOOKS) }
+      readers = checked.flat_map { |path| Outline.attribute_readers(checked_sources.fetch(path), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
-      in_blocks = checked.flat_map { |path| Outline.block_defs(code_text(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
+      in_blocks = checked.flat_map { |path| Outline.block_defs(checked_sources.fetch(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       ending = raising_defs(checked, facts, writer)
-      module_supers = checked.flat_map { |path| Outline.module_supers(code_text(path)).map { "#{path}:#{_1}" } }
-      under = checked.flat_map { |path| Outline.class_supers(code_text(path)).map { "#{path}:#{_1}" } }
-      called_early = checked.flat_map { |path| Outline.called_early(code_text(path)).map { "#{path}:#{_1}" } }
+      module_supers = checked.flat_map { |path| Outline.module_supers(checked_sources.fetch(path)).map { "#{path}:#{_1}" } }
+      under = checked.flat_map { |path| Outline.class_supers(checked_sources.fetch(path)).map { "#{path}:#{_1}" } }
+      called_early = checked.flat_map { |path| Outline.called_early(checked_sources.fetch(path)).map { "#{path}:#{_1}" } }
       # In a plain project no boot says which classes Ruby or a gem holds.
       in_blocks -= made_in_blocks(checked, facts, declared) unless in_blocks.empty? || plain?
-      in_blocks |= checked.flat_map { |path| Outline.after_return(code_text(path)).map { "#{path}:#{_1}" } }
+      in_blocks |= checked.flat_map { |path| Outline.after_return(checked_sources.fetch(path)).map { "#{path}:#{_1}" } }
       # The checker keeps a local at the type of its first write past a
       # write it does not follow (Reassigned): the defs that read one stay
       # untyped, and so does a value written or passed on a line that reads
       # one, unless each round's types of the local's writes settle it.
-      reassigned = checked.to_h { |path| [path, Reassigned.scan(code_text(path))] }
-      reads = checked.flat_map { |path| Outline.variable_reads(code_text(path)).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
-      texts = by_own_names(checked.to_h { |path| [path, code_text(path)] })
+      reassigned = checked.to_h { |path| [path, Reassigned.scan(checked_sources.fetch(path))] }
+      reads = checked.flat_map { |path| Outline.variable_reads(checked_sources.fetch(path)).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
+      texts = by_own_names(checked_sources)
       # A key that a call computes may be one it spells too.
       computed_keys = Hash.new { |found, path| found[path] = LiteralArguments.with_computed_keys(texts[path] || read_pages.find { _1.checked == path }&.text.to_s) } #: Hash[String, Set[[Integer, String]]]
       hierarchy = receivers(texts.values, facts)
@@ -6129,7 +6129,7 @@ module Sigfactory
         redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given, made: ->(name) { overrides.made_with(name) }).merge(redefined)
       end
       @replaceable = redefined.keys.to_set
-      keyed_writers = KeyedWriters.new(checked.to_h { [_1, code_text(_1)] }.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }, lasting: ->(path, line) { texts.key?(path) && !redefined.key?([path, line]) }) if (generated + publics).any? { _1.name.end_with?("=") }
+      keyed_writers = KeyedWriters.new(checked_sources.merge(unseen, read_pages.to_h { [_1.path, _1.text] }), mixed: writer.mixed, answers: facts.controllers.to_h { |one| [one.name.delete_prefix("::"), one.defined.keys.to_set] }, lasting: ->(path, line) { texts.key?(path) && !redefined.key?([path, line]) }) if (generated + publics).any? { _1.name.end_with?("=") }
       aliases = lasting_aliases(texts, late, redefined)
       responding = responders(texts, facts)
       shown = shown_mixers(apart.merge(texts), facts)
