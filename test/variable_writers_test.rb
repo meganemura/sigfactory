@@ -114,7 +114,38 @@ class VariableWritersTest < Minitest::Test
     end
   end
 
+  def test_zone_class_storage_across_files
+    callers = { "caller" => "change(TimeZone, Order, zone: TimeZone, model: Order)" }
+    %w[z order zone model].each do |name|
+      text = "def change(z, order, zone:, model:); #{name}.all.clear; end"
+      assert_equal %w[z zone].include?(name), !!Sigfactory::Outline.zone_list_write(callers.merge("method" => text)), name
+    end
+    ["all", "send(:all)", "method(:all).call"].product(["", ".dup"]).each do |call, copy|
+      access = "#{call}#{copy}.unshift(Time.utc(2020))"
+      owner = "ActiveSupport::TimeZone"
+      [
+        ["", "#{owner}.#{access}"],
+        ["", "z = #{owner}; z.#{access}"],
+        ["", "z, other = #{owner}, nil; z.#{access}"],
+        ["", "z = choice ? #{owner} : Other; z.#{access}"],
+        ["", "#{owner}.then { |z| z.#{access} }"],
+        ["Change.run(#{owner})", "def self.run(z) = z.#{access}"],
+        ["ZONE_CLASS = #{owner}", "ZONE_CLASS.#{access}"],
+        ["", "#{owner}.instance_exec { #{access} }"]
+      ].each do |source, use|
+        texts = { "use.rb" => use, "source.rb" => source }
+        assert_equal copy.empty?, !!Sigfactory::Outline.zone_list_write(texts), texts.inspect
+      end
+    end
+  end
+
   def test_readers_of_the_shared_zone_array
+    ["z = ActiveSupport::TimeZone", "z ||= ::ActiveSupport::TimeZone", "Z = TimeZone; z = Z",
+     "a = TimeZone; b = a; z = b", "z = (choice ? TimeZone : Other)"].product(["all", "send(:all)", "method(:all).call", "public_send('all')"]).each do |prefix, call|
+      refute Sigfactory::Outline.zone_list_safe?("#{prefix}; z.#{call}.unshift(Time.utc(2020))")
+      assert Sigfactory::Outline.zone_list_safe?("#{prefix}; z.#{call}.dup.clear")
+    end
+    assert Sigfactory::Outline.zone_list_safe?("def one; z = TimeZone; z.all.size; end; def two(z); z.all.clear; end")
     ["TimeZone", "ActiveSupport::TimeZone", "::ActiveSupport::TimeZone", "other || TimeZone"].product([1, 2, 3]).each do |name, depth|
       receiver = "(" * depth + name + ")" * depth
       ["all", "public_send(:all)", "send('all')"].each do |read|

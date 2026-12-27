@@ -1928,8 +1928,8 @@ module Sigfactory
       found = {} #: Hash[String, String]
       later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
       found[ClosedWorld::MIXED] = later unless later.empty?
-      if readers.key?("@zones") && (zones = whole.find { |_, text| !Outline.zone_list_safe?(text) })
-        found["@zones"] = zones.first
+      if readers.key?("@zones") && (zones = Outline.zone_list_write(whole))
+        found["@zones"] = zones
       end
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping

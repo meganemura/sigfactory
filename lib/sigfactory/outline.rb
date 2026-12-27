@@ -30,15 +30,110 @@ module Sigfactory
     # readers if the list escapes, even through a local assignment.
     ZONE_QUERIES = %i[map collect filter_map select filter reject sort sort_by dup clone size length count empty? first last find detect any? all? none? include? index].freeze #: Array[Symbol]
 
+    # A class alias or an argument can reach a reader in another file.
+    # Revisit candidate files when another such name becomes known.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> String?
+    def self.zone_list_write(texts)
+      constants = Set[:TimeZone] #: Set[Symbol]
+      forwarded = Set.new #: Set[[Symbol, Integer | String]]
+      loop do
+        before = constants.size + forwarded.size
+        texts.each do |path, text|
+          return path unless zone_list_safe?(text, constants, forwarded)
+        end
+        return nil if before == constants.size + forwarded.size
+      end
+    end
+
     # @rbs text: String
-    #: (String) -> bool
-    def self.zone_list_safe?(text)
-      return true unless text.include?("TimeZone") && text.include?("all")
+    # @rbs constants: Set[Symbol]
+    # @rbs forwarded: Set[[Symbol, Integer | String]]
+    #: (String, ?Set[Symbol], ?Set[[Symbol, Integer | String]]) -> bool
+    def self.zone_list_safe?(text, constants = Set[:TimeZone], forwarded = Set.new)
+      return true unless constants.any? { text.include?(_1.to_s) } || forwarded.any? { |name, _| text.include?(name.to_s) }
 
       parsed = Trees.parse(text)
       return false unless parsed.success?
 
       nodes = Trees.nodes(parsed.value)
+      # A local can pass the class itself to another receiver. Follow
+      # chains in either source order (a block may run after a write).
+      # Keep unrelated methods' locals separate.
+      scopes = {} #: Hash[Prism::Node, Prism::Node]
+      nodes.each do |part|
+        scope = case part
+                when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then part
+                else scopes.fetch(part, parsed.value)
+                end
+        part.compact_child_nodes.each { |child| scopes[child] = scope }
+      end
+      aliases = Set.new #: Set[[Prism::Node, Symbol]]
+      implicit = Set.new #: Set[Prism::Node]
+      mentions_zone = ->(root) do
+        Trees.nodes(root).any? do |part|
+          case part
+          when Prism::ConstantReadNode, Prism::ConstantPathNode then constants.include?(part.name)
+          when Prism::LocalVariableReadNode then aliases.include?([scopes.fetch(part), part.name])
+          else false
+          end
+        end
+      end #: ^(Prism::Node) -> bool
+      loop do
+        before = aliases.size + constants.size + forwarded.size
+        nodes.each do |part|
+          case part
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+            aliases << [scopes.fetch(part), part.name] if mentions_zone.call(part.value)
+          when Prism::MultiWriteNode
+            next unless mentions_zone.call(part.value)
+
+            Trees.nodes(part).each do |target|
+              aliases << [scopes.fetch(target), target.name] if target.is_a?(Prism::LocalVariableTargetNode)
+              constants << target.name if target.is_a?(Prism::ConstantTargetNode)
+            end
+          when Prism::CallNode
+            part.arguments&.arguments&.each_with_index do |arg, index|
+              if arg.is_a?(Prism::KeywordHashNode)
+                arg.elements.each do |pair|
+                  next unless pair.is_a?(Prism::AssocNode) && mentions_zone.call(pair.value)
+
+                  key = literal_name(pair.key)
+                  forwarded << [part.name, key] if key
+                end
+              elsif mentions_zone.call(arg)
+                forwarded << [part.name, index]
+              end
+            end
+            block = part.block
+            next unless block.is_a?(Prism::BlockNode) && part.receiver && mentions_zone.call(part.receiver)
+
+            if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
+              implicit.merge(Trees.nodes(block))
+            elsif %i[then yield_self tap].include?(part.name) && block.parameters
+              Trees.nodes(block.parameters).each do |param|
+                aliases << [scopes.fetch(param), param.name] if param.is_a?(Prism::RequiredParameterNode)
+              end
+            end
+          when Prism::DefNode
+            params = part.parameters
+            next unless params
+
+            [*params.requireds, *params.optionals].each_with_index do |param, index|
+              next unless forwarded.include?([part.name, index])
+              next unless param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::OptionalParameterNode)
+
+              aliases << [part, param.name]
+            end
+            params.keywords.each do |param|
+              aliases << [part, param.name] if forwarded.include?([part.name, param.name.to_s])
+            end
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+            constants << part.name if mentions_zone.call(part.value)
+          end
+        end
+        break if before == aliases.size + constants.size + forwarded.size
+      end
       queries = nodes.filter_map do |node|
         next unless node.is_a?(Prism::CallNode) && ZONE_QUERIES.include?(node.name)
         next if %i[map collect filter_map select filter reject sort_by].include?(node.name) && !node.block
@@ -63,11 +158,9 @@ module Sigfactory
         # A parenthesized or conditional receiver can still name the
         # shared list. Look inside the receiver, not at its outer node.
         owner = node.receiver
-        next true unless owner
+        next !implicit.include?(node) if !owner || owner.is_a?(Prism::SelfNode)
 
-        Trees.nodes(owner).none? do |part|
-          (part.is_a?(Prism::ConstantReadNode) || part.is_a?(Prism::ConstantPathNode)) && part.name == :TimeZone
-        end
+        !mentions_zone.call(owner)
       end
     end
 
