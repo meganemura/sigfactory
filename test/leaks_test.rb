@@ -1316,6 +1316,28 @@ class LeaksRecordTest < Minitest::Test
     roots.of(Claim.new("result", "item", type), "desk.rb", 1)
   end
 
+  def test_argument_sites_keep_defaults_and_every_call_in_source_order
+    source = <<~RUBY
+      def pair(x = 1, offset: 2); pair(3, offset: 4); pair(5, offset: 6); end
+      def run
+        self.
+          pair(7, offset: 8)
+      end
+    RUBY
+    tree = Sigfactory::Trees.of(source.ljust(Sigfactory::Trees::SHORT)).value
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { source }
+    claims = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def pair: (?Integer x, ?offset: Integer) -> void\nend\n")
+    positional, keyword = claims.select { _1.kind == "argument" }
+    [positional, keyword].each_with_index do |claim, index|
+      values, body = roots.send(:starts, claim, tree, 1)
+      assert_equal [1 + index, 3 + index, 5 + index], values.map { _1.slice.to_i }
+      assert_equal :pair, body.name
+      values, body = roots.send(:starts, claim, tree, 4)
+      assert_equal [7 + index], values.map { _1.slice.to_i }
+      assert_equal :run, body.name
+    end
+  end
+
   def test_a_keyword_guard_inside_a_block
     calls = [
       Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Integer)", "bool"),

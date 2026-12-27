@@ -449,6 +449,11 @@ module Sigfactory
       # : (Prism::Node, Prism::Node, String, String) -> bool
       def checked?: (Prism::Node, Prism::Node, String, String) -> bool
 
+      # An argument can come from the call or from a default in the def.
+      # Keep the original walk order and enclosing body for both.
+      # : (Prism::Node, Integer) -> Array[[Prism::Node, Prism::Node]]
+      def argument_sites: (Prism::Node, Integer) -> Array[[ Prism::Node, Prism::Node ]]
+
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim
       # @rbs tree: Prism::Node

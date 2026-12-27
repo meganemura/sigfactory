@@ -1557,6 +1557,29 @@ module Sigfactory
         tests.one? && tests.first.reached == ["::Module#==="] && tests.first.receiver_type == "singleton(::#{name})"
       end
 
+      # An argument can come from the call or from a default in the def.
+      # Keep the original walk order and enclosing body for both.
+      #: (Prism::Node, Integer) -> Array[[Prism::Node, Prism::Node]]
+      def argument_sites(tree, line)
+        sites = Trees.once(tree, :leak_argument_sites) do
+          by_line = {} #: Hash[Integer, Array[[Prism::Node, Prism::Node]]]
+          walk(tree, tree) do |node, body|
+            case node
+            when Prism::CallNode
+              at = (node.message_loc || node.location).start_line
+              (by_line[at] ||= []) << [node, body]
+            when Prism::DefNode
+              defaults = node.parameters&.optionals.to_a + node.parameters&.keywords.to_a
+              defaults.filter_map { _1.value.location.start_line unless _1.is_a?(Prism::RequiredKeywordParameterNode) }.uniq.each do |at|
+                (by_line[at] ||= []) << [node, body]
+              end
+            end
+          end
+          by_line
+        end
+        sites.fetch(line, [])
+      end
+
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim
       # @rbs tree: Prism::Node
@@ -1565,7 +1588,7 @@ module Sigfactory
       def starts(claim, tree, line)
         around = tree #: Prism::Node
         found = [] #: Array[Prism::Node]
-        walk(tree, tree) do |node, body|
+        visit = lambda do |node, body|
           case claim.kind
           when "result"
             next unless node.is_a?(Prism::DefNode) && node.location.start_line == line && node.name.to_s == claim.name
@@ -1590,6 +1613,11 @@ module Sigfactory
               end
             end
           end
+        end #: ^(untyped, Prism::Node) -> void
+        if claim.kind == "argument"
+          argument_sites(tree, line).each { |node, body| visit.call(node, body) }
+        else
+          walk(tree, tree, &visit)
         end
         [found, around]
       end
