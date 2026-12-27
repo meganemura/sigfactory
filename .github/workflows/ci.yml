@@ -223,10 +223,10 @@ jobs:
         # in this bundle, and with Steep anywhere else. A push or a pull
         # request has no inputs, so it runs scarp alone.
         checker: ${{ fromJSON(inputs.steep && '["scarp", "steep"]' || '["scarp"]') }}
-        # Most of the tests' time goes to booting the shop, and a machine
-        # runs four processes, so the tests are split between six machines
-        # (bin/test --shard). Each part runs a sixth of every Ruby's tests.
-        shard: [0, 1, 2, 3, 4, 5]
+        # The wiring-only selection fits on two machines in the time of
+        # its longest test. Deal the same tests across both. Keep six
+        # machines per Ruby and checker for every other run.
+        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && '[0, 1]' || '[0, 1, 2, 3, 4, 5]') }}
     env:
       SIGFACTORY_CHECKER: ${{ matrix.checker }}
       SIGFACTORY_FIXTURE: required
@@ -243,7 +243,7 @@ jobs:
         uses: ./.github/actions/shop-bundle
       # Only a pull request uses the impact selector. Other events
       # keep the complete suite, including both checkers in a release.
-      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/test --shard=${{ matrix.shard }}/6
+      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/test --shard=${{ matrix.shard }}/${{ github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && 2 || 6 }}
       - run: bundle exec ruby verification/contracts/contracts_test.rb
         if: matrix.shard == 0
       # The types of a Grape endpoint's params and the names of a Grape
