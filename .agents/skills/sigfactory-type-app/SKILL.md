@@ -57,3 +57,8 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - A clean draft can miss dynamic calls, indirect losses and circular evidence.
 - A gain can hide a loss. Compare individual positions and full diagnostics.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
+
+- When a call returns `untyped` despite known inputs, check the receiver, arguments and block result.
+  A missing overload or an `untyped` return declaration can look like a checker limitation.
+  Reproduce with the same declarations in both checkers, then compare generated signatures by position.
+  A typed expression can still leave the method unsigned when a separate safety check rejects it.
