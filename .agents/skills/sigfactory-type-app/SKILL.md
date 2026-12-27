@@ -46,8 +46,11 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
   [Compare each overlay](../../../docs/typing-session.md#comparison) with the original tree.
   Preserve existing types, isolate conflicts and flag gaps in evidence.
 - Only when no slot is untouched, start [leak analysis](../../../docs/typing-session.md#leaks)
-  on a separate copy while tracing callers. Run the suite. Keep the original
-  tree fixed and all gains provisional. Stop at minute 60 even mid-pass.
+  on a separate copy. Run the suite. Keep both trees fixed and gains provisional.
+  [Candidate](during-analysis.md) · Trial 5 waited 648 seconds during the last run and missed nil.
+  While analysis runs, recheck each frozen claim against the original Ruby and its callers.
+  Start with new diagnostics. Follow nil through operators and branches. Record counterexamples
+  or missing evidence privately outside both copies. Stop at minute 60 even mid-pass.
 
 ## Traps
 
