@@ -298,13 +298,23 @@ class WorkspaceTest < Minitest::Test
   end
 
   def test_removing_the_last_declaration_rechecks_a_patched_owner
+    check_withdrawn_patch(referenced: true)
+  end
+
+  def test_commenting_the_last_declaration_drops_an_unreferenced_patch
+    check_withdrawn_patch(referenced: false)
+  end
+
+  def check_withdrawn_patch(referenced:)
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       FileUtils.mkdir_p(File.join(dir, "lib"))
       File.write(File.join(dir, "lib/basket.rb"), "class Basket\n  include Enumerable\n  def size = 0\nend\n")
       File.open(File.join(dir, "config/application.rb"), "a") { _1.puts "\nrequire_relative '../lib/basket'" }
-      File.write(File.join(dir, "app/models/cart_list.rb"), "class CartList\n  def basket = Basket.new\nend\n")
+      if referenced
+        File.write(File.join(dir, "app/models/cart_list.rb"), "class CartList\n  def basket = Basket.new\nend\n")
+      end
       File.write(File.join(dir, "config/initializers/count.rb"), 'File.write("tmp-boots", "boot\\n", mode: "a")')
       signature = File.join(dir, "sig/basket.rbs")
       read = lambda do
@@ -320,10 +330,10 @@ class WorkspaceTest < Minitest::Test
       assert read.call.patches.any? { _1.name == "Basket" }
       assert_equal boots, File.read(File.join(dir, "tmp-boots"))
 
-      FileUtils.rm(signature)
+      referenced ? FileUtils.rm(signature) : File.write(signature, "# withdrawn\n")
       facts = read.call
       refute facts.patches.any? { _1.name == "Basket" }
-      assert facts.outside.any? { _1.namespace.name == "Basket" }
+      assert_equal referenced, facts.outside.any? { _1.namespace.name == "Basket" }
     end
   end
 
