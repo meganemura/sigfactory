@@ -86,9 +86,20 @@ module CheckHand
 
   PICKS = %w[first last sample min max].freeze
 
+  # The checker can point to the outer parentheses or to the value
+  # they enclose. Keep both locations, including those of nested pairs.
+  def unwrapped(value)
+    while value.is_a?(Prism::ParenthesesNode) && value.body.is_a?(Prism::StatementsNode) && value.body.body.one?
+      yield value if block_given?
+      value = value.body.body.first
+    end
+    value
+  end
+
   # Compare only values that cross a handwritten boundary. The global
   # switch also affects unrelated calls such as Hash#[].
   def pick_name(value, picks)
+    value = unwrapped(value)
     return unless value.is_a?(Prism::CallNode) && !value.arguments && !value.block
     return unless picks.include?([(value.message_loc || value.location).start_line, value.name.to_s])
     return if literal_choice?(value.receiver)
@@ -123,9 +134,12 @@ module CheckHand
 
           arguments = node.arguments&.arguments || []
           arguments.flat_map { |a| a.is_a?(Prism::KeywordHashNode) ? a.elements.grep(Prism::AssocNode).map(&:value) : [a] }.each do |arg|
-            pick = arg.is_a?(Prism::LocalVariableReadNode) ? locals[arg.name] : arg
+            places = []
+            value = unwrapped(arg) { |pair| places << pair.location }
+            places << value.location
+            pick = value.is_a?(Prism::LocalVariableReadNode) ? locals[value.name] : value
             name = pick_name(pick, picks) or next
-            sites[[arg.location.start_line, arg.location.start_column, "Ruby::ArgumentTypeMismatch"]] = name
+            places.each { |at| sites[[at.start_line, at.start_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
         locals[statement.name] = statement.value if statement.is_a?(Prism::LocalVariableWriteNode)
@@ -135,10 +149,8 @@ module CheckHand
   end
 
   def literal_choice?(list)
-    while list.is_a?(Prism::ParenthesesNode) && list.body.is_a?(Prism::StatementsNode) && list.body.body.one?
-      list = list.body.body.first
-    end
-    list = list.receiver if list.is_a?(Prism::CallNode) && list.name == :freeze && !list.arguments && !list.block
+    list = unwrapped(list)
+    list = unwrapped(list.receiver) if list.is_a?(Prism::CallNode) && list.name == :freeze && !list.arguments && !list.block
     list.is_a?(Prism::ArrayNode) && list.elements.any? { !_1.is_a?(Prism::SplatNode) }
   end
 
