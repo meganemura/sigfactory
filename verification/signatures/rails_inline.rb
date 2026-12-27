@@ -104,15 +104,26 @@ module RailsInline
       end
     end
 
+    def constant_name(path)
+      path.full_name
+    rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
+      nil
+    end
+
     def walk(node, owner, eigen, hidden, access)
       return unless node
 
       line = node.location.start_line
       case node
       when Prism::ClassNode, Prism::ModuleNode
-        path = node.constant_path.slice
+        # A path can include whitespace or a comment after ::.
+        before = @dynamic
+        path = constant_name(node.constant_path)
+        @dynamic = true unless path
+        path ||= node.constant_path.slice
         name = path.start_with?("::") ? path[2..] : [owner, path].reject(&:empty?).join("::")
         walk(node.body, name, false, hidden || nodoc?(line), :public)
+        @dynamic = before
       when Prism::SingletonClassNode
         walk(node.body, owner, true, hidden || nodoc?(line), node.expression.slice == "self" ? :public : :unknown)
       when Prism::StatementsNode

@@ -35,6 +35,18 @@ class RailsInlineTest < Minitest::Test
     assert_empty found.flat_map { _1[:invalid] }
   end
 
+  def test_constant_paths_use_names_instead_of_source_text
+    ["Paper:: Sheet", "Paper::\n Sheet", "Paper:: # note\n Sheet", "::Paper:: Sheet"].each do |path|
+      source = "module Paper; end\nclass #{path}\n#: () -> String\ndef fold = 'fold'\n#: () -> Integer\ndef self.pack = 1\nend"
+      found = rows(source)
+      assert_equal ["Paper::Sheet#fold", "Paper::Sheet::<<self#pack"], found.map { _1[:key] }
+      assert_equal [:public, :public], found.map { _1[:visibility] }
+    end
+    assert_equal "Outer::Paper::Sheet#size", rows("module Outer; module Paper:: Sheet; def size = 1; end; end").first[:key]
+    dynamic = rows("class factory::Sheet; def fold = 1; end; class Paper; def ok = 2; end")
+    assert_equal [:unknown, :public], dynamic.map { _1[:visibility] }
+  end
+
   def test_attribute_and_module_copy
     found = rows(<<~RUBY)
       module Paper
