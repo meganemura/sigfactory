@@ -141,8 +141,8 @@ module Contracts
     LOADED.each do |made, loaded|
       proxy = made.end_with?("CollectionProxy")
       owner = "%{model}::#{made}"
-      gives "#{owner}#to_a", RECORDS, defined_by: "alias to_a to_ary", shape: "()", by: ["#{RELATION}#to_ary", *loaded], expands: "models", answered_by: RELATION
-      gives "#{owner}#to_ary", RECORDS, by: ["#{RELATION}#to_ary", *loaded], expands: "models", answered_by: RELATION
+      gives "#{owner}#to_a", RECORDS, defined_by: "alias to_a to_ary", shape: "()", by: ["#{RELATION}#to_ary", *loaded], expands: "models", answered_by: RELATION, core: proxy ? ["Array#dup"] : []
+      gives "#{owner}#to_ary", RECORDS, by: ["#{RELATION}#to_ary", *loaded], expands: "models", answered_by: RELATION, core: proxy ? ["Array#dup"] : []
       gives "#{owner}#records", RECORDS, by: loaded, expands: "models", answered_by: proxy ? PROXY : RELATION
       gives "#{owner}#length", INTEGER, defined_by: LENGTH, shape: SHAPE, by: [*DELEGATE, *loaded], expands: "models", answered_by: "ActiveRecord::Delegation"
       gives "#{owner}#count", COUNT, by: [*COUNTED, *("#{PROXY}#calculate" if proxy)], expands: "models", answered_by: "ActiveRecord::Calculations"

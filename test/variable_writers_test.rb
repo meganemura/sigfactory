@@ -85,6 +85,22 @@ class VariableWritersTest < Minitest::Test
     end
   end
 
+  def test_collection_conversions_depend_on_dup_on_the_records_array
+    writes = ["def rows.dup = :copy", "rows.define_singleton_method(:dup) { :copy }"]
+    reads = ["rows.dup", "rows.map(&:dup)", "rows.size"]
+    (writes + reads).each do |code|
+      Dir.mktmpdir do |root|
+        text = "class Clock; def read(customer); rows = customer.orders.records; #{code}; end; end"
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => text }, Shop.facts)
+        %w[to_a to_ary].each do |name|
+          assert_equal writes.include?(code), written.key?("Order::ActiveRecord_Associations_CollectionProxy##{name} calls dup"), code
+          refute written.key?("Order::ActiveRecord_Relation##{name} calls dup"), code
+        end
+        refute written.key?("Order::ActiveRecord_Associations_CollectionProxy#records calls dup"), code
+      end
+    end
+  end
+
   def test_a_shared_zone_list_affects_numeric_lookups_of_time_and_date
     readers = Sigfactory::Contracts.expand(Sigfactory::Contracts.shipped, Shop.facts.expansions).flat_map(&:typed)
     held = readers.select { _1.variables.include?("@zones") }.map { [_1.owner, _1.name] }

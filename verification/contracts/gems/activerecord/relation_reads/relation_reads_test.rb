@@ -25,6 +25,15 @@ class RelationReadsTest < Minitest::Test
     assert(given.each_value.all? { _1.fetch(:expands) == "models" })
   end
 
+  def test_copies_of_mutable_collection_records_depend_on_array_dup
+    MADE.each do |made|
+      LISTS.each do |name|
+        row = given.fetch("%{model}::#{made}##{name}")
+        assert_equal made.end_with?("CollectionProxy") && name != "records", row.fetch(:core, []).include?("Array#dup")
+      end
+    end
+  end
+
   def test_each_read_gives_its_kind
     results = given.to_h { |method, row| [method, row.fetch(:type).split(" | ").map { _1[/-> (\S+)\z/, 1] }.uniq] }
     LISTS.each { |read| MADE.each { assert_equal ["::Array[::%{model}]"], results.fetch("%{model}::#{_1}##{read}") } }
