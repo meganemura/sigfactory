@@ -121,6 +121,7 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :jobs, #: Set[String]
       :mailers, #: Hash[[String, String], Array[String]]
       :dynamic_constants, #: bool
       :outside_writes, #: Hash[String?, Set[String]]
@@ -560,7 +561,15 @@ module Sigfactory
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
         found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other rest relation yield].include?(claim.kind)
-        found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
+        if claim.kind == "argument"
+          missing = unmatched.fetch(claim.name, [])
+          if found.one? && found.first.last == UNSEEN && delivered_job?(claim, judged.jobs, judged.parents, missing, judged.seen[1])
+            found.clear
+          else
+            found.concat(missing.filter_map { |call| missed(claim, call) })
+          end
+        end
+
         # Compare a relative interface only after resolving its namespace.
         compared = claim.type.match?(/\A_[A-Z]\w*\z/) && type.start_with?("::") ? guard : claim
         said = claim.kind == "yield" ? roots.yields(claim) : rules.of(compared, line)
@@ -672,8 +681,37 @@ module Sigfactory
     end
 
     NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
-    # A mailer's instance action receives the class call's keywords.
-    # Only count calls identified by the existing delivery analysis.
+    # A failed direct call on a sibling cannot reach this job. Require
+    # independent evidence from every class delivery to the target.
+    #: (HandLines::Claim, Set[String], Hash[String, String?], Array[Parameters::Call], Array[Parameters::Call]) -> bool
+    def self.delivered_job?(claim, jobs, parents, missing, calls)
+      return false unless claim.name == "perform" && !claim.singleton && claim.number == 0
+
+      owner = "::#{claim.owner}"
+      parent = parents[claim.owner]
+      return false unless parent && jobs.include?(owner)
+      return false unless missing.all? do |call|
+        receiver = call.receiver_type.to_s
+        sibling = receiver.delete_prefix("(").delete_suffix(" | nil)")
+        sibling != owner && jobs.include?(sibling) && parents[sibling.delete_prefix("::")] == parent
+      end
+
+      seen = false
+      calls.each do |call|
+        route = case call.name
+                when "perform_now" then "::ActiveJob::Execution::ClassMethods#perform_now"
+                when "perform_later" then "::ActiveJob::Enqueuing::ClassMethods#perform_later"
+                else next
+                end
+        receiver = call.receiver_type.to_s
+        next if jobs.any? { |job| job != owner && receiver == "singleton(#{job})" }
+        return false unless receiver == "singleton(#{owner})" && call.kind == "typed" && call.reached == [route] && compatible_slot?(claim, call)
+        seen = true
+      end
+      seen
+    end
+
+    # Count only mailer calls identified by the existing delivery analysis.
     #: (HandLines::Claim, Hash[[String, String], Array[String]], Array[Parameters::Call]) -> bool
     def self.forwarded_keyword?(claim, mailers, calls)
       return false unless claim.kind == "argument" && !claim.singleton && !claim.number

@@ -1063,6 +1063,27 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_delivered_job_requires_identified_siblings_and_matching_deliveries
+    claim = Sigfactory::HandLines.claims("job.rbs" => "class PrintJob\n  def perform: (Integer count) -> void\nend\n").first
+    jobs = Set["::PrintJob", "::CopyJob", "::ChildJob"]
+    parents = { "PrintJob" => "Base", "CopyJob" => "Base", "ChildJob" => "PrintJob", "Other" => "Base" }
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 4, name: "perform_now", kind: "typed", receiver: "const",
+                                           receiver_type: "singleton(::PrintJob)", reached: ["::ActiveJob::Execution::ClassMethods#perform_now"],
+                                           arguments: [["lvar", "::Integer"]], keywords: {}, spread: nil)
+    failed = call.with(name: "perform", kind: "error", receiver_type: "(::CopyJob | nil)", reached: [])
+    check = ->(missing, *calls) { Sigfactory::Leaks.delivered_job?(claim, jobs, parents, [missing], calls) }
+    assert check.call(failed, call)
+    assert check.call(failed, call.with(name: "perform_later", reached: ["::ActiveJob::Enqueuing::ClassMethods#perform_later"]))
+    [nil, "::Other", "::ChildJob", "::PrintJob", "(::PrintJob | ::CopyJob)", "untyped"].each do |receiver|
+      refute check.call(failed.with(receiver_type: receiver), call)
+    end
+    refute check.call(failed)
+    refute check.call(failed, call.with(receiver_type: "singleton(::CopyJob)"))
+    refute check.call(failed, call, call.with(reached: ["::PrintJob.perform_now"]))
+    refute check.call(failed, call, call.with(receiver_type: "untyped"))
+    refute check.call(failed, call, call.with(arguments: [["lvar", "::String"]]))
+  end
+
   def test_only_identified_mailer_calls_supply_a_missing_keyword_observation
     claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def invite: (room: Integer) -> void\nend\n").first
     mailers = { ["::Desk", "invite"] => ["::Desk.invite", "::Desk::_Parameterized#invite"] }

@@ -7116,8 +7116,9 @@ module Sigfactory
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
         dynamic_constants = sources.each_value.any? { _1.match?(/\b(?:remove_const|const_missing|const_set|autoload)\b/) }
+        jobs = deliveries ? deliveries[:jobs].to_set(&:owner) : Set.new #: Set[String]
         mailers = deliveries ? deliveries[:mailers].to_h { |action| [[action.owner, action.name], action.forwarders] } : {} #: Hash[[String, String], Array[String]]
-        @judged = Leaks::Judged.new(mailers:, unchecked:, dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        @judged = Leaks::Judged.new(jobs:, mailers:, unchecked:, dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
