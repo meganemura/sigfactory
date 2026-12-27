@@ -51,14 +51,14 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 
 ## Traps
 
-- A clean draft can miss dynamic calls, indirect losses and circular evidence.
-- A gain can hide a loss. Compare individual positions and full diagnostics.
+- [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
+  overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
+- Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
 - [Candidate](empty-input.md) · A draft missed nil from a collection lookup.
   For Array#first, #last or #sample without arguments, check every caller, including tests.
   Unless the array is nonempty or a guard excludes nil, follow nil through each
   forwarded argument. Cover it in the contract or leave the position open.
-
 - When a call returns `untyped` despite known inputs, check the receiver, arguments and block result.
   A missing overload or an `untyped` return declaration can look like a checker limitation.
   Reproduce with the same declarations in both checkers, then compare generated signatures by position.
