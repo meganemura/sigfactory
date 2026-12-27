@@ -72,7 +72,7 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand, names)
+  def mirror(root, dir, hand, names = draft_names(hand))
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
