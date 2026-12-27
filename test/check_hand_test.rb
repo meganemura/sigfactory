@@ -6,6 +6,89 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_only_the_handwritten_owner_gets_an_assignment_hint_on_a_shared_line
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        generated = []
+        hand = []
+        source = []
+        [false, true].product([false, true], ["", "'船'; "]).each_with_index do |(wrong, reverse, prefix), i|
+          generated << "class Bag#{i}\n  @size: Integer\nend"
+          hand << "class Cart#{i}\n  @size: Integer\nend"
+          cart = "class Cart#{i}; def initialize = @size = #{wrong ? 'false' : '1'}; end"
+          bag = "class Bag#{i}; def initialize = @size = 'tea'; end"
+          source << prefix + (reverse ? [bag, cart] : [cart, bag]).join("; ")
+        end
+        File.write("sig/sigfactory/bag.rbs", generated.join("\n"))
+        File.write("sig/hand/cart.rbs", hand.join("\n"))
+        File.write("app/cart.rb", source.join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal %w[5 6 7 8], out.string.scan(/app\/cart.rb:(\d+):\d+:/).flatten, out.string
+      end
+    end
+  end
+
+  def test_assignment_hints_include_compound_and_multiple_writes
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        forms = ["@size = false", "@size ||= false", "@size = 1; @size &&= false",
+                 "@size, _ = false, 1", "_, @size = 1, false", "(_, @size), _ = [1, false], 1", "@size = 1; @size += 0.5"]
+        generated = []
+        hand = []
+        source = []
+        forms.product([:wrong, :correct, :generated]).each_with_index do |(body, kind), i|
+          owner = "Cart#{i}"
+          body = body.sub("false", "2").sub("0.5", "1") if kind == :correct
+          generated << "class #{owner}\n  def initialize: () -> void\nend"
+          (kind == :generated ? generated : hand) << "class #{owner}\n  @size: Integer\nend"
+          source << "class #{owner}; def initialize; #{body}; end; end"
+        end
+        File.write("sig/sigfactory/cart.rbs", generated.join("\n"))
+        File.write("sig/hand/cart.rbs", hand.join("\n"))
+        File.write("app/cart.rb", source.join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal [1, 4, 7, 10, 13, 16, 19], out.string.scan(/app\/cart.rb:(\d+):\d+: .*Cannot assign/).flatten.map(&:to_i), out.string
+      end
+    end
+  end
+
+  def test_incompatible_assignment_hints_at_handwritten_stores
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        generated = ["class Plain", "end", "class Linked", "end"]
+        hand = []
+        source = []
+        rejected = []
+        5.times do |i|
+          ["Plain?", "(Plain | Linked)?", "Object?", nil].each_with_index do |type, j|
+            owner = "Board#{i}Case#{j}"
+            generated.concat(["class #{owner}", "  @rows: Plain?", "end"]) unless type
+            hand << "class #{owner}"
+            hand << "  @rows: #{type}" if type
+            hand.concat(["  def rows: () -> (Plain | Linked)", "  def display: () -> void", "end"])
+            source.concat(["class #{owner}", "  def rows = Linked.new", "  def display"])
+            rejected << source.size + 1 if j.zero?
+            source.concat(["    @rows = #{'(' * i}rows#{')' * i}", "    nil", "  end", "end"])
+          end
+        end
+        File.write("sig/sigfactory/board.rbs", generated.join("\n"))
+        File.write("sig/hand/board.rbs", hand.join("\n"))
+        File.write("app/board.rb", source.join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal rejected, out.string.scan(/app\/board.rb:(\d+):\d+:/).flatten.map(&:to_i), out.string
+      end
+    end
+  end
+
   def test_reflective_test_writes_only_ask_about_matching_handwritten_stores
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
@@ -86,6 +169,42 @@ class CheckHandTest < Minitest::Test
         assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
         assert_includes out.string, "the checker followed no value"
         refute_includes out.string, "Review Array#sample"
+      end
+    end
+  end
+
+  def test_a_scalar_id_can_reveal_a_nil_read_hidden_by_an_array_overload
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", <<~RBS)
+          class Box
+          end
+          class User
+            def self.find: (Integer | String) -> User
+                         | (Array[Integer]) -> Array[User]
+            def count: () -> Integer?
+            def count=: (Integer) -> Integer
+          end
+        RBS
+        ids = ["Integer", "String", "Integer | String"]
+        reads = ["user.count + 1", "user.count += 1", "user.count.to_i + 1", "(user.count || 0) + 1"]
+        cases = ids.product(reads, %w[id user_id])
+        body = cases.map.with_index do |(_, read, key), i|
+          "  def item#{i}(#{key}:); user = User.find(#{key}); #{read}; end"
+        end
+        draft = cases.map.with_index do |(id, _, key), i|
+          "  def item#{i}: (#{key}: (#{id} | Array[Integer])) -> void"
+        end
+        text = ["class Box", *draft, "end"].join("\n")
+        File.write("sig/hand/box.rbs", text)
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map { |i| i + 2 if reads.take(2).include?(cases[i][1]) }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review find/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("sig/hand/box.rbs")
       end
     end
   end
@@ -204,6 +323,84 @@ class CheckHandTest < Minitest::Test
         assert_includes out.string, "lib/item.rb:"
         refute_includes out.string, "MonitorMixin"
         refute_includes out.string, "none of it is checked"
+      end
+    end
+  end
+
+  def test_only_a_surviving_generic_writer_of_the_same_owner_and_kind_questions_a_reader
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[sig/sigfactory sig/hand])
+        types = ["String", "Integer", "bool?", "String | Symbol"]
+        cases = types.product(["generic", "bounded", "other", "class", "replaced", "typed"])
+        draft = []
+        generated = []
+        cases.each_with_index do |(type, kind), i|
+          draft << "class Box#{i}\n  def value: () -> (#{type})"
+          draft << "  def value=: (#{type}) -> (#{type})" if kind == "replaced"
+          draft << "end"
+          signature = case kind
+                      when "bounded" then "[V < String] (V) -> V"
+                      when "typed" then "(Integer) -> Integer"
+                      else "[Value] (Value) -> Value"
+                      end
+          owner = kind == "other" ? "Other" : "Box"
+          generated << "class #{owner}#{i}\n  def #{'self.' if kind == 'class'}value=: #{signature}\nend"
+        end
+        hand = { "sig/hand/box.rbs" => draft.join("\n") }
+        File.write("sig/sigfactory/box.rbs", generated.join("\n"))
+        Dir.mktmpdir do |dir|
+          writers = {}
+          CheckHand.mirror(root, dir, hand, writers:)
+          reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand))
+          assert_equal %w[0 6 12 18], reviews.map { _1[/Box(\d+)#value/, 1] }, reviews.join("\n")
+        end
+      end
+    end
+  end
+
+  def test_a_safe_call_on_a_literal_cannot_add_nil_to_a_boolean_result
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\n  def maybe: () -> Integer?\nend\n")
+        valid = ["1&.even?", "(2)&.odd?", "'a'&.empty?", "false&.nil?", ":a&.nil?", "true&.nil?",
+                 "[1]&.empty?", "{a: 1}&.empty?", "1.2&.zero?", "0&.even?"]
+        invalid = ["1&.to_s", "maybe&.even?", "maybe&.odd?", "maybe&.zero?", "maybe&.positive?",
+                   "'a'&.length", "1&.to_f", "1&.wrong", "[1]&.length", "{a: 1}&.size"]
+        cases = valid + invalid
+        body = cases.map.with_index { |call, i| "  def check#{i} = #{call}" }
+        draft = cases.each_index.map { |i| "  def check#{i}: () -> bool" }
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal (12..21).to_a, out.string.scan(/lib\/box.rb:(\d+):\d+:/).flatten.map(&:to_i).uniq.sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
+  def test_a_safe_call_returned_through_locals_can_still_be_nil
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def items: () -> untyped\nend\n")
+        calls = ["items&.include?(1)", "items&.empty?", "items&.any?", "items&.nil?"]
+        exposed = ["y = x", "(y = x)", "x", "return x", "(x)", "y = x; y", "y = (x); return (y)"]
+        protected = ["!!x", "x || false", "x = false; x", "x ||= false; x", "return false unless x; x", "!x.nil?", "x ? true : false"]
+        cases = calls.product(exposed + protected)
+        body = cases.map.with_index { |(call, last), i| "  def check#{i}; x = #{call}; #{last}; end" }
+        draft = cases.each_index.map { |i| "  def check#{i}: () -> bool" }
+        File.write("lib/cart.rb", ["class Cart", *body, "end"].join("\n"))
+        File.write("sig/hand/cart.rbs", ["class Cart", *draft, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map { |i| i + 2 if exposed.include?(cases[i].last) }
+        assert_equal expected, out.string.lines.grep(/Review &\./).map { _1.split(":")[1].to_i }.sort
       end
     end
   end
@@ -355,6 +552,301 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_fallback_lists_can_both_be_empty
+    missing = ["x.first || y.first", "x.first || y.last", "x.first || y[0]", "x.first || (y.first || x.last)",
+               "v = x.first; v ||= y.first", "v = x.first; v ||= y.first; v",
+               "x.empty? ? y.first : x.first", "if x.empty?; 'ok'; else; x.clear; x.last; end",
+               "x.empty? ? 'ok' : y.first", "x.empty? ? 'ok' : x[2]"]
+    safe = ["x.first || 'ok'", "x.first || 'ok' || y.last", "x.first || ['ok'].first",
+            "v = x.first; v ||= 'ok'", "v = x.first; v ||= 'ok'; v",
+            "x.first || y.first || 'ok'", "x.empty? ? 'ok' : x.first", "x.first || (y.first || 'ok')",
+            "x.first || (y.empty? ? 'ok' : y.first)", "unless x.empty?; x.last; else; 'ok'; end"]
+    assert_list_reviews(missing, safe)
+  end
+
+  def test_only_an_immediate_read_of_the_nonempty_list_is_protected
+    guard = "return 'ok' if x.empty?; "
+    missing = ["y.first", "x.clear; x.first", "x[2]", "x[-2]", "x.shift; x.last"].map { guard + _1 }
+    missing += ["return x.first if x.empty?; 'ok'", "return 'ok' unless x.empty?; x.first",
+               "return 'ok' if y.empty?; x.first", "if x.empty?; return 'ok'; else; x.clear; end; x.last"]
+    safe = %w[first last sample shift min max at(0) slice(-1) delete_at(0) slice!(-1)].map { guard + "x.#{_1}" }
+    safe += [guard + "x[0]", guard + "x[-1]", guard + "return x.first",
+             "return x.first unless x.empty?; 'ok'", "x.empty? ? 'ok' : x[0]", "x.empty? ? 'ok' : x.sample"]
+    assert_list_reviews(missing, safe)
+  end
+
+  def test_a_local_can_carry_a_pick_out_of_a_branch
+    missing = [
+      "v = 'ok'; v = x.first if y.empty?; v",
+      "v = 'ok'; v = x.first unless y.empty?; v",
+      "v = 'ok'; if y.empty?; v = x.first; else; v = y.last; end; v",
+      "v = x.first; v = 'ok' if y.empty?; v",
+      "v = 'ok'; v = x.first if x.empty?; v",
+      "v = y.empty? ? x.first : 'ok'; v",
+      "v = 'ok'; v = x.first if y.empty?; return v",
+      "v = 'ok'; if y.empty?; return v; elsif x.empty?; v = x.last; end; v",
+      "v = 'ok'; unless x.empty?; x.clear; v = x.first; end; v",
+      "v = 'ok'; if y.empty?; v = x.first; end; w = v; w"
+    ]
+    safe = [
+      "v = x.first; v = 'ok' if v.nil?; v",
+      "v = 'ok'; v = x.first unless x.empty?; v",
+      "v = 'ok'; if x.empty?; v = 'ok'; else; v = x.first; end; v",
+      "v = 'ok'; v = x.first if y.empty?; v = 'ok'; v",
+      "v = 'ok'; v = x.first if y.empty?; v || 'ok'",
+      "v = x.empty? ? 'ok' : x.first; v",
+      "v = 'ok'; if y.empty?; v = x.first; return 'ok'; end; v",
+      "v = 'ok'; if y.empty?; v = x.first; v = 'ok'; end; v",
+      "v = 'ok'; v = x.first if y.empty?; return 'ok' unless v; v",
+      "v = x.first; if y.empty?; v = 'ok'; else; v = 'other'; end; v"
+    ]
+    assert_list_reviews(missing, safe)
+  end
+
+  def assert_list_reviews(missing, safe)
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        cases = (missing + safe).product(["String", "String?"])
+        draft = cases.map.with_index { |(_, result), i| "  def item#{i}: (Array[String], Array[String]) -> #{result}" }
+        body = cases.map.with_index { |(expr, _), i| "  def item#{i}(x, y); #{expr}; end" }
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = missing.each_index.map { |i| 2 + 2 * i }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_a_hash_alias_can_remove_a_key_before_a_draft_read
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        edits = ["other.clear", "other.delete(:a)", "other.shift", "other.replace({b: 2})"]
+        controls = ["other.delete(:b)", "other.replace({a: 4})", "other.clear; other[:a] = 3",
+                    "other = {b: 2}; other.clear", "other.delete(:z)", "other.clear; h = {a: 3}"]
+        cases = (edits + controls).product(["h", "h.dup", "h.clone", "(h)"], ["h[:a]", "return h[:a]", "h[:a] || 0", "v = h[:a]; v", "other[:a]"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        expected = []
+        body = cases.map.with_index do |(edit, source, read), i|
+          missing = edits.include?(edit) && !source.include?(".") && !read.include?("||")
+          missing = edits.include?(edit) || edit.include?("other = ") || edit.include?("h = ") if read == "other[:a]"
+          expected << i + 2 if missing
+          "  def item#{i}; h = {a: 1, b: 2}; other = #{source}; #{edit}; #{read}; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_hash_aliases_with_boolean_values_and_literal_keys
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        entries = %w[true false nil 1.5 :a 1 -1 'a'].map { |key| [key, 1, "Integer"] }
+        entries += [true, false].map { |value| [":a", value, "bool"] }
+        cases = entries.product(["clear", "delete(KEY)", "shift", "replace({})"], ["h", "h.dup", "h.clone"])
+        draft = cases.map.with_index { |((_, _, type), _, _), i| "  def item#{i}: () -> #{type}" }
+        body = cases.map.with_index do |((key, value, _), edit, source), i|
+          "  def item#{i}; h = {#{key} => #{value}}; other = #{source}; other.#{edit.sub('KEY', key)}; h[#{key}]; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map { |i| i + 2 if cases[i].last == "h" }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_unrelated_literals_do_not_forget_a_hash_or_keep_an_overwritten_alias
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        inserts = ["nil", "1", "true", ":ok", "'fine'", "h", "x = 1", "x = nil", "x = []", "x = [h, 1]", "x = {item: h}", "x = (1)"]
+        cases = inserts.product(["h", "h.dup"], ["", "other = nil;"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(insert, source, reset), i|
+          "  def item#{i}; h = {a: 1}; other = #{source}; #{insert}; #{reset} h.default_proc = ->(_,_) { 'tea' }; other&.[](:x) || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map { |i| i + 2 if cases[i][1] == "h" && cases[i].last.empty? }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_a_captured_default_is_a_question_only_for_a_possible_mismatch
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        cases = ["[]", "[1]", "items"].product(["h", "h.dup"], [":a", ":missing"], ["'tea'", "1"])
+        draft = cases.each_index.map { |i| "  def item#{i}: (Array[Integer]) -> Integer" }
+        body = cases.map.with_index do |(source, copy, key, value), i|
+          "  def item#{i}(items); h = {a: 1}; other = #{copy}; #{source}.each { h.default_proc = ->(_,_) { #{value} } }; other[#{key}] || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        assert_equal [12, 20], out.string.scan(/box\.rb:(\d+):\d+: Review Hash#default: Does each yield/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_a_filter_writes_the_default_only_if_it_yields
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        cases = %w[select filter reject].product([true, false], ["{}", "{a: 1}", "{a: 1, b: 2}"], %w[h copy])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(method, value, source, read), i|
+          "  def item#{i}; h = #{source}; copy = h.#{method} { h.default_proc = ->(_,_) { 'tea' }; #{value} }; #{read}[:x] || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map { |i| i + 2 if cases[i][2] != "{}" && cases[i].last == "h" }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_filters_make_a_new_hash_without_the_original_default
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        cases = %w[select filter reject].product([true, false], ["h[:x]", "copy[:a]", "copy[:x]", "copy[:x] || 1"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(method, value, read), i|
+          "  def item#{i}; h = {a: 1}; h.default = 2; copy = h.#{method} { #{value} }; #{read}; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map do |i|
+          method, value, read = cases[i]
+          dropped = method == "reject" ? value : !value
+          i + 2 if read == "copy[:x]" || (read == "copy[:a]" && dropped)
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
+  def test_a_derived_hash_may_keep_the_default_of_the_original
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        copies = ["h.compact", "h.to_h", "h.to_hash", "h.merge({})", "h.merge({missing: 4})", "h.dup", "h.clone",
+                  "h.merge(b: 2)", "h.merge({b: 2})", "h.merge(missing: 4)", "h.merge(**{b: 2})", "h.merge(**{missing: 4})",
+                  "h.merge(**{b: 2}, c: 3)", "h.merge({**{b: 2}, c: 3})"]
+        edits = ["", "h.default = 4;", "copy.default = 5;"]
+        cases = copies.product(edits, ["missing", "a", "b"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(copy, edit, key), i|
+          "  def item#{i}; h = {a: 1, b: nil}; h.default_proc = ->(h,k) { 'tea' }; copy = #{copy}; #{edit} copy[:#{key}] || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map do |i|
+          copy, edit, key = cases[i]
+          next if edit.start_with?("copy") || (%w[h.to_h h.to_hash].include?(copy) && !edit.empty?)
+
+          i + 2 if (key == "missing" && !copy.include?("missing:")) || (key == "b" && copy == "h.compact")
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
+  def test_replace_copies_a_default_but_does_not_share_later_writes
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        defaults = ["", "donor.default = 7;", "donor.default_proc = ->(h,k) { 'tea' };"]
+        cases = defaults.product(["h", "h.dup", "h.clone"], ["", "donor.default = 3;", "other.default = 9;", "other.clear;"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(write, source, later), i|
+          "  def item#{i}; h = {a: 1}; h.default = 4; donor = {b: 2}; #{write} other = #{source}; other.replace(donor); #{later} h[:missing]; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map do |i|
+          write, source, later = cases[i]
+          i + 2 if source == "h" && !write.include?("7") && !later.start_with?("other.default")
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
+  def test_a_missing_key_uses_the_default_of_its_own_hash
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        writes = ["default_proc = ->(h,k) { 'tea' }", "default_proc = ->(h,k) { 2 }", "default = 2"]
+        cases = writes.product(["h", "h.dup", "h.clone"], ["h[:b]", "h[:b] || 0", "h.fetch(:b, 1)", "h[:a]"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(write, source, read), i|
+          "  def item#{i}; h = {a: 1}; other = #{source}; other.#{write}; #{read}; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map do |i|
+          write, source, read = cases[i]
+          wrong = source == "h" ? write.include?("tea") && read.start_with?("h[:b]") : read == "h[:b]"
+          i + 2 if wrong
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
   def test_missing_keys_in_a_visible_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
@@ -389,10 +881,26 @@ class CheckHandTest < Minitest::Test
         more = [".shift", ".min { |a, b| a <=> b }", ".max { |a, b| a <=> b }", ".sample(random: Random.new)"]
         missing.concat(more.map { "[2].drop(1)#{_1}" })
         safe.concat(more.map { "[2]#{_1}" })
+        %w[.dup .clone .dup.freeze .freeze.dup .clone.dup].each do |copy|
+          missing.concat(["[2]#{copy}[1]", "[2].drop(1)#{copy}.first"])
+          missing.concat(["[[1].pop(0).first]#{copy}[0]", "[[1].pop(0).first]#{copy}.first"])
+          safe.concat(["[2]#{copy}[0]", "[2]#{copy}.first"])
+        end
         missing << "label = 'caf\u00e9'; [2][1]"
         missing << "label = 'caf\u00e9'; return [2].at(-2)"
         safe << "[2][0]; { 1 => 2 }[1]"
         safe << "[2].drop(1)[0] || 0"
+        %w[.first .last [0] [-1]].product(["", ".dup", ".clone"]).each do |read, outer|
+          prefix = "row = [1]; rows = [row]#{outer}; item = rows#{read}"
+          missing << "#{prefix}; row.clear; item#{read}"
+          missing << "#{prefix}.dup; item.clear; item#{read}"
+          missing << "#{prefix}.clone; item.clear; item#{read}"
+          missing << "#{prefix}.dup; row.clear; item[1]"
+          missing << "#{prefix}; item[1]"
+          safe << "#{prefix}; item#{read}"
+          safe << "#{prefix}.dup; row.clear; item#{read}"
+          safe << "#{prefix}.clone; row.clear; item#{read}"
+        end
         examples = missing + safe
         draft = examples.each_index.map { |i| "  def item#{i}: () -> Integer" }
         body = examples.map.with_index { |example, i| "  def item#{i}; #{example}; end" }

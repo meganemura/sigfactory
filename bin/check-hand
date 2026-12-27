@@ -47,7 +47,7 @@ module CheckHand
         members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", draft:, &block)
       when RBS::AST::Members::MethodDefinition
         next if node.overloading?
-        yield [outer, node.kind, node.name], node.location
+        yield [outer, node.kind, node.name], node.location, node
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         # A draft can replace several generated members. Never erase a
         # whole generated attribute just because one of its parts matches.
@@ -71,10 +71,15 @@ module CheckHand
     members(RBS::Parser.parse_signature(buffer).last, draft:, &block)
   end
 
-  def overlay(path, text, names)
+  def overlay(path, text, names, writers: nil)
     copy = text.dup
-    declarations(path, text) do |key, at|
-      next unless names.include?(key)
+    declarations(path, text) do |key, at, member|
+      unless names.include?(key)
+        if writers && path.start_with?("sig/sigfactory/") && key.last.to_s.end_with?("=") && generic_writer?(member)
+          writers[key] = "#{path}:#{at.start_line}"
+        end
+        next
+      end
 
       # RBS locations are character offsets. Preserve lines and columns for
       # diagnostics on the declarations that stay in the file.
@@ -98,14 +103,14 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand, names = draft_names(hand))
+  def mirror(root, dir, hand, names = draft_names(hand), writers: nil)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
     Dir.glob("sig/**/*.rbs", base: root).each do |path|
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
-      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names) }
+      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:) }
       File.write(target, text)
     end
   end
@@ -137,10 +142,11 @@ module CheckHand
   # Limit hash reviews to lookups on a visible table or a freshly
   # filtered mapping. A hash supplied by the caller may have a default.
   def literal_key(node)
+    node = unwrapped(node)
     case node
-    when Prism::SymbolNode then [:symbol, node.unescaped]
-    when Prism::StringNode then [:string, node.unescaped]
-    when Prism::IntegerNode then [:integer, node.value]
+    when Prism::StringNode, Prism::SymbolNode then [node.type, node.unescaped]
+    when Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode, Prism::ImaginaryNode then [node.type, node.value]
+    when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then [node.type]
     end
   end
 
@@ -164,15 +170,146 @@ module CheckHand
     end
   end
 
+  # Track insertion order for shift. A simple alias shares the same
+  # keys and default. Hash#dup and #replace copy both. Stop at a branch or unknown effect.
+  def table_keys(tables, node)
+    node = unwrapped(node)
+    return unless node.is_a?(Prism::HashNode) || node.is_a?(Prism::KeywordHashNode)
+
+    # Track only which values are nil, so compact can drop their keys.
+    node.elements.each_with_object({}) do |entry, keys|
+      if entry.is_a?(Prism::AssocSplatNode)
+        source = assigned_keys(tables, entry.value) or return
+        keys.merge!(source)
+        next
+      end
+      return unless entry.is_a?(Prism::AssocNode) && (entry.value.static_literal? || entry.value.is_a?(Prism::StringNode))
+
+      key = literal_key(entry.key) or return
+      keys[key] = entry.value.is_a?(Prism::NilNode) ? nil : true
+    end
+  end
+
+  def assigned_keys(tables, source, defaults: false)
+    source = unwrapped(source)
+    case source
+    when Prism::LocalVariableReadNode then tables[source.name]
+    when Prism::HashNode, Prism::KeywordHashNode then table_keys(tables, source)
+    when Prism::CallNode
+      original = unwrapped(source.receiver)
+      return unless original.is_a?(Prism::LocalVariableReadNode)
+
+      table = tables[original.name] or return
+      if source.block
+        # A filter builds a new hash with no default. Only follow a
+        # constant predicate and known, repeatable default assignments.
+        return unless %i[select filter reject].include?(source.name) && !source.arguments
+
+        block = source.block
+        return unless block.is_a?(Prism::BlockNode) && !block.parameters
+        return unless block.body.is_a?(Prism::StatementsNode)
+
+        *writes, last = block.body.body
+        return if !defaults && !writes.empty?
+
+        # A filter yields once per entry. Repeating a fixed assignment
+        # has the same effect as the final iteration; empty inputs skip it.
+        writes.each do |write|
+          literal = literal_default(write) or return
+          target = tables[write.receiver.name] or return
+          target.default = literal unless table.empty?
+        end
+        predicate = unwrapped(last)
+        return unless literal_key(predicate)
+
+        keep = !predicate.is_a?(Prism::NilNode) && !predicate.is_a?(Prism::FalseNode)
+        keep = !keep if source.name == :reject
+        return table.select { keep }
+      end
+      if source.name == :merge
+        args = source.arguments&.arguments || []
+        others = args.map { |arg| assigned_keys(tables, arg) or return }
+        return table.merge(*others)
+      end
+      return if source.arguments
+
+      case source.name
+      when :to_h, :to_hash then table
+      when :dup, :clone then table.dup
+      when :compact then table.compact
+      end
+    end
+  end
+
+  # Literal expressions and reads of locals do not invalidate other
+  # bindings. Do not use this for calls, interpolations or nested writes.
+  def inert?(node)
+    node = unwrapped(node)
+    return true if node.is_a?(Prism::LocalVariableReadNode) || literal_key(node)
+    return node.elements.all? { inert?(_1) } if node.is_a?(Prism::ArrayNode)
+    return node.elements.all? { _1.is_a?(Prism::AssocNode) && literal_key(_1.key) && inert?(_1.value) } if node.is_a?(Prism::HashNode)
+
+    false
+  end
+
+  def update_tables(tables, statement, defaults: false)
+    if statement.is_a?(Prism::LocalVariableWriteNode)
+      keys = assigned_keys(tables, statement.value, defaults:)
+      return tables[statement.name] = keys if keys
+      return tables.delete(statement.name) if inert?(statement.value)
+    elsif inert?(statement)
+      return
+    elsif statement.is_a?(Prism::CallNode) && !statement.block
+      receiver = unwrapped(statement.receiver)
+      keys = tables[receiver.name] if receiver.is_a?(Prism::LocalVariableReadNode)
+      if keys
+        args = statement.arguments&.arguments || []
+        case statement.name
+        when :clear then return keys.clear if args.empty?
+        when :shift then return keys.shift if args.empty?
+        when :delete
+          key = literal_key(args.first) if args.one?
+          return keys.delete(key) if key
+        when :replace
+          replacement = assigned_keys(tables, args.first) if args.one?
+          return keys.replace(replacement) if replacement
+        end
+      end
+    end
+    tables.clear
+  end
+
   # Compare only values that cross a handwritten boundary. The global
   # switch also affects unrelated calls elsewhere in the same method.
-  def pick_name(value, picks, locals, previous)
+  def pick_name(value, picks, locals, previous, tables = {})
     value = unwrapped(value)
     value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
+    if value.is_a?(Prism::IfNode) || value.is_a?(Prism::UnlessNode)
+      each_arm(value) do |body, guard|
+        next unless body&.body&.one?
+
+        read = body.body.first
+        next if guard && nonempty_pick?(guard, read)
+
+        name = pick_name(read, picks, locals, nil)
+        return name if name
+      end
+      return
+    end
+
     # A missing entry short-circuits the expression to nil, including
     # when the right side would have replaced it.
     conditional = value.is_a?(Prism::AndNode)
     value = unwrapped(value.left) while value.is_a?(Prism::AndNode)
+    return pick_name(value.value, picks, locals, previous, tables) if value.is_a?(Prism::LocalVariableOrWriteNode)
+
+    # Both choices can be empty. A concrete default ends the chain.
+    if value.is_a?(Prism::OrNode)
+      return unless pick_name(value.left, picks, locals, previous, tables)
+
+      return pick_name(value.right, picks, locals, previous, tables)
+    end
+
     return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
 
     assignment = value.is_a?(Prism::IndexAndWriteNode)
@@ -183,6 +320,10 @@ module CheckHand
     arguments = value.arguments&.arguments || []
     if owner == :hash
       receiver = unwrapped(value.receiver)
+      if receiver.is_a?(Prism::LocalVariableReadNode) && arguments.one? && (keys = tables[receiver.name])
+        key = literal_key(arguments.first)
+        return :hash_lookup if key && !keys.include?(key)
+      end
       # Only follow an adjacent assignment in this same statement list.
       # A branch in between may already have checked the key.
       receiver = previous.value if receiver.is_a?(Prism::LocalVariableReadNode) && previous&.name == receiver.name
@@ -203,40 +344,223 @@ module CheckHand
     name
   end
 
-  # Follow straight-line assignments into branches, keeping assignments
-  # made inside a branch local to that path. Do not enter nested methods.
-  def returned_picks(statements, method, picks, sites, locals = {}, final: true)
-    return unless statements
+  def local_assignment?(node)
+    node.is_a?(Prism::LocalVariableWriteNode) || node.is_a?(Prism::LocalVariableOrWriteNode)
+  end
 
+  # Include the implicit path through an if without an else. Only the
+  # immediate nonempty arm can use the empty-list check.
+  def each_arm(branch)
+    guard = nil
+    while branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::UnlessNode)
+      positive = branch.is_a?(Prism::IfNode)
+      yield branch.statements, positive ? nil : branch.predicate
+      guard = positive ? branch.predicate : nil
+      branch = positive ? branch.subsequent : branch.else_clause
+    end
+    yield branch&.statements, guard
+  end
+
+  def nonempty_pick?(test, read)
+    return false unless test.is_a?(Prism::CallNode) && test.name == :empty?
+    return false if test.safe_navigation? || test.arguments || test.block
+    return false unless test.receiver.is_a?(Prism::LocalVariableReadNode)
+
+    if read.is_a?(Prism::ReturnNode)
+      return false unless read.arguments&.arguments&.one?
+
+      read = read.arguments.arguments.first
+    end
+    read = unwrapped(read)
+    read = unwrapped(read.value) if read.is_a?(Prism::LocalVariableWriteNode)
+    return false unless read.is_a?(Prism::CallNode) && !read.block
+    return false unless read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == test.receiver.name
+
+    # One element suffices only at the first and last positions.
+    return PICKS.include?(read.name.to_s) && !read.arguments unless INDEXED.include?(read.name.to_s)
+    return false unless read.arguments&.arguments&.one?
+
+    index = unwrapped(read.arguments.arguments.first)
+    index.is_a?(Prism::IntegerNode) && [0, -1].include?(index.value)
+  end
+
+  def empty_exit?(branch)
+    branch.is_a?(Prism::IfNode) && !branch.subsequent && branch.statements&.body&.one? &&
+      branch.statements.body.first.is_a?(Prism::ReturnNode)
+  end
+
+  # A local can carry a pick out of any arm that reaches the next
+  # statement. Assignments replace earlier values on their own path.
+  def returned_picks(statements, method, picks, sites, locals = {}, final: true, guard: nil)
+    return locals unless statements
+
+    tables = {}
     previous = nil
-    statements.body.each do |statement|
+    statements.body.each_with_index do |statement, i|
       last = final && statement.equal?(statements.body.last)
+      prior = statements.body[i - 1] if i.positive?
+      test = guard if statements.body.one?
+      test = prior.predicate if prior && empty_exit?(prior)
+      protected_read = test && nonempty_pick?(test, statement)
       case statement
       when Prism::ReturnNode
         values = statement.arguments&.arguments || []
-        if values.one? && (name = pick_name(values.first, picks, locals, previous))
+        if !protected_read && values.one? && (name = pick_name(values.first, picks, locals, previous, tables))
           at = statement.keyword_loc
           sites[[at.start_line, at.start_character_column, "Ruby::ReturnTypeMismatch"]] = name
         end
+        return nil
       when Prism::IfNode, Prism::UnlessNode
-        branch = statement
-        while branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::UnlessNode)
-          returned_picks(branch.statements, method, picks, sites, locals.dup, final: last)
-          branch = branch.is_a?(Prism::IfNode) ? branch.subsequent : branch.else_clause
+        continuing = []
+        each_arm(statement) do |body, check|
+          path = returned_picks(body, method, picks, sites, locals.dup, final: last, guard: check)
+          continuing << path if path
         end
-        returned_picks(branch.statements, method, picks, sites, locals.dup, final: last) if branch
+        return nil if continuing.empty?
+
+        locals = continuing.reduce { |left, right| left.merge(right) { |_, a, b| a || b } }
       else
-        name = pick_name(statement, picks, locals, previous)
-        locals[statement.name] = name if statement.is_a?(Prism::LocalVariableWriteNode)
+        name = pick_name(statement, picks, locals, previous, tables) unless protected_read
+        locals[statement.name] = name if local_assignment?(statement)
         if last && name
           sites[[method.start_line, method.start_character_column, "Ruby::MethodBodyTypeMismatch"]] = name
         end
       end
+      update_tables(tables, statement)
       previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
+    end
+    locals
+  end
+
+  # Store source text only. Never run an application's default proc.
+  def literal_default(write)
+    return unless write.is_a?(Prism::CallNode) && %i[default= default_proc=].include?(write.name) && !write.block
+    return unless write.receiver.is_a?(Prism::LocalVariableReadNode)
+    return unless write.arguments&.arguments&.one?
+
+    literal = write.arguments.arguments.first
+    if write.name == :default_proc=
+      return unless literal.is_a?(Prism::LambdaNode) && literal.body.is_a?(Prism::StatementsNode) && literal.body.body.one?
+
+      literal = literal.body.body.first
+    end
+    return unless literal_key(literal)
+    return if literal.slice.include?("\n") || literal.slice.start_with?("<<")
+
+    literal.slice
+  end
+
+  def default_read(method, picks)
+    *prefix, result = method.body.body
+    read = unwrapped(result)
+    read = unwrapped(read.left) if read.is_a?(Prism::OrNode)
+    return unless read.is_a?(Prism::CallNode) && read.name == :[] && !read.block
+    return unless read.receiver.is_a?(Prism::LocalVariableReadNode) && read.arguments&.arguments&.one?
+    return unless picks[[read.location.start_line, read.location.start_character_column, "[]"]] == :hash
+
+    tables = {}
+    return unless read.location.start_line == read.location.end_line
+
+    # Test a possible default on a temporary copy only. A block may
+    # never run, so report the conditional result separately.
+    conditional = false
+    written = false
+    prefix.each do |statement|
+      if statement.equal?(prefix.last) && statement.is_a?(Prism::CallNode) && statement.name == :each
+        block = statement.block
+        return unless block.is_a?(Prism::BlockNode) && !block.parameters
+        return unless block.body.is_a?(Prism::StatementsNode) && block.body.body.one?
+
+        collection = unwrapped(statement.receiver)
+        return if collection.is_a?(Prism::ArrayNode) && collection.elements.empty?
+        return if collection.is_a?(Prism::HashNode) && collection.elements.empty?
+
+        write = block.body.body.first
+        value = literal_default(write) or return
+        target = tables[write.receiver.name] or return
+        return unless target.equal?(tables[read.receiver.name])
+
+        target.default = value
+        conditional = true
+        written = true
+        next
+      end
+      if (literal = literal_default(statement))
+        target = tables[statement.receiver.name] or return
+        target.default = literal
+        written = true
+      else
+        update_tables(tables, statement, defaults: true)
+        written = false if tables.empty?
+      end
+    end
+    keys = tables[read.receiver.name] or return
+    return unless written || keys.default
+    key = literal_key(read.arguments.arguments.first) or return
+    return if keys.include?(key)
+
+    [read.location, keys.default || "nil", conditional]
+  end
+
+  # Only the inner copy detaches the row. If that copy is used before
+  # the read, it may have been emptied or passed to another method.
+  def untouched_row?(prefix, assignment, source, read)
+    index = prefix.index(assignment)
+    return false unless index && index >= 2
+
+    row, rows = prefix[index - 2, 2]
+    return false unless [row, rows].all? { _1.is_a?(Prism::LocalVariableWriteNode) }
+    return false unless literal_choice?(row.value, read.arguments&.arguments&.first)
+    return false unless source.is_a?(Prism::CallNode) && !source.block
+    return false unless source.receiver.is_a?(Prism::LocalVariableReadNode) && source.receiver.name == rows.name
+    if %i[at []].include?(source.name)
+      return false unless source.arguments&.arguments&.one?
+
+      slot = source.arguments.arguments.first
+      return false unless slot.is_a?(Prism::IntegerNode) && [0, -1].include?(slot.value)
+    else
+      return false unless %i[first last].include?(source.name) && !source.arguments
+    end
+
+    list = literal_array(rows.value)
+    return false unless list && list.elements.one?
+    element = list.elements.first
+    return false unless element.is_a?(Prism::LocalVariableReadNode) && element.name == row.name
+
+    prefix.drop(index + 1).all? do |statement|
+      statement.is_a?(Prism::CallNode) && statement.name == :clear && !statement.block && !statement.arguments &&
+        statement.receiver.is_a?(Prism::LocalVariableReadNode) && statement.receiver.name != assignment.name
     end
   end
 
-  def pick_sites(text, calls, names, results, picks)
+  # With implicit nil enabled, an earlier read may make the receiver
+  # optional. The checker then reports NoMethod and loses the result
+  # type. Test nil at the return boundary on a temporary copy instead.
+  def nested_read(method, picks)
+    *prefix, last = method.body.body
+    read = unwrapped(last)
+    return unless read.is_a?(Prism::CallNode) && !read.block && read.message_loc
+    return unless read.location.start_line == read.location.end_line
+    return unless picks[[read.location.start_line, read.location.start_character_column, read.name.to_s]] == :array
+    return unless pick_name(read, picks, {}, nil)
+
+    receiver = unwrapped(read.receiver)
+    if receiver.is_a?(Prism::LocalVariableReadNode)
+      assignment = prefix.reverse.find { |s| s.is_a?(Prism::LocalVariableWriteNode) && s.name == receiver.name }
+      return unless assignment
+
+      receiver = unwrapped(assignment.value)
+      copied = receiver.is_a?(Prism::CallNode) && %i[dup clone].include?(receiver.name) && !receiver.arguments && !receiver.block
+      receiver = unwrapped(receiver.receiver) if copied
+      return if (copied || assignment.equal?(prefix.last)) && untouched_row?(prefix, assignment, receiver, read)
+    end
+    return unless receiver.is_a?(Prism::CallNode)
+    return unless pick_name(receiver, picks, {}, nil)
+
+    [read.location, "nil", false, read]
+  end
+
+  def pick_sites(text, calls, names, results, picks, defaults)
     targets = calls.select { |c| c.reached.any? { names.include?(_1) } }.to_set { [_1.line, _1.name] }
     nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value)
     sites = {}
@@ -247,10 +571,14 @@ module CheckHand
       next unless bodies.include?([node.location.start_line, node.name.to_s])
       next unless node.body.is_a?(Prism::StatementsNode)
 
+      if (replacement = default_read(node, picks) || nested_read(node, picks))
+        defaults[[node.name_loc.start_line, node.name_loc.start_character_column]] = replacement
+      end
       returned_picks(node.body, node.name_loc, picks, sites)
     end
     nodes.grep(Prism::StatementsNode).each do |statements|
       locals = {}
+      tables = {}
       previous = nil
       statements.body.each do |statement|
         queue = [statement]
@@ -265,24 +593,33 @@ module CheckHand
             places = []
             value = unwrapped(arg) { |pair| places << pair.location }
             places << value.location
-            name = pick_name(value, picks, locals, previous) or next
+            name = pick_name(value, picks, locals, previous, tables) or next
             places.each { |at| sites[[at.start_line, at.start_character_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
-        locals[statement.name] = pick_name(statement.value, picks, locals, previous) if statement.is_a?(Prism::LocalVariableWriteNode)
+        locals[statement.name] = pick_name(statement.value, picks, locals, previous, tables) if local_assignment?(statement)
+        update_tables(tables, statement)
         previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
       end
     end
     sites
   end
 
-  def literal_choice?(list, index = nil)
+  def literal_array(list)
     list = unwrapped(list)
-    list = unwrapped(list.receiver) if list.is_a?(Prism::CallNode) && list.name == :freeze && !list.arguments && !list.block
-    return false unless list.is_a?(Prism::ArrayNode)
+    while list.is_a?(Prism::CallNode) && %i[freeze dup clone].include?(list.name) && !list.arguments && !list.block
+      list = unwrapped(list.receiver)
+    end
+    list if list.is_a?(Prism::ArrayNode)
+  end
 
-    # A splat may be empty. Count only the elements always present.
-    size = list.elements.count { !_1.is_a?(Prism::SplatNode) }
+  def literal_choice?(list, index = nil)
+    list = literal_array(list) or return false
+
+    # An in-bounds element can itself come from a nilable read.
+    return false unless list.elements.all? { |item| literal_key(item) && !unwrapped(item).is_a?(Prism::NilNode) }
+
+    size = list.elements.size
     return size.positive? unless index
 
     index = unwrapped(index)
@@ -316,6 +653,17 @@ module CheckHand
 
           value = unwrapped(node.body.body.last)
           value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
+          value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
+          # A final local can carry the same nil through consecutive
+          # assignments. Stop before any intervening guard or other work.
+          if value.is_a?(Prism::LocalVariableReadNode)
+            node.body.body[0...-1].reverse_each do |write|
+              break unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == value.name
+
+              value = unwrapped(write.value)
+              break unless value.is_a?(Prism::LocalVariableReadNode)
+            end
+          end
           next unless value.is_a?(Prism::CallNode) && value.safe_navigation?
 
           "#{path}:#{value.location.start_line}: Review &. returning bool: can the receiver be nil? " \
@@ -336,6 +684,8 @@ module CheckHand
     candidates = calls.select { |c| PICKS.include?(c.name) && pick_owner(c.name, c.reached) }.map(&:path).uniq
     return [] if candidates.empty?
 
+    edits = {}
+    changes = {}
     rows_by_path = calls.group_by(&:path)
     project.call_files(candidates).each do |file|
       path = file.fetch("path")
@@ -350,15 +700,50 @@ module CheckHand
         [[call.dig("start", "line"), call.dig("start", "column"), name], owner]
       end.to_h
       next if picks.empty?
-      places = pick_sites(Sigfactory::Inputs.text(File.join(root, path)), rows_by_path.fetch(path), names, by_path.fetch(path, []), picks)
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      changes[path] = {}
+      places = pick_sites(text, rows_by_path.fetch(path), names, by_path.fetch(path, []), picks, changes[path])
+      unless changes[path].empty?
+        copy = text.b
+        changes[path].values.sort_by { |loc, _| -loc.start_offset }.each do |loc, value|
+          copy[loc.start_offset...loc.end_offset] = "(#{value})".b
+        end
+        edits[path] = copy.force_encoding(text.encoding)
+      end
       sites[path] = places unless places.empty?
     end
-    return [] if sites.empty?
-
     existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
+    extra = []
+    nested_reviews = {}
+    unless edits.empty?
+      project.telling({}, in_place: edits) do
+        project.diagnostics(edits.keys).each do |d, _|
+          next unless d.id == "Ruby::MethodBodyTypeMismatch" && changes.dig(d.path, [d.line, d.column])
+          next if existing.include?([d.path, d.line, d.column])
+
+          _, _, conditional, nested = changes.dig(d.path, [d.line, d.column])
+          if nested
+            next unless sites.dig(d.path, [d.line, d.column, d.id]) == nested.name
+
+            at = nested.message_loc
+            nested_reviews[[d.path, at.start_line, at.start_character_column]] =
+              "#{d.path}:#{d.line}:#{d.column}: Review Array##{nested.name}: can the nested read return nil? With nil: #{d.message}"
+            next
+          end
+          why = conditional ? "Does each yield and change the shared default? If it does: " : ""
+          extra << "#{d.path}:#{d.line}:#{d.column}: Review Hash#default: #{why}#{d.message}"
+        end
+      end
+    end
+    return extra if sites.empty?
+
     project.returning_nil(true)
-    project.diagnostics(sites.keys).filter_map do |d, _|
+    extra + project.diagnostics(sites.keys).filter_map do |d, _|
       next if existing.include?([d.path, d.line, d.column]) || !d.message.include?("nil")
+      if d.id == "Ruby::NoMethod"
+        next nested_reviews[[d.path, d.line, d.column]]
+      end
+
       name = sites.dig(d.path, [d.line, d.column, d.id]) or next
 
       if name == :hash_lookup
@@ -428,6 +813,136 @@ module CheckHand
     review_picks(root, project, draft, project.calls(outside), [], extra)
   end
 
+  # A scalar id and an array of ids can each resolve a different overload.
+  # If the joined call lost its result, check the scalar path independently.
+  def review_finds(root, hand, calls, results, diagnostics, loaded)
+    failed = calls.select do |call|
+      call.name == "find" && call.receiver == "const" && call.kind == "error" && call.arguments.one? &&
+        call.arguments.first.first == "lvar" && call.arguments.first.last.to_s.include?("::Array[")
+    end
+    return [] if failed.empty?
+
+    bodies = {}
+    failed.group_by(&:path).each do |path, rows|
+      nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(Sigfactory::Inputs.text(File.join(root, path))).value)
+      nodes.grep(Prism::DefNode).each do |node|
+        next unless node.body
+
+        span = node.body.location.start_line..node.body.location.end_line
+        next unless rows.any? { span.cover?(_1.line) }
+
+        result = results.find { _1.path == path && _1.line == node.location.start_line && _1.name == node.name.to_s }
+        next unless result&.owner
+
+        key = ["::#{result.owner.delete_prefix("::")}", result.singleton ? :singleton : :instance, node.name]
+        names = Sigfactory::Trees.nodes(node.body).grep(Prism::CallNode).filter_map do |send|
+          next unless send.name == :find && rows.any? { _1.line == send.location.start_line }
+
+          arg = send.arguments&.arguments&.first
+          arg.name if arg.is_a?(Prism::LocalVariableReadNode)
+        end
+        bodies[key] = [path, span, names] unless names.empty?
+      end
+    end
+    changed = []
+    trial = hand.transform_values(&:dup)
+    hand.each do |path, text|
+      edits = []
+      declarations(path, text) do |key, _, member|
+        next unless bodies[key] && member && member.overloads.one?
+
+        function = member.overloads.first.method_type.type
+        next unless function.is_a?(RBS::Types::Function)
+
+        function.required_keywords.each do |name, param|
+          next unless bodies.fetch(key).last.include?(name)
+
+          type = param.type
+          next unless type.is_a?(RBS::Types::Union)
+
+          arrays, rest = type.types.partition { _1.is_a?(RBS::Types::ClassInstance) && _1.name.to_s.delete_prefix("::") == "Array" }
+          next if arrays.empty? || rest.empty?
+          next unless rest.all? { _1.is_a?(RBS::Types::ClassInstance) && %w[Integer String].include?(_1.name.to_s.delete_prefix("::")) }
+
+          edits << [type.location, "(#{rest.join(" | ")})"]
+          changed << bodies.fetch(key).take(2)
+        end
+      end
+      edits.reverse_each { |loc, value| trial[path][loc.start_pos...loc.end_pos] = value }
+    end
+    return [] if changed.empty?
+
+    existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
+    Dir.mktmpdir("check-hand-find") do |dir|
+      mirror(root, dir, trial)
+      check = Sigfactory::Project.open(dir)
+      check.reading(loaded) if loaded
+      check.exact_joins(true)
+      check.diagnostics(changed.map(&:first).uniq).filter_map do |d, _|
+        next unless d.id == "Ruby::NoMethod" && d.message.include?("nil")
+        next unless changed.any? { |path, span| d.path == path && span.cover?(d.line) }
+        next if existing.include?([d.path, d.line, d.column])
+
+        "#{d.path}:#{d.line}:#{d.column}: Review find with a single id: #{d.message}"
+      end
+    end
+  end
+
+  # The generated writer takes and returns the same unbounded type.
+  def generic_writer?(member)
+    return false unless member && member.overloads.one?
+
+    type = member.overloads.first.method_type
+    return false unless type.type_params.one? && !type.type_params.first.upper_bound
+
+    function = type.type
+    return false unless function.is_a?(RBS::Types::Function) && function.required_positionals.one?
+
+    param = function.required_positionals.first.type
+    param.is_a?(RBS::Types::Variable) && param.name == type.type_params.first.name && function.return_type == param
+  end
+
+  # Ask whether the generated writer and the draft reader share storage.
+  def review_writers(writers, claims)
+    claims.filter_map do |claim|
+      next unless claim.kind == "result" && claim.type != "void"
+
+      name = :"#{claim.name}="
+      where = writers[["::#{claim.owner}", claim.singleton ? :singleton : :instance, name]] or next
+      "#{claim.path}:#{claim.line}: Review #{claim.subject}: can #{name} store a value outside #{claim.type}? " \
+        "The generated writer accepts any type (#{where})."
+    end.uniq
+  end
+
+  # A line can assign the same name on several owners. Match the
+  # checker's character column to the actual target before using a hint.
+  def store_targets(text)
+    targets = {}
+    nodes = [[Prism.parse(text).value, nil, false, false]]
+    nodes.each do |node, owner, singleton, eigen|
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        owner = Sigfactory::Redefined.nested_name(node, owner)
+        singleton = true
+        eigen = false
+      when Prism::SingletonClassNode
+        next unless node.expression.is_a?(Prism::SelfNode) && !eigen
+
+        eigen = true
+      when Prism::DefNode
+        next if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+
+        singleton = eigen || !node.receiver.nil?
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOperatorWriteNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+        at = node.location
+        targets[[at.start_line, at.start_character_column]] = [owner, node.name.to_s, singleton]
+      end
+      node.compact_child_nodes.each { nodes << [_1, owner, singleton, eigen] }
+    end
+    targets
+  end
+
   def run(root, out, err)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -439,14 +954,16 @@ module CheckHand
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
       draft = draft_names(hand)
-      mirror(root, dir, hand, draft)
+      writers = {}
+      mirror(root, dir, hand, draft, writers:)
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
       # Read the last boot's list as check does, without booting again.
       facts = File.join(root, Sigfactory::Workspace::FACTS)
       if File.file?(facts)
         loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
-        project.reading(loaded & Sigfactory::Signatures::STANDARD_LIBRARIES.to_a)
+        loaded &= Sigfactory::Signatures::STANDARD_LIBRARIES.to_a
+        project.reading(loaded)
       end
       files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
       ignored = hand.keys.reject { project.reads?(_1) }
@@ -455,11 +972,36 @@ module CheckHand
         return 2
       end
       project.exact_joins(true)
-      diagnostics = project.diagnostics
+      # The temporary project links source directories. Make literal
+      # edits visible even to checkers whose globs skip these links.
+      literals = files.filter_map do |path|
+        text = Sigfactory::Inputs.text(File.join(root, path))
+        written = Sigfactory::Project.literal_calls(text)
+        [path, written] unless written == text
+      end.to_h
+      project.saying_anew(literals) unless literals.empty?
+      claims = Sigfactory::HandLines.claims(hand)
+      stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
+      # Both checkers can report an incompatible assignment only as a hint.
+      # Ask for those rows before counting writes as evidence for a draft.
+      diagnostics = if stores.empty?
+                      project.diagnostics
+                    else
+                      project.with_missed_nils(true) { project.diagnostics(hints: true) }
+                    end
+      assignments = project.assignments(files)
+      targets = {}
+      diagnostics = diagnostics.select do |row, _|
+        next true if %w[warning error].include?(row.severity)
+        next false unless row.id == "Ruby::IncompatibleAssignment"
+
+        sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
+        stores.include?(sites[[row.line, row.column]])
+      end
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
       results = project.results(files)
-      lines = Sigfactory::HandLines.of(hand, results, project.assignments(files), calls) do |path|
+      lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
@@ -469,14 +1011,15 @@ module CheckHand
       # for aliases, overloads and methods outside the checked source.
       # A self?. declaration uses one location for two different methods.
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
-      claims = Sigfactory::HandLines.claims(hand)
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)
+      reviews.concat(review_writers(writers, claims))
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
+      reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))
       reviews.each { out.puts _1 }
-      err.puts "#{reviews.size} possible nil values to review." unless reviews.empty?
+      err.puts "#{reviews.size} possible return values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
