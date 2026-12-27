@@ -200,7 +200,60 @@ module TypingList
                        "No bodies, callers or leaks checked. Recheck every claim after regeneration." }
   end
 
-  def run(root, lines)
+  # The inventory finds calls by spelling. Join only unique sites. A
+  # receiver selected by the checker is a lead, not a closed contract.
+  def references(report, files, calls)
+    by_site = calls.group_by { [_1.path, _1.line, _1.name] }
+    reached = Hash.new { |h, k| h[k] = [] }
+    calls.each do |call|
+      call.reached.each { |target| reached[target.delete_prefix("::")] << call }
+    end
+    report[:files].each_value do |rows|
+      rows.each do |row|
+        subject = row.fetch(:subject)
+        next if subject.include?(" @")
+
+        method = subject.split(/[.#]/, 2).last
+        sites = row.fetch(:possible_callers).group_by { [_1[:path], _1[:line]] }
+        refs = sites.flat_map do |(path, line), nodes|
+          matches = by_site.fetch([path, line, method], [])
+          call = matches.first if nodes.one? && matches.one?
+          nodes.map { |node| reference(node, call, subject) }
+        end
+        # super does not spell out the method name.
+        reached[subject].each do |call|
+          next if sites.key?([call.path, call.line])
+          next unless (text = files[call.path]) && call.line.positive?
+
+          code = text.lines[call.line - 1]&.strip
+          next unless code
+
+          refs << reference({ path: call.path, line: call.line, code: }, call, subject)
+        end
+        row[:possible_callers] = refs
+      end
+    end
+    report[:limits] += " Checker targets and argument types are leads only. Other targets may be unrelated. " \
+                       "Missing send, macro, template and framework calls can invalidate a proposal."
+    report
+  end
+
+  def reference(site, call, subject)
+    targets = call ? call.reached.map { _1.delete_prefix("::") }.uniq : []
+    confidence = if targets.empty?
+                   "name only"
+                 elsif targets == [subject]
+                   "checker target"
+                 elsif targets.include?(subject)
+                   "multiple targets"
+                 else
+                   "other target"
+                 end
+    site.merge(confidence:, targets:, receiver_type: call&.receiver_type,
+               arguments: call&.arguments, keywords: call&.keywords)
+  end
+
+  def run(root, lines, with_references: false)
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
     folders = Sigfactory::TypeBreakdown.folders(facts.dig("inputs", "patterns") || []).map { "#{_1}/" }
@@ -214,13 +267,22 @@ module TypingList
         advice[row.fetch("method").delete_prefix("::")] = row.fetch("count")
       end
     end
-    report(files, Dir["sig/**/*.rbs"].sort.map { Sigfactory::Inputs.text(_1) },
-           JSON.parse(File.read(".sigfactory/results.json")), advice)
+    inventory = report(files, Dir["sig/**/*.rbs"].sort.map { Sigfactory::Inputs.text(_1) },
+                       JSON.parse(File.read(".sigfactory/results.json")), advice)
+    return inventory unless with_references
+
+    project.reading((facts.dig("libraries", "loaded") || []) & Sigfactory::Signatures::STANDARD_LIBRARIES.to_a)
+    project.exact_joins(true)
+    project.diagnostics
+    references(inventory, files, project.calls(paths))
   end
 end
 
 if $PROGRAM_NAME == __FILE__
-  if ARGV.first == "--review"
+  if ARGV.first == "--references"
+    abort "usage: bin/typing-list --references" unless ARGV.one?
+    puts JSON.pretty_generate(TypingList.run(Dir.pwd, nil, with_references: true))
+  elsif ARGV.first == "--review"
     abort "usage: bin/typing-list --review list.json [saved-sig-directory]" unless (2..3).cover?(ARGV.size)
     hand = Sigfactory::Declarations.app_files(Dir.pwd).to_h { [_1, Sigfactory::Inputs.text(_1)] }
     puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV[1])), hand, before: ARGV[2]))

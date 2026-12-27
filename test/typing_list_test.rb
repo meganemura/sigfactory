@@ -32,6 +32,26 @@ class TypingListTest < Minitest::Test
     "variables" => [{ "owner" => "::Item", "name" => "@amount", "reason" => "unknown store" }]
   }.freeze
 
+  def test_reference_hints_keep_same_name_calls_separate_and_recover_super
+    path = "lib/use.rb"
+    files = FILES.merge(path => "Item.new.price(1, tax: 2)\nsuper(2)\na.price(3); b.price(4)\n")
+    report = TypingList.report(files, [RBS], RESULTS)
+    call = Struct.new(:path, :line, :name, :reached, :receiver_type, :arguments, :keywords)
+    rows = [1, 2, 3].map do |line|
+      call.new(path, line, "price", ["::Item#price"], "::Item", [["1", "::Integer"]], {})
+    end
+    enriched = TypingList.references(report, files, rows)
+    methods = enriched[:files].values.flatten.to_h { [_1[:subject], _1[:possible_callers]] }
+    refs = methods.fetch("Item#price")
+    assert_equal "checker target", refs.first[:confidence]
+    assert_equal "::Integer", refs.first[:arguments].first.last
+    assert_equal "super(2)", refs.last[:code]
+    assert_equal ["name only", "name only"], refs.select { _1[:line] == 3 }.map { _1[:confidence] }
+    assert_equal "other target", methods.fetch("Item.price").first[:confidence]
+    assert_equal 3, methods.fetch("Item.price").size
+    assert_includes enriched[:limits], "leads only"
+  end
+
   def test_review_keeps_unmatched_claims_and_separates_sides
     saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
     hand = { "sig/hand/item.rbs" => <<~RBS }
