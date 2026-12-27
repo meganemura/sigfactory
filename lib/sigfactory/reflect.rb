@@ -1360,6 +1360,7 @@ def self.check_scripts = @check_scripts
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
+      "demodulized_strings" => [], #: Array[String]
       "transliterated_strings" => [], #: Array[String]
       "plain_lists" => [], #: Array[String]
       "library_digests" => [], #: Array[String]
@@ -1758,6 +1759,7 @@ def self.check_scripts = @check_scripts
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.
       "plain_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? } },
+      "demodulized_strings" => -> { LibraryTexts.gate { LibraryTexts.demodulized? } },
       "transliterated_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? && LibraryTexts.transliterated? } },
       "plain_lists" => -> { LibraryTexts.gate { LibraryTexts.lists? } },
       "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
@@ -3064,6 +3066,16 @@ def self.check_scripts = @check_scripts
         made = [buffer.new("a b"), buffer.new("a b").tap { _1.gsub!(" ", "-") }] #: Array[untyped]
         %i[dup to_s to_str [] gsub].all? { answered_by?(String, _1, [String, Kernel, buffer]) } &&
           made.all? { |text| [text.dup, text.to_s, text.to_str, text[0, 1], text.gsub("a", "b")].all? { String === _1 } }
+      end
+
+      # SafeBuffer#to_s returns self. Inflector then asks that same
+      # subclass for both bounds and cuts it through a private helper.
+      #: () -> bool
+      def self.demodulized?
+        buffer = Object.const_get("ActiveSupport::SafeBuffer") #: untyped
+        strings? && answered_by?(buffer, :rindex, [String]) &&
+          answered_by?(buffer, :length, [String]) &&
+          answered_by?(buffer, :string_into_safe_buffer, [buffer])
       end
 
       # The classes of the libraries with a reject of their own that gives a
