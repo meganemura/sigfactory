@@ -2,7 +2,7 @@
 class ::Date
   include ::DateAndTime::Zones
   include ::DateAndTime::Calculations
-  def acts_like_date?: () ?{ (untyped) -> untyped } -> untyped
+  def acts_like_date?: () ?{ (untyped) -> untyped } -> true
   def advance: (untyped options) ?{ (untyped) -> untyped } -> untyped
   def ago: (untyped seconds) ?{ (untyped) -> untyped } -> untyped
   def at_beginning_of_day: () ?{ (untyped) -> untyped } -> untyped

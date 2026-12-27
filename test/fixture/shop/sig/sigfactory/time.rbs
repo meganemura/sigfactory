@@ -3,7 +3,7 @@ class ::Time
   include ::DateAndTime::Zones
   include ::DateAndTime::Calculations
   include ::DateAndTime::Compatibility
-  def acts_like_time?: () ?{ (untyped) -> untyped } -> untyped
+  def acts_like_time?: () ?{ (untyped) -> untyped } -> true
   def advance: (untyped) -> ::Time
   def ago: (untyped) -> ::Time
   def at_beginning_of_day: () -> ::Time

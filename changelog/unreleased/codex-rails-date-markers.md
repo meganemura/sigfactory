@@ -1,0 +1,1 @@
+- Type the date and time markers on Date, DateTime, Time and ActiveSupport::TimeWithZone as `true` when their Active Support definitions apply.

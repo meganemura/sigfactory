@@ -1,0 +1,266 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "activesupport/date_markers: ActiveSupport::TimeWithZone#acts_like_time?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#acts_like_time?@0",
+          "bodies": [
+            "938284bdb8dc771c78dc4a7f1311721e6d8a12bd62b7af61a604bdad3cd4650e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeWithZone",
+          "name": "acts_like_time?",
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeWithZone#acts_like_time?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/date_markers: Date#acts_like_date?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/acts_like.rb",
+          "key": "Date#acts_like_date?@0",
+          "bodies": [
+            "9cdbac4a63f4a48a07a22b57b80473a49c9707733d3ec0f74699fe6ccda26a4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Date",
+          "name": "acts_like_date?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date/acts_like.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Date#acts_like_date?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/date_markers: DateTime#acts_like_date?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/acts_like.rb",
+          "key": "DateTime#acts_like_date?@0",
+          "bodies": [
+            "9cdbac4a63f4a48a07a22b57b80473a49c9707733d3ec0f74699fe6ccda26a4c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "DateTime",
+          "name": "acts_like_date?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/acts_like.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "DateTime#acts_like_date?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/date_markers: DateTime#acts_like_time?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/acts_like.rb",
+          "key": "DateTime#acts_like_time?@0",
+          "bodies": [
+            "938284bdb8dc771c78dc4a7f1311721e6d8a12bd62b7af61a604bdad3cd4650e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "DateTime",
+          "name": "acts_like_time?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/date_time/acts_like.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "DateTime#acts_like_time?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/date_markers: Time#acts_like_time?",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/acts_like.rb",
+          "key": "Time#acts_like_time?@0",
+          "bodies": [
+            "938284bdb8dc771c78dc4a7f1311721e6d8a12bd62b7af61a604bdad3cd4650e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Time",
+          "name": "acts_like_time?",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/acts_like.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> true",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Time#acts_like_time?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

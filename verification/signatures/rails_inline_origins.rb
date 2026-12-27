@@ -9,6 +9,26 @@ module RailsInlineOrigins
     "activesupport/made_texts: String#pluralize" => {
       commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
       source: "String#pluralize", member: "String#pluralize", part: "result"
+    }.freeze,
+    "activesupport/date_markers: Date#acts_like_date?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "Date#acts_like_date?", member: "Date#acts_like_date?", part: "result"
+    }.freeze,
+    "activesupport/date_markers: DateTime#acts_like_date?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "DateTime#acts_like_date?", member: "DateTime#acts_like_date?", part: "result"
+    }.freeze,
+    "activesupport/date_markers: DateTime#acts_like_time?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "DateTime#acts_like_time?", member: "DateTime#acts_like_time?", part: "result"
+    }.freeze,
+    "activesupport/date_markers: Time#acts_like_time?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "Time#acts_like_time?", member: "Time#acts_like_time?", part: "result"
+    }.freeze,
+    "activesupport/date_markers: ActiveSupport::TimeWithZone#acts_like_time?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActiveSupport::TimeWithZone#acts_like_time?", member: "ActiveSupport::TimeWithZone#acts_like_time?", part: "result"
     }.freeze
   }.freeze
 
