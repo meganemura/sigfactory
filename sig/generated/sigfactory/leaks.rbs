@@ -381,6 +381,11 @@ module Sigfactory
       # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
       def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
 
+      # An unrelated untyped expression can obscure the whole body.
+      # Consult the calls already checked at both exits of a final if.
+      # : (HandLines::Claim, Results::Result) -> bool
+      def nil_exits?: (HandLines::Claim, Results::Result) -> bool
+
       # @rbs claim: HandLines::Claim
       # @rbs path: String
       # @rbs line: Integer
