@@ -267,6 +267,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
+      @body_signatures = {}
       @contracts = contracts
       @unheld = nil
       # The files that the rounds read with the methods of the app's macros
@@ -7126,6 +7127,7 @@ module Sigfactory
       write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
+      @body_signatures.clear
       @inference_round = nil
       project.returning_nil(false)
       project.plain_inference(false) if plain?
@@ -8229,6 +8231,33 @@ module Sigfactory
       found
     end
 
+    # The rounds change the generated signatures but most library files
+    # stay the same. Reuse only their parses, and let RBS choose the files
+    # and resolve all names afresh, including names in unchanged files.
+    # @rbs module-self RBS::EnvironmentLoader
+    module BodySignatures
+      # @rbs @parsed: Hash[Pathname, RBS::Source::RBS]
+
+      #: (Hash[Pathname, RBS::Source::RBS]) -> RBS::Environment
+      def environment(parsed)
+        @parsed = parsed
+        RBS::Environment.from_loader(self).resolve_type_names
+      end
+
+      #: () { (RBS::EnvironmentLoader::source, Pathname, RBS::Buffer, Array[RBS::AST::Declarations::t], Array[RBS::AST::Directives::t]) -> void } -> void
+      def each_signature
+        Declarations.each_library_file(self) do |source, path, text|
+          file = @parsed[path]
+          unless file && file.buffer.content == text
+            file = @parsed[path] = HandLines.source(path.to_s, text)
+          end
+          yield source, path, file.buffer, file.declarations, file.directives
+        end
+      end
+    end
+
+    # @rbs @body_signatures: Hash[Pathname, RBS::Source::RBS]
+
     # The reader of the bodies with the signatures of the decisions, nil
     # where the booted app gave no answers to read them by.
     # @rbs decisions: Results::Decisions
@@ -8248,7 +8277,8 @@ module Sigfactory
       signatures = File.join(@root, "sig")
       loader = project.libraries(texts.keys.first.to_s).first or return nil
       loader.add(path: Pathname(signatures))
-      env = RBS::Environment.from_loader(loader).resolve_type_names
+      shared = loader.extend(BodySignatures) #: RBS::EnvironmentLoader & BodySignatures
+      env = shared.environment(@body_signatures)
       root = File.realpath(@root)
       own = texts.keys.select { File.file?(File.join(root, _1)) }.map { File.join(root, _1) }
       program = @program || Reading.open(File.join(@root, Reading::LOOKUP), own: own, pages: facts.templates.map { _1.code.to_s }, withdrawn: @unread_premises)

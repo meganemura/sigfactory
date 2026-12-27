@@ -70,69 +70,69 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    # the pages, as the last rounds read them
-    @page_views: ViewVariables::Decision?
+    @foreign: [ Hash[String, String], String? ]?
 
-    # what the last rounds read of the controllers
-    @written_first: WrittenFirst?
+    @known_names: [ Facts, Array[String], bool, GivenNames::Known ]?
 
-    @program: Reading::Program?
+    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
-    @unheld: String?
+    @made: Array[Redefined::Definition]
 
-    # as the rounds found them
-    @class_named: Hash[[ String, Integer ], Hash[String, String]]
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
 
-    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
+    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
 
-    @written_out: Hash[String, String]
-
-    @closed_world: bool
-
-    @library_names: bool
-
-    @literal_constants: bool
-
-    @asked_classes: bool
-
-    @unread_premises: Set[Symbol]
-
-    @hypotheses: Array[String]
-
-    @closed_world_unread: Hash[String, String]?
-
-    @other_texts: Hash[String, String]?
-
-    @code_texts: [ Hash[String, String], Set[String] ]?
-
-    @evaluations: Hash[String, Array[String]]
-
-    @renamed: Renamed?
-
-    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
-
-    @loaded_blocks: bool?
-
-    @replaced: String?
-
-    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+    @linked: bool
 
     # the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
     @command_files: Hash[String, String]
 
-    @linked: bool
+    @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
-    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
+    @replaced: String?
 
-    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+    @loaded_blocks: bool?
 
-    @made: Array[Redefined::Definition]
+    @kernels_raises: [ [ Array[String], Integer, Integer ], [ Array[String], Set[[ String, Symbol ]], Hash[String, String], bool ] ]?
 
-    @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
+    @renamed: Renamed?
 
-    @known_names: [ Facts, Array[String], bool, GivenNames::Known ]?
+    @evaluations: Hash[String, Array[String]]
 
-    @foreign: [ Hash[String, String], String? ]?
+    @code_texts: [ Hash[String, String], Set[String] ]?
+
+    @other_texts: Hash[String, String]?
+
+    @closed_world_unread: Hash[String, String]?
+
+    @hypotheses: Array[String]
+
+    @unread_premises: Set[Symbol]
+
+    @asked_classes: bool
+
+    @literal_constants: bool
+
+    @library_names: bool
+
+    @closed_world: bool
+
+    @written_out: Hash[String, String]
+
+    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
+
+    # as the rounds found them
+    @class_named: Hash[[ String, Integer ], Hash[String, String]]
+
+    @unheld: String?
+
+    @program: Reading::Program?
+
+    # what the last rounds read of the controllers
+    @written_first: WrittenFirst?
+
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
 
     # The contracts given, with those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
@@ -2944,6 +2944,22 @@ module Sigfactory
     # @rbs late: Reading::Late
     # : (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
     def library_types: (Hash[String, String], Hash[String, String], Signatures::Writer, Project | ScarpProject, Facts, Reading::Late) -> Array[Results::Decision]
+
+    # The rounds change the generated signatures but most library files
+    # stay the same. Reuse only their parses, and let RBS choose the files
+    # and resolve all names afresh, including names in unchanged files.
+    # @rbs module-self RBS::EnvironmentLoader
+    module BodySignatures : RBS::EnvironmentLoader
+      @parsed: Hash[Pathname, RBS::Source::RBS]
+
+      # : (Hash[Pathname, RBS::Source::RBS]) -> RBS::Environment
+      def environment: (Hash[Pathname, RBS::Source::RBS]) -> RBS::Environment
+
+      # : () { (RBS::EnvironmentLoader::source, Pathname, RBS::Buffer, Array[RBS::AST::Declarations::t], Array[RBS::AST::Directives::t]) -> void } -> void
+      def each_signature: () { (RBS::EnvironmentLoader::source, Pathname, RBS::Buffer, Array[RBS::AST::Declarations::t], Array[RBS::AST::Directives::t]) -> void } -> void
+    end
+
+    @body_signatures: Hash[Pathname, RBS::Source::RBS]
 
     # The reader of the bodies with the signatures of the decisions, nil
     # where the booted app gave no answers to read them by.
