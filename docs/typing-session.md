@@ -179,6 +179,11 @@ implicit nil enabled. It reports a new mismatch at that value separately.
 Check the index against the array length or confirm the array cannot be
 empty on that path. If nil is possible, handle it or allow it in the type.
 
+A hash lookup can also return nil for a missing key. The draft check
+flags some reads with literal keys on literal hashes and filtered
+collections. Verify that the key is present or handle the missing case.
+The check cannot trace every lookup through branches and local variables.
+
 Resolve argument and return mismatches. Investigate every untracked value,
 even with a clean diff. Dynamic calls, untyped receivers and declarations
 with no body can hide errors. Keep an uncertain draft outside `sig/` until
