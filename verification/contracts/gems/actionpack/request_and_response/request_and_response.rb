@@ -75,6 +75,13 @@ module Contracts
     assumes "standard Rails request dispatch: the controller runs inside a request",
       "the response's headers are Rack's Headers, as on Rack 3"
 
+    # A normal return is the literal regexp's match result, including through the alias.
+    XHR = "() ?{ (untyped) -> untyped } -> bool"
+    %w[xml_http_request? xhr?].each do |name|
+      gives "ActionDispatch::Request##{name}", XHR, alias_of: (name == "xhr?" ? "xml_http_request?" : nil),
+        by: ["ActionDispatch::Request#xml_http_request?"], core: ["Regexp#match?"]
+    end
+
     # The env is the Rack env hash, keyed by String. A header of the request
     # is read by its name, which env_name converts with to_s; the response's
     # headers are a Hash with String keys, which []= downcases.
@@ -92,8 +99,8 @@ module Contracts
         end
         class Request
           def env: () -> ::Hash[::String, untyped]
-          def xml_http_request?: () -> bool
-          def xhr?: () -> bool
+          def xml_http_request?: #{XHR}
+          def xhr?: #{XHR}
           def path: () -> ::String
           def fullpath: () -> ::String
           def user_agent: () -> untyped

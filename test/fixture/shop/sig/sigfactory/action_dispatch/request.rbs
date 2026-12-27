@@ -112,8 +112,8 @@ class ::ActionDispatch::Request
   def x_forwarded_for: () ?{ (untyped) -> untyped } -> untyped
   def x_forwarded_host: () ?{ (untyped) -> untyped } -> untyped
   def x_request_id: () ?{ (untyped) -> untyped } -> untyped
-  def xhr?: () ?{ (untyped) -> untyped } -> untyped
-  def xml_http_request?: () ?{ (untyped) -> untyped } -> untyped
+  def xhr?: () ?{ (untyped) -> untyped } -> bool
+  def xml_http_request?: () ?{ (untyped) -> untyped } -> bool
   def self.empty: () ?{ (untyped) -> untyped } -> untyped
   def self.ignore_accept_header: () ?{ (untyped) -> untyped } -> untyped
   def self.ignore_accept_header=: (untyped val) ?{ (untyped) -> untyped } -> untyped
