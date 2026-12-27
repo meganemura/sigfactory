@@ -890,6 +890,15 @@ class CheckHandTest < Minitest::Test
         missing << "label = 'caf\u00e9'; return [2].at(-2)"
         safe << "[2][0]; { 1 => 2 }[1]"
         safe << "[2].drop(1)[0] || 0"
+        %w[.first .last [0] [-1]].product(["", ".dup", ".clone"]).each do |read, outer|
+          prefix = "row = [1]; rows = [row]#{outer}; item = rows#{read}"
+          missing << "#{prefix}; row.clear; item#{read}"
+          missing << "#{prefix}.dup; item.clear; item#{read}"
+          missing << "#{prefix}.clone; item.clear; item#{read}"
+          missing << "#{prefix}.dup; row.clear; item[1]"
+          safe << "#{prefix}.dup; row.clear; item#{read}"
+          safe << "#{prefix}.clone; row.clear; item#{read}"
+        end
         examples = missing + safe
         draft = examples.each_index.map { |i| "  def item#{i}: () -> Integer" }
         body = examples.map.with_index { |example, i| "  def item#{i}; #{example}; end" }

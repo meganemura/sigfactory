@@ -502,6 +502,59 @@ module CheckHand
     [read.location, keys.default || "nil", conditional]
   end
 
+  # Only the inner copy detaches the row. If that copy is used before
+  # the read, it may have been emptied or passed to another method.
+  def untouched_row?(prefix, assignment, source, read)
+    index = prefix.index(assignment)
+    return false unless index && index >= 2
+
+    row, rows = prefix[index - 2, 2]
+    return false unless [row, rows].all? { _1.is_a?(Prism::LocalVariableWriteNode) }
+    return false unless literal_choice?(row.value, read.arguments&.arguments&.first)
+    return false unless source.is_a?(Prism::CallNode) && !source.block
+    return false unless source.receiver.is_a?(Prism::LocalVariableReadNode) && source.receiver.name == rows.name
+    return false unless %i[first last at []].include?(source.name)
+    return false if source.arguments && !source.arguments.arguments.all? { _1.is_a?(Prism::IntegerNode) && [0, -1].include?(_1.value) }
+
+    list = literal_array(rows.value)
+    return false unless list && list.elements.one?
+    element = list.elements.first
+    return false unless element.is_a?(Prism::LocalVariableReadNode) && element.name == row.name
+
+    prefix.drop(index + 1).all? do |statement|
+      statement.is_a?(Prism::CallNode) && statement.name == :clear && !statement.block && !statement.arguments &&
+        statement.receiver.is_a?(Prism::LocalVariableReadNode) && statement.receiver.name != assignment.name
+    end
+  end
+
+  # With implicit nil enabled, an earlier read may make the receiver
+  # optional. The checker then reports NoMethod and loses the result
+  # type. Test nil at the return boundary on a temporary copy instead.
+  def nested_read(method, picks)
+    *prefix, last = method.body.body
+    read = unwrapped(last)
+    return unless read.is_a?(Prism::CallNode) && !read.block && read.message_loc
+    return unless read.location.start_line == read.location.end_line
+    return unless picks[[read.location.start_line, read.location.start_character_column, read.name.to_s]] == :array
+    return unless pick_name(read, picks, {}, nil)
+
+    receiver = unwrapped(read.receiver)
+    if receiver.is_a?(Prism::LocalVariableReadNode)
+      assignment = prefix.reverse.find { |s| s.is_a?(Prism::LocalVariableWriteNode) && s.name == receiver.name }
+      return unless assignment
+
+      receiver = unwrapped(assignment.value)
+      if receiver.is_a?(Prism::CallNode) && %i[dup clone].include?(receiver.name) && !receiver.arguments && !receiver.block
+        receiver = unwrapped(receiver.receiver)
+        return if untouched_row?(prefix, assignment, receiver, read)
+      end
+    end
+    return unless receiver.is_a?(Prism::CallNode)
+    return unless pick_name(receiver, picks, {}, nil)
+
+    [read.location, "nil", false, read]
+  end
+
   def pick_sites(text, calls, names, results, picks, defaults)
     targets = calls.select { |c| c.reached.any? { names.include?(_1) } }.to_set { [_1.line, _1.name] }
     nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value)
@@ -513,7 +566,7 @@ module CheckHand
       next unless bodies.include?([node.location.start_line, node.name.to_s])
       next unless node.body.is_a?(Prism::StatementsNode)
 
-      if (replacement = default_read(node, picks))
+      if (replacement = default_read(node, picks) || nested_read(node, picks))
         defaults[[node.name_loc.start_line, node.name_loc.start_character_column]] = replacement
       end
       returned_picks(node.body, node.name_loc, picks, sites)
@@ -547,12 +600,16 @@ module CheckHand
     sites
   end
 
-  def literal_choice?(list, index = nil)
+  def literal_array(list)
     list = unwrapped(list)
     while list.is_a?(Prism::CallNode) && %i[freeze dup clone].include?(list.name) && !list.arguments && !list.block
       list = unwrapped(list.receiver)
     end
-    return false unless list.is_a?(Prism::ArrayNode)
+    list if list.is_a?(Prism::ArrayNode)
+  end
+
+  def literal_choice?(list, index = nil)
+    list = literal_array(list) or return false
 
     # An in-bounds element can itself come from a nilable read.
     return false unless list.elements.all? { |item| literal_key(item) && !unwrapped(item).is_a?(Prism::NilNode) }
@@ -652,13 +709,22 @@ module CheckHand
     end
     existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
     extra = []
+    nested_reviews = {}
     unless edits.empty?
       project.telling({}, in_place: edits) do
         project.diagnostics(edits.keys).each do |d, _|
           next unless d.id == "Ruby::MethodBodyTypeMismatch" && changes.dig(d.path, [d.line, d.column])
           next if existing.include?([d.path, d.line, d.column])
 
-          conditional = changes.dig(d.path, [d.line, d.column], 2)
+          _, _, conditional, nested = changes.dig(d.path, [d.line, d.column])
+          if nested
+            next unless sites.dig(d.path, [d.line, d.column, d.id]) == nested.name
+
+            at = nested.message_loc
+            nested_reviews[[d.path, at.start_line, at.start_character_column]] =
+              "#{d.path}:#{d.line}:#{d.column}: Review Array##{nested.name}: can the nested read return nil? With nil: #{d.message}"
+            next
+          end
           why = conditional ? "Does each yield and change the shared default? If it does: " : ""
           extra << "#{d.path}:#{d.line}:#{d.column}: Review Hash#default: #{why}#{d.message}"
         end
@@ -669,6 +735,10 @@ module CheckHand
     project.returning_nil(true)
     extra + project.diagnostics(sites.keys).filter_map do |d, _|
       next if existing.include?([d.path, d.line, d.column]) || !d.message.include?("nil")
+      if d.id == "Ruby::NoMethod"
+        next nested_reviews[[d.path, d.line, d.column]]
+      end
+
       name = sites.dig(d.path, [d.line, d.column, d.id]) or next
 
       if name == :hash_lookup
