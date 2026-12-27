@@ -4596,6 +4596,7 @@ module Sigfactory
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE = "_nil.rbs" #: String
     PICK_SIGNATURE = "_picks.rbs" #: String
+    RUBY_SIGNATURE = "_ruby.rbs" #: String
     CONVERSION_SIGNATURE = "_conversions.rbs" #: String
 
     # The file of the rounds alone that declares the mark of the value that
@@ -6565,6 +6566,7 @@ module Sigfactory
       read = lambda do |found|
         files = found.transform_values { Signatures.answering(Signatures.finding_nil(Signatures.unmarked(_1)), alike) }
         files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
+        files = files.merge(RUBY_SIGNATURE => Signatures::HEADER + RubySignatures::SIGNATURE)
         files = files.merge(PICK_SIGNATURE => Signatures::HEADER + PickedValues::SIGNATURE) unless project.picked.empty?
         files = files.merge(CONVERSION_SIGNATURE => Signatures::HEADER + RequestConversions::SIGNATURE) unless conversions.empty?
         current_marked.call(files)

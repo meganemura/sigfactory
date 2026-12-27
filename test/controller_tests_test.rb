@@ -115,6 +115,11 @@ class ControllerTestsTest < Minitest::Test
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers")
       found = TESTS.keys.to_h { |name| [name, out[%r{^test/controllers/#{name}\.rb:.*does not have method `([\w?]+)`}, 1]] }
       assert_equal TESTS.transform_values(&:last), found, out + err
+      # Only the tests load LabelPrinter, so the booted app does not show it.
+      # A declaration that a person writes of it makes it no library's class.
+      write(dir, "sig/label_printer.rbs" => "class LabelPrinter\n  def order_path: (untyped id) -> untyped\nend\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers/orders_controller_test.rb")
+      assert_includes out, "does not have method `pending?`", err
       _, left, = Shop.sigfactory(dir, "untyped", "--all")
       assert_match(/KeptController has an initialize of its own, so a test may have no controller/, left)
       assert_match(/sigfactory does not see which controller it tests/, left)
@@ -153,6 +158,7 @@ class ControllerTestsTest < Minitest::Test
     "assigned" => ["test/support/assigned_place.rb", "Above = ActiveSupport::TestCase\nclass Above\n  def assigned_path = 1\nend", "refused"],
     "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "refused"],
     "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "refused"],
+    "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "refused"],
     "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
     "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
   }.freeze
@@ -168,10 +174,30 @@ class ControllerTestsTest < Minitest::Test
       calls = PLACES.keys.map { "    #{_1}_path.pending?\n" }.join
       write(dir, "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase\n  def test_places\n#{calls}  end\nend\n")
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
-      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers")
-      lines = out.scan(/^test[^:]*:(\d+):.*method `([\w?]+)`/).to_h { |line, name| [Integer(line), name] }
-      found = PLACES.keys.each_with_index.to_h { |name, i| [name, { "pending?" => "helper", "#{name}_path" => "refused", nil => "own" }.fetch(lines[i + 3])] }
-      assert_equal PLACES.transform_values(&:last), found, out + err
+      check_places(dir)
+      # The same with declarations that a person wrote. A class that only
+      # these declare is the app's still, and one that a library defines is
+      # not.
+      write(dir, "sig/places.rbs" => <<~RBS)
+        class CustomerPlace < ApplicationRecord
+          def customer_path: () -> Integer
+        end
+        class PlainPlace
+          def plain_path: () -> Integer
+        end
+        class AbovePlace
+          def above_plain_path: () -> Integer
+        end
+        class BelowPlace < AbovePlace
+        end
+        class LibraryPlace < StringIO
+          def library_path: () -> Integer
+        end
+        class Loofah::Scrubber
+          def opened_path: () -> Integer
+        end
+      RBS
+      check_places(dir)
     end
   end
 
@@ -202,6 +228,13 @@ class ControllerTestsTest < Minitest::Test
   end
 
   private
+
+  def check_places(dir)
+    _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers")
+    lines = out.scan(/^test[^:]*:(\d+):.*method `([\w?]+)`/).to_h { |line, name| [Integer(line), name] }
+    found = PLACES.keys.each_with_index.to_h { |name, i| [name, { "pending?" => "helper", "#{name}_path" => "refused", nil => "own" }.fetch(lines[i + 3])] }
+    assert_equal PLACES.transform_values(&:last), found, out + err
+  end
 
   def write(dir, files)
     files.each do |path, text|

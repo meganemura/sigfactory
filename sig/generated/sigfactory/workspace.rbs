@@ -1841,6 +1841,8 @@ module Sigfactory
 
     PICK_SIGNATURE: String
 
+    RUBY_SIGNATURE: String
+
     CONVERSION_SIGNATURE: String
 
     # The file of the rounds alone that declares the mark of the value that
