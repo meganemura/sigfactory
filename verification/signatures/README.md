@@ -246,3 +246,24 @@ namespace, load order and subsequent writes yourself. `same_syntax` says
 only that the two assignment trees match. Compound assignments, mutations,
 dynamic writes and assignments in other files are outside this check.
 The hints leave method comparisons and snapshot history unchanged.
+
+### Check type arguments against core
+
+Run `bundle exec ruby verification/signatures/rails_inline.rb --core-arity "$RAILS" "$SOURCE"`
+to flag applications such as `Class[T]` when the installed RBS declares
+`Class` with no type parameters. The flag records `rbs_version` and adds
+`core_arity` to each row. The ordinary `invalid` list still reports syntax
+errors only.
+
+- `checked` counts applications of core instance types, interfaces and aliases,
+  including nested uses. A singleton such as `singleton(Array)` takes no
+  instance type arguments and is skipped. `unknown` counts applications with no matching
+  core spelling. `skipped` counts signatures that failed to parse.
+- Each issue gives the zero-based index in `types`, the absolute name,
+  the number of arguments given and the accepted minimum and maximum.
+  A parameter with a default is optional.
+
+The check treats relative names as rooted at the top level. Check lexical
+lookup and additional declarations in the actual bundle before drawing
+conclusions. The report cannot validate Rails-specific types or infer the
+result of a method from its implementation.
