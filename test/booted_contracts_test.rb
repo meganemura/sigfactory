@@ -891,6 +891,22 @@ end
     end
   end
 
+  def test_a_cached_key_can_bypass_the_default_current_attributes_lookup
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "app/models/other_context.rb", <<~RUBY)
+        class OtherContext < ActiveSupport::CurrentAttributes
+          @current_instances_key = :Current
+          def marker = 42
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_empty facts.expansions.fetch("current_instance_keys")
+    end
+  end
+
   def test_a_current_attributes_extension_can_change_the_shared_instance_key
     Shop.require!(self)
     Dir.mktmpdir do |dir|

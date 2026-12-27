@@ -1805,8 +1805,9 @@ module Sigfactory
     # attribute's reader and writer are left out: attribute writes them,
     # and no contract reads its body.
     # @rbs facts: Facts
-    # : (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
-    def current_forwards: (Facts) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
+    # @rbs checked: Array[String]
+    # : (Facts, Array[String]) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def current_forwards: (Facts, Array[String]) -> [ Hash[[ String, String ], [ String, String ]], Hash[[ String, String ], String] ]
 
     # Whether the class descends from CurrentAttributes, through the
     # superclasses the facts name.

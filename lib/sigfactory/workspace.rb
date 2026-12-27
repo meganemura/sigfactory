@@ -4451,8 +4451,9 @@ module Sigfactory
     # attribute's reader and writer are left out: attribute writes them,
     # and no contract reads its body.
     # @rbs facts: Facts
-    #: (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
-    def current_forwards(facts)
+    # @rbs checked: Array[String]
+    #: (Facts, Array[String]) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def current_forwards(facts, checked)
       found = {} #: Hash[[String, String], [String, String]]
       shared_key = (facts.expansions&.fetch("current_instance_keys", nil) || []).empty?
       facts.namespaces.each do |namespace|
@@ -4467,6 +4468,10 @@ module Sigfactory
       end
       return [found, {}] if found.empty?
 
+      # The key or the backing table can change after the boot.
+      shared_key ||= checked.any? do |path|
+        code_text(path).match?(/@current_instances_key\b|\bcurrent_attributes_instances\b|\bcurrent_instances\b/)
+      end
       why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED)
       why ||= "a CurrentAttributes class overrides its instance key and may share its instance with another class" if shared_key
       return [found, {}] unless why
@@ -5919,7 +5924,7 @@ module Sigfactory
       end #: Hash[[String, String], [Array[String], Array[String]]]
       open_writers = ->(methods, calls) { keyed_writers ? keyed_writers.opened(methods, calls, around) : methods } #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
-      class_forwards, class_unforwarded = current_forwards(facts)
+      class_forwards, class_unforwarded = current_forwards(facts, checked)
       delegations = checked.flat_map do |path|
         Outline.delegations(code_text(path), hooks: HOOKS).map do |owner, name, method, to, allow_nil|
           Results::Delegation.new(owner:, name:, method:, to:, allow_nil:)
