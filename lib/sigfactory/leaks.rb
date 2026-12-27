@@ -599,6 +599,13 @@ module Sigfactory
             found << ["unread", place, "check whether this assignment calls `#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}` and what value it passes"]
           end
         end
+        if claim.kind == "result" && claim.type == "nil" && (!found.empty? || !said.empty?)
+          sites = judged.seen[0].select { _1.owner == "::#{claim.owner}" && _1.name == claim.name && _1.singleton == claim.singleton }
+          if sites.one? && roots.nil_exits?(claim, sites.first)
+            found.reject! { |kind, _, why| kind == "result" && why.start_with?("the body is untyped even though ") }
+            said.reject! { |kind, at, why| kind == "rule" && at == "#{sites.first.path}:#{sites.first.line}" && why.start_with?("the value its body ends with (") && why.include?("is untyped") }
+          end
+        end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
         guards.fetch([claim.kind, key], []).each do |at, why|
@@ -1061,6 +1068,30 @@ module Sigfactory
         @results = results.group_by { [_1.path, _1.line] }
         @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
+      end
+
+      # An unrelated untyped expression can obscure the whole body.
+      # Consult the calls already checked at both exits of a final if.
+      #: (HandLines::Claim, Results::Result) -> bool
+      def nil_exits?(claim, site)
+        return false unless site.returns.empty?
+
+        tree = Trees.of(@text.call(site.path) || "").value
+        _, body = starts(claim, tree, site.line)
+        return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
+
+        last = body.body.body.last
+        return false unless last.is_a?(Prism::IfNode) && last.subsequent.is_a?(Prism::ElseNode)
+
+        walk(body, body) { |node, _| return false if node.is_a?(Prism::ReturnNode) }
+        [last.statements, last.subsequent.statements].all? do |branch|
+          node = branch&.body&.last
+          next false unless node.is_a?(Prism::CallNode) && !node.block && !node.receiver
+
+          number = (node.message_loc || node.location).start_line
+          calls = @calls.fetch([site.path, number, node.name.to_s], [])
+          calls.one? && calls.first.reached == ["::Kernel##{node.name}"] && %w[nil bot].include?(calls.first.gives.to_s)
+        end
       end
 
       # @rbs claim: HandLines::Claim

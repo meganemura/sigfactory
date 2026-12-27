@@ -537,6 +537,61 @@ class LeaksTest < Minitest::Test
     refute_includes found.map(&:first), "item of Desk#print_page", found.inspect
   end
 
+  def test_final_branch_calls_can_establish_nil
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def print_line
+          input, output = IO.pipe
+          output.close
+          if $?.success?
+            puts input.read
+          else
+            raise input.read
+          end
+        end
+      end
+    RUBY
+      class Desk
+        def print_line: () -> nil
+      end
+    RBS
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), "the result of Desk#print_line", found.inspect
+  end
+
+  def test_branch_calls_do_not_cover_an_early_return_or_a_different_result
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def early
+          input, output = IO.pipe
+          return 3 if input.closed?
+          if input.eof?
+            puts input.read
+          else
+            raise input.read
+          end
+        end
+
+        def other
+          input, output = IO.pipe
+          if input.eof?
+            puts input.read
+          else
+            String(input.read)
+          end
+        end
+      end
+    RUBY
+      class Desk
+        def early: () -> nil
+        def other: () -> nil
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "the result of Desk#early"
+    assert_includes found.map(&:first), "the result of Desk#other"
+  end
+
   def test_overload_results
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
