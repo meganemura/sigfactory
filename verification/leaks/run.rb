@@ -35,6 +35,12 @@ def exercise(example, subject = nil)
   end
 end
 
+if ARGV == ["--advice"]
+  require_relative "advice"
+  Advice.run
+  exit 0
+end
+
 if ARGV == ["--outside"]
   require_relative "outside"
   cases = Outside.cases
