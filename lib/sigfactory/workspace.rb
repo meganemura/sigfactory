@@ -900,6 +900,13 @@ module Sigfactory
         (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
     end
 
+    # Rails runs ERB in configuration files and constructs objects for
+    # tags that name classes.
+    #: (String, String) -> bool
+    def self.yaml_code?(path, text)
+      path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))
+    end
+
     # The text of a file that holds code, or nil.
     # @rbs path: String
     #: (String) -> String?
@@ -912,9 +919,7 @@ module Sigfactory
       return if !by_kind && File.binread(full, 200).to_s.include?("\0")
 
       text = Inputs.text(full)
-      # Rails runs the ERB of a configuration file, and builds an object for
-      # a tag that names a class; other YAML holds no code.
-      return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+      return text if by_kind || Workspace.yaml_code?(path, text) || LoadedFiles.code?(text)
 
       LoadedFiles.commands(path, text)
     end

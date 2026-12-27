@@ -8,23 +8,33 @@ class ChangeTest < Minitest::Test
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
         assert system("git", "init", "-q")
-        File.write(".gitignore", "runtime/\n")
+        File.write(".gitignore", "runtime/\nsig/local.rbs\n")
         FileUtils.mkdir_p(%w[bin runtime sig/sigfactory])
         files = %w[bin/runner config.ru Rakefile lib.rb script.txt]
         files.each { File.write(_1, "raise 'old'\n") }
         File.write("sig/sigfactory/app.rbs", "class App\nend\n")
+        File.write("deleted.yml", "n: <%= raise 'old' %>\n")
+        File.write("edited.yaml", "item: !ruby/object:Item {}\n")
+        File.write("plain.yml", "number: 1\n")
         assert system("git", "add", ".")
         assert system("git", "-c", "user.name=Example", "-c", "user.email=example@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", "base")
         File.write("lib.rb", "raise 'new'\n")
         File.unlink("config.ru")
-        context = %w[script.txt lib.rb runtime/helper.rb added.rb untracked.rb]
+        File.unlink("deleted.yml")
+        File.write("edited.yaml", "item: 0\n")
+        File.write("sig/local.rbs", "class Local\nend\n")
+        context = %w[sig/local.rbs script.txt lib.rb runtime/helper.rb added.rb untracked.rb]
         context.last(3).each { File.write(_1, "raise 'added'\n") }
         assert system("git", "add", "added.rb")
 
         Dir.mktmpdir do |target|
           Sigfactory::Change.since(root, "HEAD").copy_sources(root, target, context:)
+          assert_equal "n: <%= raise 'old' %>\n", File.read(File.join(target, "deleted.yml"))
+          assert_equal "item: !ruby/object:Item {}\n", File.read(File.join(target, "edited.yaml"))
+          refute File.exist?(File.join(target, "plain.yml"))
           files.each { assert_equal "raise 'old'\n", File.read(File.join(target, _1)) }
           assert_equal "raise 'added'\n", File.read(File.join(target, "runtime/helper.rb"))
+          refute File.exist?(File.join(target, "sig/local.rbs"))
           refute File.exist?(File.join(target, "added.rb"))
           refute File.exist?(File.join(target, "untracked.rb"))
         end
