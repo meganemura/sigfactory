@@ -8,6 +8,33 @@ require "test_helper"
 # what the same shop gets with a collection, where the Rails signatures
 # declare those classes and sigfactory writes around them.
 class SignaturesTest < Minitest::Test
+  def test_a_static_prepend_must_resolve_to_one_module
+    outlines = Sigfactory::Outline.of(<<~RUBY)
+      module Tally; end
+      module OtherScope
+        Tally = Object.new
+      end
+      class Uncertain
+        prepend Tally
+      end
+      class Explicit
+        prepend ::Tally
+      end
+      module ClearName; end
+      module ExplicitModule
+        prepend ClearName
+      end
+      class Unresolved
+        prepend UnknownModule
+      end
+    RUBY
+    merged = Sigfactory::Signatures.merge(Shop.facts, Shop.declarations, outlines)
+    assert_empty merged.namespace("Uncertain").prepends
+    assert_equal ["Tally"], merged.namespace("Explicit").prepends
+    assert_equal ["ClearName"], merged.namespace("ExplicitModule").prepends
+    assert_empty merged.namespace("Unresolved").prepends
+  end
+
   def written = @written ||= Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
   def collected = @collected ||= Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")

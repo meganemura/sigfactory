@@ -1117,7 +1117,13 @@ module Sigfactory
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
       modules = (facts.namespaces + outlines).select { _1.kind == "module" }.to_set(&:name)
-      by_name = names.group_by { _1.split("::").last }
+      # A nested constant assignment can hide a module even when it
+      # supplies no class or module declaration of its own.
+      bindings = names.dup
+      outlines.each do |space|
+        (space.constants + space.private_constants).each { |key| bindings << "#{space.name}::#{key}" }
+      end
+      by_name = bindings.group_by { _1.split("::").last }
       outlines.group_by(&:name).each do |name, parts|
         read = combine(parts.map { resolved(_1, known, routed, facts.indexed, mixins) })
         own = namespaces.fetch(name, nil)
