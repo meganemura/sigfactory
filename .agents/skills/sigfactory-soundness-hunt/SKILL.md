@@ -34,3 +34,6 @@ Read `test/probes/README.md`, `bin/probe` and the changed module. For queue work
 - A diagnostic line and variable name can identify several writes. Put two owners or both receiver kinds on one line.
   Reverse them and put a multibyte character before the target. Only the matching owner, receiver and character column should count.
   Check ordinary, compound and destructured writes against the checker's assignment hints.
+- A valid index proves the slot exists, not that its value is non-nil. Pair `[1].dup[0]` with `[[1].pop(0).first].dup[0]`.
+  Check each runtime result against its own draft diagnostic before and after a change.
+  A drop in total reviews can conceal newly missed nil values.
