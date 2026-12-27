@@ -33,7 +33,8 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - The pages describe `main`. Chat 4 (`your-app.md`) and the article name the released version and say that it differs: change both when a release goes out.
 - Chat 14 (`the-road.md`) says what comes next as of a date. Read it again when [the goals](../goals.md) change or a step of it is done.
 - Keep a bubble shorter than a phone's screen.
-- Keep a Japanese big slide to one line of at most nine characters, which fits a phone 360 pixels wide, and use no comma in it or in a title.
+- Put explanations in Haru’s replies. Avoid standalone notes and big slides. Keep titles free of commas.
+- Write the index as alternating speaker paragraphs in each README, using the names in dialogue.json.
 - Each speaker sends stickers of their own, so a reader sees who speaks: Sora the ruby, and Haru the foreman (`stickers` in `dialogue.json`). Use one where a person would send it, and at most a few in a chat.
 - Open each chat with a `::: summary` card that says in two or three short sentences what it covers.
 - In a Japanese chat, put the English word after a term of sigfactory's own where the chat first uses it, such as 契約(contract). The reader meets the English word in the commands, the code, and the other docs.

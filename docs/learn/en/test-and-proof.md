@@ -34,11 +34,6 @@ To say "always", you need another way.
 
 **Haru**: So instead you write down the reasons why it is true for any number. That is a **proof**.
 
-::: big
-Speak about
-every case
-:::
-
 ## 2. A tool called Lean
 
 **Sora**: A proof, as in math class? There, the teacher told me if it was right.
@@ -165,9 +160,7 @@ theorem never_higher (price off : Nat) :
 **Haru**: If there is a mistake in a proof, Lean does not accept it.
 It does not matter who wrote the proof. Lean checks it.
 
-::: note
-You can [run the Lean code of chats 10 to 12 in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean), with nothing to install. The page holds the code that Lean accepts.
-:::
+**Haru**: You can [run the Lean code of chats 10 to 12 in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean), with nothing to install. The page holds the code that Lean accepts.
 
 ::: summary What Sora learned
 - A test covers what you tried. A proof covers every case that its claim speaks of.

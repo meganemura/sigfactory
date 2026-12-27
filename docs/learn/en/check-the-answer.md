@@ -18,11 +18,6 @@ We proved `run`, which is written in Lean. But a Ruby program takes the types ba
 
 **Haru**: Then we can leave the program alone, and check the answer that comes out.
 
-::: big
-Check
-the answer
-:::
-
 **Sora**: Like a teacher who marks the result, and does not ask how I got there.
 
 **Haru**: :nod:
@@ -172,9 +167,7 @@ When we change sigfactory, CI makes the RBS of the sample shop app and checks th
 
 **Haru**: Right. Lean cannot see a mistake that was made before the list reached it. So we test that part.
 
-::: note
-The real files are the ones for [choosing](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Candidates.lean), [taking back](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean), and [writing](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Emission.lean). [selection.rb](https://github.com/meganemura/sigfactory/blob/main/verification/lean/selection.rb) hands them what Ruby did.
-:::
+**Haru**: The real files are the ones for [choosing](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Candidates.lean), [taking back](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean), and [writing](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Emission.lean). [selection.rb](https://github.com/meganemura/sigfactory/blob/main/verification/lean/selection.rb) hands them what Ruby did.
 
 ::: summary What Sora learned
 - Instead of proving a large program, let a small checker look at its answers, and prove the checker.

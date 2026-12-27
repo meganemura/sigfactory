@@ -22,9 +22,7 @@ What counts as a place with a type? We read one official measurement and ask wha
 | Lobsters | 355 / 1,623 | 21.9% |
 | Writebook | 157 / 864 | 18.2% |
 
-::: note
-[Official run](https://github.com/meganemura/sigfactory/blob/targets/generation.jsonl) on 23 December 2026 (Japan time), commit [ccfd339](https://github.com/meganemura/sigfactory/commit/ccfd339a8f0aeb8b096812738948279a487d3ddd). We left out a partial run. See the [project page](../) for updates. A newer result marked preliminary still awaits review.
-:::
+**Haru**: [Official run](https://github.com/meganemura/sigfactory/blob/targets/generation.jsonl) on 23 December 2026 (Japan time), commit [ccfd339](https://github.com/meganemura/sigfactory/commit/ccfd339a8f0aeb8b096812738948279a487d3ddd). We left out a partial run. See the [project page](../) for updates. A newer result marked preliminary still awaits review.
 
 **Sora**: Do tests count too?
 

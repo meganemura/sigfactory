@@ -48,11 +48,6 @@ Type `top` does not have method `upcase`
 
 **Haru**: They do different things when nobody knows. `untyped` says "I don't know, so I don't check". `top` says "I don't know, so look before you use it".
 
-::: big
-Look before
-you use it
-:::
-
 **Sora**: So what can I do with a `top` value?
 
 **Haru**: You can put it into a string as it is, with `"#{value}"`. And once you know that it is a string, you can call `upcase`.
@@ -94,11 +89,6 @@ Type `void` does not have method `size`
 **Sora**: Is it ever better not to promise?
 
 **Haru**: Say you later end the method with `true`. With `nil`, you have to change the RBS too. With `void`, you don't.
-
-::: big
-Do not
-depend on it
-:::
 
 ## 3. Only for an if
 

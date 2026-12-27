@@ -39,11 +39,6 @@ But you can tell some of them from the code.
 
 **Sora**: `wide?` compares numbers, so it is `true` or `false`.
 
-::: big
-Know one,
-know the next
-:::
-
 **Haru**: sigfactory does the same.
 It writes the types it knows, and asks the type checker again, until nothing new comes out.
 

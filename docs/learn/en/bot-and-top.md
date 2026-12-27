@@ -24,9 +24,7 @@ def exit: (?int | bool status) -> bot
 
 **Haru**: Some types are wide and some are narrow. Put the wide ones above the narrow ones, and `bot` is at the very bottom.
 
-::: note
-The real line has the mark `self?.` after `def`. It is left out here. `int` means "something Ruby can use as an integer".
-:::
+**Haru**: The real line has the mark `self?.` after `def`. It is left out here. `int` means "something Ruby can use as an integer".
 
 ## 2. Wide and narrow
 
@@ -53,11 +51,6 @@ flowchart TD
   S --> B["bot: takes nothing"]
   I --> B
 ```
-
-::: big
-The box that
-takes nothing
-:::
 
 ## 3. A method that never comes back
 
@@ -209,9 +202,7 @@ you forgot
 ::: unpin
 :::
 
-::: note
-The types in these extra chats are for the RBS you write yourself in `sig/`. In the types that sigfactory works out from your own code, there is no `bot` yet. For the `fail!` above, it writes `void`. It writes `top` for an argument that can be anything ([chat 9](what-it-needs.md)).
-:::
+**Haru**: The types in these extra chats are for the RBS you write yourself in `sig/`. In the types that sigfactory works out from your own code, there is no `bot` yet. For the `fail!` above, it writes `void`. It writes `top` for an argument that can be anything ([chat 9](what-it-needs.md)).
 
 ::: summary What Sora learned
 - Types are wide or narrow. `top` takes anything, and `bot` takes nothing.

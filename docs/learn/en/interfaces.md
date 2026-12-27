@@ -69,11 +69,6 @@ end
 
 **Haru**: No. If the RBS of `Customer` has a `name` that returns a string, that is enough.
 
-::: big
-What does
-it have?
-:::
-
 **Sora**: It's like duck typing in Ruby.
 
 **Haru**: It is the same idea. If it quacks like a duck, treat it as a duck. Nobody asks for its class.
@@ -122,9 +117,7 @@ method `email`
 ::: unpin
 :::
 
-::: note
-For the same reason, you cannot call `nil?` or `is_a?` on a `_Named`. Neither one is written in it.
-:::
+**Haru**: For the same reason, you cannot call `nil?` or `is_a?` on a `_Named`. Neither one is written in it.
 
 ## 4. You use them every day
 
@@ -147,9 +140,7 @@ end
 **Haru**: Not always. If you write `Customer`, you can use all of its other methods too.
 For one class, write its name. For things of many classes, write an `interface`.
 
-::: note
-sigfactory can write an `interface` for an argument too: see [chat 9](what-it-needs.md).
-:::
+**Haru**: sigfactory can write an `interface` for an argument too: see [chat 9](what-it-needs.md).
 
 ::: summary What Sora learned
 - An `interface` is the type of anything that has these methods. The class does not have to name the `interface`.

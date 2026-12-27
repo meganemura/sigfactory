@@ -37,11 +37,6 @@ Coupon(#…)
 
 **Haru**: Let's put what we want to say in one sentence.
 
-::: big
-If it returned,
-the type was right
-:::
-
 **Haru**: "If `create!` came back without an exception, the value was a `Customer`, `nil`, or `false`."
 That is what we prove in Lean.
 
@@ -282,9 +277,7 @@ of class `Customer`
 
 **Haru**: The proof is one link of a chain. It is the strongest link, but it does not reach the type alone.
 
-::: note
-The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean). The Lean code in these extra chats is a smaller copy, and you can [run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean).
-:::
+**Haru**: The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean). The Lean code in these extra chats is a smaller copy, and you can [run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean).
 
 ::: summary What Sora learned
 - A model keeps only what the method cares about.

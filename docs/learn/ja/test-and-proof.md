@@ -34,10 +34,6 @@ discounted(3000, 300) < 3000  # => true
 
 **ハル**: 試すかわりに、「どんな数でもそうなる」と言える道すじを書く。それが **証明(proof)** だよ。
 
-::: big
-全部について言う
-:::
-
 ## 2. Lean というツール
 
 **ソラ**: 証明って、学校の数学でやったやつ? 合っているかは、先生が見てくれた。
@@ -163,9 +159,7 @@ theorem never_higher (price off : Nat) :
 **ハル**: 証明に間違いがあれば、Lean は受けつけない。
 だれが書いた証明でも、合っているかどうかは Lean が確かめてくれる。
 
-::: note
-第10話から第12話の Lean のコードのうち、Lean が受けつけるものは、[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean)。何も入れなくていい。
-:::
+**ハル**: 第10話から第12話の Lean のコードのうち、Lean が受けつけるものは、[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean)。何も入れなくていい。
 
 ::: summary ソラのまとめ
 - テストは、試したものだけ。証明は、当てはまるもの全部。

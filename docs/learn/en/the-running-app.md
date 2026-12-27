@@ -43,11 +43,6 @@ And when two methods have the same name, only the running app can say which one 
 
 **Haru**: So sigfactory starts the app once, and asks the app itself.
 
-::: big
-Do not guess.
-Ask the app
-:::
-
 **Sora**: Does it create orders or anything like that?
 
 **Haru**: No. It asks which models, columns, and associations there are, and writes them down.

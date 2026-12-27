@@ -48,10 +48,9 @@ They are not written anywhere in the code of the model.
 
 **Haru**: So sigfactory asks the running app which models and methods it has, and writes the answers to a file. [Chat 6](the-running-app.md) says more.
 
-::: note
-If your app uses Rails 8.1 or later with SQLite or PostgreSQL, your database can usually stay off. sigfactory reads the tables from `db/schema.rb` or `db/structure.sql`.
-Keep the database running if those files do not settle every table (a database view, for example), if your Rails is older, or if you use another database such as MySQL.
-:::
+**Haru**: If your app uses Rails 8.1 or later with SQLite or PostgreSQL, your database can usually stay off. sigfactory reads the tables from `db/schema.rb` or `db/structure.sql`.
+
+**Haru**: Keep the database running if those files do not settle every table (a database view, for example), if your Rails is older, or if you use another database such as MySQL.
 
 **Sora**: It works! It printed a lot.
 
@@ -69,10 +68,11 @@ wrote .sigfactory/baseline.json
 
 **Haru**: No. sigfactory writes those files and keeps them up to date. You never edit them.
 
-::: note
-If you already use RBS or Steep: your `Steepfile`, the RBS you wrote, and your RBS collection stay as they are. sigfactory writes only what they do not have.
-It writes ordinary RBS, so `steep check` can read it too. `sigfactory check` runs a type checker inside, and says the result in the words of your models.
-:::
+**Sora**: What if I already use Steep? Do I have to start over?
+
+**Haru**: No. Your `Steepfile`, the RBS you wrote, and your RBS collection stay as they are. sigfactory writes only what they do not have.
+
+**Haru**: It writes ordinary RBS, so `steep check` can read it too. `sigfactory check` runs a type checker inside, and says the result in the words of your models.
 
 ## 2. The first result
 
@@ -93,11 +93,6 @@ What if you had to fix all of them before you could use it?
 
 **Haru**: So the findings about the code you already have go into a list, called the **baseline**.
 From then on, you see only what is new.
-
-::: big
-Protect the code
-from today on
-:::
 
 **Sora**: Does my typo go into the baseline and disappear?
 

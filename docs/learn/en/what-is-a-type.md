@@ -56,11 +56,6 @@ In Ruby, `* 2` on a string repeats the string twice.
 **Haru**: The type tells you what you can do with a value.
 You can call `upcase` on a string, and you cannot call it on a whole number.
 
-::: big
-A type is
-the kind of a value
-:::
-
 ## 3. Write the promise down
 
 **Haru**: You meant `pair` to take a whole number. Does the code say that anywhere?
@@ -127,11 +122,6 @@ type `::String`
 
 **Haru**: Steep does not say which one is wrong.
 It says that the code and the RBS do not fit. A person decides what to fix.
-
-::: big
-Look for places
-that do not fit
-:::
 
 ::: summary What Sora learned
 - A type is the kind of a value. `500` and `"500"` have different types.

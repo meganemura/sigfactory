@@ -31,11 +31,6 @@ theorem lower (price off : Nat)
 
 **Haru**: It does not fit the premise, so the theorem says nothing about it. Not that the price gets lower, and not that it does not.
 
-::: big
-A promise
-with an "if"
-:::
-
 ## 2. Types rely on types
 
 **Haru**: Now to sigfactory. Say the switch `infer_types` from chat 8 is on, and this is in a controller where people choose the color of a gift.
@@ -80,9 +75,7 @@ flowchart TB
 
 **Haru**: So we stop there. I replaced `params` in the sample shop app to see it happen. `gift_params` and `red_gift` became `untyped`, and the other two stayed `String`.
 
-::: note
-For your own code, sigfactory really decides all the types again from the start each time. It removes types round by round for contracts. This example only shows how the removal works.
-:::
+**Haru**: For your own code, sigfactory really decides all the types again from the start each time. It removes types round by round for contracts. This example only shows how the removal works.
 
 ::: unpin
 :::
@@ -117,9 +110,7 @@ theorem nothing_left_over (rows : List Row)
 | `n ∈ names rows` | `n` is one of `names rows` |
 :::
 
-::: note
-A `Row` is one type: its name, and the names it relies on. You can see how `Row` and `step` are written in [this file](https://github.com/meganemura/sigfactory/blob/main/docs/learn/examples/chats.lean).
-:::
+**Haru**: A `Row` is one type: its name, and the names it relies on. You can see how `Row` and `step` are written in [this file](https://github.com/meganemura/sigfactory/blob/main/docs/learn/examples/chats.lean).
 
 **Sora**: Whoa. That is a lot of symbols.
 
@@ -137,11 +128,6 @@ First, the "if". What is `step rows = rows`?
 **Haru**: I left the proof out here. It is one line, and you do not have to read it. Lean checks that it is right.
 
 **Haru**: What a person reads is the claim.
-
-::: big
-People read
-the claim
-:::
 
 **Sora**: What if the claim is the strange part?
 
@@ -179,9 +165,7 @@ And these theorems are only about the types of contracts. The types of your own 
 ::: unpin
 :::
 
-::: note
-Where a proof is not written yet, Lean code says `sorry`, and Lean warns that it did not check that part. It is an honest mark, a little like `untyped` in RBS.
-:::
+**Haru**: Where a proof is not written yet, Lean code says `sorry`, and Lean warns that it did not check that part. It is an honest mark, a little like `untyped` in RBS.
 
 ::: summary What Sora learned
 - Read a theorem as "if (the premises), then always (the claim)".

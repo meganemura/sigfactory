@@ -156,9 +156,7 @@ of class `Customer`
 ::: unpin
 :::
 
-::: note
-どうしてそう言っていいのかは、[Lean 発展編 1](prove-a-contract.md) と [Lean 発展編 4](pass-it-on.md) で、模型(model)についての証明を見よう。
-:::
+**ハル**: どうしてそう言っていいのかは、[Lean 発展編 1](prove-a-contract.md) と [Lean 発展編 4](pass-it-on.md) で、模型(model)についての証明を見よう。
 
 ::: summary ソラのまとめ
 - 呼び出しからクラスが分かると、メソッドの中で間違いが見つかることもある。

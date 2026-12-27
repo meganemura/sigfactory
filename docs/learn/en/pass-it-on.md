@@ -117,11 +117,6 @@ theorem same_as_the_callee
 
 **Sora**: "If the values passed on are `String`s, `v` was a `String`." So if `v` is not a `String`, the call to `create!` always breaks the rule.
 
-::: big
-Not too wide,
-not too narrow
-:::
-
 **Haru**: So refusing `start(7)` is the same as refusing `create!(name: 7)`. It is not too strict, and it misses nothing.
 
 ::: unpin
@@ -199,10 +194,9 @@ Customer.name takes String, not Integer.
 
 **Haru**: Yes. This time the calls let sigfactory infer `Integer` for both parameters. In `polite`, `to_s` turns it into a string before it reaches `create!`.
 
-::: note
-The earlier type for `start` asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
-So sigfactory does not write this type when the method also uses the argument for something else.
-:::
+**Haru**: The earlier type for `start` asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
+
+**Haru**: So sigfactory does not write this type when the method also uses the argument for something else.
 
 ## 6. Where there is no proof
 

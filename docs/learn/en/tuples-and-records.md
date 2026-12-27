@@ -68,13 +68,7 @@ Cannot allow method body have type
 as type `[::String, ::Integer]`
 ```
 
-::: big
-What is where
-:::
-
-::: note
-If you put `["Mug", 12]` into a variable first and return the variable, Steep reads it as the wide `Array[String | Integer]`, and reports an error. Return the array directly, and it passes.
-:::
+**Haru**: If you put `["Mug", 12]` into a variable first and return the variable, Steep reads it as the wide `Array[String | Integer]`, and reports an error. Return the array directly, and it passes.
 
 ## 3. Records
 

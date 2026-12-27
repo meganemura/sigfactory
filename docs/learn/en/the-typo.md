@@ -33,11 +33,6 @@ SQLite3::SQLException: no such column: orders.staus:
 
 **Haru**: Yes, unless a test runs that line.
 
-::: big
-Find it
-before it runs
-:::
-
 ## 2. Find it before it runs
 
 **Haru**: A tool called **sigfactory** says this.
