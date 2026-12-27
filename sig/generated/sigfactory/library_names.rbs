@@ -76,8 +76,9 @@ module Sigfactory
     # @rbs text: String
     # @rbs kind: String -- the end of the file's name, as `.rb`
     # @rbs asked: Hash[String, Array[parameters]] -- what the methods of each name take
-    # : (String, String, Hash[String, Array[parameters]]) -> Hash[[String, parameters], Integer]
-    def self.in: (String, String, Hash[String, Array[parameters]]) -> Hash[[ String, parameters ], Integer]
+    # @rbs literals: Set[[String, parameters]]
+    # : (String, String, Hash[String, Array[parameters]], ?Set[[String, parameters]]) -> Hash[[String, parameters], Integer]
+    def self.in: (String, String, Hash[String, Array[parameters]], ?Set[[ String, parameters ]]) -> Hash[[ String, parameters ], Integer]
 
     # The words of a text (WORD), each once. Ruby cuts a text at spaces many
     # times faster than it runs a pattern over it, so the pattern reads only
@@ -119,9 +120,12 @@ module Sigfactory
 
       @found: Hash[[ String, parameters ], Integer]
 
+      @literals: Set[[ String, parameters ]]
+
       # @rbs asked: Hash[String, Array[parameters]]
-      # : (Hash[String, Array[parameters]]) -> void
-      def initialize: (Hash[String, Array[parameters]]) -> void
+      # @rbs literals: Set[[String, parameters]]
+      # : (Hash[String, Array[parameters]], ?Set[[String, parameters]]) -> void
+      def initialize: (Hash[String, Array[parameters]], ?Set[[ String, parameters ]]) -> void
 
       # @rbs tree: Prism::Node
       # @rbs line: Integer? -- where the text stands, for code in a string
@@ -139,6 +143,13 @@ module Sigfactory
       # @rbs passed: Passed? -- nil where it may be anything
       # : (String, Integer, ?Passed?) -> void
       def open: (String, Integer, ?Passed?) -> void
+
+      # Keep the same first match and arities. A literal is evidence of
+      # a possible reflective call, not a call with known arguments.
+      # @rbs name: String
+      # @rbs line: Integer
+      # : (String, Integer) -> void
+      def literal: (String, Integer) -> void
 
       # Reads what one call runs, and returns the names in it that run
       # nothing more.

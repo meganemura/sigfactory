@@ -3552,7 +3552,12 @@ module Sigfactory
         else
           run = (@library_runs ||= (@facts.library_runs || []).group_by(&:name)).fetch(name, []).find { _1.parameters == method.parameters }
           if run.nil? then "the facts do not say whether a library calls #{name}"
-          elsif (place = run.place) then "#{place} may call #{name}"
+          elsif (place = run.place)
+            if place.start_with?("name literal at ")
+              "#{place} could be used to call #{name} dynamically"
+            else
+              "#{place} may call #{name}"
+            end
           end
         end
       end
