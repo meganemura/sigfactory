@@ -149,6 +149,31 @@ module DraftWatch
 
     private
 
+    # For literal directories under the private signature mirror, glob
+    # relative names directly. Keep the loader for file patterns, arbitrary
+    # globs, and paths outside the mirror. Each call sees the current tree
+    # and applies the ignores of its own targets and groups.
+    def signature_files
+      return super unless ENV["CHECK_HAND_MIRROR_LIST"] == "1"
+
+      patterns = @steep.targets.flat_map { |target| [*target.groups, target].map(&:signature_pattern) }
+      files = []
+      patterns.each do |pattern|
+        return super unless pattern.ext == ".rbs"
+
+        pattern.patterns.each do |path|
+          dir = path.to_s.delete_prefix("./").delete_suffix("/")
+          return super unless dir.match?(%r{\Asig(?:/[a-zA-Z0-9_-]+)*\z})
+          return super if File.file?(File.join(@root, dir))
+
+          Dir.glob("#{dir}/**/*.rbs", base: @root, sort: false) do |name|
+            files << name if !pattern.ignore?(name) && File.file?(File.join(@root, name))
+          end
+        end
+      end
+      files.uniq.sort
+    end
+
     def refusals_by_choice(texts, checked)
       @asked = DraftWatch.choice_project(@root)
       super

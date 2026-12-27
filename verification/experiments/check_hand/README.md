@@ -112,3 +112,12 @@ the workspace or accepting another check.
 This injects an interruption after sending the extra request, then compares
 both streams and exit status after test edits, including reflective writes.
 The experiment still checks all requested inputs and runs no tests.
+
+With the incremental worker, `CHECK_HAND_MIRROR_LIST=1` enumerates ordinary
+signature directories in the private mirror using relative glob results.
+It reads the directory on every request and applies the current target and
+group ignores. File patterns, globs, and paths outside the mirror still
+use the original loader. To compare the intermediate file lists as well
+as the final answers, run:
+
+    bundle exec ruby verification/experiments/check_hand/mirror_list.rb
