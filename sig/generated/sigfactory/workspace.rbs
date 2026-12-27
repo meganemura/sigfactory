@@ -1381,8 +1381,13 @@ module Sigfactory
 
     # A nested example group can install a method without naming its
     # class. A module included by that group can define it elsewhere.
+    # : (String, ?known: Array[Redefined::Definition]) -> bool
+    def replaces_response?: (String, ?known: Array[Redefined::Definition]) -> bool
+
+    # A commented example of a replacement does not execute. Let the
+    # parser identify comments so strings and heredocs remain visible.
     # : (String) -> bool
-    def replaces_response?: (String) -> bool
+    def response_replacement?: (String) -> bool
 
     # Session.new and reading @response.body leave the slot alone. A
     # different session class or another writer can change its contents.

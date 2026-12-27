@@ -30,7 +30,30 @@ class IntegrationReadersTest < Minitest::Test
           end
         end
       RUBY
+      FileUtils.mkdir_p(File.join(dir, "spec/requests"))
+      File.write(File.join(dir, "spec/rails_helper.rb"), "require \"rspec/rails\"\n")
+      File.write(File.join(dir, "app/services/parcel_import.rb"), <<~RUBY)
+        class ParcelImport
+          def self.get = new
+          def process = nil
+        end
+      RUBY
+      File.write(File.join(dir, "spec/requests/delivery_spec.rb"), <<~RUBY)
+        require "rails_helper"
+        RSpec.describe "delivery", type: :request do
+          it "checks the immediate response" do
+            post "/orders"
+            response.missing_label
+            get "/orders"
+            response.body
+            post "/orders"
+            reset!
+            response.missing_label
+          end
+        end
+      RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["5"], out.scan(%r{^spec/requests/delivery_spec\.rb:(\d+):}).flatten, out + err
       assert_equal ["5"], out.scan(%r{^test/parcel_delivery_test\.rb:(\d+):}).flatten, out + err
     end
   end
@@ -75,6 +98,15 @@ class IntegrationReadersTest < Minitest::Test
     files.fetch("action_dispatch/integration/runner.rbs").lines.grep(pattern).map(&:strip).sort
   end
 
+  def test_response_replacements_in_code_and_in_comments
+    workspace = Sigfactory::Workspace.new(".")
+    refute workspace.response_replacement?("# 日本語\n# stub_const('ActionDispatch', Other)\n")
+    assert workspace.response_replacement?("# 日本語\nstub_const('ActionDispatch', Other)\n")
+    assert workspace.response_replacement?("ActionDispatch # comment\n  = Other")
+    assert workspace.response_replacement?("eval(\"# comment\\n@response = nil\")")
+    assert workspace.response_replacement?("def broken(\n# @response = nil")
+  end
+
   def test_a_visible_replacement_takes_the_type_away
     changed = Sigfactory::Workspace::RESPONSE_REPLACEMENT
     [
@@ -108,7 +140,8 @@ class IntegrationReadersTest < Minitest::Test
   def test_nested_replacements_in_request_groups
     overrides = [
       "let(:response) { 1 }", "subject(:response) { 1 }", "def response = 1",
-      "define_method(:response) { 1 }", "include Replacement"
+      "define_method(:response) { 1 }", "include Replacement",
+      "let(:get) { 1 }", "def post(*) = nil", "def process(*) = nil"
     ]
     groups = [
       "describe 'nested' do; %s; end", "context 'nested' do; %s; end",
@@ -124,14 +157,14 @@ class IntegrationReadersTest < Minitest::Test
         written = workspace.written_variables([path], data)
         Sigfactory::ResponseReads.verbs(data, Sigfactory::Contracts.shipped, written).empty?
       end
-      refute replaced.call("RSpec.describe 'orders', type: :request do; it { response.body }; end")
+      refute replaced.call("# stub_const('ActionDispatch', Other)\nRSpec.describe 'orders', type: :request do; it { response.body }; end")
       missed = groups.product(overrides).reject do |group, override|
         definition = "module Replacement; def response = 1; end" if override == "include Replacement"
         replaced.call("#{definition}\nRSpec.describe 'orders', type: :request do; #{group % override}; end")
       end
       assert_empty missed
       %w[Runner#method_missing Runner#respond_to_missing? Runner#integration_session
-         Runner#create_session Runner#response Session#process Session#reset! Session#response Session.new].each do |key|
+         Runner#create_session Runner#response Runner#get Session#post Session#process Session#reset! Session#response Session.new].each do |key|
         owner, name = key.split(/[.#]/)
         kind = owner == "Runner" ? "module" : "class"
         prefix = key.include?(".") ? "self." : ""

@@ -1932,7 +1932,16 @@ module Sigfactory
       # The runner reads a session slot. A replacement of the session,
       # its response or the factory invalidates only the result.
       if facts.check_tests
-        replacement = whole.find { |_, text| RESPONSE_REPLACEMENT.match?(text) || replaces_response?(text) }
+        booted_files = ran(facts)
+        classes = facts.namespaces.select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") } - ROOTS
+        known = definitions.select do |definition|
+          owners = definition.owners
+          booted_files.include?(definition.path) && definition.settled && owners && owners.one? &&
+            owners.all? { classes.include?(_1.delete_prefix("::")) }
+        end.group_by(&:path)
+        replacement = whole.find do |path, text|
+          response_replacement?(text) || replaces_response?(text, known: known.fetch(path, []))
+        end
         found[ResponseReads::RESPONSE] = replacement.first if replacement
       end
 
@@ -2627,6 +2636,10 @@ module Sigfactory
           next if body == "ActionDispatch::Integration::Session#reset!"
 
           asked << [name, body.include?("#") ? owner : "#{owner}#{Signatures::SINGLETON}", ResponseReads::RESPONSE, false]
+        end
+        %w[get post].each do |verb|
+          asked << [verb, ResponseReads::OWNER, "#{ResponseReads::OWNER}##{verb}", false]
+          asked << [verb, ResponseReads::SESSION, "#{ResponseReads::OWNER}##{verb}", false]
         end
         asked << ["response", "ActionDispatch::Integration::Session", ResponseReads::RESPONSE, false]
         asked << ["response", "ActionDispatch::Integration::Runner", ResponseReads::RESPONSE, false]
@@ -3558,13 +3571,20 @@ module Sigfactory
 
     # A nested example group can install a method without naming its
     # class. A module included by that group can define it elsewhere.
-    #: (String) -> bool
-    def replaces_response?(text)
+    #: (String, ?known: Array[Redefined::Definition]) -> bool
+    def replaces_response?(text, known: [])
       return false unless text.match?(/\b(?:def|let|subject|define_method|define_singleton_method|alias|alias_method|attr|attr_reader|attr_accessor|stub|stubs|expects|receive|receive_messages)\b/)
 
       Trees.nodes(Trees.of(text).value).any? do |node|
         case node
-        when Prism::DefNode then REQUEST_METHODS.include?(node.name.to_s)
+        when Prism::DefNode
+          # For ordinary defs in loaded application files, replaced_readers
+          # checks the owner and its ancestors against both dispatches.
+          if %i[get post process].include?(node.name) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode))
+            next false if known.any? { _1.line == node.location.start_line && _1.names&.include?(node.name.to_s) }
+          end
+
+          REQUEST_METHODS.include?(node.name.to_s)
         when Prism::AliasMethodNode
           name = node.new_name
           !name.is_a?(Prism::SymbolNode) || REQUEST_METHODS.include?(name.unescaped)
@@ -3582,6 +3602,23 @@ module Sigfactory
         else false
         end
       end
+    end
+
+    # A commented example of a replacement does not execute. Let the
+    # parser identify comments so strings and heredocs remain visible.
+    #: (String) -> bool
+    def response_replacement?(text)
+      return false unless RESPONSE_REPLACEMENT.match?(text)
+
+      tree = Trees.of(text)
+      return true unless tree.success?
+
+      code = text.b
+      tree.comments.each do |comment|
+        loc = comment.location
+        code[loc.start_offset, loc.length] = " " * loc.length
+      end
+      RESPONSE_REPLACEMENT.match?(code.force_encoding(text.encoding))
     end
 
     # Session.new and reading @response.body leave the slot alone. A
