@@ -20,6 +20,7 @@ module Sigfactory
     def self.entries(leaks, &read)
       files = {} #: Hash[String, Array[String]]
       reads = {} #: Hash[String, Hash[Integer, Hash[String, Integer]]]
+      endings = {} #: Hash[String, Hash[Integer, String]]
       temporary = {} #: Hash[String, String]
       leaks.map do |leak|
         path, _, number = leak.at.to_s.rpartition(":")
@@ -27,7 +28,9 @@ module Sigfactory
         by_line = reads[path] ||= local_reads(lines.join)
         name = temporary[path] ||= unused(lines.join)
         empty = {} #: Hash[String, Integer]
-        ending = final_expression(lines, number.to_i) if leak.kind == "result" && lines[number.to_i - 1].to_s.include?("JSON.parse")
+        if leak.kind == "result" && lines[number.to_i - 1].to_s.include?("JSON.parse")
+          ending = (endings[path] ||= final_expressions(lines))[number.to_i]
+        end
         Entry.new(leak:, ending:, source: lines[number.to_i - 1].to_s.strip, locals: by_line.fetch(number.to_i, empty), temporary: name)
       end
     end
@@ -35,19 +38,22 @@ module Sigfactory
     # Guard what the method returns, not an intermediate parser result.
     # A call may continue on a later line, or be the right side of a
     # larger expression. Only replace a whole statement on its own lines.
-    #: (Array[String], Integer) -> String?
-    def self.final_expression(lines, number)
+    #: (Array[String]) -> Hash[Integer, String]
+    def self.final_expressions(lines)
+      found = {} #: Hash[Integer, String]
       Trees.nodes(Trees.of(lines.join).value).each do |node|
         next unless node.is_a?(Prism::DefNode) && node.body.is_a?(Prism::StatementsNode)
 
         last = node.body.body.last
         assignment = node.body.body[-2]
         if last.is_a?(Prism::LocalVariableReadNode) && assignment.is_a?(Prism::LocalVariableWriteNode) &&
-            assignment.name == last.name && assignment.location.start_line == number && !assignment.slice.include?("<<") &&
-            assignment.slice == lines[number - 1].to_s.strip && lines[last.location.start_line - 1].to_s.strip == last.slice
-          return last.slice
+            assignment.name == last.name && !assignment.slice.include?("<<") &&
+            assignment.slice == lines[assignment.location.start_line - 1].to_s.strip && lines[last.location.start_line - 1].to_s.strip == last.slice
+          found[assignment.location.start_line] ||= last.slice
         end
-        next unless last && last.location.start_line == number
+        next unless last
+        number = last.location.start_line
+        next unless lines[number - 1].to_s.include?("JSON.parse")
         statement = lines[(number - 1)...last.location.end_line].to_a.join.strip
         next unless statement.start_with?(last.slice)
 
@@ -61,9 +67,9 @@ module Sigfactory
         # including when interpolation changes the kind of string node.
         next if value.slice.include?("<<") || Trees.nodes(value).any? { _1.is_a?(Prism::BlockNode) }
 
-        return value.slice + suffix
+        found[number] ||= value.slice + suffix
       end
-      nil
+      found
     end
 
     # Only the complete scope tells a local read from a bare method call.
