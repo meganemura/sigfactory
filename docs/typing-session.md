@@ -18,7 +18,8 @@ is present, even if you supply a name and version. Check the restored
 names against the ones you reviewed.
 
 Start with a disposable offline copy that already [runs sigfactory](../README.md#quick-start).
-Pin the app revision, Ruby, dependencies, checker and test seed. Prefetch
+Begin with no handwritten signatures in the disposable copy. If any are
+required to boot, report the dependency and stop. Pin the app revision, Ruby, dependencies, checker and test seed. Prefetch
 dependencies and keep gems and caches outside the project. Never copy a
 dependency's source into the app. Use the test environment with no secrets.
 Run the suite and record failures by name. Record active time separately
@@ -68,7 +69,7 @@ Save an untouched copy of this baseline for comparisons.
 For a 95% target, calculate the gap once. With 200 places and 45
 untyped, 155 are typed and 35 more are needed to reach 190. Count places,
 not lines of RBS. A declaration can fill several places or replace one
-that was already typed. Track the remaining gap after each full run.
+that was already typed. Track the remaining gap after each draft comparison.
 Report how far you fell short if the evidence runs out.
 
 ## Inventory
@@ -149,70 +150,34 @@ replace an already typed position. Check every overload, interface and
 caller affected by that replacement. A missing reason does not clear
 a claim.
 
-If the [comparison tool](typing-list.md) in your checkout supports
-`--draft`, check for directly displaced types before paying for another
-full run.
-
-```sh
-time bundle exec ruby "$tools/typing-loss" --draft "$work/before"
-```
-
-Check for `"draft": true` in the output. Exit 1 means a place lost its
-type. Repair direct losses now. Without this option, skip this step.
-An ordinary comparison before regeneration can miss a lost result
-because its old generated declaration is still present. Always repeat
-the comparison after regeneration to find indirect losses.
-
 ## Comparison
 
-Count actual inference runs, including those triggered by other commands.
-Leak analysis can run another series of rounds even when it leaves the
-generated files unchanged. Time it separately. Before starting another
-batch, check that you can still run generation, checks, leak analysis
-and the suite on the exact version you intend to report.
+Keep the first generated tree unchanged. Compare against that same snapshot
+and save each batch separately. Use the same checker, source files and scope.
 
 ```sh
-time bundle exec sigfactory rbs
-time bundle exec ruby "$tools/typing-loss" "$work/before" > "$work/loss.json"
-time bundle exec sigfactory check --no-baseline --json > "$work/after.check"
+time bundle exec ruby "$tools/typing-loss" --draft "$work/before" > "$work/overlay.json"
+diff -u "$work/before.draft" "$work/after.draft"
 ```
 
-Read `loss.json` even if the comparison exits with status 1. For an
-intermediate batch that needs more edits, its `after` object already
-gives the whole-app type counts. Use it for planning only. First verify
-that `before` matches `types` in `before.stats` and the denominator is
-unchanged. Investigate any discrepancy before continuing.
+Require `draft: true`, a matching baseline and the same denominator. Exit 1
+from the comparison means a type was lost. Inspect `newly_untyped` and the
+diagnostics by location and message. Separate incomplete evidence from errors.
+Never infer a clean comparison from equal totals.
 
-Run full statistics on the final version and whenever you need call or
-verified coverage. Compare `types` with `after` from the same run.
+Keep a generated type wherever it exists. If a handwritten member replaces
+an entire method, preserve its existing parameters, returns and overloads.
+Check the defining signatures of every referenced interface and alias.
+If a conflict remains, set aside the smallest conflicting declaration and
+check the rest together again. Recheck any claim that relied on it.
+Review callers outside the checked folders, including test sources, and look
+for inputs that may be nil. Observations from tests cannot establish a type.
 
-```sh
-time bundle exec sigfactory stats --json > "$work/after.stats"
-```
-
-Compare diagnostics on every run, including intermediate batches.
-
-```sh
-LC_ALL=C sort "$work/before.check" > "$work/old"
-LC_ALL=C sort "$work/after.check" > "$work/new"
-LC_ALL=C comm -13 "$work/old" "$work/new" > "$work/added.check"
-```
-
-Compare the full diagnostics with `before.check` by location, kind and
-message. A draft can change the types of other methods only after
-regeneration. Follow new errors back through changed results and their
-callers, even when the draft comparison was clean. A stable number of
-diagnostics can hide one new error and one resolved error.
-
-Exit 1 from `typing-loss` means at least one newly untyped place.
-If a place lost its type, inspect the reported hand line. Restore just the
-missing part of its earlier declaration. The tool tries replacements in
-memory. An unresolved loss needs a smaller comparison in a fresh copy.
-Group edits by shared state, forwarded calls and method names. Inspect
-the generated signature diff across all files, including other classes
-with the same method name. Split the suspected group and regenerate in
-separate copies from the same baseline to confirm the cause. Keep
-independent changes. Never accept a loss simply because the total improved.
+Report the baseline and the change in `after` separately. Count each place
+once, including any overwritten position only in the baseline. List replacements,
+direct losses and new diagnostics. Do not run ordinary stats or check on a
+changed signature tree. They can start another generation. Keep the trial
+overlay private and provisional until full verification in a separate copy.
 
 ## Leaks
 
@@ -220,6 +185,8 @@ independent changes. Never accept a loss simply because the total improved.
 time bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
 ```
 
+This analysis runs its own inference rounds. Time them separately. Its
+findings concern the handwritten claims. They do not certify the overlay.
 Read the `assumed`, `leaks` and `roots` arrays there. The command already
 ran both checks. On versions without `--with-inputs`, run
 `bundle exec sigfactory assumed --json` and
@@ -244,16 +211,31 @@ For each group, trace the common input once, then check each declaration
 against every remaining path. Record the evidence or withdraw the
 unsupported part. A declaration may occur in multiple groups. Do not sum
 the group sizes or treat a missing group as proof. Check raw leaks and
-groups without matched declarations separately. Batch the repairs before
-the next full run. Keep unverified edits out of the reported revision.
+groups without matched declarations separately. Save repairs separately for later validation. Keep unverified edits out of the reported revision.
 
 Even when the writer-alone count is zero, inspect leaks, including unread
 rows. Record which input would break each claim and where it is checked.
 Use [premise roots](premise-roots.md) to find shared assumptions. Check
 circular support and later writes to collections. Only add a guard if
 the application should reject the excluded values. Remove redundant
-promises. A changed revision requires fresh generation, comparisons and leak
-checks. Run the same tests with the original seed and compare failing names.
+promises. Keep repairs separate until a later full run verifies them. Repeat
+the same tests with the original seed and compare failing names.
+
+## Timing
+
+Give a range for the first useful report separately from the time left
+for verification. Keep the deadline separate from the estimate. If estimates
+lack evidence, say so and name the next observation, such as round three.
+Read progress from `baseline.log` when available. Use comparable app sizes,
+completed round times and the historical range of round counts. Revisit
+the estimate if the run outlasts that range. Without round timings, use
+comparable completed runs or leave the estimate unknown.
+
+Estimate drafting from remaining places and observed places per minute.
+Use the longest remaining concurrent task and add the work that must follow.
+Reserve time for checking, leak analysis and the suite. Never count a
+running command as complete. Save the last complete outputs separately
+from work in progress.
 
 ## Run record
 
@@ -261,11 +243,11 @@ Append one row per trial to the private record. At each checkpoint save the
 last verified revision and any pending measurements separately. Use one
 wall clock. Record setup time separately and stop work at minute 60.
 
-| Revision and change | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Revision and change | 10 min | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup | Startup / inference / drafting / checks (s) | First estimate / actual | Largest timing error | Longest silence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-Report `types.total - types.untyped` over the fixed `types.total` before
-and after, with separate class, interface and void counts. The
+Report `types.total - types.untyped` over the fixed `types.total` at baseline
+and give the overlay estimate separately, with separate class, interface and void counts. The
 `type_coverage` field measures method results alone. Separate handwritten
 from derived types. Include gains, losses, active and waiting time, full
 runs, known wrong types, unchecked places and remaining assumptions.

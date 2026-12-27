@@ -7,12 +7,12 @@ description: Type a Rails application with handwritten RBS and measure supported
 
 Reach 95% of results, parameters and instance variables in **60 minutes**.
 Keep the original denominator. Stop at the deadline even if checks are unfinished.
-Return the signatures, evidence for each claim and reasons for every remaining gap.
+Save signatures and evidence privately after each batch so the user can stop early.
 
 ## Evidence
 
 At 20, 40 and 60 minutes record the latest confirmed count and percentage.
-Keep draft estimates separate. Use “pending” when no baseline exists.
+Keep draft estimates separate and mark incomplete measurements pending.
 Require unchanged scope, no lost types, no new diagnostics or test failures,
 and reviewed assumptions on the exact revision. Report existing failures.
 Never count broad fillers, unsupported claims or unverified gains.
@@ -23,10 +23,20 @@ Use an [approved isolated test copy](../../../verification/targets/APPROVED_APPS
 Prepare gems, caches and the database before timing. Keep reports private.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 
+## Progress
+
+Start by naming the stages (startup, inference, drafting, checks), what
+survives a stop and the [estimated time left](../../../docs/typing-session.md#timing).
+At each stage end, give one number, the next step and a revised range in
+one or two lines. Refresh the estimate every two minutes. Explain slips immediately.
+Share baseline coverage as soon as available. By minute ten report derived
+and promised coverage separately, the number of open assumptions and the
+five supporting the most promises. Label drafts provisional and unknowns pending.
+
 ## Start
 
 Check the Steepfile and enable inference in `config/sigfactory.rb`.
-Start the clock and [background generation](../../../docs/typing-session.md#baseline).
+Use the start of [background generation](../../../docs/typing-session.md#baseline) as minute zero.
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
@@ -34,11 +44,11 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
   Record a declaration with evidence or a specific blocker for each.
 - Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
   between edits. Investigate every new diagnostic and gap in evidence.
-- Reserve the measured generation and check times plus leak and suite time.
-  [Regenerate together](../../../docs/typing-session.md#comparison) once and
-  [review leaks](../../../docs/typing-session.md#leaks) while time remains.
-  Only run a third generation to verify repairs for lost types or new errors.
-  Keep any unverified repairs separate.
+- Keep the original generated signatures. [Compare the overlay](../../../docs/typing-session.md#comparison)
+  after each batch. Retain existing types and isolate conflicting claims.
+  Do not regenerate during this trial. Reserve time to [review leaks](../../../docs/typing-session.md#leaks)
+  and run the suite. Report additions as provisional promises. A clean
+  comparison cannot certify them or predict a later regeneration.
 
 ## Traps
 
