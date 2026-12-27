@@ -95,7 +95,7 @@ To read one small batch at a time, use the same private baseline throughout.
 
 ```sh
 touch "$work/notes.jsonl"
-bundle exec ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
+ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
 ```
 
 Read the returned bodies, candidate callers and reasons. The batch stays
