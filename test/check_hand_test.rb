@@ -45,6 +45,56 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_indirect_test_writes_review_only_the_written_variable
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app test sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def initialize: () -> void\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @size: Integer\nend\n")
+        File.write("app/cart.rb", "class Cart\n  def initialize = @size = 1\nend\n")
+        calls = %w[send __send__ public_send].map { |name| "cart.#{name}(OP, KEY, false)" }
+        %w[method public_method].product(["call(KEY, false)", "[KEY, false]", "(KEY, false)", "to_proc.call(KEY, false)", "to_proc.yield(KEY, false)", "to_proc().yield(KEY, false)", "to_proc.===(KEY, false)", "to_proc[KEY, false]", "dup.to_proc.clone.yield(KEY, false)"]).each do |lookup, call|
+          calls << "cart.#{lookup}(OP)#{'.' unless call.start_with?('[')}#{call}"
+        end
+        calls.concat(["Kernel.instance_method(OP).bind_call(cart, KEY, false)",
+                      "Kernel.instance_method(OP).bind(cart).call(KEY, false)",
+                      "cart.send(*[OP, KEY, false])", "cart.public_send(OP, *[KEY, false])"])
+        calls.concat(["cart.send(:send, OP, KEY, false)", "cart.method(:send).call(OP, KEY, false)",
+                      "cart.public_method(OP).curry.call(KEY, false)", "cart.method(OP).to_proc.dup.call(KEY, false)",
+                      "Kernel.instance_method(OP).bind(cart).to_proc.yield(KEY, false)",
+                      "cart.method(OP).public_send(:call, KEY, false)", "cart.public_send(:method, OP).call(KEY, false)",
+                      "cart.__send__(:public_send, :send, OP, KEY, false)", "cart.method(:public_send).call(:send, OP, KEY, false)"])
+        calls.concat(["cart.method(OP).curry.call.call(KEY, false)", "cart.method(OP).curry.call(KEY).call(false)",
+                      "cart.method(OP).curry[].yield(KEY)[false]", "cart.method(OP).curry.call.call.call(KEY, false)",
+                      "(cart.method(OP) >> :itself.to_proc).call(KEY, false)",
+                      "(:itself.to_proc << cart.method(OP)).call(KEY, false)",
+                      "(cart.method(OP).to_proc >> :itself.to_proc).yield(KEY, false)",
+                      "(cart.method(OP).curry >> :itself.to_proc).call(KEY).call(false)"])
+        %w[method public_method].product(["call(KEY, *values)", "call(KEY).call(*values)",
+                                         "call.call(KEY, *values)", "yield(KEY)[*values]"]).each do |lookup, form|
+          calls << "cart.#{lookup}(OP).curry.#{form}"
+        end
+        writes = calls.product([":instance_variable_set", '("instance_" "variable_set")'], [":@size", '("@si" "ze")']).map do |call, op, key|
+          call.sub("OP", op).sub("KEY", key)
+        end
+        controls = writes.flat_map do |line|
+          [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "").sub(".call(false)", "").sub("[false]", "").sub(", *values", "").sub(".call(*values)", "").sub("[*values]", "")]
+        end
+        writes << "cart.instance_variable_set(:@size, *values)"
+        controls << "cart.method(:instance_variable_set).curry.call(:@size)" << "cart.method(:instance_variable_set).curry.call.call(:@size)"
+        controls << "cart.method(:instance_variable_set).yield(:@size, false)"
+        controls << "cart.method(:instance_variable_set).curry.call(*values, :@size, false)"
+        controls << "cart.send(*args, :@size, false)" << "cart.method(name).call(:@size, false)"
+        File.write("test/cart_test.rb", (writes + controls).join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews = out.string.lines.grep(/Review instance_variable_set/)
+        assert_equal (1..writes.size).to_a, reviews.map { _1.split(":")[1].to_i }.sort
+      end
+    end
+  end
+
   def test_extra_test_callers_only_add_sample_reviews
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
