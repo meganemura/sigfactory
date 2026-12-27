@@ -572,6 +572,26 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_captured_default_is_a_question_only_for_a_possible_mismatch
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        cases = ["[]", "[1]", "items"].product(["h", "h.dup"], [":a", ":missing"], ["'tea'", "1"])
+        draft = cases.each_index.map { |i| "  def item#{i}: (Array[Integer]) -> Integer" }
+        body = cases.map.with_index do |(source, copy, key, value), i|
+          "  def item#{i}(items); h = {a: 1}; other = #{copy}; #{source}.each { h.default_proc = ->(_,_) { #{value} } }; other[#{key}] || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        assert_equal [12, 20], out.string.scan(/box\.rb:(\d+):\d+: Review Hash#default: Does each yield/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_a_filter_writes_the_default_only_if_it_yields
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

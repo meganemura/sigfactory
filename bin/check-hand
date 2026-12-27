@@ -461,8 +461,30 @@ module CheckHand
     tables = {}
     return unless read.location.start_line == read.location.end_line
 
+    # Test a possible default on a temporary copy only. A block may
+    # never run, so report the conditional result separately.
+    conditional = false
     written = false
     prefix.each do |statement|
+      if statement.equal?(prefix.last) && statement.is_a?(Prism::CallNode) && statement.name == :each
+        block = statement.block
+        return unless block.is_a?(Prism::BlockNode) && !block.parameters
+        return unless block.body.is_a?(Prism::StatementsNode) && block.body.body.one?
+
+        collection = unwrapped(statement.receiver)
+        return if collection.is_a?(Prism::ArrayNode) && collection.elements.empty?
+        return if collection.is_a?(Prism::HashNode) && collection.elements.empty?
+
+        write = block.body.body.first
+        value = literal_default(write) or return
+        target = tables[write.receiver.name] or return
+        return unless target.equal?(tables[read.receiver.name])
+
+        target.default = value
+        conditional = true
+        written = true
+        next
+      end
       if (literal = literal_default(statement))
         target = tables[statement.receiver.name] or return
         target.default = literal
@@ -477,7 +499,7 @@ module CheckHand
     key = literal_key(read.arguments.arguments.first) or return
     return if keys.include?(key)
 
-    [read.location, keys.default || "nil"]
+    [read.location, keys.default || "nil", conditional]
   end
 
   def pick_sites(text, calls, names, results, picks, defaults)
@@ -632,7 +654,9 @@ module CheckHand
           next unless d.id == "Ruby::MethodBodyTypeMismatch" && changes.dig(d.path, [d.line, d.column])
           next if existing.include?([d.path, d.line, d.column])
 
-          extra << "#{d.path}:#{d.line}:#{d.column}: Review Hash#default: #{d.message}"
+          conditional = changes.dig(d.path, [d.line, d.column], 2)
+          why = conditional ? "Does each yield and change the shared default? If it does: " : ""
+          extra << "#{d.path}:#{d.line}:#{d.column}: Review Hash#default: #{why}#{d.message}"
         end
       end
     end
