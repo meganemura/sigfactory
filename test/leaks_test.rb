@@ -1063,6 +1063,30 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_checked_options_compares_folded_keywords_and_an_empty_default
+    source = "def list(id, options = {}); end\nlist(1)\nlist(2, name: label)"
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def list: (Integer id, ?::Hash[::Symbol, ::String?] options) -> void\nend\n").last
+    site = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "list", singleton: false, body: "nil", body_text: nil, returns: [])
+    omitted = Sigfactory::Parameters::Call.new(path: "desk.rb", line: 2, name: "list", kind: "typed", receiver: nil, receiver_type: nil,
+                                              reached: ["::Desk#list"], arguments: [["int", "::Integer"]], keywords: {}, spread: nil)
+    given = omitted.with(line: 3, keywords: { "name" => "(::String | nil)" })
+    check = lambda do |call, declaration = claim|
+      roots = Sigfactory::Leaks::Roots.new([omitted, call], [site], Set.new, Set.new) { source }
+      roots.checked_options?(declaration, [site], [omitted, call], "desk.rb:2")
+    end
+    assert check.call(given)
+    refute check.call(given, claim.with(type: "::Hash[::Symbol, ::String]"))
+    refute check.call(given, claim.with(type: "::Hash[::Integer, ::String?]"))
+    refute check.call(given.with(keywords: { "name" => "untyped" }))
+    refute check.call(given.with(reached: []))
+    refute check.call(given.with(spread: "args"))
+    refute check.call(given.with(keywords: {}))
+    source = source.sub("name: label", '"name" => label')
+    refute check.call(given)
+    source = source.sub('"name" => label', "name: label").sub("{}", "{name: 42}")
+    refute check.call(given)
+  end
+
   def test_shared_keyword_requires_the_same_required_type_in_every_overload
     check = lambda do |second|
       text = "class Desk\n  def invite: (room: ::String) -> void | (#{second}) -> void\nend\n"

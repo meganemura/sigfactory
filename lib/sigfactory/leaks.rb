@@ -675,6 +675,12 @@ module Sigfactory
         if claim.kind == "result" && !claim.singleton && found.one? && said.empty? && found.first.last.start_with?("check the previous value of `@")
           found.clear if roots.checked_cache?(claim, judged, found.first[1])
         end
+        if claim.kind == "argument" && claim.number && found.empty? && said.one?
+          default_kind, default_at, default_reason = said.first
+          if default_kind == "rule" && default_at && default_reason == "the call at #{default_at} leaves it to its default" && roots.checked_options?(claim, judged.seen[0], judged.seen[1], default_at)
+            said.clear
+          end
+        end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
         guards.fetch([claim.kind, key], []).each do |at, why|
@@ -1182,6 +1188,51 @@ module Sigfactory
         @results = results.group_by { [_1.path, _1.line] }
         @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
+      end
+
+      # Ruby passes keywords as a final positional hash to methods with
+      # no keyword parameters. Check the omitted and supplied forms together.
+      #: (HandLines::Claim, Array[Results::Result], Array[Parameters::Call], String) -> bool
+      def checked_options?(claim, results, calls, at)
+        number = claim.number
+        return false unless number && !claim.singleton && claim.name != "initialize"
+        match = /\A::Hash\[::Symbol, *(::[A-Z]\w*(?:::[A-Z]\w*)*\??)\]\z/.match(claim.type)
+        return false unless match
+
+        sites = results.select { _1.owner == "::#{claim.owner}" && _1.name == claim.name && !_1.singleton }
+        return false unless sites.one?
+        site = sites.first
+        tree = Trees.of(@text.call(site.path) || "").value
+        _, body = starts(claim.with(kind: "result"), tree, site.line)
+        return false unless body.is_a?(Prism::DefNode)
+        params = body.parameters
+        return false unless params && params.requireds.size == number && params.optionals.one? && !params.rest && params.posts.empty? && params.keywords.empty? && !params.keyword_rest
+        option = params.optionals.first
+        return false unless option.name.to_s == claim.parameter && option.value.is_a?(Prism::HashNode) && option.value.elements.empty?
+
+        omitted = [] #: Array[String]
+        sent = calls.select { _1.name == claim.name }
+        sent.each do |call|
+          return false unless call.kind == "typed" && call.reached == ["::#{claim.owner}##{claim.name}"]
+          return false if call.spread || call.placed || call.arguments.size != number
+          source = Trees.of(@text.call(call.path) || "").value
+          nodes = [] #: Array[Prism::CallNode]
+          walk(source, source) do |node, _|
+            nodes << node if node.is_a?(Prism::CallNode) && node.name.to_s == claim.name && (node.message_loc || node.location).start_line == call.line
+          end
+          return false unless nodes.one?
+          if call.keywords.empty?
+            return false unless nodes.first.arguments&.arguments.to_a.size == number
+            omitted << "#{call.path}:#{call.line}"
+            next
+          end
+          return false unless call.keywords.values.all? { !_1.empty? && !_1.match?(/\b(?:untyped|bot)\b/) && Rules.outside(_1, match[1].to_s).empty? }
+
+          hash = nodes.first.arguments&.arguments&.last
+          return false unless hash.is_a?(Prism::KeywordHashNode) && hash.elements.size == call.keywords.size
+          return false unless hash.elements.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && call.keywords.key?(_1.key.unescaped) }
+        end
+        sent.size > 1 && omitted == [at]
       end
 
       # Both the stored value and the fallback must have been checked
