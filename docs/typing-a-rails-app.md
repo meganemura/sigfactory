@@ -6,7 +6,7 @@ do not yet time `rbs` separately. Save full runs for the baseline, a batch
 of edits and the final comparison after fixing leaks.
 Aim to leave the next maintainer as few signatures and assumptions to check as possible.
 
-For a first pass over the whole application, follow [Type a Rails app in batches](typing-session.md).
+For a first pass over the whole application, follow [the Rails typing skill](../.agents/skills/sigfactory-type-app/SKILL.md).
 Use the steps below to investigate the remaining gaps.
 
 1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile,
