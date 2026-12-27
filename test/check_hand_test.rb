@@ -411,7 +411,10 @@ class CheckHandTest < Minitest::Test
     Dir.mktmpdir do |root|
       forms = ["class << Cart; include Store; end", "class << Cart; prepend Store; end",
                "Cart.extend Store", "Cart.singleton_class.include Store",
-               "class Cart; class << self; include Store; end; end", "class Cart; extend Store; end"]
+               "class Cart; class << self; include Store; end; end", "class Cart; extend Store; end",
+               "class Cart; self.singleton_class.include Store; end", "class Cart; (self.singleton_class).include Store; end",
+               "class Cart; (self).singleton_class.prepend(Store); end", "class Cart; singleton_class.include Store; end",
+               "class Cart; self.singleton_class.send(:include, Store); end", "(Cart).extend Store", "Cart.send(:extend, Store)"]
       hand = { "hand.rbs" => "class Cart\n  self.@count: Integer\n  @count: Integer\nend\n" }
       writers = { ["::Store", :instance, :count=] => "generated" }
       forms.each do |form|
