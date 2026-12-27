@@ -34,6 +34,11 @@ diagnostics the baseline did not have. A separate reader found 3 of 30 promised 
 instance variable the application reads before writing it, and two results that only a test replaces.
 Leak analysis flagged 95 of 110 promised positions that had a reason before.
 
+A second trial of that schedule gave 560 at the limit after removing 27 positions, and 569 of 670 when
+regenerated afterwards, with 32 new diagnostics. The writer kept nilable instance variable types in
+controllers and mailers. A separate reader found no wrong type in 30 promised positions, with one
+undecided. Leak analysis flagged 97 of 110.
+
 On the final signatures of the first trial, leak analysis found an open leak on 106 of
 the 127 promised positions that had a reason before.
 
