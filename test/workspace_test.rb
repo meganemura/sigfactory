@@ -369,6 +369,34 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # No class of a library inherits from a class of the app, so a type that a
+  # person writes for one in lib/ says nothing of a relation's each and size.
+  # A library's own class that a file of lib/ opens does stand above it.
+  def test_a_written_type_of_a_class_in_lib_leaves_the_relations_typed
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = false\n")
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib/basket.rb"), "class Basket\n  include Enumerable\n  def each = yield(1)\n  def size = 1\nend\n")
+      File.write(File.join(dir, "app/models/cart_list.rb"), "require \"basket\"\nclass CartList\n  def basket = Basket.new\nend\n")
+      File.write(File.join(dir, "sig/basket.rbs"), "class Basket\n  def each: () { (Integer) -> void } -> void\n  def size: () -> Integer\nend\n")
+      typed = lambda do
+        status, _, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        File.read(File.join(dir, "sig/sigfactory/order.rbs")).scan(/def (each|size): (.*)/).uniq
+      end
+
+      kept = typed.call
+      assert Sigfactory::Workspace.new(dir).facts.patches.any? { _1.name == "Basket" }
+      assert_includes kept, ["size", "() -> ::Integer"]
+      refute kept.any? { |_, type| type.include?("untyped") }, kept.inspect
+
+      File.write(File.join(dir, "lib/basket.rb"), "class ActiveRecord::Relation\n  def size = \"many\"\nend\n", mode: "a")
+      assert_includes typed.call.assoc("size").last, "untyped"
+    end
+  end
+
   # A change to one of the app's signature files changes what sigfactory
   # writes, not what the app holds, so the facts stand without a boot: the
   # copy has no bin/rails to boot with.

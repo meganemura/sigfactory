@@ -3422,12 +3422,16 @@ module Sigfactory
 
     # The classes and modules that the app's own files make, by name: the
     # autoloaded ones, and each other one that no gem is known to define and
-    # whose every method a file of the app writes.
+    # whose every method a file of the app writes. A signature that a person
+    # writes for a class of lib/ moves it among the patches of the facts,
+    # and it is the app's there too: no gem sets its constant or gives it a
+    # public method.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def own_classes(facts)
       loaded = (facts.outside || []).select { |one| one.library.nil? && one.app_methods.any? && one.app_methods.size == one.namespace.defined_methods.size }
-      [*facts.namespaces, *loaded.map(&:namespace)].to_set { _1.name.delete_prefix("::") }
+      declared = facts.patches.select { |one| one.kind == "class" && one.library.nil? && !one.ruby && one.defined_methods.any? && one.library_methods.empty? }
+      [*facts.namespaces, *loaded.map(&:namespace), *declared].to_set { _1.name.delete_prefix("::") }
     end
 
     # What every object inherits from.
