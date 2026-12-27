@@ -193,14 +193,34 @@ module CheckHand
   # Only the immediate nonempty arm is protected. An intervening
   # statement could clear the list, and another arm can still return nil.
   def guarded_pick?(branch, statements)
-    test = branch.predicate
-    return false unless test.is_a?(Prism::CallNode) && test.name == :empty? && !test.safe_navigation? && !test.arguments && !test.block
-    return false unless test.receiver.is_a?(Prism::LocalVariableReadNode) && statements&.body&.one?
+    statements&.body&.one? && nonempty_pick?(branch.predicate, statements.body.first)
+  end
 
-    read = unwrapped(statements.body.first)
-    return false unless read.is_a?(Prism::CallNode) && %i[first last].include?(read.name) && !read.arguments && !read.block
+  def nonempty_pick?(test, read)
+    return false unless test.is_a?(Prism::CallNode) && test.name == :empty?
+    return false if test.safe_navigation? || test.arguments || test.block
+    return false unless test.receiver.is_a?(Prism::LocalVariableReadNode)
 
-    read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == test.receiver.name
+    if read.is_a?(Prism::ReturnNode)
+      return false unless read.arguments&.arguments&.one?
+
+      read = read.arguments.arguments.first
+    end
+    read = unwrapped(read)
+    return false unless read.is_a?(Prism::CallNode) && !read.block
+    return false unless read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == test.receiver.name
+
+    # One element suffices only at the first and last positions.
+    return PICKS.include?(read.name.to_s) && !read.arguments unless INDEXED.include?(read.name.to_s)
+    return false unless read.arguments&.arguments&.one?
+
+    index = unwrapped(read.arguments.arguments.first)
+    index.is_a?(Prism::IntegerNode) && [0, -1].include?(index.value)
+  end
+
+  def empty_exit?(branch)
+    branch.is_a?(Prism::IfNode) && !branch.subsequent && branch.statements&.body&.one? &&
+      branch.statements.body.first.is_a?(Prism::ReturnNode)
   end
 
   # Follow straight-line assignments into branches, keeping assignments
@@ -209,8 +229,13 @@ module CheckHand
     return unless statements
 
     previous = nil
-    statements.body.each do |statement|
+    statements.body.each_with_index do |statement, i|
       last = final && statement.equal?(statements.body.last)
+      # A single return on the empty path protects just the next read.
+      if i.positive? && (last || statement.is_a?(Prism::ReturnNode))
+        prior = statements.body[i - 1]
+        next if empty_exit?(prior) && nonempty_pick?(prior.predicate, statement)
+      end
       case statement
       when Prism::ReturnNode
         values = statement.arguments&.arguments || []

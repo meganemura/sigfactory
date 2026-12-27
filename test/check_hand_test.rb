@@ -208,19 +208,34 @@ class CheckHandTest < Minitest::Test
   end
 
   def test_fallback_lists_can_both_be_empty
+    missing = ["x.first || y.first", "x.first || y.last", "x.first || y[0]", "x.first || (y.first || x.last)",
+               "v = x.first; v ||= y.first", "v = x.first; v ||= y.first; v",
+               "x.empty? ? y.first : x.first", "if x.empty?; 'ok'; else; x.clear; x.last; end",
+               "x.empty? ? 'ok' : y.first", "x.empty? ? 'ok' : x[2]"]
+    safe = ["x.first || 'ok'", "x.first || 'ok' || y.last", "x.first || ['ok'].first",
+            "v = x.first; v ||= 'ok'", "v = x.first; v ||= 'ok'; v",
+            "x.first || y.first || 'ok'", "x.empty? ? 'ok' : x.first", "x.first || (y.first || 'ok')",
+            "x.first || (y.empty? ? 'ok' : y.first)", "unless x.empty?; x.last; else; 'ok'; end"]
+    assert_list_reviews(missing, safe)
+  end
+
+  def test_only_an_immediate_read_of_the_nonempty_list_is_protected
+    guard = "return 'ok' if x.empty?; "
+    missing = ["y.first", "x.clear; x.first", "x[2]", "x[-2]", "x.shift; x.last"].map { guard + _1 }
+    missing += ["return x.first if x.empty?; 'ok'", "return 'ok' unless x.empty?; x.first",
+               "return 'ok' if y.empty?; x.first", "if x.empty?; return 'ok'; else; x.clear; end; x.last"]
+    safe = %w[first last sample shift min max at(0) slice(-1) delete_at(0) slice!(-1)].map { guard + "x.#{_1}" }
+    safe += [guard + "x[0]", guard + "x[-1]", guard + "return x.first",
+             "return x.first unless x.empty?; 'ok'", "x.empty? ? 'ok' : x[0]", "x.empty? ? 'ok' : x.sample"]
+    assert_list_reviews(missing, safe)
+  end
+
+  def assert_list_reviews(missing, safe)
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
         FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
         File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
         File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
-        missing = ["x.first || y.first", "x.first || y.last", "x.first || y[0]", "x.first || (y.first || x.last)",
-                   "v = x.first; v ||= y.first", "v = x.first; v ||= y.first; v",
-                   "x.empty? ? y.first : x.first", "if x.empty?; 'ok'; else; x.clear; x.last; end",
-                   "x.empty? ? 'ok' : y.first", "x.empty? ? 'ok' : x[2]"]
-        safe = ["x.first || 'ok'", "x.first || 'ok' || y.last", "x.first || ['ok'].first",
-                "v = x.first; v ||= 'ok'", "v = x.first; v ||= 'ok'; v",
-                "x.first || y.first || 'ok'", "x.empty? ? 'ok' : x.first", "x.first || (y.first || 'ok')",
-                "x.first || (y.empty? ? 'ok' : y.first)", "unless x.empty?; x.last; else; 'ok'; end"]
         cases = (missing + safe).product(["String", "String?"])
         draft = cases.map.with_index { |(_, result), i| "  def item#{i}: (Array[String], Array[String]) -> #{result}" }
         body = cases.map.with_index { |(expr, _), i| "  def item#{i}(x, y); #{expr}; end" }

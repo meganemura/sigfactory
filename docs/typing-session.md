@@ -158,6 +158,8 @@ Check the index against the array length or confirm the array cannot be
 empty on that path. If nil is possible, handle it or allow it in the type.
 The review follows chains such as `preferred.first || available.first`.
 Check that at least one list has an element or provide a final default.
+A direct read after `return default if rows.empty?` can use the nonempty
+list. This protects positions `0` and `-1` only, with no intervening statements.
 
 A hash lookup can also return nil for a missing key. The draft check
 flags some reads with literal keys on literal hashes and filtered
