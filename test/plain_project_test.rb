@@ -68,6 +68,25 @@ class PlainProjectTest < Minitest::Test
     end
   RUBY
 
+  # One text that a reader stumbled over ended the whole run, with no type
+  # for any other file: a body that holds nothing, and a call whose first
+  # twelve bytes end inside a character.
+  def test_no_text_that_ruby_takes_ends_the_run
+    ["def go = ()", "def go = eval(euc(\"こんにちは\"))\n  def first = [1].first"].each do |body|
+      Dir.mktmpdir do |dir|
+        root = File.realpath(dir)
+        FileUtils.mkdir_p([File.join(root, "config"), File.join(root, "lib")])
+        File.write(File.join(root, "crate.gemspec"), GEMSPEC)
+        File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+        File.write(File.join(root, "lib/odd.rb"), "class Odd\n  #{body}\nend\n")
+        status, out, err = Shop.sigfactory(root, "init")
+
+        assert_equal 0, status, "#{out}#{err}"
+        assert_path_exists File.join(root, "sig/sigfactory/odd.rbs")
+      end
+    end
+  end
+
   # Ruby's Singleton gives each class that includes it `instance`. Another
   # module of that name gives nothing.
   def test_a_class_that_includes_singleton_answers_instance
