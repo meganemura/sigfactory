@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "../closed_world"
+require_relative "data_members"
 require_relative "given_names"
 require_relative "../literal"
 require_relative "../outline"
@@ -49,6 +50,11 @@ module Sigfactory
     # The calls that give a method object, a proc, or nil for any name.
     OBJECTS = %i[method public_method singleton_method].freeze #: Array[Symbol]
 
+    # What may run the code in it again, or later than it stands.
+    AGAIN = [Prism::BlockNode, Prism::LambdaNode, Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::BeginNode].freeze #: Array[Class]
+    # What opens a scope of locals.
+    SCOPES = [Prism::BlockNode, Prism::LambdaNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ProgramNode].freeze #: Array[Class]
+
     # @rbs @trees: Array[[String, Prism::Node]]
     # @rbs @runs: ^(String) -> bool
     # @rbs @defs: Hash[Symbol, Array[Prism::DefNode]]
@@ -60,6 +66,8 @@ module Sigfactory
     # @rbs @spelled: Set[String]
     # @rbs @supers: Set[Symbol]
     # @rbs @open: Set[Symbol]
+    # @rbs @members: DataMembers?
+    # @rbs @scopes: Hash[Prism::Node, Hash[Prism::Node, Prism::Node]]
     # @rbs @found: Array[[String, Prism::Node, Prism::Node, Prism::Node?]]
 
     # Runs says of a name whether the method of it defines methods or runs
@@ -77,6 +85,8 @@ module Sigfactory
       @spelled = Set.new
       @supers = Set.new
       @open = Set.new
+      @scopes = {}
+      @scopes.compare_by_identity
       @found = []
       trees.each { |path, tree| index(path, tree) }
     end
@@ -178,7 +188,7 @@ module Sigfactory
       when Prism::UnlessNode then settled?(node.statements, within, seen) && settled?(node.else_clause, within, seen)
       when Prism::CaseNode
         settled?(node.else_clause, within, seen) && node.conditions.all? { _1.is_a?(Prism::WhenNode) && settled?(_1.statements, within, seen) }
-      when Prism::LocalVariableReadNode then local?(node.name, within, seen)
+      when Prism::LocalVariableReadNode then local?(node.name, within, seen, node)
       when Prism::InstanceVariableReadNode, Prism::ConstantReadNode then held?(node.name, seen, unwritten: node.is_a?(Prism::InstanceVariableReadNode))
       when Prism::ConstantPathNode then held?(node.name || :"", seen, unwritten: false)
       when Prism::CallNode then given?(node, within, seen)
@@ -209,14 +219,22 @@ module Sigfactory
       @calls[writer.to_sym].all? { |call, within| (value = call.arguments&.arguments&.first) && settled?(value, within, seen) }
     end
 
-    # Whether each binding of a local in its def, or in its text, is settled.
-    #: (Symbol, Prism::Node, Set[untyped]) -> bool
-    def local?(name, within, seen)
-      return true unless seen.add?([name, within])
+    # Whether each binding of a local in its def, or in its text, is settled,
+    # but for a write behind the read that nothing runs ahead of it.
+    #: (Symbol, Prism::Node, Set[untyped], Prism::Node) -> bool
+    def local?(name, within, seen, read)
+      scopes = scopes(within)
+      home = scopes[read]
+      last = home && once?(home, read)
+      return true unless seen.add?([name, home || within])
 
       pending = [within] #: Array[Prism::Node]
       pending.all? do |node|
         pending.concat(node.compact_child_nodes)
+        # A block has a local of its own where the code around it has none.
+        next true if home && (on = scopes[node]) && !on.equal?(home)
+        next true if last && node.is_a?(Prism::LocalVariableWriteNode) && node.location.start_offset >= read.location.end_offset
+
         case node
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
           node.name != name || settled?(node.value, within, seen)
@@ -227,6 +245,41 @@ module Sigfactory
           node.name != name
         else true
         end
+      end
+    end
+
+    # Whether nothing in the scope of a local runs a read again, or later than
+    # it stands: no loop, block, lambda, or begin with a retry holds it.
+    #: (Prism::Node, Prism::Node) -> bool
+    def once?(home, read)
+      Trees.nodes(home).none? do |node|
+        next false if node.equal?(home) || AGAIN.none? { node.is_a?(_1) } || !(node.location.start_offset <= read.location.start_offset && node.location.end_offset >= read.location.end_offset)
+
+        !node.is_a?(Prism::BeginNode) || Trees.nodes(node).any? { _1.is_a?(Prism::RetryNode) || _1.is_a?(Prism::RedoNode) }
+      end
+    end
+
+    # The node that opens the scope of each local that a node of the tree
+    # reads, writes, or takes, by the node.
+    #: (Prism::Node) -> Hash[Prism::Node, Prism::Node]
+    def scopes(within)
+      @scopes[within] ||= begin
+        found = {} #: Hash[Prism::Node, Prism::Node]
+        found.compare_by_identity
+        pending = [[within, [within]]] #: Array[[Prism::Node, Array[Prism::Node]]]
+        while (row = pending.pop)
+          node, stack = row
+          stack += [node] if !node.equal?(within) && SCOPES.any? { node.is_a?(_1) }
+          case node
+          when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode
+            home = stack[-1 - node.depth]
+            found[node] = home if home
+          when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockLocalVariableNode
+            found[node] = stack.last || within
+          end
+          node.compact_child_nodes.each { pending << [_1, stack] }
+        end
+        found
       end
     end
 
@@ -277,6 +330,7 @@ module Sigfactory
         return codes.all? { settled?(_1.body, within, seen) }
       end
       return false unless !@defs.key?(node.name) || @defs[node.name].empty?
+      return member?(node.name, seen) if node.arguments.nil? && node.block.nil? && members.member?(node.name.name)
 
       arguments = node.arguments&.arguments || []
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -287,6 +341,22 @@ module Sigfactory
       else own && arguments.empty? && node.block.nil? && @readers.include?(node.name) && held?(:"@#{node.name}", seen, unwritten: true)
       end
     end
+
+    # Whether each value that a member of the name may hold in an object of a
+    # Data is settled.
+    #: (Symbol, Set[untyped]) -> bool
+    def member?(name, seen)
+      return true unless seen.add?([:member, name])
+      return false if @readers.include?(name) || @writers.include?(:"@#{name}") || @writers.include?(ANY) || !@open.empty?
+
+      written = :"#{name}="
+      return false if @calls.key?(written) && !@calls[written].all? { |call, within| (value = call.arguments&.arguments&.first) && settled?(value, within, seen) }
+
+      members.values(name.name)&.all? { |value, within| settled?(value, within, seen) } || false
+    end
+
+    #: () -> DataMembers
+    def members = @members ||= DataMembers.new(@trees.map(&:last), calls: @calls, initializers: @defs.fetch(:initialize, []), spelled: @spelled)
 
     # The lambdas that a local may hold, where each binding of it is one that
     # no `next` or `return` leaves early with another value, or nil.

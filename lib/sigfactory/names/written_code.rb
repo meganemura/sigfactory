@@ -77,9 +77,12 @@ module Sigfactory
 
     # The names, none where no string changes a class, and nil where one may
     # change more than methods of names that the text shows.
+    # Without the calls, the names are the ones that it may define: a call
+    # runs a method, and what defines one is handed the name.
     # @rbs trees: Array[Prism::Node]
-    #: (Array[Prism::Node]) -> Array[String]?
-    def self.names(trees)
+    # @rbs calls: bool
+    #: (Array[Prism::Node], ?calls: bool) -> Array[String]?
+    def self.names(trees, calls: true)
       found = [] #: Array[String]
       others = [] #: Array[String]
       parts = [] #: Array[String]
@@ -90,7 +93,7 @@ module Sigfactory
             if (nodes = code(text))
               return nil if text.match?(CUT)
 
-              found.concat(given(nodes) || (return nil))
+              found.concat(given(nodes, calls:) || (return nil))
             elsif text.match?(FRAGMENT) && !Trees.parse(text).success?
               parts << text
             else
@@ -106,8 +109,8 @@ module Sigfactory
 
       read = Read.new(trees)
       # A class has no lower-case name: the other form of the same literal says it.
-      parts.reject { _1.match?(/(?:\b(?:class|module)\s+|<\s*)#{PART}/) }.each { |text| found.concat(partly(Trees.nodes(Trees.parse(text).value), read) || (return nil)) }
-      others.uniq.each { |text| found.concat(beside(text, read) || (return nil)) }
+      parts.reject { _1.match?(/(?:\b(?:class|module)\s+|<\s*)#{PART}/) }.each { |text| found.concat(partly(Trees.nodes(Trees.parse(text).value), read, calls:) || (return nil)) }
+      others.uniq.each { |text| found.concat(beside(text, read, calls:) || (return nil)) }
       found.uniq
     end
 
@@ -201,8 +204,9 @@ module Sigfactory
     # variable is given. A sentence is a row of calls to Ruby.
     # @rbs text: String
     # @rbs read: Read
-    #: (String, Read) -> Array[String]?
-    def self.beside(text, read)
+    # @rbs calls: bool
+    #: (String, Read, calls: bool) -> Array[String]?
+    def self.beside(text, read, calls:)
       parsed = Trees.parse(text)
       return [] unless parsed.success?
 
@@ -213,7 +217,7 @@ module Sigfactory
 
         node.opening_loc || node.block || node.arguments&.arguments&.any? { _1.location.start_offset != node.message_loc&.end_offset && (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::IntegerNode)) }
       end
-      signs ? partly(nodes, read) : []
+      signs ? partly(nodes, read, calls:) : []
     end
     private_class_method :beside
 
@@ -224,8 +228,9 @@ module Sigfactory
     # may have any name, since the names of the methods count on every class.
     # @rbs nodes: Array[Prism::Node]
     # @rbs read: Read
-    #: (Array[Prism::Node], Read) -> Array[String]?
-    def self.partly(nodes, read)
+    # @rbs calls: bool
+    #: (Array[Prism::Node], Read, calls: bool) -> Array[String]?
+    def self.partly(nodes, read, calls:)
       found = nodes.flat_map do |node|
         return nil if WRITES.any? { node.is_a?(_1) } && !node.is_a?(Prism::ConstantWriteNode) && !node.is_a?(Prism::InterpolatedSymbolNode)
 
@@ -248,9 +253,9 @@ module Sigfactory
           return nil if (node.receiver || node.arguments) && (CHANGES.include?(node.name) || AT_THE_TOP.include?(node.name))
           return nil if read.definer?(node.name) && Trees.nodes(node).any? { |each| (each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) || (each.is_a?(Prism::CallNode) && !each.equal?(node))) && part?(each.slice) }
 
-          part?(node.name) ? [] : [node.name.to_s]
+          part?(node.name) || !calls ? [] : [node.name.to_s]
         when Prism::CallTargetNode then [node.name.to_s]
-        when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode then [node.read_name.to_s, node.write_name.to_s]
+        when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode then calls ? [node.read_name.to_s, node.write_name.to_s] : []
         when Prism::SymbolNode, Prism::StringNode
           return nil if code(node.unescaped.scrub)
 
@@ -382,8 +387,9 @@ module Sigfactory
 
     # The names in a string of code, nil where it may change more.
     # @rbs nodes: Array[Prism::Node]
-    #: (Array[Prism::Node]) -> Array[String]?
-    def self.given(nodes)
+    # @rbs calls: bool
+    #: (Array[Prism::Node], calls: bool) -> Array[String]?
+    def self.given(nodes, calls:)
       found = nodes.flat_map do |node|
         return nil if WRITES.any? { node.is_a?(_1) }
 
@@ -397,9 +403,10 @@ module Sigfactory
         when Prism::CallNode
           return nil if node.name == :new || CHANGES.include?(node.name) || AT_THE_TOP.include?(node.name)
 
-          # A call may be the one that hands a private method another value.
-          [node.name.to_s]
-        when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode then [node.read_name.to_s, node.write_name.to_s]
+          # A call may be the one that hands a private method another value. A
+          # name that the text does not give counts with either.
+          calls || part?(node.name) ? [node.name.to_s] : []
+        when Prism::CallOperatorWriteNode, Prism::CallAndWriteNode, Prism::CallOrWriteNode then calls ? [node.read_name.to_s, node.write_name.to_s] : []
         when Prism::SymbolNode, Prism::StringNode
           return nil if code(node.unescaped.scrub)
 
