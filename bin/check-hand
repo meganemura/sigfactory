@@ -98,14 +98,18 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand, names = draft_names(hand))
+  def mirror(root, dir, hand, names = draft_names(hand), generated: nil)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
     Dir.glob("sig/**/*.rbs", base: root).each do |path|
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
-      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names) }
+      text = hand.fetch(path) do
+        source = Sigfactory::Inputs.text(File.join(root, path))
+        overlay(path, source, names) unless generated&.link(path, source, names, target)
+      end
+      next unless text
       File.write(target, text)
     end
   end
@@ -436,7 +440,7 @@ module CheckHand
     review_picks(root, project, draft, project.calls(outside), [], extra) { project.diagnostics(outside) }
   end
 
-  def run(root, out, err)
+  def run(root, out, err, generated: nil)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
              "Run sigfactory rbs, check and assumed --leaks before accepting changes."
@@ -447,7 +451,7 @@ module CheckHand
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
       draft = draft_names(hand)
-      mirror(root, dir, hand, draft)
+      mirror(root, dir, hand, draft, generated: generated)
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
       # Read the last boot's list as check does, without booting again.

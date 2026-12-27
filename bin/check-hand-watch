@@ -37,6 +37,51 @@ module DraftWatch
     end
   end
 
+  # Cache only the private copies of generated files. Reuse requires
+  # the same generated text and the same complete set of draft keys.
+  # A changed draft type with the same keys masks the same locations.
+  # Invalid inputs still go through the normal check and its error path.
+  class Generated
+    def initialize(dir)
+      @dir = dir
+      @entries = {}
+    end
+
+    def prepare(root)
+      hand = Sigfactory::Declarations.app_files(root).to_h do |path|
+        [path, Sigfactory::Inputs.text(File.join(root, path))]
+      end
+      names = CheckHand.draft_names(hand)
+      @entries.clear if names != @names
+      @names = names
+      paths = Dir.glob("sig/**/*.rbs", base: root) - hand.keys
+      @entries = @entries.slice(*paths)
+      paths.each do |path|
+        text = Sigfactory::Inputs.text(File.join(root, path))
+        next if @entries[path]&.first == text
+
+        copy = CheckHand.overlay(path, text, names)
+        @entries.delete(path)
+        destination = File.join(@dir, path)
+        FileUtils.mkdir_p(File.dirname(destination))
+        File.write(destination, copy)
+        @entries[path] = [text, copy.b]
+      end
+    rescue RBS::ParsingError, SystemCallError, ArgumentError
+      @entries.clear
+    end
+
+    def link(path, text, names, target)
+      return false unless names == @names && @entries[path]&.first == text
+      return false unless File.binread(File.join(@dir, path)) == @entries.fetch(path).last
+
+      File.link(File.join(@dir, path), target)
+      true
+    rescue SystemCallError
+      false
+    end
+  end
+
   module_function
 
   def request(mode, root, file)
@@ -111,6 +156,7 @@ module DraftWatch
   # The child owns every mutable Ruby checker object. A large transcript
   # must not fill a pipe while the parent waits to reap the child.
   def check
+    @generated.prepare(Dir.pwd)
     Tempfile.create("hand-out") do |out|
       Tempfile.create("hand-err") do |err|
         pid = fork do
@@ -118,7 +164,7 @@ module DraftWatch
           STDERR.reopen(err)
           STDOUT.sync = STDERR.sync = true
           Sigfactory::ScarpProject.prepend(Documents) if @pid
-          exit! CheckHand.run(Dir.pwd, STDOUT, STDERR)
+          exit! CheckHand.run(Dir.pwd, STDOUT, STDERR, generated: @generated)
         end
         status = Process.wait2(pid).last
         out.rewind
@@ -131,6 +177,7 @@ module DraftWatch
   def run(watch)
     require "io/wait"
     load TOOL
+    @generated = Generated.new(@directory = Dir.mktmpdir("draft-copies"))
     start
     # Load optional gems and the SHA implementation before recording the runtime.
     Digest::SHA256.new
@@ -164,6 +211,7 @@ module DraftWatch
       warn "Checking draft..." if watch
       if before.first != baseline
         stop
+        FileUtils.remove_entry_secure(@directory)
         # Reload the tools and consume the pending request after exec.
         ENV["CHECK_HAND_PENDING"] = "1" unless watch
         exec RbConfig.ruby, __FILE__, *ARGV
@@ -193,6 +241,7 @@ module DraftWatch
     end
   ensure
     stop
+    FileUtils.remove_entry_secure(@directory) if @directory && File.directory?(@directory)
   end
 end
 
