@@ -53,27 +53,39 @@ module TypingLoss
 
   def subject(key, slot) = slot&.first == "ivar" ? "#{key} #{slot[1]}" : key
 
-  # Compare components only along matching paths. A tuple uses positions,
-  # a record uses keys, and a named type uses its own argument positions.
-  def type_parts(type, path = [], &block)
-    type = type.type while type.is_a?(RBS::Types::Optional)
-    open = Sigfactory::OpenType.untyped?(type)
-    yield path, open
-    return if open
-
-    case type
-    when RBS::Types::ClassInstance, RBS::Types::Interface, RBS::Types::Alias
-      type.args.each_with_index { |part, i| type_parts(part, [*path, "#{type.name}[#{i}]"], &block) }
-    when RBS::Types::Tuple
-      type.types.each_with_index { |part, i| type_parts(part, [*path, "tuple[#{i}]"], &block) }
-    when RBS::Types::Record
-      type.fields.each { |key, part| type_parts(part, [*path, "field[#{key.inspect}]"], &block) }
-    end
-  end
-
   # Use the inventory's own Ruby definitions, block exclusions and
   # parameter slots. Its public counts still count a method just once.
   class Inventory < Sigfactory::TypeBreakdown
+    # Compare components only along matching paths. A tuple uses positions,
+    # a record uses keys, and a named type uses its own argument positions.
+    def type_parts(type, path = [], &block)
+      type = type.type while type.is_a?(RBS::Types::Optional)
+      open = Sigfactory::OpenType.untyped?(type)
+      yield path, open
+      return if open
+
+      case type
+      when RBS::Types::ClassInstance, RBS::Types::Interface, RBS::Types::Alias
+        type.args.each_with_index { |part, i| type_parts(part, [*path, "#{type.name}[#{i}]"], &block) }
+      when RBS::Types::Union, RBS::Types::Intersection
+        # Count like components together, independent of arm order. An
+        # untyped union itself was already counted at the enclosing path.
+        group = type.is_a?(RBS::Types::Union) ? "union" : "intersection"
+        type.types.each { |part| type_parts(part, [*path, group], &block) }
+      when RBS::Types::Proc
+        functions = { "proc" => type.type }
+        functions["block"] = type.block.type if type.block
+        functions.each do |label, function|
+          type_parts(function.return_type, [*path, label, "return"], &block)
+          parameter_types(function).each { |slot, value| type_parts(value, [*path, label, *slot], &block) }
+        end
+      when RBS::Types::Tuple
+        type.types.each_with_index { |part, i| type_parts(part, [*path, "tuple[#{i}]"], &block) }
+      when RBS::Types::Record
+        type.fields.each { |key, part| type_parts(part, [*path, "field[#{key.inspect}]"], &block) }
+      end
+    end
+
     def components(signatures)
       found = Hash.new { |hash, key| hash[key] = [] }
       unknown = RBS::Types::Bases::Any.new(location: nil)
@@ -83,7 +95,7 @@ module TypingLoss
             owner = key.split(" ", 2).first
             next unless @variables.include?([owner, node.name])
 
-            TypingLoss.type_parts(node.type) do |path, open|
+            type_parts(node.type) do |path, open|
               found[[owner, ["ivar", node.name.to_s, *path]]] << open unless path.empty?
             end
             next
@@ -95,11 +107,11 @@ module TypingLoss
             next if functions(key, [type]).empty?
 
             shape = type.update(type: type.type.update(return_type: unknown)).to_s
-            TypingLoss.type_parts(type.type.return_type) do |path, open|
+            type_parts(type.type.return_type) do |path, open|
               found[[key, ["result", shape, *path]]] << open
             end
             parameter_types(type.type).each do |slot, value|
-              TypingLoss.type_parts(value) do |path, open|
+              type_parts(value) do |path, open|
                 found[[key, [*slot, *path]]] << open unless path.empty?
               end
             end

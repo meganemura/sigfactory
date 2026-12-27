@@ -48,6 +48,21 @@ class TypingLossTest < Minitest::Test
     end
   end
 
+  def test_partial_types_inside_unordered_groups_and_functions
+    files = { "lib/q.rb" => "class Q; def read = []; end" }
+    source = ->(type) { { "sigfactory/q.rbs" => "class Q\n  def read: () -> (#{type})\nend\n" } }
+    ["Array[String] | Array[Integer]", "Array[Integer] | Array[String]", "Array[String] & Object",
+     "Hash[Symbol, Array[String] | nil]", "^(Integer) -> Array[String]", "^(String) -> Integer",
+     "^(item: String) -> Integer"].each do |type|
+      after = type.sub("String", "untyped")
+      losses = TypingLoss.report(files, source.call(type), source.call(after))[:newly_untyped]
+      assert_equal 1, losses.size, type
+      assert_empty TypingLoss.report(files, source.call(after), source.call(type))[:newly_untyped]
+    end
+    arms = ["Array[untyped]", "Array[Integer]"]
+    assert_empty TypingLoss.report(files, source.call(arms.join(" | ")), source.call(arms.reverse.join(" | ")))[:newly_untyped]
+  end
+
   def test_partial_overload_losses_are_independent_of_order
     files = { "lib/q.rb" => "class Q; def read(x) = x; end" }
     arms = ["(Integer) -> Integer", "(String) -> String"]
