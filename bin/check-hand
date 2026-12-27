@@ -479,6 +479,7 @@ module CheckHand
         return 2
       end
       project.exact_joins(true)
+      project.plan_tests(root, draft) if project.respond_to?(:plan_tests)
       diagnostics = project.diagnostics
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
@@ -498,7 +499,12 @@ module CheckHand
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
-      reviews += test_callers(root, project, draft, err)
+      if project.respond_to?(:pending_tests) && (pending = project.pending_tests)
+        project, additional = pending.consume(err)
+        reviews += additional
+      else
+        reviews += test_callers(root, project, draft, err)
+      end
       reviews.each { out.puts _1 }
       err.puts "#{reviews.size} possible nil values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
@@ -511,6 +517,9 @@ module CheckHand
       return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
+    ensure
+      # The checker can still be reading symlinks into this workspace.
+      project.finish_tests if project.respond_to?(:finish_tests)
     end
   rescue JSON::ParserError, RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
     err.puts e.message

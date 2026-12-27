@@ -98,3 +98,17 @@ With the above test review setting and a server supporting call filters,
 the checker. Only an explicit absence reply skips the JSON transfer.
 Drafts covering Array or Hash instance methods still request the entire
 document because tuple and record calls can omit those declarations.
+
+With the incremental Steep worker, serve checks and test reviews enabled,
+`CHECK_HAND_OVERLAP=1` sends the extra test request as soon as the app
+document arrives. A Ruby fiber keeps the test mirror open while the main
+check processes the app document. Only the external checker runs in
+parallel. The test project supplies the final list for reflective writes.
+Even when the main check fails, drain the pending reply before removing
+the workspace or accepting another check.
+
+    bundle exec ruby verification/experiments/check_hand/overlap.rb
+
+This injects an interruption after sending the extra request, then compares
+both streams and exit status after test edits, including reflective writes.
+The experiment still checks all requested inputs and runs no tests.

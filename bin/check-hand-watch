@@ -7,11 +7,36 @@ require "digest"
 require "json"
 require "rbconfig"
 require "tempfile"
+require "stringio"
 
 module DraftWatch
   TOOL = File.expand_path("check-hand", __dir__)
   PARENT = Process.ppid
   IDLE = 600
+
+  module Overlap
+    attr_reader :pending_tests
+
+    def finish_tests
+      DraftWatch.finish_tests
+    end
+
+    def plan_tests(root, draft)
+      return unless ENV["CHECK_HAND_TEST_REVIEW"] == "1"
+      return if draft.empty? || %w[test spec].none? { File.directory?(File.join(root, _1)) }
+
+      @test_plan = [root, draft]
+    end
+
+    # checking_tests clears the checked table. Keep the app target intact
+    # while the test project reads the same snapshot of the workspace.
+    def initialize_copy(other)
+      super
+      @checked = @checked.dup
+      @read_texts = @read_texts.dup
+      @parsed = @parsed.dup
+    end
+  end
 
   # The optional checker only accepts the two complete documents we know
   # how to request. Other options and failures use the ordinary checker.
@@ -41,7 +66,49 @@ module DraftWatch
           end
         end
       end
+      if doc && mode == "group" && @test_plan
+        root, draft = @test_plan
+        @test_plan = nil
+        @pending_tests = DraftWatch.begin_tests(root, dup, draft)
+      end
       doc || super
+    end
+  end
+
+  # Suspend only after the skip request has been flushed. Its temporary
+  # files stay alive on the fiber's stack. Only scarp runs concurrently.
+  class PendingTests
+    def initialize(root, project, draft)
+      @project = project
+      @messages = StringIO.new
+      @fiber = Fiber.new do
+        @reviews = CheckHand.test_callers(root, project, draft, @messages)
+      rescue StandardError => e
+        @error = e
+      end
+    end
+
+    def start
+      @fiber.resume
+    end
+
+    def pause
+      Fiber.yield if Fiber.current.equal?(@fiber) && !@finishing
+    end
+
+    def finish
+      return if Fiber.current.equal?(@fiber) || !@fiber.alive?
+
+      @finishing = true
+      @fiber.resume
+    end
+
+    def consume(err)
+      finish
+      err.write(@messages.string)
+      raise @error if @error
+
+      [@project, @reviews]
     end
   end
 
@@ -121,6 +188,18 @@ module DraftWatch
     end
   end
 
+  def finish_tests
+    @pending&.finish
+    @pending = nil
+  end
+
+  def begin_tests(root, project, draft)
+    @pending&.finish
+    @pending = PendingTests.new(root, project, draft)
+    @pending.start
+    @pending
+  end
+
   def start_worker
     @workspace = Dir.mktmpdir("draft-session")
     input, @commands = IO.pipe
@@ -130,6 +209,7 @@ module DraftWatch
       @answers.close
       Sigfactory::ScarpProject.prepend(Documents) if @pid
       Sigfactory::ScarpProject.prepend(Incremental)
+      Sigfactory::ScarpProject.prepend(Overlap) if @pid && ENV["CHECK_HAND_OVERLAP"] == "1"
       CheckHand.singleton_class.prepend(GeneratedDeclarations) if ENV["CHECK_HAND_DECLARATIONS"] == "1"
       output.sync = true
       input.each_line do
@@ -173,8 +253,10 @@ module DraftWatch
   def request(mode, root, file, filter = nil)
     return if filter&.match?(/[\r\n\t]/)
 
+    @pending&.finish
     @writer.puts [mode, root, file, filter].compact.join("\t")
     @writer.flush
+    @pending&.pause if mode == "skip"
     status = @reader.gets
     throw :absent_call, nil if filter && status == "3\n"
     return unless ["0\n", "1\n"].include?(status)
