@@ -1902,6 +1902,10 @@ module Sigfactory
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }
       writers = (typed.flat_map(&:writers) + expanded.flat_map(&:answered).flat_map(&:overridden_by)).uniq
+      # Replacing the flash on a request affects every reader delegating
+      # to it. Assigning an entry on the FlashHash leaves its class alone.
+      flash = typed.select { _1.by.include?("ActionDispatch::Flash::RequestMethods#flash") }
+      writers |= ["flash="] unless flash.empty?
       # A call that groups a relation takes away what a contract says of a
       # read that a group changes.
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
@@ -2119,6 +2123,9 @@ module Sigfactory
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:, mailbox:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
+      if (place = found["flash="])
+        flash.each { found[_1.method_name] ||= place }
+      end
       found
     end
 

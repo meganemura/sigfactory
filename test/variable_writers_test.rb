@@ -16,6 +16,21 @@ class VariableWritersTest < Minitest::Test
   VARIABLES = { "@errors" => :errors, "@_request" => :request, "@zone_default" => :zone, "@application" => :application }.freeze
   ALL = VARIABLES.values.freeze
 
+  def test_flash_replacement_affects_the_delegates_but_not_the_session
+    targets = %w[ActionController::Base ActionDispatch::TestProcess ActionView::Helpers::ControllerHelper]
+    writes = ["request.flash = {}", "req.public_send(:flash=, {})", "req.send('flash=', {})", "req&.flash = {}", "req.method(:flash=).call({})"]
+    reads = ["flash[:notice] = 'ok'", "request.flash.now[:notice] = 'ok'", "req.flash == {}", "flash.clear"]
+    (writes + reads).each do |code|
+      Dir.mktmpdir do |root|
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => code }, Shop.facts)
+        targets.each do |owner|
+          assert_equal writes.include?(code), written.key?("#{owner}#flash"), code
+          refute written.key?("#{owner}#session"), code
+        end
+      end
+    end
+  end
+
   # The classes that the signatures of Ruby declare, as a run of the command
   # hands them over.
   Declared = Struct.new(:names) { def library?(name) = names.include?(name) }
