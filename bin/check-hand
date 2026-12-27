@@ -1135,6 +1135,57 @@ module CheckHand
     targets
   end
 
+  # The full check also reads db/, the tests and the scripts when the
+  # app's switches say so. A draft can be wrong only there, so report
+  # those files too, apart from the evidence collected from the app.
+  def switched_diagnostics(root, dir, loaded)
+    switches = switches(root)
+    return [] unless switches.values_at(:check_tests, :check_db, :check_scripts).any?
+
+    thaw(root, dir, Sigfactory::Project.open(root).scripts) if switches[:check_scripts]
+    project = Sigfactory::Project.open(dir)
+    project.reading(loaded) if loaded
+    project.exact_joins(true)
+    before = project.checked_files
+    project.checking_tests(switches[:check_tests] == true, apart: switches[:apart] == true)
+    project.checking_db(switches[:check_db] == true)
+    project.checking_scripts(true, beside: Sigfactory::Workspace.new(root).tool_files) if switches[:check_scripts]
+    added = (project.checked_files - before).select { Sigfactory::Project.ruby?(_1) }
+    return [] if added.empty?
+
+    literals = added.filter_map do |path|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      written = Sigfactory::Project.literal_calls(text)
+      [path, written] unless written == text
+    end.to_h
+    project.saying_anew(literals) unless literals.empty?
+    project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
+  end
+
+  # The search for scripts starts at the root and does not enter a linked
+  # directory, so give the mirror real directories down to each script.
+  def thaw(root, dir, scripts)
+    scripts.flat_map { |path| Pathname(path).dirname.descend.map(&:to_s) }.uniq.each do |folder|
+      copy = File.join(dir, folder)
+      next unless File.symlink?(copy)
+
+      File.unlink(copy)
+      Dir.mkdir(copy)
+      Dir.children(File.join(root, folder)).each { File.symlink(File.join(root, folder, _1), File.join(copy, _1)) }
+    end
+  end
+
+  # The last boot's answers, with what the config has said since.
+  def switches(root)
+    facts = File.join(root, Sigfactory::Workspace::FACTS)
+    known = File.file?(facts) ? JSON.parse(Sigfactory::Inputs.text(facts)) : {}
+    config = File.join(root, Sigfactory::Init::CONFIG)
+    found = %w[check_tests check_db check_scripts].to_h { [_1.to_sym, known[_1] == true] }
+    found.merge!(Sigfactory::Plain.written(Sigfactory::Inputs.text(config))) if File.file?(config)
+    found[:apart] = Array(known["test_libraries"]).any? { !Array(_1["patches"]).empty? }
+    found
+  end
+
   def run(root, out, err)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -1191,7 +1242,9 @@ module CheckHand
         sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
         stores.include?(sites[[row.line, row.column]])
       end
+      elsewhere = switched_diagnostics(root, dir, loaded)
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
+      elsewhere.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
       results = project.results(files)
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
@@ -1214,12 +1267,12 @@ module CheckHand
       reviews.each { out.puts _1 }
       err.puts "#{reviews.size} possible return values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
-      err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
+      err.puts "#{files.size} Ruby files, #{diagnostics.size + elsewhere.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
       writes = reflective_writes(root, project.checked_files, claims)
       writes.each { out.puts _1 }
-      return 1 unless diagnostics.empty?
+      return 1 unless diagnostics.empty? && elsewhere.empty?
       return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3

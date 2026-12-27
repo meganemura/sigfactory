@@ -43,7 +43,9 @@ Show the two kinds apart ([why they differ](../../../docs/goals.md#derived-types
 Beside them report types regeneration added because of a promise, open leaks with their assumptions, and
 [wrong types found in a sample](../../../docs/typing-session.md#sample-the-promises) read by a fresh agent.
 A clean draft check does not show that a type is right. Require no new test failures and report existing
-ones. Exclude broad fillers and unsupported claims. Call a number a draft until it is regenerated.
+ones. After the regeneration, run the suite once under [sigtap](https://rubygems.org/gems/sigtap) where
+you may run it: `bundle exec ruby -I<sigtap>/lib <sigtap>/exe/sigtap run -- bin/rails test`. It costs
+about one run of the suite and names the declarations that a real value breaks, with the caller. Exclude broad fillers and unsupported claims. Call a number a draft until it is regenerated.
 
 ## Constraints
 
@@ -66,8 +68,8 @@ coverage. Label pending work.
 
 Check the Steepfile and enable inference in `config/sigfactory.rb`. Before the baseline, also check
 every folder of code the app loads, such as `engines/*/app`, and set `Sigfactory.check_tests = true`.
-A draft that a test or another caller contradicts, with nil or another class, is then a diagnostic in
-`check-hand`. A stub or a double does not show there.
+A draft that a test, a `db/` script or another caller contradicts, with nil or another class, is then a
+diagnostic in `check-hand`. A stub or a double does not show there.
 Use the start of [background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) as minute zero.
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.

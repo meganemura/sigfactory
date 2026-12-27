@@ -376,6 +376,35 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_files_the_switches_add_can_contradict_a_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app db script/nested test config sig/sigfactory .sigfactory])
+        File.write("Steepfile", "target :app do\n  check \"app\"\n  signature \"sig\"\nend\n")
+        File.write("app/item.rb", "class Item\n  def label(name) = name\nend\n")
+        File.write("app/use.rb", "Item.new.label(\"pen\")\n")
+        File.write("db/seeds.rb", "Item.new.label(3)\n")
+        File.write("script/example.rb", "Item.new.label(1)\n")
+        File.write("script/nested/deeper.rb", "Item.new.label(2)\n")
+        File.write("test/item_test.rb", "Item.new.label(:pen)\n")
+        File.write("sig/sigfactory/item.rbs", "class Item\nend\n")
+        File.write("sig/item.rbs", "class Item\n  def label: (String) -> String\nend\n")
+        File.write(".sigfactory/facts.json", JSON.generate(check_db: true, check_scripts: true))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new)
+        assert_includes out.string, "db/seeds.rb:"
+        assert_includes out.string, "script/example.rb:"
+        assert_includes out.string, "script/nested/deeper.rb:"
+        refute_includes out.string, "test/item_test.rb:"
+
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new)
+        assert_includes out.string, "test/item_test.rb:"
+      end
+    end
+  end
+
   def test_standard_library_from_saved_facts
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
