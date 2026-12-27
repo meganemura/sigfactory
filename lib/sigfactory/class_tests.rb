@@ -89,7 +89,7 @@ module Sigfactory
       @scoped = Set.new
       @dynamic = false
       @others = Hash.new { |all, name| all[name] = Set.new }
-      texts.each_value { |text| constants(text) if text.match?(/\bconst_set\b|\b[A-Z]\w*\s*(?:\|\||&&)?[=,]/) }
+      texts.each_value { |text| constants(text) if text.match?(/\b(?:class|module|const_set)\b|\b[A-Z]\w*\s*(?:\|\||&&)?[=,]/) }
     end
 
     # Whether a text may hold such a test. One with no call in it may.
@@ -162,6 +162,13 @@ module Sigfactory
         # A guard can name a constant inherited from a prepended module.
         # Keep possible writes separate from aliases used by the type rules.
         case node
+        when Prism::ClassNode, Prism::ModuleNode
+          # A nested declaration binds a constant just as an assignment
+          # does. A prepended module can supply that name to a guard.
+          path = node.constant_path
+          if (path.is_a?(Prism::ConstantReadNode) && !top.include?(node)) || (path.is_a?(Prism::ConstantPathNode) && path.parent)
+            @scoped << node.name.to_s
+          end
         when Prism::CallNode
           args = node.arguments&.arguments || []
           selector = args.first
@@ -192,6 +199,11 @@ module Sigfactory
       end
     end
 
+    #: (Prism::Node?) -> bool
+    def scoped?(node)
+      node.is_a?(Prism::ConstantReadNode) && (@dynamic || @scoped.include?(node.name.to_s))
+    end
+
     # Whether the node tests a value with no type for a class that another
     # object passes for.
     # @rbs node: Prism::Node
@@ -204,11 +216,13 @@ module Sigfactory
         if ASKS.include?(node.name)
           # A bare class name can come from a mixin or a later const_set.
           # In that case the checker's class need not be Ruby's.
-          return true if asked.is_a?(Prism::ConstantReadNode) && (@dynamic || @scoped.include?(asked.name.to_s))
+          return true if scoped?(asked)
 
           on = node.receiver
           !on.nil? && !on.is_a?(Prism::SelfNode) && ((among?(asked, PASSES, @any) && untyped?(node, rows, (asked if @any)) { _1.receiver_type }) || length?(node, asked, rows))
         elsif node.name == :===
+          return true if scoped?(node.receiver)
+
           among?(node.receiver, EQUALS, @equal) && untyped?(node, rows) { _1.arguments.last&.last }
         else false
         end
@@ -216,7 +230,7 @@ module Sigfactory
         node.conditions.any? do |each|
           each.conditions.any? do |test|
             # A bare name can come from a prepended module.
-            (test.is_a?(Prism::ConstantReadNode) && shadowed?(test)) || among?(test, EQUALS, @equal)
+            scoped?(test) || (test.is_a?(Prism::ConstantReadNode) && shadowed?(test)) || among?(test, EQUALS, @equal)
           end
         end
       when Prism::CaseMatchNode then node.conditions.any? { |each| each.is_a?(Prism::InNode) && pattern?(each.pattern) }
@@ -231,7 +245,7 @@ module Sigfactory
       nodes = [pattern] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
-        among?(node, EQUALS, @equal)
+        scoped?(node) || among?(node, EQUALS, @equal)
       end
     end
 
