@@ -286,7 +286,7 @@ class ::Coupon < ::ApplicationRecord
                            | (::String sql) -> (::Coupon::ActiveRecord_Relation | ::Coupon::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Coupon
                | (::Array[::Integer] ids) -> ::Array[::Coupon]
-               | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
+               | (::Integer, ::Integer, *::Integer) -> untyped
                | () { (::Coupon) -> boolish } -> ::Coupon?
   def self.issuing: () ?{ (?) -> untyped } -> untyped
   def self.issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
@@ -490,7 +490,7 @@ class ::Coupon::ActiveRecord_Relation < ::ActiveRecord::Relation
                       | (::String sql) -> ::Coupon::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Coupon) -> boolish } -> ::Coupon?
   %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
@@ -667,7 +667,7 @@ class ::Coupon::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRe
                       | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Coupon) -> boolish } -> ::Coupon?
   %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped
@@ -838,7 +838,7 @@ class ::Coupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Asso
                       | (::String sql) -> ::Coupon::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Coupon
           | (::Array[::Integer] ids) -> ::Array[::Coupon]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Coupon]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Coupon) -> boolish } -> ::Coupon?
   %a{forwards_to: ::Coupon.issuing} def issuing: () ?{ (?) -> untyped } -> untyped
   def issuing=: (untyped obj) ?{ (?) -> untyped } -> untyped

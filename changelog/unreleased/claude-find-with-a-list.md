@@ -1,1 +1,2 @@
 - `find` with an Array of ids gives an Array of records in the written type also for a model whose key has no type. It was one record there.
+- `find` with several ids given one by one, as `Order.find(1, 2)`, has no type now. It was an Array of records, but Rails gives one record where the ids are the same (`Order.find(id, id)`) or all but one are nil. `Order.find([1, 2])` gives an Array as before.

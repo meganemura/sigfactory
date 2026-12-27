@@ -272,7 +272,7 @@ class ::Tracking::Scan < ::Tracking::Record
                            | (::String sql) -> (::Tracking::Scan::ActiveRecord_Relation | ::Tracking::Scan::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Tracking::Scan
                | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
-               | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
+               | (::Integer, ::Integer, *::Integer) -> untyped
                | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
 
   type sigfactory_columns = :id | :shipment_id | :place | :scanned_at
@@ -469,7 +469,7 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
                       | (::String sql) -> ::Tracking::Scan::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Tracking::Scan
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -637,7 +637,7 @@ class ::Tracking::Scan::ActiveRecord_AssociationRelation < ::ActiveRecord::Assoc
                       | (::String sql) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Tracking::Scan
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -799,7 +799,7 @@ class ::Tracking::Scan::ActiveRecord_Associations_CollectionProxy < ::ActiveReco
                       | (::String sql) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Tracking::Scan
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Scan]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Scan]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Tracking::Scan) -> boolish } -> ::Tracking::Scan?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

@@ -8,12 +8,14 @@ FINDS = {
   "a list of one id" => "LineItem.find([1])",
   "an empty list" => "LineItem.find([])",
   "several ids" => "LineItem.find(1, 2)",
+  "the same id twice" => "LineItem.find(1, 1)",
+  "an id and a nil" => "LineItem.find(1, nil)",
   "a list on a relation" => "LineItem.where(quantity: 1).find([1])",
   "a list on a collection" => "Order.first!.line_items.find([1])",
   "a list or one id" => "LineItem.find(Time.now.to_i.zero? ? 1 : [1])",
   "a splat" => "LineItem.find(*[1])"
 }.freeze
-ONE = ["one id", "one id as text"].freeze
+ONE = ["one id", "one id as text", "the same id twice", "an id and a nil"].freeze
 SHOP = {
   "config" => "Sigfactory.infer_types = true\n",
   "write" => {

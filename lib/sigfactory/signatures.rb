@@ -10242,15 +10242,17 @@ module Sigfactory
           single = string_id ? "(::Integer | ::String)" : key
           many = "::Array[#{@name}#{"?" if scans}]"
           # The id of two columns is an Array itself, so an Array may ask for
-          # one record or for several.
+          # one record or for several. Ids given one by one give an Array, but
+          # Rails drops a nil and an id given twice first, and then may give
+          # one record.
           if key == "untyped" && !@model.primary_key.is_a?(String)
             ["(*untyped) -> untyped"]
           # An untyped id takes an Array too, for which find gives an Array,
           # so with no type for the key only what is no Array gives a record.
           elsif key == "untyped"
-            ["((::Integer | ::String) id) -> #{returns}", "(::Array[untyped] ids) -> #{many}", "(untyped, untyped, *untyped) -> ::Array[#{@name}]", "(untyped id) -> untyped"]
+            ["((::Integer | ::String) id) -> #{returns}", "(::Array[untyped] ids) -> #{many}", "(untyped, untyped, *untyped) -> untyped", "(untyped id) -> untyped"]
           else
-            ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> #{many}", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+            ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> #{many}", "(#{key}, #{key}, *#{key}) -> untyped"]
           end
         else raise ArgumentError, "no writer for the #{entry.kind} kind"
         end

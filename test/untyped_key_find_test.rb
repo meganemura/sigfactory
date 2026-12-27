@@ -17,7 +17,7 @@ class UntypedKeyFindTest < Minitest::Test
     assert_equal 4, finds.size
     finds.each do |overloads|
       assert_equal ["((::Integer | ::String) id) -> ::Coupon", "(::Array[untyped] ids) -> ::Array[::Coupon]",
-                    "(untyped, untyped, *untyped) -> ::Array[::Coupon]", "(untyped id) -> untyped"], overloads.first(4)
+                    "(untyped, untyped, *untyped) -> untyped", "(untyped id) -> untyped"], overloads.first(4)
     end
   end
 
