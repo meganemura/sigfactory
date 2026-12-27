@@ -1,0 +1,1 @@
+- `assumed --leaks` finds possible collection mutations once for all handwritten collection types in a report.

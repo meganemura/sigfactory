@@ -522,8 +522,8 @@ module Sigfactory
     # @rbs name: String
     # @rbs owners: Array[String]
     # @rbs itself: bool
-    # : (Hash[String, String], Facts, String, Array[String], bool) -> bool
-    def answered?: (Hash[String, String], Facts, String, Array[String], bool) -> bool
+    # : (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
+    def answered?: (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
 
     # Whether the texts open a module of the name.
     # @rbs texts: Hash[String, String]

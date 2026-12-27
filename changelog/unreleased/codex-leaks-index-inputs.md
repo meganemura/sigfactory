@@ -1,0 +1,1 @@
+- `assumed --leaks` groups methods, bodies and writes by name once per report when checking handwritten types.

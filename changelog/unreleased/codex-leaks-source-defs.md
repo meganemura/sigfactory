@@ -1,0 +1,1 @@
+- `assumed --leaks` reuses the last unchanged Ruby source tree for consecutive checks of entry guards, initializers and yields.
