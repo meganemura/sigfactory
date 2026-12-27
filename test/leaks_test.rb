@@ -1151,6 +1151,31 @@ class LeaksTest < Minitest::Test
     assert_includes found.select { _1.first.include?("names") }.map { _1[1] }, "unread"
   end
 
+  def test_each_list_keeps_only_the_calls_matching_its_own_element_type
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def initialize
+          @sizes = [1]
+          @labels = ["a"]
+        end
+        def add(text)
+          @labels << JSON.parse(text)
+          @sizes << JSON.parse(text)
+          @labels << JSON.parse(text)
+        end
+      end
+    RUBY
+      class Desk
+        @sizes: Array[Integer]
+        @labels: Array[String]
+      end
+    RBS
+    assert_equal 0, status, err
+    fills = found.select { |_, kind, at, _| kind == "fill" && at }.map { |subject, _, at, _| [subject, at] }
+    assert_equal [["@sizes of Desk", "lib/desk.rb:9"], ["@labels of Desk", "lib/desk.rb:8"], ["@labels of Desk", "lib/desk.rb:10"]], fills
+  end
+
   def test_what_is_put_into_a_list_later_is_named
     _, found, = leaks(<<~RUBY, <<~RBS)
       require "json"

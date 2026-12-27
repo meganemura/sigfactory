@@ -667,6 +667,7 @@ module Sigfactory
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
+      # @rbs @fills: Array[[Parameters::Call, Array[String]]]?
 
       # A reason that says again what HandLines shows by its place.
       SAID = /\A(?:the value its body ends with|a value it returns)\b.* (?:is|has) untyped\b|passes? (?:an )?untyped|\bis untyped\b/ #: Regexp
@@ -813,6 +814,19 @@ module Sigfactory
       # The methods that put a value into what they are called on.
       FILLS = %w[<< push append unshift prepend insert concat replace fill []= store add merge! update merge add? default=].to_set.freeze #: Set[String]
 
+      # Keep each call once, in checker order, even when several arms match.
+      #: () -> Array[[Parameters::Call, Array[String]]]
+      def possible_fills
+        @fills ||= @judged.seen[1].filter_map do |call|
+          next unless FILLS.include?(call.name) && call.receiver_type
+          next unless call.spread || (call.arguments.filter_map(&:last) + call.keywords.values).any? { _1.to_s.match?(/\buntyped\b/) }
+
+          arms = self.class.arms(call.receiver_type.to_s).select { _1.include?("[") }
+          [call, arms] unless arms.empty?
+        end
+      end
+      private :possible_fills
+
       # What a list or a hash of the line may come to hold. The calls are found
       # by the type of their receiver, since the line may be reached under
       # any name. A list that goes by a local with no type, or a send, is not
@@ -822,10 +836,7 @@ module Sigfactory
       #: (HandLines::Claim, String) -> Array[[String, String?, String]]
       def held(claim, type)
         written = self.class.arms(claim.type)
-        fills = @judged.seen[1].select do |call|
-          FILLS.include?(call.name) && call.receiver_type && (call.spread || (call.arguments.filter_map(&:last) + call.keywords.values).any? { _1.to_s.match?(/\buntyped\b/) }) &&
-            self.class.arms(call.receiver_type.to_s).any? { _1.include?("[") && written.include?(_1) }
-        end
+        fills = possible_fills.filter_map { |call, arms| call if arms.intersect?(written) }
         rows = fills.map { ["fill", "#{_1.path}:#{_1.line}".sub(TEMPLATE, "\\1"), "`#{_1.name}` puts a value with no type into a `#{_1.receiver_type}`"] } #: Array[[String, String?, String]]
         rows << ["fill", nil, "the rules give `#{type}`: code may change what it holds in a way that is not followed"]
       end

@@ -254,15 +254,17 @@ module Sigfactory
 
     # What the rules say of a written line.
     class Rules
-      @early: Early
+      @fills: Array[[ Parameters::Call, Array[String] ]]?
 
-      @judged: Judged
-
-      @methods: Hash[[ String, String, bool ], Results::Decision]
+      @parameters: Hash[[ String, String, String ], Parameters::Decision]
 
       @variables: Hash[[ String, String ], Results::Variable]
 
-      @parameters: Hash[[ String, String, String ], Parameters::Decision]
+      @methods: Hash[[ String, String, bool ], Results::Decision]
+
+      @judged: Judged
+
+      @early: Early
 
       # A reason that says again what HandLines shows by its place.
       SAID: Regexp
@@ -291,6 +293,10 @@ module Sigfactory
 
       # The methods that put a value into what they are called on.
       FILLS: Set[String]
+
+      # Keep each call once, in checker order, even when several arms match.
+      # : () -> Array[[Parameters::Call, Array[String]]]
+      def possible_fills: () -> Array[[ Parameters::Call, Array[String] ]]
 
       # What a list or a hash of the line may come to hold. The calls are found
       # by the type of their receiver, since the line may be reached under
