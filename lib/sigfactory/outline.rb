@@ -25,6 +25,36 @@ module Sigfactory
   # defines or a class whose name depends on what another file defines, it
   # records nothing for it.
   module Outline
+    # Numeric lookups use the shared, mutable array returned by all.
+    # A copy or a query does not expose the array itself. Withhold the dependent
+    # readers if the list escapes, even through a local assignment.
+    ZONE_QUERIES = %i[map collect filter_map select filter reject sort sort_by dup clone size length count empty? first last find detect any? all? none? include? index].freeze #: Array[Symbol]
+
+    # @rbs text: String
+    #: (String) -> bool
+    def self.zone_list_safe?(text)
+      return true unless text.include?("TimeZone") && text.include?("all")
+
+      parsed = Trees.parse(text)
+      return false unless parsed.success?
+
+      nodes = Trees.nodes(parsed.value)
+      queries = nodes.filter_map do |node|
+        next unless node.is_a?(Prism::CallNode) && ZONE_QUERIES.include?(node.name)
+        next if %i[map collect filter_map select filter reject sort_by].include?(node.name) && !node.block
+
+        node.receiver
+      end.to_set
+      nodes.all? do |node|
+        next true unless node.is_a?(Prism::CallNode) && node.name == :all
+
+        owner = node.receiver
+        next true unless owner.is_a?(Prism::ConstantReadNode) || owner.is_a?(Prism::ConstantPathNode)
+
+        owner.name != :TimeZone || queries.include?(node)
+      end
+    end
+
     # Unlike a constant, the unnamed module has no lexical nesting.
     ROUTES = "Rails.application.routes.url_helpers" #: String
 

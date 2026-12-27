@@ -657,6 +657,26 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#all@0",
+          "bodies": [
+            "3a855083d7e0ffe8a35c21de4560aba870a566ed8ae2e93a8ebe24f7bb54e73f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#clear@0",
+          "bodies": [
+            "c5b0dd71df71ec8fa9a7be6910c3dd010aee9246c653d1d98974e3c232c50359"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -681,7 +701,9 @@
             "TZInfo::Timezone#now",
             "TZInfo::Timezone#to_local",
             "Time::<<self#zone",
-            "Time::<<self#zone="
+            "Time::<<self#zone=",
+            "ActiveSupport::TimeZone::<<self#all",
+            "ActiveSupport::TimeZone::<<self#clear"
           ],
           "registry": null,
           "partial": false,
@@ -690,6 +712,9 @@
           "core": [
             "Date::<<self#today",
             "Time#to_date"
+          ],
+          "variables": [
+            "@zones"
           ]
         }
       ],
@@ -820,6 +845,26 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#all@0",
+          "bodies": [
+            "3a855083d7e0ffe8a35c21de4560aba870a566ed8ae2e93a8ebe24f7bb54e73f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#clear@0",
+          "bodies": [
+            "c5b0dd71df71ec8fa9a7be6910c3dd010aee9246c653d1d98974e3c232c50359"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -849,7 +894,9 @@
             "Date#plus_with_duration",
             "Date#minus_with_duration",
             "Time::<<self#zone",
-            "Time::<<self#zone="
+            "Time::<<self#zone=",
+            "ActiveSupport::TimeZone::<<self#all",
+            "ActiveSupport::TimeZone::<<self#clear"
           ],
           "registry": null,
           "partial": false,
@@ -867,7 +914,10 @@
             "Date#+": "Date#plus_with_duration",
             "Date#-": "Date#minus_with_duration",
             "Date#tomorrow": "DateAndTime::Calculations#tomorrow"
-          }
+          },
+          "variables": [
+            "@zones"
+          ]
         }
       ],
       "guards": [],
@@ -997,6 +1047,26 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#all@0",
+          "bodies": [
+            "3a855083d7e0ffe8a35c21de4560aba870a566ed8ae2e93a8ebe24f7bb54e73f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#clear@0",
+          "bodies": [
+            "c5b0dd71df71ec8fa9a7be6910c3dd010aee9246c653d1d98974e3c232c50359"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -1026,7 +1096,9 @@
             "Date#plus_with_duration",
             "Date#minus_with_duration",
             "Time::<<self#zone",
-            "Time::<<self#zone="
+            "Time::<<self#zone=",
+            "ActiveSupport::TimeZone::<<self#all",
+            "ActiveSupport::TimeZone::<<self#clear"
           ],
           "registry": null,
           "partial": false,
@@ -1044,7 +1116,10 @@
             "Date#+": "Date#plus_with_duration",
             "Date#-": "Date#minus_with_duration",
             "Date#yesterday": "DateAndTime::Calculations#yesterday"
-          }
+          },
+          "variables": [
+            "@zones"
+          ]
         }
       ],
       "guards": [],
@@ -1174,6 +1249,26 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#all@0",
+          "bodies": [
+            "3a855083d7e0ffe8a35c21de4560aba870a566ed8ae2e93a8ebe24f7bb54e73f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#clear@0",
+          "bodies": [
+            "c5b0dd71df71ec8fa9a7be6910c3dd010aee9246c653d1d98974e3c232c50359"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -1203,7 +1298,9 @@
             "Time::<<self#find_zone!",
             "ActiveSupport::TimeZone::<<self#[]",
             "Time::<<self#zone",
-            "Time::<<self#zone="
+            "Time::<<self#zone=",
+            "ActiveSupport::TimeZone::<<self#all",
+            "ActiveSupport::TimeZone::<<self#clear"
           ],
           "registry": null,
           "partial": false,
@@ -1220,7 +1317,8 @@
           ],
           "variables": [
             "@to_datetime",
-            "@utc"
+            "@utc",
+            "@zones"
           ]
         }
       ],
@@ -1268,6 +1366,26 @@
           "key": "Time::<<self#zone=@0",
           "bodies": [
             "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#all@0",
+          "bodies": [
+            "3a855083d7e0ffe8a35c21de4560aba870a566ed8ae2e93a8ebe24f7bb54e73f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#clear@0",
+          "bodies": [
+            "c5b0dd71df71ec8fa9a7be6910c3dd010aee9246c653d1d98974e3c232c50359"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1355,6 +1473,8 @@
             "Time::<<self#current",
             "Time::<<self#zone",
             "Time::<<self#zone=",
+            "ActiveSupport::TimeZone::<<self#all",
+            "ActiveSupport::TimeZone::<<self#clear",
             "ActiveSupport::TimeZone#now",
             "ActiveSupport::TimeZone#time_now",
             "DateAndTime::Zones#in_time_zone",
@@ -1365,7 +1485,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "variables": [
+            "@zones"
+          ]
         }
       ],
       "guards": [],
@@ -1402,6 +1525,26 @@
           "key": "Time::<<self#zone=@0",
           "bodies": [
             "0b252df6a16e2cf5129a524ed66ac6c3d969f2142c396698b0e992840ded9d5c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#all@0",
+          "bodies": [
+            "3a855083d7e0ffe8a35c21de4560aba870a566ed8ae2e93a8ebe24f7bb54e73f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/values/time_zone.rb",
+          "key": "ActiveSupport::TimeZone::<<self#clear@0",
+          "bodies": [
+            "c5b0dd71df71ec8fa9a7be6910c3dd010aee9246c653d1d98974e3c232c50359"
           ],
           "where_loaded": false,
           "where_written": false
@@ -1448,13 +1591,18 @@
           "by": [
             "Time::<<self#zone",
             "Time::<<self#zone=",
+            "ActiveSupport::TimeZone::<<self#all",
+            "ActiveSupport::TimeZone::<<self#clear",
             "Time::<<self#find_zone!",
             "ActiveSupport::TimeZone::<<self#[]"
           ],
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "variables": [
+            "@zones"
+          ]
         }
       ],
       "guards": [],

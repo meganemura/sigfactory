@@ -36,6 +36,37 @@ class VariableWritersTest < Minitest::Test
 
   def write(opening) = "#{opening}\n  def shift(value) = VAR = value\nend\n"
 
+  def test_a_shared_zone_list_affects_numeric_lookups_of_time_and_date
+    readers = Sigfactory::Contracts.expand(Sigfactory::Contracts.shipped, Shop.facts.expansions).flat_map(&:typed)
+    held = readers.select { _1.variables.include?("@zones") }.map { [_1.owner, _1.name] }
+    assert_equal [%w[Date::<<self current], %w[Date::<<self tomorrow], %w[Date::<<self yesterday], %w[DateTime::<<self current], %w[Time::<<self current], %w[Time::<<self zone]], held.sort
+    ["ActiveSupport::TimeZone.all.unshift(zone)", "zones = TimeZone.all; zones << other", "TimeZone.all.map(&:name)", "TimeZone.all.dup.clear"].each_with_index do |code, i|
+      Dir.mktmpdir do |root|
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => code }, Shop.facts)
+        assert_equal i < 2, written.key?("@zones"), code
+        refute written.key?("@zone_default"), code
+      end
+    end
+  end
+
+  def test_readers_of_the_shared_zone_array
+    list = "::ActiveSupport::TimeZone.all"
+    ["unshift(other)", "push(other)", "append(other)", "replace([other])", "insert(0, other)",
+     "map! { other }", "concat(zones)", "send(:push, other)", "to_a.clear", "each {}.clear"].each do |call|
+      refute Sigfactory::Outline.zone_list_safe?("#{list}.#{call}"), call
+    end
+    ["zones = #{list}; zones << other", "TimeZone.all[0] = other", "take(#{list})", "TimeZone&.all << other",
+     "ActiveSupport::TimeZone.\n all << other", "TimeZone::all.replace([])"].each do |text|
+      refute Sigfactory::Outline.zone_list_safe?(text), text
+    end
+    ["map(&:name)", "select(&:ok?)", "sort", "sort_by(&:name)", "dup << other", "size", "empty?", "first", "any?", "find(&:ok?)"].each do |call|
+      assert Sigfactory::Outline.zone_list_safe?("#{list}.#{call}"), call
+    end
+    ["# TimeZone.all << zone", "Order.all", "TimeZone['UTC']", "TimeZone.all_names", "TimeZone.all.map { |z| z.name }"].each do |text|
+      assert Sigfactory::Outline.zone_list_safe?(text), text
+    end
+  end
+
   def test_a_class_that_every_object_descends_from_writes_on_all_of_them
     %w[Object ::Object BasicObject].each { |name| assert_equal ALL, counted(write("class #{name}")), name }
     assert_equal ALL, counted(write("module Kernel"))
