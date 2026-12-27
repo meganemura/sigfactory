@@ -126,6 +126,19 @@ class RailsInlineTest < Minitest::Test
     assert_equal [1, 1, 2], local_calls(source.gsub("other.", ""), source.gsub("other.", "").sub("scale = factor", "scale = 2")).map { _1[:depth] }
   end
 
+  def test_super_needs_the_runtime_ancestor_chain
+    %w[super super() super(1)].each do |expr|
+      source = "class Sheet; def size = #{expr}; end"
+      assert_equal [{key: "Sheet#size", depth: 1, status: :super}], local_calls(source, source)
+    end
+    source = "class Sheet; def self.size = scale; def self.scale = super || super(2); end"
+    assert_equal [{key: "Sheet::<<self#scale", depth: 1, status: :same},
+                  {key: "Sheet::<<self#scale", depth: 2, status: :super}], local_calls(source, source)
+    assert_equal [:changed], local_calls(source, source.sub("super(2)", "nil")).map { _1[:status] }
+    nested = "class Sheet; def size; def helper = super; self.super; end; end"
+    assert_empty local_calls(nested, nested)
+  end
+
   def test_local_calls_separate_singletons_and_ambiguous_or_missing_helpers
     source = <<~RUBY
       class Sheet
