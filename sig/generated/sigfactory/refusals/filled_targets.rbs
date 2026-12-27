@@ -33,6 +33,13 @@ module Sigfactory
 
     LOCAL: String
 
+    # An inherited method can run on a child whose singular strategy
+    # returns nil. Fetching a slot using the parent's element type would
+    # erase that nil. Check only a direct send in an instance method and
+    # a direct subclass whose override is visible in the same source.
+    # : (Prism::Node, Prism::CallNode) -> bool
+    def self.nil_strategy?: (Prism::Node, Prism::CallNode) -> bool
+
     # @rbs body: Prism::StatementsNode
     # @rbs &reached: (Prism::CallNode) -> Array[String]
     # : (Prism::StatementsNode) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]

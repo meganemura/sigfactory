@@ -18,6 +18,32 @@ class LiteralRowsTest < Minitest::Test
     end.map(&:last).join
   end
 
+  def test_only_an_inherited_call_uses_the_child_strategy
+    affected = lambda do |call, override|
+      program = Prism.parse(<<~RUBY).value
+        class Parent
+          def pair
+            a, b = #{call}
+            b.name
+          end
+        end
+        class Child < Parent
+          #{override}
+        end
+      RUBY
+      send = nodes(program).find { _1.is_a?(Prism::CallNode) && _1.name.to_s.end_with?("_list", "_pair") }
+      Sigfactory::FilledTargets.nil_strategy?(program, send)
+    end
+    call = "create_list(:customer, 2)"
+    assert affected.call(call, "def create(*) = nil")
+    assert affected.call("self.build_pair(:customer)", "def build(*) = nil")
+    refute affected.call("FactoryBot.#{call}", "def create(*) = nil")
+    refute affected.call(call, "def self.create(*) = nil")
+    refute affected.call(call, "def create(*) = super")
+    refute affected.call(call, "def build(*) = nil")
+    refute affected.call(call, "def create(*) = nil; def pair = 1")
+  end
+
   def test_each_name_takes_its_place_of_the_rows
     {
       "[[\"book\", 12], [\"pen\", 3.5]].each { |name, price| 1 }" => "name=[\"\"].fetch(0);price=[0,0.0].fetch(0);",

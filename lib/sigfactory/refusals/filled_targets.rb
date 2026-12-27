@@ -36,6 +36,42 @@ module Sigfactory
 
     LOCAL = "_filled" #: String
 
+    # An inherited method can run on a child whose singular strategy
+    # returns nil. Fetching a slot using the parent's element type would
+    # erase that nil. Check only a direct send in an instance method and
+    # a direct subclass whose override is visible in the same source.
+    #: (Prism::Node, Prism::CallNode) -> bool
+    def self.nil_strategy?(program, call)
+      return false unless program.is_a?(Prism::ProgramNode) && (LISTS.include?(call.name) || PAIRS.include?(call.name))
+      return false unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
+
+      classes = program.statements.body.filter_map { _1 if _1.is_a?(Prism::ClassNode) }
+      parent = classes.find { _1.location.start_offset <= call.location.start_offset && _1.location.end_offset >= call.location.end_offset }
+      return false unless parent && parent.constant_path.is_a?(Prism::ConstantReadNode)
+
+      body = parent.body
+      return false unless body.is_a?(Prism::StatementsNode)
+      method = body.body.find { _1.location.start_offset <= call.location.start_offset && _1.location.end_offset >= call.location.end_offset }
+      return false unless method.is_a?(Prism::DefNode) && !method.receiver
+
+      strategy = call.name.to_s.sub(/_(list|pair)\z/, "")
+      classes.any? do |child|
+        above = child.superclass
+        next false unless above.is_a?(Prism::ConstantReadNode) && above.slice == parent.constant_path.slice
+
+        statements = child.body
+        next false unless statements.is_a?(Prism::StatementsNode)
+        next false if statements.body.any? { _1.is_a?(Prism::DefNode) && !_1.receiver && _1.name == method.name }
+
+        statements.body.any? do |node|
+          next false unless node.is_a?(Prism::DefNode) && !node.receiver && node.name.to_s == strategy
+
+          result = node.body
+          result.is_a?(Prism::StatementsNode) && result.body.one? && result.body.first.is_a?(Prism::NilNode)
+        end
+      end
+    end
+
     # @rbs body: Prism::StatementsNode
     # @rbs &reached: (Prism::CallNode) -> Array[String]
     #: (Prism::StatementsNode) { (Prism::CallNode) -> Array[String] } -> Array[FilteredLists::place]

@@ -1663,6 +1663,10 @@ end
           include FactoryBot::Syntax::Methods
           def pair
             a, b = create_list(:customer, 2)
+            b.name
+          end
+          def typo
+            a, b = create_list(:customer, 2)
             b.nme
           end
         end
@@ -1671,7 +1675,8 @@ end
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/kit.rb")
-      assert_match(/kit\.rb:5:.*nil.*nme/, out, err)
+      assert_match(/kit\.rb:5:.*nil.*name/, out, err)
+      assert_match(/kit\.rb:9:.*nil.*nme/, out, err)
     end
   end
 
