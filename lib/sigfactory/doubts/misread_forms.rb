@@ -182,7 +182,10 @@ module Sigfactory
         nodes.concat(inner.compact_child_nodes)
         LOCAL_WRITES.any? { inner.is_a?(_1) }
       end
-      "it writes a local in the value of a `#{node.operator_loc.slice}` after `&.`" if found
+      return unless found
+
+      operator = node.is_a?(Prism::CallOperatorWriteNode) ? node.binary_operator_loc : node.operator_loc
+      "it writes a local in the value of a `#{operator.slice}` after `&.`"
     end
 
     # The places of the `and`s that leave where a safe call gives a value,

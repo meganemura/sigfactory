@@ -60,6 +60,15 @@ class MisreadFormsTest < Minitest::Test
      "[x].map { |x| x }", "->(v) { x }.call(1)"].each { |expr| assert_equal [1], defs.call(expr), expr }
   end
 
+  def test_safe_writes_report_the_assignment_operator
+    %w[+= -= *= /= %= **= &= |= ^= <<= >>= ||= &&=].each do |operator|
+      line = "order&.count #{operator}"
+      found = scan("def update(order) = (#{line} (kept = 1))")
+      assert_includes found.defs.fetch(1), "`#{operator}`"
+      assert_empty scan("def update(order) = (#{line} 1)").defs
+    end
+  end
+
   def test_a_receiver_read_through_another_name
     defs = ->(body) { Sigfactory::MisreadForms.scan("def get(x); #{body}; end").defs.keys }
     ["x.itself", "[x].first", "{ k: x }.fetch(:k)", "x.then { |v| v }", "x.tap {}", "[x].last",
