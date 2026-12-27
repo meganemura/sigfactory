@@ -34,6 +34,13 @@ module Sigfactory
       "::Ractor.store_if_absent" => "what the first block to run gave"
     }.freeze #: Hash[String, String]
 
+    # The checkers read `a & b` on a value that is true or false as false
+    # alone: RBS says `false` for any argument of FalseClass#&, and joined
+    # with that the first overload of TrueClass#&, for false and nil, takes
+    # every argument. So the rounds read a first overload that says both. Its
+    # parameter is `top`, since an `untyped` one is what makes them do so.
+    SIGNATURE = "class TrueClass\n  def &: (top) -> bool | ...\nend\n" #: String
+
     # What a number does with another object that has a `coerce`: Ruby gives
     # what the operator gives on the two objects of the pair.
     COERCING = /\A::(?:Integer|Float|Rational|Complex|Numeric)#(?:[-+*\/%&|^]|\*\*|<=>|[<>]=?|div|modulo|divmod|remainder|fdiv|quo|pow)\z/ #: Regexp
