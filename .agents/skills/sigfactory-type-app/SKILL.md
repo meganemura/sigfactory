@@ -19,7 +19,7 @@ Never count broad fillers, unsupported claims or unverified gains.
 
 ## Constraints
 
-Use an [approved isolated test copy](../../../verification/targets/APPROVED_APPS.md).
+Work in a reversible, isolated test copy of your own app. Keep the original untouched.
 Prepare gems, caches and the database before timing. Keep reports private.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 

@@ -1,5 +1,7 @@
 # Approved applications
 
+These rules apply to external applications used for project measurements.
+
 Only the maintainer can approve an application or change its revision. Agents must
 never expand this list on their own. Check the gitlink in the current commit
 with `git ls-tree HEAD verification/targets/<name>` before copying a submodule.
