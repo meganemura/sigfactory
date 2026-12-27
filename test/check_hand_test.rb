@@ -54,12 +54,17 @@ class CheckHandTest < Minitest::Test
         File.write("sig/hand/cart.rbs", "class Cart\n  @size: Integer\nend\n")
         File.write("app/cart.rb", "class Cart\n  def initialize = @size = 1\nend\n")
         calls = %w[send __send__ public_send].map { |name| "cart.#{name}(OP, KEY, false)" }
-        %w[method public_method].product(["call(KEY, false)", "[KEY, false]", "(KEY, false)", "to_proc.call(KEY, false)"]).each do |lookup, call|
+        %w[method public_method].product(["call(KEY, false)", "[KEY, false]", "(KEY, false)", "to_proc.call(KEY, false)", "to_proc.yield(KEY, false)", "to_proc().yield(KEY, false)", "to_proc.===(KEY, false)", "to_proc[KEY, false]", "dup.to_proc.clone.yield(KEY, false)"]).each do |lookup, call|
           calls << "cart.#{lookup}(OP)#{'.' unless call.start_with?('[')}#{call}"
         end
         calls.concat(["Kernel.instance_method(OP).bind_call(cart, KEY, false)",
                       "Kernel.instance_method(OP).bind(cart).call(KEY, false)",
                       "cart.send(*[OP, KEY, false])", "cart.public_send(OP, *[KEY, false])"])
+        calls.concat(["cart.send(:send, OP, KEY, false)", "cart.method(:send).call(OP, KEY, false)",
+                      "cart.public_method(OP).curry.call(KEY, false)", "cart.method(OP).to_proc.dup.call(KEY, false)",
+                      "Kernel.instance_method(OP).bind(cart).to_proc.yield(KEY, false)",
+                      "cart.method(OP).public_send(:call, KEY, false)", "cart.public_send(:method, OP).call(KEY, false)",
+                      "cart.__send__(:public_send, :send, OP, KEY, false)", "cart.method(:public_send).call(:send, OP, KEY, false)"])
         writes = calls.product([":instance_variable_set", '("instance_" "variable_set")'], [":@size", '("@si" "ze")']).map do |call, op, key|
           call.sub("OP", op).sub("KEY", key)
         end
@@ -67,6 +72,7 @@ class CheckHandTest < Minitest::Test
           [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "")]
         end
         writes << "cart.instance_variable_set(:@size, *values)"
+        controls << "cart.method(:instance_variable_set).yield(:@size, false)"
         controls << "cart.send(*args, :@size, false)" << "cart.method(name).call(:@size, false)"
         File.write("test/cart_test.rb", (writes + controls).join("\n"))
         out = StringIO.new
