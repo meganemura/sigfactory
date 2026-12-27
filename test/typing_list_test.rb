@@ -32,6 +32,60 @@ class TypingListTest < Minitest::Test
     "variables" => [{ "owner" => "::Item", "name" => "@amount", "reason" => "unknown store" }]
   }.freeze
 
+  def test_next_batch_preserves_context_and_requires_an_account_for_every_slot
+    saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
+    original = JSON.generate(saved)
+    notes = {}
+    first = TypingList.next_batch(saved, notes)
+    assert_equal 4, first[:total]
+    assert_equal "lib/item.rb", first[:path]
+    assert first[:batch].any? { _1["possible_callers"].any? && _1["bodies"].any? }
+    ids = first[:batch].flat_map { _1["missing"] }.map { _1.fetch("id") }
+    assert_equal 4, ids.uniq.size
+    notes[ids.first] = { "draft" => "Integer", "why" => "literal" }
+    notes[ids.last] = { "skip" => "caller", "why" => "unknown receiver" }
+    second = TypingList.next_batch(saved, notes)
+    assert_equal [2, 1, 1, 2], second.values_at(:attempted, :drafted, :skipped, :untouched)
+    refute_includes second[:batch].flat_map { _1["missing"] }.map { _1.fetch("id") }, ids.first
+    assert_equal original, JSON.generate(saved)
+    assert_equal 2, notes.size
+    ids.each { |id| notes[id] ||= { "skip" => "dynamic", "why" => "dynamic send" } }
+    complete = TypingList.next_batch(saved, notes)
+    assert_empty complete[:batch]
+    assert_equal 0, complete[:untouched]
+    assert_raises(ArgumentError) { TypingList.next_batch(saved.merge("limits" => "changed"), notes) }
+    assert_raises(ArgumentError) { TypingList.next_batch(saved, ids.first => { "skip" => "caller" }) }
+    assert_raises(ArgumentError) { TypingList.next_batch(saved, ids.first => { "skip" => "busy", "why" => "later" }) }
+  end
+
+  def test_batches_stop_at_the_file_boundary_and_keep_methods_whole
+    row = ->(n) { { "missing" => Array.new(n) { { "slot" => ["result"] } } } }
+    saved = { "counts" => { "untyped" => 13 }, "files" => { "a" => [row.call(9), row.call(3)], "b" => [row.call(1)] } }
+    notes = {}
+    [["a", 9], ["a", 3], ["b", 1]].each do |path, size|
+      result = TypingList.next_batch(saved, notes)
+      assert_equal path, result[:path]
+      gaps = result[:batch].flat_map { _1["missing"] }
+      assert_equal size, gaps.size
+      gaps.each { notes[_1["id"]] = { "skip" => "missing", "why" => "body unavailable" } }
+    end
+    saved["counts"]["untyped"] += 1
+    assert_raises(ArgumentError) { TypingList.next_batch(saved, {}) }
+  end
+
+  def test_notes_reject_duplicates_and_bad_rows
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "notes")
+      row = JSON.generate("id" => "one") + "\n"
+      File.write(file, row)
+      assert_equal ["one"], TypingList.read_notes(file).keys
+      [row + row, "[]", "{", "{}"].each do |bad|
+        File.write(file, bad)
+        assert_raises(ArgumentError) { TypingList.read_notes(file) }
+      end
+    end
+  end
+
   def test_review_keeps_unmatched_claims_and_separates_sides
     saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
     hand = { "sig/hand/item.rbs" => <<~RBS }

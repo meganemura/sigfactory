@@ -5,6 +5,7 @@
 # inventory is the one stats counts. Saved decisions explain what stopped
 # inference but do not tell us whether a handwritten signature filled a gap.
 require_relative "../lib/sigfactory"
+require "digest"
 require "json"
 
 module TypingList
@@ -200,6 +201,76 @@ module TypingList
                        "No bodies, callers or leaks checked. Recheck every claim after regeneration." }
   end
 
+  # Visit one source file at a time. Keep the body and all the missing
+  # positions of one method together even if that exceeds the batch size.
+  SKIPS = %w[caller return write dynamic conflict missing other].freeze
+
+  def next_batch(saved, notes)
+    total = saved.fetch("counts").fetch("untyped")
+    notes = notes.dup
+    source = Digest::SHA256.hexdigest(JSON.generate(saved))
+    pending = []
+    first_path = nil
+    skipped = Hash.new(0)
+    untouched = 0
+    seen = 0
+    saved.fetch("files").each do |path, rows|
+      rows.each do |row|
+        gaps = row.fetch("missing").filter_map do |gap|
+          seen += 1
+          id = "#{source[0, 16]}-#{seen}"
+          note = notes.delete(id)
+          unless note
+            untouched += 1
+            next gap.merge("id" => id)
+          end
+
+          reason = note["skip"]
+          type = note["draft"]
+          detail = note["why"]
+          unless detail.is_a?(String) && !detail.strip.empty? &&
+                 ((SKIPS.include?(reason) && !note.key?("draft")) || (!note.key?("skip") && type.is_a?(String) && !type.strip.empty?))
+            raise ArgumentError, "Expected a draft or skip and a reason for #{id}"
+          end
+          skipped[reason] += 1 if reason
+          nil
+        end
+        next if gaps.empty?
+
+        first_path ||= path
+        pending << row.merge("missing" => gaps) if first_path == path
+      end
+    end
+    raise ArgumentError, "Inventory count mismatch" unless total == seen
+    raise ArgumentError, "Notes do not match this inventory" unless notes.empty?
+
+    size = 0
+    batch = pending.take_while do |row|
+      count = row.fetch("missing").size
+      next false if size.positive? && size + count > 8
+
+      size += count
+      true
+    end
+    { total:, attempted: total - untouched, drafted: total - untouched - skipped.values.sum,
+      skipped: skipped.values.sum, reasons: skipped, untouched:, path: first_path, batch:, skip_choices: SKIPS,
+      limits: "Self-reported progress only. Confirm callers and evidence. No type or coverage was verified." }
+  end
+
+  def read_notes(path)
+    return {} unless path
+
+    File.foreach(path).with_index(1).each_with_object({}) do |(line, number), notes|
+      note = JSON.parse(line)
+      id = note.is_a?(Hash) && note["id"]
+      raise ArgumentError, "Invalid or duplicate ID at note #{number}" unless id.is_a?(String) && !notes.key?(id)
+
+      notes[id] = note
+    rescue JSON::ParserError
+      raise ArgumentError, "Invalid JSON note #{number}"
+    end
+  end
+
   def run(root, lines)
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
@@ -220,7 +291,16 @@ module TypingList
 end
 
 if $PROGRAM_NAME == __FILE__
-  if ARGV.first == "--review"
+  if ARGV.first == "--next"
+    abort "usage: bin/typing-list --next list.json [notes.jsonl]" unless (2..3).cover?(ARGV.size)
+    begin
+      puts JSON.pretty_generate(TypingList.next_batch(JSON.parse(File.read(ARGV[1])), TypingList.read_notes(ARGV[2])))
+    rescue JSON::ParserError, KeyError, TypeError, NoMethodError
+      abort "Invalid inventory or notes"
+    rescue ArgumentError => e
+      abort e.message
+    end
+  elsif ARGV.first == "--review"
     abort "usage: bin/typing-list --review list.json [saved-sig-directory]" unless (2..3).cover?(ARGV.size)
     hand = Sigfactory::Declarations.app_files(Dir.pwd).to_h { [_1, Sigfactory::Inputs.text(_1)] }
     puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV[1])), hand, before: ARGV[2]))

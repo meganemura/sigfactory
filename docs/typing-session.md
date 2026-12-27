@@ -74,17 +74,36 @@ Report how far you fell short if the evidence runs out.
 
 ## Inventory
 
-Use `files` in `list.json` to group work by folder. Track each row's
-`subject` and each `missing` entry's `slot`. Keep the baseline list intact.
-For each slot, record a draft with evidence or a reason to skip it after
-examining its source. A shared reason may cover several slots only if you
+Keep the private baseline list unchanged. Request one batch at a time.
+
+```sh
+touch "$work/notes.jsonl"
+bundle exec ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
+```
+
+Read the returned bodies, candidate callers and reasons. The batch stays
+within one file and stops at eight slots unless a single method needs more.
+For each slot you examined, record its returned ID and either a draft with
+evidence or a specific obstacle. Replace these example IDs with actual IDs.
+
+```jsonl
+{"id":"example-1","draft":"Integer","why":"Both return branches yield integer literals."}
+{"id":"example-2","skip":"caller","why":"An indirect caller passes an argument from an unchecked source."}
+```
+
+Keep one line per ID in `notes.jsonl`. Choose a skip reason from
+`skip_choices`. After checking a batch, update rejected drafts and run
+the command again. An empty batch with zero untouched slots ends the pass.
+These counts track notes only. Check actual gains separately.
+
+A shared reason may cover several slots only if you
 checked it applies to each. Never mark unseen slots blocked to finish a pass.
 At each stage and checkpoint, report attempted (drafted plus skipped),
 skipped and untouched. Attempted plus untouched must equal the original
 untyped count. Before the list exists, report these counts as pending.
 
-Its `counts.untyped` must match `types.untyped` in
-`before.stats`. Start with files containing methods used in many places.
+The inventory count `counts.untyped` must match `types.untyped` in
+`before.stats`. Follow the saved order.
 If you already have output from `bundle exec sigfactory untyped --lines --json`
 for the baseline, pass that file to `typing-list`. The estimated number of
 affected calls is an upper bound. Avoid rerunning `untyped --lines` for
