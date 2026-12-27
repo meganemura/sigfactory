@@ -83,9 +83,27 @@ Contracts::Conformance.run("record_finders", database: :memory, plan: :required)
   check.observing do
     stocked = shelf.create!(label: "stocked")
     bare = shelf.create!(label: "bare")
-    3.times { |index| record.create!(shelf_id: stocked.id, label: "row #{index}") }
+    4.times { |index| record.create!(shelf_id: stocked.id, label: "row #{index}") }
     relation = record.where(shelf_id: stocked.id)
     missing = record.where(label: "missing")
+    [relation, stocked.records.where(shelf_id: stocked.id)].each do |scope|
+      %i[third fourth].each_with_index do |name, offset|
+        check.holds("#{scope.class.name} answers #{name} with the indexed row or nil") do
+          method = scope.method(name)
+          method.owner == ActiveRecord::FinderMethods && method.source_location.first == finders &&
+            [false, true].all? do |loaded|
+              rows = scope.order(:id)
+              short = rows.limit(offset + 2)
+              if loaded
+                rows.load
+                short.load
+              end
+              value = rows.public_send(name) { raise "unexpected yield" }
+              value.instance_of?(record) && value.label == "row #{offset + 2}" && short.public_send(name).nil?
+            end
+        end
+      end
+    end
     check.holds("a finder ending in ! gives one record or raises on a relation and a collection") do
       required.(relation) && absent.(missing) && required.(relation.load) && absent.(missing.load) &&
         required.(stocked.records) && absent.(bare.records) && required.(stocked.records.load) && absent.(bare.records.load)

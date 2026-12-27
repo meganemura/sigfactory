@@ -18,6 +18,14 @@ class RecordFindersTest < Minitest::Test
   # answered by the def that answers there.
   def test_the_gem_gets_the_types_for_each_model
     given, required = Contracts::RecordFinders.gives.partition { !_1.fetch(:method).end_with?("!") }
+    ordinals, given = given.partition { _1.fetch(:method).end_with?("#third", "#fourth") }
+    assert_equal %w[ActiveRecord_Relation ActiveRecord_AssociationRelation].product(%w[third fourth]).map { |r, m| "%{model}::#{r}##{m}" },
+                 ordinals.map { _1.fetch(:method) }
+    ordinals.each do |entry|
+      assert_equal "() ?{ (untyped) -> untyped } -> ::%{model}?", entry.fetch(:type)
+      assert_equal %w[ActiveRecord::FinderMethods#find_nth ActiveRecord::FinderMethods#find_nth_with_limit], entry.fetch(:calls)
+      assert_equal "ActiveRecord::FinderMethods", entry.fetch(:answered_by)
+    end
     methods = %w[first last take].flat_map do |name|
       ["%{model}::ActiveRecord_Relation##{name}", "%{model}::ActiveRecord_AssociationRelation##{name}", "%{model}::ActiveRecord_Associations_CollectionProxy##{name}",
        "%{model}::<<self##{name}"]

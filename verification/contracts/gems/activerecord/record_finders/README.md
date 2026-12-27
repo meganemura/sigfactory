@@ -36,3 +36,19 @@ The pipeline types `first` on its own sheets through the query conditions contra
 - `agrees_sound`: the checker that `certify` asks about holds the type the gem ships for each finder on each receiver to those shapes.
 
 Each loaded row is an instance of the model, which the conformance sees on each receiver.
+
+## Third and fourth records
+
+Rails at `ae2b7b9d31db2833648537b149ad41aeefc6089d` annotates `third`
+and `fourth` in `activerecord/lib/active_record/relation/finder_methods.rb`
+as returning an Active Record object or nil. On a model's relation or
+association relation the records have that model's type. Both methods
+accept an unused block. They call `find_nth` with index 2 or 3 and share
+its lookup with `first`. An extension can replace that helper while
+leaving the public methods intact, so both lookups have to hold.
+
+The model of each position takes the head of the remaining rows after
+dropping the given number. The certificate checks the four optional
+results. The conformance covers loaded and unloaded queries and a limit
+short of each position. The collection proxy and the class delegate have
+separate lookup paths and are outside these four signatures.
