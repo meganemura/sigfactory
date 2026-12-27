@@ -115,7 +115,10 @@ module Sigfactory
         node, place = entry
         edit = node.is_a?(Prism::CallNode) ? written(node, place, texts) || asked(node) : nil
         # A send inside this one is in each copy of it, and stays.
-        next found << edit if edit
+        if edit
+          found << edit
+          next
+        end
 
         inner = around(node, place)
         node.compact_child_nodes.each { |child| pending << [child, inner] }
