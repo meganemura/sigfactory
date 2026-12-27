@@ -66,6 +66,33 @@ class AttributeWriterTest < Minitest::Test
     end
   end
 
+  # Another caller has the signature alone, so the writer must refuse what
+  # the variable and the reader leave out, or they must leave out nothing.
+  def test_a_writer_agrees_with_its_variable
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "shelf" => "class Shelf\n  attr_accessor :amount\n  def initialize = @amount = 1\nend\n",
+        "has_height" => "module HasHeight\n  attr_writer :height\nend\n",
+        "tall" => "class Tall\n  include HasHeight\n  def initialize = @height = 1\nend\n",
+        "base_box" => "class BaseBox\n  attr_writer :width\nend\n",
+        "sub_box" => "class SubBox < BaseBox\n  attr_reader :width\n  def initialize = @width = 1\nend\n" }.each do |name, text|
+        File.write(File.join(dir, "app/models/#{name}.rb"), text)
+      end
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, [out, err].join
+      written = ->(name) { File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")) }
+
+      assert_includes written["shelf"], "def amount=: (::Integer) ?{ (?) -> untyped } -> ::Integer"
+      assert_includes written["shelf"], "def amount: () ?{ (?) -> untyped } -> ::Integer"
+      assert_includes written["has_height"], "def height=: [Value] (Value) ?{ (?) -> untyped } -> Value"
+      refute_includes written["tall"], "@height"
+      assert_includes written["base_box"], "def width=: [Value] (Value) ?{ (?) -> untyped } -> Value"
+      assert_includes written["sub_box"], "def width: () ?{ (?) -> untyped } -> untyped"
+    end
+  end
+
   def rows(klass)
     reader = Sigfactory::Reflect::Namespaces.allocate
     reader.instance_variable_set(:@real, {})

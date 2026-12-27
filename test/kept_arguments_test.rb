@@ -145,5 +145,9 @@ class KeptArgumentsTest < Minitest::Test
 
     rows = %w[size= note= self.size=].map { Sigfactory::Parameters::Decision.new(owner: "::Box", method: _1, parameter: "value", type: nil, reason: "no call") }
     assert_equal ["::Integer?", "Value", "Value"], Sigfactory::KeptArguments.taken(methods, rows, variables).map(&:type)
+
+    # Ruby names no parameter of its own writer, so the calls gave no row.
+    added = Sigfactory::KeptArguments.taken(methods, [], variables)
+    assert_equal [["::Box", "size=", "", "::Integer?"]], added.map { [_1.owner, _1.method, _1.parameter, _1.type] }
   end
 end

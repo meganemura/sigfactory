@@ -6804,6 +6804,7 @@ module Sigfactory
         public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
         # What Ruby's own writers store is what the calls of them pass.
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
+        stores = KeptArguments.stores(stores, kept_arguments, assignments, reached_hosts)
         attributes, stored = Workspace.stored(stores, attribute_places)
         assignments += stored
         seen = [results, reached, assignments, paged]

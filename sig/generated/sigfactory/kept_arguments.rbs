@@ -22,6 +22,10 @@ module Sigfactory
     # writes it with its type parameter.
     TYPE: String
 
+    # The name that a row has for a parameter with none, as Signatures looks
+    # it up.
+    UNNAMED: String
+
     MACROS: Array[String]
 
     # The kinds of nodes a value may hold, for the checker to read it the
@@ -50,7 +54,10 @@ module Sigfactory
 
     # The parameters with the type of the argument on the one of each such
     # writer, as its signature has it. No other type stands on that row,
-    # since the writer has no body the checker reads.
+    # since the writer has no body the checker reads. Ruby gives the
+    # parameter of its own writer no name, so Parameters has no row for it:
+    # one is added where the variable has a type, since the signature would
+    # say untyped there and let any value in.
     # @rbs methods: Array[Results::Decision]
     # @rbs parameters: Array[Parameters::Decision]
     # @rbs variables: Array[Results::Variable]
@@ -66,6 +73,19 @@ module Sigfactory
     # @rbs variables: Array[Results::Variable]
     # : (Array[Results::Decision], Array[Results::Variable]) -> Array[Results::Decision]
     def self.held: (Array[Results::Decision], Array[Results::Variable]) -> Array[Results::Decision]
+
+    # What the calls of Ruby's own writers store, less the type of each
+    # writer in writers whose variable only the code of related classes
+    # writes: a class that inherits the writer, or that includes its module.
+    # There the variable has a row on that class, and the signature of the
+    # writer, on another one, cannot say its type (held). It takes any
+    # value, so the variable has to as well.
+    # @rbs stores: Array[Parameters::Decision]
+    # @rbs writers: Set[[String, String, bool]]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs hosts: Receivers::Hierarchy
+    # : (Array[Parameters::Decision], Set[[String, String, bool]], Array[Results::Assignment], Receivers::Hierarchy) -> Array[Parameters::Decision]
+    def self.stores: (Array[Parameters::Decision], Set[[ String, String, bool ]], Array[Results::Assignment], Receivers::Hierarchy) -> Array[Parameters::Decision]
 
     # The names of the writers that some text assigns a value which the
     # checker may read in another way once the parameter has a type. The
