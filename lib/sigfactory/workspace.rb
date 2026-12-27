@@ -3306,6 +3306,9 @@ module Sigfactory
       classes = outlines.select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }
       return Set.new if Specs.written_again?(definitions, texts, classes) || Specs.opened_apart?(definitions)
       return Set.new if ClosedWorld.constants_given(texts.values, ["RSpec"]).any?
+      # Hooks can extract an example's block and run it again with
+      # another self, even when describe and it have their usual bodies.
+      return Set.new if texts.each_value.any? { _1.include?("example_block") }
       return Set.new if ClosedWorld.defined_names(definitions, texts, %w[describe it]).any?
       return Set.new if %w[it describe].any? { group_override(texts, definitions, _1) }
 

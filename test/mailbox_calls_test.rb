@@ -49,6 +49,8 @@ class MailboxCallsTest < Minitest::Test
                                       support: "module Other; def it(&b) = QuietMailer.new.instance_exec(&b); end")
     assert_equal ["process"], writes("process(:quiet)", support: "def RSpec.describe(*, &b) = QuietMailer.new.instance_exec(&b)")
     assert_equal ["process"], writes("process(:quiet)", support: "RSpec = CustomRunner")
+    assert_equal ["process"], writes("process(:quiet)", setup: "before { QuietMailer.new.instance_exec(&RSpec.current_example.example_block) }")
+    assert_equal ["process"], writes("process(:quiet)", support: "RSpec.configure { |c| c.before { |e| QuietMailer.new.instance_exec(&e.instance_variable_get(:@example_block)) } }")
   end
 
   def test_only_a_checked_rails_mailbox_group_keeps_the_mailer_type
