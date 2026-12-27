@@ -94,6 +94,9 @@ module Sigfactory
     # : () -> Integer
     def rbs: () -> Integer
 
+    # : (RbsProgress) -> Integer
+    def generate_rbs: (RbsProgress) -> Integer
+
     # Writes the signatures and prints the ones that the change since the ref
     # gave another form, with the calls outside the change that now take a
     # value they did not take before. It is for an agent that has to put
