@@ -1,53 +1,45 @@
-# Try sigfactory on your app
+# Try sigfactory on your Rails app
 
-sigfactory is checked on a few public Rails applications (see [the target applications](goals.md#target-applications)).
-Each other app shows new cases: a feature it does not cover, a false positive, or a command that fails.
-A report from your app helps most when it holds counts and minimal reproductions, and nothing that identifies the app.
+Paste the prompt below at the root of your Rails repository. You can stop
+early and keep the private results. The [typing skill](../.agents/skills/sigfactory-type-app/SKILL.md)
+and [issue form](../.github/ISSUE_TEMPLATE/tried-on-my-app.md) come from the same checkout.
 
-The prompt below lets a coding agent do the run and write the report.
-It works in a throwaway branch, removes the app's names, and shows you the whole issue before it sends anything.
-Give it to your agent in the root of the app.
+Use Ruby 3.4 or newer. Before isolation, cache the locked gems for your platform
+and the checkout’s Steep 2.2.x dependencies outside the app. Fetch trusted
+archives and verify checksums without running the app. Point BUNDLE_CACHE_PATH
+at that cache and set BUNDLE_NO_PRUNE=true so Bundler keeps the checker gems.
 
 ~~~text
-Try sigfactory on this Rails app and help me report the result to https://github.com/meganemura/sigfactory. Follow these steps in order.
+Type my Rails app in a fresh detached worktree at HEAD. Never commit, push or edit my
+original checkout. Run the app offline with a disposable test database and no secrets.
 
-1. Keep the app clean.
-   - Make a new git worktree or a throwaway branch. Do not change the main working tree.
-   - Do not commit or push anything in this app.
+Outside the app export a new private temporary directory as src, then run
+git clone --depth 1 https://github.com/meganemura/sigfactory.git "$src"
+Use that checkout for the skill, bin tools and gem. In the copy's Gemfile set
+gem "sigfactory", path: ENV.fetch("src"), require: false
+Run BUNDLE_NO_PRUNE=true bundle install --local. Check the lock diff. Allow only
+the tool and required checker changes in this copy. Record and freeze those versions.
+Put $src/exe on PATH. Verify bundle info sigfactory --path resolves to $src.
+Use an existing RBS collection if configured. Load and verify the schema in the
+disposable test database before running bundle exec sigfactory init for a new setup.
+If setup fails, report the blocker and elapsed time privately and clean up.
 
-2. Install and run.
-   - `bundle add sigfactory --group development --require false`
-   - If the app has an `rbs_collection.yaml`, run `bundle exec rbs collection install`. If it has none, add none: sigfactory needs no collection.
-   - `bundle exec sigfactory init`
-   - `bundle exec sigfactory check --json > /tmp/sigfactory-check.json`
-   - `bundle exec sigfactory untyped` and `bundle exec sigfactory unchecked`
-   - Time each command. If a command fails, keep the full error and backtrace, and continue with the next step when you can.
+Follow $src/.agents/skills/sigfactory-type-app/SKILL.md with its stage and ETA updates.
+Even on early stop, draft a private report from $src/.github/ISSUE_TEMPLATE/tried-on-my-app.md
+using the last verified figures, initial estimate and waits. Mark unknowns pending.
 
-3. Collect the facts.
-   - Versions: Ruby, Rails, database adapter, sigfactory, and scarp or Steep.
-   - Size: the count of models and of Ruby files under `app/`.
-   - Counts: diagnostics by id, untyped calls, unchecked calls.
-   - Read each diagnostic. Sort it into one of three kinds: a real bug in the app, a false positive (correct code that sigfactory or Steep refuses), or unclear. Say why for each false positive.
+Tell a fictional store story. Map each identifier consistently to an invented shop
+name like Cart or Shipment. Change concepts to hide revealing combinations. Remove
+distinctive wording, comments, strings and infrastructure. Keep the mapping private and out of the report.
+Write minimal examples from scratch. Reproduce the diagnostic or mark it unverified.
+Tell me about real bugs and security concerns privately only. Never include them.
 
-4. Remove what identifies the app.
-   - Keep: the names of Ruby, Rails, gems, and sigfactory itself, and the diagnostic ids.
-   - Replace: the app's class, model, table, column, method, and file names with invented names (`Model1`, `column_a`, `app/models/model1.rb`). Use the same invented name for the same real name.
-   - Remove: paths outside the app, host names, user names, credentials, environment values, schema dumps, and the app's own code.
-   - For each false positive, write a minimal reproduction with invented names: a migration, a model, and the call that is refused. Check that it still shows the same diagnostic when you can.
-   - Do not report a real bug of the app in this issue.
+Scan the entire draft for all original names including classes, tables, hosts and
+people. Remove matches and rescan to zero. Omit anything still identifiable.
+Show me the exact title and body. Separately return signatures, evidence, changed
+files and redaction categories privately. Always stop trial processes and remove
+only your worktree, checkout, test database and scratch files, even on failure.
 
-5. Ask me before you send anything.
-   - Show me the whole issue text exactly as it would be sent.
-   - List each kind of thing you replaced or removed.
-   - Wait for my explicit OK. If I say no, stop and give me the text only.
-
-6. Send.
-   - With my OK, open an issue with the "Tried on my app" template: `gh issue create --repo meganemura/sigfactory --template "Tried on my app"`. Without `gh`, give me the text and this link: https://github.com/meganemura/sigfactory/issues/new?template=tried-on-my-app.md
-   - Put one false positive in each issue when they have different causes.
-
-7. Clean up.
-   - Remove the worktree or the branch, and tell me which files the run wrote.
+Wait for my explicit approval of that exact text before filing it at
+https://github.com/meganemura/sigfactory/issues. Otherwise give me the draft only.
 ~~~
-
-To run it by hand, follow [Quick start](../README.md#quick-start) and fill in the "Tried on my app" issue form.
-A false positive with a minimal reproduction can go in a "False positive or miss" issue of its own.

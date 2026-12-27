@@ -1,47 +1,42 @@
 ---
 name: Tried on my app
-about: Report what sigfactory did on your Rails app. Remove what identifies the app first.
+about: Share a Rails typing trial as a fictional online store.
 labels: tried-on-my-app
 ---
 
-<!--
-docs/try-on-your-app.md has a prompt that lets your coding agent run sigfactory, fill in this form, and remove what identifies your app.
-Do not paste your app's code, schema, paths, or names. Use invented names such as Model1 and column_a.
--->
+<!-- Use docs/try-on-your-app.md. Keep the mapping private. Omit real names,
+code, logs, paths, business details, actual bugs and security concerns.
+Use aggregate counts and percentages for app results. Mark unknowns explicitly. -->
 
-## Versions
+## A fictional online store
 
-- Ruby:
-- Rails:
-- Database adapter:
-- sigfactory:
-- Checker (scarp or Steep, with version):
+<!-- Describe the trial in a sentence using invented shop concepts. -->
+- Ruby, Rails, database adapter, sigfactory revision and checker versions
+- Approximate size range (models and Ruby files)
 
-## Size
+## How much could we type?
 
-- Models:
-- Ruby files under `app/`:
+<!-- Use the same positions at both checkpoints. Separate generated types from
+handwritten promises. Count each position once. Exclude unsupported drafts.
+Generated types may depend on promises. Mark an unavailable split as unknown. -->
 
-## Results
+| Verified checkpoint | Generated count and % | Handwritten count and % | Total typed / scope and % |
+| --- | --- | --- | --- |
+| Start | | | |
+| Last verified | | | |
 
-| Command | Time | Result |
-| --- | --- | --- |
-| `sigfactory init` | | |
-| `sigfactory check` | | diagnostics: |
-| `sigfactory untyped` | | |
-| `sigfactory unchecked` | | |
+## How long did it take?
 
-Diagnostics by id:
+- Initial estimate and elapsed time
+- Time spent waiting in each stage
+- Where we stopped and what remains unverified
 
-```
-```
+## What helped and what went wrong?
 
-## What I saw
+- Unchecked assumptions (count)
+- Incorrect types and false positives (separate counts)
+- What helped and where we got stuck
 
-- Real bugs found (count only):
-- False positives (count, and one line on each cause):
-- Unclear:
-
-## Errors
-
-<!-- A command that failed: the error and the backtrace, with the app's names removed. -->
+<!-- For a false positive, write an original minimal store example with the
+expected and observed diagnostic. Mark it reproduced or unverified.
+Never paste a backtrace or a renamed excerpt. -->

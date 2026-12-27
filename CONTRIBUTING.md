@@ -5,17 +5,10 @@ You can do each with a coding agent. Each starts from a prompt or a skill in thi
 
 ## 1. Try sigfactory on your app
 
-Run sigfactory on your own Rails app and report what it did.
-[Try sigfactory on your app](docs/try-on-your-app.md) has a prompt for your agent: it runs the commands in a throwaway branch, removes your app's names, and shows you the issue before it sends it.
-
-Reports that help most:
-
-- Apps on PostgreSQL or MySQL, large apps, and apps with many gems.
-- A false positive (correct code that sigfactory refuses) with a minimal reproduction in invented names.
-- A command that fails, with its backtrace.
-
-Use the "Tried on my app" form for the run, and a "False positive or miss" issue for each cause.
-Do not paste your app's code, schema, or names.
+[Try the Rails typing skill](docs/try-on-your-app.md) in a disposable worktree.
+Review the complete fictional store report before deciding whether to share it.
+Use the "Tried on my app" form. Keep real app details, bugs and security concerns private.
+An original example that reproduces a false positive helps us investigate safely.
 
 ## 2. Add a Lean contract for a Rails feature
 

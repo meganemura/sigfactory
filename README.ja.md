@@ -325,8 +325,8 @@ sigfactory はまだ限られた公開アプリでしか検証できていませ
 次の 3 つの協力が開発を前に進める力になります（どれもコーディングエージェントに任せられます）。
 
 - **自分のアプリで試す**
-  [自分のアプリで試す](docs/try-on-your-app.md) に、エージェント向けのプロンプトを用意しています。
-  使い捨てのブランチで sigfactory を動かし、アプリ固有の名前を取り除いたうえで、送信前に issue の全文を確認できます。
+  [Rails の型付けを試すプロンプト](docs/try-on-your-app.md) をエージェントに渡すと、型付けスキルを使い、架空の EC アプリとして報告をまとめます。
+  明示的に許可するまで報告は送信されません。
 - **Rails の機能に Lean の契約を追加する**
   [`verification/metrics/features/`](verification/metrics/features) のうち、モデルがない機能や対象アプリで未検証の機能がオープンな課題です。
   進め方は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
