@@ -407,6 +407,27 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_writer_extended_onto_the_class_writes_its_class_instance_variable
+    Dir.mktmpdir do |root|
+      forms = ["class << Cart; include Store; end", "class << Cart; prepend Store; end",
+               "Cart.extend Store", "Cart.singleton_class.include Store",
+               "class Cart; class << self; include Store; end; end", "class Cart; extend Store; end"]
+      hand = { "hand.rbs" => "class Cart\n  self.@count: Integer\n  @count: Integer\nend\n" }
+      writers = { ["::Store", :instance, :count=] => "generated" }
+      forms.each do |form|
+        File.write(File.join(root, "app.rb"), "module Store; end; class Cart; end; #{form}")
+        receivers = CheckHand.writer_receivers(root, ["app.rb"])
+        reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand), receivers)
+        assert_equal 1, reviews.size, form
+        assert_includes reviews.first, "Cart itself"
+      end
+      links = []
+      CheckHand.overlay("sig/sigfactory/cart.rbs", "class Cart\n  extend Store\nend\n", Set.new, links:)
+      receivers = CheckHand.writer_receivers(root, [], links)
+      assert_equal 1, CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand), receivers).size
+    end
+  end
+
   def test_generic_store_reviews_match_the_owner_variable_and_method_kind
     types = ["String", "Integer?", "bool", "Array[String]"]
     cases = types.product(["@value", "self.@value", "@other", "@@value"], [true, false])
