@@ -17,6 +17,14 @@ class ChangeSourcesTest < Minitest::Test
       File.write(File.join(root, "boot.ru"), "def boot = 1\n")
       git.call("add", "-A")
       git.call("-c", "user.name=Shop", "-c", "user.email=shop@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "base")
+      git.call("mv", "notes.md", "query.rb")
+      git.call("mv", "old.rb", "name.rb")
+      staged = Sigfactory::Change.since(root, "HEAD")
+      assert_equal Set[1], staged.added.fetch("query.rb")
+      assert_empty staged.added.fetch("name.rb", Set.new)
+      git.call("mv", "query.rb", "notes.md")
+      git.call("mv", "name.rb", "old.rb")
+
       %w[notes.md old.rb boot.ru].each { File.unlink(File.join(root, _1)) }
       File.write(File.join(root, "new.rb"), query + moved)
       File.write(File.join(root, "new.rake"), "def task = 2\n")

@@ -44,7 +44,9 @@ module Sigfactory
       base = git(root, "merge-base", "--end-of-options", ref, "HEAD") or raise Unknown, "git finds no commit that #{ref} and HEAD share; fetch the history of both (a shallow clone has none)"
       base = base.strip
       # The signatures are what the change says of itself, and no code of it.
-      diff = git(root, "-c", "core.quotepath=off", "diff", "-U0", "-M", "--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
+      # Git omits the hunk for an exact rename, even from a document
+      # to a Ruby file. Match moved Ruby lines ourselves in both cases.
+      diff = git(root, "-c", "core.quotepath=off", "diff", "-U0", "--no-renames", "--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
       added, removed = lines(diff)
       texts = {} #: Hash[String, String]
       untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", ".", ":(exclude)sig", ":(exclude).sigfactory") || ""
