@@ -2820,8 +2820,8 @@ module Sigfactory
     # @rbs name: String
     #: (Hash[String, String], Array[String], String) -> bool
     def written_above?(code, above, name)
-      opens = /\b(?:class|module)\s+(?:::)?(?:\w+::)*(?:#{Regexp.union(above.map { _1.split("::").last.to_s }).source})\b/
-      code.each_value.any? { |text| text.match?(/#{Regexp.escape(name)}\b/) && text.match?(opens) }
+      names = above.map { _1.split("::").last.to_s }.to_set
+      code.each_value.any? { |text| SetUp.written_above?(text, names, name) }
     end
 
     # Whether a written value of the type is one: never nil, and none that
