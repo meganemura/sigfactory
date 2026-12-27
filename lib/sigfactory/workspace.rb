@@ -458,6 +458,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
+        expanded = expanded | ["current_instance_keys"] if @contracts.any? { _1.forwards.include?(CURRENT_METHOD_ADDED) }
         closed = @closed_world && !brief
         sent = brief ? [] : sent_by_parameter #: Array[String]
         # What an earlier boot answered says nothing of this one.
@@ -4453,7 +4454,7 @@ module Sigfactory
     #: (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def current_forwards(facts)
       found = {} #: Hash[[String, String], [String, String]]
-      shared_key = false
+      shared_key = (facts.expansions&.fetch("current_instance_keys", nil) || []).empty?
       facts.namespaces.each do |namespace|
         next unless namespace.kind == "class" && current_attributes?(facts, namespace)
 

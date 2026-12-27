@@ -891,6 +891,30 @@ end
     end
   end
 
+  def test_a_current_attributes_extension_can_change_the_shared_instance_key
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "config/sigfactory.rb", "Sigfactory.infer_types = true\n")
+      Probe.write(dir, "app/models/other_context.rb", <<~RUBY)
+        class OtherContext < ActiveSupport::CurrentAttributes
+          module Naming
+            def name = Current.name
+          end
+          extend Naming
+          def marker = 42
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "facts").first
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
+      assert_empty facts.expansions.fetch("current_instance_keys")
+      text = File.read(File.join(dir, "sig/sigfactory/other_context.rbs"))
+      assert_match(/def self\.marker: .* -> untyped$/, text)
+      assert_match(/def marker: .* -> ::Integer$/, text)
+    end
+  end
+
   # The shop is asked about each method the shipped contracts stand on,
   # and about no other.
   def test_the_shops_facts_answer_for_the_shipped_contracts
@@ -929,7 +953,7 @@ end
     assert_empty %w[br img] - voids
     assert_empty %w[public_send content_tag_string attributes method_missing] & (elements + voids)
     assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
-                   "attachment_names" => [], "configured_application" => [], "content_sanitizer" => [], "controller_helpers" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mailers" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+                   "attachment_names" => [], "configured_application" => [], "content_sanitizer" => [], "controller_helpers" => [], "controller_renders" => [], "current_instance_keys" => [{}], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mailers" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "library_rich_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "rich_texts" => [], "transliterated_strings" => [{}],
