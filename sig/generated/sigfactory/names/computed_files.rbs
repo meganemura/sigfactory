@@ -10,8 +10,9 @@ module Sigfactory
   #
   # Whether such a file holds code of the project is not asked: a text has more
   # ways to make a string than a reader can list. A require as a method object
-  # (`each(&method(:require))`), under another name, or in the code of a string
-  # is not found, and neither is an `autoload` of a computed path.
+  # (`each(&method(:require))`), under another name, by a send whose name is not
+  # one symbol or string there (`send(*all)`), by a `super`, or in the code of a
+  # string is not found, and neither is an `autoload` of a computed path.
   # It knows Prism and nothing of files.
   module ComputedFiles
     REQUIRES: Array[Symbol]

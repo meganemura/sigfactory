@@ -67,10 +67,10 @@ class OutsideCodeTest < Minitest::Test
   # The lines that may run code the project made, for a person to read.
   def test_the_lines_that_run_a_file_by_a_computed_path
     lines = ->(text, more = {}) { Sigfactory::ComputedFiles.of({ "lib/box.rb" => text }.merge(more)) }
-    ["load(path)", "Kernel.load(path)", "send(:load, path)", "require path", "require \"box/\#{name}\"", "require_relative name", "Kernel.require(path)", "Kernel.send(:require, path)", "Dir[path].each { |file| require file }"].each do |line|
+    ["load(path)", "Kernel.load(path)", "send(:load, path)", "require path", "require \"box/\#{name}\"", "require_relative name", "Kernel.require(path)", "Kernel.send(:require, path)", "send(\"require\", path)", "send(\"load\", path)", "Kernel.public_send(\"require_relative\", path)", "box.__send__(\"require\", path)", "box&.send(:require, path)", "box.send(\"load\", path)", "load(path, Late)", "Dir[path].each { |file| require file }"].each do |line|
       assert_equal [["lib/box.rb", 2]], lines.("\n#{line}\n"), line
     end
-    ["load \"late.rb\"", "require \"json\"", "require_relative \"late\"", "box.require(path)", "require"].each { |line| assert_empty lines.("#{line}\n"), line }
+    ["load \"late.rb\"", "require \"json\"", "require_relative \"late\"", "box.require(path)", "require", "send(\"require\", \"json\")", "send(\"required\", path)", "send(name, path)", "box.load(path)"].each { |line| assert_empty lines.("#{line}\n"), line }
     assert_empty lines.("require File.join(__dir__, \"late\")\n", "lib/late.rb" => "")
   end
 
