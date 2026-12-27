@@ -124,6 +124,8 @@ module DraftWatch
   end
 
   def stop
+    @listener&.close
+    @listener = nil
     end_worker
     return unless @pid
 
@@ -195,22 +197,61 @@ module DraftWatch
 
   # Steepfile can name any file, including extensionless scripts. Follow
   # directory links as well, cutting cycles only along the current path.
-  def collect(path, paths, ancestors)
+  EVENTS = %i[modify attrib close_write moved_from moved_to create delete delete_self move_self].freeze
+
+  def collect(path, paths, ancestors, listener = nil)
     stat = File.stat(path)
     if stat.file?
+      listener.watch(path, *EVENTS) if listener && (stat.nlink > 1 || File.symlink?(path))
       paths << path
     elsif stat.directory?
       key = [stat.dev, stat.ino]
       return if ancestors.include?(key)
 
+      listener&.watch(path, *EVENTS)
       nested = ancestors + [key]
-      Dir.each_child(path) { |name| collect(File.join(path, name), paths, nested) }
+      Dir.each_child(path) { |name| collect(File.join(path, name), paths, nested, listener) }
     end
   rescue Errno::ENOENT, Errno::ENOTDIR, Errno::ELOOP
+    raise if listener
     paths << path
   end
 
+  # Any pending event (including queue overflow) invalidates the entire
+  # non-signature tree. Never interpret a partial event stream as a delta.
+  def outside_signatures
+    now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    return @outside if @listener && now < @refresh && !IO.select([@listener.to_io], nil, nil, 0)
+
+    # Also revisit the tree periodically for writes without an event
+    # (for example via a shared mapping).
+    @refresh = now + 30
+    @listener&.close
+    @listener = nil
+    @listener = INotify::Notifier.new
+    @listener.watch(".", *EVENTS)
+    paths = []
+    (Dir.children(".") - %w[.git .sigfactory sig]).each { |name| collect(name, paths, [], @listener) }
+    @outside = digest(paths)
+  end
+
+  def event_sources
+    outside = outside_signatures
+    paths = []
+    collect("sig", paths, [])
+    draft = Sigfactory::Declarations.app_files(Dir.pwd).to_set
+    hand, fixed = paths.partition { draft.include?(_1) }
+    [outside + digest(fixed), digest(hand)]
+  rescue SystemCallError, IOError
+    @listener&.close
+    @listener = nil
+    @events = false
+    sources
+  end
+
   def sources
+    return event_sources if @events
+
     paths = []
     (Dir.children(".") - %w[.git .sigfactory]).each { |name| collect(name, paths, []) }
     return digest(paths) unless @incremental
@@ -249,6 +290,14 @@ module DraftWatch
     Digest::SHA256.new
     Sigfactory::ScarpProject.available?
     @incremental = ENV["CHECK_HAND_STEEP"] == "1" && Sigfactory::ScarpProject.available?
+    if @incremental && ENV["CHECK_HAND_EVENTS"] == "1" && RUBY_PLATFORM.include?("linux")
+      begin
+        require "rb-inotify"
+        @events = true
+      rescue LoadError
+        @events = false
+      end
+    end
     baseline = environment
     previous = nil
     seen = nil

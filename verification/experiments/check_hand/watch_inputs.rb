@@ -15,12 +15,26 @@ Dir.mktmpdir do |dir|
     File.write("sig/hand/cart.rbs", "class Cart\n  def take: (Integer) -> bool\nend\n")
     files = %w[bin/task bin/test.ru bin/Rakefile]
     File.write("Steepfile", "target :app do\n  check 'app', #{files.map(&:inspect).join(', ')}\n  signature 'sig'\nend\n")
-    files.each { |path| File.write(path, "Cart.new.take(1)\n") }
+    files.each { |path| File.write(path, "Cart.new.take(123)\n") }
+    File.link("bin/task", "sig/alias")
     Open3.popen2e(RbConfig.ruby, "#{bin}/check-hand-watch", "--watch") do |_, stream, child|
       begin
         previous = []
         [nil, *files.shuffle(random: Random.new(1661))].each do |path|
-          File.write(path, "Cart.new.take('wrong')\n") if path
+          wrong = "Cart.new.take('x')\n"
+          case path
+          when "bin/task"
+            # A write through an alias in a separate directory gives
+            # the original directory no event.
+            File.write("sig/alias", wrong)
+          when "bin/test.ru"
+            File.write("sig/staged", wrong)
+            File.rename("sig/staged", path)
+          when "bin/Rakefile"
+            time = File.mtime(path)
+            File.write(path, wrong)
+            File.utime(time, time, path)
+          end
           summary = nil
           lines = Timeout.timeout(30) do
             stream.each_line.take_while do |line|

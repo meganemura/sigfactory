@@ -60,3 +60,13 @@ edit invalidates the worker. The existing isolated mode remains the default.
 This changes only the second overload and compares each result with a new
 process. The unrelated-file and random edit checks above also accept this
 setting.
+
+On Linux, set `CHECK_HAND_EVENTS=1` with `CHECK_HAND_STEEP=1` to try
+inotify when the current bundle already provides rb-inotify. The default
+still polls contents. The experiment reads signatures every time. It watches
+the rest of the tree and rehashes all of it on any event, queue overflow or
+after 30 seconds. This interval also bounds the time between scans for
+changes without notifications when idle, such as memory-mapped writes.
+Use the default for remote filesystems or editors relying on such writes.
+Unavailable notification support, unresolved links and watch limits fall
+back to full polling. No previous check result is returned from a cache.
