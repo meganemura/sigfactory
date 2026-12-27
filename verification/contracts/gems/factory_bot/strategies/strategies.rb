@@ -31,6 +31,7 @@ module Contracts
     stands_on "factory_bot",
       "lib/factory_bot/strategy_syntax_method_registrar.rb" => [
         "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method: FactoryRunner.new(name, strategy_name, traits_and_overrides).run(&block)",
+        "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method: Array.new(amount) do |i|",
         "FactoryBot::StrategySyntaxMethodRegistrar#define_list_strategy_method: send(strategy_name, name, *traits_and_overrides, &block_with_index)",
         "FactoryBot::StrategySyntaxMethodRegistrar#define_pair_strategy_method: Array.new(2) { send(strategy_name, name, *traits_and_overrides, &block) }",
         "FactoryBot::StrategySyntaxMethodRegistrar#define_syntax_method: define_method(name, &block)"
@@ -162,6 +163,17 @@ module Contracts
         # keywords; one with traits passes them between.
         lead = traited ? "*%{traits}, " : ""
         type = "(%{names}#{between}, #{lead}**untyped) #{BLOCK} -> #{held.(record)}"
+        # Array.new(amount) fills one slot per call. Keep short, literal
+        # lists precise for parallel assignment. The first match for an
+        # untyped count must still return an Array of unknown length.
+        # A block can break out of the strategy with a different value.
+        if suffix == "_list" && !traited
+          sizes = (0..4).map do |size|
+            list = size.zero? ? held.(record) : "[#{Array.new(size, record).join(", ")}]"
+            "(%{names}, #{size} amount, **untyped) -> #{list}"
+          end
+          type = [*sizes, type].join(" | ")
+        end
         by = ["#{REGISTRAR}##{generator}", "#{REGISTRAR}#define_syntax_method", *RUN, *(SAVE if saves), *(TRAITS if traited)]
         by << "#{REGISTRAR}#define_singular_strategy_method" unless suffix.empty?
         gives "#{METHODS}#%{strategy}#{suffix}", type, by: by.uniq, generator: "#{REGISTRAR}##{generator}", expands:, defined_by: line, shape:, partial: true, assumes:
@@ -213,7 +225,8 @@ module Contracts
     # KeyError is a raise; anything else is a value that is no record.
     def self.certify(lean, report, _signatures)
       seen = report.fetch("observations").fetch("records").map do |name, told|
-        held = told[/\A(?:SigfactoryCrate|Array:2) (\w+)\z/, 1]
+        form = %w[create_list create_pair].include?(name) ? "Array:2" : "SigfactoryCrate"
+        held = told[/\A#{form} (\w+)\z/, 1]
         state = held ? STATES.fetch(held, ".notRecord") : told == "KeyError" ? ".raised" : ".notRecord"
         lean.tuple(CASES.fetch(name), state)
       end

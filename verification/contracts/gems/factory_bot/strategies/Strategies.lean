@@ -75,6 +75,22 @@ theorem kind_holds (strategy : Strategy) (factory : Factory) :
   rcases factory with ⟨c, t, a⟩
   cases strategy <;> cases c <;> cases t <;> cases a <;> decide
 
+/-- Array.new(count) calls the strategy at each index. If all calls
+    return, the list has the requested length and every position has
+    the kind of the strategy. -/
+theorem list_kind_holds (strategy : Strategy) (factory : Factory)
+    (count : Nat) (run : Nat → State)
+    (returns : ∀ i < count, run i ∈ gives strategy factory ∧ run i ≠ .raised) :
+    let records := (List.range count).map run
+    records.length = count ∧
+      ∀ state ∈ records, state ≠ .raised ∧ allows (kind strategy factory) state = true := by
+  constructor
+  · simp
+  · intro state member
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp member
+    have result := returns i (List.mem_range.mp hi)
+    exact ⟨result.2, kind_holds strategy factory _ result.1⟩
+
 /-- A trait: what it sets of the three, none where it leaves one. -/
 structure Trait where
   constructor : Option Bool

@@ -20,6 +20,8 @@ class StrategiesCertificateTest < Minitest::Test
   def test_lean_holds_each_call_and_each_change_is_refused
     assert_certificate(
       "a create that did not save" => { records: RECORDS.merge("create" => "SigfactoryCrate new") },
+      "a short list" => { records: RECORDS.merge("create_list" => "Array:1 saved") },
+      "a single record for a list" => { records: RECORDS.merge("create_list" => "SigfactoryCrate saved") },
       "a list with one record unsaved" => { records: RECORDS.merge("create_list" => "Array:2 saved,new") },
       "traits that leave the save and a record unsaved" => { records: RECORDS.merge("plain_traits" => "SigfactoryCrate new") },
       "a build that gave another class" => { records: RECORDS.merge("build" => "String") },
