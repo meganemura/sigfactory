@@ -93,7 +93,10 @@ status at 0.
 
 A leak is a place where a value may break a handwritten type under `sig/`.
 Both sides use the current app's boot facts, project configuration and
-libraries. The comparison cannot reconstruct a previous schema, template
+libraries. Ignored runtime code is shared. New tracked and ordinary
+untracked files are absent on the earlier side. A boot location in a
+changed file is used there only if the method still matches at that line.
+The comparison cannot reconstruct a previous schema, template
 environment or dependency behavior. Run `sigfactory assumed --leaks` to
 inspect the current promises. Test each value once. For example, to enforce
 a promised `String` result, assign the parsed value to a fresh local.

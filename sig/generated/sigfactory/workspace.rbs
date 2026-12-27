@@ -380,7 +380,7 @@ module Sigfactory
     # Whether a file holds code by its kind.
     # @rbs path: String
     # : (String) -> bool
-    def code_kind?: (String) -> bool
+    def self.code_kind?: (String) -> bool
 
     # The text of a file that holds code, or nil.
     # @rbs path: String

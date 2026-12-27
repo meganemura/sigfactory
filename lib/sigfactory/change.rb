@@ -147,18 +147,29 @@ module Sigfactory
       list.split("\0").any? { _1.end_with?(".rbs") && !_1.start_with?("sig/sigfactory/") }
     end
 
-    # Only data from the commit goes into the comparison. The project file
-    # and library collection are the ones the current command already reads.
-    #: (String, String) -> void
-    def copy_sources(root, target)
+    # Use the commit's code, including scripts without a Ruby extension.
+    # Ignored code belongs to the environment of both checks. An ordinary
+    # untracked file, like a new tracked file, belongs only to today's app.
+    #: (String, String, ?context: Array[String]) -> void
+    def copy_sources(root, target, context: [])
       list = self.class.git(root, "ls-tree", "-r", "-z", "--name-only", commit, "--", ".") or raise Unknown, "cannot list #{commit}"
-      paths = list.split("\0").select { _1.end_with?(".rb", ".rbs", ".erb", ".rake") }
+      tracked = list.split("\0").to_set
+      extra = context.to_set
+      paths = tracked.select { |path| path.end_with?(".rbs") || Workspace.code_kind?(path) || extra.include?(path) }
       raise Unknown, "cannot compare a path containing a newline" if paths.any? { _1.include?("\n") }
 
       self.class.contents(root, commit, paths).each do |path, text|
         file = File.join(target, path)
         FileUtils.mkdir_p(File.dirname(file))
         File.write(file, text)
+      end
+      unless extra.subset?(tracked)
+        ignored = self.class.git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", ".") or raise Unknown, "cannot list ignored sources"
+        (ignored.split("\0") & (extra - tracked).to_a).each do |path|
+          file = File.join(target, path)
+          FileUtils.mkdir_p(File.dirname(file))
+          FileUtils.cp(File.join(root, path), file)
+        end
       end
       %w[Steepfile rbs_collection.yaml rbs_collection.lock.yaml].each do |name|
         file = File.join(root, name)
