@@ -24,6 +24,13 @@ module Sigfactory
   # a method in. It knows Prism and nothing of
   # Steep or files.
   class OpenSplats
+    # A literal list can be mistaken for an array of tuples. Ask about
+    # the same positional arguments without the splat, preserving offsets.
+    # Only replace the sole argument of a parenthesized call on one line.
+    # @rbs text: String
+    # : (String) -> String?
+    def self.explicit: (String) -> String?
+
     REFUSED: Array[String]
 
     FORWARDED: String
