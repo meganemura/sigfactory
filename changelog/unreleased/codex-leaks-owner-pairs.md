@@ -1,0 +1,1 @@
+- When checking same-named methods, signature generation and `assumed --leaks` reuse ancestry checks for the same owners and side.
