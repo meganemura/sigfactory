@@ -1332,7 +1332,10 @@ module Sigfactory
 
     # The classes and modules that the app's own files make, by name: the
     # autoloaded ones, and each other one that no gem is known to define and
-    # whose every method a file of the app writes.
+    # whose every method a file of the app writes. A signature that a person
+    # writes for a class of lib/ moves it among the patches of the facts,
+    # and it is the app's there too: no gem sets its constant or gives it a
+    # public method.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def own_classes: (Facts) -> Set[String]

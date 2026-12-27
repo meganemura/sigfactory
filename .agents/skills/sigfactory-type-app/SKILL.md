@@ -82,8 +82,7 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
-  Do not declare `each` or `size` on an `Enumerable` class of the app: that can untype relation calls in
-  every model, and a clean draft check misses it. After regeneration read `sigfactory untyped` for the cause.
+  A clean draft check misses an indirect loss. After regeneration read `sigfactory untyped` for the cause.
 - A test is a caller. If a test passes nil or a bad value to see the code raise, or stubs or redefines the
   method to return something else, the type covers it or the position stays open.
 - An instance variable that a view or partial reads in an action that never wrote it is nil there.
