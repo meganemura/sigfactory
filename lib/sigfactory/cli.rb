@@ -1916,7 +1916,7 @@ module Sigfactory
       outside.delete_if { |name| classes.above.call(name).intersect?(SetUp::CASES) }
       return unless SetUp.fixture_callbacks?(code.values, outside:)
 
-      blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
+      blocks = SetUp.blocks_run?(code)
       yields = SetUp.yields?(code.values)
       answering = project.answering_results
       writes = answering.assignments(candidates.keys).group_by { [_1.owner.to_s.delete_prefix("::"), _1.name] }
@@ -2469,7 +2469,7 @@ module Sigfactory
         typed.include?([owner, name]) && rows.any? && rows.all? { holds_value?(_1.type) } && above.intersect?(SetUp::CASES) &&
           code.values.sum { |text| text.scan(/\b#{Regexp.escape(owner.split("::").last.to_s)}\b/).size } == 1 && !written_above?(code, above - [owner], name)
       end #: ^(String, String) -> bool
-      blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
+      blocks = SetUp.blocks_run?(code)
       called = ->(owner, method) { classes.called.call(owner, method) || written_above?(code, classes.above.call(owner) - [owner], method) } #: ^(String, String) -> bool
       yields = SetUp.yields?(code.values)
       read = files.transform_values { SetUp.new(_1, known, blocks:, called:, yields:) }

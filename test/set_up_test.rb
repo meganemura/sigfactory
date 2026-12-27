@@ -41,6 +41,24 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_setup_blocks_can_be_skipped_by_an_earlier_callback
+    [":abort", ":'abort'", ':"abort"', ':"ab\\x6frt"', "%s[abort]", "tag", ':"#{tag}"'].each do |tag|
+      before = "set_callback(:setup, :before, prepend: true) { throw #{tag} }"
+      refute Sigfactory::SetUp.blocks_run?("test/callback.rb" => in_class(before)), before
+      refute Sigfactory::SetUp.blocks_run?("lib/helper.rb" => "def cancel; Kernel.throw(#{tag}); end"), tag
+    end
+    ["send(:throw, :abort)", 'send(:"thr\\x6fw", tag)', 'method("thr" "ow").call(tag)',
+     "set_callback(:setup, :before, :cancel)", "set_callback(event, :before, :cancel)",
+     "setup { stop(:'abort') }"].each do |code|
+      refute Sigfactory::SetUp.blocks_run?("test/callback.rb" => code), code
+    end
+    assert Sigfactory::SetUp.blocks_run?("test/models/order_test.rb" => in_class("setup { @order = orders(:paid) }"))
+    assert Sigfactory::SetUp.blocks_run?("lib/tool.rb" => 'abort "failed"', "test/script.rb" => '"throw new Error()"', "lib/note.rb" => "# throw :abort")
+    assert Sigfactory::SetUp.blocks_run?("app/order.rb" => "set_callback(:save, :before, :cancel)")
+    assert Sigfactory::SetUp.blocks_run?("test/fixtures/orders.yml" => 'paid: { title: "a\nb" }', "app/view.erb" => "<%= abort %>")
+    refute Sigfactory::SetUp.blocks_run?("test/broken.rb" => "throw(")
+  end
+
   def test_indirect_replacement_of_a_setup_callback
     ["define_method(\n :setup) {}", 'alias_method("set" "up", :nothing)',
      "attr_reader :setup", "define_method(name) {}", "def  self.setup(&block); end",
@@ -217,7 +235,7 @@ class SetUpTest < Minitest::Test
       FileUtils.mkdir_p(File.join(dir, "test/fixtures"))
       File.write(File.join(dir, "test/fixtures/customers.yml"), "aki:\n  name: Aki\n")
       File.write(File.join(dir, "test/test_helper.rb"), "\nclass ActiveSupport::TestCase\n  fixtures :all\nend\n", mode: "a")
-      File.write(File.join(dir, "test/fixture_reads_test.rb"), <<~RUBY)
+      example = <<~RUBY
         require "test_helper"
 
         class FixtureReadsTest < ActiveSupport::TestCase
@@ -242,8 +260,13 @@ class SetUpTest < Minitest::Test
           def teardown = @customer.nmae
         end
       RUBY
-      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal %w[13 17], out.lines.filter_map { _1[%r{\Atest/fixture_reads_test\.rb:(\d+):}, 1] }, out + err
+      [":'abort'", ":abort", nil].each do |tag|
+        before = tag ? "set_callback(:setup, :before, prepend: true) { throw #{tag} }\n  " : ""
+        File.write(File.join(dir, "test/fixture_reads_test.rb"), example.sub("setup do", "#{before}setup do"))
+        _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+        lines = out.lines.filter_map { _1[%r{\Atest/fixture_reads_test\.rb:(\d+):}, 1] }
+        assert_equal(tag ? [] : %w[13 17], lines, "#{tag.inspect}\n#{out}#{err}")
+      end
     end
   end
 

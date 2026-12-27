@@ -99,6 +99,13 @@ module Sigfactory
     # : (Array[String]) -> bool
     def self.settled?: (Array[String]) -> bool
 
+    # A preceding callback can throw :abort and skip every remaining
+    # setup block. A tag need not be a literal, and a helper outside
+    # the test file can do the throwing. Read Ruby sends and symbols,
+    # so quoted tags count but comments and embedded scripts do not.
+    # : (Hash[String, String]) -> bool
+    def self.blocks_run?: (Hash[String, String]) -> bool
+
     # Whether each method of a name in YIELDS that the texts define leaves
     # its block on the object that wrote it.
     # @rbs texts: Array[String]
