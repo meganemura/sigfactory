@@ -366,7 +366,12 @@ if $PROGRAM_NAME == __FILE__
   previous = nil
   local_calls = false
   local_constants = false
+  arity = nil
   OptionParser.new do |options|
+    options.on("--core-arity") do
+      require_relative "rails_inline_arity"
+      arity = RailsInline::CoreArity.new
+    end
     options.on("--local-constants") { local_constants = true }
     options.on("--local-calls") { local_calls = true }
     options.on("--previous FILE") { |file| previous = JSON.parse(File.read(file), symbolize_names: true) }
@@ -379,6 +384,7 @@ if $PROGRAM_NAME == __FILE__
   paths = rows.map { _1[:path] }.to_set
   contracts, inherited = RailsInline.contracts
   rows.each do |row|
+    row[:core_arity] = arity.report(row.fetch(:types)) if arity
     row[:contracts] = contracts.fetch(row[:key], [])
     row[:receivers] = inherited.fetch(row[:key], [])
   end
@@ -399,6 +405,7 @@ if $PROGRAM_NAME == __FILE__
   rows.each { _1.delete(:sends); _1.delete(:uses_super) } if local_calls
   rows.each { _1.delete(:reads) } if local_constants
   report = {commit: source.sha, rows:}
+  report[:rbs_version] = RBS::VERSION if arity
   if previous
     report[:previous] = previous.fetch(:commit)
     prior = previous.fetch(:rows).map { |r| r.merge(visibility: r[:visibility].to_sym, kind: r[:kind]&.to_sym) }
