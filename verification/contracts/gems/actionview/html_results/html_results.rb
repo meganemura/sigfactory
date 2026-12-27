@@ -99,6 +99,8 @@ module Contracts
     MADE = ["ActiveSupport::SafeBuffer"].freeze
     MADE_OF = [*MADE, BUILDER].freeze
     BLOCK = "?{ (untyped) -> untyped }"
+    # These helpers capture without passing a builder to the block.
+    CAPTURE = "?{ () -> untyped }"
     # What a String's own to_s, flatten, and join settle: a value of a class
     # that the app may give a to_s of its own reaches the second overload.
     TEXT = "::String | ::Symbol | ::Integer | ::Float | bool | nil"
@@ -118,10 +120,10 @@ module Contracts
       # such as price_list, takes and gives the same.
       "#{BUILDER}#%{element}" => "(*untyped, **untyped) #{BLOCK} -> #{BUFFER} | (*untyped) #{BLOCK} -> #{BUFFER}",
       "#{BUILDER}#%{void}" => "(*untyped, **untyped) #{BLOCK} -> #{BUFFER} | (*untyped) #{BLOCK} -> #{BUFFER}",
-      "#{TAG}#content_tag" => "(untyped name, ?untyped content_or_options_with_block, ?untyped options, ?untyped escape) #{BLOCK} -> #{BUFFER}",
-      "#{HELPERS}::UrlHelper#link_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{BLOCK} -> #{BUFFER}",
-      "#{HELPERS}::UrlHelper#button_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{BLOCK} -> #{BUFFER}",
-      "#{HELPERS}::FormTagHelper#button_tag" => "(?untyped content_or_options, ?untyped options) #{BLOCK} -> #{BUFFER}",
+      "#{TAG}#content_tag" => "(untyped name, ?untyped content_or_options_with_block, ?untyped options, ?untyped escape) #{CAPTURE} -> #{BUFFER}",
+      "#{HELPERS}::UrlHelper#link_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{CAPTURE} -> #{BUFFER}",
+      "#{HELPERS}::UrlHelper#button_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{CAPTURE} -> #{BUFFER}",
+      "#{HELPERS}::FormTagHelper#button_tag" => "(?untyped content_or_options, ?untyped options) #{CAPTURE} -> #{BUFFER}",
       "#{HELPERS}::AssetTagHelper#image_tag" => "(untyped source, ?untyped options) -> #{BUFFER}",
       "#{HELPERS}::OutputSafetyHelper#raw" => "(#{TEXT} stringish) -> #{BUFFER} | (untyped stringish) -> untyped",
       "#{HELPERS}::OutputSafetyHelper#safe_join" => "(::Array[untyped] array, ?untyped sep) -> #{BUFFER} | (untyped array, ?untyped sep) -> untyped",

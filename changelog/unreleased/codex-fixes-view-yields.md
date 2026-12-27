@@ -1,0 +1,1 @@
+- Describe the blocks of content_tag, link_to, button_tag and button_to as receiving no arguments.
