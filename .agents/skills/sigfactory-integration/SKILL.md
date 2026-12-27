@@ -22,6 +22,9 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 
 ## Traps
 
+- Before starting CI on a handoff, check the proposed merge in a clean worktree. For changes under `changelog/unreleased/`, run `bundle exec ruby test/changelog_test.rb -n /test_the_entries_in_this_repository_are_lists/`. Each entry needs a Markdown list even when it has only one item.
+- For changes under `lib/`, run `bundle exec rbs-inline --output=sig/generated lib` and inspect `git status --short -- sig/generated` for modified and new files. If a fix changes the head, get fresh clearance before landing.
+
 - Head changes invalidate evidence. Recheck overlaps and confirm the draft run is registered for the batch head before marking it ready.
 - Verify skips. Require the full ready run for that head, never a draft gate or a missing or pending check.
 - A green run can use a stale base. Find the tested merge SHA in the checkout log. Compare its tree with the intended result and its first parent with current main. Resolve drift and verify the combined changes before landing.
