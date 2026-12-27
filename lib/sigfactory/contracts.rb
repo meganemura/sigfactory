@@ -976,10 +976,24 @@ def self.leaning(typed, members)
     next if member.by.empty?
 
     named = member.method_name
-    others = member.by.filter_map { |method| (other = shipped[method] || answering[[member.owner, method]]) && !asked_there?(member, method) ? other : nil }.reject { _1.method_name == named }
+    asked = asked_names(member) unless member.core.empty?
+    others = member.by.filter_map do |method|
+      other = shipped[method] || answering[[member.owner, method]]
+      other if other && other.method_name != named && !(asked && asked.include?(method[CALL_NAME].to_s))
+    end
     [member, others] unless others.empty?
   end
 end
+
+    CALL_NAME = /(?:::<<self)?#[^#]+\z/ #: Regexp
+
+    # Count all calls, even those with no shipped member. Two owners for
+    # the same name leave the receiver in doubt. Count once per member.
+    #: (Member) -> Set[String]
+    def self.asked_names(member)
+      counts = member.by.filter_map { _1[CALL_NAME] }.tally
+      member.core.filter_map { _1[CALL_NAME] }.select { counts[_1] == 1 }.to_set
+    end
 
     # Whether the booted app was asked for the method on the one class that
     # the member calls it on.
@@ -989,9 +1003,7 @@ end
     def self.asked_there?(member, method)
       return false if member.core.empty?
 
-      name = method[/(?:::<<self)?#[^#]+\z/].to_s
-      called = [member.core, member.by].map { |names| names.count { _1[/(?:::<<self)?#[^#]+\z/] == name } } #: Array[Integer]
-      called.first.to_i.positive? && called.last == 1
+      asked_names(member).include?(method[CALL_NAME].to_s)
     end
 
     # The classes and modules the types of the members name, which the

@@ -22,11 +22,13 @@ module Contracts
       ],
       "lib/active_support/core_ext/string/inflections.rb" => [
         "String#demodulize: ActiveSupport::Inflector.demodulize(self)", "String#underscore: ActiveSupport::Inflector.underscore(self)",
+        "ActiveSupport::Inflector.pluralize(self, locale)",
         "String#singularize: ActiveSupport::Inflector.singularize(self, locale)",
         "String#parameterize: ActiveSupport::Inflector.parameterize(self, separator: separator, preserve_case: preserve_case, locale: locale)"
       ],
       "lib/active_support/inflector/methods.rb" => [
         "ActiveSupport::Inflector#demodulize: path[(i + 2), path.length]", "ActiveSupport::Inflector#underscore: word = camel_cased_word.to_s.gsub(\"::\", \"/\")",
+        "ActiveSupport::Inflector#pluralize: apply_inflections(word, inflections(locale).plurals, locale)",
         "ActiveSupport::Inflector#singularize: apply_inflections(word, inflections(locale).singulars, locale)", "ActiveSupport::Inflector#apply_inflections: result = word.to_s.dup"
       ],
       "lib/active_support/inflector/transliterate.rb" => [
@@ -104,6 +106,9 @@ module Contracts
     text "squish", "() -> ::String", by: ["String#squish!"], calls: ["String#squish!"]
     text "demodulize", "() -> ::String", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]", "#{INFLECTS}#demodulize"]
     text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub", "#{INFLECTS}#underscore"]
+    # A count of one returns dup directly. All other paths return the
+    # Inflector's copy, even when the count is a locale.
+    text "pluralize", "(?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String", by: ["#{INFLECTOR}#pluralize", "#{INFLECTOR}#apply_inflections"], core: ["String#to_s", "#{INFLECTS}#pluralize", "#{INFLECTS}#apply_inflections"]
     text "singularize", "(?untyped) -> ::String", by: ["#{INFLECTOR}#singularize", "#{INFLECTOR}#apply_inflections"], core: ["String#to_s", "#{INFLECTS}#singularize", "#{INFLECTS}#apply_inflections"]
     # With options, the omission may be any object that has a length and a
     # dup, and a cut shorter than it gives its copy. That overload stands

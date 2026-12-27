@@ -3898,11 +3898,23 @@ module Sigfactory
         # Every method of an owner asks the same of the classes and modules
         # around it, and a definition of any name asks it for each method.
         apart = {} #: Hash[[String, bool], Hash[String, bool]]
+        # Methods are sorted by owner and side. Whether two owners can
+        # meet is independent of the method name. Keep just one row.
+        previous = nil #: [String, bool]?
+        meetings = {} #: Hash[String, bool]
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
-          family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
+          unless previous == [owner, singleton]
+            meetings.clear
+            previous = [owner, singleton]
+          end
+          family = named.fetch([singleton, name]).filter_map do |other, _, _|
+            next if other == owner
+
+            other if meetings.fetch(other) { meetings[other] = loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind) }
+          end
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
           around = apart[[owner, singleton]] ||= {} #: Hash[String, bool]
           below = ->(other) { around.fetch(other) { around[other] = !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) } }

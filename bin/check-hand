@@ -387,13 +387,20 @@ module CheckHand
         next unless call.name == :instance_variable_set
 
         key = unwrapped(call.arguments&.arguments&.first)
-        next unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+        name = case key
+               when Prism::SymbolNode, Prism::StringNode then key.unescaped
+               when Prism::InterpolatedStringNode
+                 # Prism also uses this node for adjacent string literals.
+                 next unless key.parts.all? { _1.is_a?(Prism::StringNode) }
 
-        matches = stores[key.unescaped]
+                 key.parts.map(&:unescaped).join
+               else next
+               end
+        matches = stores[name]
         next unless matches
 
         sites = matches.map { "#{_1.path}:#{_1.line}" }.uniq.join(", ")
-        "#{path}:#{call.location.start_line}: Review instance_variable_set for #{key.unescaped}. " \
+        "#{path}:#{call.location.start_line}: Review instance_variable_set for #{name}. " \
           "Does the receiver match a handwritten store at #{sites}, and does the value fit?"
       end
     end.uniq

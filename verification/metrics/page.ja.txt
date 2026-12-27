@@ -1035,8 +1035,8 @@ Install
 Coverage
 計測結果
 
-The Shop app has a <code>status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.
-Shop アプリのカラム名は <code>status</code> です。<code>staus</code> と書くと、チェッカーが打ち間違いを知らせます。
+The Shop app has a <code class="correct">status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.
+Shop アプリのカラム名は <code class="correct">status</code> です。<code>staus</code> と書くと、チェッカーが打ち間違いを知らせます。
 
 <a1>See the error in Shop →</a> <a2>Install in your Rails app ↓</a>
 <a1>Shop アプリのエラー例を見る →</a> <a2>自分の Rails アプリに入れる ↓</a>

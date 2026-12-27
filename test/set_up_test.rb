@@ -84,6 +84,32 @@ class SetUpTest < Minitest::Test
     assert_empty Sigfactory::SetUp.lookups(in_class("def setup; @order = orders(:paid); end\nattr_reader :setup\n"))
   end
 
+  def test_a_parent_can_replace_a_fixture_through_an_attribute_writer
+    cli = Sigfactory::CLI.allocate
+    above = ["ActiveSupport::TestCase", "BaseTest"]
+    writers = ["attr_writer :user,\n :customer", "attr_accessor :user,\n :customer",
+               "attr_writer(\n 'customer'\n)", 'attr_writer "cus" "tomer"', 'attr_accessor :"cust\x6fmer"',
+               "attr_writer(*fields)", "attr_writer field", "attr :customer, true"]
+    others = ["attr_writer(:other)", "attr_reader :customer", "attr_accessor :user,\n :customers",
+              "attr_writer :customer_code", "attr_reader(*fields)", "attr :customer", "attr :customer, false"]
+    (above + ["Other"]).product(writers + others).each do |owner, macro|
+      text = "class BaseTest; end\nclass #{owner}\n  #{macro}\nend"
+      expected = above.include?(owner) && writers.include?(macro)
+      assert_equal expected, cli.send(:written_above?, { "test/base.rb" => text }, above, "@customer"), text
+    end
+  end
+
+  def test_parent_writes_follow_the_parsed_class_name
+    cli = Sigfactory::CLI.allocate
+    ["", " ", "\n", " # base\n", "\n  # base\n  "].each do |gap|
+      ["attr_writer :user,\n :customer", "attr_accessor :customer", "def reset = @customer = nil",
+       "attr_reader :customer", "attr_writer :another"].each_with_index do |body, i|
+        src = "class ActiveSupport::#{gap}TestCase\n  #{body}\nend"
+        assert_equal i < 3, cli.send(:written_above?, { "test/base.rb" => src }, ["ActiveSupport::TestCase"], "@customer"), src
+      end
+    end
+  end
+
   def test_a_writer_mixed_into_a_controller_must_stay_on_that_controller
     concern = "module Paid; def changes = @order = 1; end"
     owner = "class OrdersController; include Paid; end"
@@ -267,6 +293,23 @@ class SetUpTest < Minitest::Test
         lines = out.lines.filter_map { _1[%r{\Atest/fixture_reads_test\.rb:(\d+):}, 1] }
         assert_equal(tag ? [] : %w[13 17], lines, "#{tag.inspect}\n#{out}#{err}")
       end
+
+      # A writer in a separate test base runs after the fixture lookup.
+      File.write(File.join(dir, "test/base.rb"), <<~RUBY)
+        class ActiveSupport:: TestCase
+          attr_writer :user,
+                      :customer
+
+          def after_setup
+            super
+            self.customer = "ready"
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "test/test_helper.rb"), "\nrequire_relative 'base'\n", mode: "a")
+      File.write(File.join(dir, "test/fixture_reads_test.rb"), example.gsub(/@customer\.(name|nmae)/, "@customer.upcase"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty out.lines.grep(%r{^test/fixture_reads_test\.rb:}), out + err
     end
   end
 

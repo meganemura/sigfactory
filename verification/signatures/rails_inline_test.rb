@@ -7,6 +7,71 @@ require_relative "rails_inline"
 class RailsInlineTest < Minitest::Test
   def rows(text) = RailsInline::Source.new(text, "lib/paper.rb").rows
 
+  def test_local_constants_compare_assignments_in_the_same_file_by_spelling
+    source = {}
+    target = {}
+    row = RailsInline::Source.new(<<~RUBY, "lib/paper.rb", constants: source).rows.first
+      class Paper
+        KEYS = [:title]
+        LIMIT = 1
+        EXTRA = 2
+        Sheet::SIZE = 3
+        #: () -> Integer
+        def size(limit = LIMIT)
+          [KEYS, KEYS, EXTRA, OLD, Other::SIZE, Remote::VALUE]
+          limit
+        end
+      end
+    RUBY
+    RailsInline::Source.new(<<~RUBY, "lib/paper.rb", constants: target)
+      class Paper
+        LIMIT=1 # moved
+        KEYS = [:title, :name]
+        OLD = 0
+        Sheet::SIZE = 3
+        Other::SIZE = 4
+      end
+    RUBY
+    RailsInline::Source.new("VALUE = 0", "lib/other.rb", constants: target)
+    hints = RailsInline.local_constants(row, source, target)
+    assert_equal 5, hints.size
+    assert_equal({KEYS: :changed, LIMIT: :same_syntax, EXTRA: :source_only, OLD: :target_only, SIZE: :ambiguous},
+      hints.to_h { [_1[:name], _1[:status]] })
+    assert_includes hints, {name: :KEYS, status: :changed, source_lines: [2], target_lines: [3]}
+    assert_equal [5, 6], hints.find { _1[:name] == :SIZE }.fetch(:target_lines)
+    source.fetch(["lib/paper.rb", :LIMIT]).first.delete(:digest)
+    assert_equal :unknown, RailsInline.local_constants(row, source, target).find { _1[:name] == :LIMIT }.fetch(:status)
+    refute rows("class Paper; def size = LIMIT; end").first.key?(:reads)
+  end
+
+  def test_visibility_cannot_turn_another_singleton_into_the_owner
+    found = rows(<<~RUBY)
+      class Paper
+        def self.fold = 1
+        OTHER = self.dup
+        class << OTHER
+          private :fold
+          public
+          #: () -> Integer
+          def size = 2
+          attr_reader :name #: String
+        end
+        class << self
+          #: () -> Integer
+          def self.width = 3
+          class << self
+            def height = 4
+          end
+          def pack = 5
+        end
+        def weight = 6
+      end
+    RUBY
+    assert_equal %i[public unknown unknown unknown unknown public public], found.map { _1[:visibility] }
+    assert_equal ["Paper::<<self#fold", "Paper::<<self#pack", "Paper#weight"], found.select { _1[:visibility] == :public }.map { _1[:key] }
+    assert_equal ["() -> String"], found.fetch(2)[:types]
+  end
+
   def test_owner_visibility_and_overloads
     found = rows(<<~RUBY)
       module Paper

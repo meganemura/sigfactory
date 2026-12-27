@@ -824,7 +824,7 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def listed(paths)
       paths.select do |path|
-        code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
+        Workspace.code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
       end
     end
 
@@ -895,9 +895,16 @@ module Sigfactory
     # Whether a file holds code by its kind.
     # @rbs path: String
     #: (String) -> bool
-    def code_kind?(path)
+    def self.code_kind?(path)
       CODE_KINDS.include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
         (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+    end
+
+    # Rails runs ERB in configuration files and constructs objects for
+    # tags that name classes.
+    #: (String, String) -> bool
+    def self.yaml_code?(path, text)
+      path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))
     end
 
     # The text of a file that holds code, or nil.
@@ -908,13 +915,11 @@ module Sigfactory
       return unless File.file?(full)
       return @written_out.fetch(path) if @written_out.key?(path)
 
-      by_kind = code_kind?(path)
+      by_kind = Workspace.code_kind?(path)
       return if !by_kind && File.binread(full, 200).to_s.include?("\0")
 
       text = Inputs.text(full)
-      # Rails runs the ERB of a configuration file, and builds an object for
-      # a tag that names a class; other YAML holds no code.
-      return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+      return text if by_kind || Workspace.yaml_code?(path, text) || LoadedFiles.code?(text)
 
       LoadedFiles.commands(path, text)
     end
@@ -1194,11 +1199,11 @@ module Sigfactory
     # @rbs name: String
     # @rbs owners: Array[String]
     # @rbs itself: bool
-    #: (Hash[String, String], Facts, String, Array[String], bool) -> bool
-    def answered?(texts, facts, name, owners, itself)
+    #: (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
+    def answered?(texts, facts, name, owners, itself, definitions: Redefined.definitions(texts))
       line = owners.dup
       line.each { |each| (above = facts.namespace(each)&.superclass) && !line.include?(above) && line << above }
-      Redefined.definitions(texts).any? do |each|
+      definitions.any? do |each|
         next if each.names.nil? && (given = each.label[/\Aprepend of (\S+)/, 1]) && module_text?(texts, given)
         next unless ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_in(texts.fetch(each.path, ""), [name]).to_set }
 
@@ -6006,7 +6011,13 @@ module Sigfactory
       # What a def gives where its text alone says it, whatever the checkers
       # take its other lines for (TextEnds). Not a def that a call takes: what
       # the call puts in its place gives its own.
-      operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
+      # Each operator sees the same definitions. Redefined does not keep
+      # them between queries for a single file.
+      operator_definitions = Redefined.definitions(texts)
+      operators = TextEnds::KEPT.flat_map do |type, names|
+        owners = type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS
+        names.select { answered?(texts, facts, _1.to_s, owners, false, definitions: operator_definitions) }
+      end.to_set #: Set[Symbol]
       told = {} #: Hash[[String, Integer], String]
       texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type unless wrapped.key?([path, line]) } }
       # Where the checkers read `self` as another object than it was said of.
@@ -6954,8 +6965,10 @@ module Sigfactory
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
         lines = judged_lines
-        # The first query for each public method uses the same calls.
+        # All methods start with the same calls and names. Once a site is
+        # removed, neither index describes the remaining evidence.
         initial_calls = Parameters.sorted(every_call)
+        initial_names = Parameters::Names.new(said_names)
         asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
         asking_rules.each do |asked_methods, own|
           asked_methods.each do |method|
@@ -6965,10 +6978,11 @@ module Sigfactory
             except = nil #: String?
             Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
               remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone, except:)
-              answers = if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
+              sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
+              indexed = gone.empty? ? initial_names : Parameters::Names.new(some_names)
+              answers = if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
                         else
-                          sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
-                          Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls)
+                          Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
                         end
               except = Parameters.called_as(one) if answers.any? { _1.reason&.start_with?("a text calls ") }
               answers

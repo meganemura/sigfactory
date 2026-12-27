@@ -31,6 +31,19 @@ class ParametersTest < Minitest::Test
 
   def names(text) = P.names_in(PATH, text)
 
+  def test_shared_indexes_keep_public_and_private_parameter_decisions
+    calls = [call, call("pack", line: 5), call("stow", [["str", "::String"]], line: 7)]
+    names = [P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: nil, around: [])]
+    sorted = P.sorted(calls)
+    indexed = P::Names.new(names)
+    [method, method("pack"), method("initialize")].each do |one|
+      [nil, []].each do |fitted|
+        assert_equal P.decide([one], calls, names, fitted:), P.decide([one], calls, names, fitted:, sorted:, indexed:)
+      end
+      assert_equal P.decide_public([one], calls, names, {}), P.decide_public([one], calls, names, {}, sorted:, indexed:)
+    end
+  end
+
   # A test case runs a method by its name with no argument.
   def test_a_run_with_no_argument_leaves_each_value_to_its_default
     asked = call("stow", [["a", "::Integer"]], keywords: { "c" => "::Symbol" })

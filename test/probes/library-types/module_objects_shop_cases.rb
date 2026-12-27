@@ -7,6 +7,7 @@ SHOP = {
     "config/initializers/odd_modules.rb" => <<~RUBY,
       def I18n.transliterate(*, **) = "a".mb_chars
       module ActiveSupport::Inflector
+        def self.pluralize(word, *) = word == "abs" ? 7 : super
         def self.singularize(word, *) = word == "abs" ? 7 : super
       end
       def Base64.strict_encode64(*) = "a".mb_chars
@@ -15,6 +16,7 @@ SHOP = {
       class TextProbe
         def self.arm = ActiveSupport::Inflector.define_singleton_method(:underscore) { |*| 7 }
         def got_slug = "Über".parameterize
+        def got_plural = "abs".pluralize
         def got_single = "abs".singularize
         def got_under = "Ab".underscore
         def got_signed = ActiveSupport::MessageVerifier.new("no secret").generate(1)
@@ -25,6 +27,7 @@ SHOP = {
 }.freeze
 CASES = [
   ["parameterize with a def on I18n", nil, "Object.new", "TextProbe#got_slug"],
+  ["pluralize with a def on the Inflector", nil, "7", "TextProbe#got_plural"],
   ["singularize with a def on the Inflector", nil, "7", "TextProbe#got_single"],
   ["underscore with a def that a method makes on the Inflector", nil, "7", "TextProbe#got_under"],
   ["generate with a def on Base64", nil, "Object.new", "TextProbe#got_signed"],

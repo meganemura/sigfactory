@@ -12,6 +12,25 @@ require "fileutils"
 class ProbeToolTest < Minitest::Test
   PROBE = File.expand_path("../bin/probe", __dir__)
 
+  def test_a_new_hole_fails_even_when_the_base_had_no_signature
+    Dir.mktmpdir do |dir|
+      code = File.join(dir, "code")
+      FileUtils.mkdir_p(File.join(code, "exe"))
+      %w[lib Gemfile.lock].each { File.symlink(File.expand_path("../#{it}", __dir__), File.join(code, it)) }
+      # Only the head writes a type for get. The observed value is a string.
+      File.write(File.join(code, "exe/sigfactory"), <<~RUBY)
+        File.write("lib/probe.rb", "class Q; def get = 1; end") if File.exist?("lib/probe.rb")
+        load #{File.expand_path("../exe/sigfactory", __dir__).inspect}
+      RUBY
+      env = { "SIGFACTORY_PROBE_CACHE" => dir }
+      out, status = Open3.capture2e(env, RbConfig.ruby, PROBE, "--checker", "steep", "--sigfactory", code,
+                                    "--base", "HEAD", "--new-holes", "-e", "class Q; end", "-x", "'s'")
+      assert_match(/base error; now HOLE/, out)
+      assert_match(/1 new HOLE or error/, out)
+      assert_equal 1, status.exitstatus
+    end
+  end
+
   def probe(source, expression)
     Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", "-j", "2", "-e", source, "-x", expression)
   end

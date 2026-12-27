@@ -1,0 +1,1 @@
+- Signature generation and `assumed --leaks` narrow the search for the enclosing method of a call in large files.
