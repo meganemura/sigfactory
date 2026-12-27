@@ -46,3 +46,17 @@ This scarp regression checks that a signature edit in an earlier job can
 change a diagnostic in an unrelated Ruby file. The worker shares a fresh
 variable counter across files. Do not reuse a later answer based on direct
 references alone. Compare the actual messages including variable numbers.
+
+Set `CHECK_HAND_STEEP=1` with the scarp checker to keep the Steep service
+used to review ambiguous overloads. This experiment can be used with or
+without `CHECK_HAND_SERVE=1`. It recreates the mirror at a stable private
+path, sends changed signatures to Steep and checks the candidates again.
+Changes outside the handwritten signatures replace the worker. A removed
+signature makes Steep rebuild its environment. Failure or a concurrent
+edit invalidates the worker. The existing isolated mode remains the default.
+
+    CHECK_HAND_STEEP=1 bundle exec ruby verification/experiments/check_hand/choice_edits.rb
+
+This changes only the second overload and compares each result with a new
+process. The unrelated-file and random edit checks above also accept this
+setting.

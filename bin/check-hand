@@ -436,7 +436,19 @@ module CheckHand
     review_picks(root, project, draft, project.calls(outside), [], extra) { project.diagnostics(outside) }
   end
 
-  def run(root, out, err)
+  def in_workspace(parent, &block)
+    return Dir.mktmpdir("check-hand", &block) unless parent
+
+    path = File.join(parent, "project")
+    Dir.mkdir(path, 0o700)
+    begin
+      yield path
+    ensure
+      FileUtils.remove_entry_secure(path)
+    end
+  end
+
+  def run(root, out, err, workspace: nil)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
              "Run sigfactory rbs, check and assumed --leaks before accepting changes."
@@ -445,7 +457,7 @@ module CheckHand
       return 2
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
-    Dir.mktmpdir("check-hand") do |dir|
+    in_workspace(workspace) do |dir|
       draft = draft_names(hand)
       mirror(root, dir, hand, draft)
       project = Sigfactory::Project.open(dir)

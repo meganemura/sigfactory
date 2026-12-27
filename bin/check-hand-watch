@@ -37,7 +37,81 @@ module DraftWatch
     end
   end
 
+  # The checker still asks Steep about every candidate. read_as keeps
+  # the service for identical settings, and refused_by_choice reloads
+  # changed signatures or rebuilds if any signature has disappeared.
+  module Incremental
+    private
+
+    def refusals_by_choice(texts, checked)
+      @asked = DraftWatch.choice_project(@root)
+      super
+    end
+  end
+
   module_function
+
+  def choice_project(root)
+    @choice_project ||= Sigfactory::Project.new(root)
+  end
+
+  def end_worker
+    return unless @worker
+
+    @commands.close
+    @answers.close
+    Process.wait(@worker)
+    @worker = nil
+    FileUtils.remove_entry_secure(@workspace)
+  end
+
+  def start_worker
+    @workspace = Dir.mktmpdir("draft-session")
+    input, @commands = IO.pipe
+    @answers, output = IO.pipe
+    @worker = fork do
+      @commands.close
+      @answers.close
+      Sigfactory::ScarpProject.prepend(Documents) if @pid
+      Sigfactory::ScarpProject.prepend(Incremental)
+      output.sync = true
+      input.each_line do
+        Tempfile.create("hand-out") do |out|
+          Tempfile.create("hand-err") do |err|
+            STDOUT.reopen(out)
+            STDERR.reopen(err)
+            STDOUT.sync = STDERR.sync = true
+            status = CheckHand.run(Dir.pwd, STDOUT, STDERR, workspace: @workspace)
+            out.rewind
+            err.rewind
+            output.puts JSON.generate(status: status, stdout: out.read, stderr: err.read)
+          end
+        end
+      end
+      exit! 0
+    end
+    input.close
+    output.close
+  end
+
+  def incremental_check(key)
+    end_worker if @worker && @key != key
+    @key = key
+    start_worker unless @worker
+    @commands.puts "check"
+    @commands.flush
+    line = @answers.gets
+    raise EOFError unless line
+    result = JSON.parse(line, symbolize_names: true)
+    end_worker if result[:status] == 2
+    result
+  rescue EOFError, Errno::EPIPE, JSON::ParserError
+    # An interrupted request can leave a reply pending on the scarp
+    # channel. Reopen both workers before retrying in an isolated child.
+    stop
+    start
+    check
+  end
 
   def request(mode, root, file)
     @writer.puts [mode, root, file].join("\t")
@@ -50,6 +124,7 @@ module DraftWatch
   end
 
   def stop
+    end_worker
     return unless @pid
 
     @writer.close
@@ -138,7 +213,11 @@ module DraftWatch
   def sources
     paths = []
     (Dir.children(".") - %w[.git .sigfactory]).each { |name| collect(name, paths, []) }
-    digest(paths)
+    return digest(paths) unless @incremental
+
+    draft = Sigfactory::Declarations.app_files(Dir.pwd).to_set
+    hand, fixed = paths.partition { draft.include?(_1) }
+    [digest(fixed), digest(hand)]
   end
 
   # The child owns every mutable Ruby checker object. A large transcript
@@ -169,6 +248,7 @@ module DraftWatch
     hasher
     Digest::SHA256.new
     Sigfactory::ScarpProject.available?
+    @incremental = ENV["CHECK_HAND_STEEP"] == "1" && Sigfactory::ScarpProject.available?
     baseline = environment
     previous = nil
     seen = nil
@@ -202,8 +282,9 @@ module DraftWatch
         ENV["CHECK_HAND_PENDING"] = "1" unless watch
         exec RbConfig.ruby, __FILE__, *ARGV
       end
-      result = check
+      result = @incremental ? incremental_check(before.last.first) : check
       if before != [environment, sources]
+        end_worker if @incremental
         warn "Inputs changed during check. Discarding the answer."
         puts JSON.generate(error: "inputs changed during check") unless watch
         seen = nil
