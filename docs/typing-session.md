@@ -181,27 +181,36 @@ overlay private and provisional until full verification in a separate copy.
 
 ## Leaks
 
-The combined report can rewrite generated signatures even when it reports
-zero leaks. Run it in a separate disposable copy of the current draft.
-Keep the same offline environment and dependencies. Stop other writers first.
-Use this example only for a self-contained app with no links or configuration
-pointing back to writable files in the original. Otherwise use a fresh
-isolated environment with the same paths. If unavailable, mark leaks pending.
+The combined report can rewrite generated signatures even with zero leaks.
+After checking the full batch, freeze that revision for review.
+Stop other writers. Copy only a self-contained disposable app with no links
+or configuration pointing back to writable files in the original. Otherwise
+use a fresh isolated environment with the same paths. Keep the same offline
+dependencies. If isolation is unavailable, report leaks pending.
 
 ```sh
+review=$(mktemp -d "$work/review.XXXXXXXX") || exit 1
+cp -RP . "$review/app" || exit 1
 (
-  review=$(mktemp -d "$work/review.XXXXXXXX") &&
-  cp -RP . "$review/app" &&
   cd "$review/app" &&
-  { time bundle exec sigfactory assumed --roots --json --with-inputs > "$review/review.json"; } &&
-  mv "$review/review.json" "$work/review.json"
-) &&
-diff -r "$work/before/sigfactory" sig/sigfactory
+  { time bundle exec sigfactory assumed --roots --json --with-inputs > "$review/review.json"; }
+) 2> "$review/timing.log" &
+analysis=$!
 ```
 
-If the report failed, do not reuse an earlier report. If the comparison
-differs, discard any overlay counts taken after the change and repeat
-them on the original baseline with the saved draft.
+While it runs, trace unresolved callers and prepare repairs outside the
+app. Keep both copies unchanged. Collect the result in the same shell.
+
+```sh
+wait "$analysis" &&
+diff -r "$work/before/sigfactory" sig/sigfactory &&
+diff -r sig/hand "$review/app/sig/hand" &&
+cp "$review/review.json" "$work/review.json"
+```
+
+If any step fails, stop and mark the report unavailable. Never reuse an old
+report. Apply findings only to the frozen revision. Later edits need their
+own review. Stop the background job with the trial at minute 60.
 
 This analysis runs its own inference rounds. Time them separately. Its
 findings concern the handwritten claims. They do not certify the overlay.

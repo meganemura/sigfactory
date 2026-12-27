@@ -46,8 +46,9 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
   between edits. Investigate every new diagnostic and gap in evidence.
 - Keep the original generated signatures. [Compare the overlay](../../../docs/typing-session.md#comparison)
   after each batch. Retain existing types and isolate conflicting claims.
-  Do not regenerate during this trial. Reserve time to [review leaks](../../../docs/typing-session.md#leaks)
-  and run the suite. Report additions as provisional promises. A clean
+  Do not regenerate during this trial. Start [leak analysis](../../../docs/typing-session.md#leaks)
+  on a separate copy while tracing callers. Run the suite. Report additions
+  as provisional promises. A clean
   comparison cannot certify them or predict a later regeneration.
 
 ## Traps
