@@ -8,6 +8,17 @@ require "test_helper"
 # what the same shop gets with a collection, where the Rails signatures
 # declare those classes and sigfactory writes around them.
 class SignaturesTest < Minitest::Test
+  def test_optional_attribute_names_are_valid_when_wrapped_again
+    %w[String ::String Order::Id ::Order::Id bool].each do |name|
+      [name, "#{name}?"].each do |input|
+        type = Sigfactory::Signatures.optional(input)
+        assert_equal "#{name}?", type
+        RBS::Parser.parse_signature("class Value\n  def value_was: () -> #{type}\nend\n")
+      end
+    end
+    assert_equal "(String | Integer?)?", Sigfactory::Signatures.optional("String | Integer?")
+  end
+
   def written = @written ||= Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines)
   def collected = @collected ||= Sigfactory::Signatures.of(Shop::Collection.facts, Shop::Collection.declarations, Shop.outlines)
   def order = written.fetch("order.rbs")

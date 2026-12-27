@@ -6710,6 +6710,13 @@ module Sigfactory
         public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
         # What Ruby's own writers store is what the calls of them pass.
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
+        # A generated identity writer accepts values beyond the calls we
+        # observed. The variable and its reader must allow those values too.
+        stores = stores.map do |store|
+          next store unless kept_arguments.include?([store.owner, store.method, false])
+
+          store.with(type: nil, reason: "the generated writer accepts any value")
+        end
         attributes, stored = Workspace.stored(stores, attribute_places)
         assignments += stored
         seen = [results, reached, assignments, paged]
