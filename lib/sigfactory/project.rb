@@ -3,6 +3,7 @@
 
 require "set"
 require "steep"
+require_relative "set_up"
 require_relative "checker/asserted"
 require_relative "checker/back_references"
 require_relative "checker/self_notes"
@@ -376,6 +377,7 @@ module Sigfactory
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @missed_nils: bool
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
+    # @rbs @setups: Hash[String, SetUp::Narrowed]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @read_texts: Hash[String, String]
@@ -509,6 +511,7 @@ module Sigfactory
       @locals_at = {}
       @told_at = {}
       @missed_nils = false
+      @setups = {}
       @in_place = {}
       @said_anew = {}
       @read_texts = {}
@@ -953,6 +956,23 @@ module Sigfactory
       @unmarked ? RequestConversions.written(picked, @conversions) : picked
     end
 
+    # Apply setup facts only to the check, after signature inference.
+    #: (Hash[String, SetUp::Narrowed]) -> void
+    def setup_reads(edits)
+      @setups = edits
+      reread
+    end
+
+    # Exclude only the === calls of the inserted case guards. A test
+    # declaration can itself make calls on the same opening line.
+    #: (String, Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+    def original_test_calls(path, calls)
+      edit = @setups[path]
+      return calls unless edit && !@in_place.key?(path)
+
+      calls.reject { _1["method_name"] == "===" && edit.added?(_1.dig("start", "line"), _1.dig("start", "column")) }
+    end
+
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
     # @rbs path: String
@@ -965,7 +985,7 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
-      text = @in_place.fetch(path, text)
+      text = @in_place.fetch(path) { @setups[path]&.text || text }
       text = with_picks(text)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
@@ -1521,7 +1541,7 @@ module Sigfactory
           { "code" => error.diagnostic_code, "start" => { "line" => line, "column" => column },
             "message" => error.header_line }
         end
-        { "path" => name, "kind" => "ruby", "status" => "typed", "calls" => calls, "diagnostics" => diagnostics }
+        { "path" => name, "kind" => "ruby", "status" => "typed", "calls" => original_test_calls(name, calls), "diagnostics" => diagnostics }
       end
     end
     
