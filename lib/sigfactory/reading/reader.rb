@@ -499,6 +499,8 @@ module Sigfactory
           found = @sources.at(place)
           return false unless found.is_a?(Sources::Def)
           return false if Sources.any?(found.node) { _1.is_a?(Prism::ReturnNode) }
+          # Defaults run before the first assignment in the body.
+          return false if found.node.parameters&.then { shows?(_1, name) }
 
           body = found.node.body
           statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
