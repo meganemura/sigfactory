@@ -37,9 +37,12 @@ module Sigfactory
         next unless call.is_a?(Prism::CallNode) && call.name == :create && !call.receiver && !call.block
         args = call.arguments&.arguments
         next unless args && args.first.is_a?(Prism::SymbolNode)
-        unless args.one?
-          attributes = args[1]
-          next unless args.size == 2 && attributes.is_a?(Prism::KeywordHashNode)
+        # Only the factory overload selected for these literal traits
+        # can establish that the result is still a saved record.
+        rest = args.drop_while { _1.is_a?(Prism::SymbolNode) }
+        unless rest.empty?
+          attributes = rest.first
+          next unless rest.one? && attributes.is_a?(Prism::KeywordHashNode)
           next unless attributes.elements.all? do |pair|
             next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
 

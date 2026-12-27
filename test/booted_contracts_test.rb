@@ -1617,6 +1617,10 @@ end
           end
           let(:named) { create(:customer, name: "Alice") }
           it("checks attributes") { named.nme }
+          let(:quiet) { create(:customer, :quiet) }
+          it("checks a trait") { quiet.nme }
+          let(:combined) { create(:customer, :both) }
+          it("leaves an unresolved trait alone") { combined.nme }
           context "with a different buyer" do
             let(:buyer) { "guest" }
             it("reads a label") { buyer.upcase }
@@ -1626,7 +1630,8 @@ end
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "spec/contacts_spec.rb")
       assert_match(/contacts_spec\.rb:6:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:9:.*Customer.*nme/, out, err)
-      refute_match(/contacts_spec\.rb:(5|12):/, out, err)
+      assert_match(/contacts_spec\.rb:11:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|13|16):/, out, err)
     end
   end
 

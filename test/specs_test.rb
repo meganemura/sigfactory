@@ -24,7 +24,11 @@ class SpecsTest < Minitest::Test
       assert_equal "create(:customer)", call.fetch(1).slice
     end
     assert_equal "create(:customer, name: label)", Sigfactory::Specs.factory_lets("let(:buyer) { create(:customer, name: label) }").fetch(1).slice
-    ["create(:customer, **values)", "create(:customer, name: (next nil))", "other.create(:customer)", "create(kind)", "create(:customer, :quiet)", "create(:customer) { break nil }",
+    %w[quiet named].each do |trait|
+      text = "create(:customer, :#{trait}, name: label)"
+      assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
+    end
+    ["create(:customer, **values)", "create(:customer, name: (next nil))", "other.create(:customer)", "create(kind)", "create(:customer, trait)", "create(:customer) { break nil }",
      "create(:customer); nil", "next create(:customer)", "create(:customer) if ready"].each do |body|
       assert_empty Sigfactory::Specs.factory_lets("let(:buyer) { #{body} }"), body
     end
