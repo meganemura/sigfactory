@@ -92,3 +92,9 @@ the current extra-test review rules.
 
 This compares both streams and exit codes and checks that the baseline
 still reports array and hash arguments that may be nil.
+
+With the above test review setting and a server supporting call filters,
+`CHECK_HAND_FILTER=1` sends the additional paths and declaration names to
+the checker. Only an explicit absence reply skips the JSON transfer.
+Drafts covering Array or Hash instance methods still request the entire
+document because tuple and record calls can omit those declarations.

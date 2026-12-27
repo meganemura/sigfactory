@@ -30,7 +30,15 @@ module DraftWatch
         in_checked_root(changed) do |dir|
           next if [dir, output.path].any? { _1.match?(/[\r\n\t]/) }
 
-          DraftWatch.request(mode, dir, output.path)
+          if mode == "skip" && @test_filter
+            Tempfile.create("hand-filter") do |query|
+              query.write(@test_filter)
+              query.close
+              DraftWatch.request(mode, dir, output.path, query.path)
+            end
+          else
+            DraftWatch.request(mode, dir, output.path)
+          end
         end
       end
       doc || super
@@ -49,7 +57,16 @@ module DraftWatch
       return true unless ENV["CHECK_HAND_TEST_REVIEW"] == "1" && @exact_joins
 
       names = draft.to_set { |owner, kind, name| "#{owner}#{kind == :singleton ? "." : "#"}#{name}" }
-      files = check(results: self.class.results_supported?, signatures: false)
+      # For tuple and record calls Ruby may supply the declaration
+      # itself. A server looking at method_decls alone cannot rule it out.
+      if ENV["CHECK_HAND_FILTER"] == "1" && !names.empty? &&
+          names.none? { _1.start_with?("::Array#", "::Hash#") } &&
+          (paths + names.to_a).none? { _1.match?(/[\r\n\t]/) }
+        @test_filter = paths.map { "path\t#{_1}\n" }.join + names.map { "name\t#{_1}\n" }.join
+      end
+      files = catch(:absent_call) { check(results: self.class.results_supported?, signatures: false) }
+      return false unless files
+
       paths.any? do |path|
         file = files[path]
         next true unless file
@@ -59,6 +76,8 @@ module DraftWatch
           reached.any? { names.include?(_1) }
         end
       end
+    ensure
+      @test_filter = nil
     end
 
     private
@@ -151,10 +170,14 @@ module DraftWatch
     check
   end
 
-  def request(mode, root, file)
-    @writer.puts [mode, root, file].join("\t")
+  def request(mode, root, file, filter = nil)
+    return if filter&.match?(/[\r\n\t]/)
+
+    @writer.puts [mode, root, file, filter].compact.join("\t")
     @writer.flush
-    return unless ["0\n", "1\n"].include?(@reader.gets)
+    status = @reader.gets
+    throw :absent_call, nil if filter && status == "3\n"
+    return unless ["0\n", "1\n"].include?(status)
 
     File.read(file, encoding: "UTF-8")
   rescue IOError, SystemCallError
