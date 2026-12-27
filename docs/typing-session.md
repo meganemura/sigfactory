@@ -13,6 +13,24 @@ dependency's source into the app. Use the test environment with no secrets.
 Run the suite and record failures by name. Record active time separately
 from time waiting for commands. Use a single clock for overlapping work.
 
+Before the first run, count Ruby files in the offline cache.
+
+```sh
+ruby -e 'puts Dir.glob("vendor/cache/**/*.rb", File::FNM_DOTMATCH).count { File.file?(_1) }'
+```
+
+A nonzero count calls for a closer look. `bundle cache --all` can leave a
+second checkout of a Git dependency under `vendor/cache` even when
+`BUNDLE_PATH` points outside the app. Sigfactory may read that copy as
+application code, adding work to every round and changing the inferred types.
+A cached `.gem` archive alone adds no Ruby files to this count.
+
+If your setup added those copies, start from a clean copy of the same
+revision. Keep both the install directory (`BUNDLE_PATH`) and the offline
+cache (`BUNDLE_CACHE_PATH`) outside the app. Run `bundle install --local`
+with the same lockfile and check the count again. Preserve any source the
+app ships or loads from that directory.
+
 Read the Steepfile. Include the intended application folders, usually
 `check "app", "lib"`, and `signature "sig"`. Use the same scope throughout.
 Keep the Steepfile produced for a rename check inside its own output directory.

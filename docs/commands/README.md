@@ -8,6 +8,8 @@ Run each command from the app's root.
 
 Takes an app from nothing to its first check. Each step does only what is missing, so a second run writes nothing, and it prints one line for each thing it wrote or found already there. In a folder with no `bin/rails` and exactly one `*.gemspec`, it prepares the gem from its text and boots nothing. In any other folder with no `bin/rails` it writes nothing.
 
+For an offline install, [check for extra copies of Git dependencies](../typing-session.md#1-establish-the-baseline-once) before running `init`. Ruby files left in `vendor/cache` can increase inference time and change the results.
+
 Every 30 seconds, `init` prints the current stage and elapsed time to standard error. During inference it also prints the round number.
 
 1. **Steepfile.** With no `Steepfile`, it writes one with a single target that reads `sig` and checks whichever of `app` and `lib` the app has. An existing `Steepfile` is never modified: if it reads no signature in `sig/sigfactory`, `init` prints the line to add.
