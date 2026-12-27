@@ -8,7 +8,7 @@ Calls can tell us the type of an argument. When its class is unknown, the body c
 
 ## 1. Collect the calls
 
-**Sora**: I wrote a class for thank-you notes, and I turned on `infer_types`, the switch from chat 8.
+**Sora**: I want to put a name on each thank-you note. I set `Sigfactory.infer_types = true` in `config/sigfactory.rb` so sigfactory can infer types for methods I write.
 
 ::: pin
 ```ruby
@@ -20,7 +20,7 @@ end
 ```
 :::
 
-**Sora**: There is only one call, and it passes a `Customer`.
+**Sora**: I call it in just one place. I look up one customer using our `Customer` model and pass that customer in.
 
 **Haru**: Save the class in `app/services/thank_you_note.rb`. Put the calls in the `run` method below. Leave out file name comments to match the line numbers.
 
@@ -39,7 +39,11 @@ end
 def greeting: (::Customer person) -> ::String
 ```
 
-**Sora**: And if I pass the order itself by mistake?
+**Sora**: Why are there two names in `::Customer person`?
+
+**Haru**: The type comes first, then the parameter name. Inside `greeting`, `person` is the customer we found with `Customer.find(1)`.
+
+**Sora**: What if I pass the order itself by mistake?
 
 ```ruby
 order = Order.find(1)
@@ -62,7 +66,7 @@ Type `::Order` does not have method `name`
 
 ## 2. Two calls
 
-**Sora**: I'll try the customer as well, keeping the wrong call for comparison.
+**Sora**: So `order` is the order and `order.customer` is the customer who placed it. What if I call `greeting` once with each?
 
 ```ruby
 order = Order.find(1)
@@ -109,7 +113,7 @@ interface _Needs_name
 end
 ```
 
-**Haru**: This is a simplified example. `(?)` leaves the arguments open. We do not know the return type either. See [more RBS](interfaces.md) for how to use one.
+**Haru**: This is a simplified example. `(?)` leaves the arguments open. We do not know the return type either. See [interfaces in RBS Basics](interfaces.md) for how to use one.
 
 **Sora**: And if it only calls `name` for a long greeting?
 
@@ -129,7 +133,13 @@ end
 ```
 :::
 
-**Haru**: It goes to the `customer` of an `Order`, and the model says `belongs_to :customer`.
+**Sora**: Is `customer` the same as `person` from the greeting?
+
+**Haru**: You can pass the same customer to both methods. The parameter is named `person` in `greeting` and `customer` in `place`.
+
+**Sora**: Then why does `customer: customer` say it twice?
+
+**Haru**: On the right is the customer you passed to `place`. On the left, `customer:` tells Rails who placed the order. The `Order` model says `belongs_to :customer`.
 What if you put something else there, such as a `Coupon`?
 
 **Sora**: Rails raises an error.
@@ -156,9 +166,7 @@ Even before anyone calls the method, sigfactory can give `name` the type `String
 ::: unpin
 :::
 
-::: note
-Why may sigfactory say so? [Extra 1 on Lean](prove-a-contract.md) and [extra 4 on Lean](pass-it-on.md) explain the proofs about the models.
-:::
+**Haru**: Why may sigfactory say so? [A contract](prove-a-contract.md) and [passing arguments](pass-it-on.md) explain the proofs about the models.
 
 ::: summary What Sora learned
 - A call can tell us the class. An error can then appear inside the method.

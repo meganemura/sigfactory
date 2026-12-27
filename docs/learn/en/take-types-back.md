@@ -1,9 +1,9 @@
 ---
-title: "More Lean · Extra 2: Prove how types are taken back"
+title: "sigfactory Case 2: Prove how types are taken back"
 ---
 
 ::: summary In this chat
-Chat 11 had two promises: nothing is left over, and nothing is lost. We show in Lean that the rounds always end, and that both promises hold when they do.
+[Chat 11 (reading Lean theorems)](reading-lean.md) had two promises: nothing is left over, and nothing is lost. We show in Lean that the rounds always end, and that both promises hold when they do.
 :::
 
 ## 1. Two that hold each other
@@ -33,16 +33,14 @@ A type with a broken premise is not on this list in the first place.
 
 **Haru**: Only "is what it relies on still here?" For `left` and `right`, it is.
 
-::: note
-So the theorem in this chat does not say that a type is really right. It speaks only about how types are taken back.
-:::
+**Haru**: So the theorem in this chat does not say that a type is really right. It speaks only about how types are taken back.
 
 ::: unpin
 :::
 
 ## 2. Does it end?
 
-**Haru**: Repeat the `step` of chat 11 until nothing changes. That is `run`.
+**Haru**: Repeat the `step` of [chat 11 (reading Lean theorems)](reading-lean.md) until nothing changes. That is `run`.
 
 ::: pin
 ```lean
@@ -87,7 +85,7 @@ def Closed (rows : List Row) : Prop :=
 ```
 :::
 
-**Sora**: It has the form of `nothing_left_over` in chat 11. "For each type on the list, everything that it relies on is on the list."
+**Sora**: It has the form of `nothing_left_over` in [chat 11 (reading Lean theorems)](reading-lean.md). "For each type on the list, everything that it relies on is on the list."
 
 **Haru**: `Prop` is the type of a claim. `Closed` means that nothing on the list relies on something outside.
 
@@ -99,7 +97,7 @@ def Closed (rows : List Row) : Prop :=
 
 **Haru**: What about the empty list?
 
-**Sora**: That is the one that caught me in chat 11! There is nothing to complain about, so it is closed.
+**Sora**: That is the one that caught me in [chat 11 (reading Lean theorems)](reading-lean.md)! There is nothing to complain about, so it is closed.
 
 **Haru**: +👍
 
@@ -109,11 +107,6 @@ def Closed (rows : List Row) : Prop :=
 ## 4. The largest answer
 
 **Haru**: That is why we need the second promise. We can say "nothing is lost" like this.
-
-::: big
-The largest
-closed list
-:::
 
 **Haru**: There can be more than one closed way to keep types. In our example, "keep nothing" is one, and "`left` and `right`" is another.
 The answer of `run` is the largest of them.
@@ -167,7 +160,7 @@ theorem step_keeps
     good ⊆ step rows
 ```
 
-**Haru**: If one round does not remove it, no number of rounds does. These are the dominoes of extra 1 again.
+**Haru**: If one round does not remove it, no number of rounds does. These are the dominoes of [a contract](prove-a-contract.md) again.
 
 **Sora**: For four types or ten thousand, whatever they rely on.
 
@@ -177,7 +170,7 @@ theorem step_keeps
 
 **Haru**: [The real theorem](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean) has one more condition to stay.
 
-**Sora**: I remember it from chat 11. "No other definition answers first."
+**Sora**: I remember it from [chat 11 (reading Lean theorems)](reading-lean.md). "No other definition answers first."
 
 **Haru**: Right. If a method of the same name in a module answers first, then the type of that one has to be there too, and it has to be the same type.
 With that condition, the answer is still the largest. That is proved as well.

@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 5: Your own code in Lean"
+title: "sigfactory Case 5: Your own code in Lean"
 ---
 
 ::: summary In this chat
@@ -62,11 +62,6 @@ inductive Runs :
 
 **Sora**: After a `write`, it is the value we wrote, whatever was there before. After `anything`... any value at all!
 
-::: big
-Anything
-can happen
-:::
-
 **Haru**: In the real research, we call it `havoc`. If a model says "it probably does nothing", the model lies. So we write down the worst case.
 
 ::: unpin
@@ -113,11 +108,6 @@ theorem kinds_hold (code : Code)
 
 **Haru**: Then the theorem cannot be proved, because after `anything` the value can be of any kind.
 
-::: big accent
-Overlook it,
-and no proof
-:::
-
 ::: unpin
 :::
 
@@ -156,9 +146,7 @@ and no proof
 
 **Haru**: A premise with a name becomes an "if" of the theorem. So we can see which type relies on which premise.
 
-::: note
-Each answer of the theorem also holds `nil`, because an instance variable that nothing has written yet reads as `nil`. I left it out of the table.
-:::
+**Haru**: Each answer of the theorem also holds `nil`, because an instance variable that nothing has written yet reads as `nil`. I left it out of the table.
 
 ::: unpin
 :::
@@ -197,9 +185,7 @@ Each answer of the theorem also holds `nil`, because an instance variable that n
 ::: unpin
 :::
 
-::: note
-The real one is [CoreRuby.lean](https://github.com/meganemura/sigfactory/blob/main/verification/lean/CoreRuby.lean), and [translator.rb](https://github.com/meganemura/sigfactory/blob/main/verification/semantics/translator.rb) does the translation.
-:::
+**Haru**: The real one is [CoreRuby.lean](https://github.com/meganemura/sigfactory/blob/main/verification/lean/CoreRuby.lean), and [translator.rb](https://github.com/meganemura/sigfactory/blob/main/verification/semantics/translator.rb) does the translation.
 
 ::: summary What Sora learned
 - Translate Ruby into a small language, and prove the rules there.

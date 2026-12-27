@@ -34,11 +34,6 @@ To say "always", you need another way.
 
 **Haru**: So instead you write down the reasons why it is true for any number. That is a **proof**.
 
-::: big
-Speak about
-every case
-:::
-
 ## 2. A tool called Lean
 
 **Sora**: A proof, as in math class? There, the teacher told me if it was right.
@@ -80,7 +75,7 @@ but is expected to have type
   Nat
 ```
 
-**Sora**: "`"500"` is a `String`, but a `Nat` is expected." Steep told me the same in chat 2!
+**Sora**: "`"500"` is a `String`, but a `Nat` is expected." Steep told me the same in [chat 2 (type basics)](what-is-a-type.md)!
 
 ## 3. Write a claim
 
@@ -165,9 +160,7 @@ theorem never_higher (price off : Nat) :
 **Haru**: If there is a mistake in a proof, Lean does not accept it.
 It does not matter who wrote the proof. Lean checks it.
 
-::: note
-You can [run the Lean code of chats 10 to 12 in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean), with nothing to install. The page holds the code that Lean accepts.
-:::
+**Haru**: You can [run the Lean examples in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean), with nothing to install. It includes the code Lean accepts from [chat 10 (tests and proofs)](test-and-proof.md), [chat 11 (reading Lean theorems)](reading-lean.md) and [chat 12 (what is proved)](what-is-proved.md).
 
 ::: summary What Sora learned
 - A test covers what you tried. A proof covers every case that its claim speaks of.
@@ -181,5 +174,5 @@ You can [run the Lean code of chats 10 to 12 in your browser](https://live.lean-
 
 **Sora**: Different answers!?
 
-**Haru**: There is an important lesson in that. We come back to it in chat 12.
+**Haru**: There is an important lesson in that. We come back to it in [chat 12 (what is proved)](what-is-proved.md).
 Before that, let's read one more theorem in [the next chat](reading-lean.md).

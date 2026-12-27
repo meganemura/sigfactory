@@ -1,5 +1,5 @@
 ---
-title: "Lean 発展編 5: 自分のコードを Lean へ"
+title: "sigfactory 実例 5: 自分のコードを Lean へ"
 ---
 
 ::: summary この話の内容
@@ -62,10 +62,6 @@ inductive Runs :
 
 **ソラ**: `write` は、前が何でも、書いた値になる。`anything` は……前が何でも、後ろも何でも!
 
-::: big
-何でも起きる
-:::
-
 **ハル**: 本物の研究では、これを `havoc`(大混乱)と呼んでいる。わからないものを「たぶん何もしない」と書くと、うその模型になる。だから、いちばん悪いほうに書く。
 
 ::: unpin
@@ -112,10 +108,6 @@ theorem kinds_hold (code : Code)
 
 **ハル**: 定理が証明できなくなる。`anything` のあとは何でも入りうるから。
 
-::: big accent
-見のがせない
-:::
-
 ::: unpin
 :::
 
@@ -154,9 +146,7 @@ theorem kinds_hold (code : Code)
 
 **ハル**: 名前をつけた前提は、定理の「もし」に入る。どの型がどの前提に頼っているかが、わかるんだ。
 
-::: note
-定理の答えには、いつも `nil` もついてくる。まだ何も書いていないインスタンス変数を読むと、`nil` になるから。表では省いた。
-:::
+**ハル**: 定理の答えには、いつも `nil` もついてくる。まだ何も書いていないインスタンス変数を読むと、`nil` になるから。表では省いた。
 
 ::: unpin
 :::
@@ -195,9 +185,7 @@ theorem kinds_hold (code : Code)
 ::: unpin
 :::
 
-::: note
-本物は [CoreRuby.lean](https://github.com/meganemura/sigfactory/blob/main/verification/lean/CoreRuby.lean)、訳すところは [translator.rb](https://github.com/meganemura/sigfactory/blob/main/verification/semantics/translator.rb) にある。
-:::
+**ハル**: 本物は [CoreRuby.lean](https://github.com/meganemura/sigfactory/blob/main/verification/lean/CoreRuby.lean)、訳すところは [translator.rb](https://github.com/meganemura/sigfactory/blob/main/verification/semantics/translator.rb) にある。
 
 ::: summary ソラのまとめ
 - Ruby を小さな言葉に訳して、その上で決まりを証明する。

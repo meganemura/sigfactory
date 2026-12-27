@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 4: An argument you only pass on"
+title: "sigfactory Case 4: An argument you only pass on"
 ---
 
 ::: summary In this chat
@@ -8,7 +8,7 @@ Some methods take an argument and only pass it on to another method. Then its ty
 
 ## 1. Pass it on
 
-**Sora**: I wrote a class that signs people up.
+**Sora**: I tried two ways to register a customer. One passes the name straight through. The other converts it to a string first.
 
 ::: pin
 ```ruby
@@ -107,7 +107,7 @@ theorem same_as_the_callee
 | `↔ T v` | Exactly when it takes `v` itself |
 :::
 
-**Sora**: I know `↔` from extra 3. "If one side holds, so does the other."
+**Sora**: I know `↔` from [checking results](check-the-answer.md). "If one side holds, so does the other."
 
 **Haru**: It matters that it goes both ways. What does right to left say?
 
@@ -116,11 +116,6 @@ theorem same_as_the_callee
 **Haru**: And left to right?
 
 **Sora**: "If the values passed on are `String`s, `v` was a `String`." So if `v` is not a `String`, the call to `create!` always breaks the rule.
-
-::: big
-Not too wide,
-not too narrow
-:::
 
 **Haru**: So refusing `start(7)` is the same as refusing `create!(name: 7)`. It is not too strict, and it misses nothing.
 
@@ -165,7 +160,7 @@ example :
 
 ## 5. The real thing
 
-**Haru**: Let's run the real sigfactory. Before adding calls to either method, I turned on `infer_types`, the switch from chat 8. It is off by default.
+**Haru**: Let's run the real sigfactory. Before adding calls to either method, I turned on `infer_types`, the switch from [chat 8 (type inference)](your-own-code.md). It is off by default.
 
 ```
 $ bundle exec sigfactory rbs
@@ -199,14 +194,13 @@ Customer.name takes String, not Integer.
 
 **Haru**: Yes. This time the calls let sigfactory infer `Integer` for both parameters. In `polite`, `to_s` turns it into a string before it reaches `create!`.
 
-::: note
-The earlier type for `start` asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
-So sigfactory does not write this type when the method also uses the argument for something else.
-:::
+**Haru**: The earlier type for `start` asks the caller: "please pass a `String`". It does not promise that `name` is always a `String` inside, because a value with no known type can still be passed.
+
+**Haru**: So sigfactory does not write this type when the method also uses the argument for something else.
 
 ## 6. Where there is no proof
 
-**Sora**: In chat 9 there was an `interface` for "it always calls `name`". Is that proved in the same way?
+**Sora**: In [chat 9 (argument types)](what-it-needs.md) there was an `interface` for "it always calls `name`". Is that proved in the same way?
 
 **Haru**: No. The idea is similar, but that rule has no proof in Lean yet. Tests check it.
 
@@ -214,7 +208,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 | Rule | What we have today |
 | --- | --- |
 | An argument that is only passed on has the type of the next place | A proof in Lean, about the model |
-| The type for the `belongs_to` argument in chat 9 allows a `Customer` or `nil` | A proof in Lean of the contract at that place |
+| The type for the `belongs_to` argument in [chat 9 (argument types)](what-it-needs.md) allows a `Customer` or `nil` | A proof in Lean of the contract at that place |
 | A method that is always called becomes an `interface` | Tests |
 | Reading these forms from Ruby code | Tests |
 :::
@@ -230,7 +224,7 @@ So sigfactory does not write this type when the method also uses the argument fo
 - When a method only passes an argument on, it can have the type of the next place. The `↔` says that this is not too wide and not too narrow.
 - A counterexample shows what goes wrong if we allow the method to change the value before passing it on.
 - The type is a request to the caller. It is no promise about the value.
-- These types come with `infer_types`, which is off by default. The `interface` rule of chat 9 has no proof yet.
+- These types come with `infer_types`, which is off by default. The `interface` rule of [chat 9 (argument types)](what-it-needs.md) has no proof yet.
 :::
 
 **Sora**: Can Lean get closer to the part that reads the Ruby code?

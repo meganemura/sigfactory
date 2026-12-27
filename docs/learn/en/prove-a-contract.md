@@ -1,14 +1,14 @@
 ---
-title: "More Lean · Extra 1: Prove one contract"
+title: "sigfactory Case 1: Prove one contract"
 ---
 
 ::: summary In this chat
-The contract in chat 12 had a proof of one line. This one needs a proof by cases. We follow it from the code of Rails to the type in your app. Read chats 10 to 12 first.
+The contract in [chat 12 (what is proved)](what-is-proved.md) had a proof of one line. This one needs a proof by cases. We follow it from the code of Rails to the type in your app. Read [chat 10 (tests and proofs)](test-and-proof.md), [chat 11 (reading Lean theorems)](reading-lean.md) and [chat 12 (what is proved)](what-is-proved.md) first.
 :::
 
 ## 1. The wrong argument
 
-**Sora**: I wrote a class that places an order. Then I called it with a `Coupon` for `customer`.
+**Sora**: My basket has a `place` method that creates an `Order`. I meant to pass in the customer placing the order, a `Customer`, but I handed it a `Coupon` instead.
 
 ::: pin
 ```ruby
@@ -36,11 +36,6 @@ Coupon(#…)
 **Sora**: Then we should know the type of the argument of `place` without running it.
 
 **Haru**: Let's put what we want to say in one sentence.
-
-::: big
-If it returned,
-the type was right
-:::
 
 **Haru**: "If `create!` came back without an exception, the value was a `Customer`, `nil`, or `false`."
 That is what we prove in Lean.
@@ -134,14 +129,9 @@ theorem written_is_taken
 
 **Haru**: Lean says "there is no proof for that case" and refuses. You cannot forget one.
 
-::: big accent
-No case
-gets lost
-:::
-
 **Sora**: But what if we forgot to put the fourth form into the model?
 
-**Haru**: Good question. Lean cannot know that. It is the bad copy from chat 12. So in part 5 we compare the model with the real thing.
+**Haru**: Good question. Lean cannot know that. It is the bad copy from [chat 12 (what is proved)](what-is-proved.md). So in part 5 we compare the model with the real thing.
 
 ::: unpin
 :::
@@ -245,7 +235,7 @@ is false
 
 ## 6. It becomes a type
 
-**Haru**: Last, your app. Turn on `infer_types`, the switch from chat 8. Then the argument of `place` gets this type.
+**Haru**: Last, your app. Turn on `infer_types`, the switch from [chat 8 (type inference)](your-own-code.md). Then the argument of `place` gets this type.
 
 ```rbs
 def place:
@@ -282,9 +272,7 @@ of class `Customer`
 
 **Haru**: The proof is one link of a chain. It is the strongest link, but it does not reach the type alone.
 
-::: note
-The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean). The Lean code in these extra chats is a smaller copy, and you can [run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean).
-:::
+**Haru**: The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean). The Lean code in these case studies is a smaller copy, and you can [run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean).
 
 ::: summary What Sora learned
 - A model keeps only what the method cares about.
@@ -294,4 +282,4 @@ The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfacto
 
 **Sora**: That is one contract. What if there are many, and they rely on each other?
 
-**Haru**: In [the next chat](take-types-back.md), we prove the two promises of chat 11 to the end.
+**Haru**: In [the next chat](take-types-back.md), we prove the two promises of [chat 11 (reading Lean theorems)](reading-lean.md) to the end.

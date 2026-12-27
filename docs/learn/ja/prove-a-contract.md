@@ -1,14 +1,14 @@
 ---
-title: "Lean 発展編 1: 契約を 1 つ証明する"
+title: "sigfactory 実例 1: 契約を 1 つ証明する"
 ---
 
 ::: summary この話の内容
-第12話では、証明が 1 行で終わる契約(contract)を見た。今度は、場合分けのいる契約を 1 つ、Rails のコードから型になるまで追いかける。第10話から第12話を読んだ人のための話。
+[第12話（証明できた範囲）](what-is-proved.md)では、証明が 1 行で終わる契約(contract)を見た。今度は、場合分けのいる契約を 1 つ、Rails のコードから型になるまで追いかける。[第10話（テストと証明）](test-and-proof.md)、[第11話（Leanの定理の読み方）](reading-lean.md)、[第12話（証明できた範囲）](what-is-proved.md)を読んだ人のための話。
 :::
 
 ## 1. クーポンを渡してしまった
 
-**ソラ**: `Order` を作るクラスを書いたよ。呼ぶときに、`customer` に `Coupon` を渡しちゃった。
+**ソラ**: 買いものかご(`Basket`)から注文(`Order`)を作るよ。`place` にお客さん(`Customer`)を渡すつもりが、クーポン(`Coupon`)を渡しちゃった。
 
 ::: pin
 ```ruby
@@ -36,10 +36,6 @@ Coupon(#…)
 **ソラ**: それなら、`place` の引数の型は、動かさなくてもわかりそう。
 
 **ハル**: では、言いたいことを 1 つの文にしてみよう。
-
-::: big
-戻れば型どおり
-:::
 
 **ハル**: 「`create!` が例外を出さずに戻ってきたなら、渡した値は `Customer` か、`nil` か、`false` だった」。
 これを Lean で証明するよ。
@@ -133,13 +129,9 @@ theorem written_is_taken
 
 **ハル**: Lean は「その場合の証明がない」と言って断る。分け忘れはできない。
 
-::: big accent
-場合は漏れない
-:::
-
 **ソラ**: でも、4 つ目の形を模型に書き忘れたら?
 
-**ハル**: いい質問。それは Lean にはわからない。第12話の、写し間違いの話だね。だから、この話の 5 で本物と比べる。
+**ハル**: いい質問。それは Lean にはわからない。[第12話（証明できた範囲）](what-is-proved.md)の、写し間違いの話だね。だから、この話の 5 で本物と比べる。
 
 ::: unpin
 :::
@@ -243,7 +235,7 @@ is false
 
 ## 6. 型になる
 
-**ハル**: 最後に、アプリで使うところ。第8話の `infer_types` をオンにすると、`place` の引数はこうなる。
+**ハル**: 最後に、アプリで使うところ。[第8話（自分のコードの型推論）](your-own-code.md)の `infer_types` をオンにすると、`place` の引数はこうなる。
 
 ```rbs
 def place:
@@ -280,9 +272,7 @@ of class `Customer`
 
 **ハル**: 証明は、鎖の輪の 1 つ。いちばん強い輪だけど、1 つでは型まで届かない。
 
-::: note
-本物は [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean) にある。この発展編の Lean のコードは、少し小さくしたもの。[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。
-:::
+**ハル**: 本物は [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean) にある。この実例集の Lean のコードは、少し小さくしたもの。[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。
 
 ::: summary ソラのまとめ
 - 模型には、そのメソッドが気にすることだけを残す。
@@ -292,4 +282,4 @@ of class `Customer`
 
 **ソラ**: 契約が 1 つなら、わかった。契約がたくさんあって、頼り合っているときは?
 
-**ハル**: [次の話](take-types-back.md) で、第11話の約束を、最後まで証明しよう。
+**ハル**: [次の話](take-types-back.md) で、[第11話（Leanの定理の読み方）](reading-lean.md)の約束を、最後まで証明しよう。

@@ -8,7 +8,7 @@ You do not have to read all of a Lean proof. You read the part that says what is
 
 ## 1. Add an "if"
 
-**Sora**: So can I never say "the price gets lower"?
+**Sora**: If something is free, it still costs zero after the coupon. Can we ever say the price always drops?
 
 **Haru**: You can, with a condition.
 
@@ -25,20 +25,15 @@ theorem lower (price off : Nat)
 
 **Haru**: +👍
 
-**Haru**: Each "if" is a **premise**, and `some_price` is only a name for the first one. The contracts of chat 7 have premises too.
+**Haru**: Each "if" is a **premise**, and `some_price` is only a name for the first one. The contracts of [chat 7 (Rails methods)](rails-methods.md) have premises too.
 
 **Sora**: What about the coupon for 0 yen?
 
 **Haru**: It does not fit the premise, so the theorem says nothing about it. Not that the price gets lower, and not that it does not.
 
-::: big
-A promise
-with an "if"
-:::
-
 ## 2. Types rely on types
 
-**Haru**: Now to sigfactory. Say the switch `infer_types` from chat 8 is on, and this is in a controller where people choose the color of a gift.
+**Haru**: Now to sigfactory. Say the switch `infer_types` from [chat 8 (type inference)](your-own-code.md) is on, and this is in a controller where people choose the color of a gift.
 
 ::: pin
 ```ruby
@@ -61,7 +56,7 @@ flowchart TB
   D["page_title"] -->|"relies on"| E["shop_name"]
 ```
 
-**Haru**: In chat 7, somebody replaced `params`, and sigfactory took its type back.
+**Haru**: In [chat 7 (Rails methods)](rails-methods.md), somebody replaced `params`, and sigfactory took its type back.
 
 **Sora**: Then we no longer know `gift_params`. And after that, `red_gift`.
 
@@ -80,9 +75,7 @@ flowchart TB
 
 **Haru**: So we stop there. I replaced `params` in the sample shop app to see it happen. `gift_params` and `red_gift` became `untyped`, and the other two stayed `String`.
 
-::: note
-For your own code, sigfactory really decides all the types again from the start each time. It removes types round by round for contracts. This example only shows how the removal works.
-:::
+**Haru**: For your own code, sigfactory really decides all the types again from the start each time. It removes types round by round for contracts. This example only shows how the removal works.
 
 ::: unpin
 :::
@@ -117,9 +110,7 @@ theorem nothing_left_over (rows : List Row)
 | `n ∈ names rows` | `n` is one of `names rows` |
 :::
 
-::: note
-A `Row` is one type: its name, and the names it relies on. You can see how `Row` and `step` are written in [this file](https://github.com/meganemura/sigfactory/blob/main/docs/learn/examples/chats.lean).
-:::
+**Haru**: A `Row` is one type: its name, and the names it relies on. You can see how `Row` and `step` are written in [this file](https://github.com/meganemura/sigfactory/blob/main/docs/learn/examples/chats.lean).
 
 **Sora**: Whoa. That is a lot of symbols.
 
@@ -137,11 +128,6 @@ First, the "if". What is `step rows = rows`?
 **Haru**: I left the proof out here. It is one line, and you do not have to read it. Lean checks that it is right.
 
 **Haru**: What a person reads is the claim.
-
-::: big
-People read
-the claim
-:::
 
 **Sora**: What if the claim is the strange part?
 
@@ -173,15 +159,13 @@ So a person has to read that part with care.
 **Haru**: Contracts rely on each other in the same way. [The real theorems](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean) are about the types of contracts, after sigfactory took back types until nothing changed.
 Both promises hold for any number of types, however they rely on each other.
 
-**Haru**: "What it relies on is there" is one condition to stay. Another is "no other definition answers first". In chat 7, that is what went wrong with `params`.
+**Haru**: "What it relies on is there" is one condition to stay. Another is "no other definition answers first". In [chat 7 (Rails methods)](rails-methods.md), that is what went wrong with `params`.
 And these theorems are only about the types of contracts. The types of your own code are not in them yet.
 
 ::: unpin
 :::
 
-::: note
-Where a proof is not written yet, Lean code says `sorry`, and Lean warns that it did not check that part. It is an honest mark, a little like `untyped` in RBS.
-:::
+**Haru**: Where a proof is not written yet, Lean code says `sorry`, and Lean warns that it did not check that part. It is an honest mark, a little like `untyped` in RBS.
 
 ::: summary What Sora learned
 - Read a theorem as "if (the premises), then always (the claim)".

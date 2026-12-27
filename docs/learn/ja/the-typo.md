@@ -33,10 +33,6 @@ SQLite3::SQLException: no such column: orders.staus:
 
 **ハル**: そう。その行を通るテストがなければね。
 
-::: big
-動かす前に気づく
-:::
-
 ## 2. 動かす前に見つける
 
 **ハル**: **sigfactory** というツールで調べると、こうなる。
@@ -108,17 +104,18 @@ flowchart TB
 
 | 話 | 内容 |
 | --- | --- |
-| 第2話、第3話 | RBS をゼロから |
-| 第4話、第5話 | 自分のアプリで使ってみる |
-| 第6話から第9話 | sigfactory のしくみ |
-| 第10話から第12話 | Lean をゼロから。sigfactory が何を証明しているか |
-| 第13話、第14話 | 今どこまで来て、どこへ向かうか |
-| 第15話 | エージェントが書いた型を確かめる |
-| RBS 発展編 1 から 5 | RBS のもう少し先。読みたくなったときに |
-| Lean 発展編 1 から 6 | sigfactory の証明を、もっとくわしく |
+| [第2話（型の基本）](what-is-a-type.md) [第3話（RBSの読み方）](reading-rbs.md) | RBS をゼロから |
+| [第4話（アプリへの導入）](your-app.md) [第5話（untypedを減らす）](unknowns.md) | 自分のアプリで使ってみる |
+| [第6話（アプリの起動と型）](the-running-app.md) [第7話（Railsのメソッド）](rails-methods.md) [第8話（自分のコードの型推論）](your-own-code.md) [第9話（引数に必要な型）](what-it-needs.md) | sigfactory のしくみ |
+| [第10話（テストと証明）](test-and-proof.md) [第11話（Leanの定理の読み方）](reading-lean.md) [第12話（証明できた範囲）](what-is-proved.md) | Lean をゼロから。sigfactory が何を証明しているか |
+| [第13話（現在の到達点）](how-far.md) [第14話（今後の目標）](the-road.md) | 今どこまで来て、どこへ向かうか |
+| [第15話（エージェントの型を確かめる）](a-promise.md) | エージェントが書いた型を確かめる |
+| [RBS 基礎編](rbs-first.md) | 型宣言を一つ書くところから |
+| [Lean 基礎編](lean-first.md) | 計算から証明まで |
+| [sigfactory 実例集](prove-a-contract.md) | Rails の契約を証明する |
 
-**ハル**: RBS を知っている人や、早く使ってみたい人は、[第4話](your-app.md) に飛んでもいい。
-入れるかどうかを決めたいなら、第4話のあとに [第13話](how-far.md) と [第14話](the-road.md) を読んで。
+**ハル**: RBS を知っている人や、早く使ってみたい人は、[第4話（アプリへの導入）](your-app.md) に飛んでもいい。
+入れるかどうかを決めたいなら、[第4話（アプリへの導入）](your-app.md)のあとに [第13話（現在の到達点）](how-far.md) と [第14話（今後の目標）](the-road.md) を読んで。
 
 ::: summary ソラのまとめ
 - `where` の打ち間違いは、結果を使うときまでエラーにならない。
