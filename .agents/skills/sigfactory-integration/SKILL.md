@@ -63,3 +63,27 @@ probe_archives() (
 A conflict, command failure or changed base leaves the comparison unknown.
 Twenty archives can still be partial. Only `bin/probe` checks each row,
 and Reviews runs the missing cases. Follow the usual order on a tie.
+
+## After a history rewrite
+
+- Freeze integration until the owner confirms the new tip. Fetch and prune,
+  then start from the verified new main in a clean worktree. Never merge
+  an old local main into the replacement.
+- Before every merge, including each batch member, fetch the exact PR head.
+  Use a full clone with replacement objects disabled. Check that main
+  descends from the replacement tip. Run
+  `git merge-base --is-ancestor OLD_MARKER PR_HEAD` with the recorded old
+  marker. Only exit 1 rules out that ancestor. Stop on errors or missing
+  objects. Compare all reachable commit IDs against the obsolete list too.
+  A branch can fork before the marker. Check both raw email fields across
+  the full history with `git log --format='%ae %ce'` against the known
+  incorrect identity. Match that identity specifically.
+- If contaminated, leave the PR open and ask its author to replay only
+  their changes on fresh main. Transfer a verdict only through an approved
+  old-to-new mapping with identical trees. Check CI on the new history.
+- Check `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`
+  against the approved identity in the active worktree. Environment values
+  can override configuration. Before pushing a batch branch, check each
+  locally created merge with `git log -1 --format='%ae %ce' MERGE_SHA`.
+  Stop if either field differs. Recheck the final ancestry and tree after
+  the server merge.
