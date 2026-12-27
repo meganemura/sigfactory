@@ -1,0 +1,167 @@
+# Generated from lib/sigfactory/names/table_sends.rb with RBS::Inline
+
+module Sigfactory
+  # The sends that take their name from a table of symbols in the text,
+  # written out as one send for each name.
+  #
+  #   actual.send({ "more" => :>, "less" => :< }[compare], expected)
+  #
+  # becomes, on the same line,
+  #
+  #   (case ({ "more" => :>, "less" => :< }[compare]) when :> then actual.send(:>, expected) else actual.send(:<, expected) end)
+  #
+  # A reader takes a send by a name that it cannot read for a call of any
+  # method, one that defines methods too. It reads these for what they are,
+  # and no reader has to know the table. A key that the table lacks gives
+  # nil, for which Ruby raises, so the last name may stand for it.
+  #
+  # The table is a literal in the call, one that `then` hands its block, or
+  # a frozen constant of a class or module around the call. A local may hold
+  # what the table gave. Each of these is followed only where the text shows
+  # that nothing else can stand there.
+  #
+  # A method object that is only asked for its parameters, its arity, or its
+  # place runs nothing, whatever its name is. `instance_method(body).arity`
+  # is written with a method of Ruby's own, behind the name.
+  #
+  # It is pure: texts in, texts out, with every line kept. It knows Prism and
+  # nothing of the checker, files, or Rails.
+  module TableSends
+    # A text that may hold a table of names, or a method object.
+    MAY: Regexp
+
+    # The questions that a method object answers without running the method.
+    ASKS: Array[Symbol]
+
+    UNBOUND: Array[Symbol]
+
+    # What a table and its block call, and the classes that answer them.
+    LOOKUPS: Array[Symbol]
+
+    HANDS: Array[Symbol]
+
+    # What Ruby asks of a table on the way: a constant is the table that its
+    # freeze gives back, and a key that the table lacks gives its default.
+    KEEPS: Array[Symbol]
+
+    OWNERS: Set[String]
+
+    # What may give a constant another value by its name.
+    SETS: Regexp
+
+    # The nodes that an expression which stands in the text more than once
+    # may not hold: the ones with a scope of their own.
+    WHOLE: Array[Class]
+
+    # Where a node stands: the def around it, the class and module bodies
+    # around it, and the block of a `then` with the name of its table.
+    class Place < Data
+      attr_reader method(): Prism::DefNode?
+
+      attr_reader bodies(): Array[Prism::Node]
+
+      attr_reader block(): Prism::BlockNode?
+
+      attr_reader table(): Prism::HashNode?
+
+      def self.new: (Prism::DefNode? method, Array[Prism::Node] bodies, Prism::BlockNode? block, Prism::HashNode? table) -> instance
+                  | (method: Prism::DefNode?, bodies: Array[Prism::Node], block: Prism::BlockNode?, table: Prism::HashNode?) -> instance
+
+      def self.members: () -> [ :method, :bodies, :block, :table ]
+
+      def members: () -> [ :method, :bodies, :block, :table ]
+    end
+
+    # The texts that change, by path.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.of: (Hash[String, String]) -> Hash[String, String]
+
+    # Whether a definition of the texts may answer in place of what a table,
+    # its block, or a method object calls. A def of a class's own does not
+    # reach a Hash, and one of a module may.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.replaced?: (Hash[String, String]) -> bool
+
+    # @rbs definition: Redefined::Definition
+    # @rbs asked: Array[Symbol]
+    # : (Redefined::Definition, Array[Symbol]) -> bool
+    def self.names?: (Redefined::Definition, Array[Symbol]) -> bool
+
+    # What changes in a text.
+    # @rbs tree: Prism::Node
+    # @rbs texts: Hash[String, String]
+    # : (Prism::Node, Hash[String, String]) -> Array[WrittenOut::Edit]
+    def self.edits: (Prism::Node, Hash[String, String]) -> Array[WrittenOut::Edit]
+
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # : (Prism::Node, Place) -> Place
+    def self.around: (Prism::Node, Place) -> Place
+
+    # The sends that a send by a name of a table stands for.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # @rbs texts: Hash[String, String]
+    # : (Prism::CallNode, Place, Hash[String, String]) -> WrittenOut::Edit?
+    def self.written: (Prism::CallNode, Place, Hash[String, String]) -> WrittenOut::Edit?
+
+    # Whether an argument may stand in the text more than once. Only one of
+    # the copies runs, so what it calls does not matter. A write could change
+    # what another argument reads.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.copied?: (Prism::Node) -> bool
+
+    # Whether a receiver is the same before the name is read and after.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.still?: (Prism::Node?) -> bool
+
+    # The names that the first argument of a send can hold, nil for any.
+    # @rbs node: Prism::Node
+    # @rbs place: Place
+    # @rbs texts: Hash[String, String]
+    # : (Prism::Node, Place, Hash[String, String]) -> Array[Symbol]?
+    def self.names_of: (Prism::Node, Place, Hash[String, String]) -> Array[Symbol]?
+
+    # What a local of a def holds that one statement writes. A block may run
+    # with a binding that writes it, so a def with one says nothing.
+    # @rbs node: Prism::LocalVariableReadNode
+    # @rbs method: Prism::DefNode?
+    # : (Prism::LocalVariableReadNode, Prism::DefNode?) -> Prism::Node?
+    def self.held: (Prism::LocalVariableReadNode, Prism::DefNode?) -> Prism::Node?
+
+    BLOCKS: Array[Class]
+
+    # The table that `then` hands its block, where the block reads it once:
+    # nothing before that read can change it.
+    # @rbs node: Prism::Node?
+    # @rbs place: Place
+    # : (Prism::Node?, Place) -> Prism::HashNode?
+    def self.handed: (Prism::Node?, Place) -> Prism::HashNode?
+
+    # The table that a constant holds, where the body of a class or a module
+    # around the read writes it, and no other place of any text can.
+    # @rbs node: Prism::Node?
+    # @rbs place: Place
+    # @rbs texts: Hash[String, String]
+    # : (Prism::Node?, Place, Hash[String, String]) -> Prism::HashNode?
+    def self.constant: (Prism::Node?, Place, Hash[String, String]) -> Prism::HashNode?
+
+    # How often a text writes a constant of the name, counting each string
+    # and symbol that spells it.
+    # @rbs text: String
+    # @rbs name: Symbol
+    # @rbs word: Regexp
+    # : (String, Symbol, Regexp) -> Integer
+    def self.writes: (String, Symbol, Regexp) -> Integer
+
+    # A question to an unbound method, with a method of Ruby's own in place
+    # of the one that the text does not give. The name is still read.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> WrittenOut::Edit?
+    def self.asked: (Prism::CallNode) -> WrittenOut::Edit?
+  end
+end

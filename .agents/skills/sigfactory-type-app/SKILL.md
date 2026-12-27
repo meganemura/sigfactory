@@ -86,6 +86,9 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - A test is a caller. If a test passes nil or a bad value to see the code raise, or stubs or redefines the
   method to return something else, the type covers it or the position stays open.
 - An instance variable that a view or partial reads in an action that never wrote it is nil there.
+- A nilable instance variable type makes a new diagnostic of every method call on it that has no nil test,
+  in controllers, mailers and views, and `check-hand` may not show them. Before the regeneration, search for
+  its readers and leave it open unless each one tests for nil.
 - Before removing a declaration that matches one generated type, check its other positions.
   [Save the current signatures](../../../docs/typing-session.md#leaks) and run `typing-loss` after regeneration.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).

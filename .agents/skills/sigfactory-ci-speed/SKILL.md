@@ -42,3 +42,7 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
 - When indexing diagnostics, compare the exact node object against the scan for each lookup.
   Equal Parser trees can come from different sources. Preserve traversal order within each candidate
   bucket and bind it to the same root and parent map. Reverse the benchmark order too.
+- For draft checks, separate capability probes from full checks and time the Ruby work after each document.
+  Calls, assignments and results can already share a document. Extra test diagnostics can still ask Steep about overloads.
+  Compare stdout, stderr and exit status after each edit, including broken drafts and repairs.
+  A test caller passing an array pick needs the original diagnostics to distinguish a new nil refusal.

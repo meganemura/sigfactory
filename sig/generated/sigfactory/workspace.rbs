@@ -2503,7 +2503,8 @@ module Sigfactory
     def with_concerns: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
 
     # Yields while the checker and every reader of the app's code here read
-    # the methods that the app's own macros make as defs (WrittenOut). What a
+    # the methods that the app's own macros make as defs (WrittenOut), and a
+    # send by a name of a table as a send of each name (TableSends). What a
     # reader kept of the files as they are goes, before and after. Only a
     # booted app says which method a macro made, and of a model alone.
     # @rbs project: Project
