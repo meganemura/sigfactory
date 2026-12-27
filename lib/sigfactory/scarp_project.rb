@@ -1407,7 +1407,19 @@ module Sigfactory
     #: () -> Array[String]
     def signature_files
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
-      @steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a } }.map(&:to_s).uniq.sort
+      @steep.targets.flat_map do |target|
+        [*target.groups, target].flat_map do |group|
+          pattern = group.signature_pattern
+          next loader.each_path_in_patterns(pattern).map(&:to_s) unless sig_directory?(pattern)
+
+          # Keep paths relative from the start. The files can change every
+          # round, so enumerate them again and apply this group's ignores.
+          Dir.glob("**/*.rbs", base: File.join(@root, "sig")).filter_map do |name|
+            path = "sig/#{name}"
+            path if File.file?(File.join(@root, path)) && !pattern.ignore?(Pathname(path))
+          end
+        end
+      end.uniq.sort
     end
 
     # Yields the folder scarp checks: the app's root, or, when the checker

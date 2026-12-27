@@ -20,6 +20,38 @@ class ProjectLibrariesTest < Minitest::Test
 
   def lines(project) = project.diagnostics.map { |diagnostic, _| "#{diagnostic.line}: #{diagnostic.message}" }
 
+  def test_signature_inventory_follows_the_loader_when_files_and_patterns_change
+    Dir.mktmpdir do |dir|
+      %w[sig/old/a.rbs sig/ok.rbs sig/.hidden.rbs sig/.hidden/a.rbs extra/v.rbs sig/other.rb].each do |path|
+        Probe.write(dir, path, "")
+      end
+      FileUtils.mkdir_p(File.join(dir, "sig/folder.rbs"))
+      File.symlink("ok.rbs", File.join(dir, "sig/link.rbs"))
+      ['"sig"', '"sig", "extra"', '"sig/**/*.rbs"', '"."'].each do |paths|
+        Probe.write(dir, "Steepfile", <<~RUBY)
+          target :lib do
+            signature #{paths}
+            ignore_signature "sig/old"
+            check "lib"
+          end
+        RUBY
+        project = Sigfactory::ScarpProject.new(dir)
+        loader = Steep::Services::FileLoader.new(base_dir: Pathname(dir))
+        target = project.instance_variable_get(:@steep).targets.first
+        compare = lambda do
+          expected = loader.each_path_in_patterns(target.signature_pattern).map(&:to_s).uniq.sort
+          assert_equal expected, project.send(:signature_files), paths
+          assert_equal expected.reject { _1.start_with?("sig/") }, project.dependency_signatures, paths
+        end
+        compare.call
+        Probe.write(dir, "sig/nested/new.rbs", "")
+        compare.call
+        File.delete(File.join(dir, "sig/nested/new.rbs"))
+        compare.call
+      end
+    end
+  end
+
   def test_the_checker_reads_the_libraries_named_beside_the_steepfiles_own
     Dir.mktmpdir do |dir|
       project = project(dir, "target :lib do\n  check \"lib\"\nend\n")
