@@ -53,6 +53,29 @@ class RailsInlineCallsTest < Minitest::Test
     assert_empty targets["other"][:local_calls_on_same_body]
   end
 
+  def test_untyped_results_on_matching_bodies_count_sites_once
+    data = inventory
+    size, fold = data["rows"]
+    size["comparisons"] = {"old" => "same", "new" => "changed"}
+    size["types"] = ["() ?{ () -> String } -> void", "(Integer) -> void"]
+    fold["comparisons"] = {"new" => "same"}
+    fold["types"] = ["() -> String", "(String) -> untyped"]
+    read = call("Paper#size").merge("return_type" => "untyped")
+    calls = [read, read, read.merge("kind" => "error"), call("Paper#size"),
+      call("Paper.fold").merge("return_type" => "untyped")]
+    targets = RailsInlineCalls.report(data, [file(calls)]).fetch(:targets)
+    assert_equal({void: 2}, targets["old"][:untyped_results_on_same_body])
+    assert_equal({mixed: 1}, targets["new"][:untyped_results_on_same_body])
+  end
+
+  def test_result_kind_does_not_guess_a_type_from_missing_or_invalid_input
+    assert_equal :unknown, RailsInlineCalls.result_kind({})
+    assert_equal :unknown, RailsInlineCalls.result_kind("types" => ["() -> String", "bad"])
+    assert_equal :top, RailsInlineCalls.result_kind("types" => ["() -> top"])
+    assert_equal :untyped, RailsInlineCalls.result_kind("types" => ["() -> untyped"])
+    assert_equal :other, RailsInlineCalls.result_kind("types" => ["() -> Array[untyped]"])
+  end
+
   def test_incomplete_files_and_duplicate_inputs
     missing = {"path" => "unknown.rb", "status" => "unread"}
     report = RailsInlineCalls.report(inventory, [file([]), missing, file(nil).merge("path" => "empty.rb")])

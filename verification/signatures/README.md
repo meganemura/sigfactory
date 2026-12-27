@@ -131,6 +131,15 @@ or matching helpers give `no_difference_found`. Calls outside that search
 still need review. Select the commit the application uses before interpreting
 the counts.
 
+For matching bodies, `untyped_results_on_same_body` counts sites whose
+checker result is `untyped`. It groups them by the outer return type of
+the Rails annotation. The groups are `untyped`, `top`, `void` and `other`.
+Overloads that fall into different groups count once under `mixed`.
+Missing or invalid annotations give `unknown`. Unchecked calls stay out.
+Use these counts to choose what to read next. For example, `Array[untyped]`
+counts as `other` even though the element type is unknown. A count does
+not establish that the annotation is sound or would change a signature.
+
 ## Comparing Rails inline comments
 
 Run the inventory against a local Git checkout of Rails. Use a fixed commit
