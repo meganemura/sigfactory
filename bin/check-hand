@@ -13,24 +13,36 @@ module CheckHand
 
   # Match the whole member, including overloads. A name alone would drop the
   # same method on other owners, or a class method for an instance method.
-  def members(nodes, outer = "", &block)
+  def members(nodes, outer = "", draft: false, &block)
     nodes.each do |node|
       case node
       when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
         name = node.name.to_s
-        members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", &block)
+        members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", draft:, &block)
       when RBS::AST::Members::MethodDefinition
         next if node.overloading?
         yield [outer, node.kind, node.name], node.location
+      when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
+        # A draft can replace several generated members. Never erase a
+        # whole generated attribute just because one of its parts matches.
+        next unless draft
+
+        yield [outer, node.kind, node.name], node.location unless node.is_a?(RBS::AST::Members::AttrWriter)
+        yield [outer, node.kind, :"#{node.name}="], node.location unless node.is_a?(RBS::AST::Members::AttrReader)
+        if node.kind == :instance && node.ivar_name != false
+          yield [outer, :ivar, node.ivar_name || :"@#{node.name}"], node.location
+        end
+      when RBS::AST::Members::Alias
+        yield [outer, node.kind, node.new_name], node.location if draft
       when RBS::AST::Members::InstanceVariable
         yield [outer, :ivar, node.name], node.location
       end
     end
   end
 
-  def declarations(path, text, &block)
+  def declarations(path, text, draft: false, &block)
     buffer = RBS::Buffer.new(name: path, content: text)
-    members(RBS::Parser.parse_signature(buffer).last, &block)
+    members(RBS::Parser.parse_signature(buffer).last, draft:, &block)
   end
 
   def overlay(path, text, names)
@@ -48,7 +60,7 @@ module CheckHand
   def draft_names(hand)
     names = Set.new
     hand.each do |path, text|
-      declarations(path, text) do |key, _|
+      declarations(path, text, draft: true) do |key, _|
         owner, kind, name = key
         names << key
         next unless kind == :singleton_instance

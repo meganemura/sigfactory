@@ -38,6 +38,47 @@ class CheckHandTest < Minitest::Test
     assert_includes copy, "def keep"
   end
 
+  def test_attribute_and_alias_keys_are_selective
+    hand = <<~RBS
+      module Shop
+        class Item
+          attr_reader price(@amount): Integer
+          attr_writer note(): String
+          attr_accessor self.code: String
+          alias cost price
+        end
+      end
+    RBS
+    owner = "::Shop::Item"
+    assert_equal Set[[owner, :instance, :price], [owner, :ivar, :@amount],
+                     [owner, :instance, :note=], [owner, :instance, :cost],
+                     [owner, :singleton, :code], [owner, :singleton, :code=]],
+                 CheckHand.draft_names("item.rbs" => hand)
+    assert_equal hand, CheckHand.overlay("generated.rbs", hand, Set[[owner, :instance, :price]])
+  end
+
+  def test_draft_accessor_exposes_a_bad_assignment
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("lib/item.rb", "class Item\n  attr_accessor :label\nend\n")
+        File.write("lib/use.rb", "Item.new.label = 1\n")
+        path = "sig/sigfactory/item.rbs"
+        saved = "class Item\n  @label: untyped\n  def label: () -> untyped\n  def label=: (untyped) -> untyped\nend\n"
+        File.write(path, saved)
+        File.write("sig/hand/item.rbs", "class Item\n  attr_accessor label: String\nend\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new)
+        assert_includes out.string, "lib/use.rb:"
+        assert_includes out.string, "Integer"
+        assert_includes out.string, "String"
+        refute_match(/duplicat/i, out.string)
+        assert_equal saved, File.read(path)
+      end
+    end
+  end
+
   def test_standard_library_from_saved_facts
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
