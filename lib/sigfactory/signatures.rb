@@ -2811,8 +2811,19 @@ module Sigfactory
         return [] unless ancestors_of(owner, singleton).include?([host, :instance])
 
         before = strategy_lookup(owner, singleton).take_while { |ancestor, _| ancestor != host }
+        # A body inherited by a subclass still calls the strategy on self.
+        # Its inferred result must hold on every receiver of that body.
+        receivers = before.dup
+        if @facts.infer_types
+          holders.fetch([owner, singleton ? :singleton : :instance], Set.new).each do |held, side|
+            next if held == owner && side == (singleton ? :singleton : :instance)
+
+            receivers.concat(strategy_lookup(held, side == :singleton).take_while { |ancestor, _| ancestor != host })
+          end
+          receivers.uniq!
+        end
         collections.filter_map do |name, strategy|
-          next unless before.any? { |ancestor, kind| answers?(ancestor, kind, strategy) || answers?(ancestor, kind, "send") }
+          next unless receivers.any? { |ancestor, kind| answers?(ancestor, kind, strategy) || answers?(ancestor, kind, "send") }
           next if before.any? { |ancestor, kind| answers?(ancestor, kind, name) }
 
           method = contracted_method(host, name) or next

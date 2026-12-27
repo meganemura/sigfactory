@@ -1,0 +1,1 @@
+- Leave inherited FactoryBot list and pair results untyped when a descendant replaces the strategy that supplies their elements.
