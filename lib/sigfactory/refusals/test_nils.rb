@@ -68,7 +68,14 @@ module Sigfactory
       @calls = []
       find(Trees.parse(text).value, nil, nil) do |call, receiver, scope|
         place = TestNils.place(call) or next
-        row = rows[[place.start_line, place.start_character_column, call.name.to_s]] or next
+        row = rows.fetch([place.start_line, place.start_character_column, call.name.to_s], nil)
+        # A checker can point at the assignment sign instead of the
+        # writer's name. Keep the alternative local to test diagnostics.
+        if !row && (equal = call.equal_loc)
+          row = rows.fetch([equal.start_line, equal.start_character_column, call.name.to_s], nil)
+          next unless row && TestNils.may?(row)
+        end
+        next unless row
         @calls << [row, receiver, scope]
       end
     end
