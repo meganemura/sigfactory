@@ -1,0 +1,1 @@
+- Keep the minimum positional argument count for methods that require arguments after a rest parameter.

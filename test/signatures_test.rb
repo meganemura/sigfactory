@@ -923,13 +923,15 @@ class SignaturesTest < Minitest::Test
     RBS::Parser.parse_signature(routes)
   end
 
-  # Ruby's order of parameters that RBS has no spelling for takes anything
-  # in that place, never a narrower list.
-  def test_parameters_ruby_orders_and_rbs_cannot_spell_take_anything
+  # Keep the minimum arity when argument names and positions are dropped.
+  def test_parameters_keep_required_arguments_after_a_rest
     parameter = ->(kind, name = nil) { Sigfactory::Facts::Parameter.new(kind: kind, name: name) }
     assert_equal "(*untyped, **untyped)", Sigfactory::Signatures.parameters([parameter.("rest"), parameter.("keyrest")])
     assert_equal "(*untyped items, **untyped opts)", Sigfactory::Signatures.parameters([parameter.("rest", "items"), parameter.("keyrest", "opts")])
     assert_equal "(*untyped)", Sigfactory::Signatures.parameters([parameter.("opt", "a"), parameter.("req", "b")])
+    assert_equal "(untyped, *untyped)", Sigfactory::Signatures.parameters([parameter.("rest", "args"), parameter.("req", "value")])
+    parts = [parameter.("req", "first"), parameter.("rest", "parts"), parameter.("req", "last"), parameter.("key", "scope")]
+    assert_equal "(untyped, untyped, *untyped, ?scope: untyped)", Sigfactory::Signatures.parameters(parts)
     assert_equal "(*untyped, **untyped)", Sigfactory::Signatures.parameters([parameter.("rest", "*"), parameter.("keyrest", "**"), parameter.("block", "&")])
     assert_equal "(untyped a, **untyped)", Sigfactory::Signatures.parameters([parameter.("req", "a"), parameter.("keyreq", "not a name")])
     assert_equal "(untyped, ?untyped end)", Sigfactory::Signatures.parameters([parameter.("req"), parameter.("opt", "end")])

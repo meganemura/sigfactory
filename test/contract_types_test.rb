@@ -56,6 +56,20 @@ class ContractTypesTest < Minitest::Test
   # What the ledger says each call of a typed method stands on.
   def hypotheses(facts, *contracts) = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, contracts).hypotheses
 
+  def test_parameter_merge_only_takes_multiple_hashes_when_the_method_does
+    member = C.shipped.flat_map(&:typed).find { _1.method_name == "ActionController::Parameters#merge" }
+    one = [F::Parameter.new(kind: "req", name: "other_hash")]
+    many = [F::Parameter.new(kind: "rest", name: "other_hashes"), F::Parameter.new(kind: "block", name: "block")]
+    single = Sigfactory::Signatures.fitted(member, one)
+    assert_equal "(untyped other_hash)", single.shape
+    assert_equal "(untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters", single.type
+    plural = Sigfactory::Signatures.fitted(member.with(shape: "(*untyped other_hashes)"), many)
+    assert_equal "(*untyped other_hashes)", plural.shape
+    assert_equal "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters", plural.type
+    assert_equal member.type, Sigfactory::Signatures.fitted(member.with(name: "other"), one).type
+    assert_equal member.type, Sigfactory::Signatures.fitted(member, many).type
+  end
+
   def test_the_reviewed_session_readers_alone_do_not_type_page
     contract = C.shipped.find { |item| item.typed.any? { _1.method_name == "Capybara::DSL#page" } } || flunk
     member = contract.typed.first
