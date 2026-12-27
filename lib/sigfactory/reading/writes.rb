@@ -273,7 +273,13 @@ module Sigfactory
         else
           (@named[(_ = node).name] ||= []) << site(path, node, :write, stand, here(stand)) if WRITES.include?(node.class)
         end
-        node.compact_child_nodes.each { read(path, _1, stand) }
+        # Avoid a temporary array for every node in the loaded libraries.
+        # The Prism shipped with Ruby 3.4 only offers the array form.
+        if node.respond_to?(:each_child_node)
+          node.each_child_node { read(path, _1, stand) }
+        else
+          node.compact_child_nodes.each { read(path, _1, stand) }
+        end
       end
       private :read
 
