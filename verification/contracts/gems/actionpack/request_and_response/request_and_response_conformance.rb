@@ -27,7 +27,10 @@ Contracts::Conformance.run("request_and_response", plan: :required) do |check|
     controller.set_request!(asked)
     controller.set_response!(ActionDispatch::Response.new)
     check.holds("a controller's request is the one dispatch set") { controller.request.equal?(asked) }
-    check.holds("xhr? is xml_http_request?") { asked.method(:xhr?).original_name == :xml_http_request? }
+    check.holds("xhr? is xml_http_request?") do
+      asked.method(:xhr?).original_name == :xml_http_request? &&
+        [plain, asked].all? { |req| req.xml_http_request? { raise "unexpected yield" } == req.xhr? }
+    end
     check.holds("a controller with no request has none") { ActionController::Base.new.request.nil? }
     check.holds("env is the hash the request was made with") { asked.env.equal?(asked.env) && asked.env.keys.all?(String) }
     asked.headers[:x_parcel] = "stamped"

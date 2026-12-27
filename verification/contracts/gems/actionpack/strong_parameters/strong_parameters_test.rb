@@ -14,7 +14,8 @@ class StrongParametersTest < Minitest::Test
     files = { "app/controllers/orders_controller.rb" => "class OrdersController < ActionController::Base\nend\n" }
     text, report = written("strong_parameters", files: files, sources: { STRONG => { table: Contracts::StrongParameters::SCALARS } })
     assert report[:written]
-    assert_equal 4, Contracts::StrongParameters.probe(text, report)
+    assert_includes text, "def permit!: () ?{ (untyped) -> untyped } -> self"
+    assert_equal 5, Contracts::StrongParameters.probe(text, report)
   end
 
   STRONG = "lib/action_controller/metal/strong_parameters.rb"

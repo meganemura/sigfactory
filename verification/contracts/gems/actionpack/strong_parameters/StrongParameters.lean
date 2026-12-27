@@ -1,5 +1,18 @@
 namespace Sigfactory.StrongParameters
 
+/-- Nested calls can return any value. Once they finish, permit! sets
+    the flag and returns the original object. -/
+def permitBang {α β : Type} (receiver : α) (nested : List β) : α × Bool :=
+  match nested with
+  | [] => (receiver, true)
+  | _ :: rest => permitBang receiver rest
+
+theorem permitBang_result {α β : Type} (receiver : α) (nested : List β) :
+    permitBang receiver nested = (receiver, true) := by
+  induction nested with
+  | nil => rfl
+  | cons _ _ ih => exact ih
+
 inductive Input where
   | missing | null | blankText | text | falseValue | trueValue | number
   | symbol | date | time | stream | upload | mapping | array

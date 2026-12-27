@@ -9,6 +9,7 @@ What the methods of Active Support that make a text or a list give: `title.squis
 | `String#remove!` | `(*untyped patterns) ?{ (untyped) -> untyped } -> self` |
 | `String#remove` | `(*untyped) -> ::String` |
 | `String#squish`, `demodulize`, `underscore` | `() -> ::String` |
+| `String#humanize` | `(?capitalize: untyped, ?keep_id_suffix: untyped) ?{ (untyped) -> untyped } -> ::String` |
 | `String#pluralize` | `(?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String` |
 | `String#singularize` | `(?untyped) -> ::String` |
 | `String#parameterize` | `(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String` |
@@ -24,6 +25,12 @@ The parameters keep the shape of the skeleton, so no call that runs is refused.
 
 ## Why each body gives that
 
+- `humanize` delegates both keywords to the Inflector. It duplicates the
+  converted text and returns that local variable after the substitutions
+  (`humanize_is_text`). Neither the rules nor the optional capitalization
+  supply the return. The wrapper and the module dispatch must both match.
+  Rails at `ae2b7b9` annotates the wrapper in
+  `activesupport/lib/active_support/core_ext/string/inflections.rb`.
 - `remove!` discards every substitution result and ends with the original
   receiver (`removeBang_identity`). The check compares object identity even
   with no patterns and on SafeBuffer. The block is never yielded to.
