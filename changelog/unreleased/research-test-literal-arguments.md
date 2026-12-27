@@ -1,0 +1,1 @@
+- With type inference enabled, check can now flag a literal passed directly in a test when the method body requires a method that the literal lacks. Calls inside exception assertions stay separate.

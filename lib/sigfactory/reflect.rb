@@ -398,7 +398,7 @@ def self.check_scripts = @check_scripts
       graphql = graphql()
       held = reader.held_constants
       facts = {
-        sigfactory: 145,
+        sigfactory: 146,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -503,7 +503,7 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # In a brief read sigfactory asks again, with what this one says declared.
       if asked["brief"]
-        facts.merge!(stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: [])
+        facts.merge!(stand_ins: [], class_checks: nil, other_holders: [], odd_defaults: nil, library_writes: nil, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: [])
       else
         facts_of_every_class(facts, asked, root, models, cache)
       end
@@ -529,6 +529,7 @@ def self.check_scripts = @check_scripts
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
       facts[:class_answers] = class_answers
+      facts[:literal_answers] = literal_answers
       facts[:every_answers] = answers = (_ = every_answers(root, models, cache)) #: Hash[String, Hash[Symbol, untyped]]
       facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) }, cache)
     end
@@ -4136,6 +4137,22 @@ def self.check_scripts = @check_scripts
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless Reflect.same?(missing.owner, BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
+    end
+
+    # The classes of literals can gain public methods at boot. A custom
+    # method_missing can handle a name even when the class does not list it.
+    #: () -> Hash[String, Array[String]]
+    def self.literal_answers
+      type = Kernel.instance_method(:class)
+      { "::Integer" => 0, "::Float" => 0.0, "::Symbol" => :x, "::String" => "" }.to_h do |name, literal|
+        klass = type.bind_call(literal)
+        names = ask(klass, :public_instance_methods) #: Array[Symbol]
+        missing = ask(klass, :instance_method, :method_missing) #: untyped
+        names |= [:method_missing] unless Reflect.same?(missing.owner, BasicObject) && missing.source_location.nil?
+        [name, names.map(&:to_s).sort]
+      end
+    rescue NameError
+      {}
     end
 
     # The name of every public method that any class answers, and

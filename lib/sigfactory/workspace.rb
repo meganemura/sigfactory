@@ -950,7 +950,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -6939,6 +6939,9 @@ module Sigfactory
       end
       @inference_round = nil
       @round_progress&.advance(nil)
+      @round_progress&.preview do
+        needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project)
+      end
       if judged
         # The files stay as the run that settled left them.
         # What the checker says before that is what the leaks are read from,
@@ -8427,6 +8430,29 @@ module Sigfactory
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
         plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
+      # A literal has its own class, even if other classes answer this
+      # name with a block. Look for additions both at boot and in the code
+      # that can run later, including the test helper.
+      changed_examples = nil #: bool?
+      literal_may = lambda do |arm, name|
+        if changed_examples.nil?
+          changed_examples = ClosedWorld.constants_given(whole.values, ["RSpec"]).any? ||
+                             ClosedWorld.defined_names(definitions, whole, %w[test it specify describe context]).any?
+        end
+        next true if changed_examples
+
+        answers = facts.literal_answers&.[](arm)
+        next true unless answers && !answers.include?("method_missing") && !answers.include?(name)
+        next true if Interfaces.wanted?(name) || name.start_with?("::")
+
+        # The signature lineage can omit a superclass of a core class,
+        # for example Numeric above Integer. Its later writes count too.
+        patch = facts.patches.find { _1.name == arm.delete_prefix("::") }
+        next true unless patch
+
+        given, queried, = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
+        given.call(name, writer.lineage_of(arm) | patch.ancestors) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) }
+      end #: ^(String, String) -> bool
       without = check.call(decisions).map { said(_1) }
       # The checker gives a call of a template by the file it read, and a
       # line of one by the template.
@@ -8442,7 +8468,7 @@ module Sigfactory
         # Where sigfactory's check says nothing, it knows more of the code.
         places = lines.to_a.to_set { [_1.path, _1.line, _1.column] }
         lines = lines.to_a + plain.to_a.reject { places.include?([_1.path, _1.line, _1.column]) }.map { _1.with(plain: true) }
-        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) }, held: writer.declared.held_interfaces)
+        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, literal_may:, own: ->(name) { writer.own?(name) }, held: writer.declared.held_interfaces)
         break if gone.empty? && looser.empty?
 
         rows, taken = Interfaces.settle(rows, gone, looser)
