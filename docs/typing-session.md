@@ -138,6 +138,12 @@ can replace a method, inspect both definitions. Resolve a shared source
 once before writing promises for each caller. A successful draft check
 does not clear the original reason.
 
+When a call returns `untyped` despite known inputs, check the receiver, arguments
+and block result. A missing overload or an `untyped` return declaration can look
+like a checker limitation. Reproduce with the same declarations in both checkers,
+then compare generated signatures by position. A typed expression can still leave
+the method unsigned when a separate safety check rejects it.
+
 Write declarations under `sig/hand/`. Copy each existing parameter,
 keyword, block and result that must survive. Tighten only the position
 you can explain. Prefer the interface a caller needs when the class is
@@ -346,6 +352,25 @@ stayed unchanged. Keep the
 declaration if removing it loses another type. Repeat the [comparison](#comparison)
 against the original baseline for the revision you intend to report.
 
+## Sample the promises
+
+Pick the promised positions from `claims.json`, those with a `prior_reason`, with a fixed seed.
+
+```sh
+ruby -rjson -e '
+  rows = JSON.parse(File.read(ARGV.fetch(0))).select { _1["prior_reason"] }
+  warn "#{rows.size} promised positions"
+  rows.sample(30, random: Random.new(1)).each { puts JSON.generate(_1.slice("path", "line", "subject", "type")) }
+' "$work/claims.json" > "$work/sample.jsonl"
+```
+
+Give a fresh agent the sample and the application, without your notes. Ask it to
+find, for each row, a value that can arrive there and that the type excludes,
+reading the original source. Fewer than 30 promises means it reads all of them.
+Report the rows read and the rows found wrong, then correct or remove the wrong
+ones and regenerate. Say whether that happened. A sample with no wrong type does
+not show that the rest are right.
+
 ## Timing
 
 Give a range for the first useful report separately from the time left
@@ -371,8 +396,10 @@ wall clock. Record setup time separately and stop work at minute 60.
 | Revision and change | 10 min | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup | Startup / inference / drafting / checks (s) | First estimate / actual | Largest timing error | Longest silence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-Report `types.total - types.untyped` over the fixed `types.total` before
-and after, with separate class, interface and void counts. The
+Report `types.total - types.untyped` of the baseline over the fixed `types.total`
+as derived, and the promised positions beside it, with separate class, interface
+and void counts. A position typed after regeneration that is neither is derived
+with the help of a promise. Report it on its own. The
 `type_coverage` field measures method results alone. Separate handwritten
 from derived types. Include gains, losses, active and waiting time, full
 runs, known wrong types, unchecked places and remaining assumptions.
