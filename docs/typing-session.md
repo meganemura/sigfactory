@@ -181,9 +181,27 @@ overlay private and provisional until full verification in a separate copy.
 
 ## Leaks
 
+The combined report can rewrite generated signatures even when it reports
+zero leaks. Run it in a separate disposable copy of the current draft.
+Keep the same offline environment and dependencies. Stop other writers first.
+Use this example only for a self-contained app with no links or configuration
+pointing back to writable files in the original. Otherwise use a fresh
+isolated environment with the same paths. If unavailable, mark leaks pending.
+
 ```sh
-time bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
+(
+  review=$(mktemp -d "$work/review.XXXXXXXX") &&
+  cp -RP . "$review/app" &&
+  cd "$review/app" &&
+  { time bundle exec sigfactory assumed --roots --json --with-inputs > "$review/review.json"; } &&
+  mv "$review/review.json" "$work/review.json"
+) &&
+diff -r "$work/before/sigfactory" sig/sigfactory
 ```
+
+If the report failed, do not reuse an earlier report. If the comparison
+differs, discard any overlay counts taken after the change and repeat
+them on the original baseline with the saved draft.
 
 This analysis runs its own inference rounds. Time them separately. Its
 findings concern the handwritten claims. They do not certify the overlay.
