@@ -91,6 +91,28 @@ Report how far you fell short if the evidence runs out.
 
 ## Inventory
 
+To read one small batch at a time, use the same private baseline throughout.
+
+```sh
+touch "$work/notes.jsonl"
+bundle exec ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
+```
+
+Read the returned bodies, candidate callers and reasons. The batch stays
+within one file and stops at eight slots unless a single method needs more.
+For each slot you examined, record its returned ID and either a draft with
+evidence or a specific obstacle. For example, replacing the example IDs:
+
+```jsonl
+{"id":"example-1","draft":"Integer","why":"Both return branches yield integer literals."}
+{"id":"example-2","skip":"caller","why":"An indirect caller passes an argument from an unchecked source."}
+```
+
+Keep one line per ID in `notes.jsonl`. Choose a skip reason from
+`skip_choices`. After checking a batch, update rejected drafts and run
+the command again. An empty batch with zero untouched slots ends the pass.
+These counts track your notes. They cannot establish coverage or correctness.
+
 Use `files` in `list.json` to group work by folder. Track each row's
 `subject` and each `missing` entry's `slot`. Keep the baseline list intact.
 Mark a slot drafted with its evidence, or blocked with a concrete reason.
