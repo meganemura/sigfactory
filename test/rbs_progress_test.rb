@@ -56,6 +56,21 @@ class RbsProgressTest < Minitest::Test
     assert_includes err.string.lines.last, "round 24 took 1.0s, estimated time left in rounds unknown"
   end
 
+  def test_shop_ignores_only_complete_timer_lines
+    err = StringIO.new
+    progress = Clock.new(err, Struct.new(:plain?).new(false))
+    progress.time = 30.0
+    progress.stage = "reporting signatures"
+    progress.report
+    tick = "sigfactory rbs (30s elapsed) reporting signatures\n"
+    assert_equal tick, err.string
+    warning = "sigfactory rbs (30s elapsed) reporting signatures failed\n"
+    assert_equal warning, Shop.without_rbs_ticks(err.string + warning)
+    progress.advance(1)
+    progress.report
+    assert_equal err.string.delete_prefix(tick), Shop.without_rbs_ticks(err.string)
+  end
+
   def test_a_closed_reader_cannot_interrupt_a_round
     err = StringIO.new
     err.close

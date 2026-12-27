@@ -181,6 +181,12 @@ module Shop
     end
   end
 
+  # Slow fixture boots can cross the 30-second timer. Keep warnings,
+  # errors and round reports visible even when they follow a timer line.
+  def self.without_rbs_ticks(stderr)
+    stderr.gsub(/^sigfactory rbs \(\d+s elapsed\) (?:reading project|reading declarations and app facts|generating signatures|checking signatures|reporting signatures)\n/, "")
+  end
+
   # Runs the sigfactory command in dir, in sigfactory's own bundle. Returns the
   # exit status, stdout, and stderr. The command runs in a fork of this
   # process, which has sigfactory loaded: starting Ruby and loading it again
@@ -215,6 +221,7 @@ module Shop
     err_writer.close
     texts = [out, err].map { |io| Thread.new { io.read.tap { io.close } } }.map(&:value)
     texts[1] = texts.fetch(1).gsub(/^sigfactory: types of \d+ places?: .*\n/, "") unless types
+    texts[1] = without_rbs_ticks(texts.fetch(1)) if args.first == "rbs"
     [Process.wait2(pid).last.exitstatus, *texts]
   end
 
