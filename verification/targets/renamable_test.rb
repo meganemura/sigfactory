@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Exercise the shop's rename report without invoking the checker or tydy.
+# Exercise the shop's rename report without invoking tydy.
 require "minitest/autorun"
 require "hegel"
 require "prism"
@@ -10,6 +10,38 @@ require_relative "renamable"
 
 class RenamableTest < Minitest::Test
   include Hegel::Syntax::Methods
+
+  def test_calls_keep_an_unknown_receiver_on_either_branch
+    Dir.mktmpdir do |dir|
+      root = File.join(dir, "checked")
+      output = File.join(dir, "results")
+      # Keep the example outside app and lib so no method needs a tydy process.
+      FileUtils.mkdir_p(["examples", "sig"].map { File.join(root, _1) })
+      File.write(File.join(root, "Steepfile"), "target :app do\n  check 'examples'\n  signature 'sig'\nend\n")
+      File.write(File.join(root, "examples/desk.rb"), <<~RUBY)
+        class Desk
+          def go(flag, any, left)
+            (flag ? left : any).stamp
+            (flag ? any : left).stamp
+            (flag ? left : left).stamp
+            left.stamp
+          end
+        end
+      RUBY
+      File.write(File.join(root, "sig/desk.rbs"), <<~RBS)
+        class Left
+          def stamp: () -> Integer
+        end
+        class Desk
+          def go: (bool, untyped, Left) -> untyped
+        end
+      RBS
+      Renamable.run(dir, output, tydy: dir)
+      calls = JSON.parse(File.read(File.join(output, "calls.json"))).fetch("files").first.fetch("calls")
+      stamps = calls.select { _1["method_name"] == "stamp" }.sort_by { _1.dig("start", "line") }
+      assert_equal %w[untyped untyped ::Left ::Left], stamps.map { _1.fetch("receiver_type") }
+    end
+  end
 
   def test_the_first_free_refusals_partition_the_completed_answers
     view = { "reason" => "a template names price", "path" => "app/views/price.html.erb" }
