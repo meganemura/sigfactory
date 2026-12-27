@@ -230,6 +230,34 @@ class CheckHandTest < Minitest::Test
     assert_list_reviews(missing, safe)
   end
 
+  def test_a_local_can_carry_a_pick_out_of_a_branch
+    missing = [
+      "v = 'ok'; v = x.first if y.empty?; v",
+      "v = 'ok'; v = x.first unless y.empty?; v",
+      "v = 'ok'; if y.empty?; v = x.first; else; v = y.last; end; v",
+      "v = x.first; v = 'ok' if y.empty?; v",
+      "v = 'ok'; v = x.first if x.empty?; v",
+      "v = y.empty? ? x.first : 'ok'; v",
+      "v = 'ok'; v = x.first if y.empty?; return v",
+      "v = 'ok'; if y.empty?; return v; elsif x.empty?; v = x.last; end; v",
+      "v = 'ok'; unless x.empty?; x.clear; v = x.first; end; v",
+      "v = 'ok'; if y.empty?; v = x.first; end; w = v; w"
+    ]
+    safe = [
+      "v = x.first; v = 'ok' if v.nil?; v",
+      "v = 'ok'; v = x.first unless x.empty?; v",
+      "v = 'ok'; if x.empty?; v = 'ok'; else; v = x.first; end; v",
+      "v = 'ok'; v = x.first if y.empty?; v = 'ok'; v",
+      "v = 'ok'; v = x.first if y.empty?; v || 'ok'",
+      "v = x.empty? ? 'ok' : x.first; v",
+      "v = 'ok'; if y.empty?; v = x.first; return 'ok'; end; v",
+      "v = 'ok'; if y.empty?; v = x.first; v = 'ok'; end; v",
+      "v = 'ok'; v = x.first if y.empty?; return 'ok' unless v; v",
+      "v = x.first; if y.empty?; v = 'ok'; else; v = 'other'; end; v"
+    ]
+    assert_list_reviews(missing, safe)
+  end
+
   def assert_list_reviews(missing, safe)
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
