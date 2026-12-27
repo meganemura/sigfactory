@@ -102,7 +102,7 @@ With a single call passing `Customer.new` to `greeting(person)`, TypeProf inferr
 That helps a lot when you want to understand the code.
 One rule in sigfactory infers a parameter’s class from calls. It needs to account for all of them.
 For a public method of a gem, for example, it cannot see all the callers outside the gem.
-Other rules can still find a type from the methods the body calls or the place it passes the value to. See [chat 9](what-it-needs.md).
+Other rules can still find a type from the methods the body calls or the place it passes the value to. See [chat 9 (argument types)](what-it-needs.md).
 
 ## Idea 3: leave what is unknown untyped
 
@@ -193,7 +193,7 @@ end
 ```
 
 When a `true` or `false` argument changes which methods are needed, sigfactory can sometimes write overloads.
-This is part of finding types in the app's code ([chat 9](what-it-needs.md)), so it is off by default.
+This is part of finding types in the app's code, as in [chat 9 (argument types)](what-it-needs.md), so it is off by default.
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.

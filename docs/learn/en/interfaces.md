@@ -140,7 +140,7 @@ end
 **Haru**: Not always. If you write `Customer`, you can use all of its other methods too.
 For one class, write its name. For things of many classes, write an `interface`.
 
-**Haru**: sigfactory can write an `interface` for an argument too: see [chat 9](what-it-needs.md).
+**Haru**: sigfactory can write an `interface` for an argument too: see [chat 9 (argument types)](what-it-needs.md).
 
 ::: summary What Sora learned
 - An `interface` is the type of anything that has these methods. The class does not have to name the `interface`.

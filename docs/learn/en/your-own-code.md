@@ -3,7 +3,7 @@ title: "How it works · Chat 8: Types for your own code"
 ---
 
 ::: summary In this chat
-In chat 5, Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
+In [chat 5 (reducing untyped)](unknowns.md), Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
 :::
 
 ## 1. Start with what you know
@@ -26,7 +26,7 @@ end
 ```
 :::
 
-**Haru**: With only the skeleton from chat 6, every return value is `untyped`.
+**Haru**: With only the skeleton from [chat 6 (the running app)](the-running-app.md), every return value is `untyped`.
 But you can tell some of them from the code.
 
 **Sora**: `title` is a string!

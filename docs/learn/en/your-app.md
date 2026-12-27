@@ -46,7 +46,7 @@ sigfactory starts the app before that, to prepare.
 **Haru**: A Rails model gets methods like `email` after the app starts.
 They are not written anywhere in the code of the model.
 
-**Haru**: So sigfactory asks the running app which models and methods it has, and writes the answers to a file. [Chat 6](the-running-app.md) says more.
+**Haru**: So sigfactory asks the running app which models and methods it has, and writes the answers to a file. [Chat 6 (the running app)](the-running-app.md) says more.
 
 **Haru**: If your app uses Rails 8.1 or later with SQLite or PostgreSQL, your database can usually stay off. sigfactory reads the tables from `db/schema.rb` or `db/structure.sql`.
 
