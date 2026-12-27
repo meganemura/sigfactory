@@ -8209,11 +8209,11 @@ module Sigfactory
     # A type that can also be nil. untyped already can.
     # @rbs type: String
     #: (String) -> String
-    def self.optional(type) = type == "untyped" ? type : "#{group(type)}?"
+    def self.optional(type) = type == "untyped" || type.match?(/\A::[\w:]+\?\z/) ? type : "#{group(type)}?"
 
     # @rbs type: String
     #: (String) -> String
-    def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\z/) ? type : "(#{type})"
+    def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\??\z/) ? type : "(#{type})"
 
     # Whether a column can read nil. One that holds no nil can too when
     # Active Record decodes it as an enum: the decoder gives nil for a

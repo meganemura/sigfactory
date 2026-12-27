@@ -4,7 +4,7 @@ class ::Order < ::ApplicationRecord
   extend ::Order::Printable::ClassMethods
   include ::Order::_Record
 
-  def id: () -> ::Order::Id
+  def id: () -> ::Order::Id?
   def id=: ((::Order::Id | ::Integer | ::String)) -> (::Order::Id | ::Integer | ::String)
   def id?: () -> bool
   def id_changed?: (?from: (::Order::Id | ::Integer | ::String)?, ?to: (::Order::Id | ::Integer | ::String)?) -> bool
@@ -24,7 +24,7 @@ class ::Order < ::ApplicationRecord
   def clear_id_change: () -> void
   def id_before_type_cast: () -> untyped
   def id_for_database: () -> untyped
-  def customer_id: () -> ::Customer::Id
+  def customer_id: () -> ::Customer::Id?
   def customer_id=: ((::Customer::Id | ::Integer | ::String)) -> (::Customer::Id | ::Integer | ::String)
   def customer_id?: () -> bool
   def customer_id_changed?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
@@ -376,8 +376,8 @@ class ::Order < ::ApplicationRecord
                  | (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects])) -> untyped
                  | () { (::Order) -> boolish } -> ::Array[::Order]
   def self.group: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads])) -> untyped
-  def self.pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
-                | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
+  def self.pluck: [T1, T2] (:id column) -> ::Array[::Order::Id?]
+                | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id?]
                 | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
                 | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?]
                 | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
@@ -606,8 +606,8 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
             | (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects])) -> untyped
             | () { (::Order) -> boolish } -> ::Array[::Order]
   def group: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
-           | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
+  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id?]
+           | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id?]
            | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
            | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?]
            | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]
@@ -798,8 +798,8 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
             | (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects])) -> untyped
             | () { (::Order) -> boolish } -> ::Array[::Order]
   def group: (*(:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id]
-           | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id]
+  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id?]
+           | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id?]
            | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?]
            | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?]
            | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money]

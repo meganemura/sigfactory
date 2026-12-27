@@ -76,10 +76,12 @@ An attribute type class defined by the app stays `untyped` until `config/sigfact
 ```ruby
 # config/sigfactory.rb
 Sigfactory.attribute_type "TypedId::Type" do |type|
-  { reads: type.id_class, writes: [type.id_class, Integer, String] }
+  { reads: "::#{type.id_class.name}?", writes: [type.id_class, Integer, String] }
 end
 Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
 ```
+
+If casting a blank string returns `nil`, include it in the read type even for a non-null column. A loaded record can hold the cast value before it is saved.
 
 The app still needs RBS for those classes themselves (here `TypedId` and `Money`), as for any class of its own.
 

@@ -117,10 +117,12 @@ LineItem.new.order.note      # エラー: レコードが保存されるまで o
 ```ruby
 # config/sigfactory.rb
 Sigfactory.attribute_type "TypedId::Type" do |type|
-  { reads: type.id_class, writes: [type.id_class, Integer, String] }
+  { reads: "::#{type.id_class.name}?", writes: [type.id_class, Integer, String] }
 end
 Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
 ```
+
+空文字を変換すると `nil` になる場合は、NOT NULL のカラムでも読み取り型に `nil` を含めます。読み込み済みのレコードでは、保存前に変換後の値を読み取れるためです。
 
 ここで指定するクラス自体（この例では `TypedId` と `Money`）の RBS は、他の独自クラスと同様にアプリ側で用意する必要があります。
 

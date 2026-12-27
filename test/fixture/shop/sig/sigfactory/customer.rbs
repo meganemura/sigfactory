@@ -4,7 +4,7 @@ class ::Customer < ::ApplicationRecord
   extend ::Labelled::ClassMethods
 
   def class: () -> singleton(::Customer)
-  def id: () -> ::Customer::Id
+  def id: () -> ::Customer::Id?
   def id=: ((::Customer::Id | ::Integer | ::String)) -> (::Customer::Id | ::Integer | ::String)
   def id?: () -> bool
   def id_changed?: (?from: (::Customer::Id | ::Integer | ::String)?, ?to: (::Customer::Id | ::Integer | ::String)?) -> bool
@@ -330,7 +330,7 @@ class ::Customer < ::ApplicationRecord
                  | (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects])) -> untyped
                  | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def self.group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads])) -> untyped
-  def self.pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
+  def self.pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id?]
                 | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
                 | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
                 | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]
@@ -531,7 +531,7 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
             | (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects])) -> untyped
             | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
+  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id?]
            | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
            | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
            | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]
@@ -704,7 +704,7 @@ class ::Customer::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
             | (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_selects])) -> untyped
             | () { (::Customer) -> boolish } -> ::Array[::Customer]
   def group: (*(:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads | ::Array[:id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Customer::sigfactory_reads])) -> untyped
-  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id]
+  def pluck: [T1, T2] (:id column) -> ::Array[::Customer::Id?]
            | [T1, T2, T3, T4, T5] (:name column) -> ::Array[::String]
            | [T1, T2, T3, T4] (:email | :invite_token column) -> ::Array[::String?]
            | [T1, T2, T3, T4, T5, T6] (:preferences | :settings column) -> ::Array[untyped]

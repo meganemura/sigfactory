@@ -88,7 +88,7 @@ class FactsTest < Minitest::Test
   def test_the_shop_reads_as_its_models_say
     order = Shop.facts.model("Order")
     assert_equal %w[Comment Coupon Customer GiftCoupon LineItem Order Tracking::Scan Tracking::Shipment], Shop.facts.models.map(&:name)
-    assert_equal [["id", "::Order::Id", "::Order::Id | ::Integer | ::String"],
+    assert_equal [["id", "::Order::Id?", "::Order::Id | ::Integer | ::String"],
                   ["status", %("pending" | "paid" | "shipped"), %("pending" | "paid" | "shipped" | :pending | :paid | :shipped)],
                   ["placed_at", "::ActiveSupport::TimeWithZone", "::ActiveSupport::TimeWithZone | ::Time | ::Date"]],
                  order.attributes.values_at(0, 3, 5).map { [_1.name, _1.reads, _1.writes] }

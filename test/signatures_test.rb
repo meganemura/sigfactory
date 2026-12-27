@@ -184,9 +184,9 @@ class SignaturesTest < Minitest::Test
   # The facts of such an app hold no class outside it.
   def test_a_collection_that_is_named_and_not_there_is_written_for
     order = Sigfactory::Signatures.of(Shop.facts.with(outside: nil), bare, Shop.outlines).fetch("order.rbs")
-    assert_includes order, "  extend ::ActiveRecord::Base::ClassMethods[::Order, (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation), ::Order::Id]\n"
+    assert_includes order, "  extend ::ActiveRecord::Base::ClassMethods[::Order, (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation), ::Order::Id?]\n"
     assert_includes order, "  def self.statuses: () -> ::ActiveSupport::HashWithIndifferentAccess[::String, untyped]\n"
-    assert_includes order, "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id]\n"
+    assert_includes order, "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id?]\n"
     assert_includes order, "| ::String | ::Arel::Nodes::t column) -> untyped\n"
   end
 
@@ -399,7 +399,7 @@ class SignaturesTest < Minitest::Test
     facts = Shop.facts.with(models: models)
     ruby = "row = [Order.first!, Comment.first!].sample or raise\nrow.created_at && row.created_at.year\n"
     assert_empty Probe.check(ruby, facts: facts).map(&:to_s)
-    refute_includes order, "%a{pure} def customer_id: () -> ::Customer::Id\n"
+    refute_includes order.lines.take_while { !_1.start_with?("end") }.join, "%a{pure} def customer_id: () -> ::Customer::Id?\n"
   end
 
   # The database holds a NOT NULL column to a value once the row is
@@ -410,7 +410,9 @@ class SignaturesTest < Minitest::Test
   # as the total, is in it: the default is what a new order reads until
   # something assigns, and new takes nil from its caller.
   def test_a_record_from_new_reads_nil_where_a_saved_one_does_not
-    assert_includes order, "  def customer_id: () -> ::Customer::Id\n"
+    assert_includes order, "  def customer_id: () -> ::Customer::Id?\n"
+    assert_includes order, "  def total: () -> ::Money\n"
+    assert_includes order, "  def id: () -> ::Order::Id?\n"
     assert_includes order, <<~RBS
       %a{implemented_by: ::Order}
       interface ::Order::_Unsaved
@@ -600,7 +602,7 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy\n"
     assert_includes collected.fetch("order.rbs"), "class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation\n" \
                                                   "  include ::Enumerable[::Order]\n" \
-                                                  "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id]\n"
+                                                  "  include ::ActiveRecord::Relation::Methods[::Order, ::Order::Id?]\n"
     assert_includes collected.fetch("order.rbs"), "class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Associations::CollectionProxy\n"
   end
 
