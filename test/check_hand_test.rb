@@ -6,6 +6,23 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_no_second_overload_review_without_a_pick
+    Dir.mktmpdir do |root|
+      Dir.mkdir(File.join(root, "test"))
+      File.write(File.join(root, "test/item.rb"), "items.first\n")
+      project = Sigfactory::ScarpProject.allocate
+      requests = []
+      project.define_singleton_method(:returning_nil) { |_| }
+      project.define_singleton_method(:checking_tests) { |_, apart:| }
+      project.define_singleton_method(:added_tests) { ["test/item.rb"] }
+      project.define_singleton_method(:diagnostics) { |_, every: false| requests << every; [] }
+      project.define_singleton_method(:calls) { |_| [] }
+
+      assert_empty CheckHand.test_callers(root, project, [["::Item", :instance, :label]], StringIO.new)
+      assert_equal [true], requests
+    end
+  end
+
   def test_reflective_test_writes_only_ask_about_matching_handwritten_stores
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
