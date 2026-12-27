@@ -343,11 +343,13 @@ module Sigfactory
 
       @inventory: Array[Redefined::Definition]?
 
-      @definitions: Hash[[ String, Integer ], Array[Prism::DefNode]]
+      @definitions: Hash[[ String, Integer ], Array[Prism::DefNode]]?
 
       @last_tree: Prism::ProgramNode?
 
       @last_source: String?
+
+      @guards: Hash[[ String, Integer ], [ Prism::UnlessNode, Prism::CallNode ]]?
 
       attr_reader caller_checks: Set[[ HandLines::Claim, String ]]
 
@@ -393,8 +395,17 @@ module Sigfactory
 
       private
 
-      # Read the source again for each question. Keep one tree and every
-      # definition at a place, since a second one makes a guard ambiguous.
+      # A second call of the same name on the same line makes the site
+      # ambiguous, even when only one of the calls follows a guard.
+      # : (Prism::ProgramNode) -> Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]
+      def adjacent_guards: (Prism::ProgramNode) -> Hash[[ String, Integer ], [ Prism::UnlessNode, Prism::CallNode ]]
+
+      # A path may change between questions. Only the parsed text is shared,
+      # never the evidence about calls or guards at that path.
+      # : (String) -> Prism::ProgramNode
+      def source_tree: (String) -> Prism::ProgramNode
+
+      # Keep every definition at a place, since a second one makes a guard ambiguous.
       # : (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
       def definitions_at: (String, String, Integer) -> [ Prism::ProgramNode, Array[Prism::DefNode] ]
 

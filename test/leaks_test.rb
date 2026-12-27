@@ -1340,6 +1340,17 @@ class LeaksRecordTest < Minitest::Test
     refute check.call(source.sub("list: items", "**items"))
     refute check.call(source.sub("a, b", "n = read; a, b"))
     refute check.call(source.sub("list: items)", "list: items); pair(offset: 0)"))
+
+    # The same text in a second file lacks evidence for the raise.
+    other = calls.last.with(path: "other.rb")
+    text = source.dup
+    roots = Sigfactory::Leaks::Roots.new(calls + [other], [], Set.new, Set.new) { text }
+    assert roots.checked_argument?(claim, "desk.rb", 4)
+    refute roots.checked_argument?(claim, "other.rb", 4)
+    text.sub!("list: items)", "list: items); pair(offset: 0)")
+    refute roots.checked_argument?(claim, "desk.rb", 4)
+    text.replace(source)
+    assert roots.checked_argument?(claim, "desk.rb", 4)
   end
 
   def test_only_the_generated_interface_relaxes_the_readers

@@ -892,9 +892,10 @@ module Sigfactory
     # types, followed through the receiver, the arguments that choose the
     # result, the locals, and the branches of the def around it.
     class Roots
+      # @rbs @guards: Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]?
       # @rbs @last_source: String?
       # @rbs @last_tree: Prism::ProgramNode?
-      # @rbs @definitions: Hash[[String, Integer], Array[Prism::DefNode]]
+      # @rbs @definitions: Hash[[String, Integer], Array[Prism::DefNode]]?
       # @rbs @inventory: Array[Redefined::Definition]?
       # @rbs @literal: Hash[String, Array[Integer]]
       # @rbs @other: Array[Integer]
@@ -916,7 +917,7 @@ module Sigfactory
       def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, unmixed = nil, &text)
         @literal = {}
         @other = []
-        @definitions = {}
+        @definitions = nil
         @unmixed = unmixed
         @nested = nested
         @caller_checks = Set.new
@@ -933,7 +934,7 @@ module Sigfactory
       # @rbs line: Integer
       #: (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of(claim, path, line)
-        tree = Trees.of(@text.call(path) || "").value
+        tree = source_tree(path)
         return [] if claim.kind == "argument" && checked_argument?(claim, path, line)
 
         places = [] #: Array[[String?, String]]
@@ -1236,45 +1237,28 @@ module Sigfactory
       def checked_argument?(claim, path, line)
         return false unless @calls.fetch([path, line, claim.name], []).one?
 
-        tree = Trees.of(@text.call(path) || "").value
-        found = false
-        count = 0
-        walk(tree, tree) do |node, _|
-          count += 1 if node.is_a?(Prism::CallNode) && node.name.to_s == claim.name && (node.message_loc || node.location).start_line == line
-          next unless node.is_a?(Prism::StatementsNode)
+        tree = source_tree(path)
+        guards = @guards ||= adjacent_guards(tree)
+        site = guards[[claim.name, line]] or return false
+        guard, call = site
+        return false unless raises?(guard.statements, path)
+        return false unless call.receiver.nil? || call.receiver.is_a?(Prism::LocalVariableReadNode) || call.receiver.is_a?(Prism::SelfNode)
 
-          node.body.each_cons(2) do |guard, statement|
-            next if statement.is_a?(Prism::MultiWriteNode) && !statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
-            next if statement.is_a?(Prism::MultiWriteNode) && (statement.rest || !statement.rights.empty?)
-            next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, path)
+        value = argument(call, claim)
+        return false unless value.is_a?(Prism::LocalVariableReadNode)
 
-            call = case statement
-                   when Prism::IfNode then statement.predicate
-                   when Prism::LocalVariableWriteNode, Prism::MultiWriteNode then statement.value
-                   else statement
-                   end
-            call = call.left if call.is_a?(Prism::OrNode)
-            next unless call.is_a?(Prism::CallNode) && call.name.to_s == claim.name && (call.message_loc || call.location).start_line == line
-            next unless call.receiver.nil? || call.receiver.is_a?(Prism::LocalVariableReadNode) || call.receiver.is_a?(Prism::SelfNode)
+        first = call.arguments&.arguments&.first
+        if first.is_a?(Prism::KeywordHashNode)
+          return false if claim.number
+          return false unless first.elements.all? { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) }
+          return false unless first.elements.count { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) && item.key.unescaped == claim.parameter } == 1
 
-            value = argument(call, claim)
-            next unless value.is_a?(Prism::LocalVariableReadNode)
-
-            first = call.arguments&.arguments&.first
-            if first.is_a?(Prism::KeywordHashNode)
-              next if claim.number
-              next unless first.elements.all? { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) }
-              next unless first.elements.count { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) && item.key.unescaped == claim.parameter } == 1
-
-              pair = first.elements.first
-              next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.value == value
-            else
-              next unless claim.number == 0 && first == value
-            end
-            found = true if accepts?(guard.predicate, value.name, path, claim.type)
-          end
+          pair = first.elements.first
+          return false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.value == value
+        else
+          return false unless claim.number == 0 && first == value
         end
-        return false unless found && count == 1
+        return false unless accepts?(guard.predicate, value.name, path, claim.type)
 
         @caller_checks << [claim, "#{path}:#{line}"]
         true
@@ -1282,27 +1266,65 @@ module Sigfactory
 
       private
 
-      # Read the source again for each question. Keep one tree and every
-      # definition at a place, since a second one makes a guard ambiguous.
-      #: (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
-      def definitions_at(path, name, line)
+      # A second call of the same name on the same line makes the site
+      # ambiguous, even when only one of the calls follows a guard.
+      #: (Prism::ProgramNode) -> Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]
+      def adjacent_guards(tree)
+        guards = {} #: Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]
+        counts = Hash.new(0) #: Hash[[String, Integer], Integer]
+        walk(tree, tree) do |node, _|
+          if node.is_a?(Prism::CallNode)
+            counts[[node.name.to_s, (node.message_loc || node.location).start_line]] += 1
+          end
+          next unless node.is_a?(Prism::StatementsNode)
+
+          node.body.each_cons(2) do |guard, statement|
+            next if statement.is_a?(Prism::MultiWriteNode) && !statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
+            next if statement.is_a?(Prism::MultiWriteNode) && (statement.rest || !statement.rights.empty?)
+            next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause
+
+            call = case statement
+                   when Prism::IfNode then statement.predicate
+                   when Prism::LocalVariableWriteNode, Prism::MultiWriteNode then statement.value
+                   else statement
+                   end
+            call = call.left if call.is_a?(Prism::OrNode)
+            next unless call.is_a?(Prism::CallNode)
+            guards[[call.name.to_s, (call.message_loc || call.location).start_line]] = [guard, call]
+          end
+        end
+        guards.select { |key, _| counts[key] == 1 }
+      end
+
+      # A path may change between questions. Only the parsed text is shared,
+      # never the evidence about calls or guards at that path.
+      #: (String) -> Prism::ProgramNode
+      def source_tree(path)
         text = @text.call(path) || ""
         tree = @last_tree
-        if tree && @last_source == text && @last_source&.encoding == text.encoding
-          return [tree, @definitions.fetch([name, line], [])]
-        end
+        return tree if tree && @last_source == text && @last_source&.encoding == text.encoding
 
         source = text.dup.freeze
         root = Trees.of(source).value
-        definitions = {} #: Hash[[String, Integer], Array[Prism::DefNode]]
-        walk(root, root) do |node, _|
-          next unless node.is_a?(Prism::DefNode)
-
-          (definitions[[node.name.to_s, node.location.start_line]] ||= []) << node
-        end
+        @guards = nil
         @last_source = source
-        @definitions = definitions
+        @definitions = nil
         @last_tree = root
+      end
+
+      # Keep every definition at a place, since a second one makes a guard ambiguous.
+      #: (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
+      def definitions_at(path, name, line)
+        root = source_tree(path)
+        definitions = @definitions ||= begin
+          index = {} #: Hash[[String, Integer], Array[Prism::DefNode]]
+          walk(root, root) do |node, _|
+            next unless node.is_a?(Prism::DefNode)
+
+            (index[[node.name.to_s, node.location.start_line]] ||= []) << node
+          end
+          index
+        end
         [root, definitions.fetch([name, line], [])]
       end
 
