@@ -52,10 +52,13 @@ module Sigfactory
       MAKES = %i[attr_writer attr_accessor attr].freeze #: Array[Symbol]
       SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
       HANDED = %w[instance_variable_set attr_writer attr_accessor].freeze #: Array[String]
+      # The file filter sees bytes and the template filter sees characters.
+      # Let Prism decide which non-ASCII names are valid in either case.
+      VARIABLE = /@[a-z_[:^ascii:]][\w[:^ascii:]]*/i #: Regexp
       # A text with none of these holds no write.
-      MAY_WRITE = /@[a-z_]\w*\s*(?:[^\w\s]*=|,|\)|in\b)|instance_variable|\battr_|\battr\b|=> *@/i #: Regexp
+      MAY_WRITE = /#{VARIABLE}\s*(?:[^\w\s]*=|,|\)|in\b)|instance_variable|\battr_|\battr\b|=> *@/i #: Regexp
       # A string that may be code that writes a variable.
-      CODE = /@[a-z_]\w*\s*[^\w\s]*=/i #: Regexp
+      CODE = /#{VARIABLE}\s*[^\w\s]*=/i #: Regexp
 
       # @rbs @classes: Classes
       # @rbs @compiled: Compiled
@@ -122,7 +125,9 @@ module Sigfactory
         return false unless @handed.intersect?(line)
 
         word = /(?<!\w)#{Regexp.escape(name.to_s.delete_prefix("@"))}(?![\w?!])/
-        @own.any? { text(_1).match?(word) } || @pages.any? { _1.match?(word) }
+        # Files are read as bytes, while templates are already text.
+        bytes = name.to_s.ascii_only? ? word : Regexp.new(word.source.b)
+        @own.any? { text(_1).match?(bytes) } || @pages.any? { _1.match?(word) }
       end
 
       # Whether a compiled file may write the variable on an object with
