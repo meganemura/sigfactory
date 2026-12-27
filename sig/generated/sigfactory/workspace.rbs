@@ -382,6 +382,11 @@ module Sigfactory
     # : (String) -> bool
     def self.code_kind?: (String) -> bool
 
+    # Rails runs ERB in configuration files and constructs objects for
+    # tags that name classes.
+    # : (String, String) -> bool
+    def self.yaml_code?: (String, String) -> bool
+
     # The text of a file that holds code, or nil.
     # @rbs path: String
     # : (String) -> String?
