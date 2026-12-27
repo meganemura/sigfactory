@@ -6,6 +6,51 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_extra_test_callers_only_add_sample_reviews
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app test sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/draw.rbs", "class Draw\nend\n")
+        File.write("sig/hand/draw.rbs", "class Draw\n  def take: (Integer n) -> bool\nend\n")
+        File.write("app/draw.rb", "class Draw\n  def take(n) = true\nend\nDraw.new.take(1)\n")
+        original = StringIO.new
+        assert_equal 0, CheckHand.run(root, original, StringIO.new), original.string
+        File.write("test/draw_test.rb", <<~RUBY)
+          Draw.new.take("wrong")
+          Draw.new.take([1].take(0).sample)
+          raise "Do not run this file"
+        RUBY
+        out = StringIO.new
+        err = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, err), out.string
+        reviews, other = out.string.lines.partition { _1.include?("Review Array#sample") }
+        assert_equal 1, reviews.size
+        assert_includes reviews.first, "test/draw_test.rb:2:"
+        assert_equal original.string, other.join
+        assert_includes err.string, "1 Ruby files, 0 diagnostics"
+
+        File.write("test/draw_test.rb", "Draw.new.take([1][2])\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review Array#[]"
+
+        File.write("test/draw_test.rb", "Draw.new.take({a: 1}[:b])\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review Hash#[]"
+
+        # A typed call found only in a test cannot discharge a promise.
+        File.write("app/draw.rb", "class Draw\n  def take(n) = true\nend\n")
+        File.write("test/draw_test.rb", "Draw.new.take([1].sample)\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "the checker followed no value"
+        refute_includes out.string, "Review Array#sample"
+      end
+    end
+  end
+
   def test_only_matching_members_are_removed
     generated = <<~RBS
       # café
