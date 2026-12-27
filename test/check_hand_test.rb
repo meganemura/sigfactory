@@ -45,6 +45,38 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_indirect_test_writes_review_only_the_written_variable
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app test sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def initialize: () -> void\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @size: Integer\nend\n")
+        File.write("app/cart.rb", "class Cart\n  def initialize = @size = 1\nend\n")
+        calls = %w[send __send__ public_send].map { |name| "cart.#{name}(OP, KEY, false)" }
+        %w[method public_method].product(["call(KEY, false)", "[KEY, false]", "(KEY, false)", "to_proc.call(KEY, false)"]).each do |lookup, call|
+          calls << "cart.#{lookup}(OP)#{'.' unless call.start_with?('[')}#{call}"
+        end
+        calls.concat(["Kernel.instance_method(OP).bind_call(cart, KEY, false)",
+                      "Kernel.instance_method(OP).bind(cart).call(KEY, false)",
+                      "cart.send(*[OP, KEY, false])", "cart.public_send(OP, *[KEY, false])"])
+        writes = calls.product([":instance_variable_set", '("instance_" "variable_set")'], [":@size", '("@si" "ze")']).map do |call, op, key|
+          call.sub("OP", op).sub("KEY", key)
+        end
+        controls = writes.flat_map do |line|
+          [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "")]
+        end
+        writes << "cart.instance_variable_set(:@size, *values)"
+        controls << "cart.send(*args, :@size, false)" << "cart.method(name).call(:@size, false)"
+        File.write("test/cart_test.rb", (writes + controls).join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews = out.string.lines.grep(/Review instance_variable_set/)
+        assert_equal (1..writes.size).to_a, reviews.map { _1.split(":")[1].to_i }.sort
+      end
+    end
+  end
+
   def test_extra_test_callers_only_add_sample_reviews
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

@@ -369,6 +369,61 @@ module CheckHand
     end.uniq
   end
 
+  def reflective_literal(node)
+    key = unwrapped(node)
+    case key
+    when Prism::SymbolNode, Prism::StringNode then key.unescaped
+    when Prism::InterpolatedStringNode
+      # Prism also uses this node for adjacent string literals.
+      key.parts.map(&:unescaped).join if key.parts.all? { _1.is_a?(Prism::StringNode) }
+    end
+  end
+
+  # Only expand visible arrays. A dynamic splat can shift every
+  # following argument, including the name of the store.
+  def reflective_arguments(call)
+    pending = (call.arguments&.arguments || []).reverse
+    prefix = []
+    while prefix.size < 2 && (arg = pending.pop)
+      if arg.is_a?(Prism::SplatNode)
+        array = unwrapped(arg.expression)
+        break unless array.is_a?(Prism::ArrayNode)
+
+        pending.concat(array.elements.reverse)
+      else
+        prefix << arg
+      end
+    end
+    prefix
+  end
+
+  def reflective_store(call)
+    return unless %i[instance_variable_set send __send__ public_send call [] === bind_call].include?(call.name)
+
+    args = reflective_arguments(call)
+    case call.name
+    when :instance_variable_set
+      reflective_literal(args.first)
+    when :send, :__send__, :public_send
+      reflective_literal(args[1]) if reflective_literal(args.first) == "instance_variable_set"
+    else
+      lookup = unwrapped(call.receiver)
+      if lookup.is_a?(Prism::CallNode) && lookup.name == :to_proc && !lookup.arguments
+        lookup = unwrapped(lookup.receiver)
+      end
+      unbound = call.name == :bind_call
+      if !unbound && lookup.is_a?(Prism::CallNode) && lookup.name == :bind
+        lookup = unwrapped(lookup.receiver)
+        unbound = true
+      end
+      names = unbound ? %i[instance_method public_instance_method] : %i[method public_method]
+      return unless lookup.is_a?(Prism::CallNode) && names.include?(lookup.name)
+      return unless reflective_literal(reflective_arguments(lookup).first) == "instance_variable_set"
+
+      reflective_literal(args[call.name == :bind_call ? 1 : 0])
+    end
+  end
+
   # A reflective write can bypass a typed writer. A name match alone
   # cannot identify the receiver, so ask for review without inferring a type.
   def reflective_writes(root, paths, claims)
@@ -379,23 +434,12 @@ module CheckHand
       next [] unless Sigfactory::TestHelperSelf.test?(path) && Sigfactory::Project.ruby?(path)
 
       text = Sigfactory::Inputs.text(File.join(root, path))
-      next [] unless text.include?("instance_variable_set")
+      next [] unless text.match?(/instance_variable_set|send|method/)
 
       nodes = [Prism.parse(text).value]
       nodes.each { |node| nodes.concat(node.compact_child_nodes) }
       nodes.grep(Prism::CallNode).filter_map do |call|
-        next unless call.name == :instance_variable_set
-
-        key = unwrapped(call.arguments&.arguments&.first)
-        name = case key
-               when Prism::SymbolNode, Prism::StringNode then key.unescaped
-               when Prism::InterpolatedStringNode
-                 # Prism also uses this node for adjacent string literals.
-                 next unless key.parts.all? { _1.is_a?(Prism::StringNode) }
-
-                 key.parts.map(&:unescaped).join
-               else next
-               end
+        name = reflective_store(call) or next
         matches = stores[name]
         next unless matches
 
