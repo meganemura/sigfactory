@@ -333,6 +333,8 @@ module Sigfactory
 
       @class_tests: ClassTests?
 
+      @yield_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
+
       @results: Hash[[ String, Integer ], Results::Result]
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]

@@ -445,10 +445,29 @@ class LeaksTest < Minitest::Test
     assert found.all? { _1[1] == "unread" }
   end
 
+  def test_different_methods_on_one_line_keep_their_own_yields
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def read; yield 1; end; def next_item; yield 2; end
+      end
+    RUBY
+      class Desk
+        def read: () { (String) -> void } -> void
+        def next_item: () { (String) -> void } -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[read next_item].each_with_index do |name, i|
+      matching = rows.select { _1.first == "what Desk##{name} hands its block" }
+      assert_equal ["lib/desk.rb:2"], matching.map { _1[2] }
+      assert_includes matching.first.last, "yield #{i + 1}"
+    end
+  end
+
   def test_same_line_definitions_and_an_edited_source_keep_all_yields
     source = +"def read; yield 1; end; def read; yield 2; end"
     result = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: [])
-    roots = Sigfactory::Leaks::Roots.new([], [result], Set.new, Set.new) { source }
+    roots = Sigfactory::Leaks::Roots.new([], [result, result], Set.new, Set.new) { source }
     claim = Data.define(:owner, :name, :singleton, :type).new("Desk", "read", false, "String")
     2.times do
       rows = roots.yields(claim)

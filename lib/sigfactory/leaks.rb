@@ -901,6 +901,7 @@ module Sigfactory
       # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @yield_sites: Hash[[String?, String, bool], Array[Results::Result]]
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
@@ -926,6 +927,9 @@ module Sigfactory
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.to_h { [[_1.path, _1.line], _1] }
+        # Different methods can start on one line. For each method, visit
+        # that line once: definitions_at returns every matching def there.
+        @yield_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
       end
 
@@ -1006,9 +1010,8 @@ module Sigfactory
       #: (HandLines::Claim) -> Array[[String, String?, String]]
       def yields(claim)
         found = [] #: Array[[String, String?, String]]
-        @results.each_value do |result|
-          next unless result.owner == "::#{claim.owner}" && result.name == claim.name && result.singleton == claim.singleton
-
+        sites = @yield_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+        sites.uniq { [_1.path, _1.line] }.each do |result|
           _, nodes = definitions_at(result.path, claim.name, result.line)
           nodes.each do |node|
             pending = node.compact_child_nodes #: Array[Prism::Node]
