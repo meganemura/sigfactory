@@ -66,6 +66,24 @@ class TypingListTest < Minitest::Test
     end
   end
 
+  def test_overloaded_drafts_keep_the_old_method_without_guessing_a_slot
+    saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
+    hand = { "sig/item.rbs" => <<~RBS }
+      class Item
+        def price: (Integer) -> Integer
+                 | (String) -> String
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sigfactory"))
+      File.write(File.join(dir, "sigfactory/item.rbs"), RBS)
+      rows = TypingList.review(saved, hand, before: dir).fetch(:claims)
+      assert_equal 4, rows.size
+      assert rows.all? { _1[:prior_reason].nil? }
+      assert_equal [[2]] * 4, rows.map { |row| row[:previous].map { _1[:line] } }
+    end
+  end
+
   def test_inventory
     report = TypingList.report(FILES, [RBS], RESULTS, "Item#price" => 7)
     rows = report[:files].fetch("lib/item.rb")
