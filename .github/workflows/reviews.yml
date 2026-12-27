@@ -202,7 +202,7 @@ jobs:
       # written before the exit, and the open job runs always.
       - env:
           BEFORE: ${{ github.event.before }}
-        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --shard ${{ matrix.shard }}/12 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes
+        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --stable-shops --shard ${{ matrix.shard }}/12 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()
