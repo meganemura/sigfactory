@@ -37,6 +37,18 @@ class PendingAssociationsTest < Minitest::Test
     assert_equal({ "Item#order" => "build.rb" }, targets)
   end
 
+  def test_nested_assignment_can_build_an_unsaved_target
+    calls = ["order_attributes = attrs", "assign_attributes(order_attributes: attrs)",
+             "attributes = {order_attributes: attrs}", 'assign_attributes("order_attributes" => attrs)',
+             "assign_attributes(params.permit(order_attributes: [:customer_id]))"]
+    calls.product(["item", "other = item; other"]).each do |call, receiver|
+      targets = {}
+      files = { "form.rb" => "#{receiver}.#{call}" }
+      assert_equal ["Item#order"], Sigfactory::PendingAssociations.found(files, MODELS, targets:).keys
+      assert_equal({ "Item#order" => "form.rb" }, targets)
+    end
+  end
+
   def test_direct_keys_and_unresolved_forms
     ["item.order", "item.order_id == id", "item.update(sku: 'new')", "item.assign_attributes({})",
      "params.permit(:id)", "item[:notes] = text", "item.order_number = 1", "# item.order = nil"].each do |text|

@@ -60,7 +60,7 @@ module Sigfactory
         model.associations.each do |association|
           next if association.collection || association.model.nil?
 
-          keys = [association.name]
+          keys = [association.name, "#{association.name}_attributes"]
           if association.macro == "belongs_to"
             foreign = association.foreign_key
             keys.concat(foreign.is_a?(Array) ? foreign : [foreign])
@@ -91,7 +91,7 @@ module Sigfactory
           # An id change alone can lose the target, but cannot put a
           # newly built record into the cache. Keep looking for that.
           found[subject] ||= path
-          next false unless (unknown && names.include?(nil)) || names.include?(keys.fetch(0))
+          next false unless (unknown && names.include?(nil)) || names.include?(keys.fetch(0)) || names.include?(keys.fetch(1))
 
           targets[subject] = path
           true
