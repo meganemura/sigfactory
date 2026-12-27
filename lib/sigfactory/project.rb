@@ -3501,7 +3501,7 @@ module Sigfactory
       # At a final direct read, a preceding unconditional assignment
       # replaces older values. Keep every nested or later write. Restrict
       # this to literal replacements so the RHS cannot need the old value.
-      if body.type == :begin && body.children.last.type == :lvar
+      if body.type == :begin && body.children.last&.type == :lvar
         name = body.children.last.children.first
         replacement = body.children.reverse.find do |stmt|
           stmt.type == :lvasgn && stmt.children.first == name &&

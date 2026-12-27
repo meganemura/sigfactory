@@ -658,7 +658,7 @@ module Sigfactory
       return false if !definition.names.nil? || definition.label.start_with?("prepend") || Redefined::READ_APART.include?(definition.label)
       return true unless definition.owners.nil? || definition.owners.empty?
 
-      !definition.label.end_with?(" of a computed name") && !texts.fetch(definition.path).byteslice(definition.offset, 12).to_s.match?(/\A(?:class|module)_eval\b/)
+      !definition.label.end_with?(" of a computed name") && !texts.fetch(definition.path).byteslice(definition.offset, 12).to_s.scrub.match?(/\A(?:class|module)_eval\b/)
     end
 
     # Whether what a `*` in a list stands before is a list by its own text.

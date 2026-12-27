@@ -1,0 +1,1 @@
+- `sigfactory` no longer stops at a method whose body holds nothing, as `def go = ()`, or at an `eval` of what a call gives where the text around it is not ASCII, as `eval(euc("こんにちは"))`.
