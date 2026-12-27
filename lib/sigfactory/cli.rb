@@ -298,9 +298,21 @@ module Sigfactory
 
     #: () -> Integer
     def rbs
+      progress = RbsProgress.new(@err, @workspace)
+      @workspace.round_progress = progress
+      progress.watch { generate_rbs(progress) }
+    ensure
+      @workspace.round_progress = nil
+    end
+
+    #: (RbsProgress) -> Integer
+    def generate_rbs(progress)
       project = open_project
+      progress.stage = "reading declarations and app facts"
       declared, facts = declared_facts(project)
+      progress.stage = "generating signatures"
       touched, _, said = write_signatures(project, facts, declared, outlines(project, facts))
+      progress.stage = "reporting signatures"
       touched.each do |path|
         @out.puts "#{File.file?(File.join(@workspace.root, path)) ? "wrote" : "removed"} #{path}"
       end

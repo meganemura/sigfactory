@@ -511,8 +511,8 @@ module Sigfactory
     # needing holds the names whose method cannot run without an argument:
     # Ruby raises on a call written with none, so it runs nothing.
     # @rbs needing: Set[String]
-    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
-    def self.calls(text, names, bare_outside: true, classes: {}, needing: Set.new)
+    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String], ?mailbox: Set[Integer]) -> Array[String]
+    def self.calls(text, names, bare_outside: true, classes: {}, needing: Set.new, mailbox: Set.new)
       # A name can be written with escapes (:"reque\x73t=") or in parts
       # ("req" "uest="), which only the parser reads.
       wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
@@ -530,7 +530,7 @@ module Sigfactory
           # outside every class and module body, whose self is not an
           # object of a library's class where a test runs it.
           runs = node.arguments || !needing.include?(node.name.to_s)
-          found << node.name.to_s if runs && (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes[node.name.to_s])
+          found << node.name.to_s if runs && !mailbox.include?(node.location.start_offset) && (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes[node.name.to_s])
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))
             found << name

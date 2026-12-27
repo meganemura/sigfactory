@@ -2085,6 +2085,12 @@ module Sigfactory
         typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
       classes = on_objects.empty? ? {} : own_writers(on_objects.uniq, every.values, facts) #: Hash[String, Set[String]]
       needing = needing_writers(on_objects.uniq, typed, [*every.values, *uncompiled.values], facts)
+      mailboxes = Set.new #: Set[String]
+      if facts.check_tests && texts.any? { |path, text| path.start_with?("spec/") && text.include?("process") } &&
+          facts.test_libraries&.any? { |lib| lib.outside.any? { |item| item.namespace.name == "RSpec::Rails::MailboxExampleGroup" && item.namespace.defined_methods.any? { !_1.singleton && _1.name == "process" } } }
+        declared_groups = outlines(facts, texts.keys)
+        mailboxes = Workspace.mailboxes(declared_groups, whole, definitions)
+      end
       found.merge!(written_by_templates(compiled, readers.keys, expanded, facts)) { |_, place, _| place } unless readers.empty?
       every.each do |path, text|
         written = compiled.key?(path) ? [] : Outline.writes_on(text, readers.keys, possible: true) #: Array[[String, String?]]
@@ -2109,7 +2115,8 @@ module Sigfactory
         # record. This stands for a file that the check leaves out.
         bare = !(others.key?(path) && %w[spec test].include?(path.split("/").first))
         Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
-        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:).each { found[_1] ||= path }
+        mailbox = Workspace.mailbox_calls(path, text, mailboxes)
+        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:, mailbox:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found
@@ -3430,6 +3437,58 @@ module Sigfactory
       spaces = facts.namespaces.to_h { [_1.name, _1] }
       groups = facts.namespaces.group_by { last.(_1.name) }.except(*written, *facts.constants.map { last.(_1.to_s) })
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
+    end
+
+    # A checked Rails mailbox group answers process itself. A different
+    # body of it or describe can instead run the block on a mailer.
+    #: (Array[Outline::Namespace], Hash[String, String], Array[Redefined::Definition]) -> Set[String]
+    def self.mailboxes(outlines, texts, definitions)
+      groups = outlines.select do |space|
+        space.superclass&.path == "::#{Specs::EXAMPLE_GROUP}" &&
+          space.includes.any? { _1.path.delete_prefix("::") == "RSpec::Rails::MailboxExampleGroup" }
+      end.to_set(&:name)
+      return groups if groups.empty?
+
+      classes = outlines.select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }
+      return Set.new if Specs.written_again?(definitions, texts, classes) || Specs.opened_apart?(definitions)
+      return Set.new if ClosedWorld.constants_given(texts.values, ["RSpec"]).any?
+      # Hooks can extract an example's block and run it again with
+      # another self, even when describe and it have their usual bodies.
+      return Set.new if texts.each_value.any? { _1.include?("example_block") }
+      return Set.new if ClosedWorld.defined_names(definitions, texts, %w[describe it]).any?
+      return Set.new if %w[it describe].any? { group_override(texts, definitions, _1) }
+
+      groups
+    end
+
+    # Count every other process call, even in the same file. Only an
+    # immediate statement in the example runs with the group's self.
+    #: (String, String, Set[String]) -> Set[Integer]
+    def self.mailbox_calls(path, text, groups)
+      places = Set.new #: Set[Integer]
+      return places if groups.empty? || !path.start_with?("spec/") || !text.include?("process")
+
+      Trees.of(text).value.statements.body.each do |group|
+        next unless group.is_a?(Prism::CallNode) && group.name == :describe && ["RSpec", "::RSpec"].include?(group.receiver&.slice)
+        line = Specs.opening(group)
+        next unless line && groups.include?(Specs.name(path, line))
+        block = group.block
+        next unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
+
+        block.body.body.each do |example|
+          next unless example.is_a?(Prism::CallNode) && example.name == :it && !example.receiver
+          body = example.block
+          next unless body.is_a?(Prism::BlockNode) && body.body.is_a?(Prism::StatementsNode)
+
+          body.body.body.each do |statement|
+            call = statement.is_a?(Prism::LocalVariableWriteNode) ? statement.value : statement
+            next unless call.is_a?(Prism::CallNode) && call.name == :process && !call.receiver && !call.block
+
+            places << call.location.start_offset
+          end
+        end
+      end
+      places
     end
 
     # A helper inherited from the outer group still runs on an instance
@@ -5672,6 +5731,7 @@ module Sigfactory
     end
 
     attr_reader :inference_round #: Integer?
+    attr_writer :round_progress #: RbsProgress?
 
     # What the rules said of the written lines in a settle with judged.
     attr_reader :judged #: Leaks::Judged?
@@ -6378,6 +6438,7 @@ module Sigfactory
       end
       loop do
         @inference_round = rounds + 1
+        @round_progress&.advance(rounds + 1)
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
@@ -6877,6 +6938,7 @@ module Sigfactory
         project.locals_at(local_notes.notes)
       end
       @inference_round = nil
+      @round_progress&.advance(nil)
       if judged
         # The files stay as the run that settled left them.
         # What the checker says before that is what the leaks are read from,
@@ -6931,14 +6993,21 @@ module Sigfactory
         inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
         # A gem's tests and scripts can reopen a class even though left_out
         # limits inference to the checked directories.
-        outside = other_texts(whole.keys)
+        # A Ruby script containing just a constant assignment can look
+        # like a settings file. It can still replace a guard namespace.
+        scripts = code_texts.first.slice(*tool_files.to_a).select do |path, text|
+          (RUBY_NAMES.include?(File.basename(path)) || path.start_with?("bin/", "exe/", "script/")) &&
+            text.match?(/\b[A-Z]\w*\s*(?:\|\||&&)?=/) && Trees.of(text).success?
+        end
+        outside = scripts.merge(other_texts(whole.keys))
         outside_writes = Leaks.outside_writes(outside)
-        sources = plain? ? outside.merge(whole) : whole
+        sources = (plain? ? outside : scripts).merge(whole)
         inventory = Redefined.definitions(sources)
         parents, nested, unmixed = Leaks.entry_classes(hierarchy.parents, sources.values, nested)
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
-        @judged = Leaks::Judged.new(outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        dynamic_constants = sources.each_value.any? { _1.match?(/\b(?:remove_const|const_missing|const_set|autoload)\b/) }
+        @judged = Leaks::Judged.new(dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
