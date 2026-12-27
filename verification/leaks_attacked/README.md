@@ -103,3 +103,13 @@ This head reads a file again whose whole text is the assignment of a constant, w
 - The 36 that are left are such a text under an ending that Ruby does not read by itself (as `.txt`, `.conf`, `.ini`, `.tt`, `.env.local`, `.podspec`, `.god`) or under a rarer template's (`.jb`, `.arb`, `.axlsx`, `.prawn`, `.ruby`). One more statement in the file brings the row back.
 - 9 of the 11 files that say nothing of the class leave the row away, `RAILS_ENV=development` in `.env` among them. `Card=1` in `.env` and a `===` of another class in `docs/` bring a row that is not needed.
 - `qualified.rb` misses 19 forms in place of 26: the 7 files at its end are listed. The seven older files and two booted copies of the shop say what they said, and so does a copy with an `.env`, a `Dangerfile`, and an example in `docs/` that assign constants of their own.
+
+## At 5ba0c3470 and the four changes beside it
+
+`writes.rb` holds 43 forms of a wrong value written to a variable with a hand-written type, most of them one beside another.
+The change names the line of each such write in place of a row with no line.
+In four forms the row now names the class's own write alone, though a module, or a class below, writes a value of the same type: `and in a module`, `and in two modules`, `and in a module of the class below`, `and below, may be nil`. Before, a row with no line stood for all of them.
+The other forms keep a row for every write that had one.
+
+The eight older files give the same rows before and after the five changes, and so do two booted copies of the shop.
+In 14 of 14 places where a report took an earlier answer of the checker again, a new run of the checker gave the same bytes.
