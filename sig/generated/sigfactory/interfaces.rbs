@@ -740,8 +740,8 @@ module Sigfactory
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
     # @rbs held: Hash[Array[String], String] -- see names
-    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?held: Hash[Array[String], String]) -> [Hash[Row, String], Hash[Row, String]]
-    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?held: Hash[Array[String], String]) -> [ Hash[Row, String], Hash[Row, String] ]
+    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?literal_may: ^(String, String) -> bool, ?held: Hash[Array[String], String]) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?literal_may: ^(String, String) -> bool, ?held: Hash[Array[String], String]) -> [ Hash[Row, String], Hash[Row, String] ]
 
     # The rows to ask the checker about next, and the decisions on those that
     # it took away.
@@ -830,6 +830,8 @@ module Sigfactory
 
       @scope: Prism::node
 
+      @wrapped: bool
+
       @value: Prism::node?
 
       # The checker counts a column in characters. The block says whether a
@@ -856,6 +858,12 @@ module Sigfactory
       # @rbs &own: (Prism::CallNode) -> bool
       # : () { (Prism::CallNode) -> bool } -> bool
       def settled?: () { (Prism::CallNode) -> bool } -> bool
+
+      # A direct call in an example can pass a literal to the wrong
+      # parameter. Leave helpers, rescues and nested blocks alone: the
+      # caller may be testing the exception itself.
+      # : () -> bool
+      def example_literal?: () -> bool
 
       # The one call of the name that starts at the place.
       # @rbs name: String

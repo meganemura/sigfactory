@@ -1135,8 +1135,8 @@ module Sigfactory
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
     # @rbs held: Hash[Array[String], String] -- see names
-    #: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?held: Hash[Array[String], String]) -> [Hash[Row, String], Hash[Row, String]]
-    def self.refuted(rows, lines, calls:, doubted:, texts:, makes:, everyone:, may:, own:, held: {})
+    #: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool, ?literal_may: ^(String, String) -> bool, ?held: Hash[Array[String], String]) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted(rows, lines, calls:, doubted:, texts:, makes:, everyone:, may:, own:, literal_may: may, held: {})
       found = {} #: Hash[Row, String]
       looser = {} #: Hash[Row, String]
       return [found, looser] if lines.empty?
@@ -1173,9 +1173,10 @@ module Sigfactory
           named = rows.select { asked.call(_1, taken) }
           next named.each { found[_1] ||= "the checker does not say what the call at #{place} reaches" } if (named & here).empty?
 
-          sure = !line.column.zero? && (named & here).all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
+          example = line.path.match?(TESTS)
+          sure = !line.column.zero? && (named & here).all? { _1.flag.nil? } && !line.plain && (example ? line.path.start_with?("test/", "spec/") && around.example_literal? : !around.guarded) && around.starts.none? { doubted.include?([line.path, _1]) } &&
                  around.settled?(&given) &&
-                 (named & here).all? { !_1.later && refuses?(_1.decision.asks, _1.first, passed.to_s, may) }
+                 (named & here).all? { !_1.later && refuses?(_1.decision.asks, _1.first, passed.to_s, example ? literal_may : may) }
           (named & here).each { |row| let(row, passed) ? looser[row] = LET : found[row] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
         elsif (name = line.message[UNFIT, 1]) && !line.gone && !(named = here.select { !_1.decision.given.empty? || _1.decision.body == BODIES.last }).empty?
           node = around.called(name)
@@ -1331,6 +1332,7 @@ module Sigfactory
       attr_reader :guarded #: bool
 
       # @rbs @value: Prism::node?
+      # @rbs @wrapped: bool
       # @rbs @scope: Prism::node
       # @rbs @place: [Integer, Integer]
       # @rbs @calls: Array[Prism::CallNode]
@@ -1352,6 +1354,7 @@ module Sigfactory
       def initialize(tree, line, column, &plain)
         @starts = [] #: Array[Integer]
         @guarded = false
+        @wrapped = false
         @scope = tree
         @value = nil
         @place = [line, column] #: [Integer, Integer]
@@ -1366,10 +1369,10 @@ module Sigfactory
             @starts << location.start_line
             @calls << node
             @guarded ||= !node.block.nil? && within?(node.block.location) && !plain.call(node)
-          when Prism::LambdaNode then @guarded = true
+          when Prism::LambdaNode, Prism::RescueModifierNode then @guarded = @wrapped = true
           when Prism::SuperNode, Prism::ForwardingSuperNode then @starts << location.start_line
-          when Prism::BeginNode then @guarded ||= !node.rescue_clause.nil? || Needs.escapes?(node.ensure_clause)
-          when Prism::RescueModifierNode then @guarded = true
+          when Prism::BeginNode
+            @guarded = @wrapped = true if node.rescue_clause || Needs.escapes?(node.ensure_clause)
           when Prism::DefNode then @scope = node
           when Prism::ArgumentsNode then @value ||= argument(node, @place)
           end
@@ -1391,6 +1394,43 @@ module Sigfactory
       def settled?(&own)
         value = @value
         !value.nil? && value?(value, &own)
+      end
+
+      # A direct call in an example can pass a literal to the wrong
+      # parameter. Leave helpers, rescues and nested blocks alone: the
+      # caller may be testing the exception itself.
+      #: () -> bool
+      def example_literal?
+        return false if @wrapped
+
+        value = @value
+        return false unless value.is_a?(Prism::IntegerNode) || value.is_a?(Prism::StringNode) || value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::FloatNode)
+
+        owner, call = @calls.last(2)
+        scope = @scope
+        if scope.is_a?(Prism::DefNode)
+          return false unless !scope.receiver && scope.name.to_s.start_with?("test_") && @calls.one?
+          return false if Trees.nodes(scope).any? { _1.is_a?(Prism::CallNode) && %i[skip pending].include?(_1.name) }
+          body = scope.body
+          return body.is_a?(Prism::StatementsNode) && body.body.include?(owner)
+        end
+        return false unless call && owner && !owner.receiver && %i[test it specify].include?(owner.name)
+        return false unless @calls.take(@calls.size - 2).all? do |group|
+          next false unless %i[describe context].include?(group.name) && [nil, "RSpec", "::RSpec"].include?(group.receiver&.slice)
+
+          args = group.arguments
+          !args || Trees.nodes(args).none? { _1.is_a?(Prism::SymbolNode) && %w[pending skip].include?(_1.unescaped) }
+        end
+
+        block = owner.block
+        return false unless block.is_a?(Prism::BlockNode)
+        return false if Trees.nodes(owner).any? do |node|
+          (node.is_a?(Prism::CallNode) && %i[skip pending].include?(node.name)) ||
+            (node.is_a?(Prism::SymbolNode) && %w[skip pending].include?(node.unescaped))
+        end
+
+        body = block.body
+        body.is_a?(Prism::StatementsNode) && body.body.include?(call)
       end
 
       # The one call of the name that starts at the place.

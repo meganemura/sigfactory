@@ -306,6 +306,21 @@ class InterfacesTest < Minitest::Test
     assert_equal [["::Q#m"], {}], [gone.keys.map(&:key), looser]
   end
 
+  def test_only_a_direct_literal_in_a_test_body_can_show_the_mismatch
+    example = lambda do |text|
+      Interfaces::Around.of(text, 1, text.index("7")) { false }.example_literal?
+    end
+    ["def test_one; m(7); end", "test 'one' do; m(key: 7); end",
+     "it('one') { Order.new.m(7) }", "specify { m(7) }", "RSpec.describe Q do; context 'nested' do; it { m(7) }; end; end"].each { |text| assert example.call(text), text }
+    ["def test_skip; skip; m(7); end", "def self.test_one; m(7); end", "def helper; it { m(7) }; end",
+     "def helper; m(7); end", "def test_one; m(7) rescue nil; end",
+     "test 'one' do; assert_raises { m(7) }; end", "it { expect { m(7) }.to raise_error }",
+     "it { m(7) if ready }", "it { n(m(7)) }", "test('x') { -> { m(7) } }",
+     "it do; m(7); rescue; nil; end", "def test_m; m(7); rescue; nil; end",
+     "it { pending; m(7) }", "it(:skip) { m(7) }", "RSpec.describe Q, :pending do; it { m(7) }; end", "other.test { m(7) }", "it { m(7.to_s) }",
+     "-> { it { m(7) } }", "begin; it { m(7) }; rescue; end", "def test_one; it { m(7) }; end"].each { |text| refute example.call(text), text }
+  end
+
   def test_any_other_line_takes_the_interface_away
     may = "the value passed at c.rb:2 may have what the body asks for, though its type does not show it"
     assert_equal may, refuted(line: 2, answers: [["::Integer", "name"]])

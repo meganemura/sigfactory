@@ -78,6 +78,7 @@ module Sigfactory
     :evaluations, #: Hash[String, Array[String]]
     :nil_answers, #: Array[String]?
     :class_answers, #: Array[String]?
+    :literal_answers, #: Hash[String, Array[String]]?
     :other_holders, #: Array[String]
     :odd_defaults, #: Array[String]?
     :library_writes, #: Hash[String, String]?
@@ -103,7 +104,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 145 #: Integer
+    FORMAT = 146 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1302,6 +1303,7 @@ end
         evaluations: evaluations,
         nil_answers: nil_answers,
         class_answers: class_answers,
+        literal_answers: literal_answers,
         other_holders: other_holders,
         odd_defaults: odd_defaults,
         library_writes: library_writes,
@@ -1451,6 +1453,7 @@ end
           name_definers: each("name_definers") { _1.name_definer },
           evaluations: fetch("evaluations", Hash).to_h { |place, held| [place, Reader.new(held, "facts.evaluations[#{place.inspect}]").as(Array).map { |one| Reader.new(one, "facts.evaluations[#{place.inspect}]").as(String) }] },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
+          literal_answers: self["literal_answers"].value.nil? ? nil : fetch("literal_answers", Hash).keys.to_h { |name| [name, self["literal_answers"].names(name)] },
           class_answers: self["class_answers"].value.nil? ? nil : each("class_answers") { _1.as(String) },
           other_holders: each("other_holders") { _1.as(String) },
           odd_defaults: self["odd_defaults"].value.nil? ? nil : each("odd_defaults") { _1.as(String) },
