@@ -274,14 +274,30 @@ the application should reject the excluded values. Remove redundant
 promises. A changed revision requires fresh generation, comparisons and leak
 checks. Run the same tests with the original seed and compare failing names.
 
+## Timing
+
+Give a range for the first useful report separately from the time left
+for verification. Keep the deadline separate from the estimate. If estimates
+lack evidence, say so and name the next observation, such as round three.
+Read progress from `baseline.log` when available. Use comparable app sizes,
+completed round times and the historical range of round counts. Revisit
+the estimate if the run outlasts that range. Without round timings, use
+comparable completed runs or leave the estimate unknown.
+
+Estimate drafting from remaining places and observed places per minute.
+Use the longest remaining concurrent task and add the work that must follow.
+Reserve time for checking, leak analysis and the suite. Never count a
+running command as complete. Save the last complete outputs separately
+from work in progress.
+
 ## Run record
 
 Append one row per trial to the private record. At each checkpoint save the
 last verified revision and any pending measurements separately. Use one
 wall clock. Record setup time separately and stop work at minute 60.
 
-| Revision and change | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Revision and change | 10 min | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup | Startup / inference / drafting / checks (s) | First estimate / actual | Largest timing error | Longest silence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Report `types.total - types.untyped` over the fixed `types.total` before
 and after, with separate class, interface and void counts. The
