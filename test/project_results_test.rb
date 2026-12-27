@@ -1156,10 +1156,17 @@ end
     calls = [call.(3, "annotate", [["int", "::Integer"], ["hash", "::Hash[::Symbol, ::Integer]"]], {}),
              call.(4, "keyed", [], { "data" => "::Hash[::Symbol, untyped]", "other" => "::String" }),
              call.(5, "annotate", [["int", "::Integer"], ["hash", "::Hash[::Symbol, (::Integer | ::Array[::Symbol])]"]], {})]
+    text = text.ljust(Sigfactory::Trees::SHORT)
     found = Sigfactory::ScarpProject.unread_hashes(text, calls)
     assert_equal [["int", "::Integer"], ["hash", "untyped"]], found[0].arguments
     assert_equal({ "data" => "untyped", "other" => "::String" }, found[1].keywords)
     assert_equal calls[2], found[2]
+
+    changed = calls[1].with(keywords: { "data" => "::Hash", "other" => "::Integer" })
+    again = Sigfactory::ScarpProject.unread_hashes(text, [changed])
+    assert_equal [{ "data" => "untyped", "other" => "::Integer" }], again.map(&:keywords)
+    text.sub!("{ key: x }", "{ key: 1 }")
+    assert_equal [changed], Sigfactory::ScarpProject.unread_hashes(text, [changed])
   end
 
   # The document shows `k.new(**)` as a call with no argument, and what the
