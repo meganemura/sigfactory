@@ -253,6 +253,9 @@ Greeting parameter person of method heading has an interface alone, ::Sigfactory
 
 ## `sigfactory assumed [--json] [PATH ...]`
 
+To keep the assumptions, leaks and their groups in one run, see
+[the combined JSON report](../premise-roots.md#keep-the-evidence-behind-each-group).
+
 Lists what `check` let pass on something it took for granted and cannot show. Nothing in the list is an error.
 
 First come the types of library methods that sigfactory ships and the app gets, one line for each thing such a type takes for granted (see [Library methods with a checked type](../signatures/README.md#library-methods-with-a-checked-type)):

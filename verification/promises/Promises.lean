@@ -2385,3 +2385,42 @@ theorem first_break_in_combined {p : Program} {pr : Promises} {lines : Flow.Line
 end Sigfactory.Promises
 
 #print axioms Sigfactory.Promises.first_break_in_combined
+
+namespace Sigfactory.Promises.Flow
+
+/-- The first statement checks the one argument (a singleton list) or
+    every rest argument. A failed check raises before any body read.
+    Subsequent assignments have their own obligations. -/
+def enter (accepted : Ty) : List Cls → Option (List Cls)
+  | [] => some []
+  | c :: cs => if c ∈ accepted then (enter accepted cs).map (c :: ·) else none
+
+theorem reads_after_entry {accepted written : Ty} {args values : List Cls}
+    (sound : ∀ c ∈ accepted, c ∈ written) (passed : enter accepted args = some values) :
+    values = args ∧ ∀ c ∈ values, c ∈ written := by
+  induction args generalizing values with
+  | nil =>
+    simp [enter] at passed
+    subst values
+    simp
+  | cons c cs ih =>
+    simp only [enter] at passed
+    split at passed
+    · rename_i ok
+      cases rest : enter accepted cs with
+      | none => simp [rest] at passed
+      | some tail =>
+        simp [rest] at passed
+        subst values
+        obtain ⟨rfl, safe⟩ := ih rest
+        exact ⟨rfl, fun x hx => (List.mem_cons.mp hx).elim
+          (fun eq => eq.symm ▸ sound c ok) (safe x)⟩
+    · contradiction
+
+theorem needs_unchanged_input :
+    enter [2] [2] = some [2] ∧ (3 : Cls) ∉ [2] := by decide
+
+end Sigfactory.Promises.Flow
+
+#print axioms Sigfactory.Promises.Flow.reads_after_entry
+#print axioms Sigfactory.Promises.Flow.needs_unchanged_input
