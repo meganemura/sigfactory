@@ -23,6 +23,8 @@ class SetUpTest < Minitest::Test
     assert stubbed.call("Meter.stub(name, nil)")
     assert stubbed.call("allow(Meter).to receive(:new)", true)
     refute stubbed.call("receive(data)")
+    refute stubbed.call("<%= receive(data) %>")
+    assert stubbed.call("<%= receive(data) %>", true)
     refute stubbed.call("Meter.stubs(:default)")
     refute stubbed.call("stub_const(Parcel, :Other, replacement)")
   end

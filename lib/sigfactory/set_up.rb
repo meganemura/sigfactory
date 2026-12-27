@@ -61,7 +61,7 @@ module Sigfactory
     def self.helper_stubbed?(texts, name, target, rspec:)
       held = [name, "new", "allocate"]
       texts.any? do |text|
-        next false unless text.match?(/\b(?:stub|stubs|expects|receive|stub_const|define_singleton_method)\b/)
+        next false unless text.match?(/\b(?:stub|stubs|expects|stub_const|define_singleton_method)\b/) || (rspec && text.match?(/\breceive\b/))
 
         tree = Trees.of(text)
         !tree.success? || Trees.nodes(tree.value).any? do |node|
