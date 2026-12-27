@@ -453,7 +453,7 @@ module Sigfactory
       :openings #: Hash[String, String]
     )
 
-    # A keyword required with the same absolute type in every overload
+    # A keyword with the same required type across caller overloads
     # can be checked without selecting a particular overload.
     #: (HandLines::Claim, RBS::Source::RBS) -> bool
     def self.shared_keyword?(claim, source)
@@ -464,10 +464,21 @@ module Sigfactory
       member = locator.find(line: claim.line, column: claim.column).grep(RBS::AST::Members::MethodDefinition).first
       return false unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.size > 1 && !member.overloading?
 
-      member.overloads.all? do |overload|
+      # The synthetic block returning the body-only marker checks the
+      # implementation. Its untyped slot is not another caller contract.
+      checked = false
+      member.overloads.each do |overload|
         function = overload.method_type.type
-        function.is_a?(RBS::Types::Function) && function.required_keywords[name.to_sym]&.type&.to_s == claim.type
+        return false unless function.is_a?(RBS::Types::Function)
+        slot = function.required_keywords[name.to_sym]&.type
+        block = overload.method_type.block
+        next if slot.is_a?(RBS::Types::Bases::Any) && block&.required && block.type.is_a?(RBS::Types::UntypedFunction) &&
+                block.type.return_type.to_s == "::#{Interfaces::NAMESPACE}::#{Interfaces::ALONE}"
+
+        return false unless slot && slot.to_s == claim.type
+        checked = true
       end
+      checked
     end
 
     # A method's own unbounded variable accepts the value supplied at

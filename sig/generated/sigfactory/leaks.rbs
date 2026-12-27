@@ -224,7 +224,7 @@ module Sigfactory
       def members: () -> [ :variables, :openings ]
     end
 
-    # A keyword required with the same absolute type in every overload
+    # A keyword with the same required type across caller overloads
     # can be checked without selecting a particular overload.
     # : (HandLines::Claim, RBS::Source::RBS) -> bool
     def self.shared_keyword?: (HandLines::Claim, RBS::Source::RBS) -> bool

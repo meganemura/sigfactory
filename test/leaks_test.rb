@@ -1087,6 +1087,20 @@ class LeaksTest < Minitest::Test
     refute check.call(given)
   end
 
+  def test_shared_keyword_distinguishes_the_body_only_block_from_caller_overloads
+    check = lambda do |extra|
+      text = "class Desk\n  def invite: (room: ::String) -> void | #{extra} -> void\nend\n"
+      claim = Sigfactory::HandLines.claims("desk.rbs" => text).first
+      Sigfactory::Leaks.shared_keyword?(claim, Sigfactory::HandLines.source("desk.rbs", text))
+    end
+    assert check.call("(room: untyped) { (?) -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: untyped) ?{ (?) -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: untyped) { (?) -> ::Other::for_the_body_alone }")
+    refute check.call("(room: untyped) { () -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: ::Integer) { (?) -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> void | (room: ::Integer)")
+  end
+
   def test_shared_keyword_requires_the_same_required_type_in_every_overload
     check = lambda do |second|
       text = "class Desk\n  def invite: (room: ::String) -> void | (#{second}) -> void\nend\n"

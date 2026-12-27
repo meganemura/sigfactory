@@ -1,0 +1,1 @@
+- Distinguish the synthetic body-only block from caller overloads when checking required mailer keywords in `assumed --leaks`.
