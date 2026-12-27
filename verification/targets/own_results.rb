@@ -159,7 +159,7 @@ module OwnResults
   end
 
   def self.sh(dir, *command)
-    out, status = Open3.capture2e({ "BUNDLE_GEMFILE" => nil }, *command, chdir: dir)
+    out, status = Open3.capture2e({ "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => nil }, *command, chdir: dir)
     [out, status.success?]
   end
 

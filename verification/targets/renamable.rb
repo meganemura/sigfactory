@@ -290,7 +290,8 @@ module Renamable
     command += ["--templates", templates] if templates
     pending = asked.dup
     err = +""
-    status = Open3.popen3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command) do |stdin, stdout, stderr, wait|
+    # Bundler 4 can otherwise use the parent lockfile with the child Gemfile.
+    status = Open3.popen3({ "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command) do |stdin, stdout, stderr, wait|
       stdin.close
       reader = Thread.new { stderr.read }
       stdout.each_line do |line|

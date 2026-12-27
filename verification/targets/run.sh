@@ -108,7 +108,7 @@ if [[ ! -f $booted/.prepared ]]; then
   esac
   (
     cd "$booted"
-    unset BUNDLE_GEMFILE
+    unset BUNDLE_GEMFILE BUNDLE_LOCKFILE
     bundle config set --local path "$work/bundle"
     cp Gemfile.lock "$work/lock-$commit"
     if [[ -d $work/anchored-$commit ]]; then
@@ -168,7 +168,7 @@ if [[ ! -f $shop/.prepared && $(rails_of "$static/Gemfile.lock") != "$(rails_of 
   cp "$here/shop.gemfile" "$shop/Gemfile"
   (
     cd "$shop"
-    unset BUNDLE_GEMFILE
+    unset BUNDLE_GEMFILE BUNDLE_LOCKFILE
     bundle config set --local path "$work/bundle"
     BUNDLE_FROZEN=true bundle install --quiet
   )
@@ -185,7 +185,7 @@ if [[ ! -f $shop/.prepared ]]; then
   have=$(sed -n 's/^    globalid (\(.*\))$/\1/p' "$shop/Gemfile.lock")
   (
     cd "$shop"
-    unset BUNDLE_GEMFILE
+    unset BUNDLE_GEMFILE BUNDLE_LOCKFILE
     bundle config set --local path "$work/bundle-shop"
     if [[ -n $wanted && $wanted != "$have" ]]; then
       printf '\ngem "globalid", "%s"\n' "$wanted" >> Gemfile
@@ -210,7 +210,7 @@ status=0
   # target on another database does not lock sqlite3, so the shop's bundle
   # comes after it. The child activates each locked gem at its version, so
   # the order only decides the gems that the target does not lock.
-  bundle_dir() { (cd "$1" && unset BUNDLE_GEMFILE && bundle exec ruby -e 'print Gem.dir'); }
+  bundle_dir() { (cd "$1" && unset BUNDLE_GEMFILE BUNDLE_LOCKFILE && bundle exec ruby -e 'print Gem.dir'); }
   GEM_PATH=$(bundle_dir "$booted"):$(bundle_dir "$shop"):$(gem env gempath)
   export GEM_PATH
   bash verification/pipeline/run.sh "$static" "$cache" "$output"

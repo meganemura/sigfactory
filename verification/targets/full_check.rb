@@ -23,7 +23,7 @@ module FullCheck
     switches = tests ? [*SWITCHES, "check_tests"] : SWITCHES
     config = File.join(app, "config/sigfactory.rb")
     File.open(config, "a") { |file| file.puts "", *switches.map { "Sigfactory.#{_1} = true" } }
-    env = { "SIGFACTORY_CHECKER" => "scarp", "BUNDLE_GEMFILE" => nil }
+    env = { "SIGFACTORY_CHECKER" => "scarp", "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => nil }
     system(env, "bundle", "exec", "sigfactory", "facts", chdir: app, out: File::NULL, exception: true)
     facts = JSON.parse(File.read(File.join(app, ".sigfactory/facts.json")))
     settings = facts.slice(*switches)

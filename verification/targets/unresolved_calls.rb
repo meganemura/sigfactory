@@ -89,7 +89,7 @@ module UnresolvedCalls
   # Gemfile names, tydy's own unless the caller gives the app's.
   def self.steep_calls(root, tydy, gemfile = nil)
     script = 'require "tydy"; require "json"; print JSON.generate(Tydy::SteepCalls.check(ARGV.fetch(0)).json)'
-    out, err, status = Open3.capture3({ "BUNDLE_GEMFILE" => gemfile || "#{tydy}/Gemfile" }, "bundle", "exec", "ruby", "-I#{tydy}/lib", "-e", script, root)
+    out, err, status = Open3.capture3({ "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => gemfile || "#{tydy}/Gemfile" }, "bundle", "exec", "ruby", "-I#{tydy}/lib", "-e", script, root)
     abort "Steep's calls failed in #{root}:\n#{err.lines.last(10).join}" unless status.success?
     JSON.parse(out)
   end

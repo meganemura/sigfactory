@@ -11,6 +11,31 @@ require_relative "renamable"
 class RenamableTest < Minitest::Test
   include Hegel::Syntax::Methods
 
+  def test_refs_does_not_inherit_the_parent_lockfile
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/refs")
+      File.write("#{dir}/bundle", <<~'SH')
+        #!/bin/sh
+        printf '%s\n' "$BUNDLE_GEMFILE" "${BUNDLE_LOCKFILE-unset}" > "$BUNDLE_GEMFILE.env"
+        echo '{"method":"Box#get","exit":0,"lines":[]}'
+      SH
+      File.chmod(0o755, "#{dir}/bundle")
+      path = ENV.fetch("PATH")
+      lock = ENV["BUNDLE_LOCKFILE"]
+      begin
+        ENV["PATH"] = "#{dir}#{File::PATH_SEPARATOR}#{path}"
+        ENV["BUNDLE_LOCKFILE"] = "#{dir}/parent.lock"
+        method = Renamable::Method.new("Box#get", "box.rb", 1)
+        Renamable.ask([[method, 0]], dir, root: dir, calls: "#{dir}/calls.json", tydy: dir)
+        assert_equal ["#{dir}/Gemfile", "unset"], File.readlines("#{dir}/Gemfile.env", chomp: true)
+        assert_equal "#{dir}/parent.lock", ENV["BUNDLE_LOCKFILE"]
+      ensure
+        ENV["PATH"] = path
+        ENV["BUNDLE_LOCKFILE"] = lock
+      end
+    end
+  end
+
   def test_calls_keep_an_unknown_receiver_on_either_branch
     Dir.mktmpdir do |dir|
       root = File.join(dir, "checked")
