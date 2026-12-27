@@ -62,7 +62,9 @@ module DraftWatch
               DraftWatch.request(mode, dir, output.path, query.path)
             end
           else
-            DraftWatch.request(mode, dir, output.path)
+            DraftWatch.request(mode, dir, output.path) do
+              DraftWatch.prepare_signatures(self) if mode == "group" && ENV["CHECK_HAND_EARLY"] == "1"
+            end
           end
         end
       end
@@ -214,6 +216,14 @@ module DraftWatch
     @choice_project ||= Sigfactory::Project.new(root)
   end
 
+  # While scarp checks the app, update only signatures in an existing
+  # service. The real request still compares all inputs and checks Ruby.
+  def prepare_signatures(project)
+    @choice_project&.read_as(project)&.refused_by_choice({})
+  rescue StandardError
+    @choice_project = nil
+  end
+
   def end_worker
     return unless @worker
 
@@ -309,6 +319,7 @@ module DraftWatch
     @pending&.finish
     @writer.puts [mode, root, file, filter].compact.join("\t")
     @writer.flush
+    yield if block_given?
     @pending&.pause if mode == "skip"
     status = @reader.gets
     throw :absent_call, nil if filter && status == "3\n"
