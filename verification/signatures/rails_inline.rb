@@ -6,7 +6,7 @@ require "open3"
 require "set"
 require "optparse"
 require "rbs"
-require_relative "../../lib/sigfactory/tree_digest"
+require_relative "../dependencies/tree_digest"
 
 module RailsInline
   class Source
@@ -46,8 +46,8 @@ module RailsInline
       end
       row = {path: @path, line: node.location.start_line, key:, visibility:, kind:, types:, invalid:}
       @rows << row
-      row[:digest] = Sigfactory::TreeDigest.of(node, @encoding) if kind == :def
-    rescue Sigfactory::TreeDigest::Unknown => e
+      row[:digest] = TreeDigest.of(node, @encoding) if kind == :def
+    rescue TreeDigest::Unknown => e
       row[:reason] = e.message
     end
 
