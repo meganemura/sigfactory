@@ -1,0 +1,1 @@
+- Test checks now recheck assignments when the checker points at the equals sign. A possible nil receiver alone no longer causes a finding, while a misspelled writer or an incompatible value still does.
