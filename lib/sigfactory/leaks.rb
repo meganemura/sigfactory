@@ -666,6 +666,7 @@ module Sigfactory
       # @rbs @judged: Judged
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
+      # @rbs @assignments: Hash[[String, bool], Array[Results::Assignment]]?
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
       # @rbs @fills: Array[[Parameters::Call, Array[String]]]?
 
@@ -808,6 +809,32 @@ module Sigfactory
           return rows << ["early", at, reason || "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"]
         end
 
+        if claim.kind == "store"
+          # A wider type can also come from a rule with no matching write.
+          # Keep the unlocated warning for any arm the assignments do not explain.
+          writes = @assignments ||= @judged.seen[2].group_by do |write|
+            [write.name, write.singleton] #: [String, bool]
+          end
+          missing = extra
+          elsewhere = false
+          writes.fetch([claim.name, claim.singleton], []).each do |write|
+            arms = self.class.arms(write.type) & extra
+            next if arms.empty?
+
+            # A mixin or subclass may write the same arm as a local method.
+            # The shared type alone cannot tell which other owners reach us.
+            if write.owner.to_s.delete_prefix("::") != claim.owner
+              elsewhere = true
+              next
+            end
+            rows << ["other", "#{write.path}:#{write.line}", "the rules give `#{type}`"]
+            missing -= arms
+          end
+          if elsewhere && missing.empty?
+            rows << ["unread", nil, "check whether writes to `#{claim.name}` in other classes or modules also reach these objects"]
+          end
+          return rows.uniq if missing.empty?
+        end
         rows << ["other", nil, "the rules give `#{type}`"]
       end
 
