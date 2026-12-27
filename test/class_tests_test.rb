@@ -25,6 +25,16 @@ class ClassTestsTest < Minitest::Test
     end
   end
 
+  def test_grouped_components_of_relative_paths
+    others = { "types.rb" => "module Types; module File; class Stat; end; end; end" }
+    ["v.is_a?(T)", "v.kind_of?(T)", "v.instance_of?(T)", "T === v", "case v when T then v end"].each do |guard|
+      ["(File)::Stat", "((File))::Stat", "((File)::Nested)::Stat", "(nil; File)::Stat"].each do |path|
+        assert held?(guard.sub("T", path), others:), path
+        refute held?(guard.sub("T", path.sub("File", "::File")), others:), path
+      end
+    end
+  end
+
   def test_parenthesized_names_keep_their_scope
     others = { "types.rb" => "module Types; class String; end; end" }
     ["v.is_a?(T)", "v.kind_of?(T)", "v.instance_of?(T)", "T === v", "case v when T then v end"].each do |guard|

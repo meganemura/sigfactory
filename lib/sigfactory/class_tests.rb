@@ -215,7 +215,7 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def scoped?(node)
       # Ruby resolves the first name of a relative path in the same scope.
-      node = node.parent while node.is_a?(Prism::ConstantPathNode)
+      node = tested_value(node.parent) while node.is_a?(Prism::ConstantPathNode)
       node.is_a?(Prism::ConstantReadNode) && (@dynamic || @scoped.include?(node.name.to_s))
     end
 
