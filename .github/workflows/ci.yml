@@ -10,6 +10,13 @@ on:
       - "**.md"
       - "docs/**"
       - "verification/**"
+      # CI wiring and its PR selector do not change the generator.
+      # Exercise them on the PR. Leave the main queue available for
+      # changes to the code and fixtures, including pending repairs.
+      - ".github/workflows/ci.yml"
+      - "test/ci_impact.rb"
+      - "test/ci_impact_test.rb"
+      - ".agents/skills/sigfactory-ci-speed/SKILL.md"
       # The changes job tests these standalone reports on the PR. Keep
       # every nightly and release run. Filter before concurrency so a
       # report-only push cannot replace a pending push of the generator.
@@ -109,6 +116,24 @@ jobs:
               if ! grep -zqP "$verified_needed" "$paths"; then
                 verified=false
               fi
+              # These reports consume the generator, not the other way
+              # around. Keep the layout, inventory and contract checks on
+              # this runner. Any other input keeps the Shop and Lean job.
+              reports='^verification/((leaks|targets)/[^/]+\.(rb|md)|metrics/lib_entries\.txt)\z'
+              notes='^([^/]+\.md|docs/.*\.md|\.agents/skills/[^/]+/SKILL\.md|\.github/ISSUE_TEMPLATE/[^/]+\.md)\z'
+              if [ "$verified" = true ] && [ "$tests" = false ] && [ "$probes" = false ]; then
+                layout=true
+                while IFS= read -r -d '' path; do
+                  if [[ "$path" == docs/learn/examples/* ]] || ! printf '%s\0' "$path" | grep -zqP "$reports|$notes"; then
+                    layout=false
+                    break
+                  fi
+                done < "$paths"
+                if [ "$layout" = true ]; then
+                  echo "layout=true" >> "$GITHUB_OUTPUT"
+                  verified=false
+                fi
+              fi
               # Exercise checkout, caches, selection and the real probe
               # command on one shard when only CI wiring changes. Neither
               # side of the comparison has changed any probe input.
@@ -151,10 +176,12 @@ jobs:
           echo "probes=$probes" >> "$GITHUB_OUTPUT"
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        if: steps.paths.outputs.tools == 'true'
+        if: steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
         with:
           ruby-version: "4.1"
           bundler-cache: true
+      - run: bash verification/check.sh --fast
+        if: steps.paths.outputs.layout == 'true'
       # A change to one report can break its callers. Use a fresh Ruby
       # for each so a preceding test cannot supply a missing dependency.
       - name: Test all three reporting tools
@@ -406,7 +433,8 @@ jobs:
   # the shop once for the facts, so the shop's bundle is installed. On a pull
   # request it runs when the change touches the Writer, the contracts, the
   # fixture, verification/, the learning examples, the bundle, or this file;
-  # every other event runs it, so a push to main covers the rest of lib/.
+  # reports listed above alone run check.sh --fast in changes instead.
+  # Every other event runs this job, covering the rest of lib/ on main.
   verified:
     needs: changes
     if: needs.changes.outputs.verified == 'true'
