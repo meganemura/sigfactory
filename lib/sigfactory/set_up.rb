@@ -110,6 +110,38 @@ module Sigfactory
       texts.none? { UNSETTLED.match?(_1) || named.match?(_1) }
     end
 
+    # A preceding callback can throw :abort and skip every remaining
+    # setup block. A tag need not be a literal, and a helper outside
+    # the test file can do the throwing. Read Ruby sends and symbols,
+    # so quoted tags count but comments and embedded scripts do not.
+    #: (Hash[String, String]) -> bool
+    def self.blocks_run?(texts)
+      texts.none? do |path, text|
+        next false unless text.match?(/throw|abort|set_callback/) || Outline.hides_name?(text)
+
+        # The workspace also reads templates, shell scripts and YAML
+        # fixtures. A parse failure there says nothing about callbacks.
+        tree = Trees.of(text)
+        next path.end_with?(".rb", ".rake", ".ru") || text.start_with?("#!/usr/bin/env ruby") unless tree.success?
+
+        Trees.nodes(tree.value).any? do |node|
+          case node
+          when Prism::CallNode
+            next true if node.name == :throw
+            next false unless node.name == :set_callback
+
+            event = Assigned::Code.literal_name(node.arguments&.arguments&.first)
+            !event || event == :setup
+          when Prism::SymbolNode, Prism::InterpolatedSymbolNode
+            %w[abort throw set_callback].include?(Outline.spelled(node).to_s)
+          when Prism::StringNode, Prism::InterpolatedStringNode
+            %w[throw set_callback].include?(Outline.spelled(node).to_s)
+          else false
+          end
+        end
+      end
+    end
+
     # Whether each method of a name in YIELDS that the texts define leaves
     # its block on the object that wrote it.
     # @rbs texts: Array[String]
