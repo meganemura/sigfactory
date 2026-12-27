@@ -53,6 +53,25 @@ class RailsInlineCallsTest < Minitest::Test
     assert_empty targets["other"][:local_calls_on_same_body]
   end
 
+  def test_constant_review_is_separate_from_calls_and_counts_sites_once
+    data = inventory
+    size, fold = data["rows"]
+    size["comparisons"] = {"old" => "same", "new" => "same", "other" => "changed"}
+    size["local_calls"] = {"old" => []}
+    size["local_constants"] = {
+      "old" => [{"status" => "changed"}, {"status" => "ambiguous"}],
+      "new" => [{"status" => "same_syntax"}]
+    }
+    fold["comparisons"] = {"old" => "same", "new" => "same"}
+    fold["local_constants"] = {"new" => []}
+    calls = [call("Paper#size"), call("Paper#size"), call("Paper.fold")]
+    targets = RailsInlineCalls.report(data, [file(calls)]).fetch(:targets)
+    assert_equal({review: 2, not_checked: 1}, targets["old"][:local_constants_on_same_body])
+    assert_equal({no_difference_found: 2, not_checked: 1}, targets["old"][:local_calls_on_same_body])
+    assert_equal({no_difference_found: 3}, targets["new"][:local_constants_on_same_body])
+    assert_empty targets["other"][:local_constants_on_same_body]
+  end
+
   def test_untyped_results_on_matching_bodies_count_sites_once
     data = inventory
     size, fold = data["rows"]
