@@ -3,13 +3,9 @@ name: sigfactory-type-app
 description: Type a Rails application with handwritten RBS and measure supported whole-app coverage in one hour.
 ---
 
-## Outcome
-
 Reach 95% of results, parameters and instance variables in **60 minutes**.
 Keep the original denominator. Stop at the deadline even if checks are unfinished.
 Save signatures and evidence privately after each batch so the user can stop early.
-
-## Evidence
 
 At 20, 40 and 60 minutes record the latest confirmed count and percentage.
 Keep draft estimates separate and mark incomplete measurements pending.
@@ -19,8 +15,9 @@ Never count broad fillers, unsupported claims or unverified gains.
 
 ## Constraints
 
-Work in a reversible, isolated test copy of your own app. Keep the original untouched.
-Prepare gems, caches and the database before timing. Keep reports private.
+Before timing, prepare gems, caches and the database in a disposable copy. Leave the original untouched.
+[Candidate](source-review.md) · A summary hid `&.`. Check operators and branches in the
+original source inside the isolated copy. Share only aggregate results.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 
 ## Progress
