@@ -184,41 +184,56 @@ module Sigfactory
     # Every def that stands in a class or module by name, with the last one of
     # a name, which is the one Ruby runs.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, String], Def]
-    def self.defs(texts)
+    #: (Hash[String, String], ?possible: Set[String]?) -> Hash[[String, String], Def]
+    def self.defs(texts, possible: nil)
       found = {} #: Hash[[String, String], Def]
-      texts.each { |path, text| walk(Trees.of(text).value, "", false) { |owner, name, node| found[[owner, name]] = Def.new(owner:, name:, path:, line: node.location.start_line, node:) } }
+      texts.each { |path, text| walk(Trees.of(text).value, "", false, possible:) { |owner, name, node| found[[owner, name]] = Def.new(owner:, name:, path:, line: node.location.start_line, node:) } }
       found
     end
 
     # @rbs node: Prism::Node
     # @rbs owner: String
     # @rbs singleton: bool
-    #: (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
-    def self.walk(node, owner, singleton, &found)
+    #: (Prism::Node, String, bool, ?possible: Set[String]?) { (String, String, Prism::DefNode) -> void } -> void
+    def self.walk(node, owner, singleton, possible: nil, &found)
       case node
       when Prism::ClassNode, Prism::ModuleNode
-        named = node.constant_path.slice
+        path = node.constant_path
+        return unless path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode)
+
+        begin
+          named = path.full_name
+        rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError, Prism::ConstantPathNode::MissingNodesInConstantPathError
+          return
+        end
         inner = named.start_with?("::") ? named : "#{owner}::#{named}"
-        node.body&.then { walk(_1, inner, false, &found) }
+        node.body&.then { walk(_1, inner, false, possible:, &found) }
       when Prism::SingletonClassNode
-        node.body&.then { walk(_1, owner, true, &found) } if node.expression.is_a?(Prism::SelfNode)
+        node.body&.then { walk(_1, owner, true, possible:, &found) } if node.expression.is_a?(Prism::SelfNode)
       when Prism::DefNode
         return if owner.empty? || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
 
+        possible << "#{owner.delete_prefix("::")}#{singleton || node.receiver ? "." : "#"}#{node.name}" if possible
         found.call(owner, "#{"self." if singleton || node.receiver}#{node.name}", node)
       when Prism::CallNode
         # A concern's class_methods block is its module ClassMethods. What
         # any other block does with a def is not known here.
         body = node.block
         if node.name == :class_methods && node.receiver.nil? && body.is_a?(Prism::BlockNode)
-          body.body&.then { walk(_1, "#{owner}::ClassMethods", false, &found) }
+          body.body&.then { walk(_1, "#{owner}::ClassMethods", false, possible:, &found) }
         else
           # `private def total`
-          node.arguments&.arguments&.each { walk(_1, owner, singleton, &found) if _1.is_a?(Prism::DefNode) }
+          node.arguments&.arguments&.each { walk(_1, owner, singleton, possible:, &found) if _1.is_a?(Prism::DefNode) }
         end
+      when Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::CaseNode, Prism::WhenNode,
+           Prism::CaseMatchNode, Prism::InNode, Prism::RescueNode, Prism::EnsureNode
+        # A conditional definition can rule out a rename. It cannot tell
+        # us which body to show in the signature diff.
+        return unless possible
+
+        node.compact_child_nodes.each { |child| walk(child, owner, singleton, possible:) { |_, _, _| } }
       when Prism::ProgramNode, Prism::StatementsNode, Prism::BeginNode
-        node.compact_child_nodes.each { walk(_1, owner, singleton, &found) }
+        node.compact_child_nodes.each { walk(_1, owner, singleton, possible:, &found) }
       end
     end
 
