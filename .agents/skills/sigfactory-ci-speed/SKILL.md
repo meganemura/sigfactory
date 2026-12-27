@@ -39,3 +39,6 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
   In run 52053035016 the same runner and interval appeared under job IDs 160948385832 and 160958390866. Counting every ID added 399.5 runner minutes across that rerun.
 - Keep every probe for shared generator changes unless the excluded cases are independently covered before merge. A changed test and one Shop file per topic cannot establish coverage.
   In #1249 that rule missed `environment-reader/own_def_cases.rb`, where a singleton method makes `Rails.env.test?` return 7.
+- When indexing diagnostics, compare the exact node object against the scan for each lookup.
+  Equal Parser trees can come from different sources. Preserve traversal order within each candidate
+  bucket and bind it to the same root and parent map. Reverse the benchmark order too.
