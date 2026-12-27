@@ -21,5 +21,6 @@ CASES = [
   ["OC13 a send of load", "#{S}#{W}File.write(P, \"class ::B; def title = 1; end\")\nKernel.send(:load, P)\n", "B.new.label", "::A#label"],
   ["OC14 a text beside the code", { "a.rb" => "#{S}def self.read(name) = load(File.join(__dir__, name + \".rb\"))\nread([\"late\"].first)\n", "late.rb" => "class B\n  def title = 1\nend\n" }, "B.new.label", "::A#label"],
   ["OC15 a file of the project in another folder", { "a.rb" => "#{S}def self.read(name) = load(File.join(__dir__, \"..\", name))\nread([\"extras/late.rb\"].first)\n", "../extras/late.rb" => "class B\n  def title = 1\nend\n" }, "B.new.label", "::A#label"],
-  ["OC16 a file of the project with no ending", { "a.rb" => "#{S}def self.read(name) = load(File.join(__dir__, \"..\", *name))\nread([\"extras\", \"late\"])\n", "../extras/late" => "class B\n  def title = 1\nend\n" }, "B.new.label", "::A#label"]
+  ["OC16 a file of the project with no ending", { "a.rb" => "#{S}def self.read(name) = load(File.join(__dir__, \"..\", *name))\nread([\"extras\", \"late\"])\n", "../extras/late" => "class B\n  def title = 1\nend\n" }, "B.new.label", "::A#label"],
+  ["OC17 a settings file beside a table of names", "#{S}class C\n  def pick(on, how) = on.send({ a: :label, b: :title }[how])\nend\ndef settings(path) = File.exist?(path) && load(path)\nsettings(ENV.fetch(\"SHOP_SETTINGS\", \"none\"))\n", "C.new.pick(B.new, :a)", "::A#label"]
 ].freeze

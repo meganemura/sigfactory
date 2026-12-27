@@ -2849,7 +2849,7 @@ module Sigfactory
 
       kept = @known_names
       unless kept && kept[0].equal?(facts) && kept[1] == checked.sort && (kept[2] || declared.nil?)
-        kept = @known_names = [facts, checked.sort, !declared.nil?, known_names(checked, facts, declared)]
+        kept = @known_names = [facts, checked.sort, !declared.nil?, Redefined.from_bodies(on: false) { known_names(checked, facts, declared) }]
       end
       GivenNames.knowing(kept[3], &)
     end
@@ -5807,9 +5807,10 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
-      writing_out(project, facts) do
-        knowing(project.checked_files, facts, declared) do
-          Redefined.from_bodies { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
+      # What the texts are written out as stands on the same definitions.
+      Redefined.from_bodies do
+        writing_out(project, facts) do
+          knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
         end
       end
     end
