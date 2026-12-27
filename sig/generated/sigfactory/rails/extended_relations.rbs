@@ -15,13 +15,15 @@ module Sigfactory
 
     HELD: String
 
-    @facts: Facts
-
-    @scopes: Hash[String, bool]
+    @associations: Hash[[ String, Array[String], bool ], bool]
 
     @alls: Hash[String, bool]
 
-    @associations: Hash[[ String, Array[String], bool ], bool]
+    @scopes: Hash[String, bool]
+
+    @collections: Hash[String, Array[[ Facts::Model, Facts::Association ]]]
+
+    @facts: Facts
 
     # @rbs facts: Facts
     def initialize: (Facts facts) -> void
