@@ -30,12 +30,16 @@ class CheckHandTest < Minitest::Test
           file.puts 'cart.instance_variable_set(((:@size)), false)'
           file.puts 'cart.instance_variable_set((variable), false)'
           file.puts 'cart.instance_variable_set((:@size; :@other), false)'
+          file.puts 'cart.instance_variable_set("@si" "ze", false)'
+          file.puts 'cart.instance_variable_set(("@s" "i" "ze"), false)'
+          file.puts 'cart.instance_variable_set("@si" "#{suffix}ze", false)'
+          file.puts 'cart.instance_variable_set("@si" "zes", false)'
         end
         out = StringIO.new
         assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
         reviews, rest = out.string.lines.partition { _1.include?("Review instance_variable_set") }
         assert_equal before.string, rest.join
-        assert_equal %w[6 7 8 9], reviews.map { _1.split(":")[1] }
+        assert_equal %w[6 7 8 9 12 13], reviews.map { _1.split(":")[1] }
         assert_includes reviews.first, "sig/hand/cart.rbs:2"
       end
     end
