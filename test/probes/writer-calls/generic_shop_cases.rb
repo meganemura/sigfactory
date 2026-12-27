@@ -10,8 +10,8 @@ SHOP = {
   }
 }.freeze
 CASES = %w[Parcel Basket].product(["nil", "false", ":small", "'large'", "[]", "{}", "1.5", "true", "3", "0"]).map do |owner, value|
-  ["#{owner} stores #{value}", nil, "item = #{owner}.new; item.public_send(:parcel_capacity=, #{value}); item.parcel_capacity", "#{owner}#parcel_capacity"]
+  ["#{owner} stores #{value}", nil, value, "#{owner}#parcel_capacity"]
 end.concat([
-  ["another owner", nil, "Pocket.new.parcel_capacity", "Pocket#parcel_capacity"],
-  ["another reader", nil, "Parcel.new.parcel_count", "Parcel#parcel_count"]
+  ["another owner", nil, "1", "Pocket#parcel_capacity"],
+  ["another reader", nil, "2", "Parcel#parcel_count"]
 ]).freeze
