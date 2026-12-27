@@ -587,6 +587,28 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_identical_block_types_keep_distinct_positions_around_a_rest
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def run; yield 1, 2, 3, 4; end
+      end
+    RUBY
+      class Desk
+        def run: () { (String, String, *Integer rest, String last) -> void } -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal ["block parameter 1 of Desk#run", "block parameter 2 of Desk#run",
+                  "what Desk#run hands its block through *rest", "block parameter 1 from the end for Desk#run"].sort, rows.map(&:first).sort
+    assert rows.all? { |_, kind, at, _| kind == "unread" && at == "lib/desk.rb:2" }
+  end
+
+  def test_trailing_method_parameters_are_not_rests
+    rbs = "class Desk\n  def run: (*Integer rest, String, String last, **String options) -> void\nend\n"
+    claims = Sigfactory::HandLines.claims({ "desk.rbs" => rbs }, true)
+    assert_equal ["*rest of Desk#run", "**options of Desk#run", "parameter 2 from the end of Desk#run", "last of Desk#run"], claims.map(&:subject)
+  end
+
   def test_a_keyword_promised_to_a_block_names_the_yield
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
