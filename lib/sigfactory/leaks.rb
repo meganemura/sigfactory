@@ -642,6 +642,9 @@ module Sigfactory
             said.reject! { |kind, at, why| kind == "rule" && at == "#{sites.first.path}:#{sites.first.line}" && why.start_with?("the value its body ends with (") && why.include?("is untyped") }
           end
         end
+        if claim.kind == "result" && !claim.singleton && found.one? && said.empty? && found.first.last.start_with?("check the previous value of `@")
+          found.clear if roots.checked_cache?(claim, judged, found.first[1])
+        end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
         guards.fetch([claim.kind, key], []).each do |at, why|
@@ -1149,6 +1152,39 @@ module Sigfactory
         @results = results.group_by { [_1.path, _1.line] }
         @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
+      end
+
+      # Both the stored value and the fallback must have been checked
+      # independently of the handwritten return type.
+      #: (HandLines::Claim, Judged, String?) -> bool
+      def checked_cache?(claim, judged, at)
+        owner = "::#{claim.owner}"
+        sites = judged.seen[0].select { _1.owner == owner && _1.name == claim.name && !_1.singleton }
+        return false unless sites.one? && sites.first.returns.empty? && claim.type.start_with?("::")
+        return false if judged.parents.value?(claim.owner)
+
+        site = sites.first
+        tree = Trees.of(@text.call(site.path) || "").value
+        _, body = starts(claim, tree, site.line)
+        return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode) && body.body.body.one?
+
+        node = body.body.body.first
+        return false unless node.is_a?(Prism::InstanceVariableOrWriteNode) && at == "#{site.path}:#{node.location.start_line}"
+        walk(body, body) { |part, _| return false if part.is_a?(Prism::ReturnNode) }
+        name = node.name.to_s
+        return false if judged.outside_writes.key?(nil) || judged.outside_writes.key?(name)
+
+        variables = judged.decisions.variables.select { _1.owner == owner && _1.name == name }
+        return false unless variables.one? && !variables.first.reason && variables.first.type == claim.type
+
+        writes = judged.seen[2].select { _1.owner == owner && !_1.singleton && _1.name == name }
+        return false unless writes.one? && writes.first.type == claim.type && writes.first.path == site.path && writes.first.line == node.location.start_line
+
+        value = node.value
+        return false unless value.is_a?(Prism::CallNode) && value.name == :new && !value.block
+
+        calls = @calls.fetch([site.path, (value.message_loc || value.location).start_line, "new"], [])
+        calls.one? && calls.first.kind == "typed" && calls.first.gives == claim.type && calls.first.reached == ["#{claim.type}.new"]
       end
 
       # An unrelated untyped expression can obscure the whole body.

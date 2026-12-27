@@ -1063,6 +1063,31 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_checked_cache_requires_both_values_and_one_write
+    source = "def read; @card ||= Card.new; end"
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def read: () -> ::Card\nend\n").first
+    site = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: [])
+    write = Sigfactory::Results::Assignment.new(path: "desk.rb", line: 1, owner: "::Desk", name: "@card", type: "::Card", within: "read", singleton: false)
+    variable = Sigfactory::Results::Variable.new(owner: "::Desk", name: "@card", type: "::Card", reason: nil)
+    call = Sigfactory::Parameters::Call.new(path: "desk.rb", line: 1, name: "new", kind: "typed", receiver: "const", receiver_type: "singleton(::Card)",
+                                           reached: ["::Card.new"], arguments: [], keywords: {}, spread: nil, gives: "::Card")
+    decisions = Data.define(:variables).new([variable])
+    judged = Data.define(:seen, :decisions, :outside_writes, :parents).new([[site], [call], [write]], decisions, {}, {})
+    check = lambda do |evidence, constructor = call, declaration = claim|
+      roots = Sigfactory::Leaks::Roots.new([constructor], [site], Set.new, Set.new) { source }
+      roots.checked_cache?(declaration, evidence, "desk.rb:1")
+    end
+    assert check.call(judged)
+    refute check.call(judged, call, claim.with(type: "::String"))
+    refute check.call(judged, call.with(gives: "untyped"))
+    refute check.call(judged.with(decisions: decisions.with(variables: [variable.with(type: "::String")])))
+    refute check.call(judged.with(seen: [[site], [call], [write, write]]))
+    refute check.call(judged.with(outside_writes: { nil => Set["other.rb:1"] }))
+    refute check.call(judged.with(parents: { "Child" => "Desk" }))
+    source = "def read; return nil if closed; @card ||= Card.new; end"
+    refute check.call(judged)
+  end
+
   def test_delivered_job_requires_identified_siblings_and_matching_deliveries
     claim = Sigfactory::HandLines.claims("job.rbs" => "class PrintJob\n  def perform: (Integer count) -> void\nend\n").first
     jobs = Set["::PrintJob", "::CopyJob", "::ChildJob"]

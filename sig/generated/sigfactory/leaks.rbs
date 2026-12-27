@@ -399,6 +399,11 @@ module Sigfactory
       # : (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
       def initialize: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
 
+      # Both the stored value and the fallback must have been checked
+      # independently of the handwritten return type.
+      # : (HandLines::Claim, Judged, String?) -> bool
+      def checked_cache?: (HandLines::Claim, Judged, String?) -> bool
+
       # An unrelated untyped expression can obscure the whole body.
       # Consult the calls already checked at both exits of a final if.
       # : (HandLines::Claim, Results::Result) -> bool
