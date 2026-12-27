@@ -14,6 +14,7 @@ SHOP = {
       class ParcelsController < ActionController::Base
         private
 
+        def marked_params = params.permit!
         def plain_params = params.fetch(:order).permit(:note)
         def default_params = params.fetch(:order, {}).permit(:note)
         def missing_params = params.fetch(:missing, {}).permit(:note)
@@ -22,4 +23,7 @@ SHOP = {
     RUBY
   }
 }.freeze
-CASES = %w[plain default missing merged].map { ["fetch, #{_1}", nil, "Instance[#{PARAMETERS.inspect}]", "ParcelsController##{_1}_params"] }.freeze
+CASES = [
+  ["permit! on the request parameters", nil, "Instance[#{PARAMETERS.inspect}]", "ParcelsController#marked_params"],
+  *%w[plain default missing merged].map { ["fetch, #{_1}", nil, "Instance[#{PARAMETERS.inspect}]", "ParcelsController##{_1}_params"] }
+].freeze
