@@ -55,4 +55,24 @@ class CIImpactTest < Minitest::Test
     assert_empty plain - selected
     assert_equal shops.map { File.dirname(_1) }.uniq, (selected & shops).map { File.dirname(_1) }.uniq
   end
+
+  def test_a_single_shared_file_needs_both_kinds_of_regression
+    files = Dir["test/probes/**/*cases*.rb"].sort
+    example = "test/probes/route-parameters/action_name_shop_cases.rb"
+    CIImpact::COVERAGE.each do |library, suite|
+      paths = [library, suite, example]
+      assert CIImpact.full?(paths), "bin/test must stay complete"
+      selected = CIImpact.pr_probes(paths, files)
+      assert_operator selected.size, :<, files.size
+      required = CIImpact::CRITICAL + CIImpact::DISPATCH + ["route-parameters"]
+      assert_empty files.select { required.include?(File.basename(File.dirname(_1))) } - selected
+      assert_empty CIImpact.probes(paths, files) - selected
+      assert_empty CIImpact.pr_probes([library, suite], files)
+      assert_empty CIImpact.pr_probes([library, example], files)
+      %w[lib/sigfactory/workspace.rb test/test_helper.rb test/fixture/shop/Gemfile
+         test/gone_test.rb bin/probe Gemfile.lock].each do |other|
+        assert_empty CIImpact.pr_probes(paths + [other], files), other
+      end
+    end
+  end
 end

@@ -61,8 +61,35 @@ module CIImpact
     end
   end
 
-  def self.probes(paths, files)
+  # A single generator file with both its regression suite and a changed
+  # Shop case can use a focused probe pass. Keep bin/test whole, including
+  # slow integration tests. Reviews compares every remaining Shop on main.
+  COVERAGE = {
+    "lib/sigfactory/signatures.rb" => "test/booted_contracts_test.rb",
+    "lib/sigfactory/closed_world.rb" => "test/closed_world_test.rb"
+  }.freeze
+  DISPATCH = %w[factory-dispatch receiver-lists holds-by-receiver library-overrides method-objects].freeze
+
+  def self.focused?(paths, files)
+    library, *others = paths.grep(%r{\Alib/})
+    suite = COVERAGE[library]
+    return false unless suite && others.empty? && paths.include?(suite)
+    return false unless paths.all? { _1.ascii_only? && ORDINARY.match?(_1) && File.file?(_1) }
+
+    (paths & files).any? { File.read(_1).match?(/^SHOP\s*=/) }
+  end
+
+  def self.pr_probes(paths, files)
+    return [] if File.exist?("test/probes/.probeignore")
+    return probes(paths, files) unless full?(paths)
+    return [] unless focused?(paths, files)
+
+    probes(paths, files, extra: DISPATCH)
+  end
+
+  def self.probes(paths, files, extra: [])
     topics = CRITICAL + paths.filter_map { _1[%r{\Atest/probes/([^/]+)/}, 1] }
+    topics += extra
     seen = {}
     files.select do |file|
       topic = File.basename(File.dirname(file))
@@ -80,15 +107,14 @@ end
 if $PROGRAM_NAME == __FILE__
   command = ARGV.fetch(0)
   paths = CIImpact.changed
-  full = CIImpact.full?(paths)
   case command
   when "bin/test"
     files = Dir["test/**/*_test.rb"].reject { _1.include?("/fixture/") }.sort
-    selected = full ? [] : CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
+    selected = CIImpact.full?(paths) ? [] : CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
   when "bin/probe"
     abort "expected test/probes" unless ARGV.pop == "test/probes"
     files = Dir["test/probes/**/*cases*.rb"].sort
-    selected = (full || File.exist?("test/probes/.probeignore")) ? [] : CIImpact.probes(paths, files)
+    selected = CIImpact.pr_probes(paths, files)
   else
     abort "unknown command"
   end
