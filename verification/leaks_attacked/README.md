@@ -82,3 +82,14 @@ One advice is wrong, and following it can hide a leak. For a class in a module, 
 ## At 9c4587040
 
 The seven files are right but for the 18 forms that do not count. For a type that means `Shop::Card` or `Desk::Card` the row names that class and no longer advises `::Card`, and a check by `::Card` there keeps its row. The rows of the two copies of the shop are the same, text for text, as at 97604e9a2.
+
+## At 7f47b4bbd
+
+This head counts a check that spells the whole name of a class in a module, `raise TypeError unless ::Shop::Card === item`.
+`qualified.rb` holds 804 forms: the forms of the entry files again with such a class and such a check, ways to put another class behind the name or another answer behind its `===`, and the same change in 30 kinds of files.
+
+- 706 forms that break the type are listed, and 20 that hold have no row. 16 hold and keep a row, which is the safe side.
+- 26 forms break the type without a row. 15 are the files that do not count (`tmp/`, `sig/`, `log/`, `node_modules/`, a template), and 4 have a second gemspec, with which sigfactory reads no project at all.
+- The last 7 are a file such as `Dangerfile`, `.simplecov`, or `tools/swap` with no Ruby ending and no first line, whose whole text is `Shop::Card = Class.new`. sigfactory takes such a text for settings. One more statement in the file, even a `require`, brings the row back. The head before this one misses the same files for a check of `::Card`, so this is no new miss.
+- The seven older files say what they said at 9c4587040, but for the one row that this change means to remove, `nested: ::Shop::Card checked` in `reasons.rb`.
+- In a booted copy of the shop, 12 such classes lose their row when nothing changes them, and keep it when a file of `app/`, `bin/`, `db/`, `lib/`, `lib/tasks/`, `script/`, `spec/`, `test/`, `vendor/`, the root, or an initializer writes the constant again.
