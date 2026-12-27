@@ -6,6 +6,8 @@ module Sigfactory
   class InitProgress
     @err: IO
 
+    @started: Float
+
     @workspace: Workspace
 
     attr_writer stage: String
@@ -15,5 +17,34 @@ module Sigfactory
 
     # : (?interval: Float) { () -> Integer } -> Integer
     def watch: (?interval: Float) { () -> Integer } -> Integer
+
+    # : () -> Float
+    def now: () -> Float
+
+    # : () -> void
+    def report: () -> void
+  end
+
+  # Estimate only the rounds. Boot and the final checks have different costs.
+  class RbsProgress < InitProgress
+    @round: Integer?
+
+    @first: Float
+
+    @since: Float
+
+    @lock: Thread::Mutex
+
+    # : (IO, Workspace) -> void
+    def initialize: (IO, Workspace) -> void
+
+    # : (Integer?) -> void
+    def advance: (Integer?) -> void
+
+    # : () -> void
+    def report: () -> void
+
+    # : (Float, Integer?, Float?) -> void
+    def emit: (Float, Integer?, Float?) -> void
   end
 end
