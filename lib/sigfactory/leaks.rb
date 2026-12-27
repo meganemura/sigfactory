@@ -636,7 +636,7 @@ module Sigfactory
       # @rbs @judged: Judged
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
-      # @rbs @assignments: Hash[[String, String, bool], Array[Results::Assignment]]?
+      # @rbs @assignments: Hash[[String, bool], Array[Results::Assignment]]?
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
 
       # A reason that says again what HandLines shows by its place.
@@ -782,15 +782,25 @@ module Sigfactory
           # A wider type can also come from a rule with no matching write.
           # Keep the unlocated warning for any arm the assignments do not explain.
           writes = @assignments ||= @judged.seen[2].group_by do |write|
-            [write.owner.to_s.delete_prefix("::"), write.name, write.singleton] #: [String, String, bool]
+            [write.name, write.singleton] #: [String, bool]
           end
           missing = extra
-          writes.fetch([claim.owner, claim.name, claim.singleton], []).each do |write|
+          elsewhere = false
+          writes.fetch([claim.name, claim.singleton], []).each do |write|
             arms = self.class.arms(write.type) & extra
             next if arms.empty?
 
+            # A mixin or subclass may write the same arm as a local method.
+            # The shared type alone cannot tell which other owners reach us.
+            if write.owner.to_s.delete_prefix("::") != claim.owner
+              elsewhere = true
+              next
+            end
             rows << ["other", "#{write.path}:#{write.line}", "the rules give `#{type}`"]
             missing -= arms
+          end
+          if elsewhere && missing.empty?
+            rows << ["unread", nil, "check whether writes to `#{claim.name}` in other classes or modules also reach these objects"]
           end
           return rows.uniq if missing.empty?
         end

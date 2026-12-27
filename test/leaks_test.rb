@@ -36,6 +36,27 @@ class LeaksTest < Minitest::Test
     RBS
     assert_equal 0, status, err
     assert_equal %w[lib/desk.rb:3 lib/desk.rb:4], found.select { _1[1] == "other" }.map { _1[2] }.sort, found.inspect
+    assert found.any? { |_, kind, at, why| kind == "unread" && at.nil? && why.include?("other classes or modules") }
+  end
+
+  def test_a_local_write_does_not_explain_away_a_module_writing_the_same_type
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      module Toned
+        def paint = @tone = 4
+      end
+      class Desk
+        include Toned
+        def initialize = @tone = "red"
+        def fill = @tone = 1
+      end
+    RUBY
+      class Desk
+        @tone: String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert found.any? { |_, kind, at, _| kind == "other" && at == "lib/desk.rb:7" }, found.inspect
+    assert found.any? { |_, kind, at, why| kind == "unread" && at.nil? && why.include?("other classes or modules") }, found.inspect
   end
 
   # The leaks of an invented gem as [subject, kind, place, what], with what
