@@ -7,7 +7,7 @@ Work from the app root. Use a sigfactory checkout matching the bundle.
 The tools in `bin/` below live in that checkout. Keep the report directory
 private and outside the app. Reports contain application code.
 
-## Baseline
+## 1. Establish the baseline once
 
 If you need to rebuild a native extension, first review its build code
 and cache the exact locked gem outside the app. In a disposable offline

@@ -26,7 +26,7 @@ Preserve behavior, dependencies and checks. Never infer a type from test values.
 ## Start
 
 Check the Steepfile and enable inference in `config/sigfactory.rb`.
-Start the clock and [background generation](../../../docs/typing-session.md#baseline).
+Start the clock and [background generation](../../../docs/typing-session.md#1-establish-the-baseline-once).
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
