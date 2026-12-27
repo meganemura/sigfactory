@@ -12,10 +12,10 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["a caller stores nil", nil, "Parcel.new.tap { Filler.new.empty(_1) }.parcel_capacity", "Parcel#parcel_capacity"],
-  ["the writer gives the nil back", nil, "Parcel.new.public_send(:parcel_capacity=, nil)", "Parcel#parcel_capacity="],
-  ["a caller stores a float", nil, "Basket.new.tap { Filler.new.size(_1) }.parcel_capacity", "Basket#parcel_capacity"],
-  ["the writer gives the float back", nil, "Basket.new.public_send(:parcel_capacity=, 1.5)", "Basket#parcel_capacity="],
+  ["a caller stores nil", nil, "nil", "Parcel#parcel_capacity"],
+  ["the writer gives the nil back", nil, "nil", "Parcel#parcel_capacity="],
+  ["a caller stores a float", nil, "1.5", "Basket#parcel_capacity"],
+  ["the writer gives the float back", nil, "1.5", "Basket#parcel_capacity="],
   ["another owner", nil, "1", "Pocket#parcel_capacity"],
   ["another reader", nil, "2", "Parcel#parcel_count"]
 ].freeze
