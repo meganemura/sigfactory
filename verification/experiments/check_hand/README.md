@@ -121,3 +121,15 @@ use the original loader. To compare the intermediate file lists as well
 as the final answers, run:
 
     bundle exec ruby verification/experiments/check_hand/mirror_list.rb
+
+With the incremental worker, `CHECK_HAND_TREES=1` keeps ScarpProject's
+Ruby parse table across saves in that worker. Each new document checks
+the path and the full text passed to the parser before using a tree and
+its parent links. Diagnostics and type data still come from the current
+document. The table disappears when the worker exits.
+
+    bundle exec ruby verification/experiments/check_hand/trees.rb
+
+This checks two hits and two misses, including a same-length Ruby edit
+with the original modification time restored. All four answers must
+equal those from separate processes.

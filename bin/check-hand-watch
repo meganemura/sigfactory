@@ -149,6 +149,14 @@ module DraftWatch
 
     private
 
+    # ScarpProject already validates the path and full parser input on
+    # every new document. Share only that parse table within the worker.
+    # Keep diagnostics, calls and all document-local indexes separate.
+    def tree(path)
+      @parsed = DraftWatch.parsed_trees if ENV["CHECK_HAND_TREES"] == "1"
+      super
+    end
+
     # For literal directories under the private signature mirror, glob
     # relative names directly. Keep the loader for file patterns, arbitrary
     # globs, and paths outside the mirror. Each call sees the current tree
@@ -181,6 +189,10 @@ module DraftWatch
   end
 
   module_function
+
+  def parsed_trees
+    @parsed_trees ||= {}
+  end
 
   def choice_project(root)
     @choice_project ||= Sigfactory::Project.new(root)
