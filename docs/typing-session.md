@@ -366,7 +366,7 @@ Pick the promised positions from `claims.json`, those with a `prior_reason`, wit
 
 ```sh
 ruby -rjson -e '
-  rows = JSON.parse(File.read(ARGV.fetch(0))).select { _1["prior_reason"] }
+  rows = JSON.parse(File.read(ARGV.fetch(0))).fetch("claims").select { _1["prior_reason"] }
   warn "#{rows.size} promised positions"
   rows.sample(30, random: Random.new(1)).each { puts JSON.generate(_1.slice("path", "line", "subject", "type")) }
 ' "$work/claims.json" > "$work/sample.jsonl"
@@ -375,6 +375,8 @@ ruby -rjson -e '
 Give a fresh agent the sample and the application, without your notes. Ask it to
 find, for each row, a value that can arrive there and that the type excludes,
 reading the original source. Fewer than 30 promises means it reads all of them.
+If you cannot start another agent, report the sample as unread. Reading your own
+claims is a self-review.
 Report the rows read and the rows found wrong, then correct or remove the wrong
 ones and regenerate. Say whether that happened. A sample with no wrong type does
 not show that the rest are right.

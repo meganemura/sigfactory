@@ -1,6 +1,6 @@
 # Count each declaration on its own
 
-**Candidate.** No trial has run with this rule yet.
+**Candidate.** One trial on one application has used this rule.
 
 **Scene.** A run writes many declarations, then checks them all at once.
 
@@ -26,3 +26,7 @@ than the all-or-nothing count let through.
 
 | Trial | Minute 10 | Minute 60 | Dropped | Sample wrong / read |
 | --- | --- | --- | --- | --- |
+| Claude Sonnet, first application | 455 derived, 0 promised | 455 derived, 134 promised of 670 (ended at minute 53) | not counted | 2 / 30, both reached only by a test |
+
+In that trial one derived position was lost and left unrepaired. The writer could
+not start the reader, so a second agent read the sample after the hour.
