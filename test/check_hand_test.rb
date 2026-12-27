@@ -205,6 +205,38 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_only_a_surviving_generic_writer_of_the_same_owner_and_kind_questions_a_reader
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[sig/sigfactory sig/hand])
+        types = ["String", "Integer", "bool?", "String | Symbol"]
+        cases = types.product(["generic", "bounded", "other", "class", "replaced", "typed"])
+        draft = []
+        generated = []
+        cases.each_with_index do |(type, kind), i|
+          draft << "class Box#{i}\n  def value: () -> (#{type})"
+          draft << "  def value=: (#{type}) -> (#{type})" if kind == "replaced"
+          draft << "end"
+          signature = case kind
+                      when "bounded" then "[V < String] (V) -> V"
+                      when "typed" then "(Integer) -> Integer"
+                      else "[Value] (Value) -> Value"
+                      end
+          owner = kind == "other" ? "Other" : "Box"
+          generated << "class #{owner}#{i}\n  def #{'self.' if kind == 'class'}value=: #{signature}\nend"
+        end
+        hand = { "sig/hand/box.rbs" => draft.join("\n") }
+        File.write("sig/sigfactory/box.rbs", generated.join("\n"))
+        Dir.mktmpdir do |dir|
+          writers = {}
+          CheckHand.mirror(root, dir, hand, writers:)
+          reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand))
+          assert_equal %w[0 6 12 18], reviews.map { _1[/Box(\d+)#value/, 1] }, reviews.join("\n")
+        end
+      end
+    end
+  end
+
   def test_a_safe_call_returned_through_locals_can_still_be_nil
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

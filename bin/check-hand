@@ -71,10 +71,15 @@ module CheckHand
     members(RBS::Parser.parse_signature(buffer).last, draft:, &block)
   end
 
-  def overlay(path, text, names)
+  def overlay(path, text, names, writers: nil)
     copy = text.dup
-    declarations(path, text) do |key, at|
-      next unless names.include?(key)
+    declarations(path, text) do |key, at, member|
+      unless names.include?(key)
+        if writers && path.start_with?("sig/sigfactory/") && key.last.to_s.end_with?("=") && generic_writer?(member)
+          writers[key] = "#{path}:#{at.start_line}"
+        end
+        next
+      end
 
       # RBS locations are character offsets. Preserve lines and columns for
       # diagnostics on the declarations that stay in the file.
@@ -98,14 +103,14 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand, names = draft_names(hand))
+  def mirror(root, dir, hand, names = draft_names(hand), writers: nil)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
     Dir.glob("sig/**/*.rbs", base: root).each do |path|
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
-      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names) }
+      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:) }
       File.write(target, text)
     end
   end
@@ -705,6 +710,32 @@ module CheckHand
     end
   end
 
+  # The generated writer takes and returns the same unbounded type.
+  def generic_writer?(member)
+    return false unless member && member.overloads.one?
+
+    type = member.overloads.first.method_type
+    return false unless type.type_params.one? && !type.type_params.first.upper_bound
+
+    function = type.type
+    return false unless function.is_a?(RBS::Types::Function) && function.required_positionals.one?
+
+    param = function.required_positionals.first.type
+    param.is_a?(RBS::Types::Variable) && param.name == type.type_params.first.name && function.return_type == param
+  end
+
+  # Ask whether the generated writer and the draft reader share storage.
+  def review_writers(writers, claims)
+    claims.filter_map do |claim|
+      next unless claim.kind == "result" && claim.type != "void"
+
+      name = :"#{claim.name}="
+      where = writers[["::#{claim.owner}", claim.singleton ? :singleton : :instance, name]] or next
+      "#{claim.path}:#{claim.line}: Review #{claim.subject}: can #{name} store a value outside #{claim.type}? " \
+        "The generated writer accepts any type (#{where})."
+    end.uniq
+  end
+
   def run(root, out, err)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -716,7 +747,8 @@ module CheckHand
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
       draft = draft_names(hand)
-      mirror(root, dir, hand, draft)
+      writers = {}
+      mirror(root, dir, hand, draft, writers:)
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
       # Read the last boot's list as check does, without booting again.
@@ -751,6 +783,7 @@ module CheckHand
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)
+      reviews.concat(review_writers(writers, claims))
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
       reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))
