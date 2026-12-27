@@ -49,4 +49,17 @@ Settings that only call the gem, or define names of their own, broke no type in 
 
 A decision of the owner on one sentence, such as "code from outside the project replaces or overrides no method of the project with one that gives another type, and writes no other type into its variables".
 If it is taken, `sigfactory assumed` prints it with the number of types that stand on it, `Sigfactory.does_not_hold` withdraws it, and `load` is read as `require` is.
-A block or a module from outside needs more than the sentence: the blocks and modules that the project itself passes have to be read first.
+A block or a module from outside needs more than the sentence, as the next section says.
+
+## What a block or a module that a user gives would need
+
+`target.instance_exec(&block)` and `object.extend(given)` run what a caller passes.
+Some callers may stand in the project's own texts, tests included, and those get no premise. So a rule comes first, and the sentence covers only what is left.
+
+1. The method that takes the block or the module is followed to its callers in every text, as `GivenNames` follows a name. Where a way to call it is not settled, the guard stays as it is.
+2. A block that a caller writes out is read as code that runs on the receiver of `instance_exec`: its defs, its writes of instance variables, and its calls of a definer count there. A module that a caller names counts as mixed into that object.
+3. A value that the project hands on from a place that the texts do not show (a variable read from a file, the result of a call by a computed name) keeps the guard.
+4. What a user of the gem passes to a public method is code from outside, and the sentence above covers it. Nothing in the texts can show it.
+
+In a Rails application every caller stands in the texts or in a library, so 1 to 3 could settle a block there with no premise. In a gem, a public method that takes a block always needs 4.
+None of this is built or measured.

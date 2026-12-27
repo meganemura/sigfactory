@@ -93,6 +93,7 @@ require_relative "names/handed_classes"
 require_relative "self_arguments"
 require_relative "same_named"
 require_relative "names/settled_sends"
+require_relative "names/table_sends"
 require_relative "doubts/local_notes"
 require_relative "doubts/unsaid_writes"
 require_relative "written_out"
@@ -5783,7 +5784,8 @@ module Sigfactory
     end
 
     # Yields while the checker and every reader of the app's code here read
-    # the methods that the app's own macros make as defs (WrittenOut). What a
+    # the methods that the app's own macros make as defs (WrittenOut), and a
+    # send by a name of a table as a send of each name (TableSends). What a
     # reader kept of the files as they are goes, before and after. Only a
     # booted app says which method a macro made, and of a model alone.
     # @rbs project: Project
@@ -5791,8 +5793,6 @@ module Sigfactory
     # @rbs &: () -> Settled
     #: (Project, Facts) { () -> Settled } -> Settled
     def writing_out(project, facts, &)
-      return yield if plain?
-
       unless @evaluations == facts.evaluations
         @evaluations = facts.evaluations
         forget_texts
@@ -5803,7 +5803,10 @@ module Sigfactory
       # A template's Ruby may yield, which stands in a method alone.
       templates = compiled.transform_values { "def template\n#{_1}\nend" }
       texts = others.merge(templates, uncompiled, uncompiled_code(uncompiled), checked.to_h { [_1, code_text(_1)] })
-      written = WrittenOut.of(texts, facts.library_calls, placed)
+      written = {} #: Hash[String, String]
+      written = WrittenOut.of(texts, facts.library_calls, placed) unless plain?
+      # A template stands here as its Ruby, which is not the text of its file.
+      written = written.merge(TableSends.of(texts.merge(written)).slice(*checked, *others.keys))
       return yield if written.empty?
 
       begin
