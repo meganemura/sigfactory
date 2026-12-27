@@ -8,7 +8,7 @@ The contract in chat 12 had a proof of one line. This one needs a proof by cases
 
 ## 1. The wrong argument
 
-**Sora**: I wrote a class that places an order. Then I called it with a `Coupon` for `customer`.
+**Sora**: My basket has a `place` method that creates an `Order`. I meant to pass in the customer placing the order, a `Customer`, but I handed it a `Coupon` instead.
 
 ::: pin
 ```ruby

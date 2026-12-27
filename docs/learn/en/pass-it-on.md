@@ -8,7 +8,7 @@ Some methods take an argument and only pass it on to another method. Then its ty
 
 ## 1. Pass it on
 
-**Sora**: I wrote a class that signs people up.
+**Sora**: I tried two ways to register a customer. One passes the name straight through. The other converts it to a string first.
 
 ::: pin
 ```ruby

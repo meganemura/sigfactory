@@ -8,7 +8,7 @@ title: "しくみ 第9話: 引数に必要なもの"
 
 ## 1. 呼び出しを集める
 
-**ソラ**: お礼の手紙を作るクラスを書いたよ。第8話のスイッチ(`infer_types`)もオンにした。
+**ソラ**: お礼の手紙に宛名を入れたいんだ。自分で書いたメソッドの型を推論してもらうために、`config/sigfactory.rb` で `Sigfactory.infer_types = true` にしたよ。
 
 ::: pin
 ```ruby
@@ -20,7 +20,7 @@ end
 ```
 :::
 
-**ソラ**: 呼んでいるのは 1 か所だけ。`Customer` を渡している。
+**ソラ**: 呼んでいるのは 1 か所だけ。お客さんを表すクラスが `Customer` で、そこから 1 人探して渡してるよ。
 
 **ハル**: クラスは `app/services/thank_you_note.rb` に保存しよう。呼び出しは下の `run` の中に書くよ。行番号をそろえるため、ファイル名のコメントは省いてね。
 
@@ -39,7 +39,11 @@ end
 def greeting: (::Customer person) -> ::String
 ```
 
-**ソラ**: 間違えて注文の方を渡すと?
+**ソラ**: `::Customer person` って、名前が二つ並んでる?
+
+**ハル**: 先に型、次に引数の名前だよ。`Customer.find(1)` で見つけたお客さんを、`greeting` の中では `person` と呼んでるんだ。
+
+**ソラ**: じゃあ、間違えてお客さんの代わりに注文そのものを渡すと?
 
 ```ruby
 order = Order.find(1)
@@ -62,7 +66,7 @@ Type `::Order` does not have method `name`
 
 ## 2. 二つの呼び出し
 
-**ソラ**: 比べるために間違えた方も残して、お客さんも渡してみよう。
+**ソラ**: 注文が `order` で、その注文をしたお客さんが `order.customer` だね。両方を順番に `greeting` に渡したらどうなる?
 
 ```ruby
 order = Order.find(1)
@@ -129,7 +133,13 @@ end
 ```
 :::
 
-**ハル**: 渡した先は、`Order` の `customer`。モデルには `belongs_to :customer` と書いてある。
+**ソラ**: この `customer` は、さっきの `person` と同じもの?
+
+**ハル**: 同じお客さんを渡すことはできるよ。手紙を書く `greeting` では `person`、注文する `place` では `customer` って名前で受け取ってるんだ。
+
+**ソラ**: じゃあ、`customer: customer` って、どうして二つあるの?
+
+**ハル**: 右が `place` で受け取ったお客さん。左の `customer:` は、その人を「この注文をしたお客さん」として登録するためのキーだよ。`Order` に `belongs_to :customer` と書いてあるんだ。
 `Coupon` のような別のものを入れると?
 
 **ソラ**: Rails が例外を出す。

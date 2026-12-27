@@ -8,7 +8,7 @@ Not "pass a `Customer`", but "pass something that has a `name`". That is what an
 
 ## 1. Thanks to both
 
-**Sora**: I wrote a class that thanks people. I want it for customers, and for the suppliers of our mugs too.
+**Sora**: I want to thank customers and mug suppliers by name. I called the parameter `person` so I can use it for either a `Customer` or a `Supplier`.
 
 ::: pin
 ```ruby

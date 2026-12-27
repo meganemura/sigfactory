@@ -8,7 +8,7 @@ You do not have to read all of a Lean proof. You read the part that says what is
 
 ## 1. Add an "if"
 
-**Sora**: So can I never say "the price gets lower"?
+**Sora**: If something is free, it still costs zero after the coupon. Can we ever say the price always drops?
 
 **Haru**: You can, with a condition.
 
