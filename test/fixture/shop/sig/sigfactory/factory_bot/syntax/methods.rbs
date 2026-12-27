@@ -13,7 +13,7 @@ module ::FactoryBot::Syntax::Methods
   def create_list: (untyped name, untyped amount, *untyped traits_and_overrides) ?{ (untyped) -> untyped } -> untyped
   def create_pair: (untyped name, *untyped traits_and_overrides) ?{ (untyped) -> untyped } -> untyped
   def generate: (*untyped uri_parts, ?scope: untyped) ?{ (untyped) -> untyped } -> untyped
-  def generate_list: (*untyped, ?scope: untyped) ?{ (untyped) -> untyped } -> untyped
+  def generate_list: (untyped, *untyped, ?scope: untyped) ?{ (untyped) -> untyped } -> untyped
   private def increment_sequence: (untyped sequence, ?scope: untyped) ?{ (untyped) -> untyped } -> untyped
   def null: (untyped name, *untyped traits_and_overrides) ?{ (untyped) -> untyped } -> untyped
   def null_list: (untyped name, untyped amount, *untyped traits_and_overrides) ?{ (untyped) -> untyped } -> untyped

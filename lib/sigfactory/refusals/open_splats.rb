@@ -29,6 +29,50 @@ module Sigfactory
   # a method in. It knows Prism and nothing of
   # Steep or files.
   class OpenSplats
+    # A literal list can be mistaken for an array of tuples. Ask about
+    # the same positional arguments without the splat, preserving offsets.
+    # Only replace the sole argument of a parenthesized call on one line.
+    # @rbs text: String
+    #: (String) -> String?
+    def self.explicit(text)
+      return unless text.valid_encoding? && text.match?(/\*\s*\[/)
+
+      copy = text.b
+      changed = false
+      tree = Trees.of(text)
+      if tree.success?
+        Trees.nodes(tree.value).each do |node|
+          next unless node.is_a?(Prism::CallNode)
+
+          args = node.arguments&.arguments
+          next unless node.opening == "(" && args && args.one?
+
+          splat = args.first
+          next unless splat.is_a?(Prism::SplatNode)
+
+          list = splat.expression
+          next unless list.is_a?(Prism::ArrayNode) && list.opening == "[" && list.elements.any?
+          next unless list.elements.all? { _1.is_a?(Prism::StringNode) || (_1.static_literal? && !_1.is_a?(Prism::HashNode)) }
+
+          at = splat.location
+          next unless node.location.start_line == node.location.end_line
+
+          copy.setbyte(at.start_offset, 32)
+          copy.setbyte(list.location.start_offset, 32)
+          # The array and the call can each have a trailing comma.
+          # Drop the inner one with the bracket, leaving byte offsets intact.
+          tail = list.elements.fetch(-1).location.end_offset
+          width = list.location.end_offset - tail
+          copy[tail, width] = " " * width
+          changed = true
+        end
+      end
+      return unless changed
+
+      copy.force_encoding(text.encoding)
+      copy if Trees.of(copy).success?
+    end
+
     REFUSED = %w[Ruby::UnexpectedPositionalArgument Ruby::InsufficientKeywordArguments].freeze #: Array[String]
     FORWARDED = "Ruby::IncompatibleArgumentForwarding" #: String
     REQUIRED = /\AMore keyword arguments are required: (.+)\z/ #: Regexp

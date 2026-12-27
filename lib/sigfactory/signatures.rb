@@ -1512,6 +1512,14 @@ module Sigfactory
     #: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
     def self.fitted(member, parameters)
       shape = Signatures.parameters(parameters)
+      # One reviewed body forwards a list of hashes and a block. The
+      # single-argument body calls to_h on its only argument and never
+      # yields. Ruby still accepts the block in either case.
+      if member.method_name == "ActionController::Parameters#merge" &&
+         shape == member.shape && shape == "(untyped other_hash)" &&
+         member.type == "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters"
+        return member.with(type: member.type.sub("(*untyped)", "(untyped)"))
+      end
       return member if shape == member.shape
 
       whole = member.shape.delete_prefix("(").delete_suffix(")").split(", ")
@@ -1580,7 +1588,12 @@ module Sigfactory
         end
         stage = [stage, { "opt" => 1, "rest" => 2 }.fetch(parameter.kind, 0)].max
       end
-      positional = ["*untyped"] unless spellable
+      unless spellable
+        # A trailing required argument still sets a minimum. The fallback
+        # has no names or types to bind, so count it before the rest.
+        minimum = stage == 2 ? parameters.count { _1.kind == "req" } : 0
+        positional = Array.new(minimum, "untyped") << "*untyped"
+      end
       options.each do |keyword, type|
         next if keywords.key?(keyword)
 
