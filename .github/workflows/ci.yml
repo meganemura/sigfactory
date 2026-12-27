@@ -28,7 +28,7 @@ on:
       - "test/typing_loss_test.rb"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
-  # job selects checks when ready. On a draft only the failing gate runs.
+  # job selects checks when ready. A draft publishes no required check.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   # Test every supported Ruby nightly, on demand and in releases.
@@ -55,7 +55,11 @@ permissions:
 concurrency:
   # A newer push can replace a pending push, but it omits the probes
   # that run here at night. Keep the nightly run in its own group.
-  group: ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 'nightly-ci' || format('{0}-{1}', github.workflow, github.ref) }}
+  # A late draft event must neither cancel nor hold up the ready run.
+  group: >-
+    ${{ github.workflow == 'CI' && github.event_name == 'schedule' && 'nightly-ci' ||
+        github.event_name == 'pull_request' && github.event.pull_request.draft && format('draft-{0}-{1}', github.workflow, github.ref) ||
+        format('{0}-{1}', github.workflow, github.ref) }}
   cancel-in-progress: ${{ github.workflow == 'CI' && github.ref != 'refs/heads/main' }}
 
 # Actions are pinned to a commit. A tag can be moved to another commit.
@@ -98,6 +102,9 @@ jobs:
             git diff -z --name-only --no-renames HEAD^1 HEAD > "$paths"
             tr '\0' '\n' < "$paths"
             if [ -s "$paths" ]; then
+              if grep -zqP '^changelog/unreleased/.*\.md\z' "$paths"; then
+                echo "entries=true" >> "$GITHUB_OUTPUT"
+              fi
               # A single commit of skill notes has no Ruby refactoring to replay.
               # A series can contain one even when the final diff is only notes.
               if grep -zqvP '^\.agents/skills/[a-z0-9-]+/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.md\z' "$paths"; then
@@ -186,10 +193,21 @@ jobs:
           echo "probes=$probes" >> "$GITHUB_OUTPUT"
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        if: steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
+        if: steps.paths.outputs.entries == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
         with:
           ruby-version: "4.1"
-          bundler-cache: true
+          bundler-cache: ${{ steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true' }}
+      # Fail before the matrices start, even on a Markdown-only PR. The
+      # release order would cost one git log per entry and cannot affect validity.
+      - name: Check unreleased entries
+        if: steps.paths.outputs.entries == 'true'
+        shell: ruby {0}
+        run: |
+          load "bin/changelog"
+          bad = Dir["changelog/unreleased/*.md"].flat_map do |path|
+            Changelog.problems(Changelog::Entry.new(name: File.basename(path), text: File.read(path)))
+          end
+          abort bad.join("\n") unless bad.empty?
       - run: bash verification/check.sh --fast
         if: steps.paths.outputs.layout == 'true'
       # A change to one report can break its callers. Use a fresh Ruby
@@ -554,20 +572,15 @@ jobs:
           [ "$status" -le 1 ]
           tail -n 1 "$lines" | jq -r '.result | "::notice title=Safe commits::\(.safe) of \(.commits) commits are safe, \(.read) to read"'
 
-  # The one check that main requires. It reports on every pull request, also
-  # when the tests do not run. GitHub takes a skipped check as passed, so
-  # this job always runs and fails when a job before it failed.
+  # A skipped check counts as success. Never give a draft the required
+  # name, even when it runs after ready_for_review on the same commit.
+  # Every ready run reports CI passed, including on failed dependencies.
   passed:
-    name: CI passed
-    if: always()
+    name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Awaiting review readiness' || 'CI passed' }}
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     needs: [changes, test, collection, types, scarp, probes, verified]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
-      - name: Fail while pull request is a draft
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft
-        run: |
-          echo "Draft pull request. Mark ready for review to run CI." >&2
-          exit 1
