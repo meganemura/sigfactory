@@ -207,6 +207,33 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_fallback_lists_can_both_be_empty
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        missing = ["x.first || y.first", "x.first || y.last", "x.first || y[0]", "x.first || (y.first || x.last)",
+                   "v = x.first; v ||= y.first", "v = x.first; v ||= y.first; v",
+                   "x.empty? ? y.first : x.first", "if x.empty?; 'ok'; else; x.clear; x.last; end",
+                   "x.empty? ? 'ok' : y.first", "x.empty? ? 'ok' : x[2]"]
+        safe = ["x.first || 'ok'", "x.first || 'ok' || y.last", "x.first || ['ok'].first",
+                "v = x.first; v ||= 'ok'", "v = x.first; v ||= 'ok'; v",
+                "x.first || y.first || 'ok'", "x.empty? ? 'ok' : x.first", "x.first || (y.first || 'ok')",
+                "x.first || (y.empty? ? 'ok' : y.first)", "unless x.empty?; x.last; else; 'ok'; end"]
+        cases = (missing + safe).product(["String", "String?"])
+        draft = cases.map.with_index { |(_, result), i| "  def item#{i}: (Array[String], Array[String]) -> #{result}" }
+        body = cases.map.with_index { |(expr, _), i| "  def item#{i}(x, y); #{expr}; end" }
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = missing.each_index.map { |i| 2 + 2 * i }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_missing_keys_in_a_visible_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

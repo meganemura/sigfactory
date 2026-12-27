@@ -147,6 +147,15 @@ module CheckHand
     # when the right side would have replaced it.
     conditional = value.is_a?(Prism::AndNode)
     value = unwrapped(value.left) while value.is_a?(Prism::AndNode)
+    return pick_name(value.value, picks, locals, previous) if value.is_a?(Prism::LocalVariableOrWriteNode)
+
+    # Both choices can be empty. A concrete default ends the chain.
+    if value.is_a?(Prism::OrNode)
+      return unless pick_name(value.left, picks, locals, previous)
+
+      return pick_name(value.right, picks, locals, previous)
+    end
+
     return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
 
     assignment = value.is_a?(Prism::IndexAndWriteNode)
@@ -177,6 +186,23 @@ module CheckHand
     name
   end
 
+  def local_assignment?(node)
+    node.is_a?(Prism::LocalVariableWriteNode) || node.is_a?(Prism::LocalVariableOrWriteNode)
+  end
+
+  # Only the immediate nonempty arm is protected. An intervening
+  # statement could clear the list, and another arm can still return nil.
+  def guarded_pick?(branch, statements)
+    test = branch.predicate
+    return false unless test.is_a?(Prism::CallNode) && test.name == :empty? && !test.safe_navigation? && !test.arguments && !test.block
+    return false unless test.receiver.is_a?(Prism::LocalVariableReadNode) && statements&.body&.one?
+
+    read = unwrapped(statements.body.first)
+    return false unless read.is_a?(Prism::CallNode) && %i[first last].include?(read.name) && !read.arguments && !read.block
+
+    read.receiver.is_a?(Prism::LocalVariableReadNode) && read.receiver.name == test.receiver.name
+  end
+
   # Follow straight-line assignments into branches, keeping assignments
   # made inside a branch local to that path. Do not enter nested methods.
   def returned_picks(statements, method, picks, sites, locals = {}, final: true)
@@ -195,13 +221,18 @@ module CheckHand
       when Prism::IfNode, Prism::UnlessNode
         branch = statement
         while branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::UnlessNode)
-          returned_picks(branch.statements, method, picks, sites, locals.dup, final: last)
-          branch = branch.is_a?(Prism::IfNode) ? branch.subsequent : branch.else_clause
+          positive = branch.is_a?(Prism::IfNode)
+          if positive || !guarded_pick?(branch, branch.statements)
+            returned_picks(branch.statements, method, picks, sites, locals.dup, final: last)
+          end
+          other = positive ? branch.subsequent : branch.else_clause
+          other = nil if positive && other.is_a?(Prism::ElseNode) && guarded_pick?(branch, other.statements)
+          branch = other
         end
         returned_picks(branch.statements, method, picks, sites, locals.dup, final: last) if branch
       else
         name = pick_name(statement, picks, locals, previous)
-        locals[statement.name] = name if statement.is_a?(Prism::LocalVariableWriteNode)
+        locals[statement.name] = name if local_assignment?(statement)
         if last && name
           sites[[method.start_line, method.start_character_column, "Ruby::MethodBodyTypeMismatch"]] = name
         end
@@ -243,7 +274,7 @@ module CheckHand
             places.each { |at| sites[[at.start_line, at.start_character_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
-        locals[statement.name] = pick_name(statement.value, picks, locals, previous) if statement.is_a?(Prism::LocalVariableWriteNode)
+        locals[statement.name] = pick_name(statement.value, picks, locals, previous) if local_assignment?(statement)
         previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
       end
     end
