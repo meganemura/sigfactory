@@ -25,6 +25,23 @@ class PatchedSignaturesTest < Minitest::Test
     end
   RUBY
 
+  def test_conditional_names_do_not_select_a_body_for_the_diff
+    code = <<~RUBY
+      class Desk
+        def title = 1
+        if alternate?
+          def title = 2
+        else
+          def self.label = 3
+        end
+      end
+    RUBY
+    names = Set.new
+    defs = Sigfactory::PatchedSignatures.defs({ "lib/desk.rb" => code }, possible: names)
+    assert_equal Set["Desk#title", "Desk.label"], names
+    assert_equal ["def title = 1"], defs.values.map { _1.node.slice }
+  end
+
   def test_constant_paths_ignore_layout_and_keep_absolute_names
     code = <<~RUBY
       module Outer

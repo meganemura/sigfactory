@@ -97,11 +97,13 @@ module Sigfactory
     # with the same owner, receiver, parameters and body.
     #: (Hash[String, String], Hash[String, String], ?surviving: Set[String]) -> Hash[String, String]
     def self.renames(before, after, surviving: Set.new)
-      old = PatchedSignatures.defs(before)
-      now = PatchedSignatures.defs(after)
+      earlier = Set.new #: Set[String]
+      later = Set.new #: Set[String]
+      old = PatchedSignatures.defs(before, possible: earlier)
+      now = PatchedSignatures.defs(after, possible: later)
       # A surviving method can change its locals, but its leak cannot
       # move to another method just because the two return the same call.
-      old.each { |key, definition| surviving << method_name(definition) if now.key?(key) }
+      surviving.merge(earlier & later)
       gone = old.except(*now.keys).values.group_by { identity(_1) }
       added = now.except(*old.keys).values.group_by { identity(_1) }
       names = {} #: Hash[String, String]

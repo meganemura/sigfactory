@@ -144,7 +144,7 @@ class PatchLeaksTest < Minitest::Test
       write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
       write.call("config/sigfactory.rb", "Sigfactory.infer_types = true\n")
       write.call("sig/hand.rbs", "module Area\nend\nclass Area::Desk\n  def title: (String text) -> String\n  def label: (String text) -> String\nend\n")
-      source = "require \"json\"\nmodule Area; end\nclass Area:: Desk\n  def size = 1\n  def title(text)\n    JSON.parse(text)\n  end\n  def label(text)\n    text\n  end\nend\n"
+      source = "require \"json\"\nmodule Area; end\nclass Area:: Desk\n  def size = 1\n  if true\n  def title(text)\n    JSON.parse(text)\n  end\n  def label(text)\n    text\n  end\n  end\nend\n"
       write.call("lib/desk.rb", source)
       code, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, code, err
