@@ -257,7 +257,7 @@ The `scarp` gem pins one `rbs` version (4.3.0 today), so adding it to the Gemfil
 
 sigfactory is tested on a few public apps only. Three kinds of help move it forward, and a coding agent can do each:
 
-- **Try it on your app.** [Try sigfactory on your app](docs/try-on-your-app.md) has a prompt that runs sigfactory in a throwaway branch, strips your app's names, and shows you the issue before sending it.
+- **Try it on your app.** [Give your agent the Rails typing prompt](docs/try-on-your-app.md) to try the skill and review a fictional store report. Nothing is sent without your explicit approval.
 - **Add a Lean contract for a Rails feature.** Each feature in [`verification/metrics/features/`](verification/metrics/features) with no model, or with no check on a target, is an open task. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to take one.
 - **Let your agent work a queue.** [CONTRIBUTING.md](CONTRIBUTING.md#3-let-your-agent-work-a-queue) has prompts that take an issue of a queue (a contract to write, a typing rule to add, a merged change to attack), do it with the repository's skill, open a pull request, and take the next one.
 
