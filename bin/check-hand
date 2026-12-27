@@ -45,6 +45,11 @@ module CheckHand
       when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
         name = node.name.to_s
         members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", draft:, &block)
+      when RBS::AST::Declarations::Constant
+        name = node.name.to_s
+        full = name.start_with?("::") ? name : "#{outer}::#{name}"
+        owner, _, leaf = full.rpartition("::")
+        yield [owner, :constant, leaf.to_sym], node.location
       when RBS::AST::Members::MethodDefinition
         next if node.overloading?
         yield [outer, node.kind, node.name], node.location, node
@@ -74,6 +79,8 @@ module CheckHand
   def overlay(path, text, names, writers: nil)
     copy = text.dup
     declarations(path, text) do |key, at, member|
+      next if key[1] == :constant && !path.start_with?("sig/sigfactory/")
+
       unless names.include?(key)
         if writers && path.start_with?("sig/sigfactory/") && key.last.to_s.end_with?("=") && generic_writer?(member)
           writers[key] = "#{path}:#{at.start_line}"
@@ -956,6 +963,7 @@ module CheckHand
       draft = draft_names(hand)
       writers = {}
       mirror(root, dir, hand, draft, writers:)
+      draft.delete_if { |_, kind, _| kind == :constant }
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
       # Read the last boot's list as check does, without booting again.

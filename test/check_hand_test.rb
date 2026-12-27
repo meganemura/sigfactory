@@ -6,6 +6,37 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_constants_replace_only_the_same_full_name_in_generated_files
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n check 'lib'\n signature 'sig'\nend\n")
+        generated = ["TOP: untyped", "class Box\n  INNER: untyped\n  KEEP: String\nend",
+                     "::Box::ABS: untyped", "Box::FULL: untyped", "module Shelf\n NAME: untyped\n INNER: String\nend"].join("\n")
+        hand = ["::TOP: Integer", "Box::INNER: Integer", "class Box\n  ABS: Integer\nend",
+                "::Box::FULL: Integer", "Shelf::NAME: Integer"]
+        path = "sig/sigfactory/box.rbs"
+        File.write(path, generated)
+        5.times do |i|
+          File.write("lib/bad#{i}.rb", "class Bad#{i}\n  def item = 'text'\nend\n")
+          hand << "class Bad#{i}\n  def item: () -> Integer\nend"
+        end
+        File.write("sig/hand/box.rbs", hand.join("\n"))
+        names = CheckHand.draft_names("draft.rbs" => hand.join("\n"))
+        edited = CheckHand.overlay(path, generated, names)
+        refute_includes edited, "untyped"
+        assert_includes edited, "KEEP: String"
+        assert_includes edited, "INNER: String"
+        assert_equal generated, CheckHand.overlay("sig/other.rbs", generated, names)
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal %w[0 1 2 3 4], out.string.scan(%r{lib/bad(\d).rb:2:}).flatten.sort, out.string
+        refute_includes out.string, "stopped on this file"
+        assert_equal generated, File.read(path)
+      end
+    end
+  end
+
   def test_only_the_handwritten_owner_gets_an_assignment_hint_on_a_shared_line
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
