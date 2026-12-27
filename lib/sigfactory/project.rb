@@ -377,6 +377,8 @@ module Sigfactory
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @missed_nils: bool
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
+    # @rbs @reading_response: bool
+    # @rbs @responses: Hash[String, Array[ResponseReads::Move]]
     # @rbs @setups: Hash[String, SetUp::Narrowed]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
@@ -512,6 +514,8 @@ module Sigfactory
       @told_at = {}
       @missed_nils = false
       @setups = {}
+      @responses = {}
+      @reading_response = false
       @in_place = {}
       @said_anew = {}
       @read_texts = {}
@@ -963,10 +967,45 @@ module Sigfactory
       reread
     end
 
+    # Steep's ordinary call document omits the enclosing self type.
+    # Request it only for the two sends whose owners must agree.
+    #: (Array[String]) -> Array[Hash[String, untyped]]
+    def response_calls(paths)
+      @reading_response = true
+      call_files(paths)
+    ensure
+      @reading_response = false
+    end
+
+    # Only after inference. Keep a setup rewrite intact when both
+    # analyses find a candidate in the same file.
+    #: (Hash[String, String], Array[Symbol]) -> void
+    def response_reads(files, verbs)
+      targets = files.except(*@setups.keys)
+      return if targets.empty? || verbs.empty?
+
+      answering_results.response_calls(targets.keys).each do |file|
+        path = file.fetch("path").to_s
+        calls = file["calls"] or next
+        text = targets.fetch(path)
+        next unless own_text(path) == text
+
+        moves = ResponseReads.new(verbs, calls).moves(text)
+        next if moves.empty?
+
+        @responses[path] = moves
+      end
+      reread unless @responses.empty?
+    end
+
     # Exclude only the === calls of the inserted case guards. A test
     # declaration can itself make calls on the same opening line.
     #: (String, Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
     def original_test_calls(path, calls)
+      if (moves = @responses[path]) && !@in_place.key?(path) && !@said_anew.key?(path)
+        moves.each { |move| calls = calls.filter_map { move.original(_1) } }
+        return calls
+      end
       edit = @setups[path]
       return calls unless edit && !@in_place.key?(path)
 
@@ -985,6 +1024,9 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      if (moves = @responses[path]) && !@said_anew.key?(path)
+        text = ResponseReads.written(text, moves)
+      end
       text = @in_place.fetch(path) { @setups[path]&.text || text }
       text = with_picks(text)
       told = @told_at[path]
@@ -1533,7 +1575,13 @@ module Sigfactory
         typing = checked_file(path).typing
         next { "path" => name, "kind" => "ruby", "status" => "error", "diagnostics" => [] } unless typing
 
-        calls = typing.method_calls.map { |node, call| call_entry(node, call) }
+        calls = typing.method_calls.map do |node, call|
+          entry = call_entry(node, call)
+          if @reading_response && %w[get post response].include?(entry["method_name"]) && entry["receiver_type"] == "self"
+            entry["self_type"] = context_at(path, target, checked_file(path).content, node)&.self_type&.to_s
+          end
+          entry
+        end
                       .sort_by { [_1.dig("start", "line"), _1.dig("start", "column"), _1.dig("end", "line").to_i, _1.dig("end", "column").to_i] }
         diagnostics = typing.errors.map do |error|
           # A diagnostic about a type comment has the location of the RBS.

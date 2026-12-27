@@ -2620,6 +2620,12 @@ module Sigfactory
         forwarders.flat_map(&:premises).each do |premise|
           body = premise.key.sub(/@\d+\z/, "")
           owner, _, name = body.rpartition(body.include?("#") ? "#" : ".")
+          # The checked process body overwrites @response after the
+          # request. Earlier resets cannot supply this read, and an
+          # intervening call disqualifies it. A reopening of Session or
+          # a write to either slot still invalidates the whole path.
+          next if body == "ActionDispatch::Integration::Session#reset!"
+
           asked << [name, body.include?("#") ? owner : "#{owner}#{Signatures::SINGLETON}", ResponseReads::RESPONSE, false]
         end
         asked << ["response", "ActionDispatch::Integration::Session", ResponseReads::RESPONSE, false]

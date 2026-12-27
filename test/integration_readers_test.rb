@@ -12,6 +12,29 @@ class IntegrationReadersTest < Minitest::Test
 
   RUNNER = "ActionDispatch::Integration::Runner"
 
+  def test_check_reads_only_the_response_of_the_completed_request
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n", mode: "a")
+      File.write(File.join(dir, "test/parcel_delivery_test.rb"), <<~RUBY)
+        require "test_helper"
+        class ParcelDeliveryTest < ActionDispatch::IntegrationTest
+          test "label" do
+            get "/orders"
+            response.missing_label
+            post "/orders"
+            response.body
+            get "/orders"
+            reset!
+            response.missing_label
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["5"], out.scan(%r{^test/parcel_delivery_test\.rb:(\d+):}).flatten, out + err
+    end
+  end
+
   def test_only_the_checked_code_brings_in_the_test_class
     Dir.mktmpdir do |dir|
       shop = Sigfactory::Workspace.new(dir)
@@ -153,6 +176,24 @@ class IntegrationReadersTest < Minitest::Test
     end
   end
 
+  def test_a_direct_runner_method_needs_its_own_reviewed_body
+    data = response_facts
+    contracts = Sigfactory::Contracts.shipped
+    key = "#{RUNNER}#get@0"
+    premise = contracts.flat_map(&:premises).find { _1.key == key }
+    methods = data.typed_methods.map do |entry|
+      entry.owner == RUNNER && entry.name == "get" ? entry.with(defined_as: "def", defined_by: nil) : entry
+    end
+    direct = data.with(typed_methods: methods)
+    assert_equal [:post], Sigfactory::ResponseReads.verbs(direct, contracts, {})
+    updated = direct.bodies.map do |body|
+      body.key == key ? body.with(state: "active", digest: premise.bodies.first) : body
+    end
+    assert_equal [:get, :post], Sigfactory::ResponseReads.verbs(direct.with(bodies: updated), contracts, {}).sort
+    changed = updated.map { |body| body.key == key ? body.with(digest: "0" * 64) : body }
+    assert_equal [:post], Sigfactory::ResponseReads.verbs(direct.with(bodies: changed), contracts, {})
+  end
+
   def test_each_name_needs_its_own_live_reader
     # Only the two test classes take part in forwarding. Keep the full shop's
     # declarations for the integration checks outside this property.
@@ -212,6 +253,7 @@ class IntegrationReadersTest < Minitest::Test
     data = facts
     assert_empty declarations(data.with(typed_methods: nil))
     methods = data.bodies.select { _1.key.start_with?("ActionDispatch::Integration::Runner#") && !_1.key.end_with?("#copy_session_variables!@0") }
+    methods.reject! { |body| %w[ActionDispatch::Integration::Runner#get@0 ActionDispatch::Integration::Runner#post@0].include?(body.key) }
     assert_equal 4, methods.size
     methods.each { |body| assert_empty declarations(data.with(bodies: data.bodies - [body])) }
   end

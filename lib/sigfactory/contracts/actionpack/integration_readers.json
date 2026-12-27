@@ -8,6 +8,16 @@
         {
           "gem": "actionpack",
           "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#get@0",
+          "bodies": [
+            "fea8f2bcfee92dba949a19d13d9e5bc10f73fbcce5ed3744ffff926328d04f20"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
           "key": "ActionDispatch::Integration::RequestHelpers#get@0",
           "bodies": [
             "75b29fb1ac6009e1fea4385ffc97208aed61a4da1ced6f5572cebe53b69b2164"
@@ -75,6 +85,7 @@
           "expands": null,
           "answered_by": null,
           "by": [
+            "ActionDispatch::Integration::Runner#get",
             "ActionDispatch::Integration::RequestHelpers#get",
             "ActionDispatch::Integration::Session#process",
             "ActionDispatch::Integration::Runner#integration_session",
@@ -107,6 +118,16 @@
     {
       "name": "actionpack/integration_readers: ActionDispatch::Integration::Runner#post",
       "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#post@0",
+          "bodies": [
+            "f52ca7cc0506969dfc61c1d35e9ee52b1b48d196e43b133ed8d8d439879ef8a3"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
         {
           "gem": "actionpack",
           "path": "lib/action_dispatch/testing/integration.rb",
@@ -177,6 +198,7 @@
           "expands": null,
           "answered_by": null,
           "by": [
+            "ActionDispatch::Integration::Runner#post",
             "ActionDispatch::Integration::RequestHelpers#post",
             "ActionDispatch::Integration::Session#process",
             "ActionDispatch::Integration::Runner#integration_session",

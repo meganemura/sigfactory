@@ -2003,6 +2003,13 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       setup_lookups(project, facts) if facts.check_tests && !facts.infer_types
+      if facts.check_tests
+        files = ruby_texts(project).select { |path, text| path.start_with?("test/") && text.include?("response") && text.match?(/\b(?:get|post)\b/) }
+        unless files.empty?
+          verbs = ResponseReads.verbs(facts, @workspace.contracts, written(project, facts, declarations(project)))
+          project.response_reads(files, verbs)
+        end
+      end
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }

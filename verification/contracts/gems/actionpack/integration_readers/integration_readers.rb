@@ -14,6 +14,8 @@ module Contracts
       "ActionDispatch::TestResponse.from_response: new response.status, response.headers, response.body"
     ], "lib/action_dispatch/testing/integration.rb" => [
       "ActionDispatch::Integration::Runner#copy_session_variables!: @response   = @integration_session.response",
+      ['result = integration_session.#{method}(...)', "ActionDispatch::Integration::Runner#get: result = integration_session.get(...)"],
+      ['result = integration_session.#{method}(...)', "ActionDispatch::Integration::Runner#post: result = integration_session.post(...)"],
       "ActionDispatch::Integration::RequestHelpers#get: process(:get, path, **args)",
       "ActionDispatch::Integration::RequestHelpers#post: process(:post, path, **args)",
       "ActionDispatch::Integration::Session#process: @response = ActionDispatch::TestResponse.from_response(response)",
@@ -56,7 +58,7 @@ module Contracts
     %w[get post].each do |verb|
       gives "#{RUNNER}##{verb}", "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
         defined_by: REQUEST_LOOP, shape: "(*untyped, **untyped)",
-        by: ["ActionDispatch::Integration::RequestHelpers##{verb}", "#{SESSION}#process",
+        by: ["#{RUNNER}##{verb}", "ActionDispatch::Integration::RequestHelpers##{verb}", "#{SESSION}#process",
              "#{RUNNER}#integration_session", "#{RUNNER}#create_session", "#{RUNNER}#copy_session_variables!"]
     end
     # Keep the result separate from the name. A change to the factory

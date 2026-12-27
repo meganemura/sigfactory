@@ -206,8 +206,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @overloads: DeclaredOverloads?
-
     @known: ^(String) -> bool
 
     @self_of: ^(String) -> String?
@@ -230,6 +228,10 @@ module Sigfactory
 
     @decided_types: Hash[String, Set[Set[String]]]
 
+    @reading_response: bool
+
+    @responses: Hash[String, Array[ResponseReads::Move]]
+
     @setups: Hash[String, SetUp::Narrowed]
 
     @in_place: Hash[String, String]
@@ -240,7 +242,7 @@ module Sigfactory
 
     @written_out: Hash[String, String]
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
+    @overloads: DeclaredOverloads?
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -275,6 +277,8 @@ module Sigfactory
     @scripts: bool
 
     @beside: Set[String]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
@@ -630,6 +634,16 @@ module Sigfactory
     # Apply setup facts only to the check, after signature inference.
     # : (Hash[String, SetUp::Narrowed]) -> void
     def setup_reads: (Hash[String, SetUp::Narrowed]) -> void
+
+    # Steep's ordinary call document omits the enclosing self type.
+    # Request it only for the two sends whose owners must agree.
+    # : (Array[String]) -> Array[Hash[String, untyped]]
+    def response_calls: (Array[String]) -> Array[Hash[String, untyped]]
+
+    # Only after inference. Keep a setup rewrite intact when both
+    # analyses find a candidate in the same file.
+    # : (Hash[String, String], Array[Symbol]) -> void
+    def response_reads: (Hash[String, String], Array[Symbol]) -> void
 
     # Exclude only the === calls of the inserted case guards. A test
     # declaration can itself make calls on the same opening line.

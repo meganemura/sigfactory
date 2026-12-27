@@ -38,9 +38,13 @@ module Sigfactory
       held.flat_map(&:typed).filter_map do |member|
         next unless member.owner == OWNER && %w[get post].include?(member.name) && member.defined_by
         next if written.key?(member.method_name)
+        direct = facts.bodies&.any? do |body|
+          body.gem == member.gem && body.path == member.path && body.key == "#{member.method_name}@0" && body.state == "active"
+        end
         next unless typed.any? do |entry|
           entry.owner == OWNER && entry.name == member.name && entry.state == "defined" && entry.ahead.empty? &&
-            entry.gem == member.gem && entry.path == member.path && entry.defined_as == "statement" && entry.defined_by == member.defined_by
+            entry.gem == member.gem && entry.path == member.path &&
+            ((entry.defined_as == "statement" && entry.defined_by == member.defined_by) || (entry.defined_as == "def" && direct == true))
         end
 
         member.name.to_sym

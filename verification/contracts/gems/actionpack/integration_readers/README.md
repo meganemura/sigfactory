@@ -13,12 +13,18 @@ A response read before a request or after a reset can return nil.
 
 For a read immediately after a request, the checker needs the generated
 runner method, the corresponding public session helper, the response
-factory and the copy from the same session. The loop that generates
-`get` and `post` has one digest. Each verb depends separately on the
+factory and the copy from the same session. Some Rails versions generate
+`get` and `post` in one loop. Others write each def separately. Check
+the loop digest or the reviewed body of the active def, respectively. Each verb depends separately on the
 helper that calls `process` with that verb. A replacement of either
 helper invalidates that verb. A session or response replacement can
 invalidate both. The contract assumes that hidden changes leave the
 session and its response alone.
+
+An earlier reset cannot supply the value read after a completed request.
+The reviewed process body writes a fresh response before returning.
+A reset between the request and the read rules out the rewrite, as does
+a replacement of the session, the factory or the reader.
 
 ## What Lean proves
 
