@@ -121,6 +121,8 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :jobs, #: Set[String]
+      :mailers, #: Hash[[String, String], Array[String]]
       :dynamic_constants, #: bool
       :outside_writes, #: Hash[String?, Set[String]]
       :parents, #: Hash[String, String?]
@@ -451,6 +453,57 @@ module Sigfactory
       :openings #: Hash[String, String]
     )
 
+    # A keyword with the same required type across caller overloads
+    # can be checked without selecting a particular overload.
+    #: (HandLines::Claim, RBS::Source::RBS) -> bool
+    def self.shared_keyword?(claim, source)
+      name = claim.parameter
+      return false unless name && !claim.number && claim.type.start_with?("::")
+
+      locator = RBS::Locator.new(buffer: source.buffer, dirs: source.directives, decls: source.declarations)
+      member = locator.find(line: claim.line, column: claim.column).grep(RBS::AST::Members::MethodDefinition).first
+      return false unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.size > 1 && !member.overloading?
+
+      # The synthetic block returning the body-only marker checks the
+      # implementation. Its untyped slot is not another caller contract.
+      checked = false
+      member.overloads.each do |overload|
+        function = overload.method_type.type
+        return false unless function.is_a?(RBS::Types::Function)
+        slot = function.required_keywords[name.to_sym]&.type
+        block = overload.method_type.block
+        next if slot.is_a?(RBS::Types::Bases::Any) && block&.required && block.type.is_a?(RBS::Types::UntypedFunction) &&
+                block.type.return_type.to_s == "::#{Interfaces::NAMESPACE}::#{Interfaces::ALONE}"
+
+        return false unless slot && slot.to_s == claim.type
+        checked = true
+      end
+      checked
+    end
+
+    # A method's own unbounded variable accepts the value supplied at
+    # this call. A receiver parameter or a bounded variable need not.
+    #: (HandLines::Claim, RBS::Source::RBS) -> bool
+    def self.free_writer_input?(claim, source)
+      locator = RBS::Locator.new(buffer: source.buffer, dirs: source.directives, decls: source.declarations)
+      nodes = locator.find(line: claim.line, column: claim.column)
+      method = nodes.grep(RBS::MethodType).first
+      return false unless method.is_a?(RBS::MethodType) && method.type_params.one?
+
+      variable = method.type_params.first
+      return false if variable.upper_bound_type || variable.name.to_s != claim.type
+
+      function = method.type
+      return false unless function.is_a?(RBS::Types::Function) && function.required_positionals.one?
+
+      return false unless function.each_param.one? && !function.forwarding
+      block = method.block
+      return false if block && (block.required || !block.type.is_a?(RBS::Types::UntypedFunction) || !block.type.return_type.is_a?(RBS::Types::Bases::Any))
+
+      input = function.required_positionals.first.type
+      input.is_a?(RBS::Types::Variable) && input.name == variable.name && function.return_type == input
+    end
+
     # Match the resolved type back to the original declaration by its
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
@@ -497,6 +550,9 @@ module Sigfactory
       entries = [] #: Array[[HandLines::Claim, String]]
       first_arguments = nil #: Hash[[String, String, bool], Array[HandLines::Claim]]?
       leaks = claims.flat_map do |claim|
+        if claim.kind == "argument" && claim.number == 0 && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
+          next [] if free_writer_input?(claim, HandLines.source(claim.path, sources.fetch(claim.path)))
+        end
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
           by_writer = first_arguments ||= claims.select { _1.kind == "argument" && _1.number == 0 }.group_by do |input|
             [input.owner, input.name, input.singleton] #: [String, String, bool]
@@ -508,6 +564,28 @@ module Sigfactory
         # The comparison at the attribute's column concerns storage only.
         accessor = %w[reader writer].include?(claim.kind)
         line = seen[[claim.path, claim.line, claim.column, claim.subject]] unless accessor
+        shared_delivery = false
+        if claim.kind == "other" && claim.parameter && !claim.number && judged.mailers.key?(["::#{claim.owner}", claim.name])
+          argument = claim.with(kind: "argument")
+          routes = judged.mailers.fetch(["::#{claim.owner}", claim.name])
+          identified = judged.seen[1].all? { _1.name != claim.name || _1.reached.intersect?(routes) }
+          if identified && forwarded_keyword?(argument, judged.mailers, judged.seen[1]) && shared_keyword?(claim, HandLines.source(claim.path, sources.fetch(claim.path)))
+            shared_delivery = true
+            claim = argument
+          end
+        end
+        # A shared overload result needs no choice of argument list. Require
+        # every observed exit to match, then keep the ordinary rule checks.
+        if claim.kind == "other" && claim.subject.start_with?("the result of ")
+          siblings = claims.select { _1.path == claim.path && _1.subject == claim.subject }
+          if siblings.size > 1 && siblings.all? { _1.type == claim.type }
+            exits = HandLines.return_sites(roots.method_sites(claim))
+            if !exits.empty? && exits.all? { |_, _, given| given == claim.type }
+              line = HandLines.observed(claim.path, claim.line, claim.column, claim.type, claim.subject, exits)
+              claim = claim.with(kind: "result")
+            end
+          end
+        end
         role = claim.kind
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         type = resolved.fetch([claim.path, claim.line, claim.column], "")
@@ -521,8 +599,18 @@ module Sigfactory
         found = [] #: Array[[String, String?, String]]
         found.concat(values(claim, line, roots)) if line
         found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other rest relation yield].include?(claim.kind)
-        found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
-        said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
+        if claim.kind == "argument"
+          missing = unmatched.fetch(claim.name, [])
+          if found.one? && found.first.last == UNSEEN && delivered_job?(claim, judged.jobs, judged.parents, missing, judged.seen[1])
+            found.clear
+          else
+            found.concat(missing.filter_map { |call| missed(claim, call) })
+          end
+        end
+
+        # Compare a relative interface only after resolving its namespace.
+        compared = claim.type.match?(/\A_[A-Z]\w*\z/) && type.start_with?("::") ? guard : claim
+        said = claim.kind == "yield" ? roots.yields(claim) : rules.of(compared, line)
         if claim.kind == "store" && !claim.singleton && said.any? { _1.first == "early" } && roots.guarded_write?(guard, judged.inputs)
           # A constructor refusal about allocation, inheritance or another
           # path is independent of the guard and must survive.
@@ -539,7 +627,10 @@ module Sigfactory
             next false unless kind == "rule" && place && what == "the value passed at #{place} is untyped"
 
             file, _, number = place.rpartition(":")
-            roots.checked_argument?(guard, file, number.to_i)
+            roots.checked_argument?(guard, file, number.to_i) || (shared_delivery && judged.seen[1].any? do |call|
+              call.path == file && call.line == number.to_i && call.name == claim.name &&
+                call.reached.intersect?(judged.mailers.fetch(["::#{claim.owner}", claim.name]))
+            end)
           end
         end
         # An unresolved receiver may dispatch elsewhere. If the slot
@@ -585,6 +676,22 @@ module Sigfactory
             found << ["unread", place, "check whether this assignment calls `#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}` and what value it passes"]
           end
         end
+        if claim.kind == "result" && claim.type == "nil" && (!found.empty? || !said.empty?)
+          sites = judged.seen[0].select { _1.owner == "::#{claim.owner}" && _1.name == claim.name && _1.singleton == claim.singleton }
+          if sites.one? && roots.nil_exits?(claim, sites.first)
+            found.reject! { |kind, _, why| kind == "result" && why.start_with?("the body is untyped even though ") }
+            said.reject! { |kind, at, why| kind == "rule" && at == "#{sites.first.path}:#{sites.first.line}" && why.start_with?("the value its body ends with (") && why.include?("is untyped") }
+          end
+        end
+        if claim.kind == "result" && !claim.singleton && found.one? && said.empty? && found.first.last.start_with?("check the previous value of `@")
+          found.clear if roots.checked_cache?(claim, judged, found.first[1])
+        end
+        if claim.kind == "argument" && claim.number && found.empty? && said.one?
+          default_kind, default_at, default_reason = said.first
+          if default_kind == "rule" && default_at && default_reason == "the call at #{default_at} leaves it to its default" && roots.checked_options?(claim, judged.seen[0], judged.seen[1], default_at)
+            said.clear
+          end
+        end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
         guards.fetch([claim.kind, key], []).each do |at, why|
@@ -605,6 +712,9 @@ module Sigfactory
             writes.each { |at| found << ["unread", at, "check this write or possible change to `#{claim.parameter}` after its entry check"] }
           end
         end
+        if found.one? && found.first.last == UNSEEN && forwarded_keyword?(claim, judged.mailers, judged.seen[1])
+          next []
+        end
         found.uniq.map do |kind, at, what|
           if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
             model = claim.type.split(" & ").first.to_s.delete_prefix("::")
@@ -621,6 +731,48 @@ module Sigfactory
     end
 
     NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
+    # A failed direct call on a sibling cannot reach this job. Require
+    # independent evidence from every class delivery to the target.
+    #: (HandLines::Claim, Set[String], Hash[String, String?], Array[Parameters::Call], Array[Parameters::Call]) -> bool
+    def self.delivered_job?(claim, jobs, parents, missing, calls)
+      return false unless claim.name == "perform" && !claim.singleton && claim.number == 0
+
+      owner = "::#{claim.owner}"
+      parent = parents[claim.owner]
+      return false unless parent && jobs.include?(owner)
+      return false unless missing.all? do |call|
+        receiver = call.receiver_type.to_s
+        sibling = receiver.delete_prefix("(").delete_suffix(" | nil)")
+        sibling != owner && jobs.include?(sibling) && parents[sibling.delete_prefix("::")] == parent
+      end
+
+      seen = false
+      calls.each do |call|
+        route = case call.name
+                when "perform_now" then "::ActiveJob::Execution::ClassMethods#perform_now"
+                when "perform_later" then "::ActiveJob::Enqueuing::ClassMethods#perform_later"
+                else next
+                end
+        receiver = call.receiver_type.to_s
+        next if jobs.any? { |job| job != owner && receiver == "singleton(#{job})" }
+        return false unless receiver == "singleton(#{owner})" && call.kind == "typed" && call.reached == [route] && compatible_slot?(claim, call)
+        seen = true
+      end
+      seen
+    end
+
+    # Count only mailer calls identified by the existing delivery analysis.
+    #: (HandLines::Claim, Hash[[String, String], Array[String]], Array[Parameters::Call]) -> bool
+    def self.forwarded_keyword?(claim, mailers, calls)
+      return false unless claim.kind == "argument" && !claim.singleton && !claim.number
+
+      routes = mailers.fetch(["::#{claim.owner}", claim.name], [])
+      return false if routes.empty?
+
+      sent = calls.select { _1.name == claim.name && _1.reached.intersect?(routes) }
+      !sent.empty? && sent.all? { _1.kind == "typed" && _1.reached.one? && compatible_slot?(claim, _1) }
+    end
+
     UNSEEN = "no value was compared with it" #: String
 
     #: (HandLines::Claim, Parameters::Call) -> bool
@@ -995,6 +1147,10 @@ module Sigfactory
           next arms(arm.delete_suffix("?")) + ["nil"] if arm.end_with?("?")
           next [arm] if arm.start_with?('"', "'") || (arm.start_with?(":") && !arm.start_with?("::"))
 
+          # Keep a standalone interface, including its namespace. Otherwise
+          # two unrelated absolute interface names would both become empty.
+          next [arm] if arm.match?(/\A::(?:[A-Z]\w*::)*_[A-Z]\w*\z/)
+
           # What sigfactory adds to a class with & makes it narrower. One checker
           # writes a union in a list with parentheses and a person without.
           [arm.split(" & ").reject { _1.include?("::_") || _1.include?("Sigfactory") }.first.to_s.gsub(/(?<![\w:])::/, "").delete("()")]
@@ -1043,6 +1199,108 @@ module Sigfactory
         @results = results.group_by { [_1.path, _1.line] }
         @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
+      end
+
+      # Ruby passes keywords as a final positional hash to methods with
+      # no keyword parameters. Check the omitted and supplied forms together.
+      #: (HandLines::Claim, Array[Results::Result], Array[Parameters::Call], String) -> bool
+      def checked_options?(claim, results, calls, at)
+        number = claim.number
+        return false unless number && !claim.singleton && claim.name != "initialize"
+        match = /\A::Hash\[::Symbol, *(::[A-Z]\w*(?:::[A-Z]\w*)*\??)\]\z/.match(claim.type)
+        return false unless match
+
+        sites = results.select { _1.owner == "::#{claim.owner}" && _1.name == claim.name && !_1.singleton }
+        return false unless sites.one?
+        site = sites.first
+        tree = Trees.of(@text.call(site.path) || "").value
+        _, body = starts(claim.with(kind: "result"), tree, site.line)
+        return false unless body.is_a?(Prism::DefNode)
+        params = body.parameters
+        return false unless params && params.requireds.size == number && params.optionals.one? && !params.rest && params.posts.empty? && params.keywords.empty? && !params.keyword_rest
+        option = params.optionals.first
+        return false unless option.name.to_s == claim.parameter && option.value.is_a?(Prism::HashNode) && option.value.elements.empty?
+
+        omitted = [] #: Array[String]
+        sent = calls.select { _1.name == claim.name }
+        sent.each do |call|
+          return false unless call.kind == "typed" && call.reached == ["::#{claim.owner}##{claim.name}"]
+          return false if call.spread || call.placed || call.arguments.size != number
+          source = Trees.of(@text.call(call.path) || "").value
+          nodes = [] #: Array[Prism::CallNode]
+          walk(source, source) do |node, _|
+            nodes << node if node.is_a?(Prism::CallNode) && node.name.to_s == claim.name && (node.message_loc || node.location).start_line == call.line
+          end
+          return false unless nodes.one?
+          if call.keywords.empty?
+            return false unless nodes.first.arguments&.arguments.to_a.size == number
+            omitted << "#{call.path}:#{call.line}"
+            next
+          end
+          return false unless call.keywords.values.all? { !_1.empty? && !_1.match?(/\b(?:untyped|bot)\b/) && Rules.outside(_1, match[1].to_s).empty? }
+
+          hash = nodes.first.arguments&.arguments&.last
+          return false unless hash.is_a?(Prism::KeywordHashNode) && hash.elements.size == call.keywords.size
+          return false unless hash.elements.all? { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && call.keywords.key?(_1.key.unescaped) }
+        end
+        sent.size > 1 && omitted == [at]
+      end
+
+      # Both the stored value and the fallback must have been checked
+      # independently of the handwritten return type.
+      #: (HandLines::Claim, Judged, String?) -> bool
+      def checked_cache?(claim, judged, at)
+        owner = "::#{claim.owner}"
+        sites = judged.seen[0].select { _1.owner == owner && _1.name == claim.name && !_1.singleton }
+        return false unless sites.one? && sites.first.returns.empty? && claim.type.start_with?("::")
+        return false if judged.parents.value?(claim.owner)
+
+        site = sites.first
+        tree = Trees.of(@text.call(site.path) || "").value
+        _, body = starts(claim, tree, site.line)
+        return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode) && body.body.body.one?
+
+        node = body.body.body.first
+        return false unless node.is_a?(Prism::InstanceVariableOrWriteNode) && at == "#{site.path}:#{node.location.start_line}"
+        walk(body, body) { |part, _| return false if part.is_a?(Prism::ReturnNode) }
+        name = node.name.to_s
+        return false if judged.outside_writes.key?(nil) || judged.outside_writes.key?(name)
+
+        variables = judged.decisions.variables.select { _1.owner == owner && _1.name == name }
+        return false unless variables.one? && !variables.first.reason && variables.first.type == claim.type
+
+        writes = judged.seen[2].select { _1.owner == owner && !_1.singleton && _1.name == name }
+        return false unless writes.one? && writes.first.type == claim.type && writes.first.path == site.path && writes.first.line == node.location.start_line
+
+        value = node.value
+        return false unless value.is_a?(Prism::CallNode) && value.name == :new && !value.block
+
+        calls = @calls.fetch([site.path, (value.message_loc || value.location).start_line, "new"], [])
+        calls.one? && calls.first.kind == "typed" && calls.first.gives == claim.type && calls.first.reached == ["#{claim.type}.new"]
+      end
+
+      # An unrelated untyped expression can obscure the whole body.
+      # Consult the calls already checked at both exits of a final if.
+      #: (HandLines::Claim, Results::Result) -> bool
+      def nil_exits?(claim, site)
+        return false unless site.returns.empty?
+
+        tree = Trees.of(@text.call(site.path) || "").value
+        _, body = starts(claim, tree, site.line)
+        return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
+
+        last = body.body.body.last
+        return false unless last.is_a?(Prism::IfNode) && last.subsequent.is_a?(Prism::ElseNode)
+
+        walk(body, body) { |node, _| return false if node.is_a?(Prism::ReturnNode) }
+        [last.statements, last.subsequent.statements].all? do |branch|
+          node = branch&.body&.last
+          next false unless node.is_a?(Prism::CallNode) && !node.block && !node.receiver
+
+          number = (node.message_loc || node.location).start_line
+          calls = @calls.fetch([site.path, number, node.name.to_s], [])
+          calls.one? && calls.first.reached == ["::Kernel##{node.name}"] && %w[nil bot].include?(calls.first.gives.to_s)
+        end
       end
 
       # @rbs claim: HandLines::Claim

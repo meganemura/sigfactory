@@ -1,0 +1,1 @@
+- Check both the stored value and the constructor result for a method consisting of a single memoizing assignment in `assumed --leaks`.

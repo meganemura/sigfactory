@@ -1,0 +1,1 @@
+- Count verified Active Job deliveries in `assumed --leaks` when failed direct calls concern only sibling jobs.

@@ -1,0 +1,1 @@
+- Check a common overload result against all observed exits without assuming which overload received each argument.

@@ -7117,9 +7117,9 @@ module Sigfactory
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
         end
-        # A gem's callers may rely on contextual typing, so its published
-        # signature stays unchanged. Here we need only the writer's behavior.
-        writers = plain? ? KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors) : kept_arguments
+        # Contextual typing can prevent generating a generic writer signature.
+        # When checking a handwritten one, only the writer's behavior matters.
+        writers = KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors, booted: ruby_writers(facts))
         # Keeping the input describes one implementation. An override
         # may answer the same call and return an unrelated value.
         writers = writers - methods.filter_map do |method|
@@ -7155,7 +7155,9 @@ module Sigfactory
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
         dynamic_constants = sources.each_value.any? { _1.match?(/\b(?:remove_const|const_missing|const_set|autoload)\b/) }
-        @judged = Leaks::Judged.new(unchecked:, dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        jobs = deliveries ? deliveries[:jobs].to_set(&:owner) : Set.new #: Set[String]
+        mailers = deliveries ? deliveries[:mailers].to_h { |action| [[action.owner, action.name], action.forwarders] } : {} #: Hash[[String, String], Array[String]]
+        @judged = Leaks::Judged.new(jobs:, mailers:, unchecked:, dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

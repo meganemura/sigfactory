@@ -517,6 +517,132 @@ class LeaksTest < Minitest::Test
     assert_includes found.map(&:first), "value of Desk#take"
   end
 
+  def test_the_interface_of_a_forwarded_value_is_resolved_before_comparison
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_reader :page
+        def run = print_page(page)
+        private def print_page(item) = item.print
+      end
+    RUBY
+      interface _Printable
+        def print: () -> void
+      end
+      class Desk
+        attr_reader page: _Printable
+        private def print_page: (_Printable item) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), "item of Desk#print_page", found.inspect
+  end
+
+  def test_final_branch_calls_can_establish_nil
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def print_line
+          input, output = IO.pipe
+          output.close
+          if $?.success?
+            puts input.read
+          else
+            raise input.read
+          end
+        end
+      end
+    RUBY
+      class Desk
+        def print_line: () -> nil
+      end
+    RBS
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), "the result of Desk#print_line", found.inspect
+  end
+
+  def test_branch_calls_do_not_cover_an_early_return_or_a_different_result
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def early
+          input, output = IO.pipe
+          return 3 if input.closed?
+          if input.eof?
+            puts input.read
+          else
+            raise input.read
+          end
+        end
+
+        def other
+          input, output = IO.pipe
+          if input.eof?
+            puts input.read
+          else
+            String(input.read)
+          end
+        end
+      end
+    RUBY
+      class Desk
+        def early: () -> nil
+        def other: () -> nil
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "the result of Desk#early"
+    assert_includes found.map(&:first), "the result of Desk#other"
+  end
+
+  def test_overload_results
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def ready?(flag)
+          return false if flag
+          true
+        end
+      end
+    RUBY
+      class Desk
+        def ready?: (String flag) -> bool | (Integer flag) -> bool
+      end
+    RBS
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), "the result of Desk#ready?", found.inspect
+    assert_includes found.map(&:first), "flag of Desk#ready?"
+  end
+
+  def test_overload_results_keep_mixed_promises_and_unchecked_exits
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def mixed(flag) = true
+        def uncertain(flag)
+          return flag if flag
+          false
+        end
+        def wrong(flag) = "no"
+      end
+    RUBY
+      class Desk
+        def mixed: (String flag) -> bool | (Integer flag) -> Integer
+        def uncertain: (String flag) -> bool | (Integer flag) -> bool
+        def wrong: (String flag) -> bool | (Integer flag) -> bool
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[mixed uncertain wrong].each do |name|
+      assert_includes found.map(&:first), "the result of Desk##{name}", found.inspect
+    end
+  end
+
+  def test_a_standalone_interface_keeps_its_name
+    rules = Sigfactory::Leaks::Rules
+    assert_empty rules.outside("::_Printable", "::_Printable")
+    assert_equal ["::_Printable"], rules.outside("::_Printable", "_Printable")
+    assert_equal ["::_Printable"], rules.outside("::_Printable", "::_Readable")
+    assert_equal ["::Desk::_Printable"], rules.outside("::Desk::_Printable", "_Printable")
+    assert_equal ["nil"], rules.outside("::_Printable?", "::_Printable")
+    assert_empty rules.outside("::String & ::_Printable", "::String")
+  end
+
   def test_an_escaped_quote_does_not_introduce_a_union
     rules = Sigfactory::Leaks::Rules
     %w[String Integer Symbol nil].each do |name|
@@ -703,6 +829,27 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_only_an_unbounded_method_variable_accepts_any_writer_input
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_writer :label, :color, :title, :width
+      end
+    RUBY
+      class Desk[Item]
+        def label=: [Value] (Value value) ?{ (?) -> untyped } -> Value
+        def color=: [Value < String] (Value value) -> Value
+        def title=: (Item value) -> Item
+        def width=: [Value] (Value value) -> Integer
+      end
+    RBS
+    assert_equal 0, status, err
+    subjects = found.map(&:first)
+    refute_includes subjects, "value of Desk#label="
+    assert_includes subjects, "value of Desk#color="
+    assert_includes subjects, "value of Desk#title="
+    assert_includes subjects, "the result of Desk#width="
+  end
+
   def test_only_the_matching_writers_first_argument_explains_its_result
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
@@ -722,6 +869,24 @@ class LeaksTest < Minitest::Test
     assert_equal 0, status, err
     results = found.map(&:first).grep(/the result of/)
     assert_equal ["the result of Box#raw="], results.uniq
+  end
+
+  def test_a_context_sensitive_assignment_still_has_to_check_its_argument
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_accessor :label
+        def clear
+          self.label = {}
+        end
+      end
+    RUBY
+      class Desk
+        def label=: (String value) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "value of Desk#label="
+    refute_includes found.map(&:first), "the result of Desk#label="
   end
 
   def test_an_override_can_return_something_other_than_the_written_value
@@ -896,6 +1061,120 @@ class LeaksTest < Minitest::Test
       assert_equal 0, status, err
       assert_equal check != guard, found.any? { _1.first == row.subject }, found.inspect
     end
+  end
+
+  def test_checked_options_compares_folded_keywords_and_an_empty_default
+    source = "def list(id, options = {}); end\nlist(1)\nlist(2, name: label)"
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def list: (Integer id, ?::Hash[::Symbol, ::String?] options) -> void\nend\n").last
+    site = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "list", singleton: false, body: "nil", body_text: nil, returns: [])
+    omitted = Sigfactory::Parameters::Call.new(path: "desk.rb", line: 2, name: "list", kind: "typed", receiver: nil, receiver_type: nil,
+                                              reached: ["::Desk#list"], arguments: [["int", "::Integer"]], keywords: {}, spread: nil)
+    given = omitted.with(line: 3, keywords: { "name" => "(::String | nil)" })
+    check = lambda do |call, declaration = claim|
+      roots = Sigfactory::Leaks::Roots.new([omitted, call], [site], Set.new, Set.new) { source }
+      roots.checked_options?(declaration, [site], [omitted, call], "desk.rb:2")
+    end
+    assert check.call(given)
+    refute check.call(given, claim.with(type: "::Hash[::Symbol, ::String]"))
+    refute check.call(given, claim.with(type: "::Hash[::Integer, ::String?]"))
+    refute check.call(given.with(keywords: { "name" => "untyped" }))
+    refute check.call(given.with(reached: []))
+    refute check.call(given.with(spread: "args"))
+    refute check.call(given.with(keywords: {}))
+    source = source.sub("name: label", '"name" => label')
+    refute check.call(given)
+    source = source.sub('"name" => label', "name: label").sub("{}", "{name: 42}")
+    refute check.call(given)
+  end
+
+  def test_shared_keyword_distinguishes_the_body_only_block_from_caller_overloads
+    check = lambda do |extra|
+      text = "class Desk\n  def invite: (room: ::String) -> void | #{extra} -> void\nend\n"
+      claim = Sigfactory::HandLines.claims("desk.rbs" => text).first
+      Sigfactory::Leaks.shared_keyword?(claim, Sigfactory::HandLines.source("desk.rbs", text))
+    end
+    assert check.call("(room: untyped) { (?) -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: untyped) ?{ (?) -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: untyped) { (?) -> ::Other::for_the_body_alone }")
+    refute check.call("(room: untyped) { () -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: ::Integer) { (?) -> ::Sigfactory::for_the_body_alone }")
+    refute check.call("(room: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> void | (room: ::Integer)")
+  end
+
+  def test_shared_keyword_requires_the_same_required_type_in_every_overload
+    check = lambda do |second|
+      text = "class Desk\n  def invite: (room: ::String) -> void | (#{second}) -> void\nend\n"
+      claim = Sigfactory::HandLines.claims("desk.rbs" => text).first
+      Sigfactory::Leaks.shared_keyword?(claim, Sigfactory::HandLines.source("desk.rbs", text))
+    end
+    assert check.call("room: ::String, floor: ::Integer")
+    refute check.call("room: ::Integer")
+    refute check.call("room: untyped")
+    refute check.call("?room: ::String")
+    refute check.call("::String room")
+    refute check.call("floor: ::String")
+  end
+
+  def test_checked_cache_requires_both_values_and_one_write
+    source = "def read; @card ||= Card.new; end"
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def read: () -> ::Card\nend\n").first
+    site = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: [])
+    write = Sigfactory::Results::Assignment.new(path: "desk.rb", line: 1, owner: "::Desk", name: "@card", type: "::Card", within: "read", singleton: false)
+    variable = Sigfactory::Results::Variable.new(owner: "::Desk", name: "@card", type: "::Card", reason: nil)
+    call = Sigfactory::Parameters::Call.new(path: "desk.rb", line: 1, name: "new", kind: "typed", receiver: "const", receiver_type: "singleton(::Card)",
+                                           reached: ["::Card.new"], arguments: [], keywords: {}, spread: nil, gives: "::Card")
+    decisions = Data.define(:variables).new([variable])
+    judged = Data.define(:seen, :decisions, :outside_writes, :parents).new([[site], [call], [write]], decisions, {}, {})
+    check = lambda do |evidence, constructor = call, declaration = claim|
+      roots = Sigfactory::Leaks::Roots.new([constructor], [site], Set.new, Set.new) { source }
+      roots.checked_cache?(declaration, evidence, "desk.rb:1")
+    end
+    assert check.call(judged)
+    refute check.call(judged, call, claim.with(type: "::String"))
+    refute check.call(judged, call.with(gives: "untyped"))
+    refute check.call(judged.with(decisions: decisions.with(variables: [variable.with(type: "::String")])))
+    refute check.call(judged.with(seen: [[site], [call], [write, write]]))
+    refute check.call(judged.with(outside_writes: { nil => Set["other.rb:1"] }))
+    refute check.call(judged.with(parents: { "Child" => "Desk" }))
+    source = "def read; return nil if closed; @card ||= Card.new; end"
+    refute check.call(judged)
+  end
+
+  def test_delivered_job_requires_identified_siblings_and_matching_deliveries
+    claim = Sigfactory::HandLines.claims("job.rbs" => "class PrintJob\n  def perform: (Integer count) -> void\nend\n").first
+    jobs = Set["::PrintJob", "::CopyJob", "::ChildJob"]
+    parents = { "PrintJob" => "Base", "CopyJob" => "Base", "ChildJob" => "PrintJob", "Other" => "Base" }
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 4, name: "perform_now", kind: "typed", receiver: "const",
+                                           receiver_type: "singleton(::PrintJob)", reached: ["::ActiveJob::Execution::ClassMethods#perform_now"],
+                                           arguments: [["lvar", "::Integer"]], keywords: {}, spread: nil)
+    failed = call.with(name: "perform", kind: "error", receiver_type: "(::CopyJob | nil)", reached: [])
+    check = ->(missing, *calls) { Sigfactory::Leaks.delivered_job?(claim, jobs, parents, [missing], calls) }
+    assert check.call(failed, call)
+    assert check.call(failed, call.with(name: "perform_later", reached: ["::ActiveJob::Enqueuing::ClassMethods#perform_later"]))
+    [nil, "::Other", "::ChildJob", "::PrintJob", "(::PrintJob | ::CopyJob)", "untyped"].each do |receiver|
+      refute check.call(failed.with(receiver_type: receiver), call)
+    end
+    refute check.call(failed)
+    refute check.call(failed, call.with(receiver_type: "singleton(::CopyJob)"))
+    refute check.call(failed, call, call.with(reached: ["::PrintJob.perform_now"]))
+    refute check.call(failed, call, call.with(receiver_type: "untyped"))
+    refute check.call(failed, call, call.with(arguments: [["lvar", "::String"]]))
+  end
+
+  def test_only_identified_mailer_calls_supply_a_missing_keyword_observation
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def invite: (room: Integer) -> void\nend\n").first
+    mailers = { ["::Desk", "invite"] => ["::Desk.invite", "::Desk::_Parameterized#invite"] }
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 4, name: "invite", kind: "typed", receiver: "const",
+                                           receiver_type: nil, reached: ["::Desk.invite"], arguments: [], keywords: { "room" => "::Integer" }, spread: nil)
+    check = ->(*calls) { Sigfactory::Leaks.forwarded_keyword?(claim, mailers, calls) }
+    assert check.call(call)
+    assert check.call(call.with(reached: ["::Desk::_Parameterized#invite"]))
+    refute check.call
+    refute check.call(call.with(reached: ["::Other.invite"]))
+    refute check.call(call.with(reached: ["::Desk.invite", "::Other.invite"]))
+    refute check.call(call, call.with(keywords: { "room" => "::String" }))
+    refute check.call(call.with(spread: "**opts"))
+    refute Sigfactory::Leaks.forwarded_keyword?(claim, {}, [call])
   end
 
   def test_unresolved_calls_must_supply_a_compatible_argument
