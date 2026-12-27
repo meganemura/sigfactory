@@ -49,7 +49,13 @@ class RouteParametersTest < Minitest::Test
       parcels = File.read(File.join(dir, "sig/sigfactory/parcels_controller.rbs"))
       assert_match(/def params: \(\) -> ::Sigfactory::RouteParameters::ParcelsController$/, parcels)
       declared = File.read(File.join(dir, "sig/sigfactory/_route_parameters.rbs"))
-      assert_match(/module RouteParameters\n    class ParcelsController < ::ActionController::Parameters\n      def \[\]: \(:id \| "id"\) -> ::String\n/, declared)
+      assert_includes declared, <<~RBS.gsub(/^/, "  ")
+        module RouteParameters
+          class ParcelsController < ::ActionController::Parameters
+            def []: (:id | "id") ?{ (untyped) -> untyped } -> ::String
+                  | (untyped key) ?{ (untyped) -> untyped } -> untyped
+          end
+      RBS
       # show reads @code, which the filter writes from the segment.
       assert_match(/def show: \(\) .*-> ::String$/, parcels)
       assert_match(/^  @code: ::String$/, parcels)
