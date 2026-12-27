@@ -170,6 +170,11 @@ a setup or parsing problem. Exit 3 means no diagnostics but incomplete
 evidence. Treat any unexpected exit or missing summary as a failed run.
 If a file was skipped or the checker stopped, fix that first.
 
+If a method declared to return `bool` ends in an untyped safe call
+like `items&.empty?`, check whether the receiver can be nil. A nil
+receiver returns nil. This review covers a direct final expression or
+final `return`. Check branches and intermediate variables yourself.
+
 An exit of 3 can also mean that an array element needs review.
 The tool checks reads by index (`[]`, `at`, `slice`, `slice!`, `delete_at`)
 and operations that can return nil on an empty array (`first`, `last`,
