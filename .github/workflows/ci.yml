@@ -98,6 +98,9 @@ jobs:
             git diff -z --name-only --no-renames HEAD^1 HEAD > "$paths"
             tr '\0' '\n' < "$paths"
             if [ -s "$paths" ]; then
+              if grep -zqP '^changelog/unreleased/.*\.md\z' "$paths"; then
+                echo "entries=true" >> "$GITHUB_OUTPUT"
+              fi
               # A single commit of skill notes has no Ruby refactoring to replay.
               # A series can contain one even when the final diff is only notes.
               if grep -zqvP '^\.agents/skills/[a-z0-9-]+/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.md\z' "$paths"; then
@@ -186,10 +189,21 @@ jobs:
           echo "probes=$probes" >> "$GITHUB_OUTPUT"
           echo "verified=$verified" >> "$GITHUB_OUTPUT"
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        if: steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
+        if: steps.paths.outputs.entries == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
         with:
           ruby-version: "4.1"
-          bundler-cache: true
+          bundler-cache: ${{ steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true' }}
+      # Fail before the matrices start, even on a Markdown-only PR. The
+      # release order would cost one git log per entry and cannot affect validity.
+      - name: Check unreleased entries
+        if: steps.paths.outputs.entries == 'true'
+        shell: ruby {0}
+        run: |
+          load "bin/changelog"
+          bad = Dir["changelog/unreleased/*.md"].flat_map do |path|
+            Changelog.problems(Changelog::Entry.new(name: File.basename(path), text: File.read(path)))
+          end
+          abort bad.join("\n") unless bad.empty?
       - run: bash verification/check.sh --fast
         if: steps.paths.outputs.layout == 'true'
       # A change to one report can break its callers. Use a fresh Ruby
