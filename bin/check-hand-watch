@@ -65,6 +65,23 @@ module DraftWatch
     FileUtils.remove_entry_secure(@workspace)
   end
 
+  # Reuse the positions, never the decision to mask a member. Each new
+  # draft can name a different set of owners, methods and variables.
+  module GeneratedDeclarations
+    def declarations(path, text, draft: false, &block)
+      return super if draft
+
+      @generated ||= {}
+      entry = @generated[path]
+      unless entry && entry.first == text
+        rows = []
+        super(path, text, draft: false) { |key, location| rows << [key, location] }
+        entry = @generated[path] = [text, rows]
+      end
+      entry.last.each { |key, location| block.call(key, location) }
+    end
+  end
+
   def start_worker
     @workspace = Dir.mktmpdir("draft-session")
     input, @commands = IO.pipe
@@ -74,6 +91,7 @@ module DraftWatch
       @answers.close
       Sigfactory::ScarpProject.prepend(Documents) if @pid
       Sigfactory::ScarpProject.prepend(Incremental)
+      CheckHand.singleton_class.prepend(GeneratedDeclarations) if ENV["CHECK_HAND_DECLARATIONS"] == "1"
       output.sync = true
       input.each_line do
         Tempfile.create("hand-out") do |out|

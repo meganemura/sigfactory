@@ -70,3 +70,9 @@ changes without notifications when idle, such as memory-mapped writes.
 Use the default for remote filesystems or editors relying on such writes.
 Unavailable notification support, unresolved links and watch limits fall
 back to full polling. No previous check result is returned from a cache.
+
+With the incremental worker, set `CHECK_HAND_DECLARATIONS=1` to reuse
+generated member locations for identical paths and contents. Every edit
+recomputes which members to mask. The handwritten declarations are always
+parsed again. Run `overlay_edits.rb` with this setting to check changes
+to types, member names, method kinds and generated files.
