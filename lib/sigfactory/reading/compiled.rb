@@ -138,8 +138,13 @@ module Sigfactory
         end
       end
 
+      # RubyGems can install the same extension under both lib and extensions.
+      # Read every path. Equal bytes imply the same flags and word matches,
+      # but a different gem root can still reach a different class.
       #: () -> Array[Library]
-      def libraries = @libraries ||= @classes.compiled.map { read(_1) }.select { _1.writes || _1.builds }
+      def libraries
+        @libraries ||= @classes.compiled.map { read(_1) }.select { _1.writes || _1.builds }.uniq { [_1.root, _1.text] }
+      end
 
       # @rbs path: String
       #: (String) -> Library

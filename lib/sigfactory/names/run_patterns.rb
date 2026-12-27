@@ -39,7 +39,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> Array[String]
     def self.of(text)
-      return [] unless text.match?(/\b(?:#{(RUNS + TAKES + EVALS).join("|")})\b/)
+      return [] unless text.match?(/\b(?:#{(RUNS + TAKES + EVALS).join("|")})\b/o)
 
       parsed = Trees.parse(text)
       parsed.success? ? new(parsed.value).patterns : []

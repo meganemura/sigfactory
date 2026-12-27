@@ -31,6 +31,10 @@ Contracts::Conformance.run("made_texts", plan: :required) do |check|
         classes["String#remove!"] |= [text.(result)]
       end
       arguments.each { |method, calls| calls.each { classes["String##{method}"] |= [text.(word.public_send(method, *_1))] } }
+      [true, false].product([true, false]).each do |capitalize, keep|
+        result = word.humanize(capitalize:, keep_id_suffix: keep) { raise "unexpected yield" }
+        classes["String#humanize"] |= [text.(result)]
+      end
       options.each { classes["String#parameterize"] |= [text.(word.parameterize(**_1))] }
     end
     [[], [nil], [1, "b"], %w[a b c]].each do |list|

@@ -1,0 +1,1 @@
+- Keep the receiver type of `ActionController::Parameters#permit!` when the checked Action Pack method applies.

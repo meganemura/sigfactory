@@ -1760,11 +1760,31 @@ module Sigfactory
     # : (String) -> Facts
     def self.parse: (String) -> Facts
 
+    # One declaration read asks for the facts before and after choosing
+    # libraries. Recheck the app and every gem it named before reusing the
+    # parse. The ordinary input and contract checks still follow.
+    class Snapshot
+      @path: String?
+
+      @files: Hash[String, String]
+
+      @facts: Facts?
+
+      # : () -> void
+      def initialize: () -> void
+
+      # : (String) -> Facts
+      def read: (String) -> Facts
+
+      # : () -> bool
+      def unchanged?: () -> bool
+    end
+
     # The facts of a file, with those of the gems it lists, which lie in
     # the folder beside it (FactsFiles).
     # @rbs path: String
-    # : (String) -> Facts
-    def self.load: (String) -> Facts
+    # : (String, ?files: Hash[String, String]?) -> Facts
+    def self.load: (String, ?files: Hash[String, String]?) -> Facts
 
     # The facts as the booted app writes them: one file that holds the rows
     # of every gem itself and names none.

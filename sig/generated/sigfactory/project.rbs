@@ -822,6 +822,11 @@ module Sigfactory
     # : (String) -> Array[RBS::EnvironmentLoader]
     def libraries: (String) -> Array[RBS::EnvironmentLoader]
 
+    # The default target names one literal directory. A file named sig,
+    # a glob or another root still needs the loader's full path handling.
+    # : (untyped) -> bool
+    def sig_directory?: (untyped) -> bool
+
     # Enumerate files as the target does. Loading a whole prefix would
     # pick up the generated skeleton itself for signature ".".
     # : () -> Hash[String, Array[String]]
@@ -931,6 +936,14 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (Array[String]) -> Set[[String, Integer, Integer, String]]
     def true_calls: (Array[String]) -> Set[[ String, Integer, Integer, String ]]
+
+    # Report the original paths instead of the generated Ruby wrappers.
+    # : () -> Array[String]
+    def unchecked_templates: () -> Array[String]
+
+    # Report gaps in the last check without checking again or rebuilding calls.
+    # : (Array[String]) -> Array[String]
+    def unchecked_sources: (Array[String]) -> Array[String]
 
     # The files as the calls JSON of a rename tool reads them: each file's
     # path, whether the checker read it, and each call with where it is,

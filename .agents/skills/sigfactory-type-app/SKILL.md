@@ -1,10 +1,34 @@
 ---
 name: sigfactory-type-app
-description: Type a Rails application with handwritten RBS and measure supported whole-app coverage in one hour.
+description: Type a Rails application with handwritten RBS and measure supported whole-app coverage in 30 minutes.
 ---
 
-Reach 95% of results, parameters and instance variables, **derived plus promised**, in **60 minutes**.
-Keep scope and denominator fixed. Stop at the deadline. Save each batch privately with evidence.
+Reach 85% of results, parameters and instance variables, **derived plus promised**, in **30 minutes**,
+with types a reader can trust. Keep scope and denominator fixed. Stop at the deadline. Save each batch
+privately with evidence.
+
+## The 30 minutes
+
+The baseline and one regeneration take most of the time, so run nothing else that long.
+
+| By minute | Done |
+| --- | --- |
+| 0 | [Background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) started. Skip the suite and `assumed` for now. |
+| 0 to the baseline's end | Read source and write notes, not RBS: shared methods first, callers to producers. |
+| baseline + 5 | Save a copy of `sig/sigfactory`. Write one batch for untyped slots only, from `typing-list`; run `check-hand` and `typing-loss --draft`. |
+| 30 minus one regeneration and 3 | Reread each draft's source for nil, `&.`, operators, test stubs and `db/` or script callers. Start the one regeneration. |
+| 30 | Remove what `after.check` or `typing-loss` rejects and report. |
+
+A declaration replaces the method's whole signature, so drafts written before `typing-list` redeclare typed
+places. On a slow app a baseline and a regeneration take 20 of the 30 minutes: there is room for one batch,
+so write the one that types the most places.
+
+The generated files leave out what you declare by hand. To check a removal with `check-hand` after the
+regeneration, put the saved `sig/sigfactory` back first, or it reports methods as missing.
+
+After a removal, report the count as the regenerated number minus the removed positions, and say that it
+was not regenerated again. Report leaks and assumptions as "not analysed" and the sample as unread.
+Run them after the 30 minutes if the person wants them.
 
 ## Count
 
@@ -34,9 +58,9 @@ Preserve behavior, dependencies and checks. Never infer a type from test values.
 Start by naming the stages (startup, inference, drafting, checks), what
 survives a stop and the [estimated time left](../../../docs/typing-session.md#timing).
 At each stage end, give one number, the next step and a revised range in
-one or two lines. Refresh the estimate every two minutes. Explain slips immediately.
-Share baseline coverage as soon as available. At minutes 10, 20, 40 and 60 give derived and promised
-coverage, open assumptions and the five supporting the most promises. Label pending work.
+one or two lines. Explain slips immediately.
+Share baseline coverage as soon as available. At minutes 10, 20 and 30 give derived and promised
+coverage. Label pending work.
 
 ## Start
 
@@ -45,22 +69,24 @@ Use the start of [background generation](../../../docs/typing-session.md#1-estab
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
-- When a small draft passes checks, apply this [candidate rule](first-pass.md).
-  Defer leak analysis until every [slot](../../../docs/typing-session.md#inventory) has evidence or a specific blocker.
-  Report drafted, skipped and untouched counts. Never mark unseen slots skipped.
+- Cover the places that many others read first, and one [slot](../../../docs/typing-session.md#inventory)
+  family at a time. Report drafted, skipped and untouched counts. Never mark unseen slots skipped.
 - Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
   between edits. Investigate every new diagnostic and gap in evidence.
-- Reserve the measured generation and check times plus leak and suite time.
-  [Regenerate together](../../../docs/typing-session.md#comparison) once and
-  [review leaks](../../../docs/typing-session.md#leaks) after that first pass. If time runs out, mark checks pending.
-  Only run a third generation to verify that removing or repairing the failed declarations kept the rest.
-  Keep the sample read inside the hour.
+- A draft check misses some errors that regeneration shows. Before the regeneration, check that each
+  class your drafts name is one that sigfactory or a library declares: a name copied from generated
+  signatures may not resolve.
 
 ## Traps
 
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
+  Do not declare `each` or `size` on an `Enumerable` class of the app: that can untype relation calls in
+  every model, and a clean draft check misses it. After regeneration read `sigfactory untyped` for the cause.
+- A test is a caller. If a test passes nil or a bad value to see the code raise, or stubs or redefines the
+  method to return something else, the type covers it or the position stays open.
+- An instance variable that a view or partial reads in an action that never wrote it is nil there.
 - Before removing a declaration that matches one generated type, check its other positions.
   [Save the current signatures](../../../docs/typing-session.md#leaks) and run `typing-loss` after regeneration.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).

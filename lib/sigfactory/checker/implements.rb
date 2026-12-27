@@ -148,11 +148,23 @@ module Sigfactory
       return text unless result.success?
 
       plain = text
-      text = with_ends(result.value, text)
-      result = Trees.parse(text) unless text.equal?(plain)
-      found = [] #: Array[Found]
-      callbacks = [] #: Array[Callback]
-      walk(result.value, [], found, callbacks)
+      # Keep only syntax across rounds. The path and the signatures that
+      # say which owners exist can change while the Ruby text stays put.
+      root = result.value
+      expanded = Trees.once(root, :implements_ends) do
+        rewritten = with_ends(root, plain)
+        rewritten unless rewritten == plain
+      end
+      if expanded
+        text = expanded
+        result = Trees.of(text)
+      end
+      found, callbacks = Trees.once(result.value, :implements_walk) do
+        definitions = [] #: Array[Found]
+        calls = [] #: Array[Callback]
+        walk(result.value, [], definitions, calls)
+        [definitions, calls] #: [Array[Found], Array[Callback]]
+      end
       lines = text.lines
       notes = {} #: Hash[Integer, String]
       # RSpec runs an example group's block on the class it makes for the
@@ -196,7 +208,7 @@ module Sigfactory
         notes[each.line] = "@implements ::#{each.name}"
       end
       if path && text.include?("Module.new")
-        concerns(result.value).each do |line, included|
+        Trees.once(result.value, :implements_concerns) { concerns(result.value) }.each do |line, included|
           selfish = self_of.call("<concern:#{path}:#{included}>")
           notes[line] = "@type self: #{selfish}" if selfish && !notes.key?(line)
         end

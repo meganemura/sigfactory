@@ -1723,6 +1723,87 @@ end
     end
   end
 
+  def test_super_can_return_a_list_that_the_override_shortens
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/kit.rb", <<~RUBY)
+        class ParentKit
+          include FactoryBot::Syntax::Methods
+          def pair
+            a, b = create_list(:customer, 2)
+            b.name
+          end
+        end
+        class Kit < ParentKit
+          def create_list(*)
+            rows = super(:customer, 2)
+            rows.clear
+            a, b = rows
+            b.name
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/kit.rb")
+      assert_match(/kit\.rb:13:.*nil.*name/, out, err)
+    end
+  end
+
+  def test_a_literal_list_length_fills_only_the_targets_it_has
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/listed_customers.rb", <<~RUBY)
+        class ListedCustomers
+          include FactoryBot::Syntax::Methods
+
+          def known
+            a, b, c = create_list(:customer, 3)
+            c.name
+            b.nme
+          end
+
+          def short
+            a, b, c = create_list(:customer, 2)
+            c.name
+          end
+
+          def unknown
+            a, b, c = create_list(:customer, rand(4))
+            c.name
+          end
+
+          def with_block
+            create_list(:customer, 3) { |record| record.name }.nme
+          end
+
+          def longer
+            create_list(:customer, 5).nme
+          end
+
+          def cleared
+            records = create_list(:customer, 4)
+            records.clear
+            a, b, c = records
+            c.name
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/listed_customers.rb")
+      assert_match(/listed_customers\.rb:7:.*Customer.*nme/, out, err)
+      refute_match(/listed_customers\.rb:6:/, out, err)
+      assert_match(/listed_customers\.rb:12:.*nil.*name/, out, err)
+      assert_match(/listed_customers\.rb:17:.*nil.*name/, out, err)
+      assert_match(/listed_customers\.rb:21:.*Array.*Customer.*nme/, out, err)
+      assert_match(/listed_customers\.rb:25:.*Array.*Customer.*nme/, out, err)
+      assert_match(/listed_customers\.rb:32:.*nil.*name/, out, err)
+    end
+  end
+
   # A trait that changes how a factory saves takes the saved record from the
   # calls that name it, and from no other. A trait that names another trait
   # is in no list, so a call with it keeps the farthest type.

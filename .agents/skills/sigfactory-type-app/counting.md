@@ -1,6 +1,6 @@
 # Count each declaration on its own
 
-**Candidate.** No trial has run with this rule yet.
+**Candidate.** One trial on one application has used this rule.
 
 **Scene.** A run writes many declarations, then checks them all at once.
 
@@ -26,3 +26,16 @@ than the all-or-nothing count let through.
 
 | Trial | Minute 10 | Minute 60 | Dropped | Sample wrong / read |
 | --- | --- | --- | --- | --- |
+| Claude Sonnet, first application | 455 derived, 0 promised | 455 derived, 134 promised of 670 (ended at minute 53) | not counted | 2 / 30, both reached only by a test |
+
+A trial of the 30-minute schedule on the same application gave 561 of 670 at the limit, after removing
+19 positions that the one regeneration rejected. A regeneration afterwards gave 568 of 670, with three
+diagnostics the baseline did not have. A separate reader found 3 of 30 promised positions wrong: one
+instance variable the application reads before writing it, and two results that only a test replaces.
+Leak analysis flagged 95 of 110 promised positions that had a reason before.
+
+On the final signatures of the first trial, leak analysis found an open leak on 106 of
+the 127 promised positions that had a reason before.
+
+In that trial one derived position was lost and left unrepaired. The writer could
+not start the reader, so a second agent read the sample after the hour.

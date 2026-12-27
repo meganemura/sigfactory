@@ -1,0 +1,1 @@
+- Flag automatic writers separately from direct assignments when previewing hand-written instance variable types.

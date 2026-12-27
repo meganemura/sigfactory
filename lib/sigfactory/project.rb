@@ -1336,13 +1336,24 @@ module Sigfactory
       end
     end
 
+    # The default target names one literal directory. A file named sig,
+    # a glob or another root still needs the loader's full path handling.
+    #: (untyped) -> bool
+    def sig_directory?(pattern)
+      pattern.patterns == ["sig"] && pattern.ext == ".rbs" && File.directory?(File.join(@root, "sig"))
+    end
+
     # Enumerate files as the target does. Loading a whole prefix would
     # pick up the generated skeleton itself for signature ".".
     #: () -> Hash[String, Array[String]]
     def external_signatures
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
       @steep.targets.to_h do |target|
-        files = [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.signature_pattern).to_a }
+        files = [*target.groups, target].flat_map do |group|
+          # Every file of this directory is rejected by the prefix below.
+          pattern = group.signature_pattern
+          sig_directory?(pattern) ? [] : loader.each_path_in_patterns(pattern).to_a
+        end
         paths = files.select { target.possible_signature_file?(_1) }.map(&:to_s).reject { _1.start_with?("sig/") }
         [target.name.to_s, paths.uniq.sort]
       end
@@ -1560,6 +1571,21 @@ module Sigfactory
         end
       end #: Array[[String, Integer, Integer, String]]
       found.to_set
+    end
+
+    # Report the original paths instead of the generated Ruby wrappers.
+    #: () -> Array[String]
+    def unchecked_templates
+      unchecked_sources(@templates.keys).map { @templates.fetch(_1).path }
+    end
+
+    # Report gaps in the last check without checking again or rebuilding calls.
+    #: (Array[String]) -> Array[String]
+    def unchecked_sources(paths)
+      paths.reject do |path|
+        typing = @checked[Pathname(path)]&.typing
+        typing && !@failed.key?(path) && typing.errors.none? { _1.diagnostic_code == UNEXPECTED }
+      end
     end
 
     # The files as the calls JSON of a rename tool reads them: each file's

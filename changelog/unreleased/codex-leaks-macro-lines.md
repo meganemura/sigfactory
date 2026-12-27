@@ -1,0 +1,1 @@
+- Look up attribute readers and delegates by line without walking a library file again for each method.

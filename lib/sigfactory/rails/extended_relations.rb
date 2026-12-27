@@ -19,6 +19,7 @@ module Sigfactory
     HELD = "grouped proxy" #: String
 
     # @rbs @facts: Facts
+    # @rbs @collections: Hash[String, Array[[Facts::Model, Facts::Association]]]
     # @rbs @scopes: Hash[String, bool]
     # @rbs @alls: Hash[String, bool]
     # @rbs @associations: Hash[[String, Array[String], bool], bool]
@@ -26,6 +27,15 @@ module Sigfactory
     # @rbs facts: Facts
     def initialize(facts) #: void
       @facts = facts
+      # Keep every owner, including multiple collections of the same model.
+      # A collection with no known target cannot match a model name.
+      @collections = {} #: Hash[String, Array[[Facts::Model, Facts::Association]]]
+      facts.models.each do |owner|
+        owner.associations.each do |association|
+          target = association.model
+          (@collections[target] ||= []) << [owner, association] if target && association.collection
+        end
+      end
       # Every receiver of a model and every member of a contract asks.
       @scopes = {} #: Hash[String, bool]
       @alls = {} #: Hash[String, bool]
@@ -74,7 +84,7 @@ module Sigfactory
     # so does the model's class inside that collection's scoping.
     # @rbs model: Facts::Model
     #: (Facts::Model) -> bool
-    def joinless?(model) = @facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } }
+    def joinless?(model) = @collections.fetch(model.name, []).any? { _2.disable_joins }
 
     private
 
@@ -88,11 +98,9 @@ module Sigfactory
       line = @facts.model_line(model.name)
       return true if grouping ? line.any? { |each| each.untyped.any? { [OWN, HELD].include?(_1.subject) } } : unshown?(line, [OWN, HELD])
 
-      held = line.map(&:name)
       replaced = names + %w[method_missing respond_to_missing?]
-      @facts.models.any? do |owner|
-        owner.associations.any? do |association|
-          next false unless association.collection && held.include?(association.model)
+      line.any? do |target|
+        @collections.fetch(target.name, []).any? do |owner, association|
           next true if owner.untyped.any? { _1.subject == "association #{association.name}" && _1.reason.start_with?("it extends a module with no name") }
 
           association.extensions.any? do |name|

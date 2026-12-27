@@ -38,6 +38,7 @@ COUPON_METHODS = {
   "percent" => [],
   "decrement" => [[:req, :attribute], [:opt, :by]],
   "decrement!" => [[:req, :attribute], [:opt, :by], [:key, :touch]],
+  "delete" => [],
   "destroy" => [],
   "destroy!" => [],
   "increment" => [[:req, :attribute], [:opt, :by]],

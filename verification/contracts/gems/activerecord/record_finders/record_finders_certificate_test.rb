@@ -29,7 +29,9 @@ class RecordFindersCertificateTest < Minitest::Test
   end
 
   def test_each_changed_type_is_refused
-    [["%{model}::ActiveRecord_Relation#first", "-> ::%{model}?", "-> ::%{model}"],
+    [["%{model}::ActiveRecord_Relation#third", "-> ::%{model}?", "-> ::%{model}"],
+     ["%{model}::ActiveRecord_AssociationRelation#fourth", "-> ::%{model}?", "-> untyped"],
+     ["%{model}::ActiveRecord_Relation#first", "-> ::%{model}?", "-> ::%{model}"],
      ["%{model}::ActiveRecord_Associations_CollectionProxy#last", "-> ::Array[::%{model}]", "-> ::Array[::%{model}]?"],
      ["%{model}::<<self#take!", "-> ::%{model}", "-> ::%{model}?"]].each do |method, from, to|
       taken, printed = with_shipped(method, from, to) { certify }

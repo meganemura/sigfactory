@@ -5,6 +5,11 @@ This whole-project report combines the ordinary assumptions with the evidence
 from `assumed --leaks` for handwritten signatures. A signatures pass can take
 as long as a separate leak report. Keep the project unchanged during both passes.
 
+Read standard error alongside the report, including when saving JSON.
+An `Incomplete leak report` warning means some inferred types did not settle or
+the checker could not fully check a Ruby file or template. A missing call site or write
+can leave a claim without evidence. Recheck after fixing the reported files.
+
 Each line gives the source, review status, number of supported types, one
 subject or source location, failure condition and a check. Start at the top.
 If a value might be missing, for example, check the caller that supplies it
@@ -114,3 +119,26 @@ and a list of claims. Each claim identifies its RBS location. Where available,
 `open` lists sites with untyped values and `typed_places` counts observations
 with a type. A type can still be wrong. Null means no corresponding observation
 was available. Never feed a preview to readers of full reports.
+
+An attribute can have separate claims for storage, the reader and the writer
+at the same RBS location. For example, the preview of `attr_accessor label`
+on `Desk` lists `@label of Desk` for writes to the variable, `reader Desk#label`
+for return values and `writer Desk#label=` for arguments at calls. A write to
+the variable alone supplies no observation for either method.
+
+For an instance variable, `writer_sites` lists matching automatic writer
+definitions found in checked Ruby files. Check what callers can store there
+even when every direct assignment has a type. These sites are separate from
+`open`. A null value does not rule out inherited or dynamically defined writers.
+
+For a writer argument, `possible_calls` lists compound or multiple assignments
+with the same writer name, such as `desk.label ||= value` or
+`desk.label, other = pair`. Check the receiver and the assigned value at each
+site. The name alone cannot show which writer ran. The full report marks
+these candidates as `unread`.
+
+If the checker skips a Ruby file or stops partway through it, the preview
+reports the count and lists the paths. In JSON, `unchecked_files` contains those paths, or `null`
+when there were no claims to check. An empty list still leaves every claim
+unverified. Check for stale generated signatures that duplicate a handwritten
+declaration before interpreting missing observations.

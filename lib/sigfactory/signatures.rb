@@ -1678,7 +1678,6 @@ module Sigfactory
       # @rbs @prepended: Set[String]?
       # @rbs @every_prepended: Set[String]?
       # @rbs @libraries_ahead: Hash[[String, bool], Array[String]]?
-      # @rbs @lines_through: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @lines_ahead: Hash[String, Array[String]]?
       # @rbs @last_names_above: Hash[String, Set[String]]?
       # @rbs @from_modules: Hash[String, Array[String]]?
@@ -3936,7 +3935,10 @@ module Sigfactory
         fronts = add_mixins(overrides&.mixins || [])
         # These were read from the holders as they stood before.
         @libraries_ahead = {}
-        @lines_through = {}
+        # Reverse the relation after adding the unread classes and mixins.
+        # Keep holders' order: super_unseen reports the first open ancestor.
+        through = {} #: Hash[[String, Symbol], Array[[String, Symbol]]]
+        holders.each { |held, by| by.each { |host| (through[host] ||= []) << held } }
         mixing = overrides.mixins.group_by { last_name(_1.host) }.then { |by| mixing.merge(@facts.namespaces.to_h { |each| [each.name, (mixing[each.name] || Set.new) | (by[last_name(each.name)] || []).map(&:mixed)] }) } if overrides
         overrides&.unread&.each { |space| mixing = mixing.merge(space.name => (mixing[space.name] || Set.new) | space.mixins) }
         # What stands in one ancestry with a loose class is loose too.
@@ -3951,25 +3953,37 @@ module Sigfactory
         # Methods are sorted by owner and side. Whether two owners can
         # meet is independent of the method name. Keep just one row.
         previous = nil #: [String, bool]?
-        meetings = {} #: Hash[String, bool]
+        meetings = Set.new #: Set[String]
+        line = Set.new #: Set[[String, Symbol]]
+        unlisted = {} #: Hash[[String, bool], Array[Redefined::Definition]]
+        unlisted_above = {} #: Hash[[String, bool], Array[Redefined::Definition]]
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
           unless previous == [owner, singleton]
-            meetings.clear
+            own = [owner, kind] #: [String, Symbol]
+            line = through.fetch(own, []).to_set << own
+            OBJECT_ANCESTORS.each { |root| line << [root, :instance] }
+            # Two owners meet exactly when the same host holds both.
+            # The implicit roots above apply to super lookup alone.
+            meetings = loose.dup
+            holders[own]&.each do |host|
+              through.fetch(host).each { |other, side| meetings << other if side == kind }
+            end
             previous = [owner, singleton]
           end
-          family = named.fetch([singleton, name]).filter_map do |other, _, _|
-            next if other == owner
-
-            other if meetings.fetch(other) { meetings[other] = loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind) }
-          end
+          candidates = named.fetch([singleton, name])
+          family = if !loose.include?(owner) && meetings.size < candidates.size
+                     meetings.select { |other| other != owner && found.key?([other, singleton, name]) }
+                   else
+                     candidates.filter_map { |other, _, _| other if other != owner && (loose.include?(owner) || meetings.include?(other)) }
+                   end
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
           around = apart[[owner, singleton]] ||= {} #: Hash[String, bool]
           below = ->(other) { around.fetch(other) { around[other] = !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) } }
           values = given.any? { |other| other != owner && (overrides&.rootless&.include?(other) || meet?(owner, other, kind)) }
-          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil), values:)
+          replaced = overrides&.place(name, singleton, listed, below, own: ((@prepended || Set.new).one? { last_name(_1) == last_name(owner) } ? owner : nil), values:, unlisted:)
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
           replaced ||= "#{extended.first}##{name}" if extended
@@ -3993,7 +4007,7 @@ module Sigfactory
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
                               family: family.sort.map { "::#{_1}" }, library: library, replaced: replaced,
                               taken: (overrides&.taken(name) if !singleton && modules.include?(owner)),
-                              over: (super_unseen(owner, singleton, name, overrides, given) if overrides),
+                              over: (super_unseen(owner, singleton, name, overrides, given, line, unlisted_above) if overrides),
                               ahead: family.sort.reject { |other| !loose.include?(other) && !loose.include?(owner) && (behind?(owner, other, singleton, mixing) || (!singleton && fronts.include?([owner, other]))) }.map { "::#{_1}" })
         end
       end
@@ -4462,11 +4476,10 @@ module Sigfactory
       # @rbs name: String
       # @rbs overrides: Overrides
       # @rbs loose: Set[String]
-      #: (String, bool, String, Overrides, Set[String]) -> String?
-      def super_unseen(owner, singleton, name, overrides, loose)
-        own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
-        through = @lines_through ||= {} #: Hash[[String, Symbol], Set[[String, Symbol]]]
-        line = through[own] ||= holders.filter_map { |held, by| held if by.include?(own) }.to_set | [own] | OBJECT_ANCESTORS.map { [_1, :instance] }
+      # @rbs line: Set[[String, Symbol]]
+      # @rbs unlisted: Hash[[String, bool], Array[Redefined::Definition]]
+      #: (String, bool, String, Overrides, Set[String], Set[[String, Symbol]], Hash[[String, bool], Array[Redefined::Definition]]) -> String?
+      def super_unseen(owner, singleton, name, overrides, loose, line, unlisted)
         open = line.find { |held, _| loose.include?(held) }
         return "what #{open[0]} mixes in or inherits" if open
 
@@ -4483,7 +4496,7 @@ module Sigfactory
         %i[instance singleton].each do |kind|
           hosts = line.filter_map { |held, each| held if each == kind }.to_set
           listed = ->(other) { namespace_named(other)&.defined_methods&.any? { _1.name == name && _1.singleton == (kind == :singleton) } || false }
-          found = overrides.place(name, kind == :singleton, listed, ->(other) { hosts.include?(other) }) || overrides.member_of(owner, name)
+          found = overrides.place(name, kind == :singleton, listed, ->(other) { hosts.include?(other) }, unlisted:) || overrides.member_of(owner, name)
           return found if found
         end
         # RBS declares on Object what Ruby defines on Kernel.
@@ -5743,7 +5756,7 @@ module Sigfactory
             if reason && member.partial then unheld[[member.owner, member.name]] ||= [owner, "method #{"self." if singleton}#{member.name}", reason, fix]
             elsif reason then leave(owner, "method #{"self." if singleton}#{member.name}", reason, fix)
             elsif member.partial
-              (parts[[member.owner, member.name]] ||= [member.shape, []]).last << member.type
+              (parts[[member.owner, member.name]] ||= [member.shape, []]).last << partial_type(member)
             else
               types[[member.owner, member.name]] = member.type
             end
@@ -5819,6 +5832,26 @@ module Sigfactory
 
         made = owner[/\A(.+)::ActiveRecord_(?:Relation|AssociationRelation|Associations_(?:Unsaved)?CollectionProxy)\z/, 1]
         !made.nil? && !@facts.model(made).nil?
+      end
+
+      # Only the list overloads carry tuple results. Keep the original
+      # array overload wherever a caller can hold on to the list.
+      #: (Contracts::Member) -> String
+      def partial_type(member)
+        return member.type unless member.owner == "FactoryBot::Syntax::Methods" && member.name.end_with?("_list")
+        return member.type unless member.type.include?("-> [")
+
+        Signatures.overloads_of(member.type).reject do |overload|
+          function = overload.type
+          type = function.return_type
+          next false unless type.is_a?(RBS::Types::Tuple)
+          next true unless function.is_a?(RBS::Types::Function)
+
+          first = function.required_positionals.fetch(0)
+
+          labels = Results.arms(first.type.to_s).map { |arm| arm.delete_prefix(":").delete_prefix('"').delete_suffix('"') }
+          ["*", *labels].any? { |label| @written.key?("FactoryBot #{member.name} keeps #{label} #{type.types.size}") }
+        end.map(&:to_s).join(" | ")
       end
 
       # A member's method as Ruby calls it: `Rails.application` for a

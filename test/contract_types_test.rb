@@ -767,6 +767,7 @@ class ContractTypesTest < Minitest::Test
       ::Shop::Application#routes
       ::String#demodulize
       ::String#html_safe
+      ::String#humanize
       ::String#inquiry
       ::String#parameterize
       ::String#pluralize

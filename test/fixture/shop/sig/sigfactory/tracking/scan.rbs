@@ -96,6 +96,7 @@ class ::Tracking::Scan < ::Tracking::Record
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
   def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Tracking::Scan
+  def delete: () ?{ (untyped) -> untyped } -> ::Tracking::Scan
   def destroy: () -> (::Tracking::Scan | bool)?
   def destroy!: () -> (::Tracking::Scan | true)
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> ::Tracking::Scan
@@ -287,6 +288,7 @@ interface ::Tracking::Scan::_Unsaved
   %a{pure} def place: () -> ::String?
   def decrement: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def decrement!: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
+  def delete: () ?{ (untyped) -> untyped } -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
   def destroy: () -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | bool)?
   def destroy!: () -> ((::Tracking::Scan & ::Tracking::Scan::_Unsaved) | true)
   def increment: (:id | :shipment_id | :place | :scanned_at | ::String attribute, ?untyped by) -> (::Tracking::Scan & ::Tracking::Scan::_Unsaved)
@@ -328,6 +330,7 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def first: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def first!: () -> ::Tracking::Scan
+  def fourth: () ?{ (untyped) -> untyped } -> ::Tracking::Scan?
   def having: (untyped opts, *untyped rest) -> ::Tracking::Scan::ActiveRecord_Relation
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Tracking::Scan::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def last: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
@@ -350,6 +353,7 @@ class ::Tracking::Scan::ActiveRecord_Relation < ::ActiveRecord::Relation
   def strict_loading: (?untyped value) -> ::Tracking::Scan::ActiveRecord_Relation
   def take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def take!: () -> ::Tracking::Scan
+  def third: () ?{ (untyped) -> untyped } -> ::Tracking::Scan?
   def to_a: () -> ::Array[::Tracking::Scan]
   def to_ary: () -> ::Array[::Tracking::Scan]
   def unscope: (*untyped args) -> ::Tracking::Scan::ActiveRecord_Relation
@@ -494,6 +498,7 @@ class ::Tracking::Scan::ActiveRecord_AssociationRelation < ::ActiveRecord::Assoc
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Scan]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Scan], nil]
   def first: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def first!: () -> ::Tracking::Scan
+  def fourth: () ?{ (untyped) -> untyped } -> ::Tracking::Scan?
   def having: (untyped opts, *untyped rest) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def last: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def last!: () -> ::Tracking::Scan
@@ -515,6 +520,7 @@ class ::Tracking::Scan::ActiveRecord_AssociationRelation < ::ActiveRecord::Assoc
   def strict_loading: (?untyped value) -> ::Tracking::Scan::ActiveRecord_AssociationRelation
   def take: () -> ::Tracking::Scan? | (::Integer) -> ::Array[::Tracking::Scan]
   def take!: () -> ::Tracking::Scan
+  def third: () ?{ (untyped) -> untyped } -> ::Tracking::Scan?
   def to_a: () -> ::Array[::Tracking::Scan]
   def to_ary: () -> ::Array[::Tracking::Scan]
   def unscope: (*untyped args) -> ::Tracking::Scan::ActiveRecord_AssociationRelation

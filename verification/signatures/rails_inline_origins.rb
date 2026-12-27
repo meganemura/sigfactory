@@ -9,6 +9,46 @@ module RailsInlineOrigins
     "activesupport/made_texts: String#pluralize" => {
       commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
       source: "String#pluralize", member: "String#pluralize", part: "result"
+    }.freeze,
+    "activesupport/made_texts: String#remove!" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "String#remove!", member: "String#remove!", part: "result"
+    }.freeze,
+    "actionpack/request_and_response: ActionDispatch::Request#xml_http_request?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActionDispatch::Request#xml_http_request?", member: "ActionDispatch::Request#xml_http_request?", part: "result"
+    }.freeze,
+    "actionpack/request_and_response: ActionDispatch::Request#xhr?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActionDispatch::Request#xml_http_request?", member: "ActionDispatch::Request#xhr?", part: "result"
+    }.freeze,
+    "actionpack/strong_parameters: ActionController::Parameters#permit!" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActionController::Parameters#permit!", member: "ActionController::Parameters#permit!", part: "result"
+    }.freeze,
+    "activerecord/record_finders: %{model}::ActiveRecord_Relation#third" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActiveRecord::FinderMethods#third", member: "%{model}::ActiveRecord_Relation#third", part: "result"
+    }.freeze,
+    "activerecord/record_finders: %{model}::ActiveRecord_Relation#fourth" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActiveRecord::FinderMethods#fourth", member: "%{model}::ActiveRecord_Relation#fourth", part: "result"
+    }.freeze,
+    "activerecord/record_finders: %{model}::ActiveRecord_AssociationRelation#third" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActiveRecord::FinderMethods#third", member: "%{model}::ActiveRecord_AssociationRelation#third", part: "result"
+    }.freeze,
+    "activerecord/record_finders: %{model}::ActiveRecord_AssociationRelation#fourth" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActiveRecord::FinderMethods#fourth", member: "%{model}::ActiveRecord_AssociationRelation#fourth", part: "result"
+    }.freeze,
+    "activerecord/record_persistence: %{model}#delete" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActiveRecord::Persistence#delete", member: "%{model}#delete", part: "result"
+    }.freeze,
+    "activesupport/made_texts: String#humanize" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "String#humanize", member: "String#humanize", part: "result"
     }.freeze
   }.freeze
 

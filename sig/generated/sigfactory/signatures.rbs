@@ -1127,8 +1127,6 @@ module Sigfactory
 
       @models: Hash[String, Model]
 
-      @below: Hash[[ String, bool ], Hash[String?, String]]
-
       @mixed_helper_holders: Hash[String, Array[String]]?
 
       @tested: Hash[String, String]
@@ -1177,6 +1175,8 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
+      @below: Hash[[ String, bool ], Hash[String?, String]]
+
       @module_calls: Hash[String, Array[String]?]?
 
       @hypotheses: Array[String]
@@ -1196,8 +1196,6 @@ module Sigfactory
       @every_prepended: Set[String]?
 
       @libraries_ahead: Hash[[ String, bool ], Array[String]]?
-
-      @lines_through: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
 
       @lines_ahead: Hash[String, Array[String]]?
 
@@ -2550,8 +2548,10 @@ module Sigfactory
       # @rbs name: String
       # @rbs overrides: Overrides
       # @rbs loose: Set[String]
-      # : (String, bool, String, Overrides, Set[String]) -> String?
-      def super_unseen: (String, bool, String, Overrides, Set[String]) -> String?
+      # @rbs line: Set[[String, Symbol]]
+      # @rbs unlisted: Hash[[String, bool], Array[Redefined::Definition]]
+      # : (String, bool, String, Overrides, Set[String], Set[[String, Symbol]], Hash[[String, bool], Array[Redefined::Definition]]) -> String?
+      def super_unseen: (String, bool, String, Overrides, Set[String], Set[[ String, Symbol ]], Hash[[ String, bool ], Array[Redefined::Definition]]) -> String?
 
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
@@ -3259,6 +3259,11 @@ module Sigfactory
       # @rbs singleton: bool
       # : (String, bool) -> bool
       def model_made?: (String, bool) -> bool
+
+      # Only the list overloads carry tuple results. Keep the original
+      # array overload wherever a caller can hold on to the list.
+      # : (Contracts::Member) -> String
+      def partial_type: (Contracts::Member) -> String
 
       # A member's method as Ruby calls it: `Rails.application` for a
       # method of the object, `Owner#name` for an instance method.

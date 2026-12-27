@@ -17,6 +17,7 @@ SHOP = {
         def squished = title.squish
         def last_part = "Shop::OrderLine".demodulize
         def snake = "OrderLine".underscore
+        def caption = "order_id".humanize(capitalize: false, keep_id_suffix: true) { 1 }
         def plural = "order".pluralize
         def single = "orders".singularize
         def slug = title.parameterize
@@ -50,6 +51,7 @@ CASES = [
   ["squish", nil, "'A big Order'", "TextProbe#squished"],
   ["demodulize", nil, "'OrderLine'", "TextProbe#last_part"],
   ["underscore", nil, "'order_line'", "TextProbe#snake"],
+  ["humanize with both keywords", nil, "'order id'", "TextProbe#caption"],
   ["pluralize", nil, "'orders'", "TextProbe#plural"],
   ["singularize", nil, "'order'", "TextProbe#single"],
   ["parameterize", nil, "'a-big-order'", "TextProbe#slug"],

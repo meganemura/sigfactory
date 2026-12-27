@@ -121,6 +121,11 @@ module Contracts
     gives "ActionController::Parameters#to_h", "() ?{ (untyped, untyped) -> untyped } -> ::ActiveSupport::HashWithIndifferentAccess", variables: ["@parameters"],
       by: [*PARAMETERS_WRITERS, "ActionController::Parameters#to_h", "ActionController::Parameters#convert_parameters_to_hashes", "Hash#with_indifferent_access"],
       calls: ["ActionController::Parameters#convert_parameters_to_hashes"]
+    # The loop discards every nested result. A normal return after
+    # setting @permitted always gives the original receiver.
+    PERMIT_BANG = "() ?{ (untyped) -> untyped } -> self"
+    gives "ActionController::Parameters#permit!", PERMIT_BANG,
+      by: ["ActionController::Parameters#permit!"]
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
     # The type itself reads permit, permit_filters, and permit!. The call
     # shapes stand on this member, so it also names the methods they read:
@@ -148,6 +153,8 @@ module Contracts
       probe.accepts "p.expect(order: [:note, :status])", p: PARAMETERS, as: "untyped"
       probe.accepts "p[:value]", p: PARAMETERS, as: "::ActionController::parameter_value"
       probe.accepts "v.presence", v: "::String", as: "::String?"
+      probe.accepts "p.permit!", p: PARAMETERS, as: PARAMETERS
+      probe.refuses "p.permit!", p: PARAMETERS, as: "::String"
       probe.accepts "p.permit(:note, :status)", p: PARAMETERS, as: PARAMETERS
       probe.accepts "p.merge(note: 1)", p: PARAMETERS, as: PARAMETERS
       probe.accepts "p.compact.slice(:note).except(:status)", p: PARAMETERS, as: PARAMETERS
@@ -193,6 +200,7 @@ module Contracts
           def []: (::String | ::Symbol) -> ::ActionController::parameter_value
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
                       | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
+          def permit!: #{PERMIT_BANG}
           def permit: #{PERMIT}
           def merge: #{MERGES}
           def reverse_merge: #{MERGE}

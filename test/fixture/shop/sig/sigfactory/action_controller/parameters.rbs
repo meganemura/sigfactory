@@ -65,7 +65,7 @@ class ::ActionController::Parameters
   private def non_scalar?: (untyped value) ?{ (untyped) -> untyped } -> untyped
   def parameters: () ?{ (untyped) -> untyped } -> untyped
   def permit: (*untyped) -> ::ActionController::Parameters
-  def permit!: () ?{ (untyped) -> untyped } -> untyped
+  def permit!: () ?{ (untyped) -> untyped } -> self
   private def permit_any_in_array: (untyped array) ?{ (untyped) -> untyped } -> untyped
   private def permit_any_in_parameters: (untyped params) ?{ (untyped) -> untyped } -> untyped
   private def permit_array_of_hashes: (untyped value, untyped filter, on_unpermitted: untyped, explicit_arrays: untyped) ?{ (untyped) -> untyped } -> untyped

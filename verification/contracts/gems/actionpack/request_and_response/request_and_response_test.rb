@@ -28,6 +28,8 @@ class RequestAndResponseTest < Minitest::Test
       "  def response: () -> ::ActionDispatch::Response\nend\n"
     assert_includes text, "    def env: () -> ::Hash[::String, untyped]\n"
     assert_includes text, "    def headers: () -> ::Rack::Headers\n"
+    assert_includes text, "def xml_http_request?: () ?{ (untyped) -> untyped } -> bool"
+    assert_includes text, "def xhr?: () ?{ (untyped) -> untyped } -> bool"
     assert_equal Contracts::RequestAndResponse.assumptions, report[:assumptions]
   end
 
