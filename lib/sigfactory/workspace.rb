@@ -4469,16 +4469,23 @@ module Sigfactory
     #: (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
     def current_forwards(facts)
       found = {} #: Hash[[String, String], [String, String]]
+      shared_key = false
       facts.namespaces.each do |namespace|
         next unless namespace.kind == "class" && current_attributes?(facts, namespace)
 
+        # Rails caches the instance under name.to_sym. An override can
+        # make either class return the other's value, in either call order.
+        shared_key ||= namespace.defined_methods.any? { _1.singleton && _1.name == "name" }
         defined = namespace.defined_methods.reject { _1.singleton || _1.visibility != "public" || namespace.gem_method?(_1) }.map(&:name).to_set
         made = namespace.generated_methods.select(&:singleton).map(&:name)
         made.each { found[["::#{namespace.name}", _1]] = ["::#{namespace.name}", _1] if defined.include?(_1) }
       end
       return [found, {}] if found.empty?
 
-      why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED) or return [found, {}]
+      why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED)
+      why ||= "a CurrentAttributes class overrides name and may share its instance with another class" if shared_key
+      return [found, {}] unless why
+
       [{}, found.transform_values { why }]
     end
 
