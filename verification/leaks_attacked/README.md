@@ -133,3 +133,11 @@ The changes from 63653260f to dc7013314 make the command faster and give the sam
 `dual.rb` has 29 forms of a method written once for the class and its objects, as `def self?.label: (String x) -> String`. At 43f2c2042 six forms lose the row about `Desk.label`: a module with `module_function`, one with `extend self`, a class below, two calls on self in a class method, and a list of classes. At 09e8fd174 each of them has it again, and a class with no body of the other side has a row too. The two forms with a rest parameter and with overloads have no row before or after.
 
 `preview_lines.rb` asks `--leaks --preview` for each line of two signature files alone, with no saved results, with fresh ones, and with stale ones. At 140f1a120 each answer is the one of 3906aed33, and holds the rows that the whole preview gives for the line. Run it as `ruby preview_lines.rb CHECKOUT` in the bundle of the checkout and compare what two checkouts print.
+
+## At 6c87178b3
+
+`from_the_root.rb` has 10 forms of a signature that opens `::Desk` inside another module or class. At 1b38791c2 eight of them name a class such as `Outer::Desk` in the row, and the form with a result has no row. At 6c87178b3 each row names the class that the signature opens.
+
+`written_variables.rb` puts 28 ways to write an instance variable in 21 places of a program, for five names, and asks `Reading::Writes` for the write. Of 2,625 programs, 1,983 are missed at 1b38791c2 and 355 at 6c87178b3. What is left is `rescue =>` with a tab or a line break before the variable, and code in a string where the write is no plain assignment. Run it as `ruby written_variables.rb CHECKOUT` in the bundle of the checkout.
+
+The older files give the same rows as before, but for `settings.rb`, which has the rows of 1b38791c2.
