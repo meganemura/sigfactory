@@ -1,0 +1,1 @@
+- Type the result of `String#pluralize` as `String` when the application uses the checked Active Support implementation and its text operations.
