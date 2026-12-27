@@ -50,6 +50,8 @@ module Sigfactory
 
       attr_reader superclass(): Reference?
 
+      attr_reader prepends(): Array[Reference]
+
       attr_reader includes(): Array[Reference]
 
       attr_reader extends(): Array[Reference]
@@ -66,12 +68,12 @@ module Sigfactory
 
       attr_reader tests(): (Reference | false)?
 
-      def self.new: (String name, String kind, Reference? superclass, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record, Array[String] ran, (Reference | false)? tests) -> instance
-                  | (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ran: Array[String], tests: (Reference | false)?) -> instance
+      def self.new: (String name, String kind, Reference? superclass, Array[Reference] prepends, Array[Reference] includes, Array[Reference] extends, Array[String] constants, Array[String] private_constants, Array[Facts::Method] defined_methods, Facts::Record? record, Array[String] ran, (Reference | false)? tests) -> instance
+                  | (name: String, kind: String, superclass: Reference?, prepends: Array[Reference], includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ran: Array[String], tests: (Reference | false)?) -> instance
 
-      def self.members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran, :tests ]
+      def self.members: () -> [ :name, :kind, :superclass, :prepends, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran, :tests ]
 
-      def members: () -> [ :name, :kind, :superclass, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran, :tests ]
+      def members: () -> [ :name, :kind, :superclass, :prepends, :includes, :extends, :constants, :private_constants, :defined_methods, :record, :ran, :tests ]
     end
 
     class Namespace
@@ -85,6 +87,7 @@ module Sigfactory
       # @rbs name: String
       # @rbs kind: String
       # @rbs superclass: Reference?
+      # @rbs prepends: Array[Reference]
       # @rbs includes: Array[Reference]
       # @rbs extends: Array[Reference]
       # @rbs constants: Array[String]
@@ -93,8 +96,8 @@ module Sigfactory
       # @rbs record: Facts::Record?
       # @rbs ran: Array[String]
       # @rbs tests: (Reference | false)?
-      # : (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String], ?tests: (Reference | false)?) -> void
-      def initialize: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String], ?tests: (Reference | false)?) -> void
+      # : (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?prepends: Array[Reference], ?ran: Array[String], ?tests: (Reference | false)?) -> void
+      def initialize: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?prepends: Array[Reference], ?ran: Array[String], ?tests: (Reference | false)?) -> void
     end
 
     # A call with literal arguments alone, as Namespace#ran holds it: the
@@ -1292,6 +1295,8 @@ module Sigfactory
 
       # Whether the class is one RSpec makes for an example group.
       attr_accessor spec: bool
+
+      attr_reader prepends: Array[Reference]
 
       attr_reader includes: Array[Reference]
 

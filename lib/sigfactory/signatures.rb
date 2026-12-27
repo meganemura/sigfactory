@@ -1116,6 +1116,8 @@ module Sigfactory
       outlines = InheritedNames.written(outlines, known, above_each(facts))
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
+      modules = (facts.namespaces + outlines).select { _1.kind == "module" }.to_set(&:name)
+      by_name = names.group_by { _1.split("::").last }
       outlines.group_by(&:name).each do |name, parts|
         read = combine(parts.map { resolved(_1, known, routed, facts.indexed, mixins) })
         own = namespaces.fetch(name, nil)
@@ -1136,7 +1138,16 @@ module Sigfactory
           outside[name] = library.with(namespace: grown.with(includes: grown.includes | read.includes, extends: grown.extends | read.extends),
                                        app_methods: library.app_methods + written)
         else
-          namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
+          # Only source-only hosts need this. A bare leading constant
+          # with several possible owners may name a different module.
+          prepends = parts.flat_map(&:prepends).filter_map do |reference|
+            target = resolve(reference, known)
+            next unless modules.include?(target) && target != name
+            next unless reference.path.start_with?("::") || by_name.fetch(reference.path.split("::").first, []).one?
+
+            target
+          end
+          namespaces[name] = read.with(self_type: patched_base(facts, declared, read), prepends: prepends.uniq)
         end
       end
       # `URLS = Rails.application.routes.url_helpers` gives that module the

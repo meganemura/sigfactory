@@ -10,6 +10,32 @@ require "sigfactory/outline"
 class OutlineTest < Minitest::Test
   def outline(text) = Sigfactory::Outline.of(text).to_h { [_1.name, _1] }
 
+  def test_direct_prepends_are_separate_from_includes
+    text = <<~RUBY
+      module Outer
+        self.prepend ::A
+        class Inner
+          prepend B, C
+          include D
+          prepend E if condition
+          other.prepend F
+          prepend G, chosen
+          run { prepend H }
+          def install = prepend I
+          class << self
+            prepend J
+          end
+        end
+      end
+    RUBY
+    found = outline(text)
+    assert_equal ["::A"], found.fetch("Outer").prepends.map(&:path)
+    inner = found.fetch("Outer::Inner")
+    assert_equal %w[C B], inner.prepends.map(&:path)
+    assert_equal %w[Outer::Inner Outer], inner.prepends.first.nesting
+    assert_equal ["D"], inner.includes.map(&:path)
+  end
+
   # Each method as "visibility name parameters", the parameters as
   # Method#parameters gives them, a class method with self. in front.
   def methods_of(text, name)
