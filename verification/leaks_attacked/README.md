@@ -127,3 +127,9 @@ Four changes that make the command faster (99e8b05f6, 553866915, 2db995f77, 978b
 The changes from 63653260f to dc7013314 make the command faster and give the same rows as before them, on all the form files here and on `at_random.rb` and `at_random_guards.rb`, whose programs have checks at a method's head and before calls, with one file a class.
 
 `one_line.rb` has 29 forms: several defs that start on one line, and the types of block and trailing parameters. At dc7013314 a `yield` in the first of two defs on a line has a row with no place, and the row about `is_a?` stands at the other method. At c640db77c each has its own place, and all 28 broken lines have a row. Types of a block are now told apart by their position, so the closing line may count more types with a leak than before for the same rows.
+
+## At 09e8fd174 and 140f1a120
+
+`dual.rb` has 29 forms of a method written once for the class and its objects, as `def self?.label: (String x) -> String`. At 43f2c2042 six forms lose the row about `Desk.label`: a module with `module_function`, one with `extend self`, a class below, two calls on self in a class method, and a list of classes. At 09e8fd174 each of them has it again, and a class with no body of the other side has a row too. The two forms with a rest parameter and with overloads have no row before or after.
+
+`preview_lines.rb` asks `--leaks --preview` for each line of two signature files alone, with no saved results, with fresh ones, and with stale ones. At 140f1a120 each answer is the one of 3906aed33, and holds the rows that the whole preview gives for the line. Run it as `ruby preview_lines.rb CHECKOUT` in the bundle of the checkout and compare what two checkouts print.
