@@ -33,13 +33,13 @@ module Sigfactory
       # The calls that hand a def on as it is.
       WRAPS = %i[private public protected module_function private_class_method public_class_method class_methods].freeze #: Array[Symbol]
 
+      # @rbs @compare: bool
       # @rbs @trees: Hash[String, Prism::ProgramNode?]
       # @rbs @defs: Hash[String, Unknown | Hash[[Integer, Symbol], Unknown | Def]]
       # @rbs @found: Hash[[String, Integer, Symbol], Unknown | Def | Reads | Forwards]
 
       # The constant lookup path omits singleton classes. When comparing
       # two definitions we also need each class << self in its exact place.
-      # @rbs @compare: bool
       #: (?compare: bool) -> void
       def initialize(compare: false)
         @compare = compare
