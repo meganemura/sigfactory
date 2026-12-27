@@ -89,6 +89,11 @@ module CheckHand
   INDEXED = %w[[] at delete_at slice slice!].freeze
   PICKS = (%w[first last sample min max shift] + INDEXED).freeze
 
+  def pick_owner(name, reached)
+    return :hash if name == "[]" && reached.include?("::Hash#[]")
+    return :array if array_pick?(name, reached)
+  end
+
   def array_pick?(name, reached)
     reached.include?("::Array##{name}") || (name == "slice" && reached.include?("::Array#[]"))
   end
@@ -103,15 +108,54 @@ module CheckHand
     value
   end
 
+  # Limit hash reviews to lookups on a visible table or a freshly
+  # filtered mapping. A hash supplied by the caller may have a default.
+  def literal_key(node)
+    case node
+    when Prism::SymbolNode then [:symbol, node.unescaped]
+    when Prism::StringNode then [:string, node.unescaped]
+    when Prism::IntegerNode then [:integer, node.value]
+    end
+  end
+
+  def missing_key?(source, key)
+    source = unwrapped(source)
+    return false unless key
+
+    case source
+    when Prism::HashNode
+      source.elements.all? do |entry|
+        entry.is_a?(Prism::AssocNode) && (other = literal_key(entry.key)) && other != key
+      end
+    when Prism::CallNode
+      case source.name
+      when :freeze, :dup then missing_key?(source.receiver, key)
+      when :merge
+        missing_key?(source.receiver, key) && !source.block && source.arguments&.arguments&.all? { missing_key?(_1, key) }
+      when :select, :filter, :reject, :to_h
+        source.block && (source.receiver.is_a?(Prism::ArrayNode) || source.receiver.is_a?(Prism::HashNode))
+      end
+    end
+  end
+
   # Compare only values that cross a handwritten boundary. The global
-  # switch also affects unrelated calls such as Hash#[].
-  def pick_name(value, picks, locals)
+  # switch also affects unrelated calls elsewhere in the same method.
+  def pick_name(value, picks, locals, previous)
     value = unwrapped(value)
     value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
     return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
     return unless value.is_a?(Prism::CallNode)
-    return unless picks.include?([value.location.start_line, value.location.start_character_column, value.name.to_s])
+    owner = picks[[value.location.start_line, value.location.start_character_column, value.name.to_s]] or return
     arguments = value.arguments&.arguments || []
+    if owner == :hash
+      receiver = unwrapped(value.receiver)
+      # Only follow an adjacent assignment in this same statement list.
+      # A branch in between may already have checked the key.
+      receiver = previous.value if receiver.is_a?(Prism::LocalVariableReadNode) && previous&.name == receiver.name
+      return :hash_lookup if arguments.one? && missing_key?(receiver, literal_key(arguments.first))
+
+      return
+    end
     if INDEXED.include?(value.name.to_s)
       return unless arguments.one?
       return if literal_choice?(value.receiver, arguments.first)
@@ -128,12 +172,13 @@ module CheckHand
   def returned_picks(statements, method, picks, sites, locals = {}, final: true)
     return unless statements
 
+    previous = nil
     statements.body.each do |statement|
       last = final && statement.equal?(statements.body.last)
       case statement
       when Prism::ReturnNode
         values = statement.arguments&.arguments || []
-        if values.one? && (name = pick_name(values.first, picks, locals))
+        if values.one? && (name = pick_name(values.first, picks, locals, previous))
           at = statement.keyword_loc
           sites[[at.start_line, at.start_character_column, "Ruby::ReturnTypeMismatch"]] = name
         end
@@ -145,12 +190,13 @@ module CheckHand
         end
         returned_picks(branch.statements, method, picks, sites, locals.dup, final: last) if branch
       else
-        name = pick_name(statement, picks, locals)
+        name = pick_name(statement, picks, locals, previous)
         locals[statement.name] = name if statement.is_a?(Prism::LocalVariableWriteNode)
         if last && name
           sites[[method.start_line, method.start_character_column, "Ruby::MethodBodyTypeMismatch"]] = name
         end
       end
+      previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
     end
   end
 
@@ -169,6 +215,7 @@ module CheckHand
     end
     nodes.grep(Prism::StatementsNode).each do |statements|
       locals = {}
+      previous = nil
       statements.body.each do |statement|
         queue = [statement]
         queue.each do |node|
@@ -182,11 +229,12 @@ module CheckHand
             places = []
             value = unwrapped(arg) { |pair| places << pair.location }
             places << value.location
-            name = pick_name(value, picks, locals) or next
+            name = pick_name(value, picks, locals, previous) or next
             places.each { |at| sites[[at.start_line, at.start_character_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
-        locals[statement.name] = pick_name(statement.value, picks, locals) if statement.is_a?(Prism::LocalVariableWriteNode)
+        locals[statement.name] = pick_name(statement.value, picks, locals, previous) if statement.is_a?(Prism::LocalVariableWriteNode)
+        previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
       end
     end
     sites
@@ -213,7 +261,7 @@ module CheckHand
     names = draft.to_set { |owner, kind, name| "#{owner}#{kind == :singleton ? "." : "#"}#{name}" }
     sites = {}
     by_path = results.group_by(&:path)
-    candidates = calls.select { |c| PICKS.include?(c.name) && array_pick?(c.name, c.reached) }.map(&:path).uniq
+    candidates = calls.select { |c| PICKS.include?(c.name) && pick_owner(c.name, c.reached) }.map(&:path).uniq
     return [] if candidates.empty?
 
     rows_by_path = calls.group_by(&:path)
@@ -226,8 +274,9 @@ module CheckHand
         next unless PICKS.include?(name) && call["kind"] == "typed"
 
         reached = Sigfactory::Parameters.answered(call["method_decls"] || [], name, call["receiver_type"])
-        [call.dig("start", "line"), call.dig("start", "column"), name] if array_pick?(name, reached)
-      end.to_set
+        owner = pick_owner(name, reached) or next
+        [[call.dig("start", "line"), call.dig("start", "column"), name], owner]
+      end.to_h
       next if picks.empty?
       places = pick_sites(Sigfactory::Inputs.text(File.join(root, path)), rows_by_path.fetch(path), names, by_path.fetch(path, []), picks)
       sites[path] = places unless places.empty?
@@ -240,6 +289,9 @@ module CheckHand
       next if existing.include?([d.path, d.line, d.column]) || !d.message.include?("nil")
       name = sites.dig(d.path, [d.line, d.column, d.id]) or next
 
+      if name == :hash_lookup
+        next "#{d.path}:#{d.line}:#{d.column}: Review Hash#[]: can the key be missing? With implicit nil: #{d.message}"
+      end
       question = INDEXED.include?(name.to_s) ? "can the index be out of bounds?" : "can the list be empty?"
       "#{d.path}:#{d.line}:#{d.column}: Review Array##{name}: #{question} With implicit nil: #{d.message}"
     end.uniq
