@@ -97,14 +97,26 @@ module DraftWatch
     [digest(paths), identity]
   end
 
-  def sources
-    paths = Dir.children(".").reject { |name| name == ".git" }.flat_map do |name|
-      if File.directory?(name)
-        Dir.glob("**/*.{rbs,rb,rake,erb}", File::FNM_DOTMATCH, base: name).map { File.join(name, _1) }
-      else
-        name
-      end
+  # Steepfile can name any file, including extensionless scripts. Follow
+  # directory links as well, cutting cycles only along the current path.
+  def collect(path, paths, ancestors)
+    stat = File.stat(path)
+    if stat.file?
+      paths << path
+    elsif stat.directory?
+      key = [stat.dev, stat.ino]
+      return if ancestors.include?(key)
+
+      nested = ancestors + [key]
+      Dir.each_child(path) { |name| collect(File.join(path, name), paths, nested) }
     end
+  rescue Errno::ENOENT, Errno::ENOTDIR, Errno::ELOOP
+    paths << path
+  end
+
+  def sources
+    paths = []
+    (Dir.children(".") - %w[.git .sigfactory]).each { |name| collect(name, paths, []) }
     digest(paths)
   end
 

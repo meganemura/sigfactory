@@ -32,3 +32,10 @@ From this repository, run the comparison with the same environment:
 This uses a temporary project and reports elapsed seconds. Any difference
 in either stream or the exit status aborts the run. Run multiple seeds.
 Do not infer edit latency on a large project from this small sample.
+
+    bundle exec ruby verification/experiments/check_hand/watch_inputs.rb
+
+This exercises actual save notifications and compares the displayed changes
+and status with fresh checks. A Steepfile may select extensionless files.
+The prototype hashes all regular files in the mirrored tree, including
+linked directories, so keep unrelated large trees out of the test project.
