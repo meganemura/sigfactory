@@ -118,3 +118,14 @@ before the application's gates run. An empty list does not rule out a type
 from a generator. Matching digests include parameters and defaults but
 exclude comments and formatting. Inspect callees, constants and actual
 dispatch before using a match. This report emits no library signatures.
+
+Pass `--local-calls` with one or more targets to inspect matching bodies.
+For each target, `local_calls` lists possible calls on implicit or explicit
+`self` with a definition in the same file and lexical owner on either side.
+Depth counts calls from the annotated method. Each key appears once at its
+shortest distance. Traversal stops at a difference, including a helper
+found only on the target (`target_only`) or only on the source (`absent`).
+An ambiguous source root is reported at depth zero. A block may change
+`self`. Other receivers, other files, inheritance, constants and dynamic
+sends can change the result even when this list is empty or all entries
+match. These hints do not affect the snapshot history.
