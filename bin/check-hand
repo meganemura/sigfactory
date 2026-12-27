@@ -369,6 +369,37 @@ module CheckHand
     end.uniq
   end
 
+  # A checker can accept every read because it trusts the written type
+  # and report the incompatible write only as a hint. Match the exact
+  # target as another assignment can share the line.
+  def store_hints(root, claims, assignments, hints)
+    stores = claims.select { _1.kind == "store" }.group_by { [_1.owner, _1.singleton, _1.name] }
+    sites = assignments.group_by { [_1.path, _1.line, _1.name] }
+    hints.select { _1.id == "Ruby::IncompatibleAssignment" }.group_by(&:path).flat_map do |path, rows|
+      next [] unless assignments.any? { _1.path == path }
+
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      targets = {}
+      nodes = [Prism.parse(text).value]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode,
+             Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+          targets[[node.location.start_line, node.location.start_character_column]] = node.name.to_s
+        end
+      end
+      rows.flat_map do |hint|
+        name = targets[[hint.line, hint.column]] or next []
+        sites.fetch([path, hint.line, name], []).flat_map do |write|
+          stores.fetch([write.owner.to_s.delete_prefix("::"), write.singleton, name], []).map do |claim|
+            "#{claim.path}:#{claim.line}: Review assignment to #{claim.subject} at #{path}:#{hint.line}: #{hint.message}"
+          end
+        end
+      end
+    end.uniq
+  end
+
   # A reflective write can bypass a typed writer. A name match alone
   # cannot identify the receiver, so ask for review without inferring a type.
   def reflective_writes(root, paths, claims)
@@ -455,11 +486,19 @@ module CheckHand
         return 2
       end
       project.exact_joins(true)
-      diagnostics = project.diagnostics
+      hints = []
+      if draft.any? { |_, kind, _| kind == :ivar }
+        rows = project.with_missed_nils(true) { project.diagnostics(hints: true) }
+        diagnostics, notes = rows.partition { |row, _| Sigfactory::Project::SEVERITIES.value?(row.severity) }
+        hints = notes.map(&:first)
+      else
+        diagnostics = project.diagnostics
+      end
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
       results = project.results(files)
-      lines = Sigfactory::HandLines.of(hand, results, project.assignments(files), calls) do |path|
+      assignments = project.assignments(files)
+      lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
@@ -482,6 +521,7 @@ module CheckHand
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
       writes = reflective_writes(root, project.checked_files, claims)
+      writes.concat(store_hints(root, claims, assignments, hints)) unless hints.empty?
       writes.each { out.puts _1 }
       return 1 unless diagnostics.empty?
       return 3 unless dependencies.empty? && writes.empty?

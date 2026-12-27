@@ -6,6 +6,49 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_assignment_hints_only_review_the_written_target
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", <<~RBS)
+          class Cart
+            @other: Integer
+            def initialize: () -> void
+            def source: () -> (Integer | String)
+          end
+          class Bag
+            @size: Integer
+            def initialize: () -> void
+          end
+        RBS
+        File.write("sig/hand/cart.rbs", "class Cart\n  @size: Integer\nend\n")
+        source = <<~RUBY
+          class Cart
+            def initialize
+              @other = "茶"; @size = source
+            end
+            def source = 1
+          end
+          class Bag
+            def initialize = @size = "tea"
+          end
+        RUBY
+        File.write("app/cart.rb", source)
+        out = StringIO.new
+        err = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, err), out.string
+        assert_includes err.string, "0 diagnostics"
+        assert_equal 1, out.string.lines.size
+        assert_includes out.string, "sig/hand/cart.rbs:2: Review assignment to @size of Cart at app/cart.rb:3"
+        File.write("app/cart.rb", source.sub("@size = source", "@size = 2"))
+        clean = StringIO.new
+        assert_equal 0, CheckHand.run(root, clean, StringIO.new), clean.string
+        assert_empty clean.string
+      end
+    end
+  end
+
   def test_reflective_test_writes_only_ask_about_matching_handwritten_stores
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

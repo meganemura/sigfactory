@@ -195,6 +195,12 @@ running them. Their calls can raise review questions but cannot support
 a promise or change the app's diagnostic count. Inspect excluded callers
 manually, including any tests the checker could not add.
 
+A reader can appear well typed while the value written to its instance
+variable has a wider type. Check each assignment review against the
+handwritten declaration. The draft check reports matching assignment
+hints separately from ordinary diagnostics. It can miss indirect writes
+and assignments the checker could not locate.
+
 For a handwritten instance variable, check test calls to
 `instance_variable_set` that use the same literal symbol or string.
 The draft check lists possible matches in the test sources it reads.
