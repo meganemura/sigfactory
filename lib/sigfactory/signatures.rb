@@ -10240,7 +10240,18 @@ module Sigfactory
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key
-          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}#{"?" if scans}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+          many = "::Array[#{@name}#{"?" if scans}]"
+          # The id of two columns is an Array itself, so an Array may ask for
+          # one record or for several.
+          if key == "untyped" && !@model.primary_key.is_a?(String)
+            ["(*untyped) -> untyped"]
+          # An untyped id takes an Array too, for which find gives an Array,
+          # so with no type for the key only what is no Array gives a record.
+          elsif key == "untyped"
+            ["((::Integer | ::String) id) -> #{returns}", "(::Array[untyped] ids) -> #{many}", "(untyped, untyped, *untyped) -> ::Array[#{@name}]", "(untyped id) -> untyped"]
+          else
+            ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> #{many}", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+          end
         else raise ArgumentError, "no writer for the #{entry.kind} kind"
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")

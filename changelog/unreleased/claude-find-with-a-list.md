@@ -1,0 +1,1 @@
+- `find` with an Array of ids gives an Array of records in the written type also for a model whose key has no type. It was one record there.
