@@ -12,6 +12,7 @@ The contract writes no signature itself. The gem ships its types (`gives`, each 
   `build` and `build_stubbed` give `(::User & ::User::_Unsaved)`: a stubbed record was never read from the database, so a column may still be nil.
   `_list` and `_pair` give an `::Array` of the same. For an untraited list with no block and a literal count from one to four, the signature can give a tuple when the caller unpacks the list immediately.
   A caller that keeps the list can shorten it before reading a position. Such a use keeps the array type for that factory and count. A computed factory name or count can affect several overloads.
+  A definition of the list method keeps every count as an array. An override can capture and change the result of `super` without spelling the method name at the call.
   A definition that can replace the strategy, the list method, or `send` takes the type away. The registrar calls `Array.new(amount)` and fills each slot with the result of the strategy. The overload for zero comes first and returns an ordinary array so an untyped count matching the first overload cannot promise any slots. The cap bounds the number of overloads per factory.
 - A call that also passes traits gets a type of its own, from what the traits do to the constructor, the to_create, and the callbacks.
   A call that names by a literal only traits that leave the saved record, as `create(:user, :banned)`, gets `::User`, also where another trait of the factory takes the save away.

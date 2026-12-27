@@ -3365,7 +3365,9 @@ module Sigfactory
             label = "*" unless label && label.match?(/\A[a-zA-Z_]\w*\z/)
             count = node.arguments&.arguments&.at(1) unless first.is_a?(Prism::SplatNode)
             sizes = count.is_a?(Prism::IntegerNode) ? [count.value.to_i] : [1, 2, 3, 4]
-          elsif Outline.spelled(node) == name
+          elsif (node.is_a?(Prism::DefNode) && node.name.to_s == name) || Outline.spelled(node) == name
+            # An override can return a shorter list or keep the result
+            # of super, including when Ruby forwards the arguments.
             label = "*"
             sizes = [1, 2, 3, 4]
           else

@@ -26,6 +26,14 @@ class FactoryDispatchTest < Minitest::Test
     assert_empty held.call("items = create_list(:order, 2) { |order| order.save }")
   end
 
+  def test_overrides_can_keep_the_list_through_super
+    %w[create_list build_list].product(["super", "super()", "super(:order, 2)"]).each do |name, call|
+      code = "class Kit < Parent; def #{name}(*); rows = #{call}; rows.shift; end; end"
+      held = Sigfactory::Workspace.kept_factory_lists({ "kit.rb" => code }, name)
+      assert_equal (1..4).map { "FactoryBot #{name} keeps * #{_1}" }, held.keys, code
+    end
+  end
+
   def test_only_a_flat_assignment_can_drop_the_list
     ["a, *rest", "a, (b, c)", "a, item.value", "a, @other"].each do |targets|
       code = "#{targets} = create_list(:order, 2); use(a)"
