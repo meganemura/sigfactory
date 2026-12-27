@@ -102,7 +102,9 @@ module DraftWatch
   def collect(path, paths, ancestors)
     stat = File.stat(path)
     if stat.file?
-      paths << path
+      # A replacement changes identity. Even a same-size write with mtime
+      # restored changes ctime. No checker result is reused across requests.
+      paths[path] = [stat.dev, stat.ino, stat.size, stat.mtime, stat.ctime]
     elsif stat.directory?
       key = [stat.dev, stat.ino]
       return if ancestors.include?(key)
@@ -111,13 +113,13 @@ module DraftWatch
       Dir.each_child(path) { |name| collect(File.join(path, name), paths, nested) }
     end
   rescue Errno::ENOENT, Errno::ENOTDIR, Errno::ELOOP
-    paths << path
+    paths[path] = nil
   end
 
   def sources
-    paths = []
+    paths = {}
     (Dir.children(".") - %w[.git .sigfactory]).each { |name| collect(name, paths, []) }
-    digest(paths)
+    paths
   end
 
   # The child owns every mutable Ruby checker object. A large transcript
