@@ -118,3 +118,34 @@ before the application's gates run. An empty list does not rule out a type
 from a generator. Matching digests include parameters and defaults but
 exclude comments and formatting. Inspect callees, constants and actual
 dispatch before using a match. This report emits no library signatures.
+
+## Count sites by declaration
+
+For a prepared application, join a Rails inventory to the JSON array from
+`project.call_files(project.checked_files)` with scarp. Prepare the checker
+as for a frozen check, including the saved inference decisions. Reading the
+generated signatures alone can give a different declaration for a call.
+
+Run this inside the same isolated environment as the approved measurement,
+in its disposable application directory, with the checker bundle selected.
+Keep both the inventory and the report outside the application. Stream the
+file data directly to the counter.
+
+```sh
+set -o pipefail
+SIGFACTORY_CHECKER=scarp bundle exec ruby -I"$CHECKER/lib" -rsigfactory -e '
+  project, = Sigfactory::CLI.new(stdout: $stderr).send(:prepare, frozen: true)
+  abort "Could not prepare the project" unless project
+  puts JSON.generate(project.call_files(project.checked_files))
+' | ruby "$CHECKER/verification/signatures/rails_inline_calls.rb" "$INVENTORY"
+```
+
+A site counts once when a single declaration names a unique public entry.
+Repeated identical declarations count once. Multiple possible declarations
+or inventory rows count as ambiguous. Outside counts declarations without
+a public match. Unresolved counts sites without a declaration. Built calls
+are omitted. An untyped result is the literal return type `untyped` on a
+typed call. Unchecked means the checker did not type the call or omitted
+the result. The command fails on duplicate file paths, an empty file list
+or incomplete call data. Check that the supplied list covers the desired
+scope. The counts describe static sites. They do not measure runtime frequency.

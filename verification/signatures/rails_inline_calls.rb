@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+# Count source call sites with a unique declaration in the public inventory.
+# Emit only inventory keys and totals. No source locations or application names.
+require "json"
+
+module RailsInlineCalls
+  def self.key(declaration)
+    declaration.delete_prefix("::").sub(".", "::<<self#")
+  end
+
+  def self.report(inventory, files)
+    rows = inventory.fetch("rows").group_by { _1["key"] }
+    rows.delete(nil)
+    candidates = rows.select { |_, entries| entries.any? { _1["visibility"] == "public" } }
+    counts = {sites: 0, matched: 0, ambiguous: 0, outside: 0, unresolved: 0}
+    hits = Hash.new { |h, k| h[k] = {sites: 0, untyped_result: 0, unchecked: 0} }
+    missing = 0
+    seen = {}
+    files.each do |file|
+      path = file.fetch("path")
+      raise ArgumentError, "duplicate source file" if seen.key?(path)
+
+      seen[path] = true
+      if file.fetch("status") != "typed" || !file["calls"].is_a?(Array)
+        missing += 1
+        next
+      end
+      file["calls"].each do |call|
+        next if call["built"]
+
+        counts[:sites] += 1
+        declarations = Array(call["method_decls"]).map { key(_1) }.uniq
+        if declarations.empty?
+          counts[:unresolved] += 1
+        elsif declarations.none? { candidates.key?(_1) }
+          counts[:outside] += 1
+        elsif declarations.size > 1 || !candidates.fetch(declarations.first).one?
+          counts[:ambiguous] += 1
+        else
+          counts[:matched] += 1
+          entry = hits[declarations.first]
+          entry[:sites] += 1
+          if call["kind"] != "typed" || !call["return_type"]
+            entry[:unchecked] += 1
+          elsif call["return_type"] == "untyped"
+            entry[:untyped_result] += 1
+          end
+        end
+      end
+    end
+    {commit: inventory.fetch("commit"), files: files.size, missing:, counts:, methods: hits.sort.to_h}
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "Usage: ruby rails_inline_calls.rb INVENTORY.json < CALL_FILES.json" unless ARGV.size == 1
+  inventory = JSON.parse(File.read(ARGV.first))
+  report = RailsInlineCalls.report(inventory, JSON.parse($stdin.read))
+  puts JSON.pretty_generate(report)
+  exit 1 if report[:files].zero? || report[:missing].positive?
+end
