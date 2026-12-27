@@ -168,11 +168,14 @@ class LeaksTest < Minitest::Test
     assert_equal 0, status, err
     refute_includes rows.map(&:first), "item of Shop::Desk#take"
     assert_includes err, "1 parameter checked at entry"
-    status, rows, err, = leaks(source, signature) do |dir|
-      File.write(File.join(dir, "Rakefile"), "Shop::Card = ::Card")
+    %w[Rakefile setup tools/setup Dangerfile Brewfile .simplecov build.thor view.jbuilder].each do |path|
+      status, rows, err, = leaks(source, signature) do |dir|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), "Shop::Card = ::Card")
+      end
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Shop::Desk#take", path
     end
-    assert_equal 0, status, err
-    assert_includes rows.map(&:first), "item of Shop::Desk#take"
     [
       source.sub("::Shop::Card", "::Card"),
       source + "Shop::Card = ::Card",
