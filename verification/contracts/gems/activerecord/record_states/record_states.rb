@@ -101,10 +101,10 @@ module Contracts
       gives reader, TYPE, by: [reader, FIRST, *by].uniq, writers_by: reloads, keeps: variable, calls: [FIRST, *COPIED[variable]], kept_names: BUILDERS,
         writers: variable == "@new_record" ? FILLERS : []
     end
-    # `!` gives true or false whatever the variables hold.
-    gives "#{PERSISTENCE}#persisted?", TYPE, by: ["#{PERSISTENCE}#persisted?"]
+    # Both negations require the built-in !, even on a value copied by becomes.
+    gives "#{PERSISTENCE}#persisted?", TYPE, by: ["#{PERSISTENCE}#persisted?"], core: ["BasicObject#!"]
     # It gives false, or what destroyed? gives.
-    gives "#{PERSISTENCE}#previously_persisted?", TYPE,
+    gives "#{PERSISTENCE}#previously_persisted?", TYPE, core: ["BasicObject#!"],
       by: ["#{PERSISTENCE}#previously_persisted?", "#{PERSISTENCE}#new_record?", "#{PERSISTENCE}#destroyed?", FIRST, *WRITERS.fetch("@destroyed")], keeps: "@destroyed",
       calls: [FIRST, *COPIED.values_at("@new_record", "@destroyed")], kept_names: BUILDERS
 

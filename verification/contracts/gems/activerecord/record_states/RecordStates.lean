@@ -8,7 +8,7 @@
    So while only Active Record writes them, every question gives true or
    false after any sequence of steps (`library_keeps_them_bools`,
    `every_question_gives_a_bool`). `persisted?` is a negation and gives a
-   bool whatever the variables hold (`persisted_gives_a_bool`). A write of
+   bool with the built-in negation (`persisted_gives_a_bool`). A write of
    another value from outside breaks the others
    (`an_outside_write_breaks_it`). Ruby decodes the observations of one
    run. -/
@@ -85,8 +85,21 @@ theorem library_keeps_them_bools (steps : List Step) (s : State) (h : Good s) (k
   exact List.foldlRecOn (motive := Good) steps after h
     (fun t before step member => after_keeps_good t step before (k step member))
 
-/-- `persisted?`: `!(@new_record || @destroyed)`. -/
-def persisted (s : State) : Value := .bool (!(s.newRecord.truthy || s.destroyed.truthy))
+/-- A state reader can supply an object with its own Ruby method named !.
+    Only the built-in operation negates the truthiness of its receiver. -/
+def builtInNot (v : Value) : Value := .bool (!v.truthy)
+
+/-- The receiver of ! in persisted?. -/
+def operand (s : State) : Value := if s.newRecord.truthy then s.newRecord else s.destroyed
+
+theorem dispatched_negation_is_bool (s : State) (dispatch : Value → Value)
+    (h : dispatch (operand s) = builtInNot (operand s)) :
+    (dispatch (operand s)).isBool = true := by
+  rw [h]
+  rfl
+
+/-- `persisted?`: `!(@new_record || @destroyed)` under built-in negation. -/
+def persisted (s : State) : Value := builtInNot (operand s)
 
 /-- `previously_persisted?`: `!new_record? && destroyed?`. -/
 def previouslyPersisted (s : State) : Value := if s.newRecord.truthy then .bool false else s.destroyed

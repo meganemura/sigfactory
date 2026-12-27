@@ -4006,6 +4006,9 @@ module Sigfactory
     #: (Facts, Hash[String, Set[String]], Array[String]) -> Set[String]
     def aside(facts, lines, held)
       held = held.map { _1.delete_prefix("::") }
+      # Even an ordinary application class can supply a BasicObject operator.
+      return Set.new if held.include?("BasicObject")
+
       mailers = lines.empty? ? {} : (facts.expansions&.fetch(RecordMails::EXPANSION, nil) || []).to_h { [_1.fetch("listed"), _1.fetch("above").split.to_set] } #: Hash[String, Set[String]]
       Set[Redefined::MADE].merge(facts.models.map { _1.name.delete_prefix("::") }).merge(mailers.merge(lines).reject { |_, ancestors| ancestors.intersect?(held) }.keys)
     end

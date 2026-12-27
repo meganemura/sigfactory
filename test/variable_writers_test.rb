@@ -51,6 +51,22 @@ class VariableWritersTest < Minitest::Test
 
   def write(opening) = "#{opening}\n  def shift(value) = VAR = value\nend\n"
 
+  def test_record_negation_needs_the_builtin_operator
+    flags = ["class Flag; def ! = :other; end", "class Flag; def ! = nil; end",
+             "class Flag; define_method(:!) { :other }; end", "class Flag; def !@ = :other; end"]
+    regular = ["class Flag; def value = !false; end", "class Flag; def positive? = true; end"]
+    (flags + regular).each do |flag|
+      Dir.mktmpdir do |root|
+        text = "class SpecialCustomer < Customer; #{flag}; def new_record? = Flag.new; end"
+        assert Prism.parse(text).success?, text
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/models/special_customer.rb" => text }, Shop.facts)
+        %w[persisted? previously_persisted?].each do |name|
+          assert_equal flags.include?(flag), written.key?("ActiveRecord::Persistence##{name} calls !"), flag
+        end
+      end
+    end
+  end
+
   def test_a_shared_zone_list_affects_numeric_lookups_of_time_and_date
     readers = Sigfactory::Contracts.expand(Sigfactory::Contracts.shipped, Shop.facts.expansions).flat_map(&:typed)
     held = readers.select { _1.variables.include?("@zones") }.map { [_1.owner, _1.name] }
