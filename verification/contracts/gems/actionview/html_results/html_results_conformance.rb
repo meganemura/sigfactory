@@ -54,6 +54,17 @@ Contracts::Conformance.run("html_results", plan: :required) do |check|
       "button_to" => [page.button_to("Pay", "/orders/1"), page.button_to("/orders/1", method: :get) { "Pay" }, prevented.() { page.button_to("Pay", "/orders/1") }],
       "form_with" => [page.form_with(url: "/orders"), page.form_with(url: "/orders") { "Pay" }, prevented.() { page.form_with(url: "/orders") }]
     }
+    check.holds("content and link helpers capture without arguments while an element and a form pass one") do
+      counts = []
+      capture = ->(*args) { counts << args.size; "Pay" }
+      page.content_tag(:p, &capture)
+      page.link_to("/orders/1", &capture)
+      page.button_tag(&capture)
+      page.button_to("/orders/1", method: :get, &capture)
+      page.tag.div(&capture)
+      page.form_with(url: "/orders", &capture)
+      counts == [0, 0, 0, 0, 1, 1]
+    end
     check.holds("to_s of a buffer gives the buffer") { buffer.to_s.equal?(buffer) }
     check.holds("html_safe? gives true or false") { [buffer.html_safe?, buffer.dup.tap { _1.gsub!("b", "i") }.html_safe?] == [true, false] }
     check.holds("a helper that answers tag decides what image_tag and form_with give, and not what link_to gives") do
