@@ -209,16 +209,43 @@ module Sigfactory
 
     # Only an ordinary instance method of a class can be a second
     # definition of setup without also changing the callback DSL.
-    #: (Array[String]) -> bool
-    def self.fixture_callbacks?(texts)
+    #: (Array[String], ?outside: Set[String]) -> bool
+    def self.fixture_callbacks?(texts, outside: Set.new)
       return false unless settled?(texts)
 
       texts.none? do |text|
-        next true if text.match?(/\b(?:reset_callbacks|def\s+(?:before_setup|run_callbacks|run_setup_callbacks))\b/)
-        next false unless text.match?(/\bdef\s+setup\b/)
+        next true if text.match?(/\breset_callbacks\b/)
+        next false unless text.match?(/\b(?:def|define_method|define_singleton_method|alias_method|alias|attr|attr_reader|attr_accessor|undef|undef_method|remove_method)\b/)
 
-        nodes = Trees.nodes(Trees.of(text).value)
-        methods = nodes.select { _1.is_a?(Prism::DefNode) && _1.name == :setup }
+        tree = Trees.of(text)
+        next true unless tree.success?
+
+        # A macro can span lines or compute its name. Only ordinary
+        # instance defs of setup may contribute to the count below.
+        callbacks = %i[test before_setup run_callbacks run_setup_callbacks]
+        names = Assigned::Code.defined_names(tree.value)
+        next true if names.intersect?(callbacks)
+        unknown = names.count(Assigned::Code::UNKNOWN)
+        next true if unknown.positive? && unknown != unrelated_attributes(tree.value, outside)
+
+        nodes = Trees.nodes(tree.value)
+        methods = nodes.select { _1.is_a?(Prism::DefNode) && _1.name == :setup && !_1.receiver }
+        next true unless names.count(:setup) == methods.size
+        next true if nodes.any? do |node|
+          case node
+          when Prism::UndefNode then node.names.any? { |entry| (callbacks + [:setup]).include?(Assigned::Code.literal_name(entry)) }
+          when Prism::CallNode
+            args = node.arguments&.arguments || []
+            if %i[undef_method remove_method].include?(node.name)
+              args.any? do |entry|
+                name = Assigned::Code.literal_name(entry)
+                !name || name == :setup || callbacks.include?(name)
+              end
+            elsif %i[send __send__ public_send].include?(node.name)
+              %i[define_method define_singleton_method alias_method undef_method remove_method].include?(Assigned::Code.literal_name(args.first))
+            end
+          end
+        end
         nodes.each do |node|
           next unless node.is_a?(Prism::ClassNode)
 
@@ -227,6 +254,29 @@ module Sigfactory
         end
         !methods.empty?
       end
+    end
+
+    # A reader created directly on a different class cannot run on a
+    # test instance. A module could be mixed in later. Only count direct
+    # class-body macros, one unknown name for each nonliteral argument,
+    # just as Assigned::Code.defined_names does.
+    #: (Prism::ProgramNode, Set[String]) -> Integer
+    def self.unrelated_attributes(tree, outside)
+      count = 0
+      tree.statements.body.each do |node|
+        next unless node.is_a?(Prism::ClassNode) && outside.include?(node.constant_path.slice.delete_prefix("::"))
+
+        body = node.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |call|
+          next unless call.is_a?(Prism::CallNode) && !call.receiver && Assigned::Code::READERS.include?(call.name)
+
+          args = call.arguments&.arguments || []
+          count += args.count { |arg| !Assigned::Code.literal_name(arg) }
+        end
+      end
+      count
     end
 
     # A method in a module, a class_eval or a callback can write the

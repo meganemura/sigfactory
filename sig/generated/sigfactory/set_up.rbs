@@ -166,8 +166,15 @@ module Sigfactory
 
     # Only an ordinary instance method of a class can be a second
     # definition of setup without also changing the callback DSL.
-    # : (Array[String]) -> bool
-    def self.fixture_callbacks?: (Array[String]) -> bool
+    # : (Array[String], ?outside: Set[String]) -> bool
+    def self.fixture_callbacks?: (Array[String], ?outside: Set[String]) -> bool
+
+    # A reader created directly on a different class cannot run on a
+    # test instance. A module could be mixed in later. Only count direct
+    # class-body macros, one unknown name for each nonliteral argument,
+    # just as Assigned::Code.defined_names does.
+    # : (Prism::ProgramNode, Set[String]) -> Integer
+    def self.unrelated_attributes: (Prism::ProgramNode, Set[String]) -> Integer
 
     # A method in a module, a class_eval or a callback can write the
     # variable on another class. An assignment inside an unrelated

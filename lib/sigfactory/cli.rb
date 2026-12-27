@@ -1911,7 +1911,10 @@ module Sigfactory
       return if candidates.empty?
 
       code = @workspace.other_texts([])
-      return unless SetUp.fixture_callbacks?(code.values)
+      bases = SetUp::CASES.flat_map { classes.above.call(_1) }.to_set | SetUp::CASES | %w[BasicObject Object]
+      outside = facts.namespaces.select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") } - bases
+      outside.delete_if { |name| classes.above.call(name).intersect?(SetUp::CASES) }
+      return unless SetUp.fixture_callbacks?(code.values, outside:)
 
       blocks = code.none? { |path, text| TestHelperSelf.test?(path) && text.include?(":abort") }
       yields = SetUp.yields?(code.values)

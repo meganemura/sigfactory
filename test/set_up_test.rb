@@ -41,6 +41,27 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_indirect_replacement_of_a_setup_callback
+    ["define_method(\n :setup) {}", 'alias_method("set" "up", :nothing)',
+     "attr_reader :setup", "define_method(name) {}", "def  self.setup(&block); end",
+     "undef_method(\n :before_setup)", "remove_method(callback)",
+     'send(:define_method, :before_setup) {}', "alias run_callbacks nothing"].each do |code|
+      refute Sigfactory::SetUp.fixture_callbacks?([in_class(WRITE), in_class(code)]), code
+    end
+    assert Sigfactory::SetUp.fixture_callbacks?([in_class(WRITE), "define_singleton_method(:read) {}; remove_method(:read)"])
+  end
+
+  def test_only_attribute_macros_on_a_known_unrelated_class_are_harmless
+    source = "class Shipping; attr_accessor *fields; end"
+    outside = Set["Shipping"]
+    refute Sigfactory::SetUp.fixture_callbacks?([source])
+    assert Sigfactory::SetUp.fixture_callbacks?([source], outside:)
+    refute Sigfactory::SetUp.fixture_callbacks?([source.sub("class", "module")], outside:)
+    refute Sigfactory::SetUp.fixture_callbacks?([source.sub("attr_", "other.attr_")], outside:)
+    refute Sigfactory::SetUp.fixture_callbacks?([source + "; define_method(name) {}"], outside:)
+    refute Sigfactory::SetUp.fixture_callbacks?([source.sub("*fields", ":setup")], outside:)
+  end
+
   def test_a_writer_mixed_into_a_controller_must_stay_on_that_controller
     concern = "module Paid; def changes = @order = 1; end"
     owner = "class OrdersController; include Paid; end"
