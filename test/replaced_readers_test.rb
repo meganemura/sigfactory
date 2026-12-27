@@ -28,7 +28,13 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED, Sigfactory::Signatures::AHEAD) }
+  # The associations that a text writes are rows of their own (pending).
+  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED, Sigfactory::Signatures::AHEAD, *PENDING) }
+
+  PENDING = [Sigfactory::Signatures::ASSOCIATION_WRITE, Sigfactory::Signatures::ASSOCIATION_TARGET].freeze
+
+  # The associations whose reader may give what a text put there.
+  def pending(text, **rest) = written(text, **rest).keys.filter_map { _1.delete_prefix(PENDING.first) if _1.start_with?(PENDING.first) }
 
   # The names of a class that Rails fills, as patterns, by the class.
   def late(text, **rest)
@@ -487,6 +493,8 @@ class ReplacedReadersTest < Minitest::Test
     assert_empty found("def go = Current.customer = 7")
     assert_equal ["customer="], found("def go = Checkout.customer = 7").keys
     assert_equal ["customer="], found("def go = Elsewhere.customer = 7").keys
+    ["Current.customer = 7", "Current.customer ||= 7", "Current.customer, other = 7, 8", "::Current.customer = 7"].each { assert_empty pending("def go = (#{_1})"), _1 }
+    ["Checkout.customer = 7", "Elsewhere.customer = 7", "current.customer = 7", "Current.order.customer = 7", "Current = Order.first\nCurrent.customer = 7"].each { assert_equal ["Order#customer"], pending(_1), _1 }
   end
 
   # The decisions an app folder keeps stand on those files too.

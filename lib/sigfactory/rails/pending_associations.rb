@@ -53,8 +53,28 @@ module Sigfactory
       []
     end
 
-    #: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String]) -> Hash[String, String]
-    def self.found(texts, models, unknown: true, targets: {})
+    # Each writer that some name of the pending keys can stand for.
+    #: (Array[Facts::Model]) -> Array[String]
+    def self.writers(models)
+      models.flat_map do |model|
+        singular = model.associations.reject(&:collection)
+        [*singular.flat_map { [_1.name, *_1.foreign_key] }, *model.aliases.keys].map { "#{_1}=" }
+      end.uniq
+    end
+
+    # A class that answers the writer itself keeps the value on itself, as
+    # `Current.user = user` does, so no record is written there. `apart`
+    # has the last names of such classes, by the writer.
+    #: (Prism::Node?, String, Hash[String, Set[String]]) -> bool
+    def self.apart?(receiver, writer, apart)
+      name = case receiver
+             when Prism::ConstantReadNode, Prism::ConstantPathNode then receiver.name
+             end
+      name ? apart.fetch(writer, Set.new).include?(name.to_s) : false
+    end
+
+    #: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
+    def self.found(texts, models, unknown: true, targets: {}, apart: {})
       pending = {} #: Hash[String, Array[String]]
       models.each do |model|
         model.associations.each do |association|
@@ -77,10 +97,10 @@ module Sigfactory
         names = Set.new #: Set[String?]
         Trees.nodes(Trees.of(text).value).each do |node|
           case node
-          when Prism::CallNode then names.merge(written(node))
-          when Prism::CallTargetNode then names << node.name.to_s.delete_suffix("=")
+          when Prism::CallNode then names.merge(written(node)) unless apart?(node.receiver, node.name.to_s, apart)
+          when Prism::CallTargetNode then names << node.name.to_s.delete_suffix("=") unless apart?(node.receiver, node.name.to_s, apart)
           when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
-            names << node.write_name.to_s.delete_suffix("=")
+            names << node.write_name.to_s.delete_suffix("=") unless apart?(node.receiver, node.write_name.to_s, apart)
           when Prism::IndexTargetNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
             names << key(node.arguments&.arguments&.first)
           end
