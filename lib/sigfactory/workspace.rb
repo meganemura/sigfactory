@@ -1007,8 +1007,14 @@ module Sigfactory
       known = current&.libraries
       unread = libraries && (known.nil? || known.read != (known.loaded & reading) || known.asked.to_set != Signatures::STANDARD_LIBRARIES)
       helpers = test_requires
-      # The facts follow the requires of the test helpers, which no input names.
+      # The facts follow each test helper's literal requires, in order.
       unrequired = libraries && current&.test_libraries&.map { [_1.feature, _1.helper] } != helpers
+      # The helper is an input only while every entry loads it directly.
+      # Check this boundary again on additions, edits and removals without
+      # making every test body a reason to boot Rails.
+      if libraries && current && helpers.any? { |feature, _| feature == "rails/test_help" }
+        unrequired ||= current.inputs.patterns.include?(Inputs::QUERY_HELPER) != Inputs.direct_test_loads?(@root)
+      end
       # And whether a checked file is a Rake file, which no input names either.
       rake = libraries && tasks?(checked)
       unraked = current && current.rake_files.nil? == rake
@@ -6925,12 +6931,14 @@ module Sigfactory
         inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
         # A gem's tests and scripts can reopen a class even though left_out
         # limits inference to the checked directories.
-        sources = plain? ? other_texts(whole.keys).merge(whole) : whole
+        outside = other_texts(whole.keys)
+        outside_writes = Leaks.outside_writes(outside)
+        sources = plain? ? outside.merge(whole) : whole
         inventory = Redefined.definitions(sources)
         parents, nested, unmixed = Leaks.entry_classes(hierarchy.parents, sources.values, nested)
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
-        @judged = Leaks::Judged.new(parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        @judged = Leaks::Judged.new(outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
