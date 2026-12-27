@@ -24,6 +24,7 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 ## Write
 
 - Start from zero. Explain each word before you use it, and say a theorem in plain words before you show its symbols.
+- Let readers start at any chat. When an example returns, have the speakers recall what the code does and connect each new name to the value it refers to.
 - Change both languages in the same commit. Each one is written for its own reader, so a line need not match the other word for word, but it must claim the same.
 - Copy output from a real run: of the fixture shop, of Steep on the few lines a chat shows, or of Lean. Where a line is shortened, say so in the chat.
 - The extra chats on Lean show small copies of the models under `verification/`. When a real theorem changes what it says, change its copy and the chats. Say in each chat what Lean proves, about which model, and what tests or trust carry instead.
