@@ -65,6 +65,29 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_result_and_storage_previews_keep_the_same_sites_and_coverage_as_a_mixed_preview
+    example do |dir|
+      path = "sig/hand/desk.rbs"
+      File.write(File.join(dir, path), "class Desk\n  @raw: String\n  def total: () -> Integer\n  def label: (Integer item) -> String\nend\n")
+      File.write(File.join(dir, "lib/desk.rb"), "class Desk\n  def total = unknown\n  def label(item)\n    @raw = unknown\n  end\nend\n")
+      File.write(File.join(dir, "lib/broken.rb"), "def broken(\n")
+      preview = lambda do |*paths|
+        status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "--json", *paths)
+        assert_equal 0, status, err
+        report = JSON.parse(out)
+        assert_equal false, report.fetch("complete")
+        assert_includes report.fetch("unchecked_files"), "lib/broken.rb"
+        report.fetch("claims")
+      end
+      all = preview.call(path)
+      [2, 3].each do |line|
+        rows = preview.call("#{path}:#{line}")
+        assert_equal all.select { _1.fetch("line") == line }, rows
+        refute_empty rows.fetch(0).fetch("open")
+      end
+    end
+  end
+
   def test_preview_lists_files_the_checker_could_not_read
     example do |dir|
       File.write(File.join(dir, "lib/broken.rb"), "def broken(\n")

@@ -1219,7 +1219,12 @@ module Sigfactory
         prepare_calls(project, facts, declared, sources, saved || Results::NONE)
         files = project.checked_files.select { Project.ruby?(_1) }
         project.exact_joins(true)
-        lines = HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
+        # Check every file for coverage. Only parameter observations need
+        # the arguments at call sites, including calls in other files.
+        results = project.results(files)
+        assignments = project.assignments(files)
+        calls = claims.any? { _1.kind == "argument" } ? project.calls(files) : [] #: Array[Parameters::Call]
+        lines = HandLines.of(texts, results, assignments, calls) { text_of(_1) }
         unchecked = project.unchecked_sources(files)
         unless unchecked.empty?
           warning = "Preview could not fully check #{count(unchecked.size, "Ruby file")}. Observations may be missing."
