@@ -32,7 +32,7 @@ class LiteralRowsTest < Minitest::Test
         end
       RUBY
       send = nodes(program).find { _1.is_a?(Prism::CallNode) && _1.name.to_s.end_with?("_list", "_pair") }
-      Sigfactory::FilledTargets.nil_strategy?(program, send)
+      Sigfactory::FilledTargets.nil_strategy?(program, send, Sigfactory::FilledTargets.children([program.slice]))
     end
     call = "create_list(:customer, 2)"
     assert affected.call(call, "def create(*) = nil")
@@ -42,6 +42,23 @@ class LiteralRowsTest < Minitest::Test
     refute affected.call(call, "def create(*) = super")
     refute affected.call(call, "def build(*) = nil")
     refute affected.call(call, "def create(*) = nil; def pair = 1")
+  end
+
+  def test_children_in_other_files_must_inherit_the_caller_and_the_list
+    text = "class Parent; def pair; a, b = create_list(:customer, 2); b.name; end; end"
+    program = Prism.parse(text).value
+    call = nodes(program).find { _1.is_a?(Prism::CallNode) && _1.name == :create_list }
+    child = "class Child < Middle; def create(*) = nil; end"
+    affected = lambda do |*sources|
+      classes = Sigfactory::FilledTargets.children([text, child, *sources])
+      Sigfactory::FilledTargets.nil_strategy?(program, call, classes)
+    end
+    assert affected.call("class Middle < Parent; end")
+    refute affected.call("class Middle < Parent; def pair = 1; end")
+    refute affected.call("class Middle < Parent; def create_list(*) = []; end")
+    refute affected.call("class Middle < Parent; end", "class Child; def create(*) = super; end")
+    refute affected.call("class Middle < Other; end")
+    refute affected.call
   end
 
   def test_each_name_takes_its_place_of_the_rows

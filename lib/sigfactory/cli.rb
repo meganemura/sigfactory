@@ -2296,13 +2296,15 @@ module Sigfactory
     #: (Project, Facts, Hash[String, String], ?Hash[String, Array[FilteredLists::place]], ?calls: Array[Parameters::Call]) -> Hash[String, LiteralShapes]
     def literal_shapes(project, facts, files, reads = {}, calls: project.calls(files.keys))
       saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(ruby_texts(project), facts) : Set.new #: Set[String]
+      factory_lists = calls.any? { |call| call.name.end_with?("_list", "_pair") && call.reached.any? { _1.start_with?("::FactoryBot") } }
+      children = factory_lists ? FilledTargets.children(@workspace.other_texts([]).merge(files).values) : {} #: Hash[String, Array[Prism::ClassNode]]
       found = calls.group_by(&:path)
       writers = writers(facts)
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
       rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
-      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)] }
+      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), children:, defines:, rewriting:)] }
     end
 
     # What FilteredReaders asks of the models. A class method that a module or

@@ -1652,6 +1652,33 @@ end
     end
   end
 
+  def test_inherited_lists_across_files_keep_nil_only_for_the_replaced_strategy
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/parent_kit.rb", <<~RUBY)
+        class ParentKit
+          include FactoryBot::Syntax::Methods
+          def pair
+            a, b = create_list(:customer, 2)
+            b.name
+          end
+          def other
+            a, b = FactoryBot.create_list(:customer, 2)
+            b.name
+          end
+        end
+      RUBY
+      Probe.write(dir, "app/services/middle_kit.rb", "class MiddleKit < ParentKit; end\n")
+      Probe.write(dir, "app/services/kit.rb", "class Kit < MiddleKit; def create(*) = nil; end\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/parent_kit.rb")
+      assert_match(/parent_kit\.rb:5:.*nil.*name/, out, err)
+      refute_match(/parent_kit\.rb:9:/, out, err)
+    end
+  end
+
   def test_a_child_can_change_the_strategy_of_an_inherited_list
     Shop.require!(self)
     Dir.mktmpdir do |dir|

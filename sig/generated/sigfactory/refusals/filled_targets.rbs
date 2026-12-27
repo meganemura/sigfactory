@@ -33,12 +33,17 @@ module Sigfactory
 
     LOCAL: String
 
+    # Follow only unambiguous top-level classes. A second declaration
+    # can replace the definition or change which methods are inherited.
+    # : (Array[String]) -> Hash[String, Array[Prism::ClassNode]]
+    def self.children: (Array[String]) -> Hash[String, Array[Prism::ClassNode]]
+
     # An inherited method can run on a child whose singular strategy
     # returns nil. Fetching a slot using the parent's element type would
     # erase that nil. Check only a direct send in an instance method and
-    # a direct subclass whose override is visible in the same source.
-    # : (Prism::Node, Prism::CallNode) -> bool
-    def self.nil_strategy?: (Prism::Node, Prism::CallNode) -> bool
+    # a subclass whose override is visible in the checked sources.
+    # : (Prism::Node, Prism::CallNode, Hash[String, Array[Prism::ClassNode]]) -> bool
+    def self.nil_strategy?: (Prism::Node, Prism::CallNode, Hash[String, Array[Prism::ClassNode]]) -> bool
 
     # @rbs body: Prism::StatementsNode
     # @rbs &reached: (Prism::CallNode) -> Array[String]

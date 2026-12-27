@@ -36,12 +36,35 @@ module Sigfactory
 
     LOCAL = "_filled" #: String
 
+    # Follow only unambiguous top-level classes. A second declaration
+    # can replace the definition or change which methods are inherited.
+    #: (Array[String]) -> Hash[String, Array[Prism::ClassNode]]
+    def self.children(texts)
+      classes = texts.flat_map do |text|
+        next [] unless text.include?("class")
+
+        root = Trees.of(text).value
+
+        root.statements.body.filter_map { _1 if _1.is_a?(Prism::ClassNode) && _1.constant_path.is_a?(Prism::ConstantReadNode) }
+      end
+      unique = classes.group_by { _1.constant_path.slice }.select { |_, group| group.one? }
+      found = {} #: Hash[String, Array[Prism::ClassNode]]
+      unique.each_value do |group|
+        child = group.fetch(0)
+        above = child.superclass
+        next unless above.is_a?(Prism::ConstantReadNode) && unique.key?(above.slice)
+
+        (found[above.slice] ||= []) << child
+      end
+      found
+    end
+
     # An inherited method can run on a child whose singular strategy
     # returns nil. Fetching a slot using the parent's element type would
     # erase that nil. Check only a direct send in an instance method and
-    # a direct subclass whose override is visible in the same source.
-    #: (Prism::Node, Prism::CallNode) -> bool
-    def self.nil_strategy?(program, call)
+    # a subclass whose override is visible in the checked sources.
+    #: (Prism::Node, Prism::CallNode, Hash[String, Array[Prism::ClassNode]]) -> bool
+    def self.nil_strategy?(program, call, children)
       return false unless program.is_a?(Prism::ProgramNode) && (LISTS.include?(call.name) || PAIRS.include?(call.name))
       return false unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
 
@@ -55,21 +78,23 @@ module Sigfactory
       return false unless method.is_a?(Prism::DefNode) && !method.receiver
 
       strategy = call.name.to_s.sub(/_(list|pair)\z/, "")
-      classes.any? do |child|
-        above = child.superclass
-        next false unless above.is_a?(Prism::ConstantReadNode) && above.slice == parent.constant_path.slice
+      waiting = children.fetch(parent.constant_path.slice, []).dup
+      seen = Set.new #: Set[String]
+      while (child = waiting.pop)
+        next unless seen.add?(child.constant_path.slice)
 
         statements = child.body
-        next false unless statements.is_a?(Prism::StatementsNode)
-        next false if statements.body.any? { _1.is_a?(Prism::DefNode) && !_1.receiver && _1.name == method.name }
+        if statements.is_a?(Prism::StatementsNode)
+          own = statements.body.filter_map { _1 if _1.is_a?(Prism::DefNode) && !_1.receiver }
+          next if own.any? { _1.name == method.name || _1.name == call.name || _1.name == :send }
 
-        statements.body.any? do |node|
-          next false unless node.is_a?(Prism::DefNode) && !node.receiver && node.name.to_s == strategy
-
-          result = node.body
-          result.is_a?(Prism::StatementsNode) && result.body.one? && result.body.first.is_a?(Prism::NilNode)
+          replacements = own.select { _1.name.to_s == strategy }
+          result = replacements.first&.body
+          return true if replacements.one? && result.is_a?(Prism::StatementsNode) && result.body.one? && result.body.first.is_a?(Prism::NilNode)
         end
+        waiting.concat(children.fetch(child.constant_path.slice, []))
       end
+      false
     end
 
     # @rbs body: Prism::StatementsNode

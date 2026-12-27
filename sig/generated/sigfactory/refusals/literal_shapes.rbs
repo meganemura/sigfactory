@@ -106,6 +106,8 @@ module Sigfactory
 
     @edits: Array[Edit]
 
+    @children: Hash[String, Array[Prism::ClassNode]]
+
     @program: Prism::Node
 
     @text: String
@@ -126,8 +128,8 @@ module Sigfactory
     # @rbs more: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
-    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
-    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    # : (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?children: Hash[String, Array[Prism::ClassNode]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?children: Hash[String, Array[Prism::ClassNode]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?

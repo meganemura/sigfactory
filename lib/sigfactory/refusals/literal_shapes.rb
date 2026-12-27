@@ -111,6 +111,7 @@ module Sigfactory
 
     # @rbs @text: String
     # @rbs @program: Prism::Node
+    # @rbs @children: Hash[String, Array[Prism::ClassNode]]
     # @rbs @edits: Array[Edit]
     # @rbs @queries: FilteredReaders::Queries
     # @rbs @saved: Set[String]
@@ -132,9 +133,10 @@ module Sigfactory
     # @rbs more: Array[FilteredLists::place]
     # @rbs defines: ^(String) -> bool
     # @rbs rewriting: ^(Symbol) -> Set[Symbol]?
-    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
-    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], defines: ->(_) { false }, rewriting: SavedRecords::ANY)
+    #: (String, Array[Parameters::Call], ?FilteredReaders::Queries, ?Set[String], ?Array[FilteredLists::place], ?children: Hash[String, Array[Prism::ClassNode]], ?defines: ^(String) -> bool, ?rewriting: ^(Symbol) -> Set[Symbol]?) -> void
+    def initialize(text, calls, queries = FilteredReaders::NO_QUERIES, saved = Set.new, more = [], children: {}, defines: ->(_) { false }, rewriting: SavedRecords::ANY)
       @text = text
+      @children = children
       @queries = queries
       @saved = saved
       @rewriting = rewriting
@@ -221,7 +223,7 @@ module Sigfactory
         AskedNils.edits(node, @program).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LeadingSlices.edits(node, scope_of(@program, node.location.start_line), @program) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         LiteralRows.edits(node, scope_of(@program, node.location.start_line)) { reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::CallNode)
-        FilledTargets.edits(node) { FilledTargets.nil_strategy?(@program, _1) ? [] : reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::StatementsNode)
+        FilledTargets.edits(node) { FilledTargets.nil_strategy?(@program, _1, @children) ? [] : reached_by(_1, reached) }.each { found << placed(_1) } if node.is_a?(Prism::StatementsNode)
         PassedBlocks.edits(node).each { found << placed(_1) }
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
