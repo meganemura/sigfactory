@@ -52,6 +52,17 @@ def remove (patterns : List Nat) : List Step := .copy :: patterns.map .changed
 theorem remove_is_text (patterns : List Nat) : run (remove patterns) .text = .text :=
   made_is_text _ (by simp [remove, Step.own, List.all_map, Function.comp_def])
 
+/-- The changes made by remove! may return anything. The body discards
+    each result and ends with the original receiver's identity. -/
+def removeBang {α β : Type} (receiver : α) (results : List β) : α :=
+  results.foldl (fun original _ => original) receiver
+
+theorem removeBang_identity {α β : Type} (receiver : α) (results : List β) :
+    removeBang receiver results = receiver := by
+  induction results with
+  | nil => rfl
+  | cons _ _ ih => exact ih
+
 /-- A singular count copies the word. Inflection changes only the copy. -/
 def pluralize (one : Bool) (changes : List Nat) : List Step :=
   if one then [.copy] else .copy :: changes.map .changed
@@ -81,7 +92,7 @@ theorem compact_within {α : Type} (blank : α → Bool) (list : List α) (holds
 
 /-- The class that a method gives, by its name. -/
 def given (name : String) : Option String :=
-  if ["String#remove", "String#squish", "String#demodulize", "String#underscore", "String#pluralize", "String#singularize", "String#truncate", "String#parameterize", "Array#to_sentence",
+  if ["String#remove", "String#remove!", "String#squish", "String#demodulize", "String#underscore", "String#pluralize", "String#singularize", "String#truncate", "String#parameterize", "Array#to_sentence",
       "ActiveSupport::MessageVerifier#generate", "ActiveSupport::Digest::<<self#hexdigest", "ActiveSupport::JSON::<<self#encode"].contains name then some "String"
   else if name == "Array#compact_blank" then some "Array"
   else if name == "Hash#compact_blank" then some "Hash"

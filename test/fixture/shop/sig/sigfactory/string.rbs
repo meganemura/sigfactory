@@ -31,7 +31,7 @@ class ::String
   def pluralize: (?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String
   def present?: () ?{ (untyped) -> untyped } -> untyped
   def remove: (*untyped) -> ::String
-  def remove!: (*untyped patterns) ?{ (untyped) -> untyped } -> untyped
+  def remove!: (*untyped patterns) ?{ (untyped) -> untyped } -> self
   def safe_constantize: () ?{ (untyped) -> untyped } -> untyped
   def singularize: (?untyped) -> ::String
   def squish: () -> ::String

@@ -757,6 +757,7 @@ class ContractTypesTest < Minitest::Test
       ::String#parameterize
       ::String#pluralize
       ::String#remove
+      ::String#remove!
       ::String#singularize
       ::String#squish
       ::String#truncate
