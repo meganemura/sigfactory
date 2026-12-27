@@ -881,6 +881,10 @@ class CheckHandTest < Minitest::Test
         more = [".shift", ".min { |a, b| a <=> b }", ".max { |a, b| a <=> b }", ".sample(random: Random.new)"]
         missing.concat(more.map { "[2].drop(1)#{_1}" })
         safe.concat(more.map { "[2]#{_1}" })
+        %w[.dup .clone .dup.freeze .freeze.dup .clone.dup].each do |copy|
+          missing.concat(["[2]#{copy}[1]", "[2].drop(1)#{copy}.first"])
+          safe.concat(["[2]#{copy}[0]", "[2]#{copy}.first"])
+        end
         missing << "label = 'caf\u00e9'; [2][1]"
         missing << "label = 'caf\u00e9'; return [2].at(-2)"
         safe << "[2][0]; { 1 => 2 }[1]"

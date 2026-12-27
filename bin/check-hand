@@ -549,7 +549,9 @@ module CheckHand
 
   def literal_choice?(list, index = nil)
     list = unwrapped(list)
-    list = unwrapped(list.receiver) if list.is_a?(Prism::CallNode) && list.name == :freeze && !list.arguments && !list.block
+    while list.is_a?(Prism::CallNode) && %i[freeze dup clone].include?(list.name) && !list.arguments && !list.block
+      list = unwrapped(list.receiver)
+    end
     return false unless list.is_a?(Prism::ArrayNode)
 
     # A splat may be empty. Count only the elements always present.
