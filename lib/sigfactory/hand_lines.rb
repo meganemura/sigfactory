@@ -186,7 +186,10 @@ module Sigfactory
         end
         function.required_keywords.merge(function.optional_keywords).each { |keyword, param| found << claim(param.type, "#{keyword} of #{whose}", path, several ? "other" : "argument", owner, name, singleton, keyword.to_s) }
         rests = [function.rest_positionals, function.rest_keywords, *function.trailing_positionals].compact
-        rests.each { |param| found << claim(param.type, "*#{param.name} of #{whose}", path, "other", owner, name, singleton) }
+        rests.each do |param|
+          rest = !several && param.equal?(function.rest_positionals) && function.optional_positionals.empty? && function.trailing_positionals.empty?
+          found << claim(param.type, "*#{param.name} of #{whose}", path, rest ? "rest" : "other", owner, name, singleton, param.name&.to_s, rest ? function.required_positionals.size : nil)
+        end
         block = type.block&.type
         if block.is_a?(RBS::Types::Function)
           (block.required_positionals + block.optional_positionals).each { |param| found << claim(param.type, "what #{whose} hands its block", path, "yield", owner, name, singleton) }
