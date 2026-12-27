@@ -343,6 +343,12 @@ module Sigfactory
 
       @inventory: Array[Redefined::Definition]?
 
+      @definitions: Hash[[ String, Integer ], Array[Prism::DefNode]]
+
+      @last_tree: Prism::ProgramNode?
+
+      @last_source: String?
+
       attr_reader caller_checks: Set[[ HandLines::Claim, String ]]
 
       # @rbs calls: Array[Parameters::Call]
@@ -386,6 +392,11 @@ module Sigfactory
       def checked_argument?: (HandLines::Claim, String, Integer) -> bool
 
       private
+
+      # Read the source again for each question. Keep one tree and every
+      # definition at a place, since a second one makes a guard ambiguous.
+      # : (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
+      def definitions_at: (String, String, Integer) -> [ Prism::ProgramNode, Array[Prism::DefNode] ]
 
       # Only a single literal can be ruled out here. Preserve the original
       # order for the first competing definition named in the report.

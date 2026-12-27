@@ -445,6 +445,23 @@ class LeaksTest < Minitest::Test
     assert found.all? { _1[1] == "unread" }
   end
 
+  def test_same_line_definitions_and_an_edited_source_keep_all_yields
+    source = +"def read; yield 1; end; def read; yield 2; end"
+    result = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: [])
+    roots = Sigfactory::Leaks::Roots.new([], [result], Set.new, Set.new) { source }
+    claim = Data.define(:owner, :name, :singleton, :type).new("Desk", "read", false, "String")
+    2.times do
+      rows = roots.yields(claim)
+      assert_equal 2, rows.size
+      assert_includes rows.first.last, "yield 1"
+      assert_includes rows.last.last, "yield 2"
+    end
+    source.replace("def read; yield 3; end")
+    rows = roots.yields(claim)
+    assert_equal 1, rows.size
+    assert_includes rows.first.last, "yield 3"
+  end
+
   def test_a_default_argument_can_yield_before_the_method_body
     [["x = yield(43)", "?untyped x"], ["x: yield(43)", "?x: untyped"]].each do |parameter, type|
       status, found, err, = leaks(<<~RUBY, <<~RBS)

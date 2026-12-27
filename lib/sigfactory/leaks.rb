@@ -892,6 +892,9 @@ module Sigfactory
     # types, followed through the receiver, the arguments that choose the
     # result, the locals, and the branches of the def around it.
     class Roots
+      # @rbs @last_source: String?
+      # @rbs @last_tree: Prism::ProgramNode?
+      # @rbs @definitions: Hash[[String, Integer], Array[Prism::DefNode]]
       # @rbs @inventory: Array[Redefined::Definition]?
       # @rbs @literal: Hash[String, Array[Integer]]
       # @rbs @other: Array[Integer]
@@ -913,6 +916,7 @@ module Sigfactory
       def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, unmixed = nil, &text)
         @literal = {}
         @other = []
+        @definitions = {}
         @unmixed = unmixed
         @nested = nested
         @caller_checks = Set.new
@@ -1004,9 +1008,8 @@ module Sigfactory
         @results.each_value do |result|
           next unless result.owner == "::#{claim.owner}" && result.name == claim.name && result.singleton == claim.singleton
 
-          root = Trees.of(@text.call(result.path) || "").value
-          walk(root, root) do |node, _|
-            next unless node.is_a?(Prism::DefNode) && node.location.start_line == result.line && node.name.to_s == claim.name
+          _, nodes = definitions_at(result.path, claim.name, result.line)
+          nodes.each do |node|
             pending = node.compact_child_nodes #: Array[Prism::Node]
             pending.each do |child|
               next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode)
@@ -1095,10 +1098,9 @@ module Sigfactory
         result = defs.first
         return false unless defs.one? && result && result.path == write.path
 
-        tree = Trees.of(@text.call(write.path) || "").value
+        _, nodes = definitions_at(write.path, "initialize", result.line)
         found = false
-        walk(tree, tree) do |node, _|
-          next unless node.is_a?(Prism::DefNode) && node.name == :initialize && node.location.start_line == result.line
+        nodes.each do |node|
           next unless node.body.is_a?(Prism::StatementsNode) && node.body.body.size == 2
 
           guard, store = node.body.body
@@ -1126,11 +1128,7 @@ module Sigfactory
 
         return if judged.named.key?([result.path, result.line])
 
-        tree = Trees.of(@text.call(result.path) || "").value
-        nodes = [] #: Array[Prism::DefNode]
-        walk(tree, tree) do |node, _|
-          nodes << node if node.is_a?(Prism::DefNode) && node.name.to_s == claim.name && node.location.start_line == result.line
-        end
+        tree, nodes = definitions_at(result.path, claim.name, result.line)
         node = nodes.first
         return unless nodes.one? && node && node.body.is_a?(Prism::StatementsNode)
         params = node.parameters
@@ -1283,6 +1281,30 @@ module Sigfactory
       end
 
       private
+
+      # Read the source again for each question. Keep one tree and every
+      # definition at a place, since a second one makes a guard ambiguous.
+      #: (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
+      def definitions_at(path, name, line)
+        text = @text.call(path) || ""
+        tree = @last_tree
+        if tree && @last_source == text && @last_source&.encoding == text.encoding
+          return [tree, @definitions.fetch([name, line], [])]
+        end
+
+        source = text.dup.freeze
+        root = Trees.of(source).value
+        definitions = {} #: Hash[[String, Integer], Array[Prism::DefNode]]
+        walk(root, root) do |node, _|
+          next unless node.is_a?(Prism::DefNode)
+
+          (definitions[[node.name.to_s, node.location.start_line]] ||= []) << node
+        end
+        @last_source = source
+        @definitions = definitions
+        @last_tree = root
+        [root, definitions.fetch([name, line], [])]
+      end
 
       # Only a single literal can be ruled out here. Preserve the original
       # order for the first competing definition named in the report.
