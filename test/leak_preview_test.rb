@@ -48,6 +48,23 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_preview_validates_each_file_and_keeps_all_claims_on_a_repeated_line
+    example do |dir|
+      desk = "sig/hand/desk.rbs"
+      other = "sig/hand/other.rbs"
+      args = %w[assumed --leaks --preview --json]
+      status, out, err = Shop.sigfactory(dir, *args, "#{desk}:2", "#{other}:2", "#{desk}:2")
+      assert_equal 0, status, err
+      report = JSON.parse(out)
+      assert_equal false, report.fetch("complete")
+      assert_equal [desk, desk, other], report.fetch("claims").map { _1.fetch("path") }
+
+      status, _, err = Shop.sigfactory(dir, *args, "#{desk}:3", other, "#{other}:3", "#{other}:1")
+      assert_equal 2, status
+      assert_includes err, "No written type starts at #{other}:3"
+    end
+  end
+
   def test_preview_lists_files_the_checker_could_not_read
     example do |dir|
       File.write(File.join(dir, "lib/broken.rb"), "def broken(\n")

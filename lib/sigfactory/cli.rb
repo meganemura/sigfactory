@@ -1183,19 +1183,23 @@ module Sigfactory
       note = "Incomplete preview using existing signatures. No new inference or signature freshness check. Run assumed --leaks for the full report."
       @err.puts note
       texts = signature_texts
-      selected = {} #: Hash[String, Array[Integer?]]
+      selected = {} #: Hash[String, Set[Integer?]]
       paths.each do |path|
         file = texts.key?(path) ? path : path.sub(/:\d+\z/, "")
         return usage unless texts.key?(file)
 
-        (selected[file] ||= []) << (file == path ? nil : path.delete_prefix("#{file}:").to_i)
+        (selected[file] ||= Set.new) << (file == path ? nil : path.delete_prefix("#{file}:").to_i)
       end
       texts = texts.slice(*selected.keys) unless selected.empty?
       claims = HandLines.claims(texts, true)
+      # Only an explicit line needs validation. A file can also be requested
+      # in full, but that must not hide a bad line in the same request.
+      starts = nil #: Set[[String, Integer]]?
       selected.each do |file, numbers|
         numbers.each do |number|
           next unless number
-          next if claims.any? { _1.path == file && _1.line == number }
+          positions = starts ||= claims.to_set { [_1.path, _1.line] } #: Set[[String, Integer]]
+          next if positions.include?([file, number])
 
           @err.puts "No written type starts at #{file}:#{number}"
           return 2
