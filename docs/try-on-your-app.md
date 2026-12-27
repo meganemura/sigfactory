@@ -1,46 +1,45 @@
 # Try sigfactory on your Rails app
 
-Paste this prompt at the root of your own Rails repository. The agent uses the
-[typing skill](../.agents/skills/sigfactory-type-app/SKILL.md) and drafts a
-[report](../.github/ISSUE_TEMPLATE/tried-on-my-app.md) about a fictional online store.
-You can stop early and keep the results so far. Use Ruby 3.4 or newer.
-Before isolation, cache the locked gems for your platform and the checkout’s
-Steep 2.2.x dependencies outside the app. Fetch archives from trusted sources
-and verify their checksums without running the app. Set BUNDLE_CACHE_PATH to that cache.
+Paste the prompt below at the root of your Rails repository. You can stop
+early and keep the private results. The [typing skill](../.agents/skills/sigfactory-type-app/SKILL.md)
+and [issue form](../.github/ISSUE_TEMPLATE/tried-on-my-app.md) come from the same checkout.
+
+Use Ruby 3.4 or newer. Before isolation, cache the locked gems for your platform
+and the checkout’s Steep 2.2.x dependencies outside the app. Fetch trusted
+archives and verify checksums without running the app. Point BUNDLE_CACHE_PATH
+at that cache and set BUNDLE_NO_PRUNE=true so Bundler keeps the checker gems.
 
 ~~~text
-Try typing my Rails app in a fresh detached worktree. Leave my checkout alone.
-Never commit or push. Use a fresh test database, no secrets or live services.
-Outside the app, create a private temporary directory and export its path as src.
+Type my Rails app in a fresh detached worktree at HEAD. Never commit, push or edit my
+original checkout. Run the app offline with a disposable test database and no secrets.
+
+Outside the app export a new private temporary directory as src, then run
 git clone --depth 1 https://github.com/meganemura/sigfactory.git "$src"
 Use that checkout for the skill, bin tools and gem. In the copy's Gemfile set
 gem "sigfactory", path: ENV.fetch("src"), require: false
-Keep the app offline. Use bundle install --local with cached gems, preserving
-other locked versions. Use the existing RBS collection only if configured.
-Put $src/exe on PATH and verify bundle info sigfactory --path resolves to $src.
-For new setups run bundle exec sigfactory init. If setup fails, give me
-the blocker, elapsed time and pending results privately, then clean up.
+Run BUNDLE_NO_PRUNE=true bundle install --local. Check the lock diff. Allow only
+the tool and required checker changes in this copy. Record and freeze those versions.
+Put $src/exe on PATH. Verify bundle info sigfactory --path resolves to $src.
+Use an existing RBS collection if configured. Load and verify the schema in the
+disposable test database before running bundle exec sigfactory init for a new setup.
+If setup fails, report the blocker and elapsed time privately and clean up.
 
-Follow $src/.agents/skills/sigfactory-type-app/SKILL.md. Report its stages and ETA up front
-and update progress and time left after each stage.
-Keep the initial estimate and each stage's wait. Even if stopped early, draft
-the report using $src/.github/ISSUE_TEMPLATE/tried-on-my-app.md with the last
-verified figures. Label estimates and pending checks. Never guess a result.
+Follow $src/.agents/skills/sigfactory-type-app/SKILL.md with its stage and ETA updates.
+Even on early stop, draft a private report from $src/.github/ISSUE_TEMPLATE/tried-on-my-app.md
+using the last verified figures, initial estimate and waits. Mark unknowns pending.
 
-Tell the story as a fictional store. Map each identifier consistently to an invented
-shop name like Order, Cart or Shipment. Choose unrelated shop concepts if a combination
-could reveal the domain. Strip distinctive wording, strings, comments and infrastructure.
-Keep the map private and out of the draft. Rebuild minimal examples from scratch, never by renaming source.
-Reproduce the same diagnostic if safe or label it unverified. Tell me about real bugs
-or security concerns privately only. Omit them entirely from the draft.
+Tell a fictional store story. Map each identifier consistently to an invented shop
+name like Cart or Shipment. Change concepts to hide revealing combinations. Remove
+distinctive wording, comments, strings and infrastructure. Keep the mapping private and out of the report.
+Write minimal examples from scratch. Reproduce the diagnostic or mark it unverified.
+Tell me about real bugs and security concerns privately only. Never include them.
 
-Search the entire draft for every original name, including classes, tables, hosts and
-people. Require zero matches and reread for identifying combinations before showing it.
-If unsure, omit the example and rescan. Show me the exact full draft and separately summarize
-redactions and files changed. Return my signatures and evidence privately first.
-On every exit, stop trial processes and remove your worktree, checkout, test
-database and scratch files. Leave my files and pre-existing resources alone.
-Wait for my explicit approval of the full text before opening an issue at
-https://github.com/meganemura/sigfactory/issues with exactly that text.
-Without it, leave me the text only.
+Scan the entire draft for all original names including classes, tables, hosts and
+people. Remove matches and rescan to zero. Omit anything still identifiable.
+Show me the exact title and body. Separately return signatures, evidence, changed
+files and redaction categories privately. Always stop trial processes and remove
+only your worktree, checkout, test database and scratch files, even on failure.
+
+Wait for my explicit approval of that exact text before filing it at
+https://github.com/meganemura/sigfactory/issues. Otherwise give me the draft only.
 ~~~
