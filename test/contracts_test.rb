@@ -428,6 +428,7 @@ class ContractsTest < Minitest::Test
       activesupport/made_texts: String#parameterize
       activesupport/made_texts: String#pluralize
       activesupport/made_texts: String#remove
+      activesupport/made_texts: String#remove!
       activesupport/made_texts: String#singularize
       activesupport/made_texts: String#squish
       activesupport/made_texts: String#truncate

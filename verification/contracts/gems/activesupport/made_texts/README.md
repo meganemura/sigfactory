@@ -6,6 +6,7 @@ What the methods of Active Support that make a text or a list give: `title.squis
 
 | Methods | Type |
 | --- | --- |
+| `String#remove!` | `(*untyped patterns) ?{ (untyped) -> untyped } -> self` |
 | `String#remove` | `(*untyped) -> ::String` |
 | `String#squish`, `demodulize`, `underscore` | `() -> ::String` |
 | `String#pluralize` | `(?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String` |
@@ -23,6 +24,11 @@ The parameters keep the shape of the skeleton, so no call that runs is refused.
 
 ## Why each body gives that
 
+- `remove!` discards every substitution result and ends with the original
+  receiver (`removeBang_identity`). The check compares object identity even
+  with no patterns and on SafeBuffer. The block is never yielded to.
+  Rails at `ae2b7b9` annotates the same body as returning `self` in
+  `activesupport/lib/active_support/core_ext/string/filters.rb`.
 - `remove` and `squish` copy the receiver, change the copy in place, and end with `self`.
 - Rails inline source `ae2b7b9d31db2833648537b149ad41aeefc6089d` in
   `activesupport/lib/active_support/core_ext/string/inflections.rb` suggests

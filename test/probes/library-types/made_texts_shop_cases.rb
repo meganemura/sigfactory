@@ -12,6 +12,7 @@ SHOP = {
         def safe = "<b>a</b>".html_safe
 
         def removed = title.remove("big", /Or/)
+        def changed = title.dup.remove!("big", /Or/)
         def removed_safe = safe.remove("b")
         def squished = title.squish
         def last_part = "Shop::OrderLine".demodulize
@@ -44,6 +45,7 @@ SHOP = {
 }.freeze
 CASES = [
   ["remove with a text and a pattern", nil, "'  A   der '", "TextProbe#removed"],
+  ["remove! on a copy", nil, "%q(  A   der )", "TextProbe#changed"],
   ["remove of a safe text", nil, "Class.new(String).new('<>a</>')", "TextProbe#removed_safe"],
   ["squish", nil, "'A big Order'", "TextProbe#squished"],
   ["demodulize", nil, "'OrderLine'", "TextProbe#last_part"],

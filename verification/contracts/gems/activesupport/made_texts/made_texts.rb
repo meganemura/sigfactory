@@ -103,6 +103,9 @@ module Contracts
     end
 
     text "remove", "(*untyped) -> ::String", by: ["String#remove!"], calls: ["String#remove!"]
+    # Each substitution's result is discarded. The final self is the
+    # original receiver even when a subclass supplies gsub!.
+    text "remove!", "(*untyped patterns) ?{ (untyped) -> untyped } -> self"
     text "squish", "() -> ::String", by: ["String#squish!"], calls: ["String#squish!"]
     text "demodulize", "() -> ::String", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]", "#{INFLECTS}#demodulize"]
     text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub", "#{INFLECTS}#underscore"]

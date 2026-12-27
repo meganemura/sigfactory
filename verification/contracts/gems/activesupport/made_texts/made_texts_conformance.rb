@@ -24,6 +24,12 @@ Contracts::Conformance.run("made_texts", plan: :required) do |check|
       "order".pluralize(2) { raise "unexpected yield" }.is_a?(String)
     end
     (words + words.map(&:html_safe)).each do |word|
+      [[], ["a"], [/b/, "S"]].each do |patterns|
+        receiver = word.dup
+        result = receiver.remove!(*patterns) { raise "unexpected yield" }
+        check.holds("remove! returns its receiver") { result.equal?(receiver) }
+        classes["String#remove!"] |= [text.(result)]
+      end
       arguments.each { |method, calls| calls.each { classes["String##{method}"] |= [text.(word.public_send(method, *_1))] } }
       options.each { classes["String#parameterize"] |= [text.(word.parameterize(**_1))] }
     end

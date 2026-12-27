@@ -1,0 +1,1 @@
+- Keep the receiver type of `String#remove!` when the app uses the checked Active Support method.

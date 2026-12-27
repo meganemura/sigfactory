@@ -956,6 +956,63 @@
       "routed_tests": []
     },
     {
+      "name": "activesupport/made_texts: String#remove!",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "key": "String#remove!@0",
+          "bodies": [
+            "90adb90b374f6937a4f4b59f0230574c9eb3a4bade3f53f766cc24ba3373fed0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "remove!",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/filters.rb",
+          "shape": "(*untyped patterns)",
+          "type": "(*untyped patterns) ?{ (untyped) -> untyped } -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#remove!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activesupport/made_texts: String#singularize",
       "premises": [
         {

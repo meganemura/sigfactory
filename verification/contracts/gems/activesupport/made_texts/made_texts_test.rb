@@ -16,11 +16,16 @@ class MadeTextsTest < Minitest::Test
     assert_equal "(?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String", given.fetch("String#pluralize").fetch(:type)
   end
 
+  def test_remove_bang_keeps_the_receiver_and_accepts_the_same_calls
+    assert_equal "(*untyped patterns) ?{ (untyped) -> untyped } -> self", given.fetch("String#remove!").fetch(:type)
+  end
+
   def test_the_types
     results = given.group_by { _2.fetch(:type).split(" -> ").last }.transform_values { |rows| rows.map(&:first).sort }
     assert_equal({
       "::String" => %w[ActiveSupport::Digest::<<self#hexdigest ActiveSupport::JSON::<<self#encode ActiveSupport::MessageVerifier#generate Array#to_sentence
                        String#demodulize String#parameterize String#pluralize String#remove String#singularize String#squish String#truncate String#underscore],
+      "self" => %w[String#remove!],
       "::Hash[K, untyped]" => %w[Hash#compact_blank], "::Array[untyped]" => %w[Array#compact_blank]
     }, results)
   end
