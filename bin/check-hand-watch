@@ -72,11 +72,32 @@ module DraftWatch
     stop
   end
 
+  # Use the standard library when present. Both implementations hash the
+  # same bytes, even for same-size writes with a restored modification time.
+  def hasher
+    require "openssl"
+    OpenSSL::Digest::SHA256.new
+  rescue LoadError
+    Digest::SHA256.new
+  end
+
+  def file_digest(path, sha)
+    sha.reset
+    File.open(path, "rb") do |io|
+      buffer = +"".b
+      while io.read(65536, buffer)
+        sha.update(buffer)
+      end
+    end
+    sha.digest
+  end
+
   def digest(paths)
+    sha = hasher
     hash = Digest::SHA256.new
     paths.sort.each do |path|
       hash << path << "\0"
-      hash << (File.file?(path) ? Digest::SHA256.file(path).digest : "-")
+      hash << (File.file?(path) ? file_digest(path, sha) : "-")
     end
     hash.hexdigest
   end
@@ -145,6 +166,7 @@ module DraftWatch
     load TOOL
     start
     # Load optional gems and the SHA implementation before recording the runtime.
+    hasher
     Digest::SHA256.new
     Sigfactory::ScarpProject.available?
     baseline = environment
