@@ -56,7 +56,7 @@ module Sigfactory
       # Let Prism decide which non-ASCII names are valid in either case.
       VARIABLE = /@[a-z_[:^ascii:]][\w[:^ascii:]]*/i #: Regexp
       # A text with none of these holds no write.
-      MAY_WRITE = /#{VARIABLE}\s*(?:[^\w\s]*=|,|\)|in\b)|instance_variable|\battr_|\battr\b|=> *@/i #: Regexp
+      MAY_WRITE = /#{VARIABLE}\s*(?:[^\w\s]*=|,|\)|in\b|\\)|instance_variable|\battr_|\battr\b|=> *@/i #: Regexp
       # A string that may be code that writes a variable.
       CODE = /#{VARIABLE}\s*[^\w\s]*=/i #: Regexp
 
@@ -257,16 +257,24 @@ module Sigfactory
       def read(path, node, stand)
         case node
         when Prism::ClassNode, Prism::ModuleNode
+          # The enclosing object evaluates the path and the superclass.
+          read(path, node.constant_path, stand)
+          read(path, node.superclass, stand) if node.is_a?(Prism::ClassNode) && node.superclass
           name = @classes.opened(node.constant_path.slice, stand.nesting)
           read(path, node.body, Stand.new(nesting: [node.constant_path.slice, *stand.nesting], on: name, opened: false, definition: nil, block: false)) if node.body
           return
         when Prism::SingletonClassNode
+          read(path, node.expression, stand)
           # In a block, self may be another class, as in that of `included`.
           known = node.expression.is_a?(Prism::SelfNode) && stand.definition.nil? && !stand.opened && !stand.block
           read(path, node.body, stand.with(on: (stand.on if known), opened: known, definition: nil, block: false)) if node.body
           return
         when Prism::DefNode
-          read(path, node.body, stand.with(on: written_on(node, stand), opened: false, definition: node, block: false)) if node.body
+          # The receiver runs now, defaults run with the body at the call.
+          read(path, node.receiver, stand) if node.receiver
+          inside = stand.with(on: written_on(node, stand), opened: false, definition: node, block: false)
+          read(path, node.parameters, inside) if node.parameters
+          read(path, node.body, inside) if node.body
           return
         when Prism::BlockNode, Prism::LambdaNode
           stand = stand.with(block: stand.block || !@quiet_blocks.include?(node) || stand.definition.nil?)
@@ -278,7 +286,13 @@ module Sigfactory
         else
           (@named[(_ = node).name] ||= []) << site(path, node, :write, stand, here(stand)) if WRITES.include?(node.class)
         end
-        node.compact_child_nodes.each { read(path, _1, stand) }
+        # Avoid a temporary array for every node in the loaded libraries.
+        # The Prism shipped with Ruby 3.4 only offers the array form.
+        if node.respond_to?(:each_child_node)
+          node.each_child_node { read(path, _1, stand) }
+        else
+          node.compact_child_nodes.each { read(path, _1, stand) }
+        end
       end
       private :read
 

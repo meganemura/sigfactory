@@ -488,14 +488,18 @@ module Sigfactory
       # A self?. declaration gives two methods the same source position.
       seen = HandLines.of(sources, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column, _1.subject], _1] }
       guards = roots.guarded_sites(judged.seen[1])
-      rules = Rules.new(judged, early)
+      rules = Rules.new(judged, early, roots)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
       entries = [] #: Array[[HandLines::Claim, String]]
+      first_arguments = nil #: Hash[[String, String, bool], Array[HandLines::Claim]]?
       leaks = claims.flat_map do |claim|
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
-          inputs = claims.select { |other| other.kind == "argument" && other.owner == claim.owner && other.name == claim.name && other.singleton == claim.singleton && other.number == 0 }
+          by_writer = first_arguments ||= claims.select { _1.kind == "argument" && _1.number == 0 }.group_by do |input|
+            [input.owner, input.name, input.singleton] #: [String, String, bool]
+          end
+          inputs = by_writer.fetch([claim.owner, claim.name, claim.singleton], [])
           # Only the result follows from the parameter. Keep every caller.
           next [] if inputs.one? && inputs.first.type == claim.type
         end
@@ -666,6 +670,7 @@ module Sigfactory
     class Rules
       # @rbs @early: Early
       # @rbs @judged: Judged
+      # @rbs @roots: Roots
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
@@ -677,8 +682,9 @@ module Sigfactory
       DEFAULTED = /\Athe call at \S+ leaves it to its default\z/ #: Regexp
 
       # @rbs judged: Judged
-      #: (Judged, Early) -> void
-      def initialize(judged, early)
+      #: (Judged, Early, Roots) -> void
+      def initialize(judged, early, roots)
+        @roots = roots
         @early = early
         @judged = judged
         @methods = judged.decisions.methods.to_h { [[_1.owner.delete_prefix("::"), _1.name, _1.singleton], _1] }
@@ -747,7 +753,7 @@ module Sigfactory
         # checked code can still supply any value, even through a name.
         # Point at each matching definition, never at an unrelated method.
         if claim.kind == "argument" && reasons.last == HIDDEN && reasons[-2]&.start_with?(Parameters::UNREACHED)
-          definitions = @judged.seen[0].select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+          definitions = @roots.method_sites(claim)
           reasons = reasons.take(reasons.size - 1) unless definitions.empty?
         end
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
@@ -903,7 +909,7 @@ module Sigfactory
       # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Array[Results::Result]]
-      # @rbs @yield_sites: Hash[[String?, String, bool], Array[Results::Result]]
+      # @rbs @method_sites: Hash[[String?, String, bool], Array[Results::Result]]
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
@@ -929,9 +935,7 @@ module Sigfactory
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.group_by { [_1.path, _1.line] }
-        # Different methods can start on one line. For each method, visit
-        # that line once: definitions_at returns every matching def there.
-        @yield_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
+        @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
       end
 
@@ -1006,13 +1010,17 @@ module Sigfactory
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 
+      #: (HandLines::Claim) -> Array[Results::Result]
+      def method_sites(claim) = @method_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without
       # certifying that those are all the calls of the block.
       #: (HandLines::Claim) -> Array[[String, String?, String]]
       def yields(claim)
         found = [] #: Array[[String, String?, String]]
-        sites = @yield_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+        # For yields only, definitions_at already returns every def on the line.
+        sites = method_sites(claim)
         sites.uniq { [_1.path, _1.line] }.each do |result|
           _, nodes = definitions_at(result.path, claim.name, result.line)
           nodes.each do |node|

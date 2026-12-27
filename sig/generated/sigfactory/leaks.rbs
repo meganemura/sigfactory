@@ -264,6 +264,8 @@ module Sigfactory
 
       @methods: Hash[[ String, String, bool ], Results::Decision]
 
+      @roots: Roots
+
       @judged: Judged
 
       @early: Early
@@ -274,8 +276,8 @@ module Sigfactory
       DEFAULTED: Regexp
 
       # @rbs judged: Judged
-      # : (Judged, Early) -> void
-      def initialize: (Judged, Early) -> void
+      # : (Judged, Early, Roots) -> void
+      def initialize: (Judged, Early, Roots) -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs line: HandLines::Line?
@@ -335,7 +337,7 @@ module Sigfactory
 
       @class_tests: ClassTests?
 
-      @yield_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
+      @method_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
 
       @results: Hash[[ String, Integer ], Array[Results::Result]]
 
@@ -368,6 +370,9 @@ module Sigfactory
       # @rbs line: Integer
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
+
+      # : (HandLines::Claim) -> Array[Results::Result]
+      def method_sites: (HandLines::Claim) -> Array[Results::Result]
 
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without

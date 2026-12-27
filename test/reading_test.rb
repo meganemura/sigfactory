@@ -7,6 +7,25 @@ require "sigfactory/reading"
 # of an app are loaded in a process of their own, Lookup says there what
 # answers each name, and the reader reads the two texts by it.
 class ReadingTest < Minitest::Test
+  def test_macro_lookups_keep_the_file_line_name_and_order
+    Dir.mktmpdir do |dir|
+      first = File.join(dir, "first.rb")
+      second = File.join(dir, "second.rb")
+      File.write(first, <<~RUBY)
+        attr_reader :title, :price; delegate :title, to: :book
+        attr_accessor :title
+        other.attr_reader :title
+      RUBY
+      File.write(second, "delegate :title, to: :shelf, allow_nil: true\n")
+      sources = Sigfactory::Reading::Sources.new
+      assert_equal Sigfactory::Reading::Sources::Reads.new(:@price), sources.at([first, 1, :price])
+      assert_equal Sigfactory::Reading::Sources::Forwards.new("shelf", true), sources.at([second, 1, :title])
+      assert_equal Sigfactory::Reading::Sources::Forwards.new("book", false), sources.at([first, 1, :title])
+      assert_equal Sigfactory::Reading::Sources::Reads.new(:@title), sources.at([first, 2, :title])
+      assert_instance_of Sigfactory::Reading::Unknown, sources.at([first, 3, :title])
+    end
+  end
+
   LIBRARY = <<~RUBY
     module Shelf
       class Label
@@ -101,6 +120,43 @@ class ReadingTest < Minitest::Test
   def teardown = @dir && FileUtils.remove_entry(@dir)
 
   def names(value) = value.is_a?(Sigfactory::Reading::Unknown) ? nil : value.map { _1.itself ? "singleton(#{_1.name})" : _1.name }.sort
+
+  def test_writes_in_defaults_and_continued_assignments
+    library = <<~'CODE'
+      class Cart
+        def initialize
+          @units = 1
+          @count = 1
+          @total = 1
+        end
+      end
+    CODE
+    app = <<~'CODE'
+      class Cart
+        def fill(x = (@units = nil), y: (@count = nil))
+          @total \
+            = nil
+        end
+      end
+    CODE
+    read = reader(library:, app_text: app)
+    assert_equal [%w[Integer NilClass]] * 3, %i[@units @count @total].map { names(read.variable("Cart", _1)) }
+  end
+
+  def test_continued_writes_and_the_expressions_that_open_definitions
+    classes = Sigfactory::Reading::Classes.new({}, constants: Set.new, later: Set.new, others: Set.new, values: {}, loaded: [], compiled: [])
+    texts = ["@total \\\n = nil", "@total \\\n ||= nil", "@total \\\r\n += 1",
+             "class Child < (@total = Parent); end", "class << (@total = Object.new); end",
+             "def (@total = Object.new).show; end", "@total == 1"]
+    Dir.mktmpdir do |dir|
+      paths = texts.each_with_index.map do |text, i|
+        assert Prism.parse(text).success?, text
+        File.join(dir, "#{i}.rb").tap { File.write(_1, text) }
+      end
+      writes = Sigfactory::Reading::Writes.new(classes, Sigfactory::Reading::Sources.new, paths:, own: paths.to_set)
+      assert_equal paths[0...-1], writes.of(:@total).map(&:path)
+    end
+  end
 
   def test_a_file_with_only_non_ascii_variable_writes
     library = "class Cart\n  def initialize\n    @other = 0\n    @色 = 1\n    @item数 = 2\n  end\nend"
@@ -275,6 +331,31 @@ class ReadingTest < Minitest::Test
       read = Sigfactory::Reading.open("#{dir}/lookup.json", own: []).reader(env, signatures: "#{dir}/sig") {}
       [["Page", false, :number], ["Page", false, :title], ["Page", false, :lines], ["Page", true, :sheets], ["Page", true, :count], ["Other", false, :number]]
         .to_h { |on, itself, name| ["#{on}#{itself ? "." : "#"}#{name}", names(read.result("Ledger::#{on}", itself, name))] }
+    end
+  end
+
+  def test_matching_extension_bytes_still_belong_to_each_gem
+    Dir.mktmpdir do |dir|
+      files = {
+        "gems/other-1/lib/page.so" => "@number",
+        "gems/ledger-1/lib/page.so" => "@number",
+        "extensions/platform/version/ledger-1/page.so" => "@number",
+        "gems/ledger-1/lib/title.so" => "@title"
+      }.map do |path, name|
+        file = File.join(dir, path)
+        FileUtils.mkdir_p(File.dirname(file))
+        File.binwrite(file, "rb_iv_set\0#{name}\0")
+        file
+      end
+      methods = { read: [File.join(dir, "gems/ledger-1/lib/page.rb"), 1, :read] }
+      page = Sigfactory::Reading::Classes::Row.new(:class, ["Page"], [], methods, {}, Set.new, Set.new)
+      classes = Sigfactory::Reading::Classes.new({ "Page" => page }, constants: Set.new, later: Set.new,
+                                                others: Set.new, values: {}, loaded: [], compiled: files)
+      compiled = Sigfactory::Reading::Compiled.new(classes)
+      assert compiled.writes?(:@number, ["Page"])
+      assert compiled.writes?(:@title, ["Page"])
+      refute compiled.writes?(:@lines, ["Page"])
+      assert_equal 3, compiled.send(:libraries).size
     end
   end
 
