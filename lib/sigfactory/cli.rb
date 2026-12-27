@@ -1190,7 +1190,8 @@ module Sigfactory
         (selected[file] ||= Set.new) << (file == path ? nil : path.delete_prefix("#{file}:").to_i)
       end
       texts = texts.slice(*selected.keys) unless selected.empty?
-      claims = HandLines.claims(texts, true)
+      parsed = HandLines.sources(texts)
+      claims = HandLines.claims(parsed, true)
       # Only an explicit line needs validation. A file can also be requested
       # in full, but that must not hide a bad line in the same request.
       starts = nil #: Set[[String, Integer]]?
@@ -1218,12 +1219,21 @@ module Sigfactory
         prepare_calls(project, facts, declared, sources, saved || Results::NONE)
         files = project.checked_files.select { Project.ruby?(_1) }
         project.exact_joins(true)
-        # Check every file for coverage. Only parameter observations need
+        # Check every file for coverage. Parameters and writers need
         # the arguments at call sites, including calls in other files.
         results = project.results(files)
         assignments = project.assignments(files)
-        calls = claims.any? { _1.kind == "argument" } ? project.calls(files) : [] #: Array[Parameters::Call]
-        lines = HandLines.of(texts, results, assignments, calls) { text_of(_1) }
+        calls = claims.any? { _1.kind == "argument" || _1.kind == "writer" } ? project.calls(files) : [] #: Array[Parameters::Call]
+        evidence = HandLines::Seen.new(results, assignments, calls) { text_of(_1) }
+        lines = HandLines.observations(parsed, evidence)
+        claims.map! do |claim|
+          next claim unless claim.kind == "reader" || claim.kind == "writer"
+
+          named = claim.with(subject: "#{claim.kind} #{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}")
+          observation = HandLines.accessor_line(named, evidence)
+          lines << observation if observation
+          named
+        end
         unchecked = project.unchecked_sources(files)
         unless unchecked.empty?
           warning = "Preview could not fully check #{count(unchecked.size, "Ruby file")}. Observations may be missing."

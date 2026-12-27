@@ -120,6 +120,12 @@ and a list of claims. Each claim identifies its RBS location. Where available,
 with a type. A type can still be wrong. Null means no corresponding observation
 was available. Never feed a preview to readers of full reports.
 
+An attribute can have separate claims for storage, the reader and the writer
+at the same RBS location. For example, the preview of `attr_accessor label`
+on `Desk` lists `@label of Desk` for writes to the variable, `reader Desk#label`
+for return values and `writer Desk#label=` for arguments at calls. A write to
+the variable alone supplies no observation for either method.
+
 If the checker skips a Ruby file or stops partway through it, the preview
 reports the count and lists the paths. In JSON, `unchecked_files` contains those paths, or `null`
 when there were no claims to check. An empty list still leaves every claim

@@ -24,6 +24,39 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_an_accessor_has_separate_storage_reader_and_writer_evidence
+    example do |dir|
+      File.write(File.join(dir, "lib/desk.rb"), <<~RUBY)
+        class Desk
+          def fill
+            @label = unknown
+          end
+          def label = unknown
+          def label=(value); value; end
+        end
+        Desk.new.label = unknown
+      RUBY
+      path = "sig/hand/desk.rbs"
+      File.write(File.join(dir, path), "class Desk\n  attr_accessor label: String\nend\n")
+      args = %w[assumed --leaks --preview --json]
+      status, out, err = Shop.sigfactory(dir, *args, "#{path}:2")
+      assert_equal 0, status, err
+      report = JSON.parse(out)
+      refute report.fetch("complete")
+      rows = report.fetch("claims")
+      assert_equal ["@label of Desk", "reader Desk#label", "writer Desk#label="], rows.map { _1.fetch("subject") }
+      assert_equal [3, 5, 8].map { ["lib/desk.rb:#{_1}"] }, rows.map { _1.fetch("open") }
+      assert_equal ["unverified"], rows.map { _1.fetch("status") }.uniq
+
+      File.write(File.join(dir, "lib/desk.rb"), "class Desk\n  def fill\n    @label = unknown\n  end\nend\n")
+      status, out, err = Shop.sigfactory(dir, *args, path)
+      assert_equal 0, status, err
+      rows = JSON.parse(out).fetch("claims")
+      assert_equal ["lib/desk.rb:3"], rows.first.fetch("open")
+      assert_equal [[nil, nil], [nil, nil]], rows.drop(1).map { _1.values_at("open", "typed_places") }
+    end
+  end
+
   def test_only_existing_results_need_a_freshness_key
     example do |dir|
       workspace = Sigfactory::Workspace.new(dir)

@@ -271,7 +271,11 @@ module Sigfactory
     # @rbs &text: (String) -> String?
     #: (signatures, Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
     def self.of(signatures, results, assignments, calls, &text)
-      seen = Seen.new(results, assignments, calls, &text)
+      observations(signatures, Seen.new(results, assignments, calls, &text))
+    end
+
+    #: (signatures, Seen) -> Array[Line]
+    def self.observations(signatures, seen)
       signatures.each_key.flat_map do |path|
         decls = source(path, signatures.fetch(path)).declarations
         decls.flat_map { members(_1, "", path, seen) }.compact
@@ -325,7 +329,7 @@ module Sigfactory
       return [] if (results.empty? && !dual) || member.overloads.size != 1 || !function.is_a?(RBS::Types::Function)
 
       whose = "#{owner}#{singleton ? "." : "#"}#{name}"
-      ends = results.flat_map { |result| [[result.path, result.line, result.body], *result.returns.map { [result.path, result.line, _1] }] } #: Array[[String, Integer, String]]
+      ends = return_sites(results)
       # Nothing reads what initialize gives, and void says that nothing may.
       found = results.empty? || name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
       (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
@@ -339,6 +343,27 @@ module Sigfactory
       found
     end
 
+    #: (Array[Results::Result]) -> Array[[String, Integer, String]]
+    def self.return_sites(results)
+      results.flat_map { |result| [[result.path, result.line, result.body], *result.returns.map { [result.path, result.line, _1] }] } #: Array[[String, Integer, String]]
+    end
+
+    # The storage line of an attribute says nothing about an overriding
+    # reader or the argument of a writer. Keep missing evidence absent.
+    #: (Claim, Seen) -> Line?
+    def self.accessor_line(claim, seen)
+      places = case claim.kind
+               when "reader"
+                 return if claim.type == "void" || claim.name == "initialize"
+
+                 return_sites(seen.results(claim.owner, claim.name, claim.singleton))
+               when "writer"
+                 seen.passed(claim.owner, claim.name, claim.singleton) { _1.arguments.first&.last }
+               else return
+               end
+      observed(claim.path, claim.line, claim.column, claim.type, claim.subject, places) unless places.empty?
+    end
+
     # nil for a line that claims nothing.
     # @rbs type: untyped
     # @rbs subject: String
@@ -350,9 +375,14 @@ module Sigfactory
       return if %w[untyped top].include?(text)
 
       at = type.location || raise(ArgumentError, "a parsed type has a place")
+      observed(path, at.start_line, at.start_column, text, subject, places)
+    end
+
+    #: (String, Integer, Integer, String, String, Array[[String, Integer, String]]) -> Line
+    def self.observed(path, row, column, text, subject, places)
       # An untyped part that the line itself writes is no doubt about it.
       open, agree = places.partition { |_, _, given| Results.arms(given).include?("untyped") || (given.match?(/\buntyped\b/) && !text.match?(/\buntyped\b/)) }
-      Line.new(path:, line: at.start_line, column: at.start_column, type: text, subject:, agree: agree.size, open: open.map { |file, line, _| "#{file}:#{line}" }.uniq)
+      Line.new(path:, line: row, column:, type: text, subject:, agree: agree.size, open: open.map { |file, line, _| "#{file}:#{line}" }.uniq)
     end
 
     # What the checker said, by the class and the name it is of.
