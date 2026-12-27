@@ -113,3 +113,11 @@ The other forms keep a row for every write that had one.
 
 The eight older files give the same rows before and after the five changes, and so do two booted copies of the shop.
 In 14 of 14 places where a report took an earlier answer of the checker again, a new run of the checker gave the same bytes.
+
+## At cc5fef486
+
+Where a module or a class below writes the same type to the variable, the row with the line now has a second one beside it with no place, which says that other classes or modules may write there too. The four forms that lost that row have it again, all 44 forms of `writes.rb` that break have a row, and the rows of the two copies of the shop are the same.
+
+## At 978b679c8
+
+Four changes that make the command faster (99e8b05f6, 553866915, 2db995f77, 978b679c8) give the same rows, text for text, as 542930130 before them: the 821 forms of the eight older files, 80 programs of `at_random.rb` (`RSEED` 1 and 2, 40 each), and two copies of the shop, there with `--roots --with-inputs` too. `rows.rb` prints the rows to compare. As a check of the comparison itself, a copy that keeps the old index of names after a site is removed gives other rows for the programs of `at_random.rb`.

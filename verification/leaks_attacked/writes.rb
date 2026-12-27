@@ -36,7 +36,7 @@ w["a list with something untyped", one + "def fill2(x) = @tone = [x]\n", "d = De
 w["nil and Integer", one + "def clear = @tone = nil\n", "d = Desk.new; d.clear; d.tone.nil?"]
 w["only nil", "def clear = @tone = nil\n", "d = Desk.new; d.clear; d.tone.nil?"]
 w["one of the class", "class << self\n  def fill = @tone = 1\nend\n" + one, bad["d.fill"]]
-w["the class itself", "def self.fill = @tone = 1\ndef self.also = @tone = 2\ndef self.start = @tone = \"a\"\n", "Desk.fill; Desk.instance_variable_get(:@tone) == 1", sig: "class Desk\n  self.@tone: String\nend\n", subject: "self.@tone of Desk"]
+w["the class itself", "def self.fill = @tone = 1\ndef self.also = @tone = 2\ndef self.start = @tone = \"a\"\n", "Desk.fill; Desk.instance_variable_get(:@tone) == 1", sig: "class Desk\n  self.@tone: String\nend\n", subject: "@tone of Desk itself"]
 w["a second body", one, bad["d.again"], more: "class Desk\n  def again = @tone = 8\nend\n"]
 w["in a class_eval", one, bad["d.eval1"], more: "Desk.class_eval do\n  def eval1 = @tone = 8\nend\n"]
 w["in an instance_eval", one, bad["Else.go(d)"], more: "class Else\n  def self.go(desk) = desk.instance_eval { @tone = 9 }\nend\n"]
