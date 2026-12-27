@@ -22,7 +22,7 @@ module Contracts
       ],
       "lib/active_support/core_ext/string/inflections.rb" => [
         "String#demodulize: ActiveSupport::Inflector.demodulize(self)", "String#underscore: ActiveSupport::Inflector.underscore(self)",
-        "String#pluralize: ActiveSupport::Inflector.pluralize(self, locale)",
+        "ActiveSupport::Inflector.pluralize(self, locale)",
         "String#singularize: ActiveSupport::Inflector.singularize(self, locale)",
         "String#parameterize: ActiveSupport::Inflector.parameterize(self, separator: separator, preserve_case: preserve_case, locale: locale)"
       ],
