@@ -141,10 +141,17 @@ module Sigfactory
               parameters = block.parameters
               names = Set.new #: Set[Symbol]
               if parameters.is_a?(Prism::NumberedParametersNode)
-                names << :_1
+                names.merge(block.locals)
               else
                 Trees.nodes(parameters).each do |param|
-                  names << param.name if param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::OptionalParameterNode)
+                  case param
+                  when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::LocalVariableTargetNode,
+                       Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode
+                    names << param.name
+                  when Prism::RestParameterNode, Prism::KeywordRestParameterNode
+                    name = param.name
+                    names << name if name
+                  end
                 end
               end
               Trees.nodes(block).each do |read|
