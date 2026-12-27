@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "receivers"
 require_relative "redefined"
 require_relative "trees"
 
@@ -27,6 +28,10 @@ module Sigfactory
     # The type a decision holds for "the argument itself". Signatures
     # writes it with its type parameter.
     TYPE = "Value" #: String
+
+    # The name that a row has for a parameter with none, as Signatures looks
+    # it up.
+    UNNAMED = "" #: String
 
     MACROS = %w[attr_writer attr_accessor mattr_writer mattr_accessor cattr_writer cattr_accessor].freeze #: Array[String]
 
@@ -84,13 +89,68 @@ module Sigfactory
 
     # The parameters with the type of the argument on the one of each such
     # writer, as its signature has it. No other type stands on that row,
-    # since the writer has no body the checker reads.
+    # since the writer has no body the checker reads. Ruby gives the
+    # parameter of its own writer no name, so Parameters has no row for it:
+    # one is added where the variable has a type, since the signature would
+    # say untyped there and let any value in.
     # @rbs methods: Array[Results::Decision]
     # @rbs parameters: Array[Parameters::Decision]
-    #: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
-    def self.taken(methods, parameters)
-      writers = methods.select { _1.type == TYPE && _1.name.end_with?("=") }.to_set { [_1.owner, _1.singleton ? "self.#{_1.name}" : _1.name] }
-      parameters.map { writers.include?([_1.owner, _1.method]) ? _1.with(type: TYPE, reason: nil) : _1 }
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Decision], Array[Parameters::Decision], Array[Results::Variable]) -> Array[Parameters::Decision]
+    def self.taken(methods, parameters, variables)
+      types = {} #: Hash[[String, String], String?]
+      methods.each do |method|
+        next unless method.type == TYPE && method.name.end_with?("=")
+
+        types[[method.owner, method.singleton ? "self.#{method.name}" : method.name]] = held([method], variables).fetch(0).type
+      end
+      rows = parameters.map { |row| (type = types[[row.owner, row.method]]) ? row.with(type:, reason: nil) : row }
+      named = parameters.to_set { [_1.owner, _1.method] }
+      rows + types.filter_map do |key, type|
+        next if type.nil? || type == TYPE || named.include?(key)
+
+        Parameters::Decision.new(owner: key.fetch(0), method: key.fetch(1), parameter: UNNAMED, type:, reason: nil)
+      end
+    end
+
+    # The methods, with each such writer of an object taking and giving the
+    # type of the variable that it writes. A writer that takes any value
+    # would let a call store what the type of the variable, and of its
+    # reader, leaves out. Where the variable has no type, nothing is left
+    # out, and the writer gives back what it was handed.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Decision], Array[Results::Variable]) -> Array[Results::Decision]
+    def self.held(methods, variables)
+      types = variables.to_h { [[_1.owner, _1.name], _1.type] } #: Hash[[String, String], String?]
+      methods.map do |method|
+        next method if method.type != TYPE || method.singleton || !method.name.end_with?("=")
+
+        type = types[[method.owner, "@#{method.name.delete_suffix("=")}"]]
+        type ? method.with(type:) : method
+      end
+    end
+
+    # What the calls of Ruby's own writers store, less the type of each
+    # writer in writers whose variable only the code of related classes
+    # writes: a class that inherits the writer, or that includes its module.
+    # There the variable has a row on that class, and the signature of the
+    # writer, on another one, cannot say its type (held). It takes any
+    # value, so the variable has to as well.
+    # @rbs stores: Array[Parameters::Decision]
+    # @rbs writers: Set[[String, String, bool]]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs hosts: Receivers::Hierarchy
+    #: (Array[Parameters::Decision], Set[[String, String, bool]], Array[Results::Assignment], Receivers::Hierarchy) -> Array[Parameters::Decision]
+    def self.stores(stores, writers, assignments, hosts)
+      owners = assignments.group_by(&:name).transform_values { |rows| rows.map { _1.owner.to_s }.uniq }
+      stores.map do |store|
+        writing = owners["@#{store.method.delete_suffix("=")}"]
+        next store if writing.nil? || !writers.include?([store.owner, store.method, false]) || writing.include?(store.owner)
+
+        other = writing.sort.find { !_1.empty? && Receivers.lands?(hosts, _1.delete_prefix("::"), store.owner.delete_prefix("::")) }
+        other ? store.with(type: nil, reason: "its writer takes any value, and #{other.delete_prefix("::")} writes the variable") : store
+      end
     end
 
     # The names of the writers that some text assigns a value which the

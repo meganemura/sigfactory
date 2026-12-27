@@ -60,6 +60,7 @@ require_relative "refusals/library_gaps"
 require_relative "refusals/literal_shapes"
 require_relative "refusals/match_values"
 require_relative "refusals/test_nils"
+require_relative "refusals/kept_in_memory"
 require_relative "refusals/built_values"
 require_relative "refusals/tested_values"
 require_relative "required_constants"
@@ -1028,7 +1029,8 @@ module Sigfactory
       prepared = prepare(frozen: false) or return 2
       project, facts, _, unsaved, declared, sources, decisions = prepared
       wanted = scope(paths, project, facts) or return 2
-      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
+      written = written(project, facts, declared)
+      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written:)
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       columns = facts.models.sum { _1.attributes.size }
       unless columns.zero?
@@ -1040,6 +1042,7 @@ module Sigfactory
         method = "#{count(from_bodies, "type")} from the code of methods"
         @out.puts(json ? JSON.generate({ method:, assumed: ClosedWorld::OUTSIDE }) : "#{method}: #{ClosedWorld::OUTSIDE}")
       end
+      Signatures.memory_associations(written).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       read_from_bodies(project, decisions, json:) if facts.infer_types && !decisions.read.empty?
       callers = @workspace.typed_by_callers(facts, decisions)
@@ -2066,12 +2069,16 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       setup_lookups(project, facts) if facts.check_tests && !facts.infer_types
+      written = written(project, facts, declarations(project))
+      # An association that code may write in memory reads as a loaded record
+      # gives it (KeptInMemory).
+      project.signing(@workspace.loaded_signatures(facts, written))
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
       hints = [] #: Array[[Diagnostic, (Call | Read)?]]
       found = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
-      found + hints
+      (found + hints).reject { |row,| KeptInMemory.wider?(row.message) }
     end
 
     # A setup lookup can tell the checker what an instance variable
@@ -2407,7 +2414,8 @@ module Sigfactory
       read = project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
       raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
       pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
-      return {} if raising.empty? && pairs.empty?
+      splats = read.filter_map { |path, text| (body = OpenSplats.explicit(text)) && [path, body] }.to_h
+      return splats if raising.empty? && pairs.empty?
 
       calls = project.calls(raising.keys | pairs.keys).group_by(&:path)
       code = @workspace.other_texts([])
@@ -2419,7 +2427,8 @@ module Sigfactory
       texts = raising.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == raising.fetch(path) }
       # Both keep the lines, which are all that a call says of its place.
       taken = pairs.merge(texts.slice(*pairs.keys)).filter_map { |path, text| (written = YieldedValues.new(text, calls.fetch(path, [])).written) && [path, written] }.to_h
-      taken.empty? || !YieldedValues.own?(code) ? texts : texts.merge(taken)
+      texts.merge!(taken) unless taken.empty? || !YieldedValues.own?(code)
+      splats.merge(texts) { |_, _, body| OpenSplats.explicit(body) || body }
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range

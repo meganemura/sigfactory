@@ -85,7 +85,12 @@ module VerifiedGeneration
 
     def withheld(stood, member, method, answer, answers = nil)
       decision = super
-      @decisions[[stood.object_id, member.object_id]] = decision.nil? unless @decisions.frozen?
+      unless @decisions.frozen?
+        # The Writer may ask about the member as it fits the app's method,
+        # which is an object of its own. The decision is that of the row.
+        row = stood.contract.typed.find { _1.equal?(member) || Sigfactory::Signatures.fitted(_1, method.parameters) == member }
+        @decisions[[stood.object_id, (row || member).object_id]] = decision.nil?
+      end
       decision
     end
 

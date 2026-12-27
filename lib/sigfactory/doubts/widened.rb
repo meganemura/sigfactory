@@ -101,7 +101,7 @@ module Sigfactory
 
     # Whose method such a call reached. The classes of a model's queries bear
     # its name, and declare what Active Record's own answer.
-    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+|[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))#/ #: Regexp
+    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+|[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_(?:Unsaved)?CollectionProxy))#/ #: Regexp
 
     # @rbs constants: Set[Symbol] -- the constants whose name, on any owner, is a class or a module
     # @rbs kept: Set[Symbol] -- the constants whose list or table the texts leave as it is written (ConstantElements)

@@ -305,6 +305,34 @@ class ReadingTest < Minitest::Test
     assert_equal "(::Numeric | ::String)?", reader.signed.written(value)
   end
 
+  def test_defaults_can_write_before_the_method_body_or_read_before_initialization
+    app = <<~RUBY
+      class EarlyCart
+        def initialize(x = tone)
+          @tone = "red"
+        end
+        def tone = @tone
+      end
+      class Cart
+        def initialize
+          @cart_name = "cart"
+          @cart_size = "small"
+          @cart_label = "label"
+        end
+        def fill(x = (@cart_name = 1)) = x
+        def resize(x: (@cart_size = 2)); end
+        def name = @cart_name
+        def size = @cart_size
+        def label = @cart_label
+      end
+    RUBY
+    read = reader(app_text: app)
+    assert_equal %w[NilClass String], names(read.result("EarlyCart", false, :tone))
+    assert_equal %w[Integer String], names(read.result("Cart", false, :name))
+    assert_equal %w[Integer String], names(read.result("Cart", false, :size))
+    assert_equal ["String"], names(read.result("Cart", false, :label))
+  end
+
   def test_a_variable_of_the_app
     read = reader
     held = %i[@label @names @first @third @last].map { names(read.variable("Cart", _1)) }

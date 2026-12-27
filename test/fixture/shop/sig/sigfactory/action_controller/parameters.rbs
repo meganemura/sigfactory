@@ -58,7 +58,7 @@ class ::ActionController::Parameters
   def key?: (untyped) -> bool
   def keys: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def member?: (untyped) -> bool
-  def merge: (*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters
+  def merge: (untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters
   def merge!: (untyped other_hash) ?{ (untyped) -> untyped } -> untyped
   def nested_attributes?: () ?{ (untyped) -> untyped } -> untyped
   private def new_instance_with_inherited_permitted_status: (untyped hash) ?{ (untyped) -> untyped } -> untyped

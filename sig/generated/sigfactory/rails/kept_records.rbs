@@ -1,0 +1,188 @@
+# Generated from lib/sigfactory/rails/kept_records.rb with RBS::Inline
+
+module Sigfactory
+  # The collections that may hold a record with no row yet, since a text of
+  # the app puts one there: `order.line_items.build`. The collection keeps
+  # that record, so any later read of the same collection may give it.
+  #
+  # It asks backwards. From the receiver of each call that adds a record it
+  # follows the value to the names it may come from: a local, an instance
+  # variable, a parameter and its callers, what a method gives, a block's
+  # parameter. An association on that way counts, on every model that has one
+  # of the name, since a text does not say what class a receiver has. What a
+  # library hands on, and a name that code computes, is not seen.
+  #
+  # Pure: texts and models in, names out. It knows Prism and no file.
+  class KeptRecords
+    # The calls that put a record into the collection they are sent to. A
+    # create whose save fails leaves its record there too.
+    FILLS: Set[Symbol]
+
+    # The calls that give the collection back, a relation that builds into
+    # it, or something that holds it.
+    CARRIES: Set[Symbol]
+
+    # The calls that hand their first argument on as the name of a method.
+    NAMED: Set[Symbol]
+
+    # The calls that take the attributes of a record.
+    ATTRIBUTES: Set[Symbol]
+
+    type origin = [ Symbol, String, String ]
+
+    # Each such association (`Order#line_items`) with the file that fills it.
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # : (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model]) -> Hash[String, String]
+
+    @around: Around
+
+    @path: String
+
+    @filled: Hash[String, String]
+
+    @fills: Array[[ origin, String ]]
+
+    @from: Hash[origin, Array[origin]]
+
+    @scopes: Set[String]
+
+    @extended: Set[String]
+
+    @names: Set[String]
+
+    # The def a node stands in, by its name and where it is written, whether
+    # a module holds it, and the parameters it was read with.
+    class Around < Data
+      attr_reader name(): String
+
+      attr_reader place(): String
+
+      attr_reader module(): bool
+
+      def self.new: (String name, String place, bool module) -> instance
+                  | (name: String, place: String, module: bool) -> instance
+
+      def self.members: () -> [ :name, :place, :module ]
+
+      def members: () -> [ :name, :place, :module ]
+    end
+
+    # @rbs names: Set[String] -- the collections of the models
+    # @rbs extended: Set[String] -- those that a module or a block extends
+    # @rbs scopes: Set[String]
+    # : (Set[String], Set[String], Set[String]) -> void
+    def initialize: (Set[String], Set[String], Set[String]) -> void
+
+    # Each name with the first file that fills it.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def filled: (Hash[String, String]) -> Hash[String, String]
+
+    private
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> void
+    def read: (Prism::Node?) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def children: (Prism::Node) -> void
+
+    # @rbs around: Around
+    # @rbs &block: () -> void
+    # : (Around) { () -> void } -> void
+    def within: (Around) { () -> void } -> void
+
+    # @rbs kind: Symbol
+    # @rbs name: String
+    # @rbs value: Prism::Node?
+    # @rbs place: String
+    # : (Symbol, String, Prism::Node?, ?String) -> void
+    def from: (Symbol, String, Prism::Node?, ?String) -> void
+
+    # What a parameter of a def holds: what the callers pass in its place.
+    # @rbs parameters: Prism::ParametersNode?
+    # @rbs name: String
+    # : (Prism::ParametersNode?, String) -> void
+    def parameters: (Prism::ParametersNode?, String) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def note: (Prism::Node) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs value: Prism::Node
+    # : (Prism::Node, Prism::Node) -> void
+    def target: (Prism::Node, Prism::Node) -> void
+
+    # A write by a name: of the collection itself, or of an attribute that
+    # keeps one.
+    # @rbs name: String
+    # @rbs value: Prism::Node?
+    # : (String, Prism::Node?) -> void
+    def written: (String, Prism::Node?) -> void
+
+    # @rbs now: String?
+    # @rbs old: String?
+    # : (String?, String?) -> void
+    def renamed: (String?, String?) -> void
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def call: (Prism::CallNode) -> void
+
+    # A form fills a collection by its nested attributes, and a belongs_to
+    # with an inverse puts its owner into the other side's collection.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> void
+    def declared: (Symbol, Array[Prism::Node]) -> void
+
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> void
+    def attributes: (Array[Prism::Node]) -> void
+
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[[String?, Prism::Node]]
+    def pairs: (Array[Prism::Node]) -> Array[[ String?, Prism::Node ]]
+
+    # What a call passes, by the name it calls.
+    # @rbs name: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Symbol, Array[Prism::Node]) -> void
+    def passed: (Symbol, Array[Prism::Node]) -> void
+
+    # The parameters of a block hold what the call hands it: what its
+    # receiver holds, or what a def of the name yields.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> void
+    def block: (Prism::CallNode) -> void
+
+    # Where a value may come from, as far as its own expression says.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[origin]
+    def origins: (Prism::Node?) -> Array[origin]
+
+    # @rbs nodes: Array[Prism::Node?]
+    # : (Array[Prism::Node?]) -> Array[origin]
+    def all: (Array[Prism::Node?]) -> Array[origin]
+
+    # @rbs kind: Symbol
+    # @rbs name: String
+    # @rbs place: String
+    # : (Symbol, String, ?String) -> Array[origin]
+    def origin: (Symbol, String, ?String) -> Array[origin]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[origin]
+    def given_by: (Prism::CallNode) -> Array[origin]
+
+    # What a call of the name may give: the association, or what a def or an
+    # attribute of the name gives.
+    # @rbs name: String
+    # : (String) -> Array[origin]
+    def named: (String) -> Array[origin]
+  end
+end

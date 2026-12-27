@@ -18,6 +18,14 @@ class HtmlResultsTest < Minitest::Test
   # Made-up evidence, for a run with no lock and no archives.
   SOURCES = { "lib/action_view/helpers/tag_helper.rb" => { gem: "actionview-0.0.0", sha256: "f" * 64 } }.freeze
   SEEN = Contracts::HtmlResults::SEEN.transform_keys(&:to_sym)
+  def test_only_the_helpers_that_capture_without_arguments_use_an_empty_block_signature
+
+    types = Contracts::HtmlResults::TYPES
+    %w[content_tag link_to button_tag button_to].each do |name|
+      assert_includes types.find { |key, _| key.end_with?("##{name}") }.last, "?{ () -> untyped }"
+    end
+    assert_includes types.fetch("#{Contracts::HtmlResults::BUILDER}#%{element}"), "?{ (untyped) -> untyped }"
+  end
 
   def test_the_signatures_stay
     text, = written("html_results", text: BEFORE, sources: SOURCES, seen: SEEN)

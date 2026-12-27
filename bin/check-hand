@@ -39,12 +39,19 @@ module CheckHand
 
   # Match the whole member, including overloads. A name alone would drop the
   # same method on other owners, or a class method for an instance method.
-  def members(nodes, outer = "", draft: false, &block)
+  def members(nodes, outer = "", draft: false, links: nil, &block)
     nodes.each do |node|
       case node
       when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
         name = node.name.to_s
-        members(node.members, name.start_with?("::") ? name : "#{outer}::#{name}", draft:, &block)
+        owner = name.start_with?("::") ? name : "#{outer}::#{name}"
+        if links && node.is_a?(RBS::AST::Declarations::Class) && node.super_class
+          links << [node.super_class.name, [outer.delete_prefix("::")], owner.delete_prefix("::"), :inherit]
+        end
+        members(node.members, owner, draft:, links:, &block)
+      when RBS::AST::Members::Include, RBS::AST::Members::Prepend, RBS::AST::Members::Extend
+        kind = node.is_a?(RBS::AST::Members::Extend) ? :singleton : :instance
+        links << [node.name, [outer.delete_prefix("::")], outer.delete_prefix("::"), kind] if links
       when RBS::AST::Members::MethodDefinition
         next if node.overloading?
         yield [outer, node.kind, node.name], node.location, node
@@ -66,14 +73,14 @@ module CheckHand
     end
   end
 
-  def declarations(path, text, draft: false, &block)
+  def declarations(path, text, draft: false, links: nil, &block)
     buffer = RBS::Buffer.new(name: path, content: text)
-    members(RBS::Parser.parse_signature(buffer).last, draft:, &block)
+    members(RBS::Parser.parse_signature(buffer).last, draft:, links:, &block)
   end
 
-  def overlay(path, text, names, writers: nil)
+  def overlay(path, text, names, writers: nil, links: nil)
     copy = text.dup
-    declarations(path, text) do |key, at, member|
+    declarations(path, text, links:) do |key, at, member|
       unless names.include?(key)
         if writers && path.start_with?("sig/sigfactory/") && key.last.to_s.end_with?("=") && generic_writer?(member)
           writers[key] = "#{path}:#{at.start_line}"
@@ -103,14 +110,14 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand, names = draft_names(hand), writers: nil)
+  def mirror(root, dir, hand, names = draft_names(hand), writers: nil, links: nil)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
     Dir.glob("sig/**/*.rbs", base: root).each do |path|
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
-      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:) }
+      text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:, links:) }
       File.write(target, text)
     end
   end
@@ -996,13 +1003,104 @@ module CheckHand
     param.is_a?(RBS::Types::Variable) && param.name == type.type_params.first.name && function.return_type == param
   end
 
-  # Ask whether the generated writer and the draft reader share storage.
-  def review_writers(writers, claims)
-    claims.filter_map do |claim|
-      next unless claim.kind == "result" && claim.type != "void"
+  # A parent can supply the writer or the store. Look for receivers
+  # that inherit both, not siblings that merely share a superclass.
+  def writer_receivers(root, files, links = [])
+    known = Set.new
+    files.each do |path|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      next unless text.match?(/\b(?:class|module|include|prepend|extend)\b/)
 
-      name = :"#{claim.name}="
-      where = writers[["::#{claim.owner}", claim.singleton ? :singleton : :instance, name]] or next
+      nodes = [[Prism.parse(text).value, [], false]]
+      nodes.each do |node, nesting, eigen|
+        case node
+        when Prism::DefNode then next
+        when Prism::ClassNode, Prism::ModuleNode
+          owner = Sigfactory::Redefined.nested_name(node, nesting.first)
+          known << owner
+          if node.is_a?(Prism::ClassNode) && node.superclass
+            links << [node.superclass, nesting, owner, :inherit]
+          end
+          nesting = [owner, *nesting]
+          eigen = false
+        when Prism::SingletonClassNode
+          eigen = node.expression.is_a?(Prism::SelfNode) ? nesting.first : node.expression
+        when Prism::CallNode
+          mixer = node.name
+          given = node.arguments&.arguments || []
+          if %i[send public_send __send__].include?(mixer) && given.first.is_a?(Prism::SymbolNode)
+            mixer = given.first.unescaped.to_sym
+            given = given.drop(1)
+          end
+          if %i[include prepend extend].include?(mixer)
+            receiver = node.receiver
+            receiver = unwrapped(receiver) if receiver
+            host = receiver && !receiver.is_a?(Prism::SelfNode) ? receiver : (eigen || nesting.first)
+            kind = eigen || mixer == :extend ? :singleton : :instance
+            if host.is_a?(Prism::CallNode) && host.name == :singleton_class
+              # An explicit self is the class around the call, as no receiver is.
+              host = unwrapped(host.receiver)
+              host = nesting.first if host.nil? || host.is_a?(Prism::SelfNode)
+              kind = :singleton
+            end
+            given.each { |arg| links << [arg, nesting, host, kind] } if host
+          end
+        end
+        node.compact_child_nodes.each { nodes << [_1, nesting, eigen] }
+      end
+    end
+    children = Hash.new { |hash, key| hash[key] = [] }
+    links.each do |source, nesting, host, kind|
+      resolve = lambda do |node|
+        next "::#{node}" if node.is_a?(String)
+
+        ref = unwrapped(node)
+        path = case ref
+               when Prism::ConstantReadNode, Prism::ConstantPathNode then ref.slice
+               when RBS::TypeName then ref.to_s
+               else next
+               end
+        next path if path.start_with?("::")
+
+        nested = nesting.map { "#{_1}::#{path}" }.find { known.include?(_1) }
+        "::#{nested || path}"
+      end
+      parent = resolve.call(source) or next
+      owner = resolve.call(host) or next
+      if kind == :inherit
+        %i[instance singleton].each { |side| children[[parent, side]] << [owner, side] }
+      else
+        children[[parent, :instance]] << [owner, kind]
+      end
+    end
+    Hash.new do |cache, key|
+      found = Set[key]
+      queue = [key]
+      queue.each { |item| children.fetch(item, []).each { queue << _1 if found.add?(_1) } }
+      cache[key] = found
+    end
+  end
+
+  # Ask whether the generated writer and the draft declaration share storage.
+  def review_writers(writers, claims, receivers = nil)
+    by_name = writers.group_by { |key, _| key.last }
+    claims.filter_map do |claim|
+      attribute = case claim.kind
+                  when "result" then claim.name unless claim.type == "void"
+                  when "store" then claim.name.delete_prefix("@")
+                  end
+      next unless attribute
+
+      name = :"#{attribute}="
+      owner = ["::#{claim.owner}", claim.singleton ? :singleton : :instance]
+      where = writers[[*owner, name]]
+      if !where && receivers && by_name.key?(name)
+        # A class instance variable belongs to just one class object.
+        possible = claim.singleton && claim.kind == "store" ? Set[owner] : receivers[owner]
+        match = by_name.fetch(name).find { |key, _| possible.intersect?(receivers[key.first(2)]) }
+        where = match&.last
+      end
+      next unless where
       "#{claim.path}:#{claim.line}: Review #{claim.subject}: can #{name} store a value outside #{claim.type}? " \
         "The generated writer accepts any type (#{where})."
     end.uniq
@@ -1049,7 +1147,8 @@ module CheckHand
     Dir.mktmpdir("check-hand") do |dir|
       draft = draft_names(hand)
       writers = {}
-      mirror(root, dir, hand, draft, writers:)
+      links = []
+      mirror(root, dir, hand, draft, writers:, links:)
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
       # Read the last boot's list as check does, without booting again.
@@ -1108,7 +1207,7 @@ module CheckHand
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)
-      reviews.concat(review_writers(writers, claims))
+      reviews.concat(review_writers(writers, claims, writer_receivers(root, files, links))) unless writers.empty?
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
       reviews.concat(review_finds(root, hand, calls, results, diagnostics, loaded))

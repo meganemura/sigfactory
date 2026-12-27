@@ -1360,6 +1360,7 @@ def self.check_scripts = @check_scripts
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
+      "current_instance_keys" => [], #: Array[String]
       "transliterated_strings" => [], #: Array[String]
       "plain_lists" => [], #: Array[String]
       "library_digests" => [], #: Array[String]
@@ -1754,6 +1755,26 @@ def self.check_scripts = @check_scripts
       # than a Time. The value is a gate.
       "zoned_times" => lambda do
         Subclasses.none?("ActiveSupport::TimeWithZone") && Subclasses.plain_moves? ? [{}] : [] #: Array[Hash[String, String]]
+      end,
+      # Ask Ruby for the actual owners without calling application code.
+      # This sees singleton prepends and anonymous extensions as well
+      # as overrides written directly on a CurrentAttributes subclass.
+      "current_instance_keys" => lambda do
+        LibraryTexts.gate do
+          base = Object.const_get("ActiveSupport::CurrentAttributes").singleton_class
+          owners = { name: Module, current_instances_key: base, current_instances: base, instance: base, new: Class }
+          lookup = Module.instance_method(:instance_method)
+          cached = Kernel.instance_method(:instance_variable_get)
+          ObjectSpace.each_object(base).all? do |klass|
+            # Rails memoizes the key. An initializer can set the cache
+            # without overriding the method that normally computes it.
+            key = cached.bind_call(klass, :@current_instances_key)
+            next false if key && !Module.instance_method(:name).bind_call(klass)&.to_sym.equal?(key)
+
+            singleton = Kernel.instance_method(:singleton_class).bind_call(klass)
+            owners.all? { |name, owner| owner.equal?(lookup.bind_call(singleton, name).owner) }
+          end
+        end
       end,
       # What the bodies of Active Support's and Action Text's own methods
       # read at run time (LibraryTexts). Each value is a gate.

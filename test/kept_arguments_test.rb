@@ -132,7 +132,22 @@ class KeptArgumentsTest < Minitest::Test
     writers = [["::Order", false, "Value"], ["::Order", true, nil]].map { |owner, singleton, type| Sigfactory::Results::Decision.new(owner:, name: "label=", singleton:, type:, reason: nil, pure: false) }
     rows = %w[label= self.label= mark=].map { Sigfactory::Parameters::Decision.new(owner: "::Order", method: _1, parameter: "val", type: nil, reason: "no call") }
 
-    assert_equal ["Value", nil, nil], Sigfactory::KeptArguments.taken(writers, rows).map(&:type)
-    assert_equal [nil, "no call", "no call"], Sigfactory::KeptArguments.taken(writers, rows).map(&:reason)
+    assert_equal ["Value", nil, nil], Sigfactory::KeptArguments.taken(writers, rows, []).map(&:type)
+    assert_equal [nil, "no call", "no call"], Sigfactory::KeptArguments.taken(writers, rows, []).map(&:reason)
+  end
+
+  def test_a_writer_takes_what_its_variable_holds
+    decision = ->(name, type, singleton: false) { Sigfactory::Results::Decision.new(owner: "::Box", name:, singleton:, type:, reason: nil, pure: false) }
+    variable = ->(name, type) { Sigfactory::Results::Variable.new(owner: "::Box", name:, type:, reason: nil) }
+    methods = [decision["size=", "Value"], decision["note=", "Value"], decision["size=", "Value", singleton: true], decision["same", "Value"]]
+    variables = [variable["@size", "::Integer?"], variable["@note", nil], variable["@same", "::String"]]
+    assert_equal ["::Integer?", "Value", "Value", "Value"], Sigfactory::KeptArguments.held(methods, variables).map(&:type)
+
+    rows = %w[size= note= self.size=].map { Sigfactory::Parameters::Decision.new(owner: "::Box", method: _1, parameter: "value", type: nil, reason: "no call") }
+    assert_equal ["::Integer?", "Value", "Value"], Sigfactory::KeptArguments.taken(methods, rows, variables).map(&:type)
+
+    # Ruby names no parameter of its own writer, so the calls gave no row.
+    added = Sigfactory::KeptArguments.taken(methods, [], variables)
+    assert_equal [["::Box", "size=", "", "::Integer?"]], added.map { [_1.owner, _1.method, _1.parameter, _1.type] }
   end
 end

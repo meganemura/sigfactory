@@ -1170,7 +1170,7 @@ module Sigfactory
         return if types.empty?
 
         types.flat_map { Results.arms(_1) }.uniq.reject { _1 == "nil" }.flat_map do |arm|
-          model = arm[/\A(?:::Array\[)?::([\w:]+?)(?:::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy))?\]?\z/, 1]
+          model = arm[/\A(?:::Array\[)?::([\w:]+?)(?:::ActiveRecord_(?:Relation|AssociationRelation|Associations_(?:Unsaved)?CollectionProxy))?\]?\z/, 1]
           return unless model && @facts.models.any? { _1.name.delete_prefix("::") == model }
 
           ["::#{model}", *@code.family("::#{model}")].uniq.map do |one|
