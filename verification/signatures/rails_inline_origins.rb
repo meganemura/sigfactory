@@ -9,6 +9,18 @@ module RailsInlineOrigins
     "activesupport/made_texts: String#pluralize" => {
       commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
       source: "String#pluralize", member: "String#pluralize", part: "result"
+    }.freeze,
+    "activesupport/made_texts: String#remove!" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "String#remove!", member: "String#remove!", part: "result"
+    }.freeze,
+    "actionpack/request_and_response: ActionDispatch::Request#xml_http_request?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActionDispatch::Request#xml_http_request?", member: "ActionDispatch::Request#xml_http_request?", part: "result"
+    }.freeze,
+    "actionpack/request_and_response: ActionDispatch::Request#xhr?" => {
+      commit: "ae2b7b9d31db2833648537b149ad41aeefc6089d",
+      source: "ActionDispatch::Request#xml_http_request?", member: "ActionDispatch::Request#xhr?", part: "result"
     }.freeze
   }.freeze
 
