@@ -375,6 +375,10 @@ ruby -rjson -e '
 Give a fresh agent the sample and the application, without your notes. Ask it to
 find, for each row, a value that can arrive there and that the type excludes,
 reading the original source. Fewer than 30 promises means it reads all of them.
+A value that only a test passes counts as wrong too, since a test is a caller of
+the code. That includes a bad input a test passes to see it raise. Report how many
+wrong rows the application reaches and how many only tests reach, and count them
+the same way in every run.
 If you cannot start another agent, report the sample as unread. Reading your own
 claims is a self-review.
 Report the rows read and the rows found wrong, then correct or remove the wrong
