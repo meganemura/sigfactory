@@ -260,6 +260,31 @@ class ReadingTest < Minitest::Test
     end
   end
 
+  def test_matching_extension_bytes_still_belong_to_each_gem
+    Dir.mktmpdir do |dir|
+      files = {
+        "gems/other-1/lib/page.so" => "@number",
+        "gems/ledger-1/lib/page.so" => "@number",
+        "extensions/platform/version/ledger-1/page.so" => "@number",
+        "gems/ledger-1/lib/title.so" => "@title"
+      }.map do |path, name|
+        file = File.join(dir, path)
+        FileUtils.mkdir_p(File.dirname(file))
+        File.binwrite(file, "rb_iv_set\0#{name}\0")
+        file
+      end
+      methods = { read: [File.join(dir, "gems/ledger-1/lib/page.rb"), 1, :read] }
+      page = Sigfactory::Reading::Classes::Row.new(:class, ["Page"], [], methods, {}, Set.new, Set.new)
+      classes = Sigfactory::Reading::Classes.new({ "Page" => page }, constants: Set.new, later: Set.new,
+                                                others: Set.new, values: {}, loaded: [], compiled: files)
+      compiled = Sigfactory::Reading::Compiled.new(classes)
+      assert compiled.writes?(:@number, ["Page"])
+      assert compiled.writes?(:@title, ["Page"])
+      refute compiled.writes?(:@lines, ["Page"])
+      assert_equal 3, compiled.send(:libraries).size
+    end
+  end
+
   # No text writes these variables, so they are nil unless the gem's own C or
   # Rust does: it names them by strings.
   def test_what_compiled_code_may_write_is_unknown

@@ -1,0 +1,1 @@
+- Inference checks names once for identical copies of a compiled extension from the same gem.
