@@ -610,6 +610,76 @@
       "routed_tests": []
     },
     {
+      "name": "activesupport/made_texts: String#humanize",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "key": "String#humanize@0",
+          "bodies": [
+            "ca95e2266b0f4436af09b65d7cf32eb10cf17e7aa3d69b0d04463627741c9d77"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/inflector/methods.rb",
+          "key": "ActiveSupport::Inflector#humanize@0",
+          "bodies": [
+            "5fb0e01316bdf6d870cd94365be0b6e01adc36fee82b822f3c84c40276393949"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "String",
+          "name": "humanize",
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/inflections.rb",
+          "shape": "(?capitalize: untyped, ?keep_id_suffix: untyped)",
+          "type": "(?capitalize: untyped, ?keep_id_suffix: untyped) ?{ (untyped) -> untyped } -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "plain_strings",
+          "answered_by": null,
+          "by": [
+            "String#humanize",
+            "ActiveSupport::Inflector#humanize"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "core": [
+            "String#dup",
+            "String#to_s",
+            "ActiveSupport::Inflector::<<self#humanize"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activesupport/made_texts: String#parameterize",
       "premises": [
         {

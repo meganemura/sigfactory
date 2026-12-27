@@ -22,12 +22,14 @@ module Contracts
       ],
       "lib/active_support/core_ext/string/inflections.rb" => [
         "String#demodulize: ActiveSupport::Inflector.demodulize(self)", "String#underscore: ActiveSupport::Inflector.underscore(self)",
+        "String#humanize: ActiveSupport::Inflector.humanize(self, capitalize: capitalize, keep_id_suffix: keep_id_suffix)",
         "ActiveSupport::Inflector.pluralize(self, locale)",
         "String#singularize: ActiveSupport::Inflector.singularize(self, locale)",
         "String#parameterize: ActiveSupport::Inflector.parameterize(self, separator: separator, preserve_case: preserve_case, locale: locale)"
       ],
       "lib/active_support/inflector/methods.rb" => [
         "ActiveSupport::Inflector#demodulize: path[(i + 2), path.length]", "ActiveSupport::Inflector#underscore: word = camel_cased_word.to_s.gsub(\"::\", \"/\")",
+        "ActiveSupport::Inflector#humanize: result = lower_case_and_underscored_word.to_s.dup",
         "ActiveSupport::Inflector#pluralize: apply_inflections(word, inflections(locale).plurals, locale)",
         "ActiveSupport::Inflector#singularize: apply_inflections(word, inflections(locale).singulars, locale)", "ActiveSupport::Inflector#apply_inflections: result = word.to_s.dup"
       ],
@@ -108,6 +110,8 @@ module Contracts
     text "remove!", "(*untyped patterns) ?{ (untyped) -> untyped } -> self"
     text "squish", "() -> ::String", by: ["String#squish!"], calls: ["String#squish!"]
     text "demodulize", "() -> ::String", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]", "#{INFLECTS}#demodulize"]
+    text "humanize", "(?capitalize: untyped, ?keep_id_suffix: untyped) ?{ (untyped) -> untyped } -> ::String",
+      by: ["#{INFLECTOR}#humanize"], core: ["String#to_s", "#{INFLECTS}#humanize"]
     text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub", "#{INFLECTS}#underscore"]
     # A count of one returns dup directly. All other paths return the
     # Inflector's copy, even when the count is a locale.
