@@ -23,7 +23,7 @@ scarp=$(sed -n 's/^    scarp (\([0-9.]*\))$/\1/p' "$root/Gemfile.lock" | head -1
 
 cp -a "$booted" "$app"
 cd "$app"
-unset BUNDLE_GEMFILE
+unset BUNDLE_GEMFILE BUNDLE_LOCKFILE
 export RAILS_ENV=test
 printf '\ngem "sigfactory", path: "%s"\ngem "scarp", "%s", require: false\n' "$root" "$scarp" >> Gemfile
 bundle install --quiet
