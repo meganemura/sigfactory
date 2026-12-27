@@ -41,7 +41,8 @@ class CIImpactTest < Minitest::Test
   def test_cli_changes_keep_the_timer_diagnostic_check
     paths = %w[lib/sigfactory/cli.rb test/cli_test.rb]
     files = %w[test/rbs_progress_test.rb test/shop_test.rb]
-    assert_equal files.take(1), CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
+    times = { "RbsProgressTest#test_a_closed_reader_cannot_interrupt_a_round" => 5 }
+    assert_equal files.take(1), CIImpact.tests(paths, files, times)
   end
 
   def test_changed_topics_keep_all_cases_and_other_topics_keep_plain_examples_and_a_shop
