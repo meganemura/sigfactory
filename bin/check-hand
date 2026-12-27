@@ -185,18 +185,42 @@ module CheckHand
     end
   end
 
-  def assigned_keys(tables, source)
+  def assigned_keys(tables, source, defaults: false)
     source = unwrapped(source)
     case source
     when Prism::LocalVariableReadNode then tables[source.name]
     when Prism::HashNode, Prism::KeywordHashNode then table_keys(tables, source)
     when Prism::CallNode
-      return if source.block
-
       original = unwrapped(source.receiver)
       return unless original.is_a?(Prism::LocalVariableReadNode)
 
       table = tables[original.name] or return
+      if source.block
+        # A filter builds a new hash with no default. Only follow a
+        # constant predicate and known, repeatable default assignments.
+        return unless %i[select filter reject].include?(source.name) && !source.arguments
+
+        block = source.block
+        return unless block.is_a?(Prism::BlockNode) && !block.parameters
+        return unless block.body.is_a?(Prism::StatementsNode)
+
+        *writes, last = block.body.body
+        return if !defaults && !writes.empty?
+
+        # A filter yields once per entry. Repeating a fixed assignment
+        # has the same effect as the final iteration; empty inputs skip it.
+        writes.each do |write|
+          literal = literal_default(write) or return
+          target = tables[write.receiver.name] or return
+          target.default = literal unless table.empty?
+        end
+        predicate = unwrapped(last)
+        return unless literal_key(predicate)
+
+        keep = !predicate.is_a?(Prism::NilNode) && !predicate.is_a?(Prism::FalseNode)
+        keep = !keep if source.name == :reject
+        return table.select { keep }
+      end
       if source.name == :merge
         args = source.arguments&.arguments || []
         others = args.map { |arg| assigned_keys(tables, arg) or return }
@@ -205,16 +229,16 @@ module CheckHand
       return if source.arguments
 
       case source.name
-      when :to_h then table
+      when :to_h, :to_hash then table
       when :dup, :clone then table.dup
       when :compact then table.compact
       end
     end
   end
 
-  def update_tables(tables, statement)
+  def update_tables(tables, statement, defaults: false)
     if statement.is_a?(Prism::LocalVariableWriteNode)
-      keys = assigned_keys(tables, statement.value)
+      keys = assigned_keys(tables, statement.value, defaults:)
       return tables[statement.name] = keys if keys
     elsif statement.is_a?(Prism::CallNode) && !statement.block
       receiver = unwrapped(statement.receiver)
@@ -425,13 +449,12 @@ module CheckHand
         target.default = literal
         written = true
       else
-        update_tables(tables, statement)
+        update_tables(tables, statement, defaults: true)
         written = false if tables.empty?
       end
     end
-    return unless written
-
     keys = tables[read.receiver.name] or return
+    return unless written || keys.default
     key = literal_key(read.arguments.arguments.first) or return
     return if keys.include?(key)
 
