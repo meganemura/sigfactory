@@ -350,6 +350,10 @@ module Sigfactory
     # : () -> DeclaredOverloads
     def declared_overloads: () -> DeclaredOverloads
 
+    # Missing files and syntax errors give no observations in the last check.
+    # : (Array[String]) -> Array[String]
+    def unchecked_sources: (Array[String]) -> Array[String]
+
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and
     # diagnostics. A file scarp does not read has the status unread.

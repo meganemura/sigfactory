@@ -31,6 +31,7 @@ class LeakPreviewTest < Minitest::Test
       assert_includes err, "Incomplete"
       report = JSON.parse(out)
       assert_equal false, report.fetch("complete")
+      assert_empty report.fetch("unchecked_files")
       assert_includes report.fetch("notice"), "Incomplete"
       rows = report.fetch("claims")
       assert_equal %w[Integer String], rows.map { _1.fetch("type") }.sort
@@ -47,11 +48,31 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_preview_lists_files_the_checker_could_not_read
+    example do |dir|
+      File.write(File.join(dir, "lib/broken.rb"), "def broken(\n")
+      args = %w[assumed --leaks --preview sig/hand/desk.rbs:2]
+      status, out, err = Shop.sigfactory(dir, *args, "--json")
+      assert_equal 0, status, err
+      report = JSON.parse(out)
+      assert_equal false, report.fetch("complete")
+      assert_equal ["lib/broken.rb"], report.fetch("unchecked_files")
+      assert_includes report.fetch("notice"), "could not check 1 Ruby file"
+      assert_includes err, "could not check 1 Ruby file"
+      assert_equal ["unverified", "unverified"], report.fetch("claims").map { _1.fetch("status") }
+      status, out, err = Shop.sigfactory(dir, *args)
+      assert_equal 0, status, err
+      assert_includes out, "Unchecked: lib/broken.rb"
+      refute_includes out, "Unchecked: lib/desk.rb"
+    end
+  end
+
   def test_no_selection_cannot_look_complete
     Dir.mktmpdir do |dir|
       status, out, = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "--json")
       assert_equal 0, status
       assert_equal false, JSON.parse(out).fetch("complete")
+      assert_nil JSON.parse(out).fetch("unchecked_files")
       assert_empty JSON.parse(out).fetch("claims")
       [%w[--preview], %w[--roots --preview], %w[--leaks --preview missing.rbs]].each do |args|
         status, = Shop.sigfactory(dir, "assumed", *args)

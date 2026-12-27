@@ -114,3 +114,9 @@ and a list of claims. Each claim identifies its RBS location. Where available,
 `open` lists sites with untyped values and `typed_places` counts observations
 with a type. A type can still be wrong. Null means no corresponding observation
 was available. Never feed a preview to readers of full reports.
+
+If the checker cannot read a Ruby file, the preview reports the count and
+lists the paths. In JSON, `unchecked_files` contains those paths, or `null`
+when there were no claims to check. An empty list still leaves every claim
+unverified. Check for stale generated signatures that duplicate a handwritten
+declaration before interpreting missing observations.

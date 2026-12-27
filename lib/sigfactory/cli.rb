@@ -1196,6 +1196,7 @@ module Sigfactory
         !numbers || numbers.include?(nil) || numbers.include?(claim.line)
       end
       lines = [] #: Array[HandLines::Line]
+      unchecked = nil #: Array[String]?
       unless claims.empty?
         project, declared, facts, sources = open_app || (return 2)
         saved = @workspace.kept_decisions(project, facts) if facts.infer_types
@@ -1205,6 +1206,12 @@ module Sigfactory
         files = project.checked_files.select { Project.ruby?(_1) }
         project.exact_joins(true)
         lines = HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
+        unchecked = project.unchecked_sources(files)
+        unless unchecked.empty?
+          warning = "Preview could not check #{count(unchecked.size, "Ruby file")}. Observations may be missing."
+          @err.puts warning
+          note = "#{note} #{warning}"
+        end
       end
       seen = lines.to_h { [[_1.path, _1.line, _1.column, _1.type, _1.subject], _1] }
       rows = claims.map do |claim|
@@ -1213,9 +1220,10 @@ module Sigfactory
           status: "unverified", open: observation&.open, typed_places: observation&.agree }
       end
       if json
-        @out.puts JSON.generate(complete: false, notice: note, claims: rows)
+        @out.puts JSON.generate(complete: false, notice: note, unchecked_files: unchecked, claims: rows)
       else
         @out.puts note
+        unchecked&.each { |path| @out.puts "Unchecked: #{path}" }
         rows.each do |row|
           sites = row[:open]
           detail = Array === sites && !sites.empty? ? " (untyped at #{sites.join(", ")})" : ""

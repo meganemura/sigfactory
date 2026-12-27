@@ -890,6 +890,13 @@ module Sigfactory
       (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, Inputs.text(File.join(@root, _1))] }))
     end
 
+    # Missing files and syntax errors give no observations in the last check.
+    #: (Array[String]) -> Array[String]
+    def unchecked_sources(paths)
+      files = @files || {}
+      paths.reject { |path| (file = files[path]) && file["kind"] == "ruby" && file["status"] == "typed" }
+    end
+
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and
     # diagnostics. A file scarp does not read has the status unread.
