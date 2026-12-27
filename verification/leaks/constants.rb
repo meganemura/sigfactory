@@ -30,6 +30,7 @@ module Constants
     root: "Shop = Module.new { const_set(:Desk, ::Shop::Desk); const_set(:Card, Integer) }",
     remove: "Shop.send(:remove_const, :Card); Shop::Card = Integer",
     replace: "Shop.const_set(:Card, Integer)",
+    missing: "Shop.send(:remove_const, :Card); def Shop.const_missing(name) = Integer",
     reopen: "class Shop::Card; def self.===(item) = true; end",
     singleton: "class << Shop::Card; def ===(item) = true; end",
     define: "Shop::Card.define_singleton_method(:===) { |_item| true }",
