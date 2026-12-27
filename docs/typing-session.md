@@ -6,6 +6,14 @@ private and outside the app. Reports contain application code.
 
 ## 1. Establish the baseline once
 
+If you need to rebuild a native extension, first review its build code
+and cache the exact locked gem outside the app. In a disposable offline
+environment with an isolated gem directory, use `gem pristine NAME -v VERSION`
+for one reviewed gem at a time. Omit `--only-missing-extensions`. RubyGems
+4.0.20 and 4.1.4 select all gems with missing extensions when that flag
+is present, even if you supply a name and version. Check the restored
+names against the ones you reviewed.
+
 Start with a disposable offline copy that already [runs sigfactory](../README.md#quick-start).
 Pin the app revision, Ruby, dependencies, checker and test seed. Prefetch
 dependencies and keep gems and caches outside the project. Never copy a
