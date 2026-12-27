@@ -274,6 +274,18 @@ module Sigfactory
     # (ProjectedScopes).
     PROJECTED: String
 
+    ASSOCIATION_WRITE: String
+
+    ASSOCIATION_TARGET: String
+
+    KEPT_RECORDS: String
+
+    # The class of a collection that may hold a record with no row yet
+    # (KeptRecords). It is in RBS alone: the object is of the model's proxy.
+    PROXY_NAME: String
+
+    KEPT_PROXY: String
+
     # The key, among what the app's files write, of a model whose values
     # before a change some text reads (EarlierValues).
     EARLIER: String
@@ -285,6 +297,17 @@ module Sigfactory
     # The key, among what the app's files write, of a model that a text lists
     # with many others (ModelLists).
     LISTED: String
+
+    # The associations that may hold another value in memory than the row's.
+    # @rbs written: Hash[String, String]
+    # : (Hash[String, String]) -> Array[String]
+    def self.memory_associations: (Hash[String, String]) -> Array[String]
+
+    # What the reader of each such association gives of a loaded record.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.loaded_reads: (Facts, Hash[String, String]) -> Hash[String, String]
 
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
@@ -1005,6 +1028,8 @@ module Sigfactory
       # what a call on it gives.
       GIVEN: Array[String]
 
+      @helper_views: Hash[String, Array[Facts::View]]
+
       @shared: Hash[String, Array[String]]
 
       @nil_names: Set[String]?
@@ -1054,8 +1079,6 @@ module Sigfactory
 
       @late: Hash[String, Array[[ Regexp, String ]]]
 
-      @helper_views: Hash[String, Array[Facts::View]]
-
       @handed_parameters: Hash[[ String, String ], String]
 
       @handed: Hash[String, Array[[ [ String, String ], String ]]]?
@@ -1095,6 +1118,8 @@ module Sigfactory
       @standard: Array[Facts::Outside]
 
       @outside: Set[String]
+
+      @kept_models: Set[String]?
 
       @library: Hash[String, Facts::Outside]
 
@@ -1793,6 +1818,18 @@ module Sigfactory
       # @rbs model: String
       # : (String) -> String?
       def earlier_read: (String) -> String?
+
+      # The association cache can outlive a failed save or a build.
+      # : (String, String) -> bool
+      def pending_association?: (String, String) -> bool
+
+      # Whether a text may put a record with no row into the collection.
+      # : (String, String) -> bool
+      def kept_records?: (String, String) -> bool
+
+      # Whether some collection of the model's records may hold such a one.
+      # : (String) -> bool
+      def kept_model?: (String) -> bool
 
       # Where a text of the app may read the list of columns a relation was
       # given (EarlierValues.chosen_list).
@@ -3882,6 +3919,15 @@ module Sigfactory
       # : (String) -> String?
       def earlier_read: (String) -> String?
 
+      # : (String, String) -> bool
+      def pending_association?: (String, String) -> bool
+
+      # : (String, String) -> bool
+      def kept_records?: (String, String) -> bool
+
+      # : (String) -> bool
+      def kept_model?: (String) -> bool
+
       # As the writer says.
       # : () -> String?
       def chosen_list: () -> String?
@@ -4594,6 +4640,26 @@ module Sigfactory
     # : (String, String) -> String?
     def self.handed_on: (String, String) -> String?
 
+    # The overloads of a method of a collection where each record it gives,
+    # or hands its block, may have no row yet, or nil where it gives none.
+    # What the method takes stays as it is, and so does self.
+    # @rbs text: String
+    # @rbs model: String
+    # @rbs values: bool -- the method gives a list of the records' values
+    # : (String, String, ?values: bool) -> String?
+    def self.kept_type: (String, String, ?values: bool) -> String?
+
+    # @rbs type: RBS::Types::t
+    # @rbs record: RBS::Types::t
+    # @rbs unsaved: RBS::Types::t
+    # : (RBS::Types::t, RBS::Types::t, RBS::Types::t) -> RBS::Types::t
+    def self.kept_records: (RBS::Types::t, RBS::Types::t, RBS::Types::t) -> RBS::Types::t
+
+    # The type of a value that a record with no row may lack.
+    # @rbs type: RBS::Types::t
+    # : (RBS::Types::t) -> RBS::Types::t
+    def self.unset: (RBS::Types::t) -> RBS::Types::t
+
     # Any arguments and a block of any kind, and untyped back.
     UNTYPED_METHOD: String
 
@@ -4690,6 +4756,8 @@ module Sigfactory
 
       @model: Facts::Model
 
+      @on_proxy: Array[String]?
+
       @string_keys: Array[String]
 
       @scanned: bool
@@ -4749,6 +4817,22 @@ module Sigfactory
 
       # : () -> String
       def to_rbs: () -> String
+
+      # : () -> Array[String]
+      def on_proxy: () -> Array[String]
+
+      # The proxy of a collection that may hold a record with no row yet:
+      # what it gives from memory is such a record. The methods that ask the
+      # database keep the type of a saved one.
+      # : () -> String
+      def kept_proxy: () -> String
+
+      # The proxy's methods that read a row, whatever the collection holds.
+      FROM_DATABASE: Array[String]
+
+      # The ones that give values of the records, read from memory once the
+      # collection is loaded.
+      MEMORY_VALUES: Array[String]
 
       # Whether no relation of the model can carry an extending module into
       # a merge, but one that only adds names no relation and no model

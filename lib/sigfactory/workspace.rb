@@ -67,6 +67,9 @@ require_relative "signed_lists"
 require_relative "rails/earlier_values"
 require_relative "rails/model_lists"
 require_relative "rails/projected_scopes"
+require_relative "rails/pending_associations"
+require_relative "rails/kept_records"
+require_relative "refusals/kept_in_memory"
 require_relative "replaced_calls"
 require_relative "doubts/clear_exits"
 require_relative "class_tests"
@@ -462,6 +465,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
+        expanded = expanded | ["current_instance_keys"] if @contracts.any? { _1.forwards.include?(CURRENT_METHOD_ADDED) }
         closed = @closed_world && !brief
         sent = brief ? [] : sent_by_parameter #: Array[String]
         # What an earlier boot answered says nothing of this one.
@@ -1941,6 +1945,11 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
+      targets = {} #: Hash[String, String]
+      itself = own_writers(PendingAssociations.writers(facts.models), whole.values, facts)
+      PendingAssociations.found(whole, facts.models, targets:, apart: itself).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
+      targets.each { |member, path| found[Signatures::ASSOCIATION_TARGET + member] = path }
+      KeptRecords.found(whole, facts.models).each { |member, path| found[Signatures::KEPT_RECORDS + member] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
       ModelLists.found(whole, facts.models.map(&:name)).each { |model, place| found[Signatures::LISTED + model] = place }
@@ -4538,19 +4547,31 @@ module Sigfactory
     # attribute's reader and writer are left out: attribute writes them,
     # and no contract reads its body.
     # @rbs facts: Facts
-    #: (Facts) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
-    def current_forwards(facts)
+    # @rbs checked: Array[String]
+    #: (Facts, Array[String]) -> [Hash[[String, String], [String, String]], Hash[[String, String], String]]
+    def current_forwards(facts, checked)
       found = {} #: Hash[[String, String], [String, String]]
+      shared_key = (facts.expansions&.fetch("current_instance_keys", nil) || []).empty?
       facts.namespaces.each do |namespace|
         next unless namespace.kind == "class" && current_attributes?(facts, namespace)
 
+        # Rails caches the instance under name.to_sym. An override can
+        # make either class return the other's value, in either call order.
+        shared_key ||= namespace.defined_methods.any? { _1.singleton && %w[name current_instances_key].include?(_1.name) }
         defined = namespace.defined_methods.reject { _1.singleton || _1.visibility != "public" || namespace.gem_method?(_1) }.map(&:name).to_set
         made = namespace.generated_methods.select(&:singleton).map(&:name)
         made.each { found[["::#{namespace.name}", _1]] = ["::#{namespace.name}", _1] if defined.include?(_1) }
       end
       return [found, {}] if found.empty?
 
-      why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED) or return [found, {}]
+      # The key or the backing table can change after the boot.
+      shared_key ||= checked.any? do |path|
+        code_text(path).match?(/@current_instances_key\b|\bcurrent_attributes_instances\b|\bcurrent_instances\b/)
+      end
+      why = Contracts.unforwarded(@contracts, facts.bodies, CURRENT_METHOD_ADDED)
+      why ||= "a CurrentAttributes class overrides its instance key and may share its instance with another class" if shared_key
+      return [found, {}] unless why
+
       [{}, found.transform_values { why }]
     end
 
@@ -4798,7 +4819,9 @@ module Sigfactory
           target = association.model
           next if association.collection || target.nil?
 
-          found[[owner, association.name]] = association.held ? "::#{target}" : "::#{target}?"
+          reads = association.held ? "::#{target}" : "::#{target}?"
+          reads = "(::#{target} & #{Signatures.unsaved_interface(target)})?" if writer.pending_association?(model.name, association.name)
+          found[[owner, association.name]] = reads
         end
         found.reject! { |(name, method), _| name == owner && (model.replaced.key?(method) || declared.answers?(model.name, :instance, method) || writer.late(model.name, false, method)) }
       end
@@ -4963,6 +4986,18 @@ module Sigfactory
       gone.each { |path| File.delete(File.join(@root, path)) }
       remove_empty_directories
       (changed.keys + gone).sort
+    end
+
+    # sigfactory's signature files that say what an association may hold in
+    # memory, as a check reads them (KeptInMemory).
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, String]
+    def loaded_signatures(facts, written)
+      held = Signatures.loaded_reads(facts, written)
+      return {} if held.empty? && Signatures.memory_associations(written).empty?
+
+      written_signatures.filter_map { |path| (text = KeptInMemory.loaded(held_text(path).to_s, held)) && [path, text] }.to_h
     end
 
     # The first signature file that differs from what the facts and the
@@ -6001,7 +6036,7 @@ module Sigfactory
       end #: Hash[[String, String], [Array[String], Array[String]]]
       open_writers = ->(methods, calls) { keyed_writers ? keyed_writers.opened(methods, calls, around) : methods } #: ^(Array[Parameters::Method], Array[Parameters::Call]) -> Array[Parameters::Method]
       forwards, unforwarded = helper_forwards(facts)
-      class_forwards, class_unforwarded = current_forwards(facts)
+      class_forwards, class_unforwarded = current_forwards(facts, checked)
       delegations = checked.flat_map do |path|
         Outline.delegations(checked_sources.fetch(path), hooks: HOOKS).map do |owner, name, method, to, allow_nil|
           Results::Delegation.new(owner:, name:, method:, to:, allow_nil:)
@@ -6010,7 +6045,7 @@ module Sigfactory
       delegations.concat(included_delegations(checked, facts, delegations))
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
-      readers_written = written_readers(facts, declared, writer)
+      readers_written = written_readers(Signatures.unsettled(facts, writes), declared, writer)
       readers = checked.flat_map { |path| Outline.attribute_readers(checked_sources.fetch(path), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(checked_sources.fetch(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
@@ -6772,6 +6807,7 @@ module Sigfactory
         public_rows = @closed_world ? Parameters.decide_public(open_writers.(publics, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: unshared) : [] #: Array[Parameters::Decision]
         # What Ruby's own writers store is what the calls of them pass.
         stores = generated.empty? ? [] : Parameters.decide_public(open_writers.(generated, reached + paged), reached + paged, names + page_names, unread_words.merge(unchecked)) #: Array[Parameters::Decision]
+        stores = KeptArguments.stores(stores, kept_arguments, assignments, reached_hosts)
         attributes, stored = Workspace.stored(stores, attribute_places)
         assignments += stored
         seen = [results, reached, assignments, paged]
@@ -7176,7 +7212,8 @@ module Sigfactory
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
-      decisions = decisions.with(parameters: KeptArguments.taken(decisions.methods, decisions.parameters))
+      decisions = decisions.with(parameters: KeptArguments.taken(decisions.methods, decisions.parameters, decisions.variables))
+      decisions = decisions.with(methods: KeptArguments.held(decisions.methods, decisions.variables))
       if check
         again = lambda do |tried|
           project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))

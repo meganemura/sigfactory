@@ -426,6 +426,110 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_writer_and_a_store_can_meet_on_a_descendant
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/cart.rb", <<~RUBY)
+          class BaseCart
+            attr_writer :count
+            def initialize = @count = 1
+          end
+          class Cart < BaseCart
+            def initialize = @count = 1
+          end
+        RUBY
+        File.write("sig/sigfactory/cart.rbs", "class BaseCart\n  def count=: [V] (V) -> V\nend\nclass Cart < BaseCart\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @count: Integer\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review @count of Cart: can count= store a value outside Integer?"
+      end
+    end
+  end
+
+  def test_writers_reach_descendants_and_mixin_hosts_but_not_siblings
+    Dir.mktmpdir do |root|
+      %w[include prepend].product(["Store", "Bridge"]).each do |mix, via|
+        File.write(File.join(root, "models.rb"), <<~RUBY)
+          module Shop
+            module Store; end
+            module Bridge; #{mix} Store; end
+            class Parent; end
+            class Cart < Parent; #{mix} #{via}; end
+            class Child < Cart; end
+            class Sibling < Parent; end
+          end
+          module Store; end
+        RUBY
+        receivers = CheckHand.writer_receivers(root, ["models.rb"])
+        %w[Shop::Store Shop::Parent Shop::Cart Shop::Child Shop::Sibling Store].product(["Shop::Cart", "Shop::Child"]).each do |writer, store|
+          writers = { ["::#{writer}", :instance, :count=] => "generated" }
+          hand = { "cart.rbs" => "class #{store}\n  @count: Integer\n  @other: Integer\nend\n" }
+          reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand), receivers)
+          assert_equal %w[Shop::Sibling Store].include?(writer) ? 0 : 1, reviews.size, [mix, via, writer, store].inspect
+        end
+      end
+    end
+  end
+
+  def test_a_writer_extended_onto_the_class_writes_its_class_instance_variable
+    Dir.mktmpdir do |root|
+      forms = ["class << Cart; include Store; end", "class << Cart; prepend Store; end",
+               "Cart.extend Store", "Cart.singleton_class.include Store",
+               "class Cart; class << self; include Store; end; end", "class Cart; extend Store; end",
+               "class Cart; self.singleton_class.include Store; end", "class Cart; (self.singleton_class).include Store; end",
+               "class Cart; (self).singleton_class.prepend(Store); end", "class Cart; singleton_class.include Store; end",
+               "class Cart; self.singleton_class.send(:include, Store); end", "(Cart).extend Store", "Cart.send(:extend, Store)"]
+      hand = { "hand.rbs" => "class Cart\n  self.@count: Integer\n  @count: Integer\nend\n" }
+      writers = { ["::Store", :instance, :count=] => "generated" }
+      forms.each do |form|
+        File.write(File.join(root, "app.rb"), "module Store; end; class Cart; end; #{form}")
+        receivers = CheckHand.writer_receivers(root, ["app.rb"])
+        reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand), receivers)
+        assert_equal 1, reviews.size, form
+        assert_includes reviews.first, "Cart itself"
+      end
+      links = []
+      CheckHand.overlay("sig/sigfactory/cart.rbs", "class Cart\n  extend Store\nend\n", Set.new, links:)
+      receivers = CheckHand.writer_receivers(root, [], links)
+      assert_equal 1, CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand), receivers).size
+    end
+  end
+
+  def test_generic_store_reviews_match_the_owner_variable_and_method_kind
+    types = ["String", "Integer?", "bool", "Array[String]"]
+    cases = types.product(["@value", "self.@value", "@other", "@@value"], [true, false])
+    hand = {}
+    writers = {}
+    expected = []
+    cases.each_with_index do |(type, key, singleton), i|
+      owner = "Item#{i}"
+      path = "sig/hand/item#{i}.rbs"
+      hand[path] = "class #{owner}\n  #{key}: #{type}\nend\n"
+      writers[["::#{owner}", singleton ? :singleton : :instance, :value=]] = "generated"
+      expected << path if key == (singleton ? "self.@value" : "@value")
+    end
+    reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand))
+    assert_equal expected.sort, reviews.map { _1.split(":").first }.sort
+  end
+
+  def test_generic_writers_can_bypass_a_handwritten_store_type
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/cart.rb", "class Cart\n  attr_writer :count\n  def initialize = @count = 1\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def count=: [Value] (Value) -> Value\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @count: Integer\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review @count of Cart: can count= store a value outside Integer?"
+      end
+    end
+  end
+
   def test_a_safe_call_on_a_literal_cannot_add_nil_to_a_boolean_result
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

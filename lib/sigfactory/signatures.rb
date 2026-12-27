@@ -83,12 +83,12 @@ module Sigfactory
     SINGULAR_METHODS = [
       ["%s", "() -> %{reads}"],
       ["%s=", "(%{target}?) -> %{target}?"],
-      ["build_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{target}"],
+      ["build_%s", "(?untyped attributes) ?{ (%{unsaved}) -> void } -> %{unsaved}"],
       # create_ gives the record whether its save wrote the row or not, and so
       # does create_!: an after_create that raises ActiveRecord::Rollback ends
       # the save without an error, and the record stays unsaved.
-      ["create_%s", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
-      ["create_%s!", "(?untyped attributes) ?{ (%{target}) -> void } -> %{unsaved}"],
+      ["create_%s", "(?untyped attributes) ?{ (%{unsaved}) -> void } -> %{unsaved}"],
+      ["create_%s!", "(?untyped attributes) ?{ (%{unsaved}) -> void } -> %{unsaved}"],
       ["reload_%s", "() -> %{target}?"],
       ["reset_%s", "() -> void"]
     ].freeze #: Array[[String, String]]
@@ -126,7 +126,7 @@ module Sigfactory
     # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS = [
       ["%s", "() -> %{reader}"],
-      ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}])?"]
+      ["%s=", "(%{plain} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}]) -> (%{plain} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}])?"]
     ].freeze #: Array[[String, String]]
 
     # The names of the methods Rails makes for each attribute, alias, and
@@ -392,6 +392,14 @@ module Sigfactory
     # code of the app gives chosen columns where no signature shows it
     # (ProjectedScopes).
     PROJECTED = "projected " #: String
+    ASSOCIATION_WRITE = "association write " #: String
+    ASSOCIATION_TARGET = "association target " #: String
+    KEPT_RECORDS = "kept records " #: String
+
+    # The class of a collection that may hold a record with no row yet
+    # (KeptRecords). It is in RBS alone: the object is of the model's proxy.
+    PROXY_NAME = "ActiveRecord_Associations_CollectionProxy" #: String
+    KEPT_PROXY = "ActiveRecord_Associations_UnsavedCollectionProxy" #: String
 
     # The key, among what the app's files write, of a model whose values
     # before a change some text reads (EarlierValues).
@@ -405,6 +413,30 @@ module Sigfactory
     # with many others (ModelLists).
     LISTED = "listed " #: String
 
+    # The associations that may hold another value in memory than the row's.
+    # @rbs written: Hash[String, String]
+    #: (Hash[String, String]) -> Array[String]
+    def self.memory_associations(written)
+      written.keys.filter_map { |key| [ASSOCIATION_WRITE, ASSOCIATION_TARGET, KEPT_RECORDS].find { key.start_with?(_1) }&.then { key.delete_prefix(_1) } }.uniq
+    end
+
+    # What the reader of each such association gives of a loaded record.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.loaded_reads(facts, written)
+      members = memory_associations(written).to_set
+      facts.models.flat_map do |model|
+        model.associations.filter_map do |one|
+          next unless members.include?("#{model.name}##{one.name}")
+          next ["#{model.name}##{one.name}", one.held ? "::#{one.model}" : "::#{one.model}?"] unless one.collection
+
+          reads = facts.model(one.model.to_s)&.key_attribute&.reads
+          ["#{model.name}##{one.ids}", "::Array[#{reads}]"] if one.ids && reads
+        end
+      end.to_h
+    end
+
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
     # to give whole records for each model that is read with chosen columns.
@@ -414,10 +446,16 @@ module Sigfactory
     def self.unsettled(facts, written)
       changed = written.keys.filter_map { _1.delete_prefix(CHANGED).split("#", 2) if _1.start_with?(CHANGED) }.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
       projected = projections(facts, written)
-      return facts if changed.empty? && projected.empty?
+      edited = written.keys.filter_map { _1.delete_prefix(ASSOCIATION_WRITE) if _1.start_with?(ASSOCIATION_WRITE) }.to_set
+      return facts if changed.empty? && projected.empty? && edited.empty?
 
       facts.with(models: facts.models.map do |model|
         model = model.with(untyped: [*model.untyped, Facts::Untyped.new(subject: "grouped relation", reason: projected.fetch(model.name), fix: nil, library: nil)]) if projected.key?(model.name)
+        unless edited.empty?
+          model = model.with(associations: model.associations.map do |one|
+            edited.include?("#{model.name}##{one.name}") ? one.with(held: false) : one
+          end)
+        end
         names = changed[model.name] or next model
         names += model.aliases.filter_map { |name, target| target if names.include?(name) }
         open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
@@ -1474,6 +1512,14 @@ module Sigfactory
     #: (Contracts::Member, Array[Facts::Parameter]) -> Contracts::Member
     def self.fitted(member, parameters)
       shape = Signatures.parameters(parameters)
+      # One reviewed body forwards a list of hashes and a block. The
+      # single-argument body calls to_h on its only argument and never
+      # yields. Ruby still accepts the block in either case.
+      if member.method_name == "ActionController::Parameters#merge" &&
+         shape == member.shape && shape == "(untyped other_hash)" &&
+         member.type == "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters"
+        return member.with(type: member.type.sub("(*untyped)", "(untyped)"))
+      end
       return member if shape == member.shape
 
       whole = member.shape.delete_prefix("(").delete_suffix(")").split(", ")
@@ -1542,7 +1588,12 @@ module Sigfactory
         end
         stage = [stage, { "opt" => 1, "rest" => 2 }.fetch(parameter.kind, 0)].max
       end
-      positional = ["*untyped"] unless spellable
+      unless spellable
+        # A trailing required argument still sets a minimum. The fallback
+        # has no names or types to bind, so count it before the rest.
+        minimum = stage == 2 ? parameters.count { _1.kind == "req" } : 0
+        positional = Array.new(minimum, "untyped") << "*untyped"
+      end
       options.each do |keyword, type|
         next if keywords.key?(keyword)
 
@@ -1588,6 +1639,7 @@ module Sigfactory
       # @rbs @unextended: bool?
       # @rbs @standard: Array[Facts::Outside]
       # @rbs @outside: Set[String]
+      # @rbs @kept_models: Set[String]?
       # @rbs @library: Hash[String, Facts::Outside]
       # @rbs @facts: Facts
       # @rbs @models: Hash[String, Model]
@@ -2870,6 +2922,21 @@ module Sigfactory
       # @rbs model: String
       #: (String) -> String?
       def earlier_read(model) = @written[EARLIER + model]
+
+      # The association cache can outlive a failed save or a build.
+      #: (String, String) -> bool
+      def pending_association?(model, name) = @written.key?("#{ASSOCIATION_TARGET}#{model}##{name}")
+
+      # Whether a text may put a record with no row into the collection.
+      #: (String, String) -> bool
+      def kept_records?(model, name) = @written.key?("#{KEPT_RECORDS}#{model}##{name}")
+
+      # Whether some collection of the model's records may hold such a one.
+      #: (String) -> bool
+      def kept_model?(model)
+        kept = @kept_models ||= @facts.models.flat_map { |one| one.associations.filter_map { |each| each.model if each.collection && kept_records?(one.name, each.name) } }.to_set #: Set[String]
+        kept.include?(model)
+      end
 
       # Where a text of the app may read the list of columns a relation was
       # given (EarlierValues.chosen_list).
@@ -5763,7 +5830,7 @@ module Sigfactory
         # mixes into every model, as the model's own object does.
         return !@facts.model(owner).nil? if singleton || !@facts.model(owner).nil?
 
-        made = owner[/\A(.+)::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy)\z/, 1]
+        made = owner[/\A(.+)::ActiveRecord_(?:Relation|AssociationRelation|Associations_(?:Unsaved)?CollectionProxy)\z/, 1]
         !made.nil? && !@facts.model(made).nil?
       end
 
@@ -6667,7 +6734,7 @@ module Sigfactory
 
         singleton = member.owner.end_with?(SINGLETON)
         held = member.owner.delete_suffix(SINGLETON)
-        made = held[/::ActiveRecord_(Relation|AssociationRelation|Associations_CollectionProxy)\z/, 1]
+        made = held[/::ActiveRecord_(Relation|AssociationRelation|Associations_(?:Unsaved)?CollectionProxy)\z/, 1]
         model = singleton == made.nil? ? @facts.model(held.delete_suffix("::ActiveRecord_#{made}")) : nil
         return nil unless model
 
@@ -7483,6 +7550,15 @@ module Sigfactory
       #: (String) -> String?
       def earlier_read(model) = @writer.earlier_read(model)
 
+      #: (String, String) -> bool
+      def pending_association?(model, name) = @writer.pending_association?(model, name)
+
+      #: (String, String) -> bool
+      def kept_records?(model, name) = @writer.kept_records?(model, name)
+
+      #: (String) -> bool
+      def kept_model?(model) = @writer.kept_model?(model)
+
       # As the writer says.
       #: () -> String?
       def chosen_list = @writer.chosen_list
@@ -8267,11 +8343,11 @@ module Sigfactory
     # A type that can also be nil. untyped already can.
     # @rbs type: String
     #: (String) -> String
-    def self.optional(type) = type == "untyped" ? type : "#{group(type)}?"
+    def self.optional(type) = type == "untyped" || type.match?(/\A[\w:]+\?\z/) ? type : "#{group(type)}?"
 
     # @rbs type: String
     #: (String) -> String
-    def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\z/) ? type : "(#{type})"
+    def self.group(type) = type == "untyped" || type.match?(/\A[\w:]+\??\z/) ? type : "(#{type})"
 
     # Whether a column can read nil. One that holds no nil can too when
     # Active Record decodes it as an enum: the decoder gives nil for a
@@ -8759,6 +8835,51 @@ module Sigfactory
       text.include?("::#{model}") || text.include?("self") ? UNTYPED_METHOD : nil
     end
 
+    # The overloads of a method of a collection where each record it gives,
+    # or hands its block, may have no row yet, or nil where it gives none.
+    # What the method takes stays as it is, and so does self.
+    # @rbs text: String
+    # @rbs model: String
+    # @rbs values: bool -- the method gives a list of the records' values
+    #: (String, String, ?values: bool) -> String?
+    def self.kept_type(text, model, values: false)
+      record = RBS::Parser.parse_type("::#{model}") or return
+      unsaved = RBS::Parser.parse_type("(#{unsaved(model)})") or return
+      _, _, declarations = RBS::Parser.parse_signature("class X\n  def x: #{text}\nend\n")
+      holder = declarations.fetch(0)
+      method = holder.members.fetch(0) if holder.is_a?(RBS::AST::Declarations::Class)
+      return unless method.is_a?(RBS::AST::Members::MethodDefinition)
+
+      types = method.overloads.map(&:method_type)
+      read = types.map do |type|
+        block = type.block&.map_type { kept_records(_1, record, unsaved) }
+        returns = kept_records(type.type.return_type, record, unsaved)
+        returns = returns.map_type { unset(_1) } if values && returns.respond_to?(:map_type)
+        type.update(type: type.type.with_return_type(returns), block:)
+      end
+      read.map(&:to_s) == types.map(&:to_s) ? nil : read.join(" | ")
+    end
+
+    # @rbs type: RBS::Types::t
+    # @rbs record: RBS::Types::t
+    # @rbs unsaved: RBS::Types::t
+    #: (RBS::Types::t, RBS::Types::t, RBS::Types::t) -> RBS::Types::t
+    def self.kept_records(type, record, unsaved)
+      return unsaved if type == record
+      return type if type == unsaved || !type.respond_to?(:map_type)
+
+      type.map_type { kept_records(_1, record, unsaved) }
+    end
+
+    # The type of a value that a record with no row may lack.
+    # @rbs type: RBS::Types::t
+    #: (RBS::Types::t) -> RBS::Types::t
+    def self.unset(type)
+      return type.map_type { unset(_1) } if type.is_a?(RBS::Types::Tuple)
+
+      type.is_a?(RBS::Types::Optional) || type.is_a?(RBS::Types::Bases::Any) ? type : RBS::Types::Optional.new(type:, location: nil)
+    end
+
     # Any arguments and a block of any kind, and untyped back.
     UNTYPED_METHOD = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped" #: String
 
@@ -8875,6 +8996,7 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES = { "select" => SELECTS, "group" => READS, "order" => ORDERS, "reorder" => ORDERS }.freeze #: Hash[String, String]
 
+      # @rbs @on_proxy: Array[String]?
       # @rbs @model: Facts::Model
       # @rbs @facts: Facts
       # @rbs @skeleton: Skeleton
@@ -9040,14 +9162,49 @@ module Sigfactory
           class #{@proxy} < ::#{PROXY}
           #{indent(relation_mixins)}
 
-          #{indent([*query(:proxy), *proxy_methods].compact)}
+          #{indent(on_proxy)}
           end
 
-          interface #{@name}::_WhereChain
+          #{kept_proxy}interface #{@name}::_WhereChain
           #{indent(query(:where_chain).compact)}
           end#{scope_extensions.map { "\n\n#{_1}" }.join}
         RBS
       end
+
+      #: () -> Array[String]
+      def on_proxy = @on_proxy ||= [*query(:proxy), *proxy_methods].compact
+
+      # The proxy of a collection that may hold a record with no row yet:
+      # what it gives from memory is such a record. The methods that ask the
+      # database keep the type of a saved one.
+      #: () -> String
+      def kept_proxy
+        return "" unless @skeleton.kept_model?(@model.name)
+
+        methods = on_proxy.filter_map do |line|
+          name = line[DECLARED, 1] or next
+          next if FROM_DATABASE.include?(name)
+
+          type = line.sub(DECLARED, "").strip
+          read = Signatures.kept_type(type, @model.name, values: MEMORY_VALUES.include?(name)) or next
+          "def #{name}: #{read}"
+        end
+        <<~RBS
+          class #{@name}::#{KEPT_PROXY} < #{@proxy}
+          #{indent(["include ::Enumerable[(#{Signatures.unsaved(@model.name)})]"])}
+
+          #{indent(methods)}
+          end
+
+        RBS
+      end
+
+      # The proxy's methods that read a row, whatever the collection holds.
+      FROM_DATABASE = %w[find_by find_by! find_signed find_signed! find_by_token_for find_by_token_for! find_sole_by destroy_by].freeze #: Array[String]
+
+      # The ones that give values of the records, read from memory once the
+      # collection is loaded.
+      MEMORY_VALUES = %w[pluck ids].freeze #: Array[String]
 
       # Whether no relation of the model can carry an extending module into
       # a merge, but one that only adds names no relation and no model
@@ -9558,9 +9715,10 @@ module Sigfactory
         # validation and the row may be older than it. Where the database
         # does hold it, the reader is nil only until the row is written,
         # which is the state the unsaved interface speaks of.
+        unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
         reads = association.held ? target : "#{target}?"
+        reads = "#{unsaved}?" if @skeleton.pending_association?(@model.name, association.name)
         methods.map do |pattern, type|
-          unsaved = "(#{target} & #{Signatures.unsaved_interface(target.delete_prefix("::"))})"
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
@@ -9583,7 +9741,7 @@ module Sigfactory
           return ids ? methods + [define(ids, ["() -> untyped"]), define("#{ids}=", ["(untyped) -> untyped"])] : methods
         end
 
-        proxy = "#{target}::ActiveRecord_Associations_CollectionProxy"
+        proxy = "#{target}::#{@skeleton.kept_records?(@model.name, association.name) ? KEPT_PROXY : PROXY_NAME}"
         extensions = association.extensions.filter_map do |name|
           if @skeleton.known?(name)
             "::#{name}"
@@ -9593,7 +9751,7 @@ module Sigfactory
         end
         reader = extensions.empty? ? proxy : "(#{[proxy, *extensions].join(" & ")})"
         methods = COLLECTION_METHODS.map do |pattern, type|
-          define(format(pattern, association.name), [format(type, proxy: proxy, target: target, reader: reader)])
+          define(format(pattern, association.name), [format(type, plain: "#{target}::#{PROXY_NAME}", target: target, reader: reader)])
         end
         return methods unless ids
 
@@ -9603,7 +9761,8 @@ module Sigfactory
         # the keys. The checker types `record.ids = keys` as the keys, as
         # Ruby gives them, so the result is read only by a call such as send.
         # Like replace, it gives nil when a callback rolls its transaction back.
-        methods + [define(ids, ["() -> ::Array[#{key_reads}]"]), define("#{ids}=", ["(::Array[#{key_writes}]) -> ::Array[#{target}]?"])]
+        id_reads = @skeleton.kept_records?(@model.name, association.name) ? Signatures.optional(key_reads) : key_reads
+        methods + [define(ids, ["() -> ::Array[#{id_reads}]"]), define("#{ids}=", ["(::Array[#{key_writes}]) -> ::Array[#{target}]?"])]
       end
 
       # @rbs pattern: String

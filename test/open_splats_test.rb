@@ -1,10 +1,49 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "tmpdir"
+require "sigfactory/cli"
 require "sigfactory/refusals/open_splats"
 
 # A call that hands on a list or a hash of a size its text does not show.
 class OpenSplatsTest < Minitest::Test
+  def test_a_literal_splat_can_be_checked_as_the_arguments_it_hands_on
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        valid = ["1", "2", "0", "-1", "99", "100", "0xff", "0b11", "123_456", "0o7"]
+        invalid = ["'text'", ":symbol", "nil", "false", "true", "1.5", "1, 2", "1, 2, 3", "1, nil", "nil, nil"]
+        cases = valid + invalid
+        methods = cases.each_index.map { |i| "  def item#{i}: () -> untyped" }
+        bodies = cases.map.with_index { |value, i| "  def item#{i} = read(*[#{value}])" }
+        # A malformed rewrite of either legal call would discard all
+        # other changes in this file, including the excess arguments.
+        methods.concat(["  def plain: () -> Integer", "  def spaced: () -> Integer"])
+        File.write("sig/box.rbs", ["class Box", "  def read: (Integer) -> Integer", *methods, "end"].join("\n"))
+        bodies.concat(["  def plain = read(*[1,],)", "  def spaced = read(*[1 , ] , )"])
+        source = ["class Box", *bodies, "end"].join("\n")
+        File.write("lib/box.rb", source)
+        project = Sigfactory::Project.open(root)
+        cli = Sigfactory::CLI.new(root: root)
+        after = cli.send(:in_other_forms, project, false, [])
+        expected = invalid.each_index.map { |i| i + valid.size + 2 }
+        assert_equal expected, after.map { |row, _| row.line }.uniq.sort, after.map(&:first).join("\n")
+        assert_equal source, File.read("lib/box.rb")
+      end
+    end
+  end
+
+  def test_literal_splats_leave_uncertain_lists_and_other_arguments_alone
+    ["read(*items)", "read(*[value])", "read(*[1, *rest])", "read(1, *[2])", "read(*[{}])",
+     "read(*[])", "read(*[1, value],)", "read(*[1], flag: true)", "read(*[\n1])"].each do |source|
+      assert_nil Sigfactory::OpenSplats.explicit(source), source
+    end
+    assert_equal "read(  1  ,)", Sigfactory::OpenSplats.explicit("read(*[1,],)")
+    assert_equal "read(  '船'  ,)", Sigfactory::OpenSplats.explicit("read(*['船',],)")
+    assert_equal "読(  1 )", Sigfactory::OpenSplats.explicit("読(*[1])")
+  end
+
   # The place of the diagnostic is written as «name».
   def unknown?(text, id, message)
     at = text.index("«")

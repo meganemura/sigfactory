@@ -79,7 +79,7 @@ module Sigfactory
 
     # The classes of what holds its elements itself.
     LISTS = %w[Array Set].freeze #: Array[String]
-    RELATION = /\A::(?:[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy)#|ActiveRecord::)/ #: Regexp
+    RELATION = /\A::(?:[\w:]+::ActiveRecord_(?:Relation|AssociationRelation|Associations_(?:Unsaved)?CollectionProxy)#|ActiveRecord::)/ #: Regexp
 
     # The questions that say a relation holds a record, and that it holds
     # none.

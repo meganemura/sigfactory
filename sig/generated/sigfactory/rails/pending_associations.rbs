@@ -1,0 +1,37 @@
+# Generated from lib/sigfactory/rails/pending_associations.rb with RBS::Inline
+
+module Sigfactory
+  # A foreign key constrains the saved row, not pending edits to the
+  # object. Use the key name rather than the receiver spelling: another
+  # local, an argument or a form can write to that same object.
+  module PendingAssociations
+    BULK: Array[Symbol]
+
+    SINGLE: Array[Symbol]
+
+    SENDS: Array[Symbol]
+
+    # : (Prism::Node?) -> String?
+    def self.key: (Prism::Node?) -> String?
+
+    # : (Prism::Node?) -> Array[String?]
+    def self.keys: (Prism::Node?) -> Array[String?]
+
+    # The nil key denotes a bulk write whose keys are unknown.
+    # : (Prism::CallNode) -> Array[String?]
+    def self.written: (Prism::CallNode) -> Array[String?]
+
+    # Each writer that some name of the pending keys can stand for.
+    # : (Array[Facts::Model]) -> Array[String]
+    def self.writers: (Array[Facts::Model]) -> Array[String]
+
+    # A class that answers the writer itself keeps the value on itself, as
+    # `Current.user = user` does, so no record is written there. `apart`
+    # has the last names of such classes, by the writer.
+    # : (Prism::Node?, String, Hash[String, Set[String]]) -> bool
+    def self.apart?: (Prism::Node?, String, Hash[String, Set[String]]) -> bool
+
+    # : (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
+  end
+end
