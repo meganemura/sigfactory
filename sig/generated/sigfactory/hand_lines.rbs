@@ -150,8 +150,8 @@ module Sigfactory
     # @rbs singleton: bool
     # @rbs path: String
     # @rbs seen: Seen
-    # : (String, untyped, bool, String, Seen) -> Array[Line?]
-    def self.method_lines: (String, untyped, bool, String, Seen) -> Array[Line?]
+    # : (String, untyped, bool, String, Seen, in_module: bool) -> Array[Line?]
+    def self.method_lines: (String, untyped, bool, String, Seen, in_module: bool) -> Array[Line?]
 
     # nil for a line that claims nothing.
     # @rbs type: untyped

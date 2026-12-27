@@ -268,7 +268,9 @@ module Sigfactory
           name = member.ivar_name == false ? nil : (member.ivar_name || "@#{member.name}").to_s
           name ? [line(member.type, "#{name} of #{owner}", path, seen.written(owner, name, member.kind == :singleton))] : []
         when RBS::AST::Members::MethodDefinition
-          (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_lines(owner, member, singleton, path, seen) }
+          (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map do |singleton|
+            method_lines(owner, member, singleton, path, seen, in_module: decl.is_a?(RBS::AST::Declarations::Module))
+          end
         else members(member, owner, path, seen)
         end
       end
@@ -282,18 +284,21 @@ module Sigfactory
     # @rbs singleton: bool
     # @rbs path: String
     # @rbs seen: Seen
-    #: (String, untyped, bool, String, Seen) -> Array[Line?]
-    def self.method_lines(owner, member, singleton, path, seen)
+    #: (String, untyped, bool, String, Seen, in_module: bool) -> Array[Line?]
+    def self.method_lines(owner, member, singleton, path, seen, in_module:)
       name = member.name.to_s
+      dual = member.kind == :singleton_instance
       results = seen.results(owner, name, singleton)
+      # module_function and extend self can expose one instance body on
+      # both sides. Never replace an explicit singleton definition.
+      results = seen.results(owner, name, false) if in_module && dual && singleton && results.empty?
       function = member.overloads.first&.method_type&.type
-      return [] if results.empty? || member.overloads.size != 1 || !function.is_a?(RBS::Types::Function)
+      return [] if (results.empty? && !dual) || member.overloads.size != 1 || !function.is_a?(RBS::Types::Function)
 
       whose = "#{owner}#{singleton ? "." : "#"}#{name}"
       ends = results.flat_map { |result| [[result.path, result.line, result.body], *result.returns.map { [result.path, result.line, _1] }] } #: Array[[String, Integer, String]]
       # Nothing reads what initialize gives, and void says that nothing may.
-      found = name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
-      dual = member.kind == :singleton_instance && !seen.results(owner, name, true).empty?
+      found = results.empty? || name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
       (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
         default = (number < function.required_positionals.size ? [] : results.filter_map { seen.default(_1, number) }) #: Array[[String, Integer, String]]
         found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton, dual) { _1.arguments[number]&.last })
@@ -415,14 +420,12 @@ module Sigfactory
         key = name == "initialize" ? "::#{owner}.new" : "::#{owner}#{singleton ? "." : "#"}#{name}"
         calls = @calls.fetch(key, [])
         if dual && name != "initialize"
-          # A self?. declaration can give the checker an instance method
-          # name even when the receiver is the class object itself.
-          receiver = "singleton(::#{owner})"
-          if singleton
-            calls += @calls.fetch("::#{owner}##{name}", []).select { _1.receiver_type == receiver && !_1.reached.include?(key) }
-          else
-            calls = calls.reject { _1.receiver_type == receiver }
-          end
+          # A shared declaration can give both calls the same method name.
+          # Keep both possibilities for self, subclasses and union types.
+          other = "::#{owner}#{singleton ? "#" : "."}#{name}"
+          calls += @calls.fetch(other, []).reject { _1.reached.include?(key) }
+          opposite = singleton ? "::#{owner}" : "singleton(::#{owner})"
+          calls = calls.reject { _1.receiver_type == opposite }
         end
         calls.filter_map { |call| (type = given.call(call)) && [call.path, call.line, type] }
       end
