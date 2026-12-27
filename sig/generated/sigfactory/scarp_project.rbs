@@ -350,7 +350,7 @@ module Sigfactory
     # : () -> DeclaredOverloads
     def declared_overloads: () -> DeclaredOverloads
 
-    # Missing files and syntax errors give no observations in the last check.
+    # A typed file can still contain a section where the checker stopped.
     # : (Array[String]) -> Array[String]
     def unchecked_sources: (Array[String]) -> Array[String]
 

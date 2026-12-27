@@ -1208,7 +1208,7 @@ module Sigfactory
         lines = HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
         unchecked = project.unchecked_sources(files)
         unless unchecked.empty?
-          warning = "Preview could not check #{count(unchecked.size, "Ruby file")}. Observations may be missing."
+          warning = "Preview could not fully check #{count(unchecked.size, "Ruby file")}. Observations may be missing."
           @err.puts warning
           note = "#{note} #{warning}"
         end

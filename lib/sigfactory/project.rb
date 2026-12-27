@@ -1518,7 +1518,10 @@ module Sigfactory
     # Report gaps in the last check without checking again or rebuilding calls.
     #: (Array[String]) -> Array[String]
     def unchecked_sources(paths)
-      paths.reject { |path| !@failed.key?(path) && @checked[Pathname(path)]&.typing }
+      paths.reject do |path|
+        typing = @checked[Pathname(path)]&.typing
+        typing && !@failed.key?(path) && typing.errors.none? { _1.diagnostic_code == UNEXPECTED }
+      end
     end
 
     # The files as the calls JSON of a rename tool reads them: each file's

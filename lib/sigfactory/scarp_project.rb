@@ -890,11 +890,16 @@ module Sigfactory
       (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, Inputs.text(File.join(@root, _1))] }))
     end
 
-    # Missing files and syntax errors give no observations in the last check.
+    # A typed file can still contain a section where the checker stopped.
     #: (Array[String]) -> Array[String]
     def unchecked_sources(paths)
       files = @files || {}
-      paths.reject { |path| (file = files[path]) && file["kind"] == "ruby" && file["status"] == "typed" }
+      paths.reject do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" &&
+          file.fetch("unchecked").none? { _1["reason"] == "unexpected_error" } &&
+          file.fetch("diagnostics").none? { _1["code"] == UNEXPECTED }
+      end
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

@@ -57,13 +57,31 @@ class LeakPreviewTest < Minitest::Test
       report = JSON.parse(out)
       assert_equal false, report.fetch("complete")
       assert_equal ["lib/broken.rb"], report.fetch("unchecked_files")
-      assert_includes report.fetch("notice"), "could not check 1 Ruby file"
-      assert_includes err, "could not check 1 Ruby file"
+      assert_includes report.fetch("notice"), "could not fully check 1 Ruby file"
+      assert_includes err, "could not fully check 1 Ruby file"
       assert_equal ["unverified", "unverified"], report.fetch("claims").map { _1.fetch("status") }
       status, out, err = Shop.sigfactory(dir, *args)
       assert_equal 0, status, err
       assert_includes out, "Unchecked: lib/broken.rb"
       refute_includes out, "Unchecked: lib/desk.rb"
+    end
+  end
+
+  def test_duplicate_methods_can_stop_checks_inside_typed_files
+    example do |dir|
+      generated = File.join(dir, "sig/sigfactory/desk.rbs")
+      FileUtils.mkdir_p(File.dirname(generated))
+      text = "class Desk\n  def label: (String item) -> Integer\nend\n"
+      File.write(generated, text)
+      File.write(File.join(dir, "lib/use.rb"), "Desk.new.label(1)\n")
+      File.write(File.join(dir, "lib/other.rb"), "1 + 'wrong'\n")
+      status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "--json")
+      assert_equal 0, status, err
+      report = JSON.parse(out)
+      assert_equal %w[lib/desk.rb lib/use.rb], report.fetch("unchecked_files")
+      assert_includes err, "could not fully check 2 Ruby files"
+      assert_equal false, report.fetch("complete")
+      assert_equal text, File.read(generated)
     end
   end
 

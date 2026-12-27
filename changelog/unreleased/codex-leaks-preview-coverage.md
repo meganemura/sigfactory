@@ -1,1 +1,1 @@
-- Assumption previews list Ruby files the checker could not check, including paths in the JSON unchecked_files field.
+- Assumption previews list Ruby files the checker could not fully check, including paths in the JSON unchecked_files field.
