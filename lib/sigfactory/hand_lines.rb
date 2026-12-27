@@ -293,13 +293,14 @@ module Sigfactory
       ends = results.flat_map { |result| [[result.path, result.line, result.body], *result.returns.map { [result.path, result.line, _1] }] } #: Array[[String, Integer, String]]
       # Nothing reads what initialize gives, and void says that nothing may.
       found = name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
+      dual = member.kind == :singleton_instance && !seen.results(owner, name, true).empty?
       (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
         default = (number < function.required_positionals.size ? [] : results.filter_map { seen.default(_1, number) }) #: Array[[String, Integer, String]]
-        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton) { _1.arguments[number]&.last })
+        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton, dual) { _1.arguments[number]&.last })
       end
       function.required_keywords.merge(function.optional_keywords).each do |keyword, param|
         default = (function.optional_keywords.key?(keyword) ? results.filter_map { seen.default(_1, keyword) } : []) #: Array[[String, Integer, String]]
-        found << line(param.type, "#{keyword} of #{whose}", path, default + seen.passed(owner, name, singleton) { _1.keywords[keyword.to_s] })
+        found << line(param.type, "#{keyword} of #{whose}", path, default + seen.passed(owner, name, singleton, dual) { _1.keywords[keyword.to_s] })
       end
       found
     end
@@ -409,10 +410,21 @@ module Sigfactory
       # @rbs name: String
       # @rbs singleton: bool
       # @rbs &given: (Parameters::Call) -> String?
-      #: (String, String, bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
-      def passed(owner, name, singleton, &given)
+      #: (String, String, bool, ?bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
+      def passed(owner, name, singleton, dual = false, &given)
         key = name == "initialize" ? "::#{owner}.new" : "::#{owner}#{singleton ? "." : "#"}#{name}"
-        @calls.fetch(key, []).filter_map { |call| (type = given.call(call)) && [call.path, call.line, type] }
+        calls = @calls.fetch(key, [])
+        if dual && name != "initialize"
+          # A self?. declaration can give the checker an instance method
+          # name even when the receiver is the class object itself.
+          receiver = "singleton(::#{owner})"
+          if singleton
+            calls += @calls.fetch("::#{owner}##{name}", []).select { _1.receiver_type == receiver && !_1.reached.include?(key) }
+          else
+            calls = calls.reject { _1.receiver_type == receiver }
+          end
+        end
+        calls.filter_map { |call| (type = given.call(call)) && [call.path, call.line, type] }
       end
     end
   end

@@ -484,7 +484,8 @@ module Sigfactory
       claims = HandLines.claims(signatures, true)
       resolved = guard_types(signatures)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
-      seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
+      # A self?. declaration gives two methods the same source position.
+      seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column, _1.subject], _1] }
       guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker
@@ -499,7 +500,7 @@ module Sigfactory
         end
         # The comparison at the attribute's column concerns storage only.
         accessor = %w[reader writer].include?(claim.kind)
-        line = seen[[claim.path, claim.line, claim.column]] unless accessor
+        line = seen[[claim.path, claim.line, claim.column, claim.subject]] unless accessor
         role = claim.kind
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         type = resolved.fetch([claim.path, claim.line, claim.column], "")

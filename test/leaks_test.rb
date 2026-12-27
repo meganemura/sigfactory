@@ -34,6 +34,26 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_shared_declaration_keeps_each_methods_return_site
+    rbs = "class Desk\n  def self?.label: () -> String\nend\n"
+    [["unknown", "'ok'", "Desk.label", 2], ["'ok'", "unknown", "Desk#label", 3]].each do |own, instance, method, line|
+      ruby = "class Desk\n  def self.label = #{own}\n  def label = #{instance}\nend\n"
+      status, rows, err, = leaks(ruby, rbs)
+      assert_equal 0, status, err
+      assert_equal [["the result of #{method}", "lib/desk.rb:#{line}"]], rows.map { _1.values_at(0, 2) }.uniq
+    end
+  end
+
+  def test_a_shared_declaration_keeps_a_class_call_with_the_class_method
+    ["", ":"].each do |suffix|
+      ruby = "class Desk\n  def self.label(item#{suffix}) = 'ok'\n  def label(item#{suffix}) = 'ok'\nend\nDesk.label(#{suffix.empty? ? 'unknown' : 'item: unknown'})\n"
+      rbs = "class Desk\n  def self?.label: (#{suffix.empty? ? 'String item' : 'item: String'}) -> String\nend\n"
+      status, rows, err, = leaks(ruby, rbs)
+      assert_equal 0, status, err
+      assert_equal ["item of Desk.label"], rows.select { _1[2] == "lib/desk.rb:5" }.map(&:first).uniq
+    end
+  end
+
   def test_a_class_object_write_is_not_an_absent_write
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk

@@ -219,8 +219,8 @@ module Sigfactory
       # @rbs name: String
       # @rbs singleton: bool
       # @rbs &given: (Parameters::Call) -> String?
-      # : (String, String, bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
-      def passed: (String, String, bool) { (Parameters::Call) -> String? } -> Array[[ String, Integer, String ]]
+      # : (String, String, bool, ?bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
+      def passed: (String, String, bool, ?bool) { (Parameters::Call) -> String? } -> Array[[ String, Integer, String ]]
     end
   end
 end
