@@ -24,3 +24,6 @@ Read `verification/contracts/README.md`, `docs/goals.md` and the contract README
 - Before review, boot Shop. On Steep and scarp, `sigfactory rbs` must type the control and withdraw the type for winning overrides on the class, parent or globally mixed-in module.
 - For `require`, vary the entry file and search order together. Shadow the helper or dependency on an existing path, prepend a path before or inside the helper, and try a later `require_relative` that removes the method. Check loaded files and final dispatch.
 - For nested defs installed by `module_exec` check the lexical key, host dispatch and a prepended override.
+- When fitting a contract to a single-argument implementation, an absent `&block` can mislead you into rejecting valid callers.
+  Try zero, one and two arguments with and without a block. Count yields separately from rejected calls.
+  Rails 8.1 `ActionController::Parameters#merge` accepts a block with one hash and ignores it, even on a conflicting key.
