@@ -310,10 +310,12 @@ module Sigfactory
     end
 
     # The facts as written, or nil when there are none this sigfactory can read.
-    #: () -> Facts?
-    def facts
+    #: (?Facts::Snapshot?) -> Facts?
+    def facts(snapshot = nil)
       path = File.join(@root, FACTS)
-      File.file?(path) ? Facts.load(path) : nil
+      return unless File.file?(path)
+
+      snapshot ? snapshot.read(path) : Facts.load(path)
     rescue Facts::Invalid
       nil
     end
@@ -990,8 +992,8 @@ module Sigfactory
     # brief says that the caller asks again, so a first boot may leave out
     # what takes most of its time (reflect).
     # @rbs brief: bool
-    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
-    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false)
+    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool, ?snapshot: Facts::Snapshot?) -> Facts
+    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false, snapshot: nil)
       unheld = @unheld
       raise BootFailed.new(unheld, "") if unheld
 
@@ -1000,7 +1002,7 @@ module Sigfactory
       # The text of a plain project is read again on every run: it costs a
       # parse of the checked files, as the outlines do, and boots nothing.
       return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
-      current = facts
+      current = facts(snapshot)
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)

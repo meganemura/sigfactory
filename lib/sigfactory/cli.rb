@@ -587,7 +587,8 @@ module Sigfactory
     # @rbs project: Project
     #: (Project) -> [Declarations, Facts]
     def declared_facts(project)
-      known = @workspace.facts
+      snapshot = Facts::Snapshot.new
+      known = @workspace.facts(snapshot)
       # A switch that changed since the facts were read changes what the app is
       # asked. The config's text says so before the boot, which then asks it
       # all at once. Where the app says otherwise, it is read again below.
@@ -596,7 +597,7 @@ module Sigfactory
       # With no facts, nearly every app is read a second time, for the
       # libraries that the first read names. So the first asks for little more.
       brief = known.nil? && !@workspace.plain?
-      facts = brief ? @workspace.fresh_facts(declared, **asked_of(project), brief: true) : fresh_facts(project, declared)
+      facts = brief ? @workspace.fresh_facts(declared, **asked_of(project), brief: true) : fresh_facts(project, declared, snapshot)
       return [declared, facts] unless read_as(project, facts) || brief
 
       declared = declarations(project)
@@ -645,9 +646,9 @@ module Sigfactory
 
     # @rbs project: Project
     # @rbs declared: Declarations
-    #: (Project, Declarations) -> Facts
-    def fresh_facts(project, declared)
-      facts = @workspace.fresh_facts(declared, **asked_of(project))
+    #: (Project, Declarations, ?Facts::Snapshot?) -> Facts
+    def fresh_facts(project, declared, snapshot = nil)
+      facts = @workspace.fresh_facts(declared, **asked_of(project), snapshot:)
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
       project.running(facts.file_owners)
