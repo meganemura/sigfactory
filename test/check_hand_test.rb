@@ -883,6 +883,7 @@ class CheckHandTest < Minitest::Test
         safe.concat(more.map { "[2]#{_1}" })
         %w[.dup .clone .dup.freeze .freeze.dup .clone.dup].each do |copy|
           missing.concat(["[2]#{copy}[1]", "[2].drop(1)#{copy}.first"])
+          missing.concat(["[[1].pop(0).first]#{copy}[0]", "[[1].pop(0).first]#{copy}.first"])
           safe.concat(["[2]#{copy}[0]", "[2]#{copy}.first"])
         end
         missing << "label = 'caf\u00e9'; [2][1]"

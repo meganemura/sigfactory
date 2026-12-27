@@ -554,8 +554,10 @@ module CheckHand
     end
     return false unless list.is_a?(Prism::ArrayNode)
 
-    # A splat may be empty. Count only the elements always present.
-    size = list.elements.count { !_1.is_a?(Prism::SplatNode) }
+    # An in-bounds element can itself come from a nilable read.
+    return false unless list.elements.all? { |item| literal_key(item) && !unwrapped(item).is_a?(Prism::NilNode) }
+
+    size = list.elements.size
     return size.positive? unless index
 
     index = unwrapped(index)
