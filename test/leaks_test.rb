@@ -829,6 +829,27 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_only_an_unbounded_method_variable_accepts_any_writer_input
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_writer :label, :color, :title, :width
+      end
+    RUBY
+      class Desk[Item]
+        def label=: [Value] (Value value) ?{ (?) -> untyped } -> Value
+        def color=: [Value < String] (Value value) -> Value
+        def title=: (Item value) -> Item
+        def width=: [Value] (Value value) -> Integer
+      end
+    RBS
+    assert_equal 0, status, err
+    subjects = found.map(&:first)
+    refute_includes subjects, "value of Desk#label="
+    assert_includes subjects, "value of Desk#color="
+    assert_includes subjects, "value of Desk#title="
+    assert_includes subjects, "the result of Desk#width="
+  end
+
   def test_only_the_matching_writers_first_argument_explains_its_result
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk

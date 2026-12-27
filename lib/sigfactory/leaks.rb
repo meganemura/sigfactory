@@ -451,6 +451,29 @@ module Sigfactory
       :openings #: Hash[String, String]
     )
 
+    # A method's own unbounded variable accepts the value supplied at
+    # this call. A receiver parameter or a bounded variable need not.
+    #: (HandLines::Claim, RBS::Source::RBS) -> bool
+    def self.free_writer_input?(claim, source)
+      locator = RBS::Locator.new(buffer: source.buffer, dirs: source.directives, decls: source.declarations)
+      nodes = locator.find(line: claim.line, column: claim.column)
+      method = nodes.grep(RBS::MethodType).first
+      return false unless method.is_a?(RBS::MethodType) && method.type_params.one?
+
+      variable = method.type_params.first
+      return false if variable.upper_bound_type || variable.name.to_s != claim.type
+
+      function = method.type
+      return false unless function.is_a?(RBS::Types::Function) && function.required_positionals.one?
+
+      return false unless function.each_param.one? && !function.forwarding
+      block = method.block
+      return false if block && (block.required || !block.type.is_a?(RBS::Types::UntypedFunction) || !block.type.return_type.is_a?(RBS::Types::Bases::Any))
+
+      input = function.required_positionals.first.type
+      input.is_a?(RBS::Types::Variable) && input.name == variable.name && function.return_type == input
+    end
+
     # Match the resolved type back to the original declaration by its
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
@@ -497,6 +520,9 @@ module Sigfactory
       entries = [] #: Array[[HandLines::Claim, String]]
       first_arguments = nil #: Hash[[String, String, bool], Array[HandLines::Claim]]?
       leaks = claims.flat_map do |claim|
+        if claim.kind == "argument" && claim.number == 0 && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
+          next [] if free_writer_input?(claim, HandLines.source(claim.path, sources.fetch(claim.path)))
+        end
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
           by_writer = first_arguments ||= claims.select { _1.kind == "argument" && _1.number == 0 }.group_by do |input|
             [input.owner, input.name, input.singleton] #: [String, String, bool]

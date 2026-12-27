@@ -220,6 +220,11 @@ module Sigfactory
       def members: () -> [ :variables, :openings ]
     end
 
+    # A method's own unbounded variable accepts the value supplied at
+    # this call. A receiver parameter or a bounded variable need not.
+    # : (HandLines::Claim, RBS::Source::RBS) -> bool
+    def self.free_writer_input?: (HandLines::Claim, RBS::Source::RBS) -> bool
+
     # Match the resolved type back to the original declaration by its
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
