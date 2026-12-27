@@ -81,6 +81,15 @@ class SelfNotesTest < Minitest::Test
     end
   end
 
+  def test_the_same_source_can_gain_and_lose_a_self_type
+    text = "# #{"." * 210}\nclass Slip\n  def go\n    me = self\n    run { me.zed }\n    1\n  end\nend\n"
+    known = { "<self:Slip>" => "::Slip" }.to_proc
+    assert_same text, Sigfactory::SelfNotes.noted(text, ->(_) {})
+    assert_equal text.sub("= self", "= self # @type var me: ::Slip"), Sigfactory::SelfNotes.noted(text, known)
+    text.sub!("class Slip", "class Other")
+    assert_same text, Sigfactory::SelfNotes.noted(text, known)
+  end
+
   # A def that a signature of the app's own declares may have to return
   # `self`, and `done = me.itself` is the class with a note for the def. So
   # the note stands on the line of the block, or nowhere.

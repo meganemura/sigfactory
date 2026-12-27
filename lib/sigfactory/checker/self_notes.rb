@@ -60,7 +60,7 @@ module Sigfactory
     def self.noted(text, instance_of)
       return text unless text.match?(/=\s*self\b/)
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return text unless result.success?
 
       comments = result.comments.to_h { [_1.location.start_line, _1.location.slice] }
@@ -71,7 +71,7 @@ module Sigfactory
       notes = {} #: Hash[Integer, String]
       owned(result.value, nil, false, instance_of, told).each { |each| notes.merge!(notes_of(each, comments, lines)) }
       notes.each { |line, note| lines[line - 1] = lines.fetch(line - 1).sub(/[ \t]*(\r?\n)?\z/) { " # @type var #{note}#{::Regexp.last_match(1)}" } }
-      lines.join
+      notes.empty? ? text : lines.join
     end
 
     # The defs in the bodies of named classes, and in `class << self` there,
