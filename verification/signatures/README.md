@@ -131,6 +131,13 @@ or matching helpers give `no_difference_found`. Calls outside that search
 still need review. Select the commit the application uses before interpreting
 the counts.
 
+With `--local-constants`, `local_constants_on_same_body` counts a matching
+site once under `review` if any reported assignment has a status other
+than `same_syntax`. An empty list or matching syntax gives
+`no_difference_found`. Missing reports give `not_checked`. These counts
+are independent of the helper counts. The same site can require both
+reviews. Matching syntax does not establish the value of a constant.
+
 For matching bodies, `untyped_results_on_same_body` counts sites whose
 checker result is `untyped`. It groups them by the outer return type of
 the Rails annotation. The groups are `untyped`, `top`, `void` and `other`.
