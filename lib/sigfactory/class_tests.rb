@@ -100,8 +100,11 @@ module Sigfactory
     # A parenthesized sequence tests the value of its last expression.
     #: (Prism::Node?) -> Prism::Node?
     def tested_value(node)
-      while node.is_a?(Prism::ParenthesesNode)
-        body = node.body
+      loop do
+        group = node
+        break unless group.is_a?(Prism::ParenthesesNode)
+
+        body = group.body
         return unless body.is_a?(Prism::StatementsNode)
 
         node = body.body.last
@@ -215,7 +218,12 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def scoped?(node)
       # Ruby resolves the first name of a relative path in the same scope.
-      node = tested_value(node.parent) while node.is_a?(Prism::ConstantPathNode)
+      loop do
+        path = node
+        break unless path.is_a?(Prism::ConstantPathNode)
+
+        node = tested_value(path.parent)
+      end
       node.is_a?(Prism::ConstantReadNode) && (@dynamic || @scoped.include?(node.name.to_s))
     end
 
