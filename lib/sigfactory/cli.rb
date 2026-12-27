@@ -244,6 +244,11 @@ module Sigfactory
       PatchLeaks.entries(result[1]) { text_of(_1) }
     end
 
+    protected
+
+    # Only the two passes of one roots report share checker answers.
+    attr_writer :round_checks #: ScarpProject::reports?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -1060,6 +1065,7 @@ module Sigfactory
       # separately can repeat a full round of leak analysis.
       assumed = [] #: Array[untyped]
       leaks = [] #: Array[untyped]
+      checks = {} #: ScarpProject::reports
       commands = [%w[assumed --json]]
       commands << %w[assumed --leaks --json] unless signature_texts.empty?
       # Let the leak pass see the signatures prepared by assumed, then
@@ -1068,6 +1074,7 @@ module Sigfactory
         commands.each do |args|
           Tempfile.create("sigfactory-assumed") do |file|
             reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
+            reader.round_checks = checks
             status = reader.run(args)
             reader.entry_checks.each { |claim, _| report.checked(claim) }
             return status unless status.zero?
@@ -1100,6 +1107,9 @@ module Sigfactory
     # @rbs json: bool
     #: (Array[String], json: bool) -> Integer
     def leaks(paths, json:)
+      # Reuse only raw checker responses under ScarpProject's existing
+      # input key and byte limit. The rules still judge every written line.
+      @round_checks ||= {} #: ScarpProject::reports
       texts = signature_texts
       return 0 if texts.empty?
 
@@ -1133,6 +1143,8 @@ module Sigfactory
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
       0
+    ensure
+      @round_checks = nil
     end
 
     # Both commands must judge the same written types with the same rules.
