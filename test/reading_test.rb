@@ -102,6 +102,43 @@ class ReadingTest < Minitest::Test
 
   def names(value) = value.is_a?(Sigfactory::Reading::Unknown) ? nil : value.map { _1.itself ? "singleton(#{_1.name})" : _1.name }.sort
 
+  def test_writes_in_defaults_and_continued_assignments
+    library = <<~'CODE'
+      class Cart
+        def initialize
+          @units = 1
+          @count = 1
+          @total = 1
+        end
+      end
+    CODE
+    app = <<~'CODE'
+      class Cart
+        def fill(x = (@units = nil), y: (@count = nil))
+          @total \
+            = nil
+        end
+      end
+    CODE
+    read = reader(library:, app_text: app)
+    assert_equal [%w[Integer NilClass]] * 3, %i[@units @count @total].map { names(read.variable("Cart", _1)) }
+  end
+
+  def test_continued_writes_and_the_expressions_that_open_definitions
+    classes = Sigfactory::Reading::Classes.new({}, constants: Set.new, later: Set.new, others: Set.new, values: {}, loaded: [], compiled: [])
+    texts = ["@total \\\n = nil", "@total \\\n ||= nil", "@total \\\r\n += 1",
+             "class Child < (@total = Parent); end", "class << (@total = Object.new); end",
+             "def (@total = Object.new).show; end", "@total == 1"]
+    Dir.mktmpdir do |dir|
+      paths = texts.each_with_index.map do |text, i|
+        assert Prism.parse(text).success?, text
+        File.join(dir, "#{i}.rb").tap { File.write(_1, text) }
+      end
+      writes = Sigfactory::Reading::Writes.new(classes, Sigfactory::Reading::Sources.new, paths:, own: paths.to_set)
+      assert_equal paths[0...-1], writes.of(:@total).map(&:path)
+    end
+  end
+
   def test_a_file_with_only_non_ascii_variable_writes
     library = "class Cart\n  def initialize\n    @other = 0\n    @色 = 1\n    @item数 = 2\n  end\nend"
     app = "class Cart\n  def clear\n    @色 = nil\n    @item数 = nil\n  end\nend"
