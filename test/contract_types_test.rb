@@ -769,6 +769,7 @@ class ContractTypesTest < Minitest::Test
       ::String#html_safe
       ::String#inquiry
       ::String#parameterize
+      ::String#pluralize
       ::String#remove
       ::String#singularize
       ::String#squish

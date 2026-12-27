@@ -1,0 +1,1 @@
+- Avoid checking a test variable as a fixture when an attribute writer on a parent test class can replace it, including writers listed over several lines.

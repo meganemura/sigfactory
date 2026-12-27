@@ -1,0 +1,1 @@
+- `assumed --leaks` indexes methods with a single literal name when checking which definitions a guard covers.

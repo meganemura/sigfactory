@@ -37,11 +37,13 @@ changed = options.find { _1 == "--changed" || _1.start_with?("--changed=") }
 options.delete(changed)
 if changed
   require "changed_tests"
-  files |= ChangedTests.files(changed[/=(.+)/, 1] || "origin/main")
-  abort "bin/test: the change touches no test" if files.empty?
+  paths = ChangedTests.paths(changed[/=(.+)/, 1] || "origin/main")
+  files |= ChangedTests.files(paths)
+  assumptions = ChangedTests.assumptions?(paths)
+  abort "bin/test: the change touches no test" if files.empty? && !assumptions
   puts files.map { _1.delete_prefix("#{ChangedTests::ROOT}/") }
 end
-whole = files.empty?
+whole = files.empty? && !changed
 if whole
   require "collection_readers"
   files = collection ? CollectionReaders.files : Dir[File.expand_path("../test/**/*_test.rb", __dir__)].reject { _1.include?("/fixture/") }
@@ -52,12 +54,26 @@ files.each { require File.expand_path(_1) }
 require "minitest"
 require "spread"
 Spread.known = JSON.parse(File.read(File.file?(TIMES) ? TIMES : COMMITTED))
+test_names = lambda do
+  Minitest::Runnable.runnables.select { _1 < Minitest::Test }.flat_map { |suite| suite.methods_matching(/^test_/).map { "#{suite}##{_1}" } }
+end
+
+if assumptions
+  # Keep every test already selected. Of the cases added by loading
+  # the Shop suite, include only the one that counts assumptions.
+  selected = test_names.call
+  require_relative "../test/shop_test"
+  count = "ShopTest#test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_them"
+  names = test_names.call
+  abort "bin/test: missing #{count}" unless names.include?(count)
+  puts count unless selected.include?(count)
+  Spread.apart = (names - selected - [count]).to_set
+end
 if shard
   part, machines = shard.delete_prefix("--shard=").split("/").map { Integer(_1) }
   raise ArgumentError, "#{shard}: I must be from 0 to N - 1" unless (0...machines).cover?(part)
 
-  names = Minitest::Runnable.runnables.select { _1 < Minitest::Test }.flat_map { |suite| suite.methods_matching(/^test_/).map { "#{suite}##{_1}" } }
-  Spread.apart = Spread.deal(names, part, machines)
+  Spread.apart.merge(Spread.deal(test_names.call - Spread.apart.to_a, part, machines))
 end
 Minitest.singleton_class.prepend(Spread)
 

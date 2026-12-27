@@ -58,6 +58,8 @@ module Sigfactory
 
     @passed: Hash[[ String, Integer, String ], Array[String]]
 
+    @blocks: Hash[String, Hash[Integer?, Array[[ Integer, Integer, String?, Integer? ]]]]
+
     @bodies: Hash[String, Array[[ Integer, Integer, String?, Integer? ]]]
 
     @decided: Set[String]
@@ -117,6 +119,10 @@ module Sigfactory
     # @rbs owners: Hash[[String, Integer], [String, bool]]
     # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool, bool]]
     def receivers: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool, bool ]]
+
+    # A body wholly within one block of lines can only own calls there.
+    # Keep crossing bodies together, even a class spanning the whole file.
+    BLOCK_LINES: Integer
 
     # Self in a def is an object of the def's owner. In the body of a class or
     # an example group the text does not say whether a block runs on the class

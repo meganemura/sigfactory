@@ -184,6 +184,16 @@ module Sigfactory
     # : (Prism::ProgramNode, Set[String]) -> [Integer, Integer]
     def self.class_readers: (Prism::ProgramNode, Set[String]) -> [ Integer, Integer ]
 
+    # A constant path can have a comment or a line break after ::.
+    # Use the name Ruby parsed for both direct writes and attribute macros.
+    # : (String, Set[String], String) -> bool
+    def self.written_above?: (String, Set[String], String) -> bool
+
+    # A writer can be one name among several, on another line from
+    # the macro. A computed name can also designate the variable.
+    # : (Prism::Node, String) -> bool
+    def self.attribute_writer?: (Prism::Node, String) -> bool
+
     # A method in a module, a class_eval or a callback can write the
     # variable on another class. An assignment inside an unrelated
     # class is local to it, but an indirect writer names no owner.

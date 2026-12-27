@@ -844,6 +844,13 @@ module Sigfactory
     # : (Array[Member], Array[Member]) -> Array[[Member, Array[Member]]]
     def self.leaning: (Array[Member], Array[Member]) -> Array[[ Member, Array[Member] ]]
 
+    CALL_NAME: Regexp
+
+    # Count all calls, even those with no shipped member. Two owners for
+    # the same name leave the receiver in doubt. Count once per member.
+    # : (Member) -> Set[String]
+    def self.asked_names: (Member) -> Set[String]
+
     # Whether the booted app was asked for the method on the one class that
     # the member calls it on.
     # @rbs member: Member

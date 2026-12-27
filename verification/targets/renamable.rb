@@ -14,6 +14,8 @@
 # every def under app/ and lib/, which reads those calls and writes
 # nothing. Each of N tydy processes (one a processor by default) answers
 # every Nth method in one go; scarp must be on PATH.
+# Use a fresh output folder when changing how calls are collected. A rerun
+# reuses calls.json and previous answers to resume an interrupted run.
 # Each answer stays in the output folder
 # (refs/), and summary.md holds the two tables.
 require "etc"
@@ -213,7 +215,7 @@ module Renamable
     calls = File.expand_path("calls.json", output)
     unless File.exist?(calls)
       # scarp exits 1 when it finds a diagnostic, so only a missing file is a failure.
-      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--output=#{calls}", chdir: root)
+      out, = Open3.capture2e("scarp", "check", "--format=json", "--calls", "--exact-joins", "--output=#{calls}", chdir: root)
       abort "scarp check failed in #{root}:\n#{out.lines.last(10).join}" unless File.exist?(calls)
     end
     templates = compiled_templates(run_folder)
@@ -288,7 +290,8 @@ module Renamable
     command += ["--templates", templates] if templates
     pending = asked.dup
     err = +""
-    status = Open3.popen3({ "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command) do |stdin, stdout, stderr, wait|
+    # Bundler 4 can otherwise use the parent lockfile with the child Gemfile.
+    status = Open3.popen3({ "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => "#{tydy}/Gemfile" }, *command) do |stdin, stdout, stderr, wait|
       stdin.close
       reader = Thread.new { stderr.read }
       stdout.each_line do |line|

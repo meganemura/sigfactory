@@ -51,6 +51,23 @@ class LeaksTest < Minitest::Test
     refute found.any? { _1.last.include?("no write") }
   end
 
+  def test_a_receiver_check_belongs_to_the_method_that_makes_it
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def read; x = JSON.parse('1'); raise unless x.is_a?(String); x; end; def next_item; 'ok'; end
+      end
+    RUBY
+      class Desk
+        def read: () -> String
+        def next_item: () -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    checks = rows.select { _1.last.include?("receiver can override") }
+    assert_equal [["the result of Desk#read", "lib/desk.rb:3"]], checks.map { _1.values_at(0, 2) }
+  end
+
   def test_a_shadowed_constant_can_narrow_a_case_or_a_multiline_argument
     ["Desk::String, rest = Integer, 2", "Desk.public_send(:const_set, :String, Integer)"].each do |replacement|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
@@ -448,6 +465,42 @@ class LeaksTest < Minitest::Test
     assert found.all? { _1[1] == "unread" }
   end
 
+  def test_different_methods_on_one_line_keep_their_own_yields
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def read; yield 1; end; def next_item; yield 2; end
+      end
+    RUBY
+      class Desk
+        def read: () { (String) -> void } -> void
+        def next_item: () { (String) -> void } -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[read next_item].each_with_index do |name, i|
+      matching = rows.select { _1.first == "what Desk##{name} hands its block" }
+      assert_equal ["lib/desk.rb:2"], matching.map { _1[2] }
+      assert_includes matching.first.last, "yield #{i + 1}"
+    end
+  end
+
+  def test_same_line_definitions_and_an_edited_source_keep_all_yields
+    source = +"def read; yield 1; end; def read; yield 2; end"
+    result = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: [])
+    roots = Sigfactory::Leaks::Roots.new([], [result, result], Set.new, Set.new) { source }
+    claim = Data.define(:owner, :name, :singleton, :type).new("Desk", "read", false, "String")
+    2.times do
+      rows = roots.yields(claim)
+      assert_equal 2, rows.size
+      assert_includes rows.first.last, "yield 1"
+      assert_includes rows.last.last, "yield 2"
+    end
+    source.replace("def read; yield 3; end")
+    rows = roots.yields(claim)
+    assert_equal 1, rows.size
+    assert_includes rows.first.last, "yield 3"
+  end
+
   def test_a_default_argument_can_yield_before_the_method_body
     [["x = yield(43)", "?untyped x"], ["x: yield(43)", "?x: untyped"]].each do |parameter, type|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
@@ -537,6 +590,28 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_identical_block_types_keep_distinct_positions_around_a_rest
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def run; yield 1, 2, 3, 4; end
+      end
+    RUBY
+      class Desk
+        def run: () { (String, String, *Integer rest, String last) -> void } -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal ["block parameter 1 of Desk#run", "block parameter 2 of Desk#run",
+                  "what Desk#run hands its block through *rest", "block parameter 1 from the end for Desk#run"].sort, rows.map(&:first).sort
+    assert rows.all? { |_, kind, at, _| kind == "unread" && at == "lib/desk.rb:2" }
+  end
+
+  def test_trailing_method_parameters_are_not_rests
+    rbs = "class Desk\n  def run: (*Integer rest, String, String last, **String options) -> void\nend\n"
+    claims = Sigfactory::HandLines.claims({ "desk.rbs" => rbs }, true)
+    assert_equal ["*rest of Desk#run", "**options of Desk#run", "parameter 2 from the end of Desk#run", "last of Desk#run"], claims.map(&:subject)
+  end
+
   def test_a_keyword_promised_to_a_block_names_the_yield
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
@@ -570,6 +645,19 @@ class LeaksTest < Minitest::Test
     claims = Sigfactory::HandLines.claims({ "desk.rbs" => signature })
     assert_equal [2, 3, 5, 6, 8, 9, 10], claims.map(&:line)
     assert_equal ["interface member", "interface member", "superclass", "include", "self type", "extend", "prepend"], claims.map(&:parameter)
+  end
+
+  def test_rechecking_a_store_keeps_all_writes_and_rebuilds_the_index_for_a_copy
+    write = Sigfactory::Results::Assignment.new(path: "desk.rb", line: 3, owner: "::Desk", name: "@tone", type: "untyped", within: "fill", singleton: false)
+    reason = Sigfactory::Results.write_reason(write)
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [], [], [write, write.with(name: "@color")], [])
+    2.times do
+      assert_equal [[reason], "nil"], inputs.stores("::Desk", "@tone", reason)
+    end
+    mixed = inputs.with(writes: [write, write.with(owner: "::Toned")])
+    assert_nil mixed.stores("::Desk", "@tone", reason)
+    assert_equal [write], inputs.assignments("@tone")
+    assert_nil inputs.exits("::Desk", "missing", false, "unknown")
   end
 
   def test_external_refusal_keeps_the_body_and_its_other_returns_visible
@@ -673,6 +761,28 @@ class LeaksTest < Minitest::Test
       assert_equal 0, status, err
       assert_includes found.map(&:first), "title of Desk#pair", broken
     end
+  end
+
+  def test_guard_review_keeps_the_first_matching_definition_in_inventory_order
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "" }
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [], [], [], [])
+    claim = Data.define(:name, :owner, :singleton).new("initialize", "Desk", false)
+    body = Data.define(:owner, :path, :line).new("::Desk", "desk.rb", 2)
+    own = Sigfactory::Redefined::Definition.new("desk.rb", 0, 2, ["Desk"], false, ["initialize"], "def", true, true)
+    unrelated = own.with(line: 3, names: ["save"])
+    literal = own.with(line: 4)
+    dynamic = own.with(line: 5, names: nil, label: "define_method")
+    pattern = own.with(line: 6, names: ["save", /init/])
+    inventory = Data.define(:parents, :inventory)
+    check = lambda do |others|
+      judged = inventory.new({ "Desk" => nil }, [own, unrelated, *others])
+      roots.send(:competing_body, claim, judged, inputs, body)
+    end
+    assert_nil check.call([])
+    assert_includes check.call([pattern, literal]), "desk.rb:6"
+    assert_includes check.call([dynamic, literal]), "desk.rb:5"
+    assert_includes check.call([literal, pattern]), "desk.rb:4"
+    assert_includes check.call([own]), "which definition"
   end
 
   def test_constructor_checks_do_not_cover_other_initializers
@@ -1141,6 +1251,31 @@ class LeaksTest < Minitest::Test
     assert_includes found.select { _1.first.include?("names") }.map { _1[1] }, "unread"
   end
 
+  def test_each_list_keeps_only_the_calls_matching_its_own_element_type
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def initialize
+          @sizes = [1]
+          @labels = ["a"]
+        end
+        def add(text)
+          @labels << JSON.parse(text)
+          @sizes << JSON.parse(text)
+          @labels << JSON.parse(text)
+        end
+      end
+    RUBY
+      class Desk
+        @sizes: Array[Integer]
+        @labels: Array[String]
+      end
+    RBS
+    assert_equal 0, status, err
+    fills = found.select { |_, kind, at, _| kind == "fill" && at }.map { |subject, _, at, _| [subject, at] }
+    assert_equal [["@sizes of Desk", "lib/desk.rb:9"], ["@labels of Desk", "lib/desk.rb:8"], ["@labels of Desk", "lib/desk.rb:10"]], fills
+  end
+
   def test_what_is_put_into_a_list_later_is_named
     _, found, = leaks(<<~RUBY, <<~RBS)
       require "json"
@@ -1226,6 +1361,20 @@ class LeaksRecordTest < Minitest::Test
     assert_includes rows.first.last, "fallback `source`"
   end
 
+  def test_a_second_def_on_the_line_cannot_hide_an_earlier_return
+    calls = [
+      Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
+      Call.new("desk.rb", 3, "raise", ["::Kernel#raise"], nil, "bot")
+    ]
+    text = "def other = 1; def item; return if ready\n value = lookup\n raise unless Item === value\n value\nend"
+    result = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "item", singleton: false, body: "untyped", body_text: nil, returns: ["nil"])
+    other = result.with(name: "other", returns: [])
+    [[result, other], [other, result]].each do |results|
+      roots = Sigfactory::Leaks::Roots.new(calls, results, Set["Item"], Set.new) { text }
+      refute_empty roots.of(Claim.new("result", "item", "Item"), "desk.rb", 1)
+    end
+  end
+
   def result(type, records)
     calls = [
       Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
@@ -1240,6 +1389,28 @@ class LeaksRecordTest < Minitest::Test
     RUBY
     roots = Sigfactory::Leaks::Roots.new(calls, [], Set["Item"], records) { text }
     roots.of(Claim.new("result", "item", type), "desk.rb", 1)
+  end
+
+  def test_argument_sites_keep_defaults_and_every_call_in_source_order
+    source = <<~RUBY
+      def pair(x = 1, offset: 2); pair(3, offset: 4); pair(5, offset: 6); end
+      def run
+        self.
+          pair(7, offset: 8)
+      end
+    RUBY
+    tree = Sigfactory::Trees.of(source.ljust(Sigfactory::Trees::SHORT)).value
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { source }
+    claims = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def pair: (?Integer x, ?offset: Integer) -> void\nend\n")
+    positional, keyword = claims.select { _1.kind == "argument" }
+    [positional, keyword].each_with_index do |claim, index|
+      values, body = roots.send(:starts, claim, tree, 1)
+      assert_equal [1 + index, 3 + index, 5 + index], values.map { _1.slice.to_i }
+      assert_equal :pair, body.name
+      values, body = roots.send(:starts, claim, tree, 4)
+      assert_equal [7 + index], values.map { _1.slice.to_i }
+      assert_equal :run, body.name
+    end
   end
 
   def test_a_keyword_guard_inside_a_block
@@ -1266,6 +1437,17 @@ class LeaksRecordTest < Minitest::Test
     refute check.call(source.sub("list: items", "**items"))
     refute check.call(source.sub("a, b", "n = read; a, b"))
     refute check.call(source.sub("list: items)", "list: items); pair(offset: 0)"))
+
+    # The same text in a second file lacks evidence for the raise.
+    other = calls.last.with(path: "other.rb")
+    text = source.dup
+    roots = Sigfactory::Leaks::Roots.new(calls + [other], [], Set.new, Set.new) { text }
+    assert roots.checked_argument?(claim, "desk.rb", 4)
+    refute roots.checked_argument?(claim, "other.rb", 4)
+    text.sub!("list: items)", "list: items); pair(offset: 0)")
+    refute roots.checked_argument?(claim, "desk.rb", 4)
+    text.replace(source)
+    assert roots.checked_argument?(claim, "desk.rb", 4)
   end
 
   def test_only_the_generated_interface_relaxes_the_readers
@@ -1333,6 +1515,20 @@ class LeaksBehindTest < Minitest::Test
     end
     assert_equal ["unread at desk.rb:8", "untyped at desk.rb:3"], rows.fetch("item")
     assert_equal Set[first, second], original.maybe
+  end
+
+  def test_each_round_removes_only_the_reported_file_and_line_pairs
+    sites = [Call.new("a.rb", 1), Call.new("a.rb", 2), Call.new("b.rb", 1), Call.new("b.rb", 2)]
+    rows = Sigfactory::Leaks.behind(Method.new(open: nil), sites.reverse, sites + [sites.first], limit: 2) do |_, names, calls, _, gone|
+      if gone.empty?
+        [Row.new("x", "a.rb:1 and b.rb:2")]
+      else
+        assert_equal [sites[1], sites[2]], calls
+        assert_equal calls.reverse, names
+        [Row.new("x", "a.rb:2")]
+      end
+    end
+    assert_equal ["a.rb:1 and b.rb:2", "a.rb:2", "more than 2 reasons, and the rest were not asked for"], rows.fetch("x")
   end
 
   def test_each_reason_is_named_in_its_turn
