@@ -100,6 +100,8 @@ class LeaksTest < Minitest::Test
     assert_equal 0, status, err
     assert_includes rows.map(&:first), "item of Desk#initialize"
 
+    assert rows.any? { _1.last.include?("check at lib/desk.rb:3") && _1.last.include?("Rakefile:1") }, rows.inspect
+
     status, rows, err, = leaks(source + "class Table; #{other}; end", signature)
     assert_equal 0, status, err
     refute_includes rows.map(&:first), "item of Desk#initialize"
@@ -114,6 +116,38 @@ class LeaksTest < Minitest::Test
       assert_equal 0, status, err
       assert_includes rows.map(&:first), "item of Desk#take"
     end
+  end
+
+  def test_guard_advice_and_entry_checks_follow_the_written_namespace
+    source = <<~RUBY
+      class Card; end
+      module Shop
+        class Card; end
+        class Desk
+          def take(item)
+            raise unless Card === item
+            item
+          end
+        end
+      end
+    RUBY
+    signature = "class Card\nend\nmodule Shop\n  class Desk\n    def take: (Card item) -> untyped\n  end\nend\n"
+    ["Card", "::Card"].each do |guard|
+      status, rows, err, = leaks(source.sub("Card ===", "#{guard} ==="), signature) do |dir|
+        File.write(File.join(dir, "sig/hand/card.rbs"), "module Shop\n  class Card\n  end\nend\n")
+      end
+      assert_equal 0, status, err
+      items = rows.select { _1.first == "item of Shop::Desk#take" }
+      refute_empty items
+      refute items.any? { _1.last.include?("Use `::Card ===") }
+      assert items.any? { _1.last.include?("resolves to `::Shop::Card`") } if guard == "Card"
+    end
+
+    own = "class Desk\n  class Card; end\n  def take(item)\n    raise unless Card === item\n    item\n  end\nend\n"
+    status, rows, err, = leaks(own, "class Desk\n  class Card\n  end\n  def take: (Card item) -> untyped\nend\n")
+    assert_equal 0, status, err
+    refute rows.any? { _1.last.include?("Use `::Card ===") }
+    assert rows.any? { _1.last.include?("resolves to `::Desk::Card`") }
   end
 
   def test_a_mixin_can_supply_a_constant_before_the_top_level
@@ -135,10 +169,61 @@ class LeaksTest < Minitest::Test
       assert_equal 0, status, err
       assert_includes rows.map(&:first), "item of Desk#take"
     end
+    status, rows, err, = leaks(source + "[Desk].each { |k| k.include(Process) }", signature)
+    assert_equal 0, status, err
+    hints = rows.map(&:last).grep(/constant from a mixin/)
+    assert_equal 1, hints.size, rows.inspect
+    assert_includes hints.first, "lib/desk.rb:4"
+    assert_includes hints.first, "Use `::Status === item`"
+
     status, rows, err, = leaks(source.sub("Status ===", "::Status ===") + "class Desk; include Process; end", signature)
     assert_equal 0, status, err
     refute_includes rows.map(&:first), "item of Desk#take"
     assert_includes err, "1 parameter checked at entry"
+  end
+
+  def test_a_mixin_in_evaluated_text_or_on_the_singleton_class
+    source = "class Status; end\nclass Desk\n  def take(item)\n    raise unless Status === item\n    item\n  end\nend\n"
+    signature = "class Status\nend\nclass Desk\n  def take: (Status item) -> void\nend\n"
+    status, rows, err, = leaks(source + 'Desk.class_eval("include Process")', signature)
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk#take"
+    own = source.sub("  def take", "  class << self\n  def take") + "end\nDesk.extend(Process)\n"
+    status, rows, err, = leaks(own, signature.sub("def take", "def self.take"))
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Desk.take"
+  end
+
+  def test_unchecked_writes_are_located_even_after_a_constructor_check
+    source = <<~RUBY
+      class Desk
+        attr_reader :item
+        def initialize(item)
+          raise unless String === item
+          @item = item
+        end
+      end
+    RUBY
+    signature = "class Desk\n  @item: String\n  def item: () -> untyped\n  def initialize: (untyped item) -> void\nend\n"
+    status, rows, err, = leaks(source, signature) do |dir|
+      FileUtils.mkdir_p(File.join(dir, "test"))
+      File.write(File.join(dir, "test/setup.rb"), <<~RUBY)
+        class Small < Desk
+          def initialize(item) = @item = item
+        end
+        class Desk
+          attr_writer :item
+        end
+        def fill(d) = d.instance_variable_set(:@item, 7)
+        def change(d) = d.instance_eval { @item = 7 }
+        def dynamic(d, key) = d.instance_variable_set(key, 7)
+        def read(d) = d.instance_variable_get(:@item)
+        def elsewhere(d) = d.instance_variable_set(:@other, 7)
+      RUBY
+    end
+    assert_equal 0, status, err
+    sites = rows.select { _1.first == "@item of Desk" }.map { _1[2] }
+    assert_equal [2, 5, 7, 8, 9].map { "test/setup.rb:#{_1}" }, sites.sort
   end
 
   def test_a_guard_on_a_module_cannot_speak_for_its_host

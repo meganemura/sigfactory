@@ -28,9 +28,18 @@ module Sigfactory
     # : (Hash[String, String?], Array[String], Set[String]) -> [Hash[String, String?], Set[String], Set[String]?]
     def self.entry_classes: (Hash[String, String?], Array[String], Set[String]) -> [ Hash[String, String?], Set[String], Set[String]? ]
 
+    # Tests and scripts can reopen a class or change an object directly.
+    # They need no inferred signatures of their own to break a written one.
+    # A computed name (nil) can reach any variable. An assignment inside
+    # instance_eval may be visible to both walks at the same line.
+    # : (Hash[String, String]) -> Hash[String?, Set[String]]
+    def self.outside_writes: (Hash[String, String]) -> Hash[String?, Set[String]]
+
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader outside_writes(): Hash[String?, Set[String]]
+
       attr_reader parents(): Hash[String, String?]
 
       attr_reader nested(): Set[String]
@@ -61,12 +70,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -186,6 +195,13 @@ module Sigfactory
 
       def members: () -> [ :variables, :openings ]
     end
+
+    # Match the resolved type back to the original declaration by its
+    # source position. Keep the spelling the author used in the report.
+    # A relative Card inside Desk can mean Desk::Card or a class in an
+    # enclosing namespace, even when ::Card is also declared.
+    # : (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
+    def self.guard_types: (Hash[String, String]) -> Hash[[ String, Integer, Integer ], String]
 
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
@@ -326,8 +342,8 @@ module Sigfactory
       def guarded_write?: (HandLines::Claim, Inputs?) -> bool
 
       # Only this definition's body benefits. The call itself still happened.
-      # : (HandLines::Claim, Judged) -> [String, Array[String]]?
-      def entry: (HandLines::Claim, Judged) -> [ String, Array[String] ]?
+      # : (HandLines::Claim, Judged) { (String) -> void } -> [String, Array[String]]?
+      def entry: (HandLines::Claim, Judged) { (String) -> void } -> [ String, Array[String] ]?
 
       # The argument must be the first thing evaluated after the guard.
       # Another call, a splat, or another write may change which value
@@ -340,8 +356,8 @@ module Sigfactory
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
       # A module may be prepended indirectly or extend a single receiver.
-      # : (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
-      def only_body?: (HandLines::Claim, Judged, Inputs, Results::Result) -> bool
+      # : (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
+      def competing_body: (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
 
       # Evaluating a message must not publish self or exit before the write.
       # : (Prism::StatementsNode?, Symbol) -> bool
