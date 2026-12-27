@@ -11,6 +11,9 @@ module Sigfactory
 
     SENDS: Array[Symbol]
 
+    # A text with none of these writes no association.
+    WRITES: Regexp
+
     # : (Prism::Node?) -> String?
     def self.key: (Prism::Node?) -> String?
 
@@ -30,6 +33,24 @@ module Sigfactory
     # has the last names of such classes, by the writer.
     # : (Prism::Node?, String, Hash[String, Set[String]]) -> bool
     def self.apart?: (Prism::Node?, String, Hash[String, Set[String]]) -> bool
+
+    # The name of each value that a text writes; nil stands for a bulk write
+    # whose keys the text does not show.
+    # : (String, Hash[String, Set[String]]) -> Set[String?]
+    def self.names_in: (String, Hash[String, Set[String]]) -> Set[String?]
+
+    # The columns that Rails fills from the record of a belongs_to, each with
+    # the first path that may give the association nil or a record with no
+    # row. The writer takes both, and the key of the object is nil from then
+    # on, though the database never holds a nil there. A write of the column
+    # itself says nothing: the type of its writer refuses the nil.
+    # : (Hash[String, String], Array[Facts::Model], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
+    def self.emptied: (Hash[String, String], Array[Facts::Model], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
+
+    # The column with the name of the class. The facts do not hold a name of
+    # its own (`foreign_type:`), so without the usual one any column counts.
+    # : (Facts::Model, Facts::Association) -> Array[String]
+    def self.type_columns: (Facts::Model, Facts::Association) -> Array[String]
 
     # : (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
     def self.found: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String], ?apart: Hash[String, Set[String]]) -> Hash[String, String]

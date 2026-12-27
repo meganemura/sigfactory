@@ -248,7 +248,7 @@ class ::Tracking::Shipment < ::Tracking::Record
                            | (::String sql) -> (::Tracking::Shipment::ActiveRecord_Relation | ::Tracking::Shipment::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Tracking::Shipment
                | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
-               | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
+               | (::Integer, ::Integer, *::Integer) -> untyped
                | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
 
   type sigfactory_columns = :id | :number | :carrier
@@ -441,7 +441,7 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -606,7 +606,7 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -765,7 +765,7 @@ class ::Tracking::Shipment::ActiveRecord_Associations_CollectionProxy < ::Active
                       | (::String sql) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Tracking::Shipment
           | (::Array[::Integer] ids) -> ::Array[::Tracking::Shipment]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Tracking::Shipment]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Tracking::Shipment) -> boolish } -> ::Tracking::Shipment?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

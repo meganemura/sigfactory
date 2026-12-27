@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "../results"
 require_relative "../signatures"
 
 module Sigfactory
@@ -57,14 +58,17 @@ module Sigfactory
     # Whether the checker refuses a value only since the type that sigfactory
     # wrote for its place also says what the association may hold in memory,
     # as `Array[LineItem]` for `Array[LineItem & LineItem::_Unsaved]`: a list
-    # takes no list of a narrower type, though the value is right there.
+    # takes no list of a narrower type, though the value is right there. A
+    # result that a body gives is written with the nil beside it too, as
+    # `(LineItem & LineItem::_Unsaved)?`, and takes each of its members.
     # @rbs message: String
     #: (String) -> bool
     def self.wider?(message)
       given, expected = message.scan(/`([^`]*)`/).flatten
       return false unless given && expected
 
-      given != expected && given == expected.gsub(/\((::[\w:]+) & \1::_Unsaved\)/, '\1').gsub(Signatures::KEPT_PROXY, Signatures::PROXY_NAME)
+      loaded = expected.gsub(/\((::[\w:]+) & \1::_Unsaved\)/, '\1').gsub(Signatures::KEPT_PROXY, Signatures::PROXY_NAME)
+      loaded != expected && (Results.arms(given) - Results.arms(loaded)).empty?
     end
   end
 end

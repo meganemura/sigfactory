@@ -278,6 +278,8 @@ module Sigfactory
 
     ASSOCIATION_TARGET: String
 
+    ASSOCIATION_KEY: String
+
     KEPT_RECORDS: String
 
     # The class of a collection that may hold a record with no row yet
@@ -298,12 +300,14 @@ module Sigfactory
     # with many others (ModelLists).
     LISTED: String
 
-    # The associations that may hold another value in memory than the row's.
+    # The associations, and the columns of their keys, that may hold another
+    # value in memory than the row's.
     # @rbs written: Hash[String, String]
     # : (Hash[String, String]) -> Array[String]
     def self.memory_associations: (Hash[String, String]) -> Array[String]
 
-    # What the reader of each such association gives of a loaded record.
+    # What the reader of each such association or column gives of a loaded
+    # record.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Hash[String, String]
@@ -1822,6 +1826,10 @@ module Sigfactory
       # The association cache can outlive a failed save or a build.
       # : (String, String) -> bool
       def pending_association?: (String, String) -> bool
+
+      # Whether a text may leave the column of the association's key with nil.
+      # : (String, String) -> bool
+      def emptied_key?: (String, String) -> bool
 
       # Whether a text may put a record with no row into the collection.
       # : (String, String) -> bool
@@ -3921,6 +3929,11 @@ module Sigfactory
 
       # : (String, String) -> bool
       def pending_association?: (String, String) -> bool
+
+      # @rbs model: String
+      # @rbs column: String
+      # : (String, String) -> bool
+      def emptied_key?: (String, String) -> bool
 
       # : (String, String) -> bool
       def kept_records?: (String, String) -> bool

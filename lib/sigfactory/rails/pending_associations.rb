@@ -12,6 +12,9 @@ module Sigfactory
     SINGLE = %i[[]= write_attribute _write_attribute update_attribute update_attribute! update_column].freeze #: Array[Symbol]
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
 
+    # A text with none of these writes no association.
+    WRITES = /=|update|assign_attributes|write_attribute|permit|build_|create_/ #: Regexp
+
     #: (Prism::Node?) -> String?
     def self.key(node)
       node.unescaped if node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)
@@ -73,6 +76,61 @@ module Sigfactory
       name ? apart.fetch(writer, Set.new).include?(name.to_s) : false
     end
 
+    # The name of each value that a text writes; nil stands for a bulk write
+    # whose keys the text does not show.
+    #: (String, Hash[String, Set[String]]) -> Set[String?]
+    def self.names_in(text, apart)
+      names = Set.new #: Set[String?]
+      Trees.nodes(Trees.of(text).value).each do |node|
+        case node
+        when Prism::CallNode then names.merge(written(node)) unless apart?(node.receiver, node.name.to_s, apart)
+        when Prism::CallTargetNode then names << node.name.to_s.delete_suffix("=") unless apart?(node.receiver, node.name.to_s, apart)
+        when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+          names << node.write_name.to_s.delete_suffix("=") unless apart?(node.receiver, node.write_name.to_s, apart)
+        when Prism::IndexTargetNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
+          names << key(node.arguments&.arguments&.first)
+        end
+      end
+      names
+    end
+
+    # The columns that Rails fills from the record of a belongs_to, each with
+    # the first path that may give the association nil or a record with no
+    # row. The writer takes both, and the key of the object is nil from then
+    # on, though the database never holds a nil there. A write of the column
+    # itself says nothing: the type of its writer refuses the nil.
+    #: (Hash[String, String], Array[Facts::Model], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
+    def self.emptied(texts, models, apart: {})
+      open = models.flat_map do |model|
+        model.associations.filter_map do |one|
+          next unless one.macro == "belongs_to"
+
+          columns = [*one.foreign_key]
+          columns += type_columns(model, one) if one.polymorphic
+          [[one.name, "#{one.name}_attributes"], columns.map { "#{model.name}##{_1}" }] #: [Array[String], Array[String]]
+        end
+      end
+      found = {} #: Hash[String, String]
+      texts.each do |path, text|
+        break if open.empty?
+        next unless text.match?(WRITES)
+
+        names = names_in(text, apart)
+        gone, open = open.partition { |keys, _| names.include?(nil) || keys.any? { names.include?(_1) } }
+        gone.each { |_, columns| columns.each { found[_1] ||= path } }
+      end
+      found
+    end
+
+    # The column with the name of the class. The facts do not hold a name of
+    # its own (`foreign_type:`), so without the usual one any column counts.
+    #: (Facts::Model, Facts::Association) -> Array[String]
+    def self.type_columns(model, association)
+      columns = model.attributes.map(&:name)
+      usual = "#{association.name}_type"
+      columns.include?(usual) ? [usual] : columns
+    end
+
     #: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String], ?apart: Hash[String, Set[String]]) -> Hash[String, String]
     def self.found(texts, models, unknown: true, targets: {}, apart: {})
       pending = {} #: Hash[String, Array[String]]
@@ -92,19 +150,9 @@ module Sigfactory
       found = {} #: Hash[String, String]
       texts.each do |path, text|
         break if pending.empty?
-        next unless text.match?(/=|update|assign_attributes|write_attribute|permit|build_|create_/)
+        next unless text.match?(WRITES)
 
-        names = Set.new #: Set[String?]
-        Trees.nodes(Trees.of(text).value).each do |node|
-          case node
-          when Prism::CallNode then names.merge(written(node)) unless apart?(node.receiver, node.name.to_s, apart)
-          when Prism::CallTargetNode then names << node.name.to_s.delete_suffix("=") unless apart?(node.receiver, node.name.to_s, apart)
-          when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
-            names << node.write_name.to_s.delete_suffix("=") unless apart?(node.receiver, node.write_name.to_s, apart)
-          when Prism::IndexTargetNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
-            names << key(node.arguments&.arguments&.first)
-          end
-        end
+        names = names_in(text, apart)
         pending.delete_if do |subject, keys|
           next false unless (unknown && names.include?(nil)) || keys.any? { names.include?(_1) }
 

@@ -27,6 +27,23 @@ class PendingAssociationsTest < Minitest::Test
     end
   end
 
+  # The object's key goes nil with the record, though the column never does.
+  def test_the_key_of_an_association_that_a_text_may_empty
+    link = Data.define(:name, :foreign_key, :macro, :polymorphic)
+    model = Data.define(:name, :associations, :attributes)
+    column = Data.define(:name)
+    note = ->(*columns) { model.new("Note", [link.new("subject", "subject_id", "belongs_to", true), link.new("order", %w[shop_id order_id], "belongs_to", false), link.new("tag", "tag_id", "has_one", false)], columns.map { column.new(_1) }) }
+    keys = ->(text, *columns) { Sigfactory::PendingAssociations.emptied({ "edit.rb" => text }, [note[*columns]]).keys }
+
+    ["note.order = nil", "note.build_order", "note.update(order: other)", "note.public_send(:order=, nil)", "note.order_attributes = given"].each do |text|
+      assert_equal %w[Note#shop_id Note#order_id], keys[text], text
+    end
+    assert_equal %w[Note#subject_id Note#subject_type], keys["note.subject = nil", "body", "subject_type"]
+    assert_equal %w[Note#subject_id Note#body Note#kind], keys["note.subject = nil", "body", "kind"]
+    assert_equal 4, keys["note.update(given)", "subject_type"].size
+    ["note.order_id = 1", "note.order", "note.tag = nil"].each { |text| assert_empty keys[text], text }
+  end
+
   def test_a_key_write_and_a_later_build_have_different_effects
     targets = {}
     files = { "key.rb" => "item.order_id = nil" }
