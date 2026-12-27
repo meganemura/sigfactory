@@ -171,6 +171,14 @@ module TypingList
     end
   end
 
+  # An overloaded draft identifies a method even when its slots are ambiguous.
+  def previous_key(claim)
+    return position(claim)&.first unless claim.kind == "other"
+
+    method = claim.owner + (claim.singleton ? "." : "#") + claim.name
+    method if claim.subject.end_with?(" of #{method}")
+  end
+
   def review(saved, hand, before: nil)
     reasons = {}
     saved.fetch("files").each_value do |rows|
@@ -183,14 +191,14 @@ module TypingList
     written = Sigfactory::HandLines.claims(hand)
     if before
       load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
-      wanted = written.filter_map { position(_1)&.first }.to_set
+      wanted = written.filter_map { previous_key(_1) }.to_set
       previous = TypingLoss.index(TypingLoss.read(before), wanted)
     end
     claims = written.map do |claim|
       row = { path: claim.path, line: claim.line, column: claim.column, subject: claim.subject,
               type: claim.type, prior_reason: reasons[position(claim)] }
       if previous
-        row[:previous] = previous[position(claim)&.first].map do |path, location|
+        row[:previous] = previous[previous_key(claim)].map do |path, location|
           { path:, line: location.start_line, declaration: location.source }
         end
       end
