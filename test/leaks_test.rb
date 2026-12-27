@@ -1332,6 +1332,20 @@ class LeaksBehindTest < Minitest::Test
     assert_equal Set[first, second], original.maybe
   end
 
+  def test_each_round_removes_only_the_reported_file_and_line_pairs
+    sites = [Call.new("a.rb", 1), Call.new("a.rb", 2), Call.new("b.rb", 1), Call.new("b.rb", 2)]
+    rows = Sigfactory::Leaks.behind(Method.new(open: nil), sites.reverse, sites + [sites.first], limit: 2) do |_, names, calls, _, gone|
+      if gone.empty?
+        [Row.new("x", "a.rb:1 and b.rb:2")]
+      else
+        assert_equal [sites[1], sites[2]], calls
+        assert_equal calls.reverse, names
+        [Row.new("x", "a.rb:2")]
+      end
+    end
+    assert_equal ["a.rb:1 and b.rb:2", "a.rb:2", "more than 2 reasons, and the rest were not asked for"], rows.fetch("x")
+  end
+
   def test_each_reason_is_named_in_its_turn
     calls = [Call.new("lib/a.rb", 1), Call.new("lib/b.rb", 2)]
     assert_equal({ "name" => ["the value passed at lib/a.rb:1 is untyped", "the value passed at lib/b.rb:2 is untyped", "a file that the check does not read names it"] }, behind(calls, unread: true))

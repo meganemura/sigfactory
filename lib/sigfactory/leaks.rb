@@ -316,8 +316,11 @@ module Sigfactory
           method = method.with(open: nil)
         elsif !fresh.empty?
           gone.merge(fresh)
-          names = names.reject { fresh.include?([_1.path, _1.line]) }
-          calls = calls.reject { fresh.include?([_1.path, _1.line]) }
+          # Index the few reported sites instead of allocating a pair for every candidate.
+          lines = {} #: Hash[String, Set[Integer]]
+          fresh.each { |path, line| (lines[path] ||= Set.new) << line }
+          names = names.reject { lines[_1.path]&.include?(_1.line) }
+          calls = calls.reject { lines[_1.path]&.include?(_1.line) }
         elsif unread
           unread = false
         else

@@ -1,0 +1,1 @@
+- `assumed --leaks` allocates fewer temporary objects when looking for further reasons that a parameter remains untyped.
