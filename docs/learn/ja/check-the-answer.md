@@ -18,10 +18,6 @@ Lean で証明したのは、Lean で書いた `run`。でも、型を引っこ�
 
 **ハル**: それなら、プログラムのほうは調べずに、出てきた答えを調べればいい。
 
-::: big
-答えを確かめる
-:::
-
 **ソラ**: 計算問題の、答え合わせだ。どう解いたかは見ない。
 
 **ハル**: :nod:
@@ -170,9 +166,7 @@ sigfactory を変えるたびに、CI が Shop アプリの RBS を作って、�
 
 **ハル**: そう。Lean に渡す前の写し間違いは、Lean には見えない。だから、そこはテストで確かめている。
 
-::: note
-本物は、[選ぶところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Candidates.lean)、[引っこめるところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean)、[書くところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Emission.lean) の 3 つのファイル。Ruby から渡すところは [selection.rb](https://github.com/meganemura/sigfactory/blob/main/verification/lean/selection.rb) にある。
-:::
+**ハル**: 本物は、[選ぶところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Candidates.lean)、[引っこめるところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean)、[書くところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Emission.lean) の 3 つのファイル。Ruby から渡すところは [selection.rb](https://github.com/meganemura/sigfactory/blob/main/verification/lean/selection.rb) にある。
 
 ::: summary ソラのまとめ
 - 大きなプログラムを証明するかわりに、出てきた答えを、証明した小さな係に確かめさせる。

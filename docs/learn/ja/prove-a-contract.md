@@ -37,10 +37,6 @@ Coupon(#…)
 
 **ハル**: では、言いたいことを 1 つの文にしてみよう。
 
-::: big
-戻れば型どおり
-:::
-
 **ハル**: 「`create!` が例外を出さずに戻ってきたなら、渡した値は `Customer` か、`nil` か、`false` だった」。
 これを Lean で証明するよ。
 
@@ -280,9 +276,7 @@ of class `Customer`
 
 **ハル**: 証明は、鎖の輪の 1 つ。いちばん強い輪だけど、1 つでは型まで届かない。
 
-::: note
-本物は [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean) にある。この発展編の Lean のコードは、少し小さくしたもの。[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。
-:::
+**ハル**: 本物は [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean) にある。この発展編の Lean のコードは、少し小さくしたもの。[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。
 
 ::: summary ソラのまとめ
 - 模型には、そのメソッドが気にすることだけを残す。

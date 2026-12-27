@@ -68,13 +68,7 @@ Cannot allow method body have type
 as type `[::String, ::Integer]`
 ```
 
-::: big
-どこに何が入るか
-:::
-
-::: note
-`["Mug", 12]` を一度変数に入れてから返すと、Steep は広いほうの `Array[String | Integer]` と読んで、エラーにする。そのまま返せば通る。
-:::
+**ハル**: `["Mug", 12]` を一度変数に入れてから返すと、Steep は広いほうの `Array[String | Integer]` と読んで、エラーにする。そのまま返せば通る。
 
 ## 3. レコード
 

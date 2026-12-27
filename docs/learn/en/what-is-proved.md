@@ -49,11 +49,6 @@ discounted(100, 300)  # => -200
 **Haru**: What we wrote in Lean is a **model** of the real thing. It copies only the rule.
 It is not a Rails model. It is more like a model of a ship.
 
-::: big
-A proof is
-about the model
-:::
-
 **Haru**: Our model was a bad copy. Let's change `Nat` to `Int`, whole numbers that can go below 0. Then Lean refuses the proof. It even describes the case that breaks it.
 
 ```
@@ -141,11 +136,6 @@ theorem present_is_true (record : Rec) :
 
 **Haru**: No. Lean does not look at the RBS of your app.
 It runs only where sigfactory is built. So you do not have to install Lean either.
-
-::: big
-Where proof ends
-and trust begins
-:::
 
 **Sora**: So "Verified" does not mean "all of it is right".
 

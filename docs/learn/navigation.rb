@@ -3,6 +3,28 @@
 # Add the same navigation as the dashboard after Dialogue builds the chats.
 require_relative "../../verification/metrics/dashboard"
 
+# Dialogue renders README links on the index, but treats its lines as prose.
+# Use the lesson's cast and bubble styles without loading presentation mode.
+def introduction(html, language)
+  cast = JSON.parse(File.read(File.join(__dir__, language, "dialogue.json"))).fetch("cast")
+  html.sub(%r{<div class="series-intro">(.*?)</div>}m) do
+    rows = Regexp.last_match(1).lines.map do |line|
+      match = line.strip.match(%r{\A<p><strong>([^<]+)</strong>: (.+)</p>\z})
+      abort "Expected a speaker in #{language}/README.md: #{line}" unless match
+
+      name, words = match.captures
+      actor = cast.fetch(name)
+      <<~HTML
+        <div class="line #{actor.fetch('side')} first last">
+          <span class="avatar" aria-hidden="true" style="--actor:#{actor.fetch('color', 'var(--right)')}">#{name[0]}</span>
+          <div class="say"><span class="name">#{name}</span><div class="bubble"><p>#{words}</p></div></div>
+        </div>
+      HTML
+    end
+    %(<div class="intro-chat">#{rows.join}</div>)
+  end
+end
+
 out = ARGV.fetch(0)
 %w[en ja].each do |language|
   ja = language == "ja"
@@ -29,6 +51,7 @@ out = ARGV.fetch(0)
     html.sub!("</head>", %(<script type="module" src="assets/navigation.js"></script>\n</head>))
     html.sub!("</head>", %(<link rel="stylesheet" href="assets/navigation.css">\n</head>))
     if file == "index.html"
+      html = introduction(html, language)
       html.sub!(%r{<header class="bar">.*?</header>}m, "")
       html.sub!(%r{<h2 class="series-title">(.*?)</h2>}m) { %(<h1 class="series-title">#{$1}</h1>) }
     end

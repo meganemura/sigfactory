@@ -74,11 +74,6 @@ def add: (String item) -> self
 
 **Sora**: The error is gone!
 
-::: big
-The type of what
-you call it on
-:::
-
 ## 3. A wrong self is found
 
 **Sora**: What if `add` returned a new basket? Say it ends with `Basket.new` and not with `self`.
@@ -103,9 +98,7 @@ type `self`
 ::: unpin
 :::
 
-::: note
-`self` is the type of the object you call the method on. For a class method such as `Basket.build`, that object is the class `Basket` itself. To return "an object made from this class", write `instance`.
-:::
+**Haru**: `self` is the type of the object you call the method on. For a class method such as `Basket.build`, that object is the class `Basket` itself. To return "an object made from this class", write `instance`.
 
 **Haru**: One more thing. Look at the RBS of `dup`.
 

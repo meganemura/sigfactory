@@ -31,10 +31,6 @@ theorem lower (price off : Nat)
 
 **ハル**: 前提に合わないから、この定理は何も言わない。安くなるとも、ならないとも。
 
-::: big
-前提つきの約束
-:::
-
 ## 2. 型は型に頼る
 
 **ハル**: 今度は、sigfactory の中の話。第8話のスイッチ `infer_types` をオンにしていて、ギフトの色を選べるコントローラがあるとする。
@@ -79,9 +75,7 @@ flowchart TB
 
 **ハル**: そこで終わり。Shop アプリで本当に `params` を置きかえてみると、`gift_params` と `red_gift` が `untyped` になって、あとの 2 つは `String` のまま残った。
 
-::: note
-自分のコードの型は、実際には毎回はじめから決め直している。1 段ずつ消すやり方は、契約(contract)の型で使う。ここでは、消し方を見るための例だよ。
-:::
+**ハル**: 自分のコードの型は、実際には毎回はじめから決め直している。1 段ずつ消すやり方は、契約(contract)の型で使う。ここでは、消し方を見るための例だよ。
 
 ::: unpin
 :::
@@ -116,9 +110,7 @@ theorem nothing_left_over (rows : List Row)
 | `n ∈ names rows` | `n` は `names rows` の中にある |
 :::
 
-::: note
-`Row` は型 1 つ分の行で、名前と、頼る相手の名前が入っている。`Row` と `step` の中身は [このファイル](https://github.com/meganemura/sigfactory/blob/main/docs/learn/examples/chats.lean) にある。
-:::
+**ハル**: `Row` は型 1 つ分の行で、名前と、頼る相手の名前が入っている。`Row` と `step` の中身は [このファイル](https://github.com/meganemura/sigfactory/blob/main/docs/learn/examples/chats.lean) にある。
 
 **ソラ**: うわ。記号が急に増えた。
 
@@ -136,10 +128,6 @@ theorem nothing_left_over (rows : List Row)
 **ハル**: 証明は、ここでは省いた。1 行だけだけど、読めなくていい。合っているかは、Lean が見るから。
 
 **ハル**: 人が読むのは、「何を言っているか」のほうだよ。
-
-::: big
-人は主張を読む
-:::
 
 **ソラ**: もし、主張のほうが変だったら?
 
@@ -177,9 +165,7 @@ theorem nothing_left_over (rows : List Row)
 ::: unpin
 :::
 
-::: note
-証明をまだ書いていないところには、Lean では `sorry`(ごめん)と書く。Lean は「ここは確かめていない」と警告を出す。RBS の `untyped` に似た、正直な印だよ。
-:::
+**ハル**: 証明をまだ書いていないところには、Lean では `sorry`(ごめん)と書く。Lean は「ここは確かめていない」と警告を出す。RBS の `untyped` に似た、正直な印だよ。
 
 ::: summary ソラのまとめ
 - 定理は「もし(前提)なら、いつも(主張)」と読む。

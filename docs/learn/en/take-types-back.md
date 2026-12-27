@@ -33,9 +33,7 @@ A type with a broken premise is not on this list in the first place.
 
 **Haru**: Only "is what it relies on still here?" For `left` and `right`, it is.
 
-::: note
-So the theorem in this chat does not say that a type is really right. It speaks only about how types are taken back.
-:::
+**Haru**: So the theorem in this chat does not say that a type is really right. It speaks only about how types are taken back.
 
 ::: unpin
 :::
@@ -109,11 +107,6 @@ def Closed (rows : List Row) : Prop :=
 ## 4. The largest answer
 
 **Haru**: That is why we need the second promise. We can say "nothing is lost" like this.
-
-::: big
-The largest
-closed list
-:::
 
 **Haru**: There can be more than one closed way to keep types. In our example, "keep nothing" is one, and "`left` and `right`" is another.
 The answer of `run` is the largest of them.

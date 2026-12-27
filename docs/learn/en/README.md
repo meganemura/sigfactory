@@ -1,17 +1,13 @@
 # Learn sigfactory in chats
 
-sigfactory is a gem that finds typos and type mistakes in a Rails app before anyone uses the app.
-Sora has written a little Rails and asks the questions. Haru knows sigfactory and answers.
+**Sora**: Hi, I’m Sora. I’ve been building a little shop in Rails, and something strange happened when I looked up an order.
 
-Types, RBS, proofs, and Lean are all explained from zero.
-Chats 1 to 3 are about RBS, 4 and 5 about using sigfactory, 6 to 9 about how it works, 10 to 12 about Lean, and 13 and 14 about today and the road ahead.
-Chat 15 follows a promise from an agent to a check in the shop.
-If you want to try it now, read chat 1 and go on to chat 4.
+**Haru**: I’m Haru. I use sigfactory to check types in Ruby. What happened?
 
-At the end there are two sets of extra chats.
-The five on RBS say more about it, such as what `bot` is short for. Read them at any time after chat 5.
-The six on Lean look closely at what sigfactory proves, and at what it does not prove yet. Read them after chat 12.
+**Sora**: I misspelled a column name. Rails ran that line without a complaint. Could I have caught it sooner?
 
-If you already use RBS, there is also an article in plain prose: [sigfactory for people who use RBS](for-rbs-users.md).
+**Haru**: [Let’s look at your query in chat 1](the-typo.md). We’ll see how to spot the typo before the query runs.
 
-Each chat takes about five minutes.
+**Sora**: I’m new to types and RBS. Can I try this in my own app?
+
+**Haru**: Yes! [Chat 2 introduces types](what-is-a-type.md). To try it right away, jump to [setup in chat 4](your-app.md). There’s also [a guide for RBS users](for-rbs-users.md).

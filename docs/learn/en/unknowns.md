@@ -42,11 +42,6 @@ Somebody could pass only the number of the order.
 
 **Haru**: This is the **`untyped`** from chat 3. sigfactory does not say that your code is wrong. It says that it did not check here.
 
-::: big
-It says what
-it did not check
-:::
-
 ## 2. Tell it one thing
 
 **Sora**: How do I tell it?

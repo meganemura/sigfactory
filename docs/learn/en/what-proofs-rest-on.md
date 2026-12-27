@@ -42,11 +42,6 @@ theorem impossible : 2 + 2 = 5 := by
 
 **Haru**: "If 1 = 2, then 2 + 2 = 5" is not wrong. What is wrong is the ground it stands on.
 
-::: big
-Ask what
-it rests on
-:::
-
 ## 2. Ask for the ground
 
 **Haru**: You can ask Lean: "what does this theorem use without a proof?"
