@@ -3335,7 +3335,7 @@ module Sigfactory
     def self.kept_factory_lists(texts, name)
       found = {} #: Hash[String, String]
       texts.each do |path, text|
-        next unless text.include?(name)
+        next unless text.include?(name) || Outline.hides_name?(text)
 
         nodes = Trees.nodes(Trees.of(text).value)
         direct = Set.new #: Set[Prism::Node]
@@ -3346,7 +3346,10 @@ module Sigfactory
             next unless statement
 
             direct << statement
-            direct << statement.value if statement.is_a?(Prism::MultiWriteNode)
+            next unless statement.is_a?(Prism::MultiWriteNode) && !statement.rest && statement.rights.empty?
+            next unless statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
+
+            direct << statement.value
           end
         end
         nodes.each do |node|
@@ -3360,9 +3363,9 @@ module Sigfactory
                     when Prism::StringNode then first.unescaped
                     end
             label = "*" unless label && label.match?(/\A[a-zA-Z_]\w*\z/)
-            count = node.arguments&.arguments&.at(1)
+            count = node.arguments&.arguments&.at(1) unless first.is_a?(Prism::SplatNode)
             sizes = count.is_a?(Prism::IntegerNode) ? [count.value.to_i] : [1, 2, 3, 4]
-          elsif (node.is_a?(Prism::SymbolNode) && node.unescaped == name) || (node.is_a?(Prism::StringNode) && node.unescaped == name)
+          elsif Outline.spelled(node) == name
             label = "*"
             sizes = [1, 2, 3, 4]
           else

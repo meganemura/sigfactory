@@ -19,10 +19,23 @@ class FactoryDispatchTest < Minitest::Test
     assert_equal [2], held.call("def make; a, b = create_list(:order, 2); end")
     assert_equal [2], held.call("take(create_list(:order, 2))")
     assert_equal [1, 2, 3, 4], held.call("items = create_list(:order, count)")
+    assert_equal [1, 2, 3, 4], held.call("items = create_list(*factory_and_count, 2)")
     assert_equal [1, 2, 3, 4], held.call("send(:create_list, :order, 2)")
     kept = Sigfactory::Workspace.kept_factory_lists({ "one.rb" => "items = create_list(:order, 3)", "two.rb" => "rows = create_list(name, 4)" }, "create_list")
     assert_equal ["FactoryBot create_list keeps order 3", "FactoryBot create_list keeps * 4"], kept.keys
     assert_empty held.call("items = create_list(:order, 2) { |order| order.save }")
+  end
+
+  def test_only_a_flat_assignment_can_drop_the_list
+    ["a, *rest", "a, (b, c)", "a, item.value", "a, @other"].each do |targets|
+      code = "#{targets} = create_list(:order, 2); use(a)"
+      kept = Sigfactory::Workspace.kept_factory_lists({ "list.rb" => code }, "create_list")
+      assert_equal ["FactoryBot create_list keeps order 2"], kept.keys, code
+    end
+    ["send(:\"create_\\x6cist\", :order, 2)", 'method("create_" "list").call(:order, 2)'].each do |call|
+      kept = Sigfactory::Workspace.kept_factory_lists({ "list.rb" => call }, "create_list")
+      assert_equal [1, 2, 3, 4], kept.keys.map { _1.split.last.to_i }, call
+    end
   end
 
   def test_nested_groups_can_replace_either_method
