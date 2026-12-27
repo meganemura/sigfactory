@@ -1194,11 +1194,11 @@ module Sigfactory
     # @rbs name: String
     # @rbs owners: Array[String]
     # @rbs itself: bool
-    #: (Hash[String, String], Facts, String, Array[String], bool) -> bool
-    def answered?(texts, facts, name, owners, itself)
+    #: (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
+    def answered?(texts, facts, name, owners, itself, definitions: Redefined.definitions(texts))
       line = owners.dup
       line.each { |each| (above = facts.namespace(each)&.superclass) && !line.include?(above) && line << above }
-      Redefined.definitions(texts).any? do |each|
+      definitions.any? do |each|
         next if each.names.nil? && (given = each.label[/\Aprepend of (\S+)/, 1]) && module_text?(texts, given)
         next unless ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_in(texts.fetch(each.path, ""), [name]).to_set }
 
@@ -6006,7 +6006,13 @@ module Sigfactory
       # What a def gives where its text alone says it, whatever the checkers
       # take its other lines for (TextEnds). Not a def that a call takes: what
       # the call puts in its place gives its own.
-      operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
+      # Each operator sees the same definitions. Redefined does not keep
+      # them between queries for a single file.
+      operator_definitions = Redefined.definitions(texts)
+      operators = TextEnds::KEPT.flat_map do |type, names|
+        owners = type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS
+        names.select { answered?(texts, facts, _1.to_s, owners, false, definitions: operator_definitions) }
+      end.to_set #: Set[Symbol]
       told = {} #: Hash[[String, Integer], String]
       texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type unless wrapped.key?([path, line]) } }
       # Where the checkers read `self` as another object than it was said of.
