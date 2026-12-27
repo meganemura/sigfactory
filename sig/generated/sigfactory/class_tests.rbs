@@ -67,6 +67,8 @@ module Sigfactory
 
     @dynamic: bool
 
+    @scoped: Set[String]
+
     @written: Set[String]
 
     @equal: bool
