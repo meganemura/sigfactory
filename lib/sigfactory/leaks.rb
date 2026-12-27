@@ -636,6 +636,7 @@ module Sigfactory
       # @rbs @judged: Judged
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
+      # @rbs @assignments: Hash[[String, String, bool], Array[Results::Assignment]]?
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
 
       # A reason that says again what HandLines shows by its place.
@@ -777,6 +778,22 @@ module Sigfactory
           return rows << ["early", at, reason || "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"]
         end
 
+        if claim.kind == "store"
+          # A wider type can also come from a rule with no matching write.
+          # Keep the unlocated warning for any arm the assignments do not explain.
+          writes = @assignments ||= @judged.seen[2].group_by do |write|
+            [write.owner.to_s.delete_prefix("::"), write.name, write.singleton] #: [String, String, bool]
+          end
+          missing = extra
+          writes.fetch([claim.owner, claim.name, claim.singleton], []).each do |write|
+            arms = self.class.arms(write.type) & extra
+            next if arms.empty?
+
+            rows << ["other", "#{write.path}:#{write.line}", "the rules give `#{type}`"]
+            missing -= arms
+          end
+          return rows.uniq if missing.empty?
+        end
         rows << ["other", nil, "the rules give `#{type}`"]
       end
 

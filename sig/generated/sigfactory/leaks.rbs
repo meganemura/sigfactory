@@ -242,6 +242,8 @@ module Sigfactory
 
       @variables: Hash[[ String, String ], Results::Variable]
 
+      @assignments: Hash[[ String, String, bool ], Array[Results::Assignment]]?
+
       @parameters: Hash[[ String, String, String ], Parameters::Decision]
 
       # A reason that says again what HandLines shows by its place.

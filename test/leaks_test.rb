@@ -19,6 +19,25 @@ class LeaksTest < Minitest::Test
   RUBY
   INFERRING = "Sigfactory.infer_types = true\n"
 
+  def test_a_wider_variable_points_to_each_conflicting_write_including_a_default
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def initialize = @tone = "red"
+        def fill(x = (@tone = 1)) = x
+        def reset = @tone = 2
+      end
+      class Shelf
+        def fill = @tone = 3
+      end
+    RUBY
+      class Desk
+        @tone: String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_equal %w[lib/desk.rb:3 lib/desk.rb:4], found.select { _1[1] == "other" }.map { _1[2] }.sort, found.inspect
+  end
+
   # The leaks of an invented gem as [subject, kind, place, what], with what
   # the command printed beside them.
   def leaks(ruby, rbs, config: INFERRING)
