@@ -91,34 +91,6 @@ It reads the text alone and resolves no name, so it does not say that two texts 
 A move that is held to it is also held to the checker's diagnostics on the applications, which must not change.
 [declared_test.rb](declared_test.rb) holds it to texts cut and dealt at random; `bash verification/check.sh` runs it.
 
-## Comparing Rails inline comments
-
-Run the inventory against a local Git checkout of Rails. Use a fixed commit
-for each input. The first revision supplies the annotations, the others
-supply the implementations to compare. Keep the JSON outside the repository.
-
-```sh
-ruby verification/signatures/rails_inline.rb "$RAILS" "$SOURCE" "$TARGET" > "$OUT/current.json"
-ruby verification/signatures/rails_inline.rb --previous "$OUT/current.json" "$RAILS" "$NEXT" "$TARGET" > "$OUT/next.json"
-ruby verification/signatures/rails_inline_test.rb
-```
-
-The report records resolved commits and reads their blobs without executing
-Rails. A change is a difference in the annotation, digest, visibility, kind
-or corresponding contract at a path and method key. A move appears as a
-removal and an addition. The comparison targets are independent of this
-history. A missing target file counts as absent.
-
-Each row lists the adjacent overloads or a trailing attribute annotation.
-Check invalid syntax and unattached comments first. Visibility and owners
-are lexical estimates. Calls that install methods dynamically, aliases,
-reopenings and later overrides require separate review. The direct contract
-list and the contracts on specific receivers are separate. Both are templates
-before the application's gates run. An empty list does not rule out a type
-from a generator. Matching digests include parameters and defaults but
-exclude comments and formatting. Inspect callees, constants and actual
-dispatch before using a match. This report emits no library signatures.
-
 ## Count sites by declaration
 
 For a prepared application, join a Rails inventory to the JSON array from
@@ -149,3 +121,31 @@ typed call. Unchecked means the checker did not type the call or omitted
 the result. The command fails on duplicate file paths, an empty file list
 or incomplete call data. Check that the supplied list covers the desired
 scope. The counts describe static sites. They do not measure runtime frequency.
+
+## Comparing Rails inline comments
+
+Run the inventory against a local Git checkout of Rails. Use a fixed commit
+for each input. The first revision supplies the annotations, the others
+supply the implementations to compare. Keep the JSON outside the repository.
+
+```sh
+ruby verification/signatures/rails_inline.rb "$RAILS" "$SOURCE" "$TARGET" > "$OUT/current.json"
+ruby verification/signatures/rails_inline.rb --previous "$OUT/current.json" "$RAILS" "$NEXT" "$TARGET" > "$OUT/next.json"
+ruby verification/signatures/rails_inline_test.rb
+```
+
+The report records resolved commits and reads their blobs without executing
+Rails. A change is a difference in the annotation, digest, visibility, kind
+or corresponding contract at a path and method key. A move appears as a
+removal and an addition. The comparison targets are independent of this
+history. A missing target file counts as absent.
+
+Each row lists the adjacent overloads or a trailing attribute annotation.
+Check invalid syntax and unattached comments first. Visibility and owners
+are lexical estimates. Calls that install methods dynamically, aliases,
+reopenings and later overrides require separate review. The direct contract
+list and the contracts on specific receivers are separate. Both are templates
+before the application's gates run. An empty list does not rule out a type
+from a generator. Matching digests include parameters and defaults but
+exclude comments and formatting. Inspect callees, constants and actual
+dispatch before using a match. This report emits no library signatures.
