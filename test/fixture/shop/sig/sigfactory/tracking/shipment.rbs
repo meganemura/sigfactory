@@ -303,6 +303,7 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
   def first!: () -> ::Tracking::Shipment
+  def fourth: () ?{ (untyped) -> untyped } -> ::Tracking::Shipment?
   def having: (untyped opts, *untyped rest) -> ::Tracking::Shipment::ActiveRecord_Relation
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::Tracking::Shipment::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def last: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
@@ -325,6 +326,7 @@ class ::Tracking::Shipment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def strict_loading: (?untyped value) -> ::Tracking::Shipment::ActiveRecord_Relation
   def take: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
   def take!: () -> ::Tracking::Shipment
+  def third: () ?{ (untyped) -> untyped } -> ::Tracking::Shipment?
   def to_a: () -> ::Array[::Tracking::Shipment]
   def to_ary: () -> ::Array[::Tracking::Shipment]
   def unscope: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_Relation
@@ -466,6 +468,7 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Tracking::Shipment]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Tracking::Shipment], nil]
   def first: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
   def first!: () -> ::Tracking::Shipment
+  def fourth: () ?{ (untyped) -> untyped } -> ::Tracking::Shipment?
   def having: (untyped opts, *untyped rest) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def last: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
   def last!: () -> ::Tracking::Shipment
@@ -487,6 +490,7 @@ class ::Tracking::Shipment::ActiveRecord_AssociationRelation < ::ActiveRecord::A
   def strict_loading: (?untyped value) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation
   def take: () -> ::Tracking::Shipment? | (::Integer) -> ::Array[::Tracking::Shipment]
   def take!: () -> ::Tracking::Shipment
+  def third: () ?{ (untyped) -> untyped } -> ::Tracking::Shipment?
   def to_a: () -> ::Array[::Tracking::Shipment]
   def to_ary: () -> ::Array[::Tracking::Shipment]
   def unscope: (*untyped args) -> ::Tracking::Shipment::ActiveRecord_AssociationRelation

@@ -26,6 +26,7 @@ module Contracts
     stands_on "activerecord",
       "lib/active_record/relation/finder_methods.rb" => [
         "first || raise_record_not_found_exception!", "last || raise_record_not_found_exception!", "take || raise_record_not_found_exception!",
+        "ActiveRecord::FinderMethods#third: find_nth 2", "ActiveRecord::FinderMethods#fourth: find_nth 3",
         "def first(limit = nil)", "find_nth 0", "find_nth_with_limit(0, limit)",
         "@offsets[index] ||= find_nth_with_limit(index, 1).first",
         "records[index, limit] || []", "relation.limit(limit).to_a",
@@ -105,6 +106,19 @@ module Contracts
         by: [*DELEGATE, "ActiveRecord::Scoping::Named::ClassMethods#all", *by], expands: "models", answered_by: "ActiveRecord::Querying"
     end
 
+    # The ordinal finders share the two helpers of first without a count.
+    # Leave the model delegate and the collection's own lookup separate.
+    ORDINALS = %w[third fourth].freeze
+    ORDINAL_CALLS = %w[ActiveRecord::FinderMethods#find_nth ActiveRecord::FinderMethods#find_nth_with_limit].freeze
+    ORDINAL_RECEIVERS = {"ActiveRecord_Relation" => [], "ActiveRecord_AssociationRelation" => [ASSOCIATED]}.freeze
+    ORDINAL_RECEIVERS.each do |receiver, extra|
+      ORDINALS.each do |name|
+        gives "%{model}::#{receiver}##{name}", "() ?{ (untyped) -> untyped } -> ::%{model}?",
+          by: ["ActiveRecord::FinderMethods##{name}", *ORDINAL_CALLS, PROXY_NTH, *extra], calls: ORDINAL_CALLS,
+          expands: "models", answered_by: "ActiveRecord::FinderMethods"
+      end
+    end
+
     # The collection inherits the raising method. The call inside it
     # still goes through the collection's own last or take.
     BY.each do |method, by|
@@ -145,6 +159,11 @@ module Contracts
         plain = returns.(shipped.fetch("#{owner}##{method}"))
         lean.tuple(shape.(plain[0].to_s), shape.(plain[1].to_s), shape.(returns.(shipped.fetch("#{owner}##{method}!")).first.to_s))
       end
+      results = ORDINAL_RECEIVERS.keys.product(ORDINALS).map do |receiver, method|
+        type = shipped.fetch("%{model}::#{receiver}##{method}")
+        shape.(type.split(" -> ").last)
+      end
+      lean.decide "ordinalResults", lean.list(results), about: "The third and fourth records of a relation can each be absent."
       lean.decide "agrees", lean.list(rows), about: "Each finder's shipped type is one record or nil, an Array with a count, and one record with !."
     end
 
