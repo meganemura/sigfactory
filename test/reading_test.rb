@@ -158,6 +158,25 @@ class ReadingTest < Minitest::Test
     end
   end
 
+  def test_a_rescue_target_can_be_the_only_write_in_a_file
+    classes = Sigfactory::Reading::Classes.new({}, constants: Set.new, later: Set.new, others: Set.new, values: {}, loaded: [], compiled: [])
+    Dir.mktmpdir do |dir|
+      paths = ["\t", "\n", " # rescue\n ", " \\\n "].each_with_index.map do |gap, i|
+        text = "class Cart; def go; work; rescue =>#{gap}@failure; nil; end; end"
+        assert Prism.parse_success?(text), text
+        File.join(dir, "#{i}.rb").tap { File.write(_1, text) }
+      end
+      writes = Sigfactory::Reading::Writes.new(classes, Sigfactory::Reading::Sources.new, paths:, own: paths.to_set)
+      assert_equal paths, writes.of(:@failure).map(&:path)
+    end
+  end
+
+  def test_a_rescue_target_prevents_relying_on_the_initial_integer
+    library = "class Cart; def initialize; @failure = 1; end; end"
+    app = "class Cart; def go; work; rescue =>\n @failure; nil; end; end"
+    assert_nil names(reader(library:, app_text: app).variable("Cart", :@failure))
+  end
+
   def test_a_file_with_only_non_ascii_variable_writes
     library = "class Cart\n  def initialize\n    @other = 0\n    @色 = 1\n    @item数 = 2\n  end\nend"
     app = "class Cart\n  def clear\n    @色 = nil\n    @item数 = nil\n  end\nend"

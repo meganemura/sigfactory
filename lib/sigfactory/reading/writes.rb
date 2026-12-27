@@ -55,8 +55,9 @@ module Sigfactory
       # The file filter sees bytes and the template filter sees characters.
       # Let Prism decide which non-ASCII names are valid in either case.
       VARIABLE = /@[a-z_[:^ascii:]][\w[:^ascii:]]*/i #: Regexp
-      # A text with none of these holds no write.
-      MAY_WRITE = /#{VARIABLE}\s*(?:[^\w\s]*=|,|\)|in\b|\\)|instance_variable|\battr_|\battr\b|=> *@/i #: Regexp
+      # A rescue target may follow the arrow on another line. Leave
+      # comments and line continuations after the arrow to Prism.
+      MAY_WRITE = /#{VARIABLE}\s*(?:[^\w\s]*=|,|\)|in\b|\\)|instance_variable|\battr_|\battr\b|=>\s*(?:@|#|\\|=begin)/i #: Regexp
       # A string that may be code that writes a variable.
       CODE = /#{VARIABLE}\s*[^\w\s]*=/i #: Regexp
 
