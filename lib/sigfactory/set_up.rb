@@ -322,6 +322,43 @@ module Sigfactory
       [unknown, readers]
     end
 
+    # A writer can be one name among several, on another line from
+    # the macro. A computed name can also designate the variable.
+    #: (String, String, ?above: Array[String]?) -> bool
+    def self.attribute_writer?(text, name, above: nil)
+      return false unless text.match?(/\battr(?:_writer|_accessor)?\b/)
+
+      nodes = Trees.nodes(Trees.of(text).value)
+      if above
+        # Helpers often open a test base and unrelated classes in one file.
+        names = above.map { _1.split("::").last }
+        nodes = nodes.flat_map do |node|
+          next [] unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          next [] unless names.include?(node.constant_path.slice.split("::").last)
+
+          Trees.nodes(node)
+        end
+      end
+      nodes.any? do |node|
+        next false unless node.is_a?(Prism::CallNode) && %i[attr attr_accessor attr_writer].include?(node.name)
+
+        args = node.arguments&.arguments
+        next false unless args
+        if node.name == :attr
+          next false if args.one? && !args.first.is_a?(Prism::SplatNode)
+          next false if args.last.is_a?(Prism::FalseNode)
+        end
+        args.any? do |arg|
+          case arg
+          when Prism::StringNode then "@#{arg.unescaped}" == name
+          when Prism::SymbolNode then "@#{arg.unescaped}" == name
+          when Prism::TrueNode then false
+          else true
+          end
+        end
+      end
+    end
+
     # A method in a module, a class_eval or a callback can write the
     # variable on another class. An assignment inside an unrelated
     # class is local to it, but an indirect writer names no owner.
@@ -341,19 +378,7 @@ module Sigfactory
         end
         next true if text.match?(/\battr(?:_writer|_accessor)?\b.*\b#{word}\b/)
         if text.match?(/\battr(?:_writer|_accessor)?\b/) && text.match?(/\b(?:module|class_eval|module_eval|included|on_load)\b/)
-          writer = Trees.nodes(Trees.of(text).value).any? do |node|
-            next false unless node.is_a?(Prism::CallNode) && %i[attr attr_accessor attr_writer].include?(node.name)
-
-            args = node.arguments&.arguments
-            args && args.any? do |arg|
-              case arg
-              when Prism::StringNode then "@#{arg.unescaped}" == name
-              when Prism::SymbolNode then "@#{arg.unescaped}" == name
-              else true
-              end
-            end
-          end
-          next true if writer
+          next true if attribute_writer?(text, name)
         end
         next false unless text.include?(name) && text.match?(/\b(?:module|class_eval|module_eval|instance_eval|instance_exec|define_method|included|on_load|extend_object)\b/)
 

@@ -2742,7 +2742,11 @@ module Sigfactory
     #: (Hash[String, String], Array[String], String) -> bool
     def written_above?(code, above, name)
       opens = /\b(?:class|module)\s+(?:::)?(?:\w+::)*(?:#{Regexp.union(above.map { _1.split("::").last.to_s }).source})\b/
-      code.each_value.any? { |text| text.match?(/#{Regexp.escape(name)}\b/) && text.match?(opens) }
+      code.each_value.any? do |text|
+        next false unless text.match?(opens)
+
+        text.match?(/#{Regexp.escape(name)}\b/) || (name.start_with?("@") && SetUp.attribute_writer?(text, name, above:))
+      end
     end
 
     # Whether a written value of the type is one: never nil, and none that

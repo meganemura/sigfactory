@@ -184,6 +184,11 @@ module Sigfactory
     # : (Prism::ProgramNode, Set[String]) -> [Integer, Integer]
     def self.class_readers: (Prism::ProgramNode, Set[String]) -> [ Integer, Integer ]
 
+    # A writer can be one name among several, on another line from
+    # the macro. A computed name can also designate the variable.
+    # : (String, String, ?above: Array[String]?) -> bool
+    def self.attribute_writer?: (String, String, ?above: Array[String]?) -> bool
+
     # A method in a module, a class_eval or a callback can write the
     # variable on another class. An assignment inside an unrelated
     # class is local to it, but an indirect writer names no owner.
