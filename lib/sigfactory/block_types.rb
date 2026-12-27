@@ -175,7 +175,9 @@ module Sigfactory
           when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableAndWriteNode,
                Prism::LocalVariableOrWriteNode, Prism::LocalVariableOperatorWriteNode
             entry.name == parameter.name
-          when Prism::CallNode then HOLDERS.include?(entry.name)
+          when Prism::CallNode
+            HOLDERS.include?(entry.name) || expected_failure?(entry)
+          when Prism::RescueNode, Prism::RescueModifierNode then true
           when Prism::BlockNode then !entry.parameters.nil?
           when Prism::LambdaNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode then true
           else false
@@ -190,6 +192,21 @@ module Sigfactory
 
           [send.location, send.message_loc].compact.any? { _1.start_line == line && _1.start_character_column == column }
         end
+      end
+    end
+
+    # A test may be checking the failure itself. An omitted or computed
+    # exception list does not tell us which failures it expects.
+    #: (Prism::CallNode) -> bool
+    def self.expected_failure?(node)
+      return false unless %i[assert_raise assert_raises].include?(node.name)
+
+      errors = node.arguments&.arguments
+      return true unless errors && !errors.empty?
+
+      errors.any? do |error|
+        !error.slice.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/) ||
+          %w[Exception StandardError NameError NoMethodError ArgumentError].include?(error.slice.split("::").last.to_s)
       end
     end
 

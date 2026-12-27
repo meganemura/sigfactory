@@ -83,6 +83,11 @@ module Sigfactory
     # : (String, Array[String], Integer, Integer, ?source: [String, Array[Parameters::Call]]?) -> bool
     def self.wrapped_call?: (String, Array[String], Integer, Integer, ?source: [ String, Array[Parameters::Call] ]?) -> bool
 
+    # A test may be checking the failure itself. An omitted or computed
+    # exception list does not tell us which failures it expects.
+    # : (Prism::CallNode) -> bool
+    def self.expected_failure?: (Prism::CallNode) -> bool
+
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode
     # : (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]
