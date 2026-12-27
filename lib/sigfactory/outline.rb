@@ -30,6 +30,20 @@ module Sigfactory
     # readers if the list escapes, even through a local assignment.
     ZONE_QUERIES = %i[map collect filter_map select filter reject sort sort_by dup clone size length count empty? first last find detect any? all? none? include? index].freeze #: Array[Symbol]
 
+    # A yielded value or a method argument may itself be destructured.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Symbol]
+    def self.zone_bindings(node)
+      Trees.nodes(node).filter_map do |param|
+        case param
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::LocalVariableTargetNode,
+             Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::RestParameterNode, Prism::KeywordRestParameterNode
+          param.name
+        end
+      end
+    end
+
     # A class alias or an argument can reach a reader in another file.
     # Revisit candidate files when another such name becomes known.
     # @rbs texts: Hash[String, String]
@@ -139,21 +153,7 @@ module Sigfactory
             end
             if block.parameters
               parameters = block.parameters
-              names = Set.new #: Set[Symbol]
-              if parameters.is_a?(Prism::NumberedParametersNode)
-                names.merge(block.locals)
-              else
-                Trees.nodes(parameters).each do |param|
-                  case param
-                  when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::LocalVariableTargetNode,
-                       Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode
-                    names << param.name
-                  when Prism::RestParameterNode, Prism::KeywordRestParameterNode
-                    name = param.name
-                    names << name if name
-                  end
-                end
-              end
+              names = parameters.is_a?(Prism::NumberedParametersNode) ? block.locals : zone_bindings(parameters)
               Trees.nodes(block).each do |read|
                 yielded << read if read.is_a?(Prism::ItLocalVariableReadNode) && parameters.is_a?(Prism::ItParametersNode)
                 yielded << read if read.is_a?(Prism::LocalVariableReadNode) && names.include?(read.name)
@@ -163,14 +163,24 @@ module Sigfactory
             params = part.parameters
             next unless params
 
-            [*params.requireds, *params.optionals].each_with_index do |param, index|
-              next unless forwarded.include?([part.name, index])
-              next unless param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::OptionalParameterNode)
+            forwarded.each do |method, slot|
+              next unless method == part.name
 
-              aliases << [part, param.name]
-            end
-            params.keywords.each do |param|
-              aliases << [part, param.name] if forwarded.include?([part.name, param.name.to_s])
+              if slot.is_a?(Integer)
+                # The trailing arguments bind from the end. Without a
+                # known total count they may also take an optional slot.
+                if slot < params.requireds.size
+                  targets = [params.requireds.fetch(slot)]
+                else
+                  targets = [params.optionals[slot - params.requireds.size], params.rest, *params.posts].compact
+                end
+              else
+                keyword = params.keywords.find { _1.name.to_s == slot }
+                targets = [keyword || params.keyword_rest].compact
+              end
+              targets.each do |target|
+                zone_bindings(target).each { |name| aliases << [part, name] }
+              end
             end
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
             name = part.target.name

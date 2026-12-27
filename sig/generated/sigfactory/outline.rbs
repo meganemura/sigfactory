@@ -21,6 +21,11 @@ module Sigfactory
     # readers if the list escapes, even through a local assignment.
     ZONE_QUERIES: Array[Symbol]
 
+    # A yielded value or a method argument may itself be destructured.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Symbol]
+    def self.zone_bindings: (Prism::Node) -> Array[Symbol]
+
     # A class alias or an argument can reach a reader in another file.
     # Revisit candidate files when another such name becomes known.
     # @rbs texts: Hash[String, String]
