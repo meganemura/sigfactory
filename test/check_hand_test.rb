@@ -500,7 +500,9 @@ class CheckHandTest < Minitest::Test
         FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
         File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
         File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
-        copies = ["h.compact", "h.to_h", "h.merge({})", "h.merge({missing: 4})", "h.dup", "h.clone"]
+        copies = ["h.compact", "h.to_h", "h.merge({})", "h.merge({missing: 4})", "h.dup", "h.clone",
+                  "h.merge(b: 2)", "h.merge({b: 2})", "h.merge(missing: 4)", "h.merge(**{b: 2})", "h.merge(**{missing: 4})",
+                  "h.merge(**{b: 2}, c: 3)", "h.merge({**{b: 2}, c: 3})"]
         edits = ["", "h.default = 4;", "copy.default = 5;"]
         cases = copies.product(edits, ["missing", "a", "b"])
         draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }

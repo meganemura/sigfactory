@@ -167,16 +167,21 @@ module CheckHand
 
   # Track insertion order for shift. A simple alias shares the same
   # keys and default. Hash#dup and #replace copy both. Stop at a branch or unknown effect.
-  def table_keys(node)
+  def table_keys(tables, node)
     node = unwrapped(node)
-    return unless node.is_a?(Prism::HashNode)
+    return unless node.is_a?(Prism::HashNode) || node.is_a?(Prism::KeywordHashNode)
 
     # Track only which values are nil, so compact can drop their keys.
-    node.elements.to_h do |entry|
-      return unless entry.is_a?(Prism::AssocNode) && entry.value.static_literal?
+    node.elements.each_with_object({}) do |entry, keys|
+      if entry.is_a?(Prism::AssocSplatNode)
+        source = assigned_keys(tables, entry.value) or return
+        keys.merge!(source)
+        next
+      end
+      return unless entry.is_a?(Prism::AssocNode) && (entry.value.static_literal? || entry.value.is_a?(Prism::StringNode))
 
       key = literal_key(entry.key) or return
-      [key, entry.value.is_a?(Prism::NilNode) ? nil : true]
+      keys[key] = entry.value.is_a?(Prism::NilNode) ? nil : true
     end
   end
 
@@ -184,7 +189,7 @@ module CheckHand
     source = unwrapped(source)
     case source
     when Prism::LocalVariableReadNode then tables[source.name]
-    when Prism::HashNode then table_keys(source)
+    when Prism::HashNode, Prism::KeywordHashNode then table_keys(tables, source)
     when Prism::CallNode
       return if source.block
 
