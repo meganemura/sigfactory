@@ -6996,7 +6996,9 @@ module Sigfactory
         # A Ruby script containing just a constant assignment can look
         # like a settings file. It can still replace a guard namespace.
         scripts = code_texts.first.slice(*tool_files.to_a).select do |path, text|
-          (RUBY_NAMES.include?(File.basename(path)) || path.start_with?("bin/", "exe/", "script/")) &&
+          # Extensionless scripts include dotfiles such as .simplecov.
+          kind = File.extname(path)
+          (kind.empty? || RUBY_KINDS.include?(kind) || CODE_KINDS.include?(kind) || path.start_with?("bin/", "exe/", "script/")) &&
             text.match?(/\b[A-Z]\w*\s*(?:\|\||&&)?=/) && Trees.of(text).success?
         end
         outside = scripts.merge(other_texts(whole.keys))
