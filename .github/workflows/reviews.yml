@@ -117,7 +117,9 @@ jobs:
       # minutes. No pull request waits for this one, so it takes half of them.
       max-parallel: 6
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        # Start the larger Shop groups first. The order only schedules
+        # work. The path determines the shard regardless of this order.
+        shard: [5, 2, 10, 3, 11, 6, 8, 0, 1, 7, 4, 9]
     env:
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
     steps:
@@ -164,36 +166,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREFIX: probe-rows-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}
-          BEFORE: ${{ github.event.before }}
           SHARD: ${{ matrix.shard }}
         run: |
-          # Shop files added in separate folders move different stretches
-          # of the list. Try one extra archive for the most common shift.
-          # This only guides the lookup. bin/probe checks every row as usual.
-          shifted=$(ruby -e '
-            def shops(ref)
-              names = IO.popen(["git", "ls-tree", "-rz", "--name-only", ref, "--", "test/probes"], &:read)
-              abort unless $?.success?
-              names.b.split("\0").grep(/shop_cases\.rb\z/).sort
-            end
-            before = shops(ENV.fetch("BEFORE")).each_with_index.to_h
-            shifts = shops("HEAD").each_with_index.filter_map do |file, index|
-              (index - before[file]) % 12 if before.key?(file)
-            end
-            offset = shifts.reject(&:zero?).tally.max_by(&:last)&.first || 0
-            puts (Integer(ENV.fetch("SHARD")) - offset) % 12
-          ') || shifted=$SHARD
-          shards=("$SHARD")
-          if [ "$shifted" != "$SHARD" ]; then shards+=("$shifted"); fi
-          for shard in "${shards[@]}"; do
-            name="$PREFIX-$shard"
-            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=20" \
-              --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty') || continue
-            [ -n "$id" ] || continue
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-rows.zip" || continue
-            echo "Reading main artifact $id for $name"
-            unzip -nq "$RUNNER_TEMP/base-rows.zip" '*.json' -d "$SIGFACTORY_PROBE_CACHE" || echo "::warning::$name could not be read"
-          done
+          name="$PREFIX-$SHARD"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=20" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty') || exit 0
+          [ -n "$id" ] || exit 0
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-rows.zip" || exit 0
+          echo "Reading main artifact $id for $name"
+          unzip -nq "$RUNNER_TEMP/base-rows.zip" '*.json' -d "$SIGFACTORY_PROBE_CACHE" || echo "::warning::$name could not be read"
       # A row that does not parse stops bin/probe, and a kept cache cannot be
       # written again. Without the row, the case runs.
       - run: ruby -rjson -e 'Dir[File.join(ENV.fetch("SIGFACTORY_PROBE_CACHE"), "*.json")].each { |row| JSON.parse(File.read(row)) rescue (warn(row); File.delete(row)) }'
@@ -202,7 +183,7 @@ jobs:
       # written before the exit, and the open job runs always.
       - env:
           BEFORE: ${{ github.event.before }}
-        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --shard ${{ matrix.shard }}/12 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes
+        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --stable-shops --shard ${{ matrix.shard }}/12 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()

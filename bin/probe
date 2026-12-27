@@ -755,6 +755,7 @@ o.on("--holes", "print only HOLE and error rows") { options[:holes_only] = true 
 o.on("--base REF", "run the cases on REF too and print only the verdicts that changed") { options[:base] = ProbeTool.checkout(_1) }
 o.on("--new-holes", "with --base: run REF only for the cases that are a HOLE or an error here, which are all that can fail the run") { options[:new_holes] = true }
 o.on("--shard I/N", "only every Nth case from the Ith (from 0), so N machines share a gate") { i, n = _1.split("/").map { |part| Integer(part) }; options[:shard] = [i, n] }
+o.on("--stable-shops", "with --shard: keep Shop files on the same shard as files are added") { options[:stable_shops] = true }
 o.on("--changes FILE", "with --base: write every row whose verdict or type changed as JSON, for the review queue") { options[:changes] = _1 }
 o.on("--all", "the whole gate folder that $SIGFACTORY_PROBE_GATE names, against origin/main unless --base names another") { options[:all] = true }
 end
@@ -794,10 +795,17 @@ skipped.each { warn "bin/probe: skipped #{_1}" }
 # The cases of one shop file go together, since one copy of the shop, which
 # boots the app, serves them all.
 shops, plain = cases.chunk_while { |a, b| a.source.equal?(b.source) && ProbeTool.shop?(a) }.partition { ProbeTool.shop?(_1.first) }
-# Both kinds are dealt round robin, each by itself, so every machine gets
+# By default each kind is dealt round robin so every machine gets
 # as many shops as any other: one costs as much as 20 plain cases.
 if (shard = options[:shard])
-  shops, plain = [shops, plain].map { |groups| groups.select.with_index { |_, index| index % shard[1] == shard[0] } }
+  # Reviews waits for the preceding push's matching shard. A new file
+  # must not move every later Shop away from its saved rows. Keep the
+  # round-robin default for PRs and the individual plain cases.
+  shops = shops.select.with_index do |group, index|
+    slot = options[:stable_shops] ? Digest::SHA256.digest(group.first.file).unpack1("N") : index
+    slot % shard[1] == shard[0]
+  end
+  plain = plain.select.with_index { |_, index| index % shard[1] == shard[0] }
   kept = Set.new.compare_by_identity.merge((shops + plain).flatten)
   cases = cases.select { kept.include?(_1) }
 end
