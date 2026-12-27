@@ -106,14 +106,14 @@ module Sigfactory
     # Every def that stands in a class or module by name, with the last one of
     # a name, which is the one Ruby runs.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[[String, String], Def]
-    def self.defs: (Hash[String, String]) -> Hash[[ String, String ], Def]
+    # : (Hash[String, String], ?possible: Set[String]?) -> Hash[[String, String], Def]
+    def self.defs: (Hash[String, String], ?possible: Set[String]?) -> Hash[[ String, String ], Def]
 
     # @rbs node: Prism::Node
     # @rbs owner: String
     # @rbs singleton: bool
-    # : (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
-    def self.walk: (Prism::Node, String, bool) { (String, String, Prism::DefNode) -> void } -> void
+    # : (Prism::Node, String, bool, ?possible: Set[String]?) { (String, String, Prism::DefNode) -> void } -> void
+    def self.walk: (Prism::Node, String, bool, ?possible: Set[String]?) { (String, String, Prism::DefNode) -> void } -> void
 
     # The range of an endless def can stop at a heredoc opener.
     # Keep the body through the last terminator, including interpolation.
