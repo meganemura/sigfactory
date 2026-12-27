@@ -1,0 +1,1 @@
+- Report a new return leak when one method is fixed and another takes on the same leaking expression.
