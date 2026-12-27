@@ -28,3 +28,9 @@ Read `test/probes/README.md`, `bin/probe` and the changed module. For queue work
 - Mix a valid yield with a bad `block.call` or `each(&block)`. Check the reported subject and offending line against a valid control, including defaults and aliases.
 - A missed matcher alone does not demonstrate an emitted wrong type. Record signature and actual value separately.
 - Use distinct local `SIGFACTORY_PROBE_CACHE` directories for nested copies. Git can identify both as the parent.
+- For a shadowed constant, checking parentheses around the whole path can miss an inner lookup.
+  Try `File::Stat`, `(File)::Stat` and `(File::Stat)` under a prepend, each with an absolute control.
+  Compare the actual class and a caller such as `read(value)&.size` against the generated result.
+- A diagnostic line and variable name can identify several writes. Put two owners or both receiver kinds on one line.
+  Reverse them and put a multibyte character before the target. Only the matching owner, receiver and character column should count.
+  Check ordinary, compound and destructured writes against the checker's assignment hints.
