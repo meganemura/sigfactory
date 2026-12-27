@@ -47,7 +47,19 @@ module PagesSample
     calls = stats.fetch("call_coverage")
     rows = read(app, "check", "--json", "--no-baseline", "--frozen", statuses: [0, 1], switches:)
     stopped = rows.each_line.any? { JSON.parse(_1).fetch("id") == "Sigfactory::NotChecked" }
-    slots.merge(calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
+    shapes = rows.each_line.map do |row|
+      one = JSON.parse(row)
+      said = one.values.grep(String).find { _1.include?("`") }.to_s
+      place = one.values.grep(String).find { _1.end_with?(".rb", ".erb", ".rake") }.to_s[%r{\A(?:app|lib|config|test|spec|sig)\b}].to_s
+      form = said.scan(/`([^`]*)`/).flatten.map do |part|
+        names = part.scan(/(?:::)?[A-Z]\w*(?:::\w+)*/).map { _1.delete_prefix("::") }.uniq
+        kept = %w[String Integer Array Symbol Hash]
+        text = part.gsub(/(?:::)?[A-Z]\w*(?:::\w+)*/) { |name| (plain = name.delete_prefix("::")).end_with?("::_Unsaved") ? "Unsaved" : (kept.include?(plain) ? plain : "C#{names.index(plain)}") }
+        text.match?(/\A[a-z_]\w*[?!=]?\z/) && text != "nil" ? "m" : text.gsub(/\b(?!nil\b|untyped\b|bool\b|Unsaved\b|String\b|Integer\b|Array\b|Symbol\b|Hash\b|C\d+\b)\w+\b/, "w")
+      end
+      [one["id"], place, form].join(" ")[0, 200]
+    end
+    slots.merge(diagnostics: rows.each_line.count, shapes: shapes.tally, calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
   end
 
   # Run last, so the test signatures never enter an application count.
@@ -93,14 +105,6 @@ module PagesSample
     report[:body] = snapshot(app, inventory)
     save(output, report)
 
-    read(app, "rbs", switches: FORMS)
-    report[:forms] = snapshot(app, inventory, FORMS)
-    save(output, report)
-
-    if Dir.glob("#{app}/{spec,test}/**/*.rb").any?
-      report[:test_calls] = test_calls(app)
-      save(output, report)
-    end
   end
 end
 

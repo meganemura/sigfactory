@@ -41,7 +41,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lobsters, codetriage, campfire, writebook]
+        target: [campfire, writebook, lobsters]
+        rev: [head, base]
     services:
       postgres:
         image: ${{ matrix.target == 'codetriage' && 'postgres:16' || '' }}
@@ -58,6 +59,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: matrix.rev == 'base'
+        run: git fetch --depth 1 origin main && rm -rf lib exe && git checkout FETCH_HEAD -- lib exe
       - run: git submodule update --init --depth 1 "verification/targets/$TARGET"
       # The locks of the targets name the published binaries of nokogiri and
       # sqlite3 alone, and none of them loads on Ruby 4.1.
@@ -83,32 +86,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: generation-${{ matrix.target }}
+          name: shapes-${{ matrix.rev }}-${{ matrix.target }}
           path: ${{ runner.temp }}/${{ matrix.target }}.json
           retention-days: 7
 
-  # The samples' artifacts expire in a week, so main's samples also go on
-  # the targets branch, where the page draws them over time. It is the one
-  # job that can write to the repository, and it runs no code of an app.
-  keep:
-    needs: measure
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        with:
-          ruby-version: "4.1"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: generation-*
-          path: ${{ runner.temp }}/samples
-          merge-multiple: true
-      - name: Add the samples to generation.jsonl
-        run: |
-          mkdir -p "$RUNNER_TEMP/samples"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          bash verification/metrics/keep_samples.sh "$RUNNER_TEMP/samples"
