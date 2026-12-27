@@ -36,6 +36,22 @@ class VariableWritersTest < Minitest::Test
 
   def write(opening) = "#{opening}\n  def shift(value) = VAR = value\nend\n"
 
+  def test_record_negation_needs_the_builtin_operator
+    flags = ["class Flag; def ! = :other; end", "class Flag; def ! = nil; end",
+             "class Flag; define_method(:!) { :other }; end", "class Flag; def !@ = :other; end"]
+    regular = ["class Flag; def value = !false; end", "class Flag; def positive? = true; end"]
+    (flags + regular).each do |flag|
+      Dir.mktmpdir do |root|
+        text = "class SpecialCustomer < Customer; #{flag}; def new_record? = Flag.new; end"
+        assert Prism.parse(text).success?, text
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/models/special_customer.rb" => text }, Shop.facts)
+        %w[persisted? previously_persisted?].each do |name|
+          assert_equal flags.include?(flag), written.key?("ActiveRecord::Persistence##{name} calls !"), flag
+        end
+      end
+    end
+  end
+
   def test_a_class_that_every_object_descends_from_writes_on_all_of_them
     %w[Object ::Object BasicObject].each { |name| assert_equal ALL, counted(write("class #{name}")), name }
     assert_equal ALL, counted(write("module Kernel"))
