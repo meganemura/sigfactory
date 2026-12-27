@@ -15,7 +15,9 @@ module Sigfactory
   # (`"class Order; " + "def title = 1; end"`), in one place or in many, so a
   # part that opens a class or starts a def counts too (FRAGMENT). Once there is
   # one, every other string that reads as a call may be another part of it.
-  # Not seen: a keyword that no text spells whole (`"de" + name`), but for
+  # It says what the texts show, and the premise carries the rest: code that a
+  # program puts together in another way (`code.split("one").join("two")`)
+  # is code that the texts do not hold as a whole. Not seen either: a keyword that no text spells whole (`"de" + name`), but for
   # parts that stand beside each other as literals.
   # A class that such a string opens may be any, so its names count on every
   # class: the methods it defines, calls, or spells, since a macro of the app

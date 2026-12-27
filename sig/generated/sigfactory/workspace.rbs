@@ -1118,6 +1118,13 @@ module Sigfactory
     # : (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends: (Project, Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
 
+    # The lines that run a file by a path that no text settles (ComputedFiles),
+    # in the checked files and the app's other Ruby.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[[String, Integer]]
+    def computed_files: (Project, Facts) -> Array[[ String, Integer ]]
+
     # The first place that may write the locals of a frame by their names
     # (FrameWrites), for a caller that holds no rounds.
     # @rbs texts: Hash[String, String]

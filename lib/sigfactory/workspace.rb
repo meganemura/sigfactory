@@ -21,6 +21,7 @@ require_relative "init"
 require_relative "association_writes"
 require_relative "block_answers"
 require_relative "names/builder_keys"
+require_relative "names/computed_files"
 require_relative "block_types"
 require_relative "interfaces"
 require_relative "rails/apart_calls"
@@ -2881,6 +2882,17 @@ module Sigfactory
       # A name that the text gives in part stands on no caller.
       found = seen.names.reject { |_, names| names.empty? }.keys + seen.code.keys
       (found + sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }).uniq.sort #: Array[[String, Integer]]
+    end
+
+    # The lines that run a file by a path that no text settles (ComputedFiles),
+    # in the checked files and the app's other Ruby.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[[String, Integer]]
+    def computed_files(project, facts)
+      checked = project.checked_files.select { Project.ruby?(_1) }
+      others, = other_code(checked, facts)
+      ComputedFiles.of(others.merge(checked.to_h { [_1, code_text(_1)] }))
     end
 
     # The first place that may write the locals of a frame by their names

@@ -1041,6 +1041,8 @@ module Sigfactory
       unless from_bodies.zero?
         method = "#{count(from_bodies, "type")} from the code of methods"
         @out.puts(json ? JSON.generate({ method:, assumed: ClosedWorld::OUTSIDE }) : "#{method}: #{ClosedWorld::OUTSIDE}")
+        # Where the project may run code of its own that no text shows.
+        @workspace.computed_files(project, facts).each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: ClosedWorld::OUTSIDE }) : "#{path}:#{line}: #{ClosedWorld::OUTSIDE}") }
       end
       Signatures.memory_associations(written).sort.each { |method| @out.puts(json ? JSON.generate({ method:, assumed: KeptInMemory::PREMISE }) : "#{method}: #{KeptInMemory::PREMISE}") }
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types

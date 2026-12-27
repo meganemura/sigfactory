@@ -19,6 +19,8 @@ A block or a module that a caller passes in is another matter, since some caller
 
 This is not about a project that defines methods by names it computes (`define_method(name)`). There the text shows the code that may replace a method, and the guard has to stay.
 
+Decided on 2026-12-28: code that the project puts together from strings before it runs it is taken the same way. A program has more ways to make a string than a reader can list, and a `require` of such a file was read so before. A string that holds the code as it is written still counts for its names (`WrittenCode`), and `sigfactory assumed` prints each line that runs a file by a computed path (`ComputedFiles`).
+
 ## What the code does now
 
 `Redefined` takes a block that `instance_exec` is passed, and an `extend` on an object that the text does not name, for a definition of any name on any class. Every type from the code of methods is `untyped` then.

@@ -64,6 +64,16 @@ class OutsideCodeTest < Minitest::Test
     assert_includes places(LOAD, "lib/late.rb" => "class Box\n  def x = 2\nend\n").keys, ["lib/box.rb", 2]
   end
 
+  # The lines that may run code the project made, for a person to read.
+  def test_the_lines_that_run_a_file_by_a_computed_path
+    lines = ->(text, more = {}) { Sigfactory::ComputedFiles.of({ "lib/box.rb" => text }.merge(more)) }
+    ["load(path)", "Kernel.load(path)", "send(:load, path)", "require path", "require \"box/\#{name}\"", "require_relative name", "Kernel.require(path)", "Kernel.send(:require, path)", "Dir[path].each { |file| require file }"].each do |line|
+      assert_equal [["lib/box.rb", 2]], lines.("\n#{line}\n"), line
+    end
+    ["load \"late.rb\"", "require \"json\"", "require_relative \"late\"", "box.require(path)", "require"].each { |line| assert_empty lines.("#{line}\n"), line }
+    assert_empty lines.("require File.join(__dir__, \"late\")\n", "lib/late.rb" => "")
+  end
+
   # The command prints what the types take for granted, and a project that
   # says it does not hold gets none of them.
   def test_the_premise_has_a_name_and_can_be_taken_back
@@ -84,6 +94,7 @@ class OutsideCodeTest < Minitest::Test
       rows = run.("assumed", "--json").lines.map { JSON.parse(_1) }
       row = rows.find { _1["assumed"] == Sigfactory::ClosedWorld::OUTSIDE } or flunk rows.inspect
       assert_match(/\A\d+ types? from the code of methods\z/, row.fetch("method"))
+      assert_equal [["lib/box.rb", 4]], rows.select { _1["assumed"] == Sigfactory::ClosedWorld::OUTSIDE && _1.key?("path") }.map { _1.values_at("path", "line") }
 
       write.("config/sigfactory.rb", "Sigfactory.infer_types = true\nSigfactory.does_not_hold #{Sigfactory::ClosedWorld::OUTSIDE.inspect}\n")
       run.("rbs")

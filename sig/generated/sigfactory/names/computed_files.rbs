@@ -1,0 +1,30 @@
+# Generated from lib/sigfactory/names/computed_files.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of the app in, the lines that run a file by a path that no
+  # text settles out: the loads that Redefined cannot follow, and each
+  # `require` or `require_relative` of a path that is no literal and names no
+  # text. The project may run a file there whose code it made itself, and the
+  # types from bodies take that code to change no type (ClosedWorld::OUTSIDE).
+  # `sigfactory assumed` prints these lines, so a person can see where.
+  #
+  # Whether such a file holds code of the project is not asked: a text has more
+  # ways to make a string than a reader can list. A require as a method object
+  # (`each(&method(:require))`), under another name, or in the code of a string
+  # is not found, and neither is an `autoload` of a computed path.
+  # It knows Prism and nothing of files.
+  module ComputedFiles
+    REQUIRES: Array[Symbol]
+
+    SENDS: Array[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[[String, Integer]]
+    def self.of: (Hash[String, String]) -> Array[[ String, Integer ]]
+
+    # The path that a require is given, nil where the text writes it whole.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def self.asked: (Prism::Node) -> Prism::Node?
+  end
+end

@@ -31,9 +31,11 @@ module Sigfactory
     # which all stand on it, and `Sigfactory.does_not_hold` takes them back.
     # A user of a gem can open one of its classes again whether or not the gem
     # has a line that runs the user's file, so a `load` of a path that no text
-    # settles is read as a require is (Redefined.from_bodies).
-    OUTSIDE = "outside code: no code that the texts of the project do not hold as a whole, such as the code of a gem's user or a file that the project loads " \
-              "by a path that it computes, gives a method of the project another type, by replacing it or by overriding it in a class or on an object of its own, " \
+    # settles is read as a require is (Redefined.from_bodies). Code that a
+    # string holds as it is written still counts for its names (WrittenCode);
+    # what a program makes of its strings before it runs them is taken here.
+    OUTSIDE = "outside code: no code that the texts of the project do not hold as a whole, such as the code of a gem's user, a file that the project runs " \
+              "by a path that it computes, or code that it puts together from strings, gives a method of the project another type, by replacing it or by overriding it in a class or on an object of its own, " \
               "or puts a value of another type into its variables" #: String
 
     # Calls that run their first argument as a method name on the receiver.
