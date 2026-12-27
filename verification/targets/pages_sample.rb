@@ -47,7 +47,7 @@ module PagesSample
     calls = stats.fetch("call_coverage")
     rows = read(app, "check", "--json", "--no-baseline", "--frozen", statuses: [0, 1], switches:)
     stopped = rows.each_line.any? { JSON.parse(_1).fetch("id") == "Sigfactory::NotChecked" }
-    slots.merge(calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
+    slots.merge(diagnostics: rows.each_line.count, calls: calls.slice("typed", "interface", "total"), partial: stopped || calls.fetch("incomplete"))
   end
 
   # Run last, so the test signatures never enter an application count.
