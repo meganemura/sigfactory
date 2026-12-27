@@ -54,6 +54,9 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
+- Before removing a declaration that matches one generated type, check its other positions.
+  [Save the current signatures](../../../docs/typing-session.md#leaks) and run `typing-loss` after regeneration.
+  In one trial, all 19 removals lost types even though diagnostics stayed unchanged.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
 - [Candidate](empty-input.md) · A draft missed nil from a collection lookup.
   For Array#first, #last or #sample without arguments, check every caller, including tests.
