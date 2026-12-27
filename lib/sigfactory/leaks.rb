@@ -352,12 +352,39 @@ module Sigfactory
     # Keep a refusal from an earlier stage alongside the exits. A lost
     # hash shape is reported only after the rule has visited every exit.
     class Inputs
+      # @rbs @methods_by_name: Hash[String, Array[Results::Method]]
+      # @rbs @results_by_name: Hash[String, Array[Results::Result]]
+      # @rbs @writes_by_name: Hash[String, Array[Results::Assignment]]
+
+      # Keep all definitions in source order, including duplicate bodies
+      # and writes by other owners. Rebuild the groups for Data#with too.
+      #: (mutations: Hash[String, Array[String]], fillings: Hash[[String, String], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[String, String]]) -> void
+      def initialize(mutations:, fillings:, accessors:, methods:, results:, writes:, settled:)
+        @methods_by_name = methods.group_by(&:name)
+        @results_by_name = results.group_by(&:name)
+        @writes_by_name = writes.group_by(&:name)
+        super
+      end
+
+      #: (String, String, bool) -> Array[Results::Result]
+      def bodies(owner, name, singleton)
+        @results_by_name.fetch(name, []).select { _1.owner == owner && _1.singleton == singleton }
+      end
+
+      #: (String?, String, bool) -> Array[Results::Method]
+      def implementations(owner, name, singleton)
+        @methods_by_name.fetch(name, []).select { _1.owner == owner && _1.singleton == singleton }
+      end
+
+      #: (String) -> Array[Results::Assignment]
+      def assignments(name) = @writes_by_name.fetch(name, [])
+
       #: (String, String, bool, String) -> [Array[String], String?]?
       def exits(owner, name, singleton, first)
-        method = methods.find { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        method = @methods_by_name.fetch(name, []).find { _1.owner == owner && _1.singleton == singleton }
         return unless method
 
-        defs = results.select { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        defs = bodies(owner, name, singleton)
         return unless defs.one?
 
         body = defs.first
@@ -396,7 +423,7 @@ module Sigfactory
 
       #: (String, String, String) -> [Array[String], String?]?
       def stores(owner, name, first)
-        left = writes.select { _1.name == name }
+        left = assignments(name).dup
         # A mixin or a subclass may share this variable. Without the
         # rule's family table we cannot tell which writes reach it.
         return if left.empty? || left.any? { _1.owner != owner }
@@ -1044,11 +1071,11 @@ module Sigfactory
         return false unless inputs
 
         owner = "::#{claim.owner}"
-        writes = inputs.writes.select { _1.owner == owner && _1.name == claim.name }
+        writes = inputs.assignments(claim.name).select { _1.owner == owner }
         write = writes.first
         return false unless writes.one? && write && !write.singleton && write.within == "initialize" && Rules.outside(write.type, claim.type).empty?
 
-        defs = inputs.results.select { _1.owner == owner && _1.name == "initialize" && !_1.singleton }
+        defs = inputs.bodies(owner, "initialize", false)
         result = defs.first
         return false unless defs.one? && result && result.path == write.path
 
@@ -1077,7 +1104,7 @@ module Sigfactory
         inputs = judged.inputs
         return unless inputs && claim.parameter
         owner = "::#{claim.owner}"
-        defs = inputs.results.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        defs = inputs.bodies(owner, claim.name, claim.singleton)
         result = defs.first
         return unless defs.one? && result
 
@@ -1246,7 +1273,7 @@ module Sigfactory
       # A module may be prepended indirectly or extend a single receiver.
       #: (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
       def competing_body(claim, judged, inputs, result)
-        methods = inputs.methods.select { _1.owner == result.owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        methods = inputs.implementations(result.owner, claim.name, claim.singleton)
         parents = judged.parents
         candidates = judged.inventory.select do |definition|
           # As in ClosedWorld, a prepend contributes its module's own

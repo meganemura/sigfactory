@@ -178,6 +178,26 @@ module Sigfactory
     # Keep a refusal from an earlier stage alongside the exits. A lost
     # hash shape is reported only after the rule has visited every exit.
     class Inputs
+      @methods_by_name: Hash[String, Array[Results::Method]]
+
+      @results_by_name: Hash[String, Array[Results::Result]]
+
+      @writes_by_name: Hash[String, Array[Results::Assignment]]
+
+      # Keep all definitions in source order, including duplicate bodies
+      # and writes by other owners. Rebuild the groups for Data#with too.
+      # : (mutations: Hash[String, Array[String]], fillings: Hash[[String, String], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[String, String]]) -> void
+      def initialize: (mutations: Hash[String, Array[String]], fillings: Hash[[ String, String ], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[ String, String ]]) -> void
+
+      # : (String, String, bool) -> Array[Results::Result]
+      def bodies: (String, String, bool) -> Array[Results::Result]
+
+      # : (String?, String, bool) -> Array[Results::Method]
+      def implementations: (String?, String, bool) -> Array[Results::Method]
+
+      # : (String) -> Array[Results::Assignment]
+      def assignments: (String) -> Array[Results::Assignment]
+
       # : (String, String, bool, String) -> [Array[String], String?]?
       def exits: (String, String, bool, String) -> [ Array[String], String? ]?
 

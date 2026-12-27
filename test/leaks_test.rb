@@ -569,6 +569,19 @@ class LeaksTest < Minitest::Test
     assert_equal ["interface member", "interface member", "superclass", "include", "self type", "extend", "prepend"], claims.map(&:parameter)
   end
 
+  def test_rechecking_a_store_keeps_all_writes_and_rebuilds_the_index_for_a_copy
+    write = Sigfactory::Results::Assignment.new(path: "desk.rb", line: 3, owner: "::Desk", name: "@tone", type: "untyped", within: "fill", singleton: false)
+    reason = Sigfactory::Results.write_reason(write)
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [], [], [write, write.with(name: "@color")], [])
+    2.times do
+      assert_equal [[reason], "nil"], inputs.stores("::Desk", "@tone", reason)
+    end
+    mixed = inputs.with(writes: [write, write.with(owner: "::Toned")])
+    assert_nil mixed.stores("::Desk", "@tone", reason)
+    assert_equal [write], inputs.assignments("@tone")
+    assert_nil inputs.exits("::Desk", "missing", false, "unknown")
+  end
+
   def test_external_refusal_keeps_the_body_and_its_other_returns_visible
     method = Sigfactory::Results::Method.new(owner: "::Desk", name: "read", singleton: false, overloaded: false, declared: false, family: [], library: nil)
     body = Sigfactory::Results::Result.new(path: "desk.rb", line: 4, owner: "::Desk", name: "read", singleton: false, body: "untyped", body_text: nil, returns: ["::Integer"])
