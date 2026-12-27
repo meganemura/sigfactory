@@ -51,18 +51,17 @@ end
 Sigfactory.infer_types = true
 ```
 
-**Sora**: I ran this on the shop. We quote one line of output each time, wrapped to fit.
+**Sora**: I asked about just this file in the shop. Here and below I’ve wrapped excerpts from the warnings.
 
 ```
-$ bundle exec sigfactory assumed --leaks
-sig/gift_printer.rbs:3: argument to value
-of GiftPrinter#print_label:
-`JSON.parse(text)`: ::JSON#parse gives
-`untyped`. Check the argument at the call
-site (app/models/gift_printer.rb:3)
+$ bundle exec sigfactory assumed --leaks sig/gift_printer.rbs
+sig/gift_printer.rbs:3: possible leak
+(rule) for value of GiftPrinter#print_label
+(written `String`): the value passed at
+app/models/gift_printer.rb:4 is untyped
 ```
 
-**Haru**: The first address is the promise. The last one shows where the value comes from. The checker has no type for that result. That's a **leak**, a place the promise could break.
+**Haru**: The first address is the promise. The second points to the call that passes the value. The checker has no type for that result. That's a **leak**, a place the promise could break.
 
 ## 3. Check before printing
 
@@ -74,16 +73,27 @@ raise TypeError unless String === value
 
 **Haru**: With Ruby’s usual `String.===`, that asks whether the value is a string. If it isn't, Ruby stops with an error before printing. If the shop allowed numbers, we'd have to rethink the type instead.
 
-**Sora**: I ran the same command again. The warning about `print_label` is gone. Why is this still here?
+**Sora**: The string `"42"` printed. The number `42` raised `TypeError`. But I ran the same command and still got a warning.
 
 ```
-sig/gift_printer.rbs:2: rule to text
-of GiftPrinter#read: no call the
-checker read reaches it
+sig/gift_printer.rbs:3: possible leak
+(argument) for value of GiftPrinter#print_label
+(written `String`): a call of `print_label`
+that the checker follows to no method
+passes `untyped`.
 ```
 
-**Haru**: We checked what goes into the printer. The checker still hasn't seen who calls `read`. Its input is a separate promise.
+**Haru**: Your check stopped the number in this call. The checker couldn't trace the call to a method. Adding the same check again won't tell it which method runs.
 
-**Sora**: So I can cross one question off my list and still have another.
+**Sora**: What about this one?
+
+```
+sig/gift_printer.rbs:2: possible leak
+(rule) for text of GiftPrinter#read
+(written `String`): no call the checker
+read reaches it.
+```
+
+**Haru**: That's a separate promise. The checker found no call to `read`. Let's find out who calls it and what they pass in.
 
 **Haru**: For more, try [more RBS](bot-and-top.md) or [the Lean proofs](prove-a-contract.md).

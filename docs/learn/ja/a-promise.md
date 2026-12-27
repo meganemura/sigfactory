@@ -51,18 +51,17 @@ end
 Sigfactory.infer_types = true
 ```
 
-**ソラ**: Shop アプリで動かしてみたよ。出力は一行ずつ抜き出して、途中で改行したよ。
+**ソラ**: Shop アプリでこのファイルだけを指定したよ。出力は指摘の一部を抜き出して折り返してあるよ。
 
 ```
-$ bundle exec sigfactory assumed --leaks
-sig/gift_printer.rbs:3: argument to value
-of GiftPrinter#print_label:
-`JSON.parse(text)`: ::JSON#parse gives
-`untyped`. Check the argument at the call
-site (app/models/gift_printer.rb:3)
+$ bundle exec sigfactory assumed --leaks sig/gift_printer.rbs
+sig/gift_printer.rbs:3: possible leak
+(rule) for value of GiftPrinter#print_label
+(written `String`): the value passed at
+app/models/gift_printer.rb:4 is untyped
 ```
 
-**ハル**: 先頭は約束を書いた場所、最後は値が来た場所だよ。型チェッカーにはその値の型が分からない。ここが約束の破れそうな所(leak)だね。
+**ハル**: 先頭は約束を書いた場所、次は値を渡す呼び出しの場所だよ。型チェッカーにはその値の型が分からない。ここが約束の破れそうな所(leak)だね。
 
 ## 3. 印刷の前に
 
@@ -74,16 +73,27 @@ raise TypeError unless String === value
 
 **ハル**: Ruby 標準の `String.===` で文字列かどうかを調べて、違ったら印刷の前にエラーで止めるんだね。数値も受け付ける店なら、書いた型を見直すところだよ。
 
-**ソラ**: 同じコマンドをもう一度動かしたら、`print_label` の指摘は消えた。でも、これはどうして残るの?
+**ソラ**: 文字列の `"42"` は印刷できた。数値の `42` は `TypeError` で止まったよ。でも、同じコマンドでまだ指摘が出るんだ。
 
 ```
-sig/gift_printer.rbs:2: rule to text
-of GiftPrinter#read: no call the
-checker read reaches it
+sig/gift_printer.rbs:3: possible leak
+(argument) for value of GiftPrinter#print_label
+(written `String`): a call of `print_label`
+that the checker follows to no method
+passes `untyped`.
 ```
 
-**ハル**: 今確かめたのは印刷に渡す値だよ。型チェッカーが読んだ範囲では、まだ `read` の呼び出しが見つからない。そこに渡す値は別の約束なんだ。
+**ハル**: 今の呼び出しで数値を止められたね。でもチェッカーは、どのメソッドが呼ばれるかをたどれなかった。検査をもう一度書いても、その疑問には答えられないよ。
 
-**ソラ**: 一つふさいでも、まだ確かめたいことが残るんだね。
+**ソラ**: じゃあ、こっちは？
+
+```
+sig/gift_printer.rbs:2: possible leak
+(rule) for text of GiftPrinter#read
+(written `String`): no call the checker
+read reaches it.
+```
+
+**ハル**: それは別の約束だよ。チェッカーには `read` の呼び出しが見つからなかった。次は誰が `read` に何を渡すか調べよう。
 
 **ハル**: 続きは [RBS 発展編](bot-and-top.md) か [Lean 発展編](prove-a-contract.md) へどうぞ。
