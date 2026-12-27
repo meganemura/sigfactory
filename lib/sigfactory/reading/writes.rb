@@ -261,7 +261,10 @@ module Sigfactory
           read(path, node.body, stand.with(on: (stand.on if known), opened: known, definition: nil, block: false)) if node.body
           return
         when Prism::DefNode
-          read(path, node.body, stand.with(on: written_on(node, stand), opened: false, definition: node, block: false)) if node.body
+          method = stand.with(on: written_on(node, stand), opened: false, definition: node, block: false)
+          # Defaults can write even when the method has no body.
+          read(path, node.parameters, method) if node.parameters
+          read(path, node.body, method) if node.body
           return
         when Prism::BlockNode, Prism::LambdaNode
           stand = stand.with(block: stand.block || !@quiet_blocks.include?(node) || stand.definition.nil?)
