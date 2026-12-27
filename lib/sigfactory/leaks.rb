@@ -895,7 +895,24 @@ module Sigfactory
           return rows << ["early", at, reason || "the rules give a nil too: a read may come before the first write, or no `initialize` ran for the object"]
         end
 
-        rows << ["other", nil, "the rules give `#{type}`"]
+        why = "the rules give `#{type}`"
+        if claim.kind == "result"
+          owner = "::#{claim.owner}"
+          methods = @judged.inputs&.implementations(owner, claim.name, claim.singleton) || []
+          covered = Set.new #: Set[String]
+          [owner, *methods.flat_map(&:ahead)].uniq.each do |host|
+            @roots.method_sites(claim, host).each do |body|
+              tail = self.class.arms(body.body) & extra
+              returned = body.returns.flat_map { self.class.arms(_1) } & extra
+              next if tail.empty? && returned.empty?
+
+              covered.merge(tail).merge(returned)
+              rows << ["other", @roots.result_place(body, !tail.empty?, !returned.empty?), why]
+            end
+          end
+          return rows if extra.all? { covered.include?(_1) }
+        end
+        rows << ["other", nil, why]
       end
 
       # The methods that put a value into what they are called on.
@@ -1089,8 +1106,35 @@ module Sigfactory
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 
-      #: (HandLines::Claim) -> Array[Results::Result]
-      def method_sites(claim) = @method_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+      #: (HandLines::Claim, ?String) -> Array[Results::Result]
+      def method_sites(claim, owner = "::#{claim.owner}") = @method_sites.fetch([owner, claim.name, claim.singleton], [])
+
+      # The checker reports a type for the whole tail and a list for
+      # explicit returns. When no single exit is known, point to the def.
+      #: (Results::Result, bool, bool) -> String
+      def result_place(result, tail, returned)
+        fallback = "#{result.path}:#{result.line}"
+        return fallback if tail && returned
+
+        _, defs = definitions_at(result.path, result.name, result.line)
+        body = defs.first&.body
+        return fallback unless defs.one? && body
+
+        if tail
+          return fallback unless body.is_a?(Prism::StatementsNode)
+
+          ending = body.body.last
+          return fallback unless ending && ends(ending) == [ending]
+
+          "#{result.path}:#{ending.location.start_line}"
+        else
+          return fallback unless result.returns.one?
+
+          exits = [] #: Array[Integer]
+          walk(body, body) { |node, _| exits << node.location.start_line if node.is_a?(Prism::ReturnNode) }
+          exits.one? ? "#{result.path}:#{exits.first}" : fallback
+        end
+      end
 
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without

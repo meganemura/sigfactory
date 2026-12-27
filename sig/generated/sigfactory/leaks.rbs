@@ -385,8 +385,13 @@ module Sigfactory
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
 
-      # : (HandLines::Claim) -> Array[Results::Result]
-      def method_sites: (HandLines::Claim) -> Array[Results::Result]
+      # : (HandLines::Claim, ?String) -> Array[Results::Result]
+      def method_sites: (HandLines::Claim, ?String) -> Array[Results::Result]
+
+      # The checker reports a type for the whole tail and a list for
+      # explicit returns. When no single exit is known, point to the def.
+      # : (Results::Result, bool, bool) -> String
+      def result_place: (Results::Result, bool, bool) -> String
 
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without
