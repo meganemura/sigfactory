@@ -8,6 +8,23 @@ require "tmpdir"
 # `check` names the ones that leave out a nil the code gives (MissedNils), and
 # `assumed` the ones that some value with no type stands behind (HandLines).
 class HandLinesTest < Minitest::Test
+  def test_a_shared_parse_keeps_spelling_and_resolves_against_only_this_report
+    files = { "desk.rbs" => "class Label\nend\nclass Desk\n  def label: () -> Label\nend\n" }
+    original = Sigfactory::HandLines.sources(files)
+    files["nested.rbs"] = "class Desk::Label\nend\n"
+    nested = Sigfactory::HandLines.sources(files)
+    assert_equal ["::Desk::Label"], Sigfactory::Leaks.guard_types(nested).values
+    assert_equal ["::Label"], Sigfactory::Leaks.guard_types(original).values
+    assert_equal ["Label"], Sigfactory::HandLines.claims(nested).map(&:type)
+
+    files["broken.rbs"] = "class Broken\n  def bad: () -> )\nend\n"
+    broken = Sigfactory::HandLines.sources(files)
+    assert_empty Sigfactory::Leaks.guard_types(broken)
+    assert_equal Sigfactory::HandLines.claims(files), Sigfactory::HandLines.claims(broken)
+    error = Sigfactory::HandLines.claims(broken).last
+    assert_equal ["broken.rbs", 2], [error.path, error.line]
+  end
+
   GEMSPEC = <<~RUBY
     Gem::Specification.new do |spec|
       spec.name = "desk"

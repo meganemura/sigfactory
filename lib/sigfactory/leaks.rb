@@ -454,12 +454,11 @@ module Sigfactory
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
     # enclosing namespace, even when ::Card is also declared.
-    #: (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
+    #: (HandLines::signatures) -> Hash[[String, Integer, Integer], String]
     def self.guard_types(signatures)
       env = RBS::Environment.new
-      signatures.each do |path, text|
-        buffer, directives, declarations = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
-        env.add_source(RBS::Source::RBS.new(buffer, directives, declarations))
+      signatures.each_key do |path|
+        env.add_source(HandLines.source(path, signatures.fetch(path)))
       end
       types = {} #: Hash[[String, Integer, Integer], String]
       env.resolve_type_names.each_rbs_source do |source|
@@ -481,10 +480,11 @@ module Sigfactory
     # @rbs &text: (String) -> String?
     #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
     def self.of(signatures, judged, early, &text)
-      claims = HandLines.claims(signatures, true)
-      resolved = guard_types(signatures)
+      sources = HandLines.sources(signatures)
+      claims = HandLines.claims(sources, true)
+      resolved = guard_types(sources)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
-      seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
+      seen = HandLines.of(sources, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       guards = roots.guarded_sites(judged.seen[1])
       rules = Rules.new(judged, early)
       # HandLines goes by the method that a call reached. One that the checker

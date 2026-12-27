@@ -222,8 +222,8 @@ module Sigfactory
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
     # enclosing namespace, even when ::Card is also declared.
-    # : (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
-    def self.guard_types: (Hash[String, String]) -> Hash[[ String, Integer, Integer ], String]
+    # : (HandLines::signatures) -> Hash[[String, Integer, Integer], String]
+    def self.guard_types: (HandLines::signatures) -> Hash[[ String, Integer, Integer ], String]
 
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged

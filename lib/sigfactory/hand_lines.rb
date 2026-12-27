@@ -74,12 +74,35 @@ module Sigfactory
       :number #: Integer?
     )
 
+    # @rbs!
+    #   type parsed = Hash[String, RBS::Source::RBS | RBS::ParsingError]
+    #   type signatures = Hash[String, String] | parsed
+
+    # Keep the original spelling for claims and observations. Only the
+    # guard check resolves names, against all the files in this report.
+    #: (Hash[String, String]) -> parsed
+    def self.sources(signatures)
+      signatures.to_h do |path, text|
+        [path, source(path, text)]
+      rescue RBS::ParsingError => error
+        [path, error]
+      end
+    end
+
+    #: (String, String | RBS::Source::RBS | RBS::ParsingError) -> RBS::Source::RBS
+    def self.source(path, text)
+      raise text if text.is_a?(RBS::ParsingError)
+      return text if text.is_a?(RBS::Source::RBS)
+
+      buffer, directives, declarations = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+      RBS::Source::RBS.new(buffer, directives, declarations)
+    end
+
     # Every written type of the files but untyped and top, which claim nothing.
-    # @rbs signatures: Hash[String, String]
-    #: (Hash[String, String], ?bool) -> Array[Claim]
+    #: (signatures, ?bool) -> Array[Claim]
     def self.claims(signatures, accessors = false)
-      signatures.flat_map do |path, text|
-        _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+      signatures.each_key.flat_map do |path|
+        decls = source(path, signatures.fetch(path)).declarations
         decls.flat_map { claimed(_1, "", path) }.compact.reject { !accessors && %w[reader writer].include?(_1.kind) }
       rescue RBS::ParsingError => e
         [Claim.new(path:, line: e.location&.start_line || 1, column: 0, type: "", subject: "a file that does not parse", kind: "other", owner: "", name: "", singleton: false, parameter: nil, number: nil)]
@@ -235,16 +258,16 @@ module Sigfactory
       Claim.new(path:, line: type.location&.start_line || 1, column: type.location&.start_column || 0, type: text, subject:, kind:, owner:, name:, singleton:, parameter:, number:)
     end
 
-    # @rbs signatures: Hash[String, String]
+    # @rbs signatures: signatures
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
+    #: (signatures, Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
     def self.of(signatures, results, assignments, calls, &text)
       seen = Seen.new(results, assignments, calls, &text)
-      signatures.flat_map do |path, text|
-        _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+      signatures.each_key.flat_map do |path|
+        decls = source(path, signatures.fetch(path)).declarations
         decls.flat_map { members(_1, "", path, seen) }.compact
       rescue RBS::ParsingError
         []
