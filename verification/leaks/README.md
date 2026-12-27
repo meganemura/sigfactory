@@ -40,3 +40,9 @@ to recover the human-readable standard output of `assumed --leaks`.
 This takes the leak stream only, not the roots stream. Keep the original
 standard error separately for totals, entry checks and inference rounds.
 The formatter does not verify freshness or prove that the input is complete.
+
+Both helpers print the input row count on standard error. Compare it with
+the original leak total for a leak stream, or the original number of roots
+for a roots stream. A match alone cannot establish freshness or completeness.
+The constant checks also exercise a stable class, which must accept a card,
+reject an integer and leave no warning for the parameter.
