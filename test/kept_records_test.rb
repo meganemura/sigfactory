@@ -82,6 +82,13 @@ class KeptRecordsTest < Minitest::Test
     assert_nil Sigfactory::KeptInMemory.loaded("class LineItem\n  def order: () -> ::Order\nend\n", { "Order#line_items" => "::Order" })
   end
 
+  def test_a_check_reads_the_readers_beside_the_model_the_same_way
+    ["interface ::LineItem::_Record", "module ::LineItem::GeneratedAssociationMethods"].each do |opened|
+      written = ->(type) { "#{opened}\n  %a{pure} def order: () -> #{type}\nend\n" }
+      assert_equal written["::Order"], Sigfactory::KeptInMemory.loaded(written["(::Order & ::Order::_Unsaved)?"], { "LineItem#order" => "::Order" }), opened
+    end
+  end
+
   def test_a_place_that_is_only_wider_takes_the_value
     wider = "::Array[(::LineItem & ::LineItem::_Unsaved)]"
     message = ->(given, expected) { "Cannot allow method body have type `#{given}` because declared as type `#{expected}`" }

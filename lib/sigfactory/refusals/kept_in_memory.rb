@@ -15,6 +15,11 @@ module Sigfactory
     # What the check takes for granted of such an association.
     PREMISE = "the check reads it as a query loaded it; code of the app may also put a record with no row, or nil, there in memory, as its written type says" #: String
 
+    # Where Signatures writes a model's readers beside the model itself: on
+    # the interface that a module of the app takes as self, and in the modules
+    # that a def of the model reaches with super.
+    READERS = /::(?:_Record|Generated(?:Attribute|Association)Methods)\z/ #: Regexp
+
     # A signature file as the check reads it, or nil where it says the same.
     # @rbs text: String
     # @rbs held: Hash[String, String] -- what a loaded record gives, by the member (`LineItem#order`)
@@ -23,7 +28,7 @@ module Sigfactory
       owner = nil #: String?
       read = text.lines.map do |line|
         if (opened = line[/\A(?:class|module|interface) (?:::)?([\w:]+)/, 1])
-          owner = opened
+          owner = opened.sub(READERS, "")
           next line
         end
         line = line.gsub(Signatures::KEPT_PROXY, Signatures::PROXY_NAME)
