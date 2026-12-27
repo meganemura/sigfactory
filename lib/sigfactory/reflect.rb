@@ -4906,15 +4906,16 @@ def self.check_scripts = @check_scripts
         LibraryCache.add(key, File.extname(file))
         LibraryCache.add(key, File.binread(file))
       end
-      known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer]?]
+      known = (cache.read("library_runs", key.hexdigest) || []).to_h #: Hash[[String, Array[[String, String?]]], [Integer, Integer, bool]?]
       left = methods.reject { known.key?(_1) }.group_by(&:first).transform_values { |rows| rows.map(&:last) }
       unless left.empty?
         parts = SideBySide.read(files.each_with_index.to_a) do |part|
           asked = left.dup
-          first = {} #: Hash[[String, Array[[String, String?]]], [Integer, Integer]]
+          first = {} #: Hash[[String, Array[[String, String?]]], [Integer, Integer, bool]]
           part.each do |file, index|
-            LibraryNames.in(Inputs.text(file), File.extname(file), asked).each do |(name, parameters), line|
-              first[[name, parameters]] = [index, line]
+            literals = Set.new #: Set[[String, Array[[String, String?]]]]
+            LibraryNames.in(Inputs.text(file), File.extname(file), asked, literals).each do |(name, parameters), line|
+              first[[name, parameters]] = [index, line, literals.include?([name, parameters])]
               asked[name] = asked.fetch(name) - [parameters]
               asked.delete(name) if asked.fetch(name).empty?
             end
@@ -4928,10 +4929,10 @@ def self.check_scripts = @check_scripts
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }.sort_by { -_1.first.to_s.size } #: Array[[String, String]]
       gems += RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").filter_map { real(_1.to_s) }.map { ["#{_1}/", "ruby"] }
       methods.sort_by(&:to_json).map do |name, parameters|
-        index, line = known[[name, parameters]]
+        index, line, literal = known[[name, parameters]]
         file = files.fetch(index) if index
         home = gems.find { file.start_with?(_1.first) } || ["#{File.dirname(file)}/", "a library"] if file #: [String, String]?
-        { name:, parameters: parameters.map(&:compact), place: ("#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.to_i.positive?}" if file && home) }
+        { name:, parameters: parameters.map(&:compact), place: ("#{"name literal at " if literal}#{home.last} #{file.delete_prefix(home.first)}#{":#{line}" if line.to_i.positive?}" if file && home) }
       end
     end
 
