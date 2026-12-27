@@ -1,0 +1,43 @@
+# Generated from lib/sigfactory/names/written_code.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the trees of the app's texts in, whether a string there is Ruby that
+  # changes a class once it runs as a file, out. Code from outside the app is
+  # taken to change no type (ClosedWorld::OUTSIDE), and a file that the app
+  # writes and then loads is no code from outside:
+  #
+  #   File.write(path, "class Order; def title = 1; end")
+  #   load(path)
+  #
+  # It asks for the string alone and not for the way it takes to the file,
+  # since a text has more ways to write a file than a reader can list. A
+  # string put together from parts that say nothing by themselves is not seen.
+  # It knows Prism and nothing of files.
+  module WrittenCode
+    # A word that each string it looks for holds.
+    WORDS: Regexp
+
+    # The calls that change a class, or an object, that stands in front of
+    # them. The main object has few of them itself, and `include` gives a
+    # module to every object there.
+    CHANGES: Array[Symbol]
+
+    # The ones that need nothing in front of them.
+    AT_THE_TOP: Array[Symbol]
+
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.any?: (Array[Prism::Node]) -> bool
+
+    # The string that a literal writes, with a name in place of each part that
+    # the text does not give: one of a class (`class #{name}`), and one of a
+    # local.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.strings: (Prism::Node) -> Array[String]
+
+    # Whether the text parses and holds a statement that may change a class.
+    # : (String) -> bool
+    def self.changes?: (String) -> bool
+  end
+end

@@ -26,6 +26,16 @@ module Sigfactory
     METHOD_PREMISE = "a def that no other definition in the checked texts may replace is the method a call reaches, " \
                      "and every file the program requires is one of the checked texts or a library's file" #: String
 
+    # The half of METHOD_PREMISE that no text can show, as a person reads it:
+    # `sigfactory assumed` prints it with the number of the types from bodies,
+    # which all stand on it, and `Sigfactory.does_not_hold` takes them back.
+    # A user of a gem can open one of its classes again whether or not the gem
+    # has a line that runs the user's file, so a `load` of a path that no text
+    # settles is read as a require is (Redefined.from_bodies).
+    OUTSIDE = "outside code: no code that the texts of the project do not hold as a whole, such as the code of a gem's user or a file that the project loads " \
+              "by a path that it computes, gives a method of the project another type, by replacing it or by overriding it in a class or on an object of its own, " \
+              "or puts a value of another type into its variables" #: String
+
     # Calls that run their first argument as a method name on the receiver.
     SENDS = %i[send public_send __send__].freeze #: Array[Symbol]
     # Active Support's calls that do so where the receiver has the method, or

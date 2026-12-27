@@ -70,38 +70,40 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    # the pages, as the last rounds read them
-    @page_views: ViewVariables::Decision?
+    @other_texts: Hash[String, String]?
 
-    # what the last rounds read of the controllers
-    @written_first: WrittenFirst?
+    @closed_world_unread: Hash[String, String]?
 
-    @program: Reading::Program?
+    @hypotheses: Array[String]
 
-    @unheld: String?
+    @unread_premises: Set[Symbol]
+
+    @outside_code: bool
+
+    @asked_classes: bool
+
+    @literal_constants: bool
+
+    @library_names: bool
+
+    @closed_world: bool
+
+    @written_out: Hash[String, String]
+
+    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
 
     # as the rounds found them
     @class_named: Hash[[ String, Integer ], Hash[String, String]]
 
-    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
+    @unheld: String?
 
-    @written_out: Hash[String, String]
+    @program: Reading::Program?
 
-    @closed_world: bool
+    # what the last rounds read of the controllers
+    @written_first: WrittenFirst?
 
-    @library_names: bool
-
-    @literal_constants: bool
-
-    @asked_classes: bool
-
-    @unread_premises: Set[Symbol]
-
-    @hypotheses: Array[String]
-
-    @closed_world_unread: Hash[String, String]?
-
-    @other_texts: Hash[String, String]?
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
 
     @code_texts: [ Hash[String, String], Set[String] ]?
 
@@ -145,6 +147,13 @@ module Sigfactory
     # The facts as written, or nil when there are none this sigfactory can read.
     # : () -> Facts?
     def facts: () -> Facts?
+
+    # The facts of an app that says that code from outside changes its types
+    # (ClosedWorld::OUTSIDE), as those of one that asks for no types from
+    # bodies: each of those types stands on that.
+    # @rbs facts: Facts
+    # : (Facts) -> Facts
+    def standing: (Facts) -> Facts
 
     # Writes the files of the facts that changed, and removes the file of
     # each gem that gives nothing now. facts.json goes first and comes back
@@ -441,6 +450,14 @@ module Sigfactory
     # @rbs brief: bool
     # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
     def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
+
+    # @rbs declared: Declarations
+    # @rbs libraries: bool
+    # @rbs checked: Array[String]
+    # @rbs reading: Array[String]
+    # @rbs brief: bool
+    # : (Declarations, libraries: bool, checked: Array[String], reading: Array[String], brief: bool) -> Facts
+    def facts_now: (Declarations, libraries: bool, checked: Array[String], reading: Array[String], brief: bool) -> Facts
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of

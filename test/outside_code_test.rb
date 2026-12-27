@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "tmpdir"
+require "json"
+
+# Code from outside the project is taken to change no type
+# (ClosedWorld::OUTSIDE), so a load of a path that no text settles is read
+# as a require is where the types come from bodies.
+class OutsideCodeTest < Minitest::Test
+  BOX = "class Box\n  def x = 1\nend\n"
+  LOAD = "def settings(path) = load(path)\n"
+
+  def places(text, more = {}) = Sigfactory::Redefined.from_bodies { Sigfactory::Redefined.places({ "lib/box.rb" => BOX + text }.merge(more)) }
+
+  def test_a_load_replaces_no_method_for_the_types_from_bodies_alone
+    assert_empty places(LOAD)
+    assert_empty places("Kernel.send(:load, path)\n")
+    assert_includes Sigfactory::Redefined.places({ "lib/box.rb" => BOX + LOAD }).keys, ["lib/box.rb", 2]
+    assert_empty places(LOAD), "what was read outside the block is not kept for it"
+  end
+
+  # The project's own code gets no premise.
+  def test_a_load_counts_where_the_project_writes_the_code
+    [
+      'File.write(path, "class Box; def x = 2; end")', 'File.write(path, "class #{name}; def x = 2; end")', 'File.write(path, "def Box.x = 2")',
+      'File.write(path, "Box.send(:define_method, :x) { 2 }")', 'File.write(path, "Box.attr_reader :x")', 'File.write(path, "include Late")',
+      "File.write(path, <<~CODE)\n  module Late\n  end\nCODE", 'CODE = "class << Box; end"', 'CODE = "one.instance_variable_set(:@x, 2)"'
+    ].each { |line| assert_includes places("#{LOAD}#{line}\n").keys, ["lib/box.rb", 2], line }
+    assert_includes places(LOAD, "bin/make" => 'CODE = "class Box; end"').keys, ["lib/box.rb", 2], "in another text"
+  end
+
+  def test_other_strings_say_nothing
+    ['puts "every class that you include"', 'puts "attr_reader #{name}: #{type}"', 'File.write(path, "Crate.config do |c|\n  c.rate = 2\nend\n")', "x = \"\\xFF class\""].each do |line|
+      assert_empty places("#{LOAD}#{line}\n"), line
+    end
+  end
+
+  def test_the_other_ways_to_run_a_file_still_count
+    ["load(path, Late)", "eval(File.read(path))", "Box.class_eval(File.read(path))", "method(:load).call(path)"].each do |line|
+      assert_includes places("#{line}\n").keys, ["lib/box.rb", 2], line
+    end
+  end
+
+  def test_a_file_of_the_project_counts_for_what_it_says
+    assert_includes places(LOAD, "lib/late.rb" => "class Box\n  def x = 2\nend\n").keys, ["lib/box.rb", 2]
+  end
+
+  # The command prints what the types take for granted, and a project that
+  # says it does not hold gets none of them.
+  def test_the_premise_has_a_name_and_can_be_taken_back
+    Dir.mktmpdir do |dir|
+      write = ->(path, text) { File.write(File.join(dir, path).tap { FileUtils.mkdir_p(File.dirname(_1)) }, text) }
+      write.("crate.gemspec", "Gem::Specification.new { |s| s.name = \"crate\"; s.version = \"1\"; s.summary = \"Invented\"; s.authors = [\"Nobody\"] }\n")
+      write.("lib/box.rb", BOX + LOAD)
+      write.("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+      write.("config/sigfactory.rb", "Sigfactory.infer_types = true\n")
+      run = lambda do |*arguments|
+        status, out, err = Shop.sigfactory(dir, *arguments)
+        assert_equal 0, status, out + err
+        out
+      end
+      run.("rbs")
+      signature = -> { Dir[File.join(dir, "sig/sigfactory/**/*.rbs")].map { File.read(_1) }.join }
+      assert_match(/def x: .* -> ::Integer$/, signature.call)
+      rows = run.("assumed", "--json").lines.map { JSON.parse(_1) }
+      row = rows.find { _1["assumed"] == Sigfactory::ClosedWorld::OUTSIDE } or flunk rows.inspect
+      assert_match(/\A\d+ types? from the code of methods\z/, row.fetch("method"))
+
+      write.("config/sigfactory.rb", "Sigfactory.infer_types = true\nSigfactory.does_not_hold #{Sigfactory::ClosedWorld::OUTSIDE.inspect}\n")
+      run.("rbs")
+      assert_match(/def x: .* -> untyped$/, signature.call)
+      refute_includes run.("assumed"), "outside code:"
+    end
+  end
+end

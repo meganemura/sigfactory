@@ -1024,6 +1024,11 @@ module Sigfactory
         method = "#{count(columns, "column")} of the app's tables"
         @out.puts(json ? JSON.generate({ method:, assumed: Signatures::COLUMNS_PREMISE }) : "#{method}: #{Signatures::COLUMNS_PREMISE}")
       end
+      from_bodies = facts.infer_types ? [*decisions.methods, *decisions.variables, *decisions.parameters].count(&:type) : 0
+      unless from_bodies.zero?
+        method = "#{count(from_bodies, "type")} from the code of methods"
+        @out.puts(json ? JSON.generate({ method:, assumed: ClosedWorld::OUTSIDE }) : "#{method}: #{ClosedWorld::OUTSIDE}")
+      end
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       read_from_bodies(project, decisions, json:) if facts.infer_types && !decisions.read.empty?
       callers = @workspace.typed_by_callers(facts, decisions)
