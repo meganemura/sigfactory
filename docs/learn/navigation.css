@@ -86,3 +86,18 @@
 /* Keep each destination on its own line in the reading guide. */
 .thread td:has(a + a) { width: 62%; }
 .thread td:has(a + a) a { display: block; padding-block: .25em; }
+
+/* The green theme normally paints every right-hand speaker the same. */
+.theme-green .line.right .bubble:not(.code) { background: var(--actor, var(--right)); }
+.courses { display:flex; flex-wrap:wrap; gap:6px; margin:14px 16px 22px; }
+.courses a {
+  display:grid; place-items:center; min-height:44px; padding:0 12px;
+  background:color-mix(in srgb, var(--fg) 7%, transparent);
+  color:var(--fg); border-radius:14px; font-size:14px; font-weight:600;
+  text-decoration:none;
+}
+.courses a:hover { text-decoration:underline; }
+.course { margin:30px 16px 6px; font-size:20px; scroll-margin-top:90px; }
+@media (max-width:520px) {
+  .courses { display:grid; grid-template-columns:1fr 1fr; }
+}

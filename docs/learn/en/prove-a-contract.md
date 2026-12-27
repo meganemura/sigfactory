@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 1: Prove one contract"
+title: "sigfactory Case 1: Prove one contract"
 ---
 
 ::: summary In this chat
@@ -128,11 +128,6 @@ theorem written_is_taken
 **Sora**: What if `Value` had a fourth form?
 
 **Haru**: Lean says "there is no proof for that case" and refuses. You cannot forget one.
-
-::: big accent
-No case
-gets lost
-:::
 
 **Sora**: But what if we forgot to put the fourth form into the model?
 
@@ -277,7 +272,7 @@ of class `Customer`
 
 **Haru**: The proof is one link of a chain. It is the strongest link, but it does not reach the type alone.
 
-**Haru**: The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean). The Lean code in these extra chats is a smaller copy, and you can [run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean).
+**Haru**: The real one is [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean). The Lean code in these case studies is a smaller copy, and you can [run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean).
 
 ::: summary What Sora learned
 - A model keeps only what the method cares about.

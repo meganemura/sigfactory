@@ -98,11 +98,6 @@ But in Ruby code with no types, somebody may put `"L"` there, and it may work we
 A new rule lists the code that we checked to be safe. Anything else is `untyped`.
 Some of the older rules still list the dangerous forms.
 
-::: big accent
-Not known?
-It does not pass
-:::
-
 ## 3. Collect the failures
 
 **Sora**: You can still miss something.

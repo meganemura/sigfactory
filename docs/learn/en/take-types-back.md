@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 2: Prove how types are taken back"
+title: "sigfactory Case 2: Prove how types are taken back"
 ---
 
 ::: summary In this chat
@@ -160,7 +160,7 @@ theorem step_keeps
     good ⊆ step rows
 ```
 
-**Haru**: If one round does not remove it, no number of rounds does. These are the dominoes of extra 1 again.
+**Haru**: If one round does not remove it, no number of rounds does. These are the dominoes of [a contract](prove-a-contract.md) again.
 
 **Sora**: For four types or ten thousand, whatever they rely on.
 

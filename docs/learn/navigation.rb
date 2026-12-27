@@ -15,8 +15,8 @@ def introduction(html, language)
       name, words = match.captures
       actor = cast.fetch(name)
       <<~HTML
-        <div class="line #{actor.fetch('side')} first last">
-          <span class="avatar" aria-hidden="true" style="--actor:#{actor.fetch('color', 'var(--right)')}">#{name[0]}</span>
+        <div class="line #{actor.fetch('side')} first last" style="--actor:#{actor.fetch('color', 'var(--right)')}">
+          <span class="avatar" aria-hidden="true">#{name[0]}</span>
           <div class="say"><span class="name">#{name}</span><div class="bubble"><p>#{words}</p></div></div>
         </div>
       HTML
@@ -25,7 +25,39 @@ def introduction(html, language)
   end
 end
 
+# Keep each course independent even though Dialogue emits a single sequence.
+def courses(html, file, ja)
+  groups = [
+    ["main", "the-typo", "a-promise", ja ? "本編" : "Main series"],
+    ["rbs", "rbs-first", "tuples-and-records", ja ? "RBS 基礎編" : "RBS Basics"],
+    ["lean", "lean-first", "lean-induction", ja ? "Lean 基礎編" : "Lean Basics"],
+    ["cases", "prove-a-contract", "what-proofs-rest-on", ja ? "実例集" : "Case studies"]
+  ]
+  if file == "index.html"
+    links = groups.map do |id, first, _, label|
+      start = %(<li><a href="#{first}.html">)
+      heading = %(<h2 class="course" id="#{id}">#{label}</h2>)
+      if id == "main"
+        html.sub!('<ul class="threads">', %(#{heading}<ul class="threads">))
+      else
+        html.sub!(start, %(</ul>#{heading}<ul class="threads">#{start})) or abort "Missing #{first}"
+      end
+      %(<a href="##{id}">#{label}</a>)
+    end
+    html.sub!('</h1>', %(</h1><nav class="courses" aria-label="#{ja ? 'コース' : 'Courses'}">#{links.join}</nav>))
+  else
+    groups.each do |id, first, last, label|
+      direction = file == "#{first}.html" ? "prev" : "next"
+      next unless file == "#{first}.html" || file == "#{last}.html"
+
+      html.sub!(%r{<a class="nav #{direction}"[^>]*>.*?</a>}m,
+                %(<a class="nav #{direction}" href="./##{id}"><small>#{ja ? '目次' : 'Contents'}</small>#{label}</a>))
+    end
+  end
+end
+
 out = ARGV.fetch(0)
+
 %w[en ja].each do |language|
   ja = language == "ja"
   folder = ja ? File.join(out, "ja") : out
@@ -69,6 +101,7 @@ out = ARGV.fetch(0)
       html.sub!(%r{<header class="bar">.*?</header>}m, "")
       html.sub!(%r{<h2 class="series-title">(.*?)</h2>}m) { %(<h1 class="series-title">#{$1}</h1>) }
     end
+    courses(html, file, ja)
     abort "Missing body in #{path}" unless html.sub!(/<body[^>]*>/) { |body| "#{body}\n<header class=\"site-header\">#{links}</header>" }
     File.write(path, html)
   end

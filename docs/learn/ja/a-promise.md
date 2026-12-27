@@ -96,4 +96,4 @@ read reaches it.
 
 **ハル**: それは別の約束だよ。チェッカーには `read` の呼び出しが見つからなかった。次は誰が `read` に何を渡すか調べよう。
 
-**ハル**: 続きは [RBS 発展編](bot-and-top.md) か [Lean 発展編](prove-a-contract.md) へどうぞ。
+**ハル**: 続きは [RBS 基礎編](rbs-first.md) か [Lean 基礎編](lean-first.md) へどうぞ。

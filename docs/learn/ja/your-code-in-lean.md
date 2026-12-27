@@ -1,5 +1,5 @@
 ---
-title: "Lean 発展編 5: 自分のコードを Lean へ"
+title: "sigfactory 実例 5: 自分のコードを Lean へ"
 ---
 
 ::: summary この話の内容
@@ -107,10 +107,6 @@ theorem kinds_hold (code : Code)
 **ソラ**: もし `anything` を見のがして、型を書く決まりにしたら?
 
 **ハル**: 定理が証明できなくなる。`anything` のあとは何でも入りうるから。
-
-::: big accent
-見のがせない
-:::
 
 ::: unpin
 :::

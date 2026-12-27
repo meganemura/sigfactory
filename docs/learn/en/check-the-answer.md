@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 3: Lean checks what Ruby answers"
+title: "sigfactory Case 3: Lean checks what Ruby answers"
 ---
 
 ::: summary In this chat
@@ -121,11 +121,6 @@ flowchart TB
 
 **Haru**: Then we also hand over answers that are wrong on purpose. For the choosing, these are one type too many, one too few, or a type that is blank.
 If one of them gets `true`, the test fails.
-
-::: big accent
-Try wrong
-answers too
-:::
 
 ## 5. When, and for whom?
 

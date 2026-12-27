@@ -93,11 +93,6 @@ def email: () -> ::String?
 
 **Haru**: No. That is the most important promise of sigfactory.
 
-::: big accent
-Exact,
-or "I do not know"
-:::
-
 **Sora**: Why? "Probably" sounds better than nothing.
 
 **Haru**: When "probably" is wrong, sigfactory tells you that correct code is broken.

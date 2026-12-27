@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 4: An argument you only pass on"
+title: "sigfactory Case 4: An argument you only pass on"
 ---
 
 ::: summary In this chat
@@ -107,7 +107,7 @@ theorem same_as_the_callee
 | `↔ T v` | Exactly when it takes `v` itself |
 :::
 
-**Sora**: I know `↔` from extra 3. "If one side holds, so does the other."
+**Sora**: I know `↔` from [checking results](check-the-answer.md). "If one side holds, so does the other."
 
 **Haru**: It matters that it goes both ways. What does right to left say?
 

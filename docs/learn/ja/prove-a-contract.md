@@ -1,5 +1,5 @@
 ---
-title: "Lean 発展編 1: 契約を 1 つ証明する"
+title: "sigfactory 実例 1: 契約を 1 つ証明する"
 ---
 
 ::: summary この話の内容
@@ -128,10 +128,6 @@ theorem written_is_taken
 **ソラ**: もし `Value` に 4 つ目の形があったら?
 
 **ハル**: Lean は「その場合の証明がない」と言って断る。分け忘れはできない。
-
-::: big accent
-場合は漏れない
-:::
 
 **ソラ**: でも、4 つ目の形を模型に書き忘れたら?
 
@@ -276,7 +272,7 @@ of class `Customer`
 
 **ハル**: 証明は、鎖の輪の 1 つ。いちばん強い輪だけど、1 つでは型まで届かない。
 
-**ハル**: 本物は [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean) にある。この発展編の Lean のコードは、少し小さくしたもの。[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。
+**ハル**: 本物は [AssociationWriters.lean](https://github.com/meganemura/sigfactory/blob/main/verification/contracts/gems/activerecord/association_writers/AssociationWriters.lean) にある。この実例集の Lean のコードは、少し小さくしたもの。[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。
 
 ::: summary ソラのまとめ
 - 模型には、そのメソッドが気にすることだけを残す。

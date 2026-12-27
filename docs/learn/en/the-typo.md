@@ -110,8 +110,9 @@ flowchart TB
 | [Chat 10 (tests and proofs)](test-and-proof.md) [Chat 11 (reading Lean theorems)](reading-lean.md) [Chat 12 (what is proved)](what-is-proved.md) | Lean from zero, and what sigfactory proves with it |
 | [Chat 13 (current coverage)](how-far.md) [Chat 14 (future goals)](the-road.md) | How far it is today, and where it goes next |
 | [Chat 15 (checking agent-written types)](a-promise.md) | How to check a type an agent writes |
-| More RBS, 1 to 5 | More of RBS, for when you want it |
-| More Lean, 1 to 6 | The proofs of sigfactory in detail |
+| [RBS Basics](rbs-first.md) | Write your first signature |
+| [Lean Basics](lean-first.md) | From calculations to proofs |
+| [sigfactory cases](prove-a-contract.md) | Prove a Rails contract |
 
 **Haru**: If you know RBS, or want to try it now, you can jump to [chat 4 (setup)](your-app.md).
 If you want to decide whether to use it, read [chat 13 (current coverage)](how-far.md) and [chat 14 (future goals)](the-road.md) after [chat 4 (setup)](your-app.md).
