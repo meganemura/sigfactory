@@ -41,6 +41,26 @@ module DraftWatch
   # the service for identical settings, and refused_by_choice reloads
   # changed signatures or rebuilds if any signature has disappeared.
   module Incremental
+    # Test-only reviews have no result bodies. A necessary condition
+    # for an argument site is a call reaching a handwritten declaration.
+    # Keep all kinds (including nil refusals), aliases, built calls and
+    # the tuple and record fallbacks. An uncertain match does full work.
+    def possible_test_review?(paths, draft)
+      return true unless ENV["CHECK_HAND_TEST_REVIEW"] == "1" && @exact_joins
+
+      names = draft.to_set { |owner, kind, name| "#{owner}#{kind == :singleton ? "." : "#"}#{name}" }
+      files = check(results: self.class.results_supported?, signatures: false)
+      paths.any? do |path|
+        file = files[path]
+        next true unless file
+
+        (file["calls"] || []).any? do |call|
+          reached = Sigfactory::Parameters.answered(call["method_decls"] || [], call["method_name"], call["receiver_type"])
+          reached.any? { names.include?(_1) }
+        end
+      end
+    end
+
     private
 
     def refusals_by_choice(texts, checked)

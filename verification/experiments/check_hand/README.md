@@ -80,3 +80,15 @@ to types, member names, method kinds and generated files.
 Run `watch_link.rb` with event monitoring to test an atomic replacement
 of an intermediate link outside the project. The watcher checks the device
 and inode behind each visible symlink before it trusts a quiet event queue.
+
+Set `CHECK_HAND_TEST_REVIEW=1` with the incremental worker to try skipping
+the Ruby review of additional test callers when the scarp document has no
+call reaching any draft member. The checker still reads the test sources.
+The argument review has no return bodies for these files. A match, even
+an uncertain one, takes the normal path. This condition is specific to
+the current extra-test review rules.
+
+    CHECK_HAND_STEEP=1 CHECK_HAND_TEST_REVIEW=1 bundle exec ruby verification/experiments/check_hand/test_reviews.rb
+
+This compares both streams and exit codes and checks that the baseline
+still reports array and hash arguments that may be nil.

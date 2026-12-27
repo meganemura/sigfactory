@@ -428,6 +428,10 @@ module CheckHand
     # scarp for the same document, but defer Steep's overload review
     # until a test actually passes a pick to a draft method.
     if project.is_a?(Sigfactory::ScarpProject)
+      if project.respond_to?(:possible_test_review?) && !project.possible_test_review?(outside, draft)
+        err.puts "Additional test sources scanned for array and hash arguments: #{outside.size}."
+        return []
+      end
       project.diagnostics(outside, every: true)
     else
       extra = project.diagnostics(outside)
