@@ -429,7 +429,7 @@ class ::Order < ::ApplicationRecord
                            | (::String sql) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.find: ((::Order::Id | ::Integer | ::String) id) -> ::Order
                | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
-               | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
+               | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> untyped
                | () { (::Order) -> boolish } -> ::Order?
 
   type sigfactory_columns = :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark
@@ -662,7 +662,7 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
                       | (::String sql) -> ::Order::ActiveRecord_Relation
   def find: ((::Order::Id | ::Integer | ::String) id) -> ::Order
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
-          | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
+          | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> untyped
           | () { (::Order) -> boolish } -> ::Order?
   %a{forwards_to: ::Order::Printable::ClassMethods#printable_count} def printable_count: () ?{ (?) -> untyped } -> untyped
   %a{forwards_to: ::Order.statuses} def statuses: () ?{ (?) -> untyped } -> untyped
@@ -856,7 +856,7 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
                       | (::String sql) -> ::Order::ActiveRecord_AssociationRelation
   def find: ((::Order::Id | ::Integer | ::String) id) -> ::Order
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
-          | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
+          | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> untyped
           | () { (::Order) -> boolish } -> ::Order?
   %a{forwards_to: ::Order::Printable::ClassMethods#printable_count} def printable_count: () ?{ (?) -> untyped } -> untyped
   %a{forwards_to: ::Order.statuses} def statuses: () ?{ (?) -> untyped } -> untyped
@@ -1044,7 +1044,7 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
                       | (::String sql) -> ::Order::ActiveRecord_AssociationRelation
   def find: ((::Order::Id | ::Integer | ::String) id) -> ::Order
           | (::Array[(::Order::Id | ::Integer | ::String)] ids) -> ::Array[::Order]
-          | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> ::Array[::Order]
+          | ((::Order::Id | ::Integer | ::String), (::Order::Id | ::Integer | ::String), *(::Order::Id | ::Integer | ::String)) -> untyped
           | () { (::Order) -> boolish } -> ::Order?
   %a{forwards_to: ::Order::Printable::ClassMethods#printable_count} def printable_count: () ?{ (?) -> untyped } -> untyped
   %a{forwards_to: ::Order.statuses} def statuses: () ?{ (?) -> untyped } -> untyped
@@ -1087,7 +1087,7 @@ class ::Order::ActiveRecord_Associations_UnsavedCollectionProxy < ::Order::Activ
   def select: (:id key, *:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark columns) -> ::Order::ActiveRecord_AssociationRelation | (*:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects]) -> untyped | () { (::Order & ::Order::_Unsaved) -> boolish } -> ::Array[::Order & ::Order::_Unsaved]
   def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id?] | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id?] | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?] | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?] | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money?] | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?] | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?] | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone?] | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute) -> ::Array[::Array[untyped]?] | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped] | [T1] (*:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads]) -> ::Array[untyped]
   def sum: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped | [T] (?T initial_value) { (::Order & ::Order::_Unsaved) -> T } -> T
-  def find: (::Order::Id | ::Integer | ::String id) -> (::Order & ::Order::_Unsaved) | (::Array[::Order::Id | ::Integer | ::String] ids) -> ::Array[::Order & ::Order::_Unsaved] | (::Order::Id | ::Integer | ::String, ::Order::Id | ::Integer | ::String, *::Order::Id | ::Integer | ::String) -> ::Array[::Order & ::Order::_Unsaved] | () { (::Order & ::Order::_Unsaved) -> boolish } -> (::Order & ::Order::_Unsaved)?
+  def find: (::Order::Id | ::Integer | ::String id) -> (::Order & ::Order::_Unsaved) | (::Array[::Order::Id | ::Integer | ::String] ids) -> ::Array[::Order & ::Order::_Unsaved] | (::Order::Id | ::Integer | ::String, ::Order::Id | ::Integer | ::String, *::Order::Id | ::Integer | ::String) -> untyped | () { (::Order & ::Order::_Unsaved) -> boolish } -> (::Order & ::Order::_Unsaved)?
   def replace: (::Array[::Order]) -> ::Array[::Order & ::Order::_Unsaved]? | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order & ::Order::_Unsaved] | ::Order::ActiveRecord_Associations_CollectionProxy)?
   def delete: (*::Order | ::Order::Id | ::Integer | ::String) -> ::Array[::Order & ::Order::_Unsaved]?
   def destroy: (*::Order | ::Order::Id | ::Integer | ::String) -> ::Array[::Order & ::Order::_Unsaved]?

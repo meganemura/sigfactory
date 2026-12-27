@@ -31,7 +31,7 @@ class ReplacedReadersTest < Minitest::Test
   # The associations that a text writes are rows of their own (pending).
   def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED, Sigfactory::Signatures::AHEAD, *PENDING) }
 
-  PENDING = [Sigfactory::Signatures::ASSOCIATION_WRITE, Sigfactory::Signatures::ASSOCIATION_TARGET].freeze
+  PENDING = [Sigfactory::Signatures::ASSOCIATION_WRITE, Sigfactory::Signatures::ASSOCIATION_TARGET, Sigfactory::Signatures::ASSOCIATION_KEY].freeze
 
   # The associations whose reader may give what a text put there.
   def pending(text, **rest) = written(text, **rest).keys.filter_map { _1.delete_prefix(PENDING.first) if _1.start_with?(PENDING.first) }

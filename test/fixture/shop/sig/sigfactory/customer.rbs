@@ -371,7 +371,7 @@ class ::Customer < ::ApplicationRecord
                            | (::String sql) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
   def self.find: ((::Customer::Id | ::Integer | ::String) id) -> ::Customer
                | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
-               | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
+               | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> untyped
                | () { (::Customer) -> boolish } -> ::Customer?
 
   type sigfactory_columns = :id | :name | :email | :preferences | :settings | :invite_token | :created_at | :updated_at
@@ -575,7 +575,7 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
                       | (::String sql) -> ::Customer::ActiveRecord_Relation
   def find: ((::Customer::Id | ::Integer | ::String) id) -> ::Customer
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
-          | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
+          | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> untyped
           | () { (::Customer) -> boolish } -> ::Customer?
   %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -750,7 +750,7 @@ class ::Customer::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
                       | (::String sql) -> ::Customer::ActiveRecord_AssociationRelation
   def find: ((::Customer::Id | ::Integer | ::String) id) -> ::Customer
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
-          | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
+          | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> untyped
           | () { (::Customer) -> boolish } -> ::Customer?
   %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -919,7 +919,7 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
                       | (::String sql) -> ::Customer::ActiveRecord_AssociationRelation
   def find: ((::Customer::Id | ::Integer | ::String) id) -> ::Customer
           | (::Array[(::Customer::Id | ::Integer | ::String)] ids) -> ::Array[::Customer]
-          | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> ::Array[::Customer]
+          | ((::Customer::Id | ::Integer | ::String), (::Customer::Id | ::Integer | ::String), *(::Customer::Id | ::Integer | ::String)) -> untyped
           | () { (::Customer) -> boolish } -> ::Customer?
   %a{forwards_to: ::Labelled::ClassMethods#label_prefix} def label_prefix: () ?{ (?) -> untyped } -> untyped
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

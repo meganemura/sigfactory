@@ -277,7 +277,7 @@ class ::Comment < ::ApplicationRecord
                            | (::String sql) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.find: ((::Integer | ::String) id) -> ::Comment
                | (::Array[::Integer] ids) -> ::Array[::Comment]
-               | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
+               | (::Integer, ::Integer, *::Integer) -> untyped
                | () { (::Comment) -> boolish } -> ::Comment?
   private def respond_to_missing?: (untyped name, ?untyped include_private) ?{ (?) -> untyped } -> untyped
 
@@ -475,7 +475,7 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
                       | (::String sql) -> ::Comment::ActiveRecord_Relation
   def find: ((::Integer | ::String) id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Comment) -> boolish } -> ::Comment?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -643,7 +643,7 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
                       | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Comment) -> boolish } -> ::Comment?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
@@ -805,7 +805,7 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
                       | (::String sql) -> ::Comment::ActiveRecord_AssociationRelation
   def find: ((::Integer | ::String) id) -> ::Comment
           | (::Array[::Integer] ids) -> ::Array[::Comment]
-          | (::Integer, ::Integer, *::Integer) -> ::Array[::Comment]
+          | (::Integer, ::Integer, *::Integer) -> untyped
           | () { (::Comment) -> boolish } -> ::Comment?
   def as_json: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def compact: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped

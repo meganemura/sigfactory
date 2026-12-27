@@ -246,37 +246,45 @@ module Sigfactory
       result = Trees.of(text)
       return calls unless result.success?
 
-      # Per line and name, the positions of the positional arguments and the
-      # keywords that such a literal gives.
-      lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
-      # The calls that hand on a `**` with no name, which the document leaves
-      # out: it shows `k.new(**)` as a call with no argument.
-      handing = Set.new #: Set[[Integer, String]]
-      queue = [result.value] #: Array[Prism::Node]
-      while (node = queue.pop)
-        queue.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode)
+      # Only syntax is shared. The calls and their types belong to this check.
+      lossy, handing = Trees.once(result.value, :unread_hashes) do
+        # Per line and name, the positions of the positional arguments and the
+        # keywords that such a literal gives.
+        lossy = {} #: Hash[[Integer, String], [Set[Integer], Set[String]]]
+        # The calls that hand on a `**` with no name, which the document leaves
+        # out: it shows `k.new(**)` as a call with no argument.
+        handing = Set.new #: Set[[Integer, String]]
+        queue = [result.value] #: Array[Prism::Node]
+        while (node = queue.pop)
+          queue.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
 
-        positions, names = lossy[[node.location.start_line, node.name.to_s]] ||= [Set.new, Set.new]
-        positional = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::BlockArgumentNode) }
-        positional.each_with_index do |argument, index|
-          if argument.is_a?(Prism::KeywordHashNode)
-            argument.elements.each do |element|
-              handing << [node.location.start_line, node.name.to_s] if element.is_a?(Prism::AssocSplatNode) && element.value.nil?
-              next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
+          positional = (node.arguments&.arguments || []).reject { _1.is_a?(Prism::BlockArgumentNode) }
+          positional.each_with_index do |argument, index|
+            if argument.is_a?(Prism::KeywordHashNode)
+              argument.elements.each do |element|
+                handing << [node.location.start_line, node.name.to_s] if element.is_a?(Prism::AssocSplatNode) && element.value.nil?
+                next unless element.is_a?(Prism::AssocNode) && element.key.is_a?(Prism::SymbolNode)
 
-              names << element.key.unescaped if element.value.is_a?(Prism::HashNode) && !literal?(element.value)
+                next unless element.value.is_a?(Prism::HashNode) && !literal?(element.value)
+
+                _, names = lossy[[node.location.start_line, node.name.to_s]] ||= [Set.new, Set.new]
+                names << element.key.unescaped
+              end
+            elsif argument.is_a?(Prism::HashNode) && !literal?(argument)
+              positions, = lossy[[node.location.start_line, node.name.to_s]] ||= [Set.new, Set.new]
+              positions << index
             end
-          elsif argument.is_a?(Prism::HashNode) && !literal?(argument)
-            positions << index
           end
         end
+        [lossy, handing] #: [Hash[[Integer, String], [Set[Integer], Set[String]]], Set[[Integer, String]]]
       end
+      return calls if lossy.empty? && handing.empty?
+
       calls.map do |call|
         call = call.with(spread: call.spread || "forwarded arguments") if handing.include?([call.line, call.name])
         found = lossy.fetch([call.line, call.name], nil) or next call
         at, named = found
-        next call if at.empty? && named.empty?
 
         call.with(arguments: call.arguments.each_with_index.map { |(node, type), index| at.include?(index) ? [node, "untyped"] : [node, type] },
                   keywords: call.keywords.to_h { |name, type| [name, named.include?(name) ? "untyped" : type] })

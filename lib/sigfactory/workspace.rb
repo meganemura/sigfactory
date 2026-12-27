@@ -1970,6 +1970,7 @@ module Sigfactory
       itself = own_writers(PendingAssociations.writers(facts.models), whole.values, facts)
       PendingAssociations.found(whole, facts.models, targets:, apart: itself).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
       targets.each { |member, path| found[Signatures::ASSOCIATION_TARGET + member] = path }
+      PendingAssociations.emptied(whole, facts.models, apart: itself).each { |member, path| found[Signatures::ASSOCIATION_KEY + member] = path }
       KeptRecords.found(whole, facts.models).each { |member, path| found[Signatures::KEPT_RECORDS + member] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }

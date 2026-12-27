@@ -394,6 +394,7 @@ module Sigfactory
     PROJECTED = "projected " #: String
     ASSOCIATION_WRITE = "association write " #: String
     ASSOCIATION_TARGET = "association target " #: String
+    ASSOCIATION_KEY = "association key " #: String
     KEPT_RECORDS = "kept records " #: String
 
     # The class of a collection that may hold a record with no row yet
@@ -413,21 +414,27 @@ module Sigfactory
     # with many others (ModelLists).
     LISTED = "listed " #: String
 
-    # The associations that may hold another value in memory than the row's.
+    # The associations, and the columns of their keys, that may hold another
+    # value in memory than the row's.
     # @rbs written: Hash[String, String]
     #: (Hash[String, String]) -> Array[String]
     def self.memory_associations(written)
-      written.keys.filter_map { |key| [ASSOCIATION_WRITE, ASSOCIATION_TARGET, KEPT_RECORDS].find { key.start_with?(_1) }&.then { key.delete_prefix(_1) } }.uniq
+      written.keys.filter_map { |key| [ASSOCIATION_WRITE, ASSOCIATION_TARGET, ASSOCIATION_KEY, KEPT_RECORDS].find { key.start_with?(_1) }&.then { key.delete_prefix(_1) } }.uniq
     end
 
-    # What the reader of each such association gives of a loaded record.
+    # What the reader of each such association or column gives of a loaded
+    # record.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     #: (Facts, Hash[String, String]) -> Hash[String, String]
     def self.loaded_reads(facts, written)
       members = memory_associations(written).to_set
       facts.models.flat_map do |model|
-        model.associations.filter_map do |one|
+        columns = model.attributes.filter_map do |one|
+          reads = one.reads
+          ["#{model.name}##{one.name}", group(reads)] if reads && !reads_nil?(one) && members.include?("#{model.name}##{one.name}")
+        end
+        columns + model.associations.filter_map do |one|
           next unless members.include?("#{model.name}##{one.name}")
           next ["#{model.name}##{one.name}", one.held ? "::#{one.model}" : "::#{one.model}?"] unless one.collection
 
@@ -2927,6 +2934,10 @@ module Sigfactory
       #: (String, String) -> bool
       def pending_association?(model, name) = @written.key?("#{ASSOCIATION_TARGET}#{model}##{name}")
 
+      # Whether a text may leave the column of the association's key with nil.
+      #: (String, String) -> bool
+      def emptied_key?(model, column) = @written.key?("#{ASSOCIATION_KEY}#{model}##{column}")
+
       # Whether a text may put a record with no row into the collection.
       #: (String, String) -> bool
       def kept_records?(model, name) = @written.key?("#{KEPT_RECORDS}#{model}##{name}")
@@ -5063,7 +5074,7 @@ module Sigfactory
       # @rbs attribute: Facts::Attribute
       #: (Facts::Attribute) -> bool
       def nil_somewhere?(attribute)
-        names = @nil_names ||= @facts.models.flat_map(&:attributes).select { Signatures.reads_nil?(_1) }.to_set(&:name)
+        names = @nil_names ||= @facts.models.flat_map { |model| model.attributes.select { Signatures.reads_nil?(_1) || emptied_key?(model.name, _1.name) } }.to_set(&:name)
         names.include?(attribute.name) || Signatures.reads_nil?(attribute)
       end
 
@@ -7553,6 +7564,11 @@ module Sigfactory
       #: (String, String) -> bool
       def pending_association?(model, name) = @writer.pending_association?(model, name)
 
+      # @rbs model: String
+      # @rbs column: String
+      #: (String, String) -> bool
+      def emptied_key?(model, column) = @writer.emptied_key?(model, column)
+
       #: (String, String) -> bool
       def kept_records?(model, name) = @writer.kept_records?(model, name)
 
@@ -9578,8 +9594,9 @@ module Sigfactory
           projected_id = attribute.name == "id" && partial_family?
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
+          emptied = @skeleton.emptied_key?(@model.name, attribute.name)
           types = {
-            reads: (projected_id || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
+            reads: (projected_id || emptied || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
             was: Signatures.optional(reads),
@@ -10223,7 +10240,20 @@ module Sigfactory
         when :key
           key = Signatures.group(@key_writes)
           single = string_id ? "(::Integer | ::String)" : key
-          ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> ::Array[#{@name}#{"?" if scans}]", "(#{key}, #{key}, *#{key}) -> ::Array[#{@name}]"]
+          many = "::Array[#{@name}#{"?" if scans}]"
+          # The id of two columns is an Array itself, so an Array may ask for
+          # one record or for several. Ids given one by one give an Array, but
+          # Rails drops a nil and an id given twice first, and then may give
+          # one record.
+          if key == "untyped" && !@model.primary_key.is_a?(String)
+            ["(*untyped) -> untyped"]
+          # An untyped id takes an Array too, for which find gives an Array,
+          # so with no type for the key only what is no Array gives a record.
+          elsif key == "untyped"
+            ["((::Integer | ::String) id) -> #{returns}", "(::Array[untyped] ids) -> #{many}", "(untyped, untyped, *untyped) -> untyped", "(untyped id) -> untyped"]
+          else
+            ["(#{single} id) -> #{returns}", "(::Array[#{key}] ids) -> #{many}", "(#{key}, #{key}, *#{key}) -> untyped"]
+          end
         else raise ArgumentError, "no writer for the #{entry.kind} kind"
         end
         names = Signatures.names(@model, entry.kind).map { Signatures.symbol(_1) }.join(" | ")

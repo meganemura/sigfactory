@@ -64,7 +64,10 @@ coverage. Label pending work.
 
 ## Start
 
-Check the Steepfile and enable inference in `config/sigfactory.rb`.
+Check the Steepfile and enable inference in `config/sigfactory.rb`. Before the baseline, also check
+every folder of code the app loads, such as `engines/*/app`, and set `Sigfactory.check_tests = true`.
+A draft that a test or another caller contradicts, with nil or another class, is then a diagnostic in
+`check-hand`. A stub or a double does not show there.
 Use the start of [background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) as minute zero.
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.

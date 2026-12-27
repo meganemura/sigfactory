@@ -118,6 +118,10 @@ class KeptRecordsTest < Minitest::Test
     message = ->(given, expected) { "Cannot allow method body have type `#{given}` because declared as type `#{expected}`" }
     assert Sigfactory::KeptInMemory.wider?(message["::Array[::LineItem]", wider])
     refute Sigfactory::KeptInMemory.wider?(message["::Array[::Order]", wider])
+    one = "((::LineItem & ::LineItem::_Unsaved) | nil)"
+    ["::LineItem", "(::LineItem | nil)", "nil"].each { assert Sigfactory::KeptInMemory.wider?(message[_1, one]), _1 }
+    ["::Order", "(::LineItem | ::Order)", "::Array[::LineItem]"].each { refute Sigfactory::KeptInMemory.wider?(message[_1, one]), _1 }
+    refute Sigfactory::KeptInMemory.wider?(message["::LineItem", "(::LineItem | nil)"])
     refute Sigfactory::KeptInMemory.wider?(message["::Array[::Order]", "::Array[::LineItem]"])
     refute Sigfactory::KeptInMemory.wider?("Type `::Order` does not have method `skuu`")
   end
