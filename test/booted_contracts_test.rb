@@ -1621,6 +1621,8 @@ end
           it("checks a trait") { quiet.nme }
           let(:combined) { create(:customer, :both) }
           it("leaves an unresolved trait alone") { combined.nme }
+          let(:another) { create(:customer, name: buyer.name, preferences: [false]) }
+          it("checks a chained attribute") { another.nme }
           context "with a different buyer" do
             let(:buyer) { "guest" }
             it("reads a label") { buyer.upcase }
@@ -1631,7 +1633,8 @@ end
       assert_match(/contacts_spec\.rb:6:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:9:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:11:.*Customer.*nme/, out, err)
-      refute_match(/contacts_spec\.rb:(5|13|16):/, out, err)
+      assert_match(/contacts_spec\.rb:15:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|13|18):/, out, err)
     end
   end
 

@@ -19,6 +19,12 @@ module Sigfactory
     # : (String) -> Hash[Integer, Prism::CallNode]
     def self.factory_lets: (String) -> Hash[Integer, Prism::CallNode]
 
+    # Only follow expressions that cannot leave the memoized block
+    # before create runs. The checked factory overload supplies the
+    # result even when an attribute's own type is unknown.
+    # : (Prism::Node) -> bool
+    def self.factory_attribute?: (Prism::Node) -> bool
+
     # The module the classes of the groups are written in.
     NAMESPACE: String
 

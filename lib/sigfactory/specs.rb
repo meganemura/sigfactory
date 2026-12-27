@@ -46,9 +46,7 @@ module Sigfactory
           next unless attributes.elements.all? do |pair|
             next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
 
-            value = pair.value
-            value.is_a?(Prism::StringNode) || value.is_a?(Prism::IntegerNode) || value.is_a?(Prism::SymbolNode) ||
-              (value.is_a?(Prism::CallNode) && !value.receiver && !value.arguments && !value.block)
+            factory_attribute?(pair.value)
           end
         end
 
@@ -56,6 +54,23 @@ module Sigfactory
       end
       found
     end
+
+    # Only follow expressions that cannot leave the memoized block
+    # before create runs. The checked factory overload supplies the
+    # result even when an attribute's own type is unknown.
+    #: (Prism::Node) -> bool
+    def self.factory_attribute?(node)
+      case node
+      when Prism::StringNode, Prism::IntegerNode, Prism::SymbolNode,
+           Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+      when Prism::ArrayNode then node.elements.all? { factory_attribute?(_1) }
+      when Prism::CallNode
+        receiver = node.receiver
+        !node.arguments && !node.block && (!receiver || factory_attribute?(receiver))
+      else false
+      end
+    end
+    private_class_method :factory_attribute?
 
     # The module the classes of the groups are written in.
     NAMESPACE = "Sigfactory::Specs" #: String
