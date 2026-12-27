@@ -35,6 +35,7 @@ module Sigfactory
 
       # @rbs @compare: bool
       # @rbs @trees: Hash[String, Prism::ProgramNode?]
+      # @rbs @macros: Hash[String, Hash[Integer, Array[Prism::CallNode]]]
       # @rbs @defs: Hash[String, Unknown | Hash[[Integer, Symbol], Unknown | Def]]
       # @rbs @found: Hash[[String, Integer, Symbol], Unknown | Def | Reads | Forwards]
 
@@ -44,6 +45,7 @@ module Sigfactory
       def initialize(compare: false)
         @compare = compare
         @trees = {}
+        @macros = {}
         @defs = {}
         @found = {}
       end
@@ -113,10 +115,20 @@ module Sigfactory
       #: (String, Integer, Symbol) -> (Reads | Forwards)?
       def made(path, line, name)
         root = tree(path) or return nil
-        found = nil #: (Reads | Forwards)?
-        Sources.walk(root) do |node|
-          next unless node.is_a?(Prism::CallNode) && node.location.start_line == line && node.receiver.nil?
+        # One file can supply many readers. Keep calls on the same line in
+        # traversal order so that the last matching macro still wins.
+        lines = @macros[path] ||= begin
+          calls = {} #: Hash[Integer, Array[Prism::CallNode]]
+          Sources.walk(root) do |node|
+            next unless node.is_a?(Prism::CallNode) && node.receiver.nil?
+            next unless %i[attr_reader attr_accessor delegate].include?(node.name)
 
+            (calls[node.location.start_line] ||= []) << node
+          end
+          calls
+        end
+        found = nil #: (Reads | Forwards)?
+        lines.fetch(line, []).each do |node|
           arguments = node.arguments&.arguments || []
           next unless arguments.any? { Sources.word(_1) == name.to_s }
 

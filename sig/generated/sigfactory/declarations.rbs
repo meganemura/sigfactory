@@ -89,6 +89,9 @@ module Sigfactory
     # : (Array[RBS::EnvironmentLoader]) -> Array[[Pathname, String]]
     def self.library_files: (Array[RBS::EnvironmentLoader]) -> Array[[ Pathname, String ]]
 
+    # : (RBS::EnvironmentLoader) { (RBS::EnvironmentLoader::source, Pathname, String) -> void } -> void
+    def self.each_library_file: (RBS::EnvironmentLoader) { (RBS::EnvironmentLoader::source, Pathname, String) -> void } -> void
+
     # Everything that decides what the library files declare: each file by
     # path and text, in the order they are read; the version of the parser
     # that reads them; and this file, whose code turns them into entries. A

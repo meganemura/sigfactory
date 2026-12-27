@@ -119,6 +119,9 @@ module Sigfactory
       # : (String) -> Set[String]
       def roots: (String) -> Set[String]
 
+      # RubyGems can install the same extension under both lib and extensions.
+      # Read every path. Equal bytes imply the same flags and word matches,
+      # but a different gem root can still reach a different class.
       # : () -> Array[Library]
       def libraries: () -> Array[Library]
 

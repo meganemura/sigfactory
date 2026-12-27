@@ -137,14 +137,19 @@ module Sigfactory
     #: (Array[RBS::EnvironmentLoader]) -> Array[[Pathname, String]]
     def self.library_files(libraries)
       libraries.flat_map do |loader|
-        seen = Set.new #: Set[Pathname]
         files = [] #: Array[[Pathname, String]]
-        loader.each_dir do |source, dir|
-          RBS::FileFinder.each_file(dir, skip_hidden: !source.is_a?(Pathname)) do |path|
-            files << [path, path.read(encoding: "UTF-8")] if seen.add?(path)
-          end
-        end
+        each_library_file(loader) { |_, path, text| files << [path, text] }
         files
+      end
+    end
+
+    #: (RBS::EnvironmentLoader) { (RBS::EnvironmentLoader::source, Pathname, String) -> void } -> void
+    def self.each_library_file(loader)
+      seen = Set.new #: Set[Pathname]
+      loader.each_dir do |source, dir|
+        RBS::FileFinder.each_file(dir, skip_hidden: !source.is_a?(Pathname)) do |path|
+          yield source, path, path.read(encoding: "UTF-8") if seen.add?(path)
+        end
       end
     end
 

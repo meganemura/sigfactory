@@ -1,0 +1,1 @@
+- Enumerate signatures relative to the project when the Steep target names only `sig`, and skip that directory when looking for external signatures.

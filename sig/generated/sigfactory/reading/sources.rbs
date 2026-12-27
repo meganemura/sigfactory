@@ -55,6 +55,8 @@ module Sigfactory
 
       @defs: Hash[String, Unknown | Hash[[ Integer, Symbol ], Unknown | Def]]
 
+      @macros: Hash[String, Hash[Integer, Array[Prism::CallNode]]]
+
       @trees: Hash[String, Prism::ProgramNode?]
 
       @compare: bool

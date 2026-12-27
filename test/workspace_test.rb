@@ -5,6 +5,38 @@ require "test_helper"
 # sigfactory owns sig/sigfactory/: it writes what the facts give, leaves a file
 # that is already right untouched, and removes what the facts no longer give.
 class WorkspaceTest < Minitest::Test
+  def test_body_signatures_reuse_only_parses_and_resolve_names_again_in_each_round
+    Dir.mktmpdir do |dir|
+      root = Pathname(dir)
+      path = root.join("desk.rbs")
+      path.write("class Label\nend\nclass Desk\n  def name: () -> Label\nend\n")
+      nested = root.join("nested.rbs")
+      parsed = {}
+      read = lambda do
+        loader = RBS::EnvironmentLoader.new(core_root: nil)
+        loader.add(path: root)
+        env = loader.extend(Sigfactory::Workspace::BodySignatures).environment(parsed)
+        desk = env.each_rbs_source.find { _1.buffer.name == path }.declarations.last
+        desk.members.first.overloads.first.method_type.type.return_type.to_s
+      end
+      assert_equal "::Label", read.call
+      original = parsed.fetch(path)
+      nested.write("class Desk::Label\nend\n")
+      assert_equal "::Desk::Label", read.call
+      assert_same original, parsed.fetch(path)
+      time = nested.mtime
+      nested.write("class Desk::Other\nend\n")
+      File.utime(time, time, nested)
+      assert_equal "::Label", read.call
+      nested.write("class Desk::Label\nend\n")
+      assert_equal "::Desk::Label", read.call
+      nested.delete
+      assert_equal "::Label", read.call
+      path.write("class Desk\n  def name: () -> )\nend\n")
+      assert_raises(RBS::ParsingError) { read.call }
+    end
+  end
+
   def test_writing_twice_changes_nothing_the_second_time
     Dir.mktmpdir do |dir|
       workspace = Sigfactory::Workspace.new(dir)

@@ -137,6 +137,7 @@ module Sigfactory
       :classes, #: Set[String]
       :class_tests, #: ClassTests
       :writers, #: Set[[String, String, bool]]
+      :unchecked, #: Array[String]
       :rounds #: Integer
     )
 
@@ -454,12 +455,11 @@ module Sigfactory
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
     # enclosing namespace, even when ::Card is also declared.
-    #: (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
+    #: (HandLines::signatures) -> Hash[[String, Integer, Integer], String]
     def self.guard_types(signatures)
       env = RBS::Environment.new
-      signatures.each do |path, text|
-        buffer, directives, declarations = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
-        env.add_source(RBS::Source::RBS.new(buffer, directives, declarations))
+      signatures.each_key do |path|
+        env.add_source(HandLines.source(path, signatures.fetch(path)))
       end
       types = {} #: Hash[[String, Integer, Integer], String]
       env.resolve_type_names.each_rbs_source do |source|
@@ -478,28 +478,36 @@ module Sigfactory
 
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
+    # @rbs files: ^() -> Array[String]
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
-    def self.of(signatures, judged, early, &text)
-      claims = HandLines.claims(signatures, true)
-      resolved = guard_types(signatures)
+    #: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of(signatures, judged, early, files: -> { [] }, &text)
+      sources = HandLines.sources(signatures)
+      claims = HandLines.claims(sources, true)
+      possible = possible_writers(claims, files, &text)
+      resolved = guard_types(sources)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
-      seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
+      # A self?. declaration gives two methods the same source position.
+      seen = HandLines.of(sources, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column, _1.subject], _1] }
       guards = roots.guarded_sites(judged.seen[1])
-      rules = Rules.new(judged, early)
+      rules = Rules.new(judged, early, roots)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
       entries = [] #: Array[[HandLines::Claim, String]]
+      first_arguments = nil #: Hash[[String, String, bool], Array[HandLines::Claim]]?
       leaks = claims.flat_map do |claim|
         if claim.kind == "result" && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
-          inputs = claims.select { |other| other.kind == "argument" && other.owner == claim.owner && other.name == claim.name && other.singleton == claim.singleton && other.number == 0 }
+          by_writer = first_arguments ||= claims.select { _1.kind == "argument" && _1.number == 0 }.group_by do |input|
+            [input.owner, input.name, input.singleton] #: [String, String, bool]
+          end
+          inputs = by_writer.fetch([claim.owner, claim.name, claim.singleton], [])
           # Only the result follows from the parameter. Keep every caller.
           next [] if inputs.one? && inputs.first.type == claim.type
         end
         # The comparison at the attribute's column concerns storage only.
         accessor = %w[reader writer].include?(claim.kind)
-        line = seen[[claim.path, claim.line, claim.column]] unless accessor
+        line = seen[[claim.path, claim.line, claim.column, claim.subject]] unless accessor
         role = claim.kind
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         type = resolved.fetch([claim.path, claim.line, claim.column], "")
@@ -570,6 +578,11 @@ module Sigfactory
           end
           places.fetch(nil, Set.new).each do |at|
             found << ["unread", at, "check whether this unchecked operation can change `#{claim.name}` of `#{claim.owner}`"]
+          end
+        end
+        if claim.kind == "argument" && claim.number == 0
+          possible.fetch(claim.name, []).each do |place|
+            found << ["unread", place, "check whether this assignment calls `#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}` and what value it passes"]
           end
         end
         found.concat(said)
@@ -660,15 +673,75 @@ module Sigfactory
       end
     end
 
+    # A compound assignment may show only a reader call. A multiple
+    # assignment may show a writer with no argument or receiver type.
+    # A matching name alone never establishes which method was reached.
+    #: (Array[HandLines::Claim], ^() -> Array[String]) { (String) -> String? } -> Hash[String, Array[String]]
+    def self.possible_writers(claims, files)
+      names = claims.filter_map do |claim|
+        claim.name if (claim.kind == "writer" || claim.kind == "argument") && claim.number == 0 && claim.name.match?(/[\w[:^ascii:]]=\z/)
+      end.to_set
+      sites = {} #: Hash[String, Array[String]]
+      return sites if names.empty?
+
+      pattern = Regexp.union(names.map { _1.delete_suffix("=") })
+      files.call.each do |file|
+        source = yield file
+        next unless source && source.match?(pattern)
+
+        tree = Trees.of(source)
+        next unless tree.success?
+
+        tree.value.breadth_first_search do |node|
+          case node
+          when Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+            name = Outline.taken_names(node).first
+            (sites[name] ||= []) << "#{file}:#{(node.message_loc || node.location).start_line}" if name && names.include?(name)
+          end
+          false
+        end
+      end
+      sites.transform_values do |places|
+        places.uniq.sort_by do |place|
+          path, _, line = place.rpartition(":")
+          [path, line.to_i]
+        end
+      end
+    end
+
     # What the rules say of a written line.
     class Rules
       # @rbs @early: Early
       # @rbs @judged: Judged
+      # @rbs @roots: Roots
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
       # @rbs @assignments: Hash[[String, bool], Array[Results::Assignment]]?
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
       # @rbs @fills: Array[[Parameters::Call, Array[String]]]?
+      # @rbs @writer_sites: Hash[[String, String], Array[String]]?
+
+      # Use the owner in the reason: a related class may supply the writer.
+      # The checker has no def for a method made by attr_writer.
+      #: () -> Hash[[String, String], Array[String]]
+      def writer_sites
+        @writer_sites ||= begin
+          sites = {} #: Hash[[String, String], Array[String]]
+          @judged.inventory.each do |site|
+            next unless site.singleton == false && %w[attr_writer attr_accessor attr].include?(site.label)
+
+            site.owners&.each do |owner|
+              site.names&.each do |name|
+                next unless name.end_with?("=")
+
+                (sites[["::#{owner}", "@#{name.delete_suffix("=")}"]] ||= []) << "#{site.path}:#{site.line}"
+              end
+            end
+          end
+          sites
+        end
+      end
+      private :writer_sites
 
       # A reason that says again what HandLines shows by its place.
       SAID = /\A(?:the value its body ends with|a value it returns)\b.* (?:is|has) untyped\b|passes? (?:an )?untyped|\bis untyped\b/ #: Regexp
@@ -676,8 +749,9 @@ module Sigfactory
       DEFAULTED = /\Athe call at \S+ leaves it to its default\z/ #: Regexp
 
       # @rbs judged: Judged
-      #: (Judged, Early) -> void
-      def initialize(judged, early)
+      #: (Judged, Early, Roots) -> void
+      def initialize(judged, early, roots)
+        @roots = roots
         @early = early
         @judged = judged
         @methods = judged.decisions.methods.to_h { [[_1.owner.delete_prefix("::"), _1.name, _1.singleton], _1] }
@@ -746,18 +820,31 @@ module Sigfactory
         # checked code can still supply any value, even through a name.
         # Point at each matching definition, never at an unrelated method.
         if claim.kind == "argument" && reasons.last == HIDDEN && reasons[-2]&.start_with?(Parameters::UNREACHED)
-          definitions = @judged.seen[0].select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+          definitions = @roots.method_sites(claim)
           reasons = reasons.take(reasons.size - 1) unless definitions.empty?
         end
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
-        rows = reasons.filter_map do |reason|
-          next ["unread", nil, HIDDEN] if reason == HIDDEN
+        rows = [] #: Array[[String, String?, String]]
+        reasons.each do |reason|
+          if reason == HIDDEN
+            rows << ["unread", nil, HIDDEN]
+            next
+          end
 
           at = reason[PLACE]
           next if reason.match?(SAID) && (at ? told.include?(at) : !told.empty?)
 
-          ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
-        end #: Array[[String, String?, String]]
+          why = reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")
+          if !at && (claim.kind == "store" || claim.kind == "result") &&
+             (writer = why.match(/an attribute writer on (\S+) can store other values in (@[[:word:]]+)\z/))
+            places = writer_sites.fetch([writer[1].to_s, writer[2].to_s], [])
+            unless places.empty?
+              places.uniq.each { |place| rows << ["rule", place, why] }
+              next
+            end
+          end
+          rows << ["rule", at, why]
+        end
         definitions&.each do |body|
           advice = if @judged.records.include?("::#{claim.type.delete_prefix("::").delete_suffix("?")}")
                      "check that `#{claim.parameter}` is a saved record before passing it. A class check at entry also accepts unsaved records"
@@ -928,7 +1015,7 @@ module Sigfactory
       # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Array[Results::Result]]
-      # @rbs @yield_sites: Hash[[String?, String, bool], Array[Results::Result]]
+      # @rbs @method_sites: Hash[[String?, String, bool], Array[Results::Result]]
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
@@ -954,9 +1041,7 @@ module Sigfactory
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.group_by { [_1.path, _1.line] }
-        # Different methods can start on one line. For each method, visit
-        # that line once: definitions_at returns every matching def there.
-        @yield_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
+        @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
       end
 
@@ -1031,13 +1116,17 @@ module Sigfactory
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 
+      #: (HandLines::Claim) -> Array[Results::Result]
+      def method_sites(claim) = @method_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without
       # certifying that those are all the calls of the block.
       #: (HandLines::Claim) -> Array[[String, String?, String]]
       def yields(claim)
         found = [] #: Array[[String, String?, String]]
-        sites = @yield_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+        # For yields only, definitions_at already returns every def on the line.
+        sites = method_sites(claim)
         sites.uniq { [_1.path, _1.line] }.each do |result|
           _, nodes = definitions_at(result.path, claim.name, result.line)
           nodes.each do |node|

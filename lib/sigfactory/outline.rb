@@ -3243,6 +3243,7 @@ module Sigfactory
 
       # A call of the writer can store a value the assignments in the file never show.
       attr_reader :attribute_writers #: Array[[String, String]]
+      attr_reader :writer_sites #: Array[[String, String, Integer]]
 
       # @rbs @found: Hash[String, Builder]
       # @rbs @hooks: Array[String]
@@ -3255,6 +3256,7 @@ module Sigfactory
       # @rbs concerns: bool
       def initialize(hooks, path = nil, concerns: false) #: void
         @attribute_writers = []
+        @writer_sites = []
         @lets = []
         @found = {} #: Hash[String, Builder]
         @hooks = hooks
@@ -3766,7 +3768,7 @@ module Sigfactory
         when :public, :private, :protected then visibility(node.name.to_s, arguments, frame)
         when :public_class_method, :private_class_method then class_visibility(node.name, arguments, frame)
         when :module_function then module_function(arguments, frame)
-        when :attr_reader, :attr_writer, :attr_accessor, :attr then return attributes(node.name, arguments, frame)
+        when :attr_reader, :attr_writer, :attr_accessor, :attr then return attributes(node, arguments, frame)
         when :delegate then return !forwardable(frame).nil? && arguments.size == 1 ? forwarded(node.name, arguments, frame) : delegated(arguments, frame)
         when :tests then frame.builder.tests = tested(arguments, frame) unless frame.singleton
         when :alias_method
@@ -3905,11 +3907,12 @@ module Sigfactory
       # Readers take nothing and writers one value, which Ruby leaves
       # unnamed. A name that is not a literal is not settled, and a literal
       # true or false is attr's old way to ask for a writer.
-      # @rbs name: Symbol
+      # @rbs node: Prism::CallNode
       # @rbs arguments: Array[Prism::Node]
       # @rbs frame: Frame
-      #: (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
-      def attributes(name, arguments, frame)
+      #: (Prism::CallNode, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def attributes(node, arguments, frame)
+        name = node.name
         return [] if arguments.any? { _1.is_a?(Prism::TrueNode) || _1.is_a?(Prism::FalseNode) }
 
         arguments.filter_map { literal(_1) }.flat_map do |attribute|
@@ -3917,7 +3920,10 @@ module Sigfactory
           methods << [attribute, []] unless name == :attr_writer
           methods << ["#{attribute}=", [Facts::Parameter.new(kind: "req", name: nil)]] if %i[attr_writer attr_accessor].include?(name)
           methods.map do |method, parameters|
-            @attribute_writers << ["::#{frame.builder.name}", "@#{attribute}"] unless frame.singleton || parameters.empty?
+            unless frame.singleton || parameters.empty?
+              @attribute_writers << ["::#{frame.builder.name}", "@#{attribute}"]
+              @writer_sites << ["::#{frame.builder.name}", "@#{attribute}", node.location.start_line]
+            end
             put(frame.builder, frame.singleton, method, frame.visibility, parameters, [parameters.empty? ? :reader : :writer, attribute])
             [frame.singleton, method]
           end

@@ -27,6 +27,29 @@ class FactsFilesTest < Minitest::Test
     assert_empty app.fetch("bodies")
   end
 
+  def test_a_second_read_rechecks_the_app_and_every_gem_even_with_the_same_size_and_time
+    in_facts do |workspace, folder|
+      snapshot = Sigfactory::Facts::Snapshot.new
+      original = workspace.facts(snapshot)
+      refute_nil original
+      assert_same original, workspace.facts(snapshot)
+
+      app = File.join(folder, "facts.json")
+      gem = File.join(folder, "facts/rack.json")
+      [app, gem].each do |path|
+        text = File.binread(path)
+        time = File.mtime(path)
+        File.binwrite(path, "!" + text.byteslice(1..))
+        File.utime(time, time, path)
+        assert_nil workspace.facts(snapshot)
+        File.binwrite(path, text)
+        assert_equal original, workspace.facts(snapshot)
+      end
+      File.rename(gem, "#{gem}.missing")
+      assert_nil workspace.facts(snapshot)
+    end
+  end
+
   def test_a_row_of_no_gem_stays_with_the_app
     app, gems = Files.split("patches" => [{ "name" => "Integer", "library" => nil }, { "name" => "Odd", "library" => "../odd" }, { "name" => "Rack", "library" => "rack" }], "bodies" => nil)
     assert_equal({ "patches" => [{ "name" => "Integer", "library" => nil }, { "name" => "Odd", "library" => "../odd" }], "bodies" => nil, "gems" => ["rack"] }, app)

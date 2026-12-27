@@ -11,6 +11,15 @@ require "sigfactory/checker/implements"
 class ImplementsTest < Minitest::Test
   ALL = ->(_) { true }
 
+  def test_each_round_asks_again_which_names_are_known
+    text = "# #{"." * 210}\nPoint = Data.define(:x) do\n  def sum = x\nend\n"
+    assert_same text, annotate(text, known: ->(_) { false })
+    assert_includes annotate(text), "do # @implements ::Point"
+    assert_same text, annotate(text, known: ->(_) { false })
+    text.sub!("Point", "Shape")
+    assert_includes annotate(text), "do # @implements ::Shape"
+  end
+
   def annotate(text, known: ALL, self_of: ->(_) { "singleton(::Order)" }, instance_of: ->(_) {}) = Sigfactory::Implements.annotate(text, known, self_of, instance_of)
 
   def test_path_requires_a_name_after_the_separator

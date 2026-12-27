@@ -7,6 +7,22 @@
   # gave each checked def body, each return value, and each write to an
   # instance variable, from Steep and from scarp alike.
   class ProjectResultsTest < Minitest::Test
+    def test_scarp_filters_each_request_in_file_order
+      skip "scarp results unavailable" unless Sigfactory::ScarpProject.results_supported?
+      Dir.mktmpdir do |dir|
+        Probe.write(dir, "Steepfile", "target :app do\n  signature \"sig\"\n  check \"app\"\nend\n")
+        %w[Bag Coin Till].each do |name|
+          Probe.write(dir, "app/#{name.downcase}.rb", "class #{name}\n  def count = 1\nend\n")
+          Probe.write(dir, "sig/#{name.downcase}.rbs", "class #{name}\n  def count: () -> Integer\nend\n")
+        end
+        project = Sigfactory::ScarpProject.new(dir)
+        paths = %w[app/till.rb app/bag.rb app/till.rb app/missing.rb]
+        assert_equal %w[app/bag.rb app/till.rb], project.results(paths).map(&:path)
+        assert_equal %w[app/bag.rb app/coin.rb app/till.rb], project.results([]).map(&:path)
+        assert_empty project.results(["app/missing.rb"])
+      end
+    end
+
     # The rounds read the Ruby files alone, so scarp leaves the signature
     # files out there. A check of the app reads them again, and a question
     # whose inputs are those of the last run starts no scarp.

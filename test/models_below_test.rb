@@ -17,6 +17,18 @@ class ModelsBelowTest < Minitest::Test
               defined_methods: methods.map { |each| Sigfactory::Facts::Method.new(name: each.delete_prefix("self."), singleton: each.start_with?("self."), visibility: "public", parameters: [], attribute_writer: false) }, **rest)
   end
 
+  def test_same_named_methods_can_meet_on_a_shared_host_or_a_subclass
+    spaces = %w[First Second].map { namespace(_1, kind: "module", methods: %w[total]) }
+    spaces << namespace("Together", includes: %w[First Second])
+    spaces << namespace("Apart", methods: %w[total])
+    spaces << namespace("Parent", methods: %w[total])
+    spaces << namespace("Child", superclass: "Parent", methods: %w[total])
+    writer = Sigfactory::Signatures::Writer.new(facts.with(namespaces: spaces), Shop.declarations, [], [], files: false)
+    spaces.each { |space| space.defined_methods.each { writer.from_body(space.name, _1) } }
+    assert_equal({ "::First" => ["::Second"], "::Second" => ["::First"], "::Parent" => ["::Child"],
+                   "::Child" => [], "::Apart" => [] }, writer.own_methods.to_h { [_1.owner, _1.ahead] })
+  end
+
   # The names that Kid, below Order, answers on the one side or the other.
   def names(kid: order, singleton: false, spaces: [], **rest)
     models = [order, kid&.with(name: "Kid", superclass: "Order")].compact

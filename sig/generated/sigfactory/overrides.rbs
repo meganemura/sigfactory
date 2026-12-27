@@ -312,8 +312,10 @@ module Sigfactory
     # @rbs below: ^(String) -> bool
     # @rbs own: String?
     # @rbs values: bool
-    # : (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
-    def place: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
+    # Keep a separate index for each meaning of listed in one survey.
+    # @rbs unlisted: Hash[[String, bool], Array[Redefined::Definition]]?
+    # : (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool, ?unlisted: Hash[[String, bool], Array[Redefined::Definition]]?) -> String?
+    def place: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool, ?unlisted: Hash[[ String, bool ], Array[Redefined::Definition]]?) -> String?
 
     # The struct whose member the class inherits under the name, where the
     # superclass spells it, as `class Tag < Struct.new(:title)` does.

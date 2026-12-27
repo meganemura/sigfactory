@@ -78,6 +78,28 @@ class OverridesTest < Minitest::Test
     end
   end
 
+  def test_unlisted_definitions_still_depend_on_the_receiver_side_and_value_mixins
+    survey = overrides(<<~RUBY)
+      class Crate
+        def title = 1
+        def self.title = 2
+      end
+      class Kit
+        def title = 3
+        def self.make = Module.new { def title = 4 }
+      end
+    RUBY
+    index = {}
+    [false, true, false].product(%w[Crate Kit Nobody], [false, true]).each do |side, host, values|
+      listed = ->(owner) { owner == "Box" || (side && owner == "Kit") }
+      below = ->(owner) { owner == host }
+      expected = survey.place("title", side, listed, below, values:)
+      actual = survey.place("title", side, listed, below, values:, unlisted: index)
+      assert_equal [expected], [actual]
+    end
+    assert_equal [false, true], index.keys.map(&:last)
+  end
+
   # A module whose methods code copies runs them on another object.
   def test_a_module_is_loose_where_its_methods_are_copied
     ["module Late\n  def self.title = 1\n  module_function :go\nend", "module Late\n  module_function\n  def go = 1\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Late }\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Outer::Late }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }

@@ -22,6 +22,7 @@ module Sigfactory
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
     # @rbs @named: Set[String]
     # @rbs @typed: Typed
+    # @rbs @flat_reads: Hash[Array[untyped], bool]
     # @rbs @apart: Hash[[String, Integer, String], Prism::Node]
     # @rbs @clear: Set[[[String, Integer, String], Integer | String]]
     # @rbs @carried: Set[[[String, Integer, String], Integer | String]]
@@ -769,6 +770,7 @@ module Sigfactory
     def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, typed: UNTYPED)
       @code = code
       @typed = typed
+      @flat_reads = {}
       listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values } #: Array[Assigned::Def]
       others = CollectionFlow.unlisted(texts, listed)
       written = [*listed, *others.values.flatten]
@@ -798,7 +800,11 @@ module Sigfactory
       # and a second takes them in.
       everywhere = exposed.fetch(ANY_OWNER, Set.new) | unheld | CollectionFlow.moved(texts)
       own = code.classes.to_h { |name, body| [name, exposed.fetch(name, Set.new)] }
-      first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere)] }
+      rescan = Set.new #: Set[String]
+      first = code.classes.to_h do |name, body|
+        found = scan(body.defs.values, own.fetch(name) | everywhere) { rescan << name }
+        [name, found]
+      end
       mixed = code.modules.each_value.map { scan(_1.defs.values, everywhere) }.reduce(Set.new, :|) #: Set[String]
       # Who else writes a variable that one of the other defs reads is not
       # known here, so any list a variable of theirs holds counts as changed.
@@ -807,6 +813,8 @@ module Sigfactory
         mixed |= found - [ANY_VARIABLE] unless own_object
       end
       code.classes.each do |name, body|
+        next unless rescan.include?(name)
+
         family = related.fetch(name, []).flat_map { first.fetch(_1, Set.new).to_a + own.fetch(_1, Set.new).to_a }
         scan(body.defs.values, own.fetch(name) | everywhere | mixed | family.to_set)
       end
@@ -814,7 +822,7 @@ module Sigfactory
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
-    #: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+    #: (Array[Assigned::Def], ?Set[String]) ?{ () -> void } -> Set[String]
     def scan(methods, exposed = Set.new)
       edges = [] #: Array[[String, String]]
       arrays = Set.new #: Set[String]
@@ -858,7 +866,7 @@ module Sigfactory
             at = node.is_a?(Prism::LocalVariableWriteNode) ? node.location.start_character_column : node.name.to_s
             sets << to if @typed.sets.include?([entry.path, node.location.start_line, at])
             arrays << to if made || container?(node.value)
-            references(fn.name, node.value).each { edges << [to, _1] } if @unsure.include?(node) || !@typed.flat.include?([entry.path, node.location.start_line, at])
+            references(fn.name, node.value).each { edges << [to, _1] } if @unsure.include?(node) || !flat_at?([entry.path, node.location.start_line, at])
           when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::InstanceVariableAndWriteNode
             local = !node.is_a?(Prism::InstanceVariableAndWriteNode)
             to = local ? "#{fn.name}:#{node.name}" : node.name.to_s
@@ -869,7 +877,7 @@ module Sigfactory
             # The checkers do not say of every such write what it stores, but
             # they do of what a call gives.
             single = node.value.is_a?(Prism::CallNode) && node.value.block.nil? && says?(entry.path, node.value, :gives)
-            unless single || (!container?(node.value) && @typed.flat.include?([entry.path, node.location.start_line, at]))
+            unless single || (!container?(node.value) && flat_at?([entry.path, node.location.start_line, at]))
               arrays << to
               # Not every guard that follows a local reads these writes, so
               # what one of them stores counts as changed.
@@ -901,7 +909,7 @@ module Sigfactory
               literal << to if container?(value)
               sets << to if @typed.sets.include?(place)
               arrays << to if listed?(entry.path, target, value, node.value)
-              references(fn.name, value).each { edges << [to, _1] } if @unsure.include?(target) || !@typed.flat.include?(place)
+              references(fn.name, value).each { edges << [to, _1] } if @unsure.include?(target) || !flat_at?(place)
             end
             # `key, list = pair` gives a name to a part of the value, which
             # may be a collection that the value holds.
@@ -1085,6 +1093,9 @@ module Sigfactory
         break if exposing.size == size
       end
       changed.merge(exposing.select { _1.start_with?("@") })
+      # Exposure can add changes but cannot create a collection. Keep the
+      # first scan's writes for relatives even when this class needs no revisit.
+      yield if block_given? && !arrays.empty?
       changed.merge(exposed)
       arrays.each { changed << _1 if _1.start_with?("@") } if exposed.include?(ANY_VARIABLE)
       [arrays, changed].each do |set|
@@ -1296,6 +1307,20 @@ module Sigfactory
       found
     end
 
+    # Record both positive and negative answers. A later round may have
+    # learned about calls whose results this scan never needed.
+    #: (Array[untyped]) -> bool
+    def flat_at?(place)
+      @flat_reads.fetch(place) { @flat_reads[place] = @typed.flat.include?(place) }
+    end
+
+    # With the same code and all other inputs fixed, the scan takes the
+    # same branches if every membership question still has its answer.
+    #: (Typed) -> bool
+    def same_answers?(other)
+      @typed.with(flat: other.flat) == other && @flat_reads.all? { |place, answer| other.flat.include?(place) == answer }
+    end
+
     # Whether the checker said of a value of a call that it holds no
     # collection, or of its receiver that it is none.
     #: (String, Prism::CallNode, Symbol | Integer | String) -> bool
@@ -1303,7 +1328,7 @@ module Sigfactory
       return false if @unsure.include?(call)
 
       at = [path, call.location.start_line, call.name.to_s] #: [String, Integer, String]
-      @typed.flat.include?([*at, value]) && @typed.rows.fetch(at, 0) >= @alike[at]
+      flat_at?([*at, value]) && @typed.rows.fetch(at, 0) >= @alike[at]
     end
 
     # The arguments of a call that hold no collection.

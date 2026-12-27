@@ -1,0 +1,1 @@
+- Reuse the search for method definitions in unchanged Ruby blocks across checker rounds, looking up their owners each time.

@@ -1,0 +1,1 @@
+- Scarp reports index requested paths once per query to reduce repeated comparisons in large projects.
