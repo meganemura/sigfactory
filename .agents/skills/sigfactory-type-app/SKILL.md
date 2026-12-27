@@ -55,3 +55,7 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - A clean draft can miss dynamic calls, indirect losses and circular evidence.
 - A gain can hide a loss. Compare individual positions and full diagnostics.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
+- [Candidate](empty-input.md) · A draft missed nil from a collection lookup.
+  For Array#first, #last or #sample without arguments, check every caller, including tests.
+  Unless the array is nonempty or a guard excludes nil, follow nil through each
+  forwarded argument. Cover it in the contract or leave the position open.
