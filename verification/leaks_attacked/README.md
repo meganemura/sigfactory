@@ -141,3 +141,9 @@ The changes from 63653260f to dc7013314 make the command faster and give the sam
 `written_variables.rb` puts 28 ways to write an instance variable in 21 places of a program, for five names, and asks `Reading::Writes` for the write. Of 2,625 programs, 1,983 are missed at 1b38791c2 and 355 at 6c87178b3. What is left is `rescue =>` with a tab or a line break before the variable, and code in a string where the write is no plain assignment. Run it as `ruby written_variables.rb CHECKOUT` in the bundle of the checkout.
 
 The older files give the same rows as before, but for `settings.rb`, which has the rows of 1b38791c2.
+
+## At eaca20cff
+
+`written_variables.rb` misses 100 programs in place of 355. All of them hold the write in a string of code: an operator such as `**=` or `<<=`, a multiple assignment, `rescue =>`, `for`, and a line that goes on after a backslash.
+
+`random_owners.rb` surveys the methods of random classes and modules, one line a seed. The seeds 1 to 80 give the same lines at 6c87178b3 and at eaca20cff. `indirect_writers.rb` has 14 places that call a writer with no plain call in the text, such as `d.plain ||= 1` and `d.plain, x = 1, 2`, and each has a row. In the older files, the row about an attribute writer now names its line.
