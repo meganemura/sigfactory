@@ -766,8 +766,8 @@ module Sigfactory
     def self.forwarded_keyword?(claim, mailers, calls)
       return false unless claim.kind == "argument" && !claim.singleton && !claim.number
 
-      routes = mailers[["::#{claim.owner}", claim.name]]
-      return false unless routes
+      routes = mailers.fetch(["::#{claim.owner}", claim.name], [])
+      return false if routes.empty?
 
       sent = calls.select { _1.name == claim.name && _1.reached.intersect?(routes) }
       !sent.empty? && sent.all? { _1.kind == "typed" && _1.reached.one? && compatible_slot?(claim, _1) }
