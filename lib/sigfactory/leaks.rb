@@ -478,11 +478,13 @@ module Sigfactory
 
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
+    # @rbs files: ^() -> Array[String]
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
-    def self.of(signatures, judged, early, &text)
+    #: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of(signatures, judged, early, files: -> { [] }, &text)
       sources = HandLines.sources(signatures)
       claims = HandLines.claims(sources, true)
+      possible = possible_writers(claims, files, &text)
       resolved = guard_types(sources)
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
       # A self?. declaration gives two methods the same source position.
@@ -578,6 +580,11 @@ module Sigfactory
             found << ["unread", at, "check whether this unchecked operation can change `#{claim.name}` of `#{claim.owner}`"]
           end
         end
+        if claim.kind == "argument" && claim.number == 0
+          possible.fetch(claim.name, []).each do |place|
+            found << ["unread", place, "check whether this assignment calls `#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}` and what value it passes"]
+          end
+        end
         found.concat(said)
         key = claim.name == "initialize" ? "::#{claim.owner}.new" : "::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}"
         guards.fetch([claim.kind, key], []).each do |at, why|
@@ -663,6 +670,42 @@ module Sigfactory
         end
 
         roots.of(claim, path, number.to_i).map { |at, what| [claim.kind, at, what] } #: Array[[String, String?, String]]
+      end
+    end
+
+    # A compound assignment may show only a reader call. A multiple
+    # assignment may show a writer with no argument or receiver type.
+    # A matching name alone never establishes which method was reached.
+    #: (Array[HandLines::Claim], ^() -> Array[String]) { (String) -> String? } -> Hash[String, Array[String]]
+    def self.possible_writers(claims, files)
+      names = claims.filter_map do |claim|
+        claim.name if (claim.kind == "writer" || claim.kind == "argument") && claim.number == 0 && claim.name.match?(/[\w[:^ascii:]]=\z/)
+      end.to_set
+      sites = {} #: Hash[String, Array[String]]
+      return sites if names.empty?
+
+      pattern = Regexp.union(names.map { _1.delete_suffix("=") })
+      files.call.each do |file|
+        source = yield file
+        next unless source && source.match?(pattern)
+
+        tree = Trees.of(source)
+        next unless tree.success?
+
+        tree.value.breadth_first_search do |node|
+          case node
+          when Prism::CallTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+            name = Outline.taken_names(node).first
+            (sites[name] ||= []) << "#{file}:#{(node.message_loc || node.location).start_line}" if name && names.include?(name)
+          end
+          false
+        end
+      end
+      sites.transform_values do |places|
+        places.uniq.sort_by do |place|
+          path, _, line = place.rpartition(":")
+          [path, line.to_i]
+        end
       end
     end
 

@@ -131,6 +131,12 @@ definitions found in checked Ruby files. Check what callers can store there
 even when every direct assignment has a type. These sites are separate from
 `open`. A null value does not rule out inherited or dynamically defined writers.
 
+For a writer argument, `possible_calls` lists compound or multiple assignments
+with the same writer name, such as `desk.label ||= value` or
+`desk.label, other = pair`. Check the receiver and the assigned value at each
+site. The name alone cannot show which writer ran. The full report marks
+these candidates as `unread`.
+
 If the checker skips a Ruby file or stops partway through it, the preview
 reports the count and lists the paths. In JSON, `unchecked_files` contains those paths, or `null`
 when there were no claims to check. An empty list still leaves every claim

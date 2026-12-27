@@ -24,6 +24,42 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_indirect_writer_calls_are_candidates_not_typed_or_untyped_arguments
+    example do |dir|
+      File.write(File.join(dir, "lib/desk.rb"), <<~RUBY)
+        class Desk
+          attr_accessor :label
+        end
+        d = Desk.new
+        d.label ||= unknown
+        d.label, y = unknown
+        d.label &&= unknown
+        d.label += unknown
+        d.label = unknown
+        d.other ||= unknown
+      RUBY
+      path = "sig/hand/desk.rbs"
+      File.write(File.join(dir, path), "class Desk\n  attr_accessor label: String\nend\n")
+      args = %w[assumed --leaks --json]
+      status, out, err = Shop.sigfactory(dir, *args, "--preview", "#{path}:2")
+      assert_equal 0, status, err
+      preview = JSON.parse(out)
+      refute preview.fetch("complete")
+      store, reader, writer = preview.fetch("claims")
+      assert_nil store.fetch("possible_calls")
+      assert_nil reader.fetch("possible_calls")
+      places = (5..8).map { "lib/desk.rb:#{_1}" }
+      assert_equal places, writer.fetch("possible_calls")
+      assert_equal ["lib/desk.rb:9"], writer.fetch("open")
+      assert_equal 0, writer.fetch("typed_places")
+      status, out, err = Shop.sigfactory(dir, *args)
+      assert_equal 0, status, err
+      rows = out.lines.map { JSON.parse(_1) }.select { _1.fetch("what").include?("whether this assignment calls") }
+      assert_equal places, rows.map { _1.fetch("at") }.sort
+      assert_equal ["unread"], rows.map { _1.fetch("kind") }.uniq
+    end
+  end
+
   def test_a_typed_assignment_does_not_hide_an_automatic_writer
     example do |dir|
       File.write(File.join(dir, "lib/desk.rb"), "class Desk\n  attr_accessor :label\n  def fill\n    @label = 'hello'\n  end\nend\n")

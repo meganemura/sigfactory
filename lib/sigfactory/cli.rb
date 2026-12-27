@@ -1170,7 +1170,7 @@ module Sigfactory
       # whole tree even when a later round fails.
       @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return nil
-      claims, found, entries, checks = Leaks.of(texts, answer, early) { text_of(_1) }
+      claims, found, entries, checks = Leaks.of(texts, answer, early, files: -> { project.checked_files.select { Project.ruby?(_1) } }) { text_of(_1) }
       [claims, found, answer.rounds, entries, checks]
     end
 
@@ -1212,6 +1212,7 @@ module Sigfactory
       lines = [] #: Array[HandLines::Line]
       unchecked = nil #: Array[String]?
       writers = {} #: Hash[[String, String], Array[String]]
+      possible = {} #: Hash[String, Array[String]]
       unless claims.empty?
         project, declared, facts, sources = open_app || (return 2)
         saved = @workspace.kept_decisions(project, facts) if facts.infer_types
@@ -1219,6 +1220,7 @@ module Sigfactory
         # partial reading, and the missing decisions leave claims unverified.
         prepare_calls(project, facts, declared, sources, saved || Results::NONE)
         files = project.checked_files.select { Project.ruby?(_1) }
+        possible = Leaks.possible_writers(claims, -> { files }) { text_of(_1) }
         if claims.any? { _1.kind == "store" && !_1.singleton }
           files.each do |file|
             source = text_of(file)
@@ -1259,8 +1261,9 @@ module Sigfactory
       rows = claims.map do |claim|
         observation = seen[[claim.path, claim.line, claim.column, claim.type, claim.subject]]
         sites = writers[["::#{claim.owner}", claim.name]] if claim.kind == "store" && !claim.singleton
+        targets = possible[claim.name] if claim.kind == "writer" || (claim.kind == "argument" && claim.number == 0)
         { path: claim.path, line: claim.line, column: claim.column, subject: claim.subject, type: claim.type,
-          status: "unverified", open: observation&.open, typed_places: observation&.agree, writer_sites: sites&.uniq }
+          status: "unverified", open: observation&.open, typed_places: observation&.agree, writer_sites: sites&.uniq, possible_calls: targets }
       end
       if json
         @out.puts JSON.generate(complete: false, notice: note, unchecked_files: unchecked, claims: rows)
@@ -1272,6 +1275,8 @@ module Sigfactory
           detail = Array === sites && !sites.empty? ? " (untyped at #{sites.join(", ")})" : ""
           writers_at = row[:writer_sites]
           detail += " (check writer at #{writers_at.join(", ")})" if Array === writers_at
+          targets = row[:possible_calls]
+          detail += " (possible writer calls at #{targets.join(", ")})" if Array === targets
           @out.puts "#{row[:path]}:#{row[:line]}:#{row[:column]}: unverified #{row[:subject]} (`#{row[:type]}`)#{detail}"
         end
       end

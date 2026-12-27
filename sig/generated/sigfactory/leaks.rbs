@@ -229,9 +229,10 @@ module Sigfactory
 
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
+    # @rbs files: ^() -> Array[String]
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
-    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
+    # : (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
 
     NO_WRITE: String
 
@@ -253,6 +254,12 @@ module Sigfactory
     # @rbs roots: Roots
     # : (HandLines::Claim, HandLines::Line, Roots) -> Array[[String, String?, String]]
     def self.values: (HandLines::Claim, HandLines::Line, Roots) -> Array[[ String, String?, String ]]
+
+    # A compound assignment may show only a reader call. A multiple
+    # assignment may show a writer with no argument or receiver type.
+    # A matching name alone never establishes which method was reached.
+    # : (Array[HandLines::Claim], ^() -> Array[String]) { (String) -> String? } -> Hash[String, Array[String]]
+    def self.possible_writers: (Array[HandLines::Claim], ^() -> Array[String]) { (String) -> String? } -> Hash[String, Array[String]]
 
     # What the rules say of a written line.
     class Rules
