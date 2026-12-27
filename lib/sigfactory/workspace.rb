@@ -9063,7 +9063,12 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     #: (Project, Facts) -> Results::Decisions?
-    def kept_decisions(project, facts) = decisions(decisions_key(project, facts))
+    def kept_decisions(project, facts)
+      # Computing the key reads the whole project, even for a one-line preview.
+      return unless File.file?(File.join(@root, RESULTS))
+
+      decisions(decisions_key(project, facts))
+    end
 
     # @rbs project: Project
     # @rbs facts: Facts

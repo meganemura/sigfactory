@@ -24,6 +24,25 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_only_existing_results_need_a_freshness_key
+    example do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      reads = 0
+      workspace.define_singleton_method(:decisions_key) do |_, _|
+        reads += 1
+        "current"
+      end
+      assert_nil workspace.kept_decisions(nil, nil)
+      assert_equal 0, reads
+
+      path = File.join(dir, Sigfactory::Workspace::RESULTS)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, JSON.generate(key: "stale"))
+      assert_nil workspace.kept_decisions(nil, nil)
+      assert_equal 1, reads
+    end
+  end
+
   def test_selected_claims_are_always_unverified
     example do |dir|
       status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "--json", "sig/hand/desk.rbs:2")
