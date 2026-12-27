@@ -258,6 +258,8 @@ module Sigfactory
 
       @parameters: Hash[[ String, String, String ], Parameters::Decision]
 
+      @assignments: Hash[[ String, bool ], Array[Results::Assignment]]?
+
       @variables: Hash[[ String, String ], Results::Variable]
 
       @methods: Hash[[ String, String, bool ], Results::Decision]
