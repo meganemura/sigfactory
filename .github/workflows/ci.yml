@@ -10,6 +10,13 @@ on:
       - "**.md"
       - "docs/**"
       - "verification/**"
+      # CI wiring and its PR selector do not change the generator.
+      # Exercise them on the PR. Leave the main queue available for
+      # changes to the code and fixtures, including pending repairs.
+      - ".github/workflows/ci.yml"
+      - "test/ci_impact.rb"
+      - "test/ci_impact_test.rb"
+      - ".agents/skills/sigfactory-ci-speed/SKILL.md"
       # The changes job tests these standalone reports on the PR. Keep
       # every nightly and release run. Filter before concurrency so a
       # report-only push cannot replace a pending push of the generator.
