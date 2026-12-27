@@ -21,7 +21,7 @@ module CIImpact
   CORE = %r{\Alib/sigfactory(?:\.rb|/(?:contracts|definitions|bodies|closed_world|signatures|reading|writer|reflect)(?:/|\.rb))}
   # Never defer the group and owner regressions, even on unrelated edits.
   CRITICAL = %w[expect-owners group-dispatch spec-groups rspec-let class-method-overrides unlisted-overrides guarded-reads].freeze
-  CHECKS = %w[ci_impact definitions contract_types contracts contracts_key closed_world_contracts].freeze
+  CHECKS = %w[ci_impact rbs_progress definitions contract_types contracts contracts_key closed_world_contracts].freeze
 
   def self.changed
     out, err, status = Open3.capture3("git", "diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD")
