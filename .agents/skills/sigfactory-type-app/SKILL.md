@@ -40,13 +40,15 @@ Use the start of [background generation](../../../docs/typing-session.md#1-estab
 While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
-- Match notes to every [missing slot](../../../docs/typing-session.md#inventory).
-  Record a declaration with evidence or a specific blocker for each.
+- When a small draft passes checks, apply this [candidate rule](first-pass.md).
+  Trial 4 started two leak runs with 86 slots still untouched.
+  Defer leak analysis until every [slot](../../../docs/typing-session.md#inventory) has evidence or a specific blocker.
+  Report drafted, skipped and untouched counts. Never mark unseen slots skipped.
 - Apply batches after saving the baseline. Repeat [draft checks](../../../docs/typing-session.md#draft-checks)
   between edits. Investigate every new diagnostic and gap in evidence.
 - Reserve the measured generation and check times plus leak and suite time.
   [Regenerate together](../../../docs/typing-session.md#comparison) once and
-  [review leaks](../../../docs/typing-session.md#leaks) while time remains.
+  [review leaks](../../../docs/typing-session.md#leaks) after that first pass. If time runs out, mark checks pending.
   Only run a third generation to verify repairs for lost types or new errors.
   Keep any unverified repairs separate.
 
