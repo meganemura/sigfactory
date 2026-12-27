@@ -18,6 +18,9 @@ module Sigfactory
     READERS: Regexp
 
     # A signature file as the check reads it, or nil where it says the same.
+    # An association that the database holds to its row has a value on every
+    # loaded record and may lack one before the row is written, so the
+    # interface of an unsaved record says the nil that its reader no longer has.
     # @rbs text: String
     # @rbs held: Hash[String, String] -- what a loaded record gives, by the member (`LineItem#order`)
     # : (String, Hash[String, String]) -> String?

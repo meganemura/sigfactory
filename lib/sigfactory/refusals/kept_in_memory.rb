@@ -21,20 +21,35 @@ module Sigfactory
     READERS = /::(?:_Record|Generated(?:Attribute|Association)Methods)\z/ #: Regexp
 
     # A signature file as the check reads it, or nil where it says the same.
+    # An association that the database holds to its row has a value on every
+    # loaded record and may lack one before the row is written, so the
+    # interface of an unsaved record says the nil that its reader no longer has.
     # @rbs text: String
     # @rbs held: Hash[String, String] -- what a loaded record gives, by the member (`LineItem#order`)
     #: (String, Hash[String, String]) -> String?
     def self.loaded(text, held)
       owner = nil #: String?
+      filled = [] #: Array[String]
+      replaced = false #: bool
       read = text.lines.map do |line|
         if (opened = line[/\A(?:class|module|interface) (?:::)?([\w:]+)/, 1])
           owner = opened.sub(READERS, "")
-          next line
+          replaced = opened.end_with?("Methods")
+          next line unless opened.end_with?("::_Unsaved")
+
+          body = text[/^#{Regexp.escape(line)}.*?^end$/m].to_s
+          said = filled.reject { |reader| body.include?(" #{reader[/\Adef \w+:/]}") }.map { |reader| "  #{Signatures.pure(reader)}\n" }
+          filled = []
+          next [line, *said].join
         end
         line = line.gsub(Signatures::KEPT_PROXY, Signatures::PROXY_NAME)
         name = line[/\A\s*(?:%a\{pure\} )?def (\w+[?!]?): \(\) -> /, 1] or next line
         type = held["#{owner}##{name}"] or next line
-        line.sub(/ -> .*$/) { " -> #{type}" }
+        given = line.sub(/ -> .*$/) { " -> #{type}" }
+        # A list of keys is never nil, and a def of the model's own that
+        # reaches the reader with super may give anything.
+        filled |= ["def #{name}: () -> #{type}?"] if given != line && type.match?(/\A[\w:]+\z/) && !replaced
+        given
       end.join
       read unless read == text
     end

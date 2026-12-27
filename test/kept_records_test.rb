@@ -89,6 +89,30 @@ class KeptRecordsTest < Minitest::Test
     end
   end
 
+  def test_a_check_keeps_the_nil_of_a_record_that_is_not_saved
+    text = <<~RBS
+      class ::LineItem
+        %a{pure} def order: () -> (::Order & ::Order::_Unsaved)?
+        %a{pure} def coupon: () -> (::Coupon & ::Coupon::_Unsaved)?
+      end
+      interface ::LineItem::_Unsaved
+        %a{pure} def id: () -> ::Integer?
+      end
+    RBS
+    assert_equal <<~RBS, Sigfactory::KeptInMemory.loaded(text, { "LineItem#order" => "::Order", "LineItem#coupon" => "::Coupon?" })
+      class ::LineItem
+        %a{pure} def order: () -> ::Order
+        %a{pure} def coupon: () -> ::Coupon?
+      end
+      interface ::LineItem::_Unsaved
+        %a{pure} def order: () -> ::Order?
+        %a{pure} def id: () -> ::Integer?
+      end
+    RBS
+    said = text.sub("%a{pure} def id: () -> ::Integer?", "%a{pure} def order: () -> ::Order?")
+    assert_equal 2, Sigfactory::KeptInMemory.loaded(said, { "LineItem#order" => "::Order" }).to_s.scan("def order:").size
+  end
+
   def test_a_place_that_is_only_wider_takes_the_value
     wider = "::Array[(::LineItem & ::LineItem::_Unsaved)]"
     message = ->(given, expected) { "Cannot allow method body have type `#{given}` because declared as type `#{expected}`" }
