@@ -321,6 +321,24 @@ the application should reject the excluded values. Remove redundant
 promises. A changed revision requires fresh generation, comparisons and leak
 checks. Run the same tests with the original seed and compare failing names.
 
+One matching argument or return type does not make a declaration redundant.
+Before trying a removal, save the current signatures, including handwritten
+files and `sigfactory/`, outside the app. The original baseline can miss
+types gained since then. In a disposable copy with time for a full comparison,
+use a fresh directory for each trial.
+
+```sh
+trial=$(mktemp -d "$work/removal.XXXXXXXX")
+cp -R sig "$trial/before"
+# Remove the candidate declaration in the disposable copy.
+time bundle exec sigfactory rbs
+time bundle exec ruby "$tools/typing-loss" "$trial/before" > "$trial/loss.json"
+```
+
+Check every lost position even if diagnostics are unchanged. Keep the
+declaration if removing it loses another type. Repeat the [comparison](#comparison)
+against the original baseline for the revision you intend to report.
+
 ## Timing
 
 Give a range for the first useful report separately from the time left

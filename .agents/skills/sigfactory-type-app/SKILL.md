@@ -53,6 +53,10 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 
 - A clean draft can miss dynamic calls, indirect losses and circular evidence.
 - A gain can hide a loss. Compare individual positions and full diagnostics.
+- When one position repeats a generated type, check the whole declaration before removing it.
+  A different parameter or the return type can depend on that same handwritten line.
+  [Save the current signatures](../../../docs/typing-session.md#leaks) and compare with `typing-loss` after regeneration.
+  In one trial all 19 removals lost other types while diagnostics stayed unchanged.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
 
 - When a call returns `untyped` despite known inputs, check the receiver, arguments and block result.
