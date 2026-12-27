@@ -1563,6 +1563,37 @@ end
     end
   RUBY
 
+  def test_an_inherited_factory_call_uses_the_strategy_on_the_child
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "app/services/made_customers.rb", <<~RUBY)
+        class MadeCustomers
+          include FactoryBot::Syntax::Methods
+          extend FactoryBot::Syntax::Methods
+          def made = create_list(:customer, 2).fetch(1)
+          def built = build_pair(:customer).fetch(0)
+          def self.made = create_pair(:customer).fetch(0)
+          def self.built = build_list(:customer, 2).fetch(1)
+        end
+        class SpecialCustomers < MadeCustomers
+          private def create(*) = 7
+          def self.build(*) = 8
+        end
+      RUBY
+      status, _, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+      signatures = File.read(File.join(dir, "sig/sigfactory/made_customers.rbs"))
+      assert_match(/def made: .* -> untyped$/, signatures)
+      assert_match(/def built: .* -> \(?::Customer\b/, signatures)
+      assert_match(/def self\.made: .* -> ::Customer$/, signatures)
+      assert_match(/def self\.built: .* -> untyped$/, signatures)
+    end
+  end
+
   def test_factory_collections_use_the_strategy_on_the_receiver
     Shop.require!(self)
     Dir.mktmpdir do |dir|

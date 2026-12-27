@@ -78,7 +78,7 @@ module Sigfactory
     USAGE = <<~TEXT #: String
       usage: sigfactory init
              sigfactory facts [--json]
-             sigfactory rbs [--since REF]
+             sigfactory rbs [--since REF | --preview]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
@@ -153,19 +153,21 @@ module Sigfactory
       parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--preview") { options[:preview] = true } if command == "rbs"
       parser.on("--since REF") { |value| ref = value } if command == "rbs"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
       paths = parser.parse(args)
+      return usage if ref && options[:preview]
       return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
       renamed
       case command
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
-      when "rbs" then ref ? signatures_since(ref) : rbs
+      when "rbs" then ref ? signatures_since(ref) : rbs(preview: options.fetch(:preview, false))
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
@@ -244,6 +246,11 @@ module Sigfactory
       PatchLeaks.entries(result[1]) { text_of(_1) }
     end
 
+    protected
+
+    # Only the two passes of one roots report share checker answers.
+    attr_writer :round_checks #: ScarpProject::reports?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -296,9 +303,9 @@ module Sigfactory
       @workspace.reflect(@workspace.asking(declared, checked), declared.names, @workspace.unknown_references(checked, declared), standard_libraries(project), checked: checked, brief: brief)
     end
 
-    #: () -> Integer
-    def rbs
-      progress = RbsProgress.new(@err, @workspace)
+    #: (?preview: bool) -> Integer
+    def rbs(preview: false)
+      progress = RbsProgress.new(@err, @workspace, preview:)
       @workspace.round_progress = progress
       progress.watch { generate_rbs(progress) }
     ensure
@@ -1060,20 +1067,26 @@ module Sigfactory
       # separately can repeat a full round of leak analysis.
       assumed = [] #: Array[untyped]
       leaks = [] #: Array[untyped]
+      checks = {} #: ScarpProject::reports
       commands = [%w[assumed --json]]
       commands << %w[assumed --leaks --json] unless signature_texts.empty?
-      commands.each do |args|
-        Tempfile.create("sigfactory-assumed") do |file|
-          reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
-          status = reader.run(args)
-          reader.entry_checks.each { |claim, _| report.checked(claim) }
-          return status unless status.zero?
+      # Let the leak pass see the signatures prepared by assumed, then
+      # restore the caller's files even if either pass fails.
+      @workspace.holding_signatures do
+        commands.each do |args|
+          Tempfile.create("sigfactory-assumed") do |file|
+            reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
+            reader.round_checks = checks
+            status = reader.run(args)
+            reader.entry_checks.each { |claim, _| report.checked(claim) }
+            return status unless status.zero?
 
-          file.rewind
-          file.each_line do |line|
-            row = JSON.parse(line)
-            report.add(row)
-            (args.include?("--leaks") ? leaks : assumed) << row if inputs
+            file.rewind
+            file.each_line do |line|
+              row = JSON.parse(line)
+              report.add(row)
+              (args.include?("--leaks") ? leaks : assumed) << row if inputs
+            end
           end
         end
       end
@@ -1096,6 +1109,9 @@ module Sigfactory
     # @rbs json: bool
     #: (Array[String], json: bool) -> Integer
     def leaks(paths, json:)
+      # Reuse only raw checker responses under ScarpProject's existing
+      # input key and byte limit. The rules still judge every written line.
+      @round_checks ||= {} #: ScarpProject::reports
       texts = signature_texts
       return 0 if texts.empty?
 
@@ -1129,6 +1145,8 @@ module Sigfactory
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
       0
+    ensure
+      @round_checks = nil
     end
 
     # Both commands must judge the same written types with the same rules.

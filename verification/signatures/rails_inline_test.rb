@@ -35,6 +35,18 @@ class RailsInlineTest < Minitest::Test
     assert_empty found.flat_map { _1[:invalid] }
   end
 
+  def test_constant_paths_use_names_instead_of_source_text
+    ["Paper:: Sheet", "Paper::\n Sheet", "Paper:: # note\n Sheet", "::Paper:: Sheet"].each do |path|
+      source = "module Paper; end\nclass #{path}\n#: () -> String\ndef fold = 'fold'\n#: () -> Integer\ndef self.pack = 1\nend"
+      found = rows(source)
+      assert_equal ["Paper::Sheet#fold", "Paper::Sheet::<<self#pack"], found.map { _1[:key] }
+      assert_equal [:public, :public], found.map { _1[:visibility] }
+    end
+    assert_equal "Outer::Paper::Sheet#size", rows("module Outer; module Paper:: Sheet; def size = 1; end; end").first[:key]
+    dynamic = rows("class factory::Sheet; def fold = 1; end; class Paper; def ok = 2; end")
+    assert_equal [:unknown, :public], dynamic.map { _1[:visibility] }
+  end
+
   def test_attribute_and_module_copy
     found = rows(<<~RUBY)
       module Paper
@@ -103,5 +115,59 @@ class RailsInlineTest < Minitest::Test
       assert_equal :private, rows(text.sub("def size", "def self.size") + "private_class_method #{name}\nend").first[:visibility]
       assert_equal "Paper::<<self#size", rows(text.sub("class", "module") + "module_function #{name}\nend").first[:key]
     end
+  end
+
+  def local_calls(source, target)
+    definitions = RailsInline::Source.new(source, "lib/paper.rb", local_calls: true).rows
+    RailsInline.local_calls(definitions.first, RailsInline::Snapshot.index(definitions), RailsInline::Snapshot.index(rows(target)))
+  end
+
+  def test_local_calls_follow_cycles_and_stop_at_the_first_difference
+    source = <<~RUBY
+      class Sheet
+        def size = self.width + other.height
+        def width = size + scale
+        def scale = factor
+        def factor = 2
+        def height = 3
+      end
+    RUBY
+    assert_equal [{key: "Sheet#width", depth: 1, status: :same}, {key: "Sheet#scale", depth: 2, status: :changed}],
+      local_calls(source, source.sub("scale = factor", "scale = factor + 1"))
+    assert_equal [1, 2, 3], local_calls(source, source).map { _1[:depth] }
+    assert_equal [1, 1, 2], local_calls(source.gsub("other.", ""), source.gsub("other.", "").sub("scale = factor", "scale = 2")).map { _1[:depth] }
+  end
+
+  def test_super_needs_the_runtime_ancestor_chain
+    %w[super super() super(1)].each do |expr|
+      source = "class Sheet; def size = #{expr}; end"
+      assert_equal [{key: "Sheet#size", depth: 1, status: :super}], local_calls(source, source)
+    end
+    source = "class Sheet; def self.size = scale; def self.scale = super || super(2); end"
+    assert_equal [{key: "Sheet::<<self#scale", depth: 1, status: :same},
+                  {key: "Sheet::<<self#scale", depth: 2, status: :super}], local_calls(source, source)
+    assert_equal [:changed], local_calls(source, source.sub("super(2)", "nil")).map { _1[:status] }
+    nested = "class Sheet; def size; def helper = super; self.super; end; end"
+    assert_empty local_calls(nested, nested)
+  end
+
+  def test_local_calls_separate_singletons_and_ambiguous_or_missing_helpers
+    source = <<~RUBY
+      class Sheet
+        def self.size(unit = scale) = unit
+        def self.scale = 1
+        def scale = 2
+      end
+    RUBY
+    helper = "def self.scale = 1"
+    missing = source.sub(helper, "")
+    duplicate = source.sub(helper, "#{helper}; #{helper}")
+    assert_equal [{key: "Sheet::<<self#scale", depth: 1, status: :same}], local_calls(source, source)
+    assert_equal :absent, local_calls(source, missing).first[:status]
+    assert_equal :target_only, local_calls(missing, source).first[:status]
+    assert_equal :ambiguous, local_calls(source, duplicate).first[:status]
+    assert_equal :ambiguous, local_calls(duplicate, source).first[:status]
+    assert_equal 0, local_calls(source + source, source).first[:depth]
+    refute rows(source).first.key?(:sends)
   end
 end

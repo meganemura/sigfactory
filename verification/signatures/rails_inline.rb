@@ -12,7 +12,8 @@ module RailsInline
   class Source
     attr_reader :rows
 
-    def initialize(text, path)
+    def initialize(text, path, local_calls: false)
+      @local_calls = local_calls
       tree = Prism.parse(text)
       raise ArgumentError, "#{path}: #{tree.errors.first.message}" unless tree.success?
 
@@ -46,9 +47,29 @@ module RailsInline
       end
       row = {path: @path, line: node.location.start_line, key:, visibility:, kind:, types:, invalid:}
       @rows << row
+      row[:sends], row[:uses_super] = sends(node) if @local_calls && kind == :def
       row[:digest] = TreeDigest.of(node, @encoding) if kind == :def
     rescue TreeDigest::Unknown => e
       row[:reason] = e.message
+    end
+
+    # Keep super separate from a method named super. A block can change self, so these are candidates.
+    def sends(node)
+      stack = node.compact_child_nodes
+      names = []
+      uses_super = false
+      until stack.empty?
+        child = stack.pop
+        next if Prism::DefNode === child || Prism::ClassNode === child || Prism::ModuleNode === child
+
+        if Prism::SuperNode === child || Prism::ForwardingSuperNode === child
+          uses_super = true
+        elsif Prism::CallNode === child && (!child.receiver || Prism::SelfNode === child.receiver)
+          names << child.name
+        end
+        stack.concat(child.compact_child_nodes)
+      end
+      [names.uniq, uses_super]
     end
 
     def statements(node, owner, eigen, hidden, access)
@@ -83,15 +104,26 @@ module RailsInline
       end
     end
 
+    def constant_name(path)
+      path.full_name
+    rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
+      nil
+    end
+
     def walk(node, owner, eigen, hidden, access)
       return unless node
 
       line = node.location.start_line
       case node
       when Prism::ClassNode, Prism::ModuleNode
-        path = node.constant_path.slice
+        # A path can include whitespace or a comment after ::.
+        before = @dynamic
+        path = constant_name(node.constant_path)
+        @dynamic = true unless path
+        path ||= node.constant_path.slice
         name = path.start_with?("::") ? path[2..] : [owner, path].reject(&:empty?).join("::")
         walk(node.body, name, false, hidden || nodoc?(line), :public)
+        @dynamic = before
       when Prism::SingletonClassNode
         walk(node.body, owner, true, hidden || nodoc?(line), node.expression.slice == "self" ? :public : :unknown)
       when Prism::StatementsNode
@@ -141,7 +173,7 @@ module RailsInline
   class Snapshot
     attr_reader :sha, :rows
 
-    def initialize(repo, ref, paths: nil)
+    def initialize(repo, ref, paths: nil, local_calls: false)
       @repo = repo
       @sha = git("rev-parse", "--verify", "--end-of-options", "#{ref}^{commit}").strip
       @rows = []
@@ -163,7 +195,7 @@ module RailsInline
           raise "Invalid blob boundary" unless io.getc == "\n"
           next unless paths || text.match?(/#:\s/)
 
-          @rows.concat(Source.new(text, path).rows)
+          @rows.concat(Source.new(text, path, local_calls:).rows)
         end
       end
     end
@@ -192,6 +224,39 @@ module RailsInline
 
       row[:digest] == other[:digest] ? :same : :changed
     end
+  end
+
+  # Walk only through matching definitions. Report the shortest distance
+  # to each candidate and stop at the first uncertain edge on each path.
+  def self.local_calls(row, source, target)
+    path = row.fetch(:path)
+    owner = row.fetch(:key).split("#", 2).first
+    return [{key: row[:key], depth: 0, status: :ambiguous}] unless source.fetch([path, row[:key]]).one?
+
+    seen = Set[row[:key]]
+    queue = [[row, 0]]
+    result = []
+    until queue.empty?
+      caller, depth = queue.shift
+      result << {key: caller.fetch(:key), depth: depth + 1, status: :super} if caller[:uses_super]
+      caller.fetch(:sends).each do |name|
+        key = "#{owner}##{name}"
+        next unless seen.add?(key)
+
+        id = [path, key]
+        candidates = source.fetch(id, [])
+        next if candidates.empty? && !target.key?(id)
+
+        status = case candidates.size
+        when 0 then :target_only
+        when 1 then Snapshot.compare(candidates.first, target)
+        else :ambiguous
+        end
+        result << {key:, depth: depth + 1, status:}
+        queue << [candidates.first, depth + 1] if status == :same
+      end
+    end
+    result
   end
 
   # Compare complete groups so a repeated key cannot overwrite an earlier def.
@@ -237,12 +302,15 @@ end
 
 if $PROGRAM_NAME == __FILE__
   previous = nil
+  local_calls = false
   OptionParser.new do |options|
+    options.on("--local-calls") { local_calls = true }
     options.on("--previous FILE") { |file| previous = JSON.parse(File.read(file), symbolize_names: true) }
   end.parse!
   repo, ref, *targets = ARGV
   abort "Usage: ruby rails_inline.rb RAILS_REPO REF [TARGET ...]" unless ref
-  source = RailsInline::Snapshot.new(repo, ref)
+  source = RailsInline::Snapshot.new(repo, ref, local_calls:)
+  definitions = RailsInline::Snapshot.index(source.rows) if local_calls
   rows = source.inventory
   paths = rows.map { _1[:path] }.to_set
   contracts, inherited = RailsInline.contracts
@@ -251,12 +319,17 @@ if $PROGRAM_NAME == __FILE__
     row[:receivers] = inherited.fetch(row[:key], [])
   end
   targets.each do |target|
-    snapshot = RailsInline::Snapshot.new(repo, target, paths:)
+    snapshot = RailsInline::Snapshot.new(repo, target, paths:, local_calls: false)
     index = RailsInline::Snapshot.index(snapshot.rows)
     rows.each do |row|
-      (row[:comparisons] ||= {})[snapshot.sha] = RailsInline::Snapshot.compare(row, index)
+      status = RailsInline::Snapshot.compare(row, index)
+      (row[:comparisons] ||= {})[snapshot.sha] = status
+      if local_calls && status == :same
+        (row[:local_calls] ||= {})[snapshot.sha] = RailsInline.local_calls(row, definitions, index)
+      end
     end
   end
+  rows.each { _1.delete(:sends); _1.delete(:uses_super) } if local_calls
   report = {commit: source.sha, rows:}
   if previous
     report[:previous] = previous.fetch(:commit)

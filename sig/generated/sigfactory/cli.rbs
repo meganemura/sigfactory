@@ -70,6 +70,9 @@ module Sigfactory
     # : (Facts) -> Array[PatchLeaks::Entry]?
     def patch_entries: (Facts) -> Array[PatchLeaks::Entry]?
 
+    # Only the two passes of one roots report share checker answers.
+    attr_writer round_checks: ScarpProject::reports?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -91,8 +94,8 @@ module Sigfactory
     # : (Project, Declarations, ?brief: bool) -> Facts
     def read_app: (Project, Declarations, ?brief: bool) -> Facts
 
-    # : () -> Integer
-    def rbs: () -> Integer
+    # : (?preview: bool) -> Integer
+    def rbs: (?preview: bool) -> Integer
 
     # : (RbsProgress) -> Integer
     def generate_rbs: (RbsProgress) -> Integer

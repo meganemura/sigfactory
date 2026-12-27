@@ -72,7 +72,7 @@ module GammaSplit
   end
 
   def self.sh(dir, *command)
-    out, status = Open3.capture2e({ "BUNDLE_GEMFILE" => nil }, *command, chdir: dir)
+    out, status = Open3.capture2e({ "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => nil }, *command, chdir: dir)
     raise "#{command.join(" ")} failed in #{dir}:\n#{out.lines.last(10).join}" unless status.success?
 
     out
@@ -108,7 +108,7 @@ module GammaSplit
   def self.listed(app, all)
     # Standard output alone: the command ends with a count on standard
     # error, which a merged capture can splice into a JSON line.
-    out, status = Open3.capture2({ "BUNDLE_GEMFILE" => nil }, "bundle", "exec", "sigfactory", "assumed", "--json", chdir: app)
+    out, status = Open3.capture2({ "BUNDLE_LOCKFILE" => nil, "BUNDLE_GEMFILE" => nil }, "bundle", "exec", "sigfactory", "assumed", "--json", chdir: app)
     raise "sigfactory assumed failed in #{app}" unless status.success?
 
     listed = out.lines.filter_map { JSON.parse(_1)["assumed"] if _1.start_with?("{") }.to_set

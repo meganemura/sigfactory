@@ -71,6 +71,7 @@ jobs:
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
       probes: ${{ steps.paths.outputs.probes }}
+      notes: ${{ steps.paths.outputs.notes }}
       smoke: ${{ steps.paths.outputs.smoke }}
       verified: ${{ steps.paths.outputs.verified }}
     steps:
@@ -97,6 +98,13 @@ jobs:
             git diff -z --name-only --no-renames HEAD^1 HEAD > "$paths"
             tr '\0' '\n' < "$paths"
             if [ -s "$paths" ]; then
+              # A single commit of skill notes has no Ruby refactoring to replay.
+              # A series can contain one even when the final diff is only notes.
+              if grep -zqvP '^\.agents/skills/[a-z0-9-]+/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.md\z' "$paths"; then
+                :
+              elif [ "$?" = 1 ]; then
+                echo "notes=true" >> "$GITHUB_OUTPUT"
+              fi
               # No test reads another workflow than this one.
               unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
               if ! grep -zqvP "$unread" "$paths"; then
@@ -116,15 +124,17 @@ jobs:
               if ! grep -zqP "$verified_needed" "$paths"; then
                 verified=false
               fi
-              # These reports consume the generator, not the other way
-              # around. Keep the layout, inventory and contract checks on
-              # this runner. Any other input keeps the Shop and Lean job.
-              reports='^verification/((leaks|targets)/[^/]+\.(rb|md)|metrics/lib_entries\.txt)\z'
+              # These standalone reports and proofs do not feed Shop
+              # selection or the Lean examples. Run --fast here to keep
+              # the layout, library entry and shipped contract checks.
+              reports='^verification/(leaks|targets|inference|signatures)/[^/]+\.(rb|md)\z'
+              proofs='^verification/promises/[^/]+\.(lean|md)\z'
+              pages='^verification/metrics/((coverage_history|dashboard|generation|progress)(_test)?\.rb|keep_samples\.rb|test_call_counts\.rb|page\.ja\.txt|(navigation|progress)\.css|lib_entries\.txt)\z'
               notes='^([^/]+\.md|docs/.*\.md|\.agents/skills/[^/]+/SKILL\.md|\.github/ISSUE_TEMPLATE/[^/]+\.md)\z'
               if [ "$verified" = true ] && [ "$tests" = false ] && [ "$probes" = false ]; then
                 layout=true
                 while IFS= read -r -d '' path; do
-                  if [[ "$path" == docs/learn/examples/* ]] || ! printf '%s\0' "$path" | grep -zqP "$reports|$notes"; then
+                  if [[ "$path" == docs/learn/examples/* ]] || ! printf '%s\0' "$path" | grep -zqP "$reports|$proofs|$pages|$notes"; then
                     layout=false
                     break
                   fi
@@ -213,10 +223,10 @@ jobs:
         # in this bundle, and with Steep anywhere else. A push or a pull
         # request has no inputs, so it runs scarp alone.
         checker: ${{ fromJSON(inputs.steep && '["scarp", "steep"]' || '["scarp"]') }}
-        # Most of the tests' time goes to booting the shop, and a machine
-        # runs four processes, so the tests are split between six machines
-        # (bin/test --shard). Each part runs a sixth of every Ruby's tests.
-        shard: [0, 1, 2, 3, 4, 5]
+        # The wiring-only selection fits on two machines in the time of
+        # its longest test. Deal the same tests across both. Keep six
+        # machines per Ruby and checker for every other run.
+        shard: ${{ fromJSON(github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && '[0, 1]' || '[0, 1, 2, 3, 4, 5]') }}
     env:
       SIGFACTORY_CHECKER: ${{ matrix.checker }}
       SIGFACTORY_FIXTURE: required
@@ -233,7 +243,7 @@ jobs:
         uses: ./.github/actions/shop-bundle
       # Only a pull request uses the impact selector. Other events
       # keep the complete suite, including both checkers in a release.
-      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/test --shard=${{ matrix.shard }}/6
+      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/test --shard=${{ matrix.shard }}/${{ github.workflow == 'CI' && github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && 2 || 6 }}
       - run: bundle exec ruby verification/contracts/contracts_test.rb
         if: matrix.shard == 0
       # The types of a Grape endpoint's params and the names of a Grape
@@ -493,8 +503,10 @@ jobs:
   # change this file, so the verdict counts only when .github/ did not
   # change. The job starts after the probes, which need the machines.
   safe:
-    needs: probes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    needs: [changes, probes]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+          !(github.event.pull_request.commits == 1 && needs.changes.outputs.notes == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
