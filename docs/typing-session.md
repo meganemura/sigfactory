@@ -12,6 +12,10 @@ dependencies and keep gems and caches outside the project. Never copy a
 dependency's source into the app. Use the test environment with no secrets.
 Run the suite and record failures by name. Record active time separately
 from time waiting for commands. Use a single clock for overlapping work.
+For example, if you spend six minutes reading callers during a ten-minute
+run, record six minutes of work and four minutes of waiting. Keep the
+command's ten-minute duration separately. Work from an unchanged copy
+while commands run. Keep proposed edits outside the running project.
 
 Read the Steepfile. Include the intended application folders, usually
 `check "app", "lib"`, and `signature "sig"`. Use the same scope throughout.
@@ -142,10 +146,24 @@ and the suite on the exact version you intend to report.
 
 ```sh
 time bundle exec sigfactory rbs
-time bundle exec ruby "$tools/typing-loss" "$work/before"
+time bundle exec ruby "$tools/typing-loss" "$work/before" > "$work/loss.json"
 time bundle exec sigfactory check --no-baseline --json > "$work/after.check"
+```
+
+Read `loss.json` even if the comparison exits with status 1. For an
+intermediate batch that needs more edits, its `after` object already
+gives the whole-app type counts. Use it for planning only. First verify
+that `before` matches `types` in `before.stats` and the denominator is
+unchanged. Investigate any discrepancy before continuing.
+
+Run full statistics on the final version and whenever you need call or
+verified coverage. Compare `types` with `after` from the same run.
+
+```sh
 time bundle exec sigfactory stats --json > "$work/after.stats"
 ```
+
+Compare diagnostics on every run, including intermediate batches.
 
 ```sh
 LC_ALL=C sort "$work/before.check" > "$work/old"
