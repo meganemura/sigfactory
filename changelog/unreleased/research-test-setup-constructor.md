@@ -1,0 +1,1 @@
+- When checking tests, Sigfactory can follow a plain application object created once in Minitest setup into the test body even when application type inference is off.

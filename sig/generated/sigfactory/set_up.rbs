@@ -165,11 +165,16 @@ module Sigfactory
       def added?: (Integer, Integer) -> bool
     end
 
-    # Only a single write of a literal fixture lookup in this file can
+    # Only a single write of a fixture lookup or constructor call can
     # supply a type. The caller checks its owner, fixture contract, other
     # files and the type of the assignment with the checker.
     # : (String) -> Hash[String, Prism::InstanceVariableWriteNode]
     def self.lookups: (String) -> Hash[String, Prism::InstanceVariableWriteNode]
+
+    # Require a single class declaration. Passing the class around or
+    # reopening it can install a constructor after boot.
+    # : (Array[String], String) -> bool
+    def self.plain_constructor?: (Array[String], String) -> bool
 
     # Only an ordinary instance method of a class can be a second
     # definition of setup without also changing the callback DSL.

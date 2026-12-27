@@ -213,7 +213,7 @@ module Sigfactory
       end
     end
 
-    # Only a single write of a literal fixture lookup in this file can
+    # Only a single write of a fixture lookup or constructor call can
     # supply a type. The caller checks its owner, fixture contract, other
     # files and the type of the assignment with the checker.
     #: (String) -> Hash[String, Prism::InstanceVariableWriteNode]
@@ -234,14 +234,62 @@ module Sigfactory
         next unless write.is_a?(Prism::InstanceVariableWriteNode)
 
         call = write.value
-        next unless call.is_a?(Prism::CallNode) && !call.receiver && !call.block
-        args = call.arguments&.arguments
-        next unless args && args.one? && args.first.is_a?(Prism::SymbolNode)
+        next unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
+        if call.receiver
+          next unless call.name == :new && call.receiver.is_a?(Prism::ConstantReadNode)
+        else
+          args = call.arguments&.arguments
+          next unless args && args.one? && args.first.is_a?(Prism::SymbolNode)
+        end
         next unless writes[write.name] == 1
 
         found[write.name.to_s] = write
       end
       found
+    end
+
+    # Require a single class declaration. Passing the class around or
+    # reopening it can install a constructor after boot.
+    #: (Array[String], String) -> bool
+    def self.plain_constructor?(texts, name)
+      mentions = /\b#{Regexp.escape(name)}\b/
+      count = 0
+      texts.each do |text|
+        next unless text.match?(mentions)
+
+        tree = Trees.of(text)
+        return false unless tree.success?
+
+        uses = 0
+        Trees.nodes(tree.value).each do |node|
+          case node
+          when Prism::ClassNode
+            next unless node.constant_path.slice == name
+            return false if node.superclass || !tree.value.statements.body.include?(node)
+            return false if Trees.nodes(node).any? do |part|
+              case part
+              when Prism::AliasMethodNode, Prism::UndefNode then true
+              when Prism::DefNode then %i[new allocate].include?(part.name)
+              when Prism::CallNode then %i[extend prepend define_method define_singleton_method alias_method class_eval].include?(part.name)
+              else false
+              end
+            end
+
+            count += 1
+            uses += 1
+          when Prism::CallNode
+            next unless node.receiver&.slice == name
+            next unless %i[new instance].include?(node.name) ||
+              (node.name == :stubs && node.arguments&.slice == ":instance")
+
+            uses += 1
+          when Prism::ConstantPathNode
+            uses += 1 if node.parent&.slice == name
+          end
+        end
+        return false unless uses == text.scan(mentions).size
+      end
+      count == 1
     end
 
     # Only an ordinary instance method of a class can be a second

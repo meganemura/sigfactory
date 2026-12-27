@@ -1955,7 +1955,7 @@ module Sigfactory
     def setup_lookups(project, facts)
       classes = @test_classes
       sets = facts.expansions&.fetch("fixture_sets", nil)
-      return unless facts.check_tests && classes && sets && !sets.empty?
+      return unless facts.check_tests && classes
 
       files = ruby_texts(project).select { |path, text| path.start_with?("test/") && text.include?("setup") && SetUp.may?(text) }
       candidates = files.transform_values { SetUp.lookups(_1) }.reject { |_, found| found.empty? }
@@ -1982,16 +1982,30 @@ module Sigfactory
           write = candidates.fetch(path)[name] or next false
           call = write.value
           next false unless call.is_a?(Prism::CallNode)
-          label = call.arguments&.arguments&.first
-          next false unless label.is_a?(Prism::SymbolNode)
-
           rows = writes.fetch([owner, name], [])
           row = rows.first
           next false unless rows.one? && row && row.path == path && row.line == write.location.start_line
-          next false unless sets.any? { _1["accessor"] == call.name.to_s && "::#{_1["model"]}" == row.type && _1["names"].to_s.split(" | ").include?(label.slice) }
-          next false unless calls.any? do |entry|
+          sites = calls.select do |entry|
             entry.dig("start", "line") == call.location.start_line && entry.dig("start", "column") == call.location.start_character_column &&
-              entry["method_decls"] == ["::ActiveSupport::TestCase##{call.name}"]
+              entry["method_name"] == call.name.to_s
+          end
+          site = sites.first
+          next false unless sites.one? && site
+
+          if (receiver = call.receiver)
+            target = receiver.slice
+            next false unless row.type == "::#{target}" && site["kind"] == "typed" &&
+              site["receiver_type"] == "singleton(::#{target})" && site["return_type"] == row.type &&
+              (site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"])
+            klass = facts.namespaces.find { _1.name == target }
+            next false unless klass && klass.kind == "class" && !klass.superclass && klass.extends.empty?
+            next false if klass.defined_methods.any? { _1.singleton && %w[new allocate].include?(_1.name) }
+            next false unless SetUp.plain_constructor?(code.values, target)
+          else
+            label = call.arguments&.arguments&.first
+            next false unless label.is_a?(Prism::SymbolNode)
+            next false unless sets && sets.any? { _1["accessor"] == call.name.to_s && "::#{_1["model"]}" == row.type && _1["names"].to_s.split(" | ").include?(label.slice) }
+            next false unless site["method_decls"] == ["::ActiveSupport::TestCase##{call.name}"]
           end
 
           above = classes.above.call(owner)

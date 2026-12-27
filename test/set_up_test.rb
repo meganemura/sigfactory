@@ -228,6 +228,44 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_constructor_reads_must_leave_new_alone
+    klass = "class Note\n  def text = 'a'\nend"
+    allowed = ->(source) { Sigfactory::SetUp.plain_constructor?([klass, source], "Note") }
+    assert allowed.call("@note = Note.new")
+    assert allowed.call("Note.stubs(:instance).returns(@note); Note::LIMIT")
+    ["def Note.new = 1", "Note.stubs(:new).returns(1)", "Note.stubs(method)",
+     "klass = Note; def klass.new = 1", "Note = Other", "class Note; end",
+     "Note.new("].each { |text| refute allowed.call(text), text }
+    refute Sigfactory::SetUp.plain_constructor?(["class Note\n def self.new = 1\nend"], "Note")
+    refute Sigfactory::SetUp.plain_constructor?(["class Note; class << self; alias new name; end; end"], "Note")
+    refute Sigfactory::SetUp.plain_constructor?(["class Note\n extend Other\nend"], "Note")
+  end
+
+  def test_setup_constructs_a_plain_application_object
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n", mode: "a")
+      File.write(File.join(dir, "app/services/parcel_note.rb"), <<~RUBY)
+        class ParcelNote
+          def text = "fragile"
+        end
+      RUBY
+      File.write(File.join(dir, "test/parcel_note_test.rb"), <<~RUBY)
+        require "test_helper"
+        class ParcelNoteTest < ActiveSupport::TestCase
+          setup { @note = ParcelNote.new }
+          test "label" do
+            @note.text
+            @note.missing_label
+          end
+          def helper = @note.missing_label
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal ["6"], out.scan(%r{^test/parcel_note_test\.rb:(\d+):}).flatten, out + err
+    end
+  end
+
   def test_the_check_reads_a_fixture_in_setup_without_inferring_application_types
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
