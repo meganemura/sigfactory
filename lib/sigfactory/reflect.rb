@@ -478,7 +478,10 @@ def self.check_scripts = @check_scripts
         facts[:outside] = [*outside, *reader.outside([], declared, late, prepends: !test_names.empty?).reject { known.include?(_1.dig(:namespace, :name)) }]
       end
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
-      asked["test_libraries"]["direct_tests"] = direct_tests if asked["test_libraries"]
+      # The Steepfile may already include tests with check_tests off.
+      # Keep the existing fixture mixins there. Only load the additional
+      # query assertions when the app asks for test checking.
+      asked["test_libraries"]["direct_tests"] = Sigfactory.check_tests && direct_tests if asked["test_libraries"]
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
