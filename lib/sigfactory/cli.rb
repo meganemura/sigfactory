@@ -380,7 +380,9 @@ module Sigfactory
       @err.puts "sigfactory: comparing Ruby and RBS with the current app's boot facts and libraries on both sides"
       require "tmpdir"
       before = Dir.mktmpdir do |dir|
-        change.copy_sources(@workspace.root, dir, context: @workspace.code_texts.first.keys)
+        context = @workspace.code_texts.first.keys
+        change.copy_sources(@workspace.root, dir, context:)
+        return 0 if change.same_sources?(@workspace.root, dir, context)
         Reading.copy_lookup(@workspace.root, dir, libraries: @workspace.local_gems)
         File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain? && Dir.glob("*.gemspec", base: dir).empty?
         CLI.new(root: dir, stdout: @out, stderr: @err, contracts: @workspace.contracts).patch_entries(facts)

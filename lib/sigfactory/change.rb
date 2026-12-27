@@ -219,6 +219,19 @@ module Sigfactory
       File.symlink(collection, File.join(target, ".gem_rbs_collection")) if File.directory?(collection)
     end
 
+    # Check the actual files after generation. A clean Git diff alone can
+    # miss ignored signatures or locally edited files marked assume-unchanged.
+    #: (String, String, Array[String]) -> bool
+    def same_sources?(root, target, context)
+      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: target).select { File.file?(File.join(target, _1)) }
+      signatures = Dir.glob("**/*.rbs", File::FNM_DOTMATCH, base: root).reject { _1.start_with?(".git/", ".sigfactory/", ".gem_rbs_collection/") }
+      (files | context | signatures).all? do |path|
+        now = File.join(root, path)
+        old = File.join(target, path)
+        File.file?(now) && File.file?(old) && FileUtils.compare_file(now, old)
+      end
+    end
+
     # The Ruby texts as the commit had them, from the ones on disk: only a
     # file that the change names had another text, or none.
     # @rbs now: Hash[String, String]
