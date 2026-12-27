@@ -184,6 +184,29 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_missing_entry_can_short_circuit_a_handwritten_return
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        cases = [["Hash[Symbol, String]", "x[:title]"], ["Array[String]", "x[0]"]].flat_map do |type, read|
+          expressions = ["#{read} && (#{read} = 'a')", "#{read} && 'a'", "#{read} &&= 'a'",
+                         "#{read} ||= 'a'", "#{read} || 'a'", "(#{read} && 'a') || 'b'"]
+          expressions.product(["String", "String?"]).map { |expr, result| [type, expr, result] }
+        end
+        draft = cases.map.with_index { |(type, _, result), i| "  def item#{i}: (#{type}) -> #{result}" }
+        body = cases.map.with_index { |(_, expr, _), i| "  def item#{i}(x); #{expr}; end" }
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal [2, 4, 6], out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal [14, 16, 18], out.string.scan(/box\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_missing_keys_in_a_visible_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

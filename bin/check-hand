@@ -143,28 +143,38 @@ module CheckHand
   def pick_name(value, picks, locals, previous)
     value = unwrapped(value)
     value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
+    # A missing entry short-circuits the expression to nil, including
+    # when the right side would have replaced it.
+    conditional = value.is_a?(Prism::AndNode)
+    value = unwrapped(value.left) while value.is_a?(Prism::AndNode)
     return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
-    return unless value.is_a?(Prism::CallNode)
-    owner = picks[[value.location.start_line, value.location.start_character_column, value.name.to_s]] or return
+
+    assignment = value.is_a?(Prism::IndexAndWriteNode)
+    return unless assignment || value.is_a?(Prism::CallNode)
+
+    name = assignment ? :[] : value.name
+    owner = picks[[value.location.start_line, value.location.start_character_column, name.to_s]] or return
     arguments = value.arguments&.arguments || []
     if owner == :hash
       receiver = unwrapped(value.receiver)
       # Only follow an adjacent assignment in this same statement list.
       # A branch in between may already have checked the key.
       receiver = previous.value if receiver.is_a?(Prism::LocalVariableReadNode) && previous&.name == receiver.name
-      return :hash_lookup if arguments.one? && missing_key?(receiver, literal_key(arguments.first))
+      return unless arguments.one?
+      return :hash_lookup if (conditional || assignment) && !receiver.is_a?(Prism::HashNode)
+      return :hash_lookup if missing_key?(receiver, literal_key(arguments.first))
 
       return
     end
-    if INDEXED.include?(value.name.to_s)
+    if INDEXED.include?(name.to_s)
       return unless arguments.one?
       return if literal_choice?(value.receiver, arguments.first)
     else
-      return unless arguments.empty? || (value.name == :sample && arguments.first.is_a?(Prism::KeywordHashNode))
+      return unless arguments.empty? || (name == :sample && arguments.first.is_a?(Prism::KeywordHashNode))
       return if literal_choice?(value.receiver)
     end
 
-    value.name
+    name
   end
 
   # Follow straight-line assignments into branches, keeping assignments
