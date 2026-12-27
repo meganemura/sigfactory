@@ -232,6 +232,8 @@ module Sigfactory
 
     @setups: Hash[String, SetUp::Narrowed]
 
+    @test_results: Hash[String, String]
+
     @in_place: Hash[String, String]
 
     @said_anew: Hash[String, String]
@@ -626,6 +628,11 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
+
+    # Use the signatures only while checking tests, leaving the files that
+    # inference wrote untouched.
+    # : (Hash[String, String]) -> void
+    def test_results: (Hash[String, String]) -> void
 
     # Apply setup facts only to the check, after signature inference.
     # : (Hash[String, SetUp::Narrowed]) -> void

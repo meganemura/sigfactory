@@ -1378,6 +1378,7 @@ module Sigfactory
       # scarp reads the Steepfile of its folder, so the libraries the
       # project reads beyond the ones the file names go there.
       changed["Steepfile"] = @steepfile unless @steepfile == File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")
+      changed.merge!(@test_results)
       changed.sort.each { |path, text| digest << path << "\0" << text << "\0" }
       signature_files.each { digest << _1 << "\0" << File.binread(File.join(@root, _1)) << "\0" }
       [changed, digest.hexdigest]

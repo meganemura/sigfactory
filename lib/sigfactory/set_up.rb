@@ -54,6 +54,98 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
+    # A new inherited from an application superclass may be a factory
+    # returning an unrelated object. Do not rely on a synthesized .new
+    # declaration when that lookup has changed.
+    #: (Facts, String) -> bool
+    def self.ordinary_new?(facts, target)
+      seen = Set.new #: Set[String]
+      while (klass = facts.namespace(target))
+        return false unless seen.add?(target) && klass.kind == "class" && klass.extends.empty?
+        return false if klass.defined_methods.any? { _1.singleton && %w[new allocate].include?(_1.name) }
+
+        above = klass.superclass or return true
+        target = above.delete_prefix("::")
+      end
+      !seen.empty? && %w[Object BasicObject ActiveRecord::Base].include?(target)
+    end
+
+    # A top-level test can have the same last name as a test nested
+    # under a constant. A reference elsewhere, including one in a
+    # module body, could reopen the test or make a subclass.
+    #: (Array[String], String) -> bool
+    def self.single_helper_owner?(texts, owner)
+      name = owner.split("::").last.to_s
+      pattern = /\b#{Regexp.escape(name)}\b/
+      count = 0
+      texts.each do |text|
+        next unless text.match?(pattern)
+
+        tree = Trees.of(text)
+        return false unless tree.success?
+
+        definitions = tree.value.statements.body.count do |node|
+          next false unless node.is_a?(Prism::ClassNode)
+          if node.constant_path.slice == owner
+            count += 1
+            next true
+          end
+          owner != name && node.constant_path.slice == name
+        end
+        return false unless definitions == text.scan(pattern).size
+      end
+      count == 1
+    end
+
+    # A helper with one constructor expression can use the result already
+    # checked at that call. Never guess a class from the helper's name.
+    #: (String) -> Array[[String, String, Prism::CallNode]]
+    def self.constructors(text)
+      tree = Trees.of(text)
+      return [] unless tree.success?
+
+      found = [] #: Array[[String, String, Prism::CallNode]]
+      tree.value.statements.body.each do |klass|
+        next unless klass.is_a?(Prism::ClassNode) && klass.superclass&.slice == "ActiveSupport::TestCase"
+        owner = klass.constant_path.slice
+        next unless owner.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*Test\z/)
+        next if Trees.nodes(klass).any? do |part|
+          case part
+          when Prism::AliasMethodNode, Prism::UndefNode then true
+          when Prism::CallNode then %i[alias_method define_method define_singleton_method class_eval instance_eval prepend extend].include?(part.name)
+          else false
+          end
+        end
+
+        body = klass.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |method|
+          next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
+          next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
+
+          statements = method.body
+          next unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
+
+          call = statements.body.first
+          next unless call.is_a?(Prism::CallNode) && call.name == :new && !call.block && !call.safe_navigation?
+          next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+          next if Trees.nodes(method).any? { _1.is_a?(Prism::ReturnNode) || _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::YieldNode) }
+          next if Trees.nodes(klass).any? do |part|
+            next false unless part.is_a?(Prism::CallNode) && %i[stub stubs expects receive].include?(part.name)
+
+            label = part.arguments&.arguments&.first
+            !label.is_a?(Prism::SymbolNode) || [method.name.to_s, "new", "allocate"].include?(label.unescaped)
+          end
+
+          next unless Trees.nodes(klass).count { _1.is_a?(Prism::DefNode) && _1.name == method.name } == 1
+
+          found << [owner, method.name.to_s, call]
+        end
+      end
+      found
+    end
+
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).
     KEEPS = %i[
