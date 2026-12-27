@@ -342,7 +342,42 @@ module CheckHand
     locals
   end
 
-  def pick_sites(text, calls, names, results, picks)
+  # Check a literal default on a known missing key without executing the
+  # proc. Only use a final read immediately after the assignment.
+  def default_read(method, picks)
+    *prefix, write, result = method.body.body
+    return unless write.is_a?(Prism::CallNode) && %i[default= default_proc=].include?(write.name) && !write.block
+    return unless write.receiver.is_a?(Prism::LocalVariableReadNode)
+    return unless write.arguments&.arguments&.one?
+
+    literal = write.arguments.arguments.first
+    if write.name == :default_proc=
+      return unless literal.is_a?(Prism::LambdaNode) && literal.body.is_a?(Prism::StatementsNode) && literal.body.body.one?
+
+      literal = literal.body.body.first
+    end
+    return unless literal_key(literal)
+    return if literal.slice.include?("\n") || literal.slice.start_with?("<<")
+
+    read = unwrapped(result)
+    read = unwrapped(read.left) if read.is_a?(Prism::OrNode)
+    return unless read.is_a?(Prism::CallNode) && read.name == :[] && !read.block
+    return unless read.receiver.is_a?(Prism::LocalVariableReadNode) && read.arguments&.arguments&.one?
+    return unless picks[[read.location.start_line, read.location.start_character_column, "[]"]] == :hash
+
+    tables = {}
+    prefix.each { |statement| update_tables(tables, statement) }
+    keys = tables[read.receiver.name] or return
+    return unless tables[write.receiver.name] && read.location.start_line == read.location.end_line
+    key = literal_key(read.arguments.arguments.first) or return
+    return if keys.include?(key)
+
+    # A default assigned on a separate copy leaves this hash alone.
+    value = keys.equal?(tables[write.receiver.name]) ? literal.slice : "nil"
+    [read.location, value]
+  end
+
+  def pick_sites(text, calls, names, results, picks, defaults)
     targets = calls.select { |c| c.reached.any? { names.include?(_1) } }.to_set { [_1.line, _1.name] }
     nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value)
     sites = {}
@@ -353,6 +388,9 @@ module CheckHand
       next unless bodies.include?([node.location.start_line, node.name.to_s])
       next unless node.body.is_a?(Prism::StatementsNode)
 
+      if (replacement = default_read(node, picks))
+        defaults[[node.name_loc.start_line, node.name_loc.start_character_column]] = replacement
+      end
       returned_picks(node.body, node.name_loc, picks, sites)
     end
     nodes.grep(Prism::StatementsNode).each do |statements|
@@ -408,6 +446,8 @@ module CheckHand
     candidates = calls.select { |c| PICKS.include?(c.name) && pick_owner(c.name, c.reached) }.map(&:path).uniq
     return [] if candidates.empty?
 
+    edits = {}
+    changes = {}
     rows_by_path = calls.group_by(&:path)
     project.call_files(candidates).each do |file|
       path = file.fetch("path")
@@ -422,14 +462,34 @@ module CheckHand
         [[call.dig("start", "line"), call.dig("start", "column"), name], owner]
       end.to_h
       next if picks.empty?
-      places = pick_sites(Sigfactory::Inputs.text(File.join(root, path)), rows_by_path.fetch(path), names, by_path.fetch(path, []), picks)
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      changes[path] = {}
+      places = pick_sites(text, rows_by_path.fetch(path), names, by_path.fetch(path, []), picks, changes[path])
+      unless changes[path].empty?
+        copy = text.b
+        changes[path].values.sort_by { |loc, _| -loc.start_offset }.each do |loc, value|
+          copy[loc.start_offset...loc.end_offset] = "(#{value})".b
+        end
+        edits[path] = copy.force_encoding(text.encoding)
+      end
       sites[path] = places unless places.empty?
     end
-    return [] if sites.empty?
-
     existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
+    extra = []
+    unless edits.empty?
+      project.telling({}, in_place: edits) do
+        project.diagnostics(edits.keys).each do |d, _|
+          next unless d.id == "Ruby::MethodBodyTypeMismatch" && changes.dig(d.path, [d.line, d.column])
+          next if existing.include?([d.path, d.line, d.column])
+
+          extra << "#{d.path}:#{d.line}:#{d.column}: Review Hash#default: #{d.message}"
+        end
+      end
+    end
+    return extra if sites.empty?
+
     project.returning_nil(true)
-    project.diagnostics(sites.keys).filter_map do |d, _|
+    extra + project.diagnostics(sites.keys).filter_map do |d, _|
       next if existing.include?([d.path, d.line, d.column]) || !d.message.include?("nil")
       name = sites.dig(d.path, [d.line, d.column, d.id]) or next
 
@@ -484,7 +544,7 @@ module CheckHand
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_picks(root, project, draft, calls, results, diagnostics)
       reviews.each { out.puts _1 }
-      err.puts "#{reviews.size} possible nil values to review." unless reviews.empty?
+      err.puts "#{reviews.size} possible return values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \

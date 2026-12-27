@@ -327,6 +327,34 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_missing_key_uses_the_default_of_its_own_hash
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        writes = ["default_proc = ->(h,k) { 'tea' }", "default_proc = ->(h,k) { 2 }", "default = 2"]
+        cases = writes.product(["h", "h.dup", "h.clone"], ["h[:b]", "h[:b] || 0", "h.fetch(:b, 1)", "h[:a]"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(write, source, read), i|
+          "  def item#{i}; h = {a: 1}; other = #{source}; other.#{write}; #{read}; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map do |i|
+          write, source, read = cases[i]
+          wrong = source == "h" ? write.include?("tea") && read.start_with?("h[:b]") : read == "h[:b]"
+          i + 2 if wrong
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
   def test_missing_keys_in_a_visible_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
