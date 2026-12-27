@@ -116,15 +116,17 @@ jobs:
               if ! grep -zqP "$verified_needed" "$paths"; then
                 verified=false
               fi
-              # These reports consume the generator, not the other way
-              # around. Keep the layout, inventory and contract checks on
-              # this runner. Any other input keeps the Shop and Lean job.
-              reports='^verification/((leaks|targets)/[^/]+\.(rb|md)|metrics/lib_entries\.txt)\z'
+              # These standalone reports and proofs do not feed Shop
+              # selection or the Lean examples. Run --fast here to keep
+              # the layout, library entry and shipped contract checks.
+              reports='^verification/(leaks|targets|inference|signatures)/[^/]+\.(rb|md)\z'
+              proofs='^verification/promises/[^/]+\.(lean|md)\z'
+              pages='^verification/metrics/((coverage_history|dashboard|generation|progress)(_test)?\.rb|keep_samples\.rb|test_call_counts\.rb|page\.ja\.txt|(navigation|progress)\.css|lib_entries\.txt)\z'
               notes='^([^/]+\.md|docs/.*\.md|\.agents/skills/[^/]+/SKILL\.md|\.github/ISSUE_TEMPLATE/[^/]+\.md)\z'
               if [ "$verified" = true ] && [ "$tests" = false ] && [ "$probes" = false ]; then
                 layout=true
                 while IFS= read -r -d '' path; do
-                  if [[ "$path" == docs/learn/examples/* ]] || ! printf '%s\0' "$path" | grep -zqP "$reports|$notes"; then
+                  if [[ "$path" == docs/learn/examples/* ]] || ! printf '%s\0' "$path" | grep -zqP "$reports|$proofs|$pages|$notes"; then
                     layout=false
                     break
                   fi
