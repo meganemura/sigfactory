@@ -4735,7 +4735,7 @@ module Sigfactory
     #: (Array[String]) -> Outline::Namespace
     def tag_builder(names)
       Outline::Namespace.new(
-        name: TAG_BUILDER, kind: "class", superclass: nil, includes: [], extends: [], constants: [], private_constants: [], record: nil, ran: [], tests: nil,
+        name: TAG_BUILDER, kind: "class", superclass: nil, prepends: [], includes: [], extends: [], constants: [], private_constants: [], record: nil, ran: [], tests: nil,
         defined_methods: names.map { Facts::Method.new(name: _1, singleton: false, visibility: "public", attribute_writer: false, parameters: TAG_PARAMETERS) }
       )
     end

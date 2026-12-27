@@ -1116,6 +1116,14 @@ module Sigfactory
       outlines = InheritedNames.written(outlines, known, above_each(facts))
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
+      modules = (facts.namespaces + outlines).select { _1.kind == "module" }.to_set(&:name)
+      # A nested constant assignment can hide a module even when it
+      # supplies no class or module declaration of its own.
+      bindings = names.dup
+      outlines.each do |space|
+        (space.constants + space.private_constants).each { |key| bindings << "#{space.name}::#{key}" }
+      end
+      by_name = bindings.group_by { _1.split("::").last }
       outlines.group_by(&:name).each do |name, parts|
         read = combine(parts.map { resolved(_1, known, routed, facts.indexed, mixins) })
         own = namespaces.fetch(name, nil)
@@ -1136,7 +1144,16 @@ module Sigfactory
           outside[name] = library.with(namespace: grown.with(includes: grown.includes | read.includes, extends: grown.extends | read.extends),
                                        app_methods: library.app_methods + written)
         else
-          namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
+          # Only source-only hosts need this. A bare leading constant
+          # with several possible owners may name a different module.
+          prepends = parts.flat_map(&:prepends).filter_map do |reference|
+            target = resolve(reference, known)
+            next unless modules.include?(target) && target != name
+            next unless reference.path.start_with?("::") || by_name.fetch(reference.path.split("::").first, []).one?
+
+            target
+          end
+          namespaces[name] = read.with(self_type: patched_base(facts, declared, read), prepends: prepends.uniq)
         end
       end
       # `URLS = Rails.application.routes.url_helpers` gives that module the
@@ -3940,7 +3957,28 @@ module Sigfactory
         return false if singleton || !lineage([owner]).include?(other)
 
         carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
-        return false if carrying.intersect?(@prepended || Set.new)
+        if carrying.intersect?(@prepended || Set.new)
+          # A direct prepend on an unrelated class cannot outrank this
+          # class's own method. Keep indirect or ambiguous hosts in play.
+          return false unless namespace_named(owner)&.kind == "class"
+
+          here = holders.fetch([owner, :instance], Set.new)
+          return false if here.empty?
+
+          mixed = carrying.to_set { last_name(_1) }
+          (@late_mixins || {}).each do |host, entries|
+            entries.each do |entry|
+              next unless entry.how == :prepend && mixed.include?(entry.mixed)
+
+              targets = namespaces_by_last.fetch(host, [])
+              return false unless entry.direct && targets.one?
+
+              target = targets.fetch(0)
+              return false unless namespace_named(target)&.kind == "class" && !OBJECT_ANCESTORS.include?(target)
+              return false if here.intersect?(holders.fetch([target, :instance], Set.new))
+            end
+          end
+        end
 
         prepended = @every_prepended ||= (@facts.namespaces + @facts.patches).flat_map(&:prepends).to_set
         return false if carrying.intersect?(prepended)

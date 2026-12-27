@@ -48,6 +48,7 @@ module Sigfactory
       :name, #: String
       :kind, #: String
       :superclass, #: Reference?
+      :prepends, #: Array[Reference]
       :includes, #: Array[Reference]
       :extends, #: Array[Reference]
       :constants, #: Array[String]
@@ -69,6 +70,7 @@ module Sigfactory
       # @rbs name: String
       # @rbs kind: String
       # @rbs superclass: Reference?
+      # @rbs prepends: Array[Reference]
       # @rbs includes: Array[Reference]
       # @rbs extends: Array[Reference]
       # @rbs constants: Array[String]
@@ -77,8 +79,8 @@ module Sigfactory
       # @rbs record: Facts::Record?
       # @rbs ran: Array[String]
       # @rbs tests: (Reference | false)?
-      #: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?ran: Array[String], ?tests: (Reference | false)?) -> void
-      def initialize(name:, kind:, superclass:, includes:, extends:, constants:, private_constants:, defined_methods:, record:, ran: [], tests: nil) = super
+      #: (name: String, kind: String, superclass: Reference?, includes: Array[Reference], extends: Array[Reference], constants: Array[String], private_constants: Array[String], defined_methods: Array[Facts::Method], record: Facts::Record?, ?prepends: Array[Reference], ?ran: Array[String], ?tests: (Reference | false)?) -> void
+      def initialize(name:, kind:, superclass:, includes:, extends:, constants:, private_constants:, defined_methods:, record:, prepends: [], ran: [], tests: nil) = super
     end
 
     # A call with literal arguments alone, as Namespace#ran holds it: the
@@ -3146,6 +3148,7 @@ module Sigfactory
       attr_accessor :record #: Facts::Record?
       # Whether the class is one RSpec makes for an example group.
       attr_accessor :spec #: bool
+      attr_reader :prepends #: Array[Reference]
       attr_reader :includes #: Array[Reference]
       attr_reader :extends #: Array[Reference]
       attr_reader :constants #: Array[String]
@@ -3166,6 +3169,7 @@ module Sigfactory
         @superclass = nil
         @record = nil
         @spec = false
+        @prepends = []
         @includes = []
         @extends = []
         @constants = []
@@ -3179,7 +3183,7 @@ module Sigfactory
       #: () -> Namespace
       def to_namespace
         Namespace.new(
-          name: name, kind: kind, superclass: superclass, includes: includes, extends: extends,
+          name: name, kind: kind, superclass: superclass, includes: includes, extends: extends, prepends: prepends,
           constants: (constants - private_constants).uniq.sort,
           private_constants: (constants & private_constants).uniq.sort,
           defined_methods: defined.values.sort_by { [_1.singleton ? 1 : 0, _1.name] },
@@ -3556,7 +3560,23 @@ module Sigfactory
         if superclass && !record(superclass, builder, outer)
           builder.superclass ||= Reference.new(path: constant_path(superclass) || Outline.indexed(superclass) || superclass.slice, nesting: outer)
         end
-        statements(node.body, Frame.new(builder, false, [name, *outer]))
+        body = node.body
+        if body.is_a?(Prism::StatementsNode)
+          body.body.each do |call|
+            next unless call.is_a?(Prism::CallNode)
+            next unless call.name == :prepend && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)) && !call.block
+
+            args = call.arguments&.arguments || []
+            paths = args.filter_map { constant_path(_1) }
+            next unless paths.size == args.size
+
+            paths.reverse_each do |path|
+              reference = Reference.new(path:, nesting: [name, *outer])
+              builder.prepends << reference unless builder.prepends.include?(reference)
+            end
+          end
+        end
+        statements(body, Frame.new(builder, false, [name, *outer]))
       end
 
       # The name a class or module statement defines. A bare name defines
