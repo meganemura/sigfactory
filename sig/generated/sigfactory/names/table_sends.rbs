@@ -40,6 +40,10 @@ module Sigfactory
 
     HANDS: Array[Symbol]
 
+    # What Ruby asks of a table on the way: a constant is the table that its
+    # freeze gives back, and a key that the table lacks gives its default.
+    KEEPS: Array[Symbol]
+
     OWNERS: Set[String]
 
     # What may give a constant another value by its name.

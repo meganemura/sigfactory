@@ -46,6 +46,9 @@ module Sigfactory
     # What a table and its block call, and the classes that answer them.
     LOOKUPS = %i[[] fetch].freeze #: Array[Symbol]
     HANDS = %i[then yield_self].freeze #: Array[Symbol]
+    # What Ruby asks of a table on the way: a constant is the table that its
+    # freeze gives back, and a key that the table lacks gives its default.
+    KEEPS = %i[freeze default].freeze #: Array[Symbol]
     OWNERS = %w[Hash Enumerable Object Kernel BasicObject].to_set.freeze #: Set[String]
 
     # What may give a constant another value by its name.
@@ -88,7 +91,7 @@ module Sigfactory
       reach = OWNERS + texts.each_value.flat_map { |text| Trees.nodes(Trees.of(text).value).grep(Prism::ModuleNode).map { |node| node.is_a?(Prism::ModuleNode) ? node.name.to_s : "" } }
       Redefined.definitions(texts).any? do |each|
         next true if names?(each, UNBOUND)
-        next false if each.singleton || !names?(each, LOOKUPS + HANDS)
+        next false if each.singleton || !names?(each, LOOKUPS + HANDS + KEEPS)
 
         each.owners.nil? || each.owners.any? { |owner| reach.include?(owner.split("::").last) || owner.match?(/[^\w:]/) }
       end

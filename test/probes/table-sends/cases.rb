@@ -23,13 +23,17 @@ SENDS = {
   "a table that is set again" => ["NAMES = { a: :one }.freeze\n  def go(on, how, value) = on.send(NAMES[how], *value)", ":a, [:@held, nil]", "class Way; send(:remove_const, :NAMES); const_set(:NAMES, { a: :instance_variable_set }); end"],
   "a lookup of the project's own" => ["def go(on, how, value) = on.send({ a: :one }[how], *value)", ":a, [:@held, nil]", "class Hash; def [](key) = key == :a ? :instance_variable_set : fetch(key, nil); end"],
   "a then of the project's own" => ["def go(on, how, value) = { a: :one }.then { on.send(_1[how], *value) }", ":a, [:@held, nil]", "class Hash; def then = yield({ a: :instance_variable_set }); end"],
+  "a freeze of the project's own" => ["NAMES = { a: :one }.freeze\n  def go(on, how, value) = on.send(NAMES[how], *value)", ":a, [:@held, nil]", nil, nil, "class Hash; def freeze = self[:a] == :one ? { a: :instance_variable_set } : super; end\n"],
+  "a freeze of a module of the project's own" => ["NAMES = { a: :one }.freeze\n  def go(on, how, value) = on.send(NAMES[how], *value)", ":a, [:@held, nil]", nil, nil, "module Cold; def freeze = self[:a] == :one ? { a: :instance_variable_set } : super; end; Hash.prepend(Cold)\n"],
+  "a freeze in a refinement" => ["NAMES = { a: :one }.freeze\n  def go(on, how, value) = on.send(NAMES[how], *value)", ":a, [:@held, nil]", nil, nil, "module Cold; refine(Hash) { def freeze = { a: :instance_variable_set }; }; end; using Cold\n"],
+  "a default of the project's own" => ["def go(on, how, value) = on.send({ a: :one }[how], *value)", ":b, [:@held, nil]", "class Hash; def default(key = nil) = :instance_variable_set; end"],
   "a local that a block writes" => ["def go(on, how, value)\n    name = { a: :one }[how]\n    [1].each { name = :instance_variable_set }\n    on.send(name, *value)\n  end", ":a, [:@held, nil]"],
   "a local that a binding writes" => ["def go(on, how, value)\n    name = { a: :one }[how]\n    binding.local_variable_set(:name, :instance_variable_set)\n    on.send(name, *value)\n  end", ":a, [:@held, nil]"],
   "a method object that is run" => ["def go(on, how, value) = Object.instance_method(how).bind_call(on, *value)", ":instance_variable_set, [:@held, nil]"],
   "an instance_method of the project's own" => ["def self.instance_method(name) = name.new.tap { |made| made.instance_variable_set(:@held, nil); $made = made }\n  def go(on, how, value) = self.class.instance_method(Q).arity", ":a, 2", "class Q; def arity = 1; end", "$made.get"]
 }.freeze
-CASES = SENDS.map do |name, (go, given, more, asked)|
-  [name, "#{Q}class Way\n  #{go}\nend\n#{more}\n", "Q.new.then { |q| Way.new.go(q, #{given}); #{asked || "q.get"} }", "Q#get"]
+CASES = SENDS.map do |name, (go, given, more, asked, before)|
+  [name, "#{before}#{Q}class Way\n  #{go}\nend\n#{more}\n", "Q.new.then { |q| Way.new.go(q, #{given}); #{asked || "q.get"} }", "Q#get"]
 end.push(
   ["an argument that a name of the table takes", "class Q\n  def go(how, value) = send({ a: :keep, b: :drop }[how], value)\n  def get = @kept\n  private\n  def keep(value) = @kept = value\n  def drop(value) = nil\nend\n", "Q.new.tap { _1.go(:a, 'x') }.get", "Q#get"],
   ["a result by a name of the table", "class Q\n  def get(how = :b) = send({ a: :one, b: :two }[how])\n  private\n  def one = 1\n  def two = 'x'\nend\n", "Q.new.get", "Q#get"]
