@@ -80,6 +80,8 @@ module RailsInline
             arguments = arguments.first.elements if arguments.one? && Prism::ArrayNode === arguments.first
             arguments.each do |arg|
               if Prism::SymbolNode === arg || Prism::StringNode === arg
+                next if @dynamic || (eigen && s.name.to_s.end_with?("_class_method"))
+
                 singleton = eigen || s.name.to_s.end_with?("_class_method")
                 key = "#{owner}#{'::<<self' if singleton}##{arg.unescaped}"
                 row = @rows.reverse_each.find { _1[:key] == key }
@@ -125,7 +127,12 @@ module RailsInline
         walk(node.body, name, false, hidden || nodoc?(line), :public)
         @dynamic = before
       when Prism::SingletonClassNode
-        walk(node.body, owner, true, hidden || nodoc?(line), node.expression.slice == "self" ? :public : :unknown)
+        # A visibility directive can change access inside the body, but it
+        # cannot turn a different object into the enclosing class.
+        before = @dynamic
+        @dynamic = true if eigen || !node.expression.is_a?(Prism::SelfNode)
+        walk(node.body, owner, true, hidden || nodoc?(line), :public)
+        @dynamic = before
       when Prism::StatementsNode
         statements(node, owner, eigen, hidden, access)
       when Prism::DefNode
@@ -133,7 +140,7 @@ module RailsInline
         visibility = node.receiver || access == :module_function ? :public : access
         visibility = :private if access == :private_class_method || (!singleton && node.name == :initialize)
         visibility = :nodoc if hidden || nodoc?(line)
-        visibility = :unknown if @dynamic || access == :unknown || owner.empty? || (node.receiver && node.receiver.slice != "self")
+        visibility = :unknown if @dynamic || access == :unknown || owner.empty? || (node.receiver && (eigen || node.receiver.slice != "self"))
         record(node, "#{owner}#{'::<<self' if singleton}##{node.name}", visibility, annotations(line), :def)
       when Prism::BlockNode
         before = @dynamic
