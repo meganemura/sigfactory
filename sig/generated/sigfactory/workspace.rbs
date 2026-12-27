@@ -1382,6 +1382,18 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
     def self.group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
+    # A list can lose elements between its creation and a later read.
+    # Only unpacking it immediately, with the result of the assignment
+    # discarded, makes every position safe. A dynamic count can select
+    # any overload, so it rules out every fixed length.
+    # : (Hash[String, String], String) -> Hash[String, String]
+    def self.kept_factory_lists: (Hash[String, String], String) -> Hash[String, String]
+
+    # A list sends its singular strategy to the receiver. RSpec can
+    # replace either method or send itself in a nested example group.
+    # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
+    def self.factory_group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the

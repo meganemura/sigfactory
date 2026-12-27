@@ -3223,6 +3223,11 @@ module Sigfactory
       # : (String, bool) -> bool
       def model_made?: (String, bool) -> bool
 
+      # Only the list overloads carry tuple results. Keep the original
+      # array overload wherever a caller can hold on to the list.
+      # : (Contracts::Member) -> String
+      def partial_type: (Contracts::Member) -> String
+
       # A member's method as Ruby calls it: `Rails.application` for a
       # method of the object, `Owner#name` for an instance method.
       # @rbs member: Contracts::Member

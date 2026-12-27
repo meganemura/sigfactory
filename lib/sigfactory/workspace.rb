@@ -2052,6 +2052,14 @@ module Sigfactory
           found[member.method_name] ||= place if place
         end
       end
+      # The writer checks ordinary Ruby ancestors on each receiver. A
+      # nested example or shared context can install its own strategy
+      # without a class definition or a method in the booted app.
+      typed.select { _1.owner == "FactoryBot::Syntax::Methods" && _1.name.end_with?("_list") }.uniq(&:name).each do |member|
+        found.merge!(Workspace.kept_factory_lists(whole, member.name))
+        place = Workspace.factory_group_override(whole, definitions, member.name)
+        found[member.method_name] ||= place if place
+      end
       typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
         place = sources.find { |_, text| Workspace.configures?(text) }&.first
         found[member.method_name] ||= place if place
@@ -3529,6 +3537,69 @@ module Sigfactory
 
           return path if node.arguments&.arguments&.any? { modules.include?(Specs.constant(_1)&.split("::")&.last) }
         end
+      end
+      nil
+    end
+
+    # A list can lose elements between its creation and a later read.
+    # Only unpacking it immediately, with the result of the assignment
+    # discarded, makes every position safe. A dynamic count can select
+    # any overload, so it rules out every fixed length.
+    #: (Hash[String, String], String) -> Hash[String, String]
+    def self.kept_factory_lists(texts, name)
+      found = {} #: Hash[String, String]
+      texts.each do |path, text|
+        next unless text.include?(name) || Outline.hides_name?(text)
+
+        nodes = Trees.nodes(Trees.of(text).value)
+        direct = Set.new #: Set[Prism::Node]
+        nodes.each do |node|
+          next unless node.is_a?(Prism::StatementsNode)
+
+          node.body.each_cons(2) do |statement, _|
+            next unless statement
+
+            direct << statement
+            next unless statement.is_a?(Prism::MultiWriteNode) && !statement.rest && statement.rights.empty?
+            next unless statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
+
+            direct << statement.value
+          end
+        end
+        nodes.each do |node|
+          if node.is_a?(Prism::CallNode)
+            next unless node.name.to_s == name && !direct.include?(node)
+            next if node.block.is_a?(Prism::BlockNode)
+
+            first = node.arguments&.arguments&.first
+            label = case first
+                    when Prism::SymbolNode then first.unescaped
+                    when Prism::StringNode then first.unescaped
+                    end
+            label = "*" unless label && label.match?(/\A[a-zA-Z_]\w*\z/)
+            count = node.arguments&.arguments&.at(1) unless first.is_a?(Prism::SplatNode)
+            sizes = count.is_a?(Prism::IntegerNode) ? [count.value.to_i] : [1, 2, 3, 4]
+          elsif (node.is_a?(Prism::DefNode) && node.name.to_s == name) || Outline.spelled(node) == name
+            # An override can return a shorter list or keep the result
+            # of super, including when Ruby forwards the arguments.
+            label = "*"
+            sizes = [1, 2, 3, 4]
+          else
+            next
+          end
+          sizes.each { |size| found["FactoryBot #{name} keeps #{label} #{size}"] ||= path }
+        end
+      end
+      found
+    end
+
+    # A list sends its singular strategy to the receiver. RSpec can
+    # replace either method or send itself in a nested example group.
+    #: (Hash[String, String], Array[Redefined::Definition], String) -> String?
+    def self.factory_group_override(texts, definitions, list)
+      [list.delete_suffix("_list"), list, "send"].each do |name|
+        path = group_override(texts, definitions, name)
+        return path if path
       end
       nil
     end

@@ -5676,7 +5676,7 @@ module Sigfactory
             if reason && member.partial then unheld[[member.owner, member.name]] ||= [owner, "method #{"self." if singleton}#{member.name}", reason, fix]
             elsif reason then leave(owner, "method #{"self." if singleton}#{member.name}", reason, fix)
             elsif member.partial
-              (parts[[member.owner, member.name]] ||= [member.shape, []]).last << member.type
+              (parts[[member.owner, member.name]] ||= [member.shape, []]).last << partial_type(member)
             else
               types[[member.owner, member.name]] = member.type
             end
@@ -5752,6 +5752,26 @@ module Sigfactory
 
         made = owner[/\A(.+)::ActiveRecord_(?:Relation|AssociationRelation|Associations_CollectionProxy)\z/, 1]
         !made.nil? && !@facts.model(made).nil?
+      end
+
+      # Only the list overloads carry tuple results. Keep the original
+      # array overload wherever a caller can hold on to the list.
+      #: (Contracts::Member) -> String
+      def partial_type(member)
+        return member.type unless member.owner == "FactoryBot::Syntax::Methods" && member.name.end_with?("_list")
+        return member.type unless member.type.include?("-> [")
+
+        Signatures.overloads_of(member.type).reject do |overload|
+          function = overload.type
+          type = function.return_type
+          next false unless type.is_a?(RBS::Types::Tuple)
+          next true unless function.is_a?(RBS::Types::Function)
+
+          first = function.required_positionals.fetch(0)
+
+          labels = Results.arms(first.type.to_s).map { |arm| arm.delete_prefix(":").delete_prefix('"').delete_suffix('"') }
+          ["*", *labels].any? { |label| @written.key?("FactoryBot #{member.name} keeps #{label} #{type.types.size}") }
+        end.map(&:to_s).join(" | ")
       end
 
       # A member's method as Ruby calls it: `Rails.application` for a
