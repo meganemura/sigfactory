@@ -143,8 +143,8 @@ class PatchLeaksTest < Minitest::Test
       write.call("desk.gemspec", 'Gem::Specification.new { |s| s.name = "desk"; s.version = "1"; s.summary = "d"; s.authors = ["d"]; s.files = [] }')
       write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
       write.call("config/sigfactory.rb", "Sigfactory.infer_types = true\n")
-      write.call("sig/hand.rbs", "class Desk\n  def title: (String text) -> String\n  def label: (String text) -> String\nend\n")
-      source = "require \"json\"\nclass Desk\n  def size = 1\n  def title(text)\n    JSON.parse(text)\n  end\n  def label(text)\n    text\n  end\nend\n"
+      write.call("sig/hand.rbs", "module Area\nend\nclass Area::Desk\n  def title: (String text) -> String\n  def label: (String text) -> String\nend\n")
+      source = "require \"json\"\nmodule Area; end\nclass Area:: Desk\n  def size = 1\n  def title(text)\n    JSON.parse(text)\n  end\n  def label(text)\n    text\n  end\nend\n"
       write.call("lib/desk.rb", source)
       code, _, err = Shop.sigfactory(root, "rbs")
       assert_equal 0, code, err

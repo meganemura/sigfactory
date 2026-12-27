@@ -198,7 +198,14 @@ module Sigfactory
     def self.walk(node, owner, singleton, &found)
       case node
       when Prism::ClassNode, Prism::ModuleNode
-        named = node.constant_path.slice
+        path = node.constant_path
+        return unless path.is_a?(Prism::ConstantReadNode) || path.is_a?(Prism::ConstantPathNode)
+
+        begin
+          named = path.full_name
+        rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError, Prism::ConstantPathNode::MissingNodesInConstantPathError
+          return
+        end
         inner = named.start_with?("::") ? named : "#{owner}::#{named}"
         node.body&.then { walk(_1, inner, false, &found) }
       when Prism::SingletonClassNode

@@ -25,6 +25,24 @@ class PatchedSignaturesTest < Minitest::Test
     end
   RUBY
 
+  def test_constant_paths_ignore_layout_and_keep_absolute_names
+    code = <<~RUBY
+      module Outer
+        class Area:: Desk
+          def title = 1
+        end
+        class ::Area:: Desk
+          def label = 2
+        end
+        class factory::Desk
+          def other = 3
+        end
+      end
+    RUBY
+    definitions = Sigfactory::PatchedSignatures.defs({ "lib/desk.rb" => code })
+    assert_equal [["::Outer::Area::Desk", "title"], ["::Area::Desk", "label"]], definitions.keys
+  end
+
   def test_a_change_in_the_words_of_its_signatures
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\"; s.summary = \"d\"; s.authors = [\"d\"]; s.files = [] }\n")
