@@ -1211,6 +1211,7 @@ module Sigfactory
       end
       lines = [] #: Array[HandLines::Line]
       unchecked = nil #: Array[String]?
+      writers = {} #: Hash[[String, String], Array[String]]
       unless claims.empty?
         project, declared, facts, sources = open_app || (return 2)
         saved = @workspace.kept_decisions(project, facts) if facts.infer_types
@@ -1218,6 +1219,19 @@ module Sigfactory
         # partial reading, and the missing decisions leave claims unverified.
         prepare_calls(project, facts, declared, sources, saved || Results::NONE)
         files = project.checked_files.select { Project.ruby?(_1) }
+        if claims.any? { _1.kind == "store" && !_1.singleton }
+          files.each do |file|
+            source = text_of(file)
+            next unless source && source.match?(/\battr_(?:writer|accessor)\b/)
+
+            tree = Trees.of(source)
+            next unless tree.success?
+
+            reader = Outline::Reader.new(Workspace::HOOKS)
+            reader.read(tree.value)
+            reader.writer_sites.each { |owner, name, at| (writers[[owner, name]] ||= []) << "#{file}:#{at}" }
+          end
+        end
         project.exact_joins(true)
         # Check every file for coverage. Parameters and writers need
         # the arguments at call sites, including calls in other files.
@@ -1244,8 +1258,9 @@ module Sigfactory
       seen = lines.to_h { [[_1.path, _1.line, _1.column, _1.type, _1.subject], _1] }
       rows = claims.map do |claim|
         observation = seen[[claim.path, claim.line, claim.column, claim.type, claim.subject]]
+        sites = writers[["::#{claim.owner}", claim.name]] if claim.kind == "store" && !claim.singleton
         { path: claim.path, line: claim.line, column: claim.column, subject: claim.subject, type: claim.type,
-          status: "unverified", open: observation&.open, typed_places: observation&.agree }
+          status: "unverified", open: observation&.open, typed_places: observation&.agree, writer_sites: sites&.uniq }
       end
       if json
         @out.puts JSON.generate(complete: false, notice: note, unchecked_files: unchecked, claims: rows)
@@ -1255,6 +1270,8 @@ module Sigfactory
         rows.each do |row|
           sites = row[:open]
           detail = Array === sites && !sites.empty? ? " (untyped at #{sites.join(", ")})" : ""
+          writers_at = row[:writer_sites]
+          detail += " (check writer at #{writers_at.join(", ")})" if Array === writers_at
           @out.puts "#{row[:path]}:#{row[:line]}:#{row[:column]}: unverified #{row[:subject]} (`#{row[:type]}`)#{detail}"
         end
       end

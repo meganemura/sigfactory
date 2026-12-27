@@ -126,6 +126,11 @@ on `Desk` lists `@label of Desk` for writes to the variable, `reader Desk#label`
 for return values and `writer Desk#label=` for arguments at calls. A write to
 the variable alone supplies no observation for either method.
 
+For an instance variable, `writer_sites` lists matching automatic writer
+definitions found in checked Ruby files. Check what callers can store there
+even when every direct assignment has a type. These sites are separate from
+`open`. A null value does not rule out inherited or dynamically defined writers.
+
 If the checker skips a Ruby file or stops partway through it, the preview
 reports the count and lists the paths. In JSON, `unchecked_files` contains those paths, or `null`
 when there were no claims to check. An empty list still leaves every claim

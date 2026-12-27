@@ -24,6 +24,25 @@ class LeakPreviewTest < Minitest::Test
     end
   end
 
+  def test_a_typed_assignment_does_not_hide_an_automatic_writer
+    example do |dir|
+      File.write(File.join(dir, "lib/desk.rb"), "class Desk\n  attr_accessor :label\n  def fill\n    @label = 'hello'\n  end\nend\n")
+      path = "sig/hand/desk.rbs"
+      File.write(File.join(dir, path), "class Desk\n  @label: String\n  def label=: (untyped) -> untyped\nend\n")
+      args = ["assumed", "--leaks", "--preview", "#{path}:2"]
+      status, out, err = Shop.sigfactory(dir, *args, "--json")
+      assert_equal 0, status, err
+      report = JSON.parse(out)
+      refute report.fetch("complete")
+      row = report.fetch("claims").fetch(0)
+      assert_equal "unverified", row.fetch("status")
+      assert_equal ["lib/desk.rb:2"], row.fetch("writer_sites")
+      assert_empty row.fetch("open")
+      assert_equal 1, row.fetch("typed_places")
+      assert_includes Shop.sigfactory(dir, *args)[1], "check writer at lib/desk.rb:2"
+    end
+  end
+
   def test_an_accessor_has_separate_storage_reader_and_writer_evidence
     example do |dir|
       File.write(File.join(dir, "lib/desk.rb"), <<~RUBY)
