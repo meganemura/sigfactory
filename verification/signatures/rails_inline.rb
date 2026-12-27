@@ -1,0 +1,267 @@
+# frozen_string_literal: true
+
+# Inventory Rails inline signatures for review. Only read committed blobs.
+# Equal syntax says nothing about dispatch, callees or the truth of a type.
+require "open3"
+require "set"
+require "optparse"
+require "rbs"
+require_relative "../dependencies/tree_digest"
+
+module RailsInline
+  class Source
+    attr_reader :rows
+
+    def initialize(text, path)
+      tree = Prism.parse(text)
+      raise ArgumentError, "#{path}: #{tree.errors.first.message}" unless tree.success?
+
+      @path = path
+      @encoding = tree.source.encoding
+      @rows = []
+      @comments = tree.comments.to_h { |c| [c.location.start_line, c] }
+      @types = @comments.filter_map do |line, c|
+        type = c.slice[/\A#:\s+(.+)/, 1]
+        [line, type.strip] if type
+      end.to_h
+      walk(tree.value, "", false, false, :public)
+      @types.each { |line, type| @rows << {path:, line:, key: nil, visibility: :unattached, types: [type]} }
+    end
+
+    private
+
+    def annotations(line)
+      list = []
+      while (comment = @comments[line -= 1]) && !comment.trailing? && @types.key?(line)
+        list.unshift(@types.delete(line))
+      end
+      list
+    end
+
+    def record(node, key, visibility, types, kind)
+      invalid = types.reject do |type|
+        RBS::Parser.parse_method_type(type, require_eof: true)
+      rescue RBS::ParsingError
+        false
+      end
+      row = {path: @path, line: node.location.start_line, key:, visibility:, kind:, types:, invalid:}
+      @rows << row
+      row[:digest] = TreeDigest.of(node, @encoding) if kind == :def
+    rescue TreeDigest::Unknown => e
+      row[:reason] = e.message
+    end
+
+    def statements(node, owner, eigen, hidden, access)
+      node.body.each do |s|
+        if Prism::CallNode === s && !s.receiver && %i[private protected public private_class_method public_class_method module_function].include?(s.name)
+          if s.arguments
+            arguments = s.arguments.arguments
+            arguments = arguments.first.elements if arguments.one? && Prism::ArrayNode === arguments.first
+            arguments.each do |arg|
+              if Prism::SymbolNode === arg || Prism::StringNode === arg
+                singleton = eigen || s.name.to_s.end_with?("_class_method")
+                key = "#{owner}#{'::<<self' if singleton}##{arg.unescaped}"
+                row = @rows.reverse_each.find { _1[:key] == key }
+                next unless row && !%i[nodoc unknown].include?(row[:visibility])
+
+                if s.name == :module_function
+                  row[:key] = "#{owner}::<<self##{arg.unescaped}"
+                  row[:visibility] = :public
+                else
+                  row[:visibility] = s.name.to_s.delete_suffix("_class_method").to_sym
+                end
+              else
+                walk(arg, owner, eigen, hidden, s.name)
+              end
+            end
+          else
+            access = s.name
+          end
+        else
+          walk(s, owner, eigen, hidden, access)
+        end
+      end
+    end
+
+    def walk(node, owner, eigen, hidden, access)
+      return unless node
+
+      line = node.location.start_line
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        path = node.constant_path.slice
+        name = path.start_with?("::") ? path[2..] : [owner, path].reject(&:empty?).join("::")
+        walk(node.body, name, false, hidden || nodoc?(line), :public)
+      when Prism::SingletonClassNode
+        walk(node.body, owner, true, hidden || nodoc?(line), node.expression.slice == "self" ? :public : :unknown)
+      when Prism::StatementsNode
+        statements(node, owner, eigen, hidden, access)
+      when Prism::DefNode
+        singleton = eigen || node.receiver || access == :module_function
+        visibility = node.receiver || access == :module_function ? :public : access
+        visibility = :private if access == :private_class_method || (!singleton && node.name == :initialize)
+        visibility = :nodoc if hidden || nodoc?(line)
+        visibility = :unknown if @dynamic || access == :unknown || owner.empty? || (node.receiver && node.receiver.slice != "self")
+        record(node, "#{owner}#{'::<<self' if singleton}##{node.name}", visibility, annotations(line), :def)
+      when Prism::BlockNode
+        before = @dynamic
+        @dynamic = true
+        walk(node.body, owner, eigen, hidden, access)
+        @dynamic = before
+      else
+        if Prism::CallNode === node && !node.receiver && %i[attr_reader attr_writer attr_accessor].include?(node.name)
+          attribute(node, owner, eigen, hidden, access)
+        end
+        node.compact_child_nodes.each { walk(_1, owner, eigen, hidden, access) }
+      end
+    end
+
+    def nodoc?(line) = @comments[line]&.slice&.include?(":nodoc:")
+
+    def attribute(node, owner, eigen, hidden, access)
+      line = node.location.end_line
+      return unless @comments[line]&.trailing? && @types.key?(line)
+      return unless node.arguments&.arguments&.one?
+      argument = node.arguments.arguments.first
+      return unless Prism::SymbolNode === argument || Prism::StringNode === argument
+
+      name = argument.unescaped
+      type = @types.delete(line)
+      key = "#{owner}#{'::<<self' if eigen}##{name}"
+      visibility = hidden ? :nodoc : access
+      visibility = :unknown if @dynamic || owner.empty?
+      record(node, key, visibility, ["() -> #{type}"], :reader) unless node.name == :attr_writer
+      record(node, "#{key}=", visibility, ["(#{type}) -> #{type}"], :writer) unless node.name == :attr_reader
+    end
+  end
+end
+
+module RailsInline
+  # Keep the path and owner together. A moved or repeated definition needs review.
+  class Snapshot
+    attr_reader :sha, :rows
+
+    def initialize(repo, ref, paths: nil)
+      @repo = repo
+      @sha = git("rev-parse", "--verify", "--end-of-options", "#{ref}^{commit}").strip
+      @rows = []
+      IO.popen(["git", "-C", repo, "cat-file", "--batch"], "r+b") do |io|
+        git("ls-tree", "-rz", @sha).split("\0").each do |entry|
+          meta, path = entry.split("\t", 2)
+          next unless path.match?(%r{\A[^/]+/(lib|app)/.*\.rb\z})
+          next if paths && !paths.include?(path)
+
+          mode, kind, oid = meta.split
+          next unless kind == "blob" && mode.start_with?("100")
+
+          io.puts oid
+          io.flush
+          header = io.gets.split
+          raise "Cannot read #{path}" unless header[1] == "blob"
+
+          text = io.read(Integer(header.last)).force_encoding("UTF-8")
+          raise "Invalid blob boundary" unless io.getc == "\n"
+          next unless paths || text.match?(/#:\s/)
+
+          @rows.concat(Source.new(text, path).rows)
+        end
+      end
+    end
+
+    def git(*args)
+      out, status = Open3.capture2("git", "-C", @repo, *args)
+      raise "git #{args.first} failed" unless status.success?
+      out
+    end
+
+    def inventory = rows.reject { _1[:types].empty? }
+
+    def self.index(rows) = rows.group_by { |r| [r[:path], r[:key]] }
+
+    def self.compare(row, index)
+      return :unresolved unless row[:key]
+      return :unresolved if row[:visibility] == :unknown
+      return :attribute unless row[:kind] == :def
+      candidates = index.fetch([row[:path], row[:key]], [])
+      return :absent if candidates.empty?
+      return :ambiguous unless candidates.one?
+
+      other = candidates.first
+      return :visibility if row[:visibility] != other[:visibility]
+      return :unknown unless row[:digest] && other[:digest]
+
+      row[:digest] == other[:digest] ? :same : :changed
+    end
+  end
+
+  # Compare complete groups so a repeated key cannot overwrite an earlier def.
+  def self.changes(previous, current)
+    group = lambda do |rows|
+      Snapshot.index(rows).transform_values do |definitions|
+        definitions.map { _1.slice(:visibility, :kind, :types, :contracts, :receivers, :digest) }
+      end
+    end
+    before = group.call(previous)
+    after = group.call(current)
+    (before.keys | after.keys).filter_map do |key|
+      next if before[key] == after[key]
+
+      status = if !before.key?(key)
+        :added
+      elsif !after.key?(key)
+        :removed
+      else
+        :changed
+      end
+      {path: key.first, key: key.last, status:, before: before[key], after: after[key]}
+    end
+  end
+
+  def self.contracts
+    files = Dir[File.expand_path("../../lib/sigfactory/contracts/*/*.json", __dir__)]
+    members = files.flat_map do |file|
+      JSON.parse(File.read(file)).fetch("contracts").flat_map { _1.fetch("typed", []) }
+    end
+    direct = Hash.new { |h, k| h[k] = [] }
+    inherited = Hash.new { |h, k| h[k] = [] }
+    members.each do |m|
+      name = m.fetch("name")
+      direct["#{m.fetch('owner')}##{name}"] << m.fetch("type")
+      if m["answered_by"]
+        inherited["#{m['answered_by']}##{name}"] << m.slice("owner", "type", "expands").transform_keys(&:to_sym)
+      end
+    end
+    [direct.transform_values(&:uniq), inherited.transform_values(&:uniq)]
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  previous = nil
+  OptionParser.new do |options|
+    options.on("--previous FILE") { |file| previous = JSON.parse(File.read(file), symbolize_names: true) }
+  end.parse!
+  repo, ref, *targets = ARGV
+  abort "Usage: ruby rails_inline.rb RAILS_REPO REF [TARGET ...]" unless ref
+  source = RailsInline::Snapshot.new(repo, ref)
+  rows = source.inventory
+  paths = rows.map { _1[:path] }.to_set
+  contracts, inherited = RailsInline.contracts
+  rows.each do |row|
+    row[:contracts] = contracts.fetch(row[:key], [])
+    row[:receivers] = inherited.fetch(row[:key], [])
+  end
+  targets.each do |target|
+    snapshot = RailsInline::Snapshot.new(repo, target, paths:)
+    index = RailsInline::Snapshot.index(snapshot.rows)
+    rows.each do |row|
+      (row[:comparisons] ||= {})[snapshot.sha] = RailsInline::Snapshot.compare(row, index)
+    end
+  end
+  report = {commit: source.sha, rows:}
+  if previous
+    report[:previous] = previous.fetch(:commit)
+    prior = previous.fetch(:rows).map { |r| r.merge(visibility: r[:visibility].to_sym, kind: r[:kind]&.to_sym) }
+    report[:changes] = RailsInline.changes(prior, rows)
+  end
+  puts JSON.pretty_generate(report)
+end
