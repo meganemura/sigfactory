@@ -15,6 +15,16 @@ class ClassTestsTest < Minitest::Test
     !tests.scan(text, calls).defs.empty?
   end
 
+  def test_parenthesized_names_keep_their_scope
+    others = { "types.rb" => "module Types; class String; end; end" }
+    ["v.is_a?(T)", "v.kind_of?(T)", "v.instance_of?(T)", "T === v", "case v when T then v end"].each do |guard|
+      ["(String)", "((String))", "(nil; String)"].each do |name|
+        assert held?(guard.sub("T", name), others:), guard
+        refute held?(guard.sub("T", name.sub("String", "::String")), others:), guard
+      end
+    end
+  end
+
   def test_a_test_that_another_class_passes
     [
       "v.is_a?(Time)", "v.is_a?(::Time)", "v.kind_of?(Numeric)", "v.instance_of?(Float)", "Time === v", "case v when Time then v end",

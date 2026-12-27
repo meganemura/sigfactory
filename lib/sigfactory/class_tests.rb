@@ -97,9 +97,22 @@ module Sigfactory
     #: (String) -> bool
     def may?(text) = text.scrub.match?(MAY)
 
+    # A parenthesized sequence tests the value of its last expression.
+    #: (Prism::Node?) -> Prism::Node?
+    def tested_value(node)
+      while node.is_a?(Prism::ParenthesesNode)
+        body = node.body
+        return unless body.is_a?(Prism::StatementsNode)
+
+        node = body.body.last
+      end
+      node
+    end
+
     # The checker may name Module#=== even when Ruby will run an override.
     #: (Prism::Node?) -> bool
     def other_answer?(receiver)
+      receiver = tested_value(receiver)
       (receiver && shadowed?(receiver)) || among?(receiver, EQUALS, @equal)
     end
 
@@ -212,7 +225,7 @@ module Sigfactory
     def passes?(node, rows)
       case node
       when Prism::CallNode
-        asked = node.arguments&.arguments&.first
+        asked = tested_value(node.arguments&.arguments&.first)
         if ASKS.include?(node.name)
           # A bare class name can come from a mixin or a later const_set.
           # In that case the checker's class need not be Ruby's.
@@ -221,14 +234,16 @@ module Sigfactory
           on = node.receiver
           !on.nil? && !on.is_a?(Prism::SelfNode) && ((among?(asked, PASSES, @any) && untyped?(node, rows, (asked if @any)) { _1.receiver_type }) || length?(node, asked, rows))
         elsif node.name == :===
-          return true if scoped?(node.receiver)
+          receiver = tested_value(node.receiver)
+          return true if scoped?(receiver)
 
-          among?(node.receiver, EQUALS, @equal) && untyped?(node, rows) { _1.arguments.last&.last }
+          among?(receiver, EQUALS, @equal) && untyped?(node, rows) { _1.arguments.last&.last }
         else false
         end
       when Prism::CaseNode
         node.conditions.any? do |each|
-          each.conditions.any? do |test|
+          each.conditions.any? do |condition|
+            test = tested_value(condition)
             # A bare name can come from a prepended module.
             scoped?(test) || (test.is_a?(Prism::ConstantReadNode) && shadowed?(test)) || among?(test, EQUALS, @equal)
           end
