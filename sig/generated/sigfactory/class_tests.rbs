@@ -122,6 +122,9 @@ module Sigfactory
     # : (String) -> void
     def constants: (String) -> void
 
+    # : (Prism::Node?) -> bool
+    def scoped?: (Prism::Node?) -> bool
+
     # Whether the node tests a value with no type for a class that another
     # object passes for.
     # @rbs node: Prism::Node
