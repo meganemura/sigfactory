@@ -1930,7 +1930,7 @@ module Sigfactory
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
       targets = {} #: Hash[String, String]
-      PendingAssociations.found(whole, facts.models, targets:).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
+      PendingAssociations.found(whole, facts.models, unknown: false, targets:).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
       targets.each { |member, path| found[Signatures::ASSOCIATION_TARGET + member] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
