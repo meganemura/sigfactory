@@ -1764,7 +1764,13 @@ def self.check_scripts = @check_scripts
           base = Object.const_get("ActiveSupport::CurrentAttributes").singleton_class
           owners = { name: Module, current_instances_key: base, current_instances: base, instance: base, new: Class }
           lookup = Module.instance_method(:instance_method)
+          cached = Kernel.instance_method(:instance_variable_get)
           ObjectSpace.each_object(base).all? do |klass|
+            # Rails memoizes the key. An initializer can set the cache
+            # without overriding the method that normally computes it.
+            key = cached.bind_call(klass, :@current_instances_key)
+            next false if key && !Module.instance_method(:name).bind_call(klass)&.to_sym.equal?(key)
+
             singleton = Kernel.instance_method(:singleton_class).bind_call(klass)
             owners.all? { |name, owner| owner.equal?(lookup.bind_call(singleton, name).owner) }
           end
