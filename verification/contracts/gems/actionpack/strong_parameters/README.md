@@ -5,6 +5,7 @@ What a controller reads from a request: `params`, a raw read with `[]`, and `exp
 ## What it writes
 
 - `ActionController::Base#params` (and `ActionController::API#params` when an API controller is there) gives `ActionController::Parameters`.
+- `Parameters#permit!` keeps the receiver type. Rails inline annotations at `ae2b7b9d31db2833648537b149ad41aeefc6089d` give `self`. The reviewed body discards the results of nested calls and ends in `self`. The signature keeps the optional block of the generated declaration.
 - `Parameters#[]` gives `parameter_value`: a scalar, a nested `Parameters`, an array, or nil.
 - `Parameters#expect` with one symbol gives `scalar_parameter`: one of the permitted scalar classes, and never nil. A missing or blank value raises, and `false` stays.
 - `Parameters#expect` also takes a hash from symbols to lists of symbols. Its result stays untyped because the hash type says neither how many keys it holds nor which lists are empty. One key can give parameters or an array of scalars. Several keys give an array of results.
