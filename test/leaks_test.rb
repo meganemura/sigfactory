@@ -685,6 +685,28 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_guard_review_keeps_the_first_matching_definition_in_inventory_order
+    roots = Sigfactory::Leaks::Roots.new([], [], Set.new, Set.new) { "" }
+    inputs = Sigfactory::Leaks::Inputs.new({}, {}, [], [], [], [], [])
+    claim = Data.define(:name, :owner, :singleton).new("initialize", "Desk", false)
+    body = Data.define(:owner, :path, :line).new("::Desk", "desk.rb", 2)
+    own = Sigfactory::Redefined::Definition.new("desk.rb", 0, 2, ["Desk"], false, ["initialize"], "def", true, true)
+    unrelated = own.with(line: 3, names: ["save"])
+    literal = own.with(line: 4)
+    dynamic = own.with(line: 5, names: nil, label: "define_method")
+    pattern = own.with(line: 6, names: ["save", /init/])
+    inventory = Data.define(:parents, :inventory)
+    check = lambda do |others|
+      judged = inventory.new({ "Desk" => nil }, [own, unrelated, *others])
+      roots.send(:competing_body, claim, judged, inputs, body)
+    end
+    assert_nil check.call([])
+    assert_includes check.call([pattern, literal]), "desk.rb:6"
+    assert_includes check.call([dynamic, literal]), "desk.rb:5"
+    assert_includes check.call([literal, pattern]), "desk.rb:4"
+    assert_includes check.call([own]), "which definition"
+  end
+
   def test_constructor_checks_do_not_cover_other_initializers
     desk = <<~RUBY
       class Desk

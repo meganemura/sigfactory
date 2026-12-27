@@ -892,6 +892,9 @@ module Sigfactory
     # types, followed through the receiver, the arguments that choose the
     # result, the locals, and the branches of the def around it.
     class Roots
+      # @rbs @inventory: Array[Redefined::Definition]?
+      # @rbs @literal: Hash[String, Array[Integer]]
+      # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Results::Result]
       # @rbs @class_tests: ClassTests?
@@ -908,6 +911,8 @@ module Sigfactory
       # @rbs &text: (String) -> String?
       #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
       def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, unmixed = nil, &text)
+        @literal = {}
+        @other = []
         @unmixed = unmixed
         @nested = nested
         @caller_checks = Set.new
@@ -1279,6 +1284,27 @@ module Sigfactory
 
       private
 
+      # Only a single literal can be ruled out here. Preserve the original
+      # order for the first competing definition named in the report.
+      #: (Array[Redefined::Definition], String) -> Array[Redefined::Definition]
+      def possible_definitions(inventory, name)
+        unless @inventory.equal?(inventory)
+          @literal.clear
+          @other.clear
+          inventory.each_with_index do |definition, index|
+            names = definition.names
+            literal = names&.first
+            if names&.size == 1 && literal.is_a?(String)
+              (@literal[literal] ||= []) << index
+            else
+              @other << index
+            end
+          end
+          @inventory = inventory
+        end
+        (@literal.fetch(name, []) + @other).sort.map { inventory.fetch(_1) }
+      end
+
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
       # A module may be prepended indirectly or extend a single receiver.
@@ -1286,7 +1312,7 @@ module Sigfactory
       def competing_body(claim, judged, inputs, result)
         methods = inputs.implementations(result.owner, claim.name, claim.singleton)
         parents = judged.parents
-        candidates = judged.inventory.select do |definition|
+        candidates = possible_definitions(judged.inventory, claim.name).select do |definition|
           # As in ClosedWorld, a prepend contributes its module's own
           # definitions and a computed load contributes the loaded texts.
           if definition.names

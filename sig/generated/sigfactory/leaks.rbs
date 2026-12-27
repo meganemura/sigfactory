@@ -337,6 +337,12 @@ module Sigfactory
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
+      @other: Array[Integer]
+
+      @literal: Hash[String, Array[Integer]]
+
+      @inventory: Array[Redefined::Definition]?
+
       attr_reader caller_checks: Set[[ HandLines::Claim, String ]]
 
       # @rbs calls: Array[Parameters::Call]
@@ -380,6 +386,11 @@ module Sigfactory
       def checked_argument?: (HandLines::Claim, String, Integer) -> bool
 
       private
+
+      # Only a single literal can be ruled out here. Preserve the original
+      # order for the first competing definition named in the report.
+      # : (Array[Redefined::Definition], String) -> Array[Redefined::Definition]
+      def possible_definitions: (Array[Redefined::Definition], String) -> Array[Redefined::Definition]
 
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
