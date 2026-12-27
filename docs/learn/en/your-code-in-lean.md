@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 5: Your own code in Lean"
+title: "sigfactory Case 5: Your own code in Lean"
 ---
 
 ::: summary In this chat
@@ -107,11 +107,6 @@ theorem kinds_hold (code : Code)
 **Sora**: What if somebody makes a rule that overlooks `anything`, and writes a type?
 
 **Haru**: Then the theorem cannot be proved, because after `anything` the value can be of any kind.
-
-::: big accent
-Overlook it,
-and no proof
-:::
 
 ::: unpin
 :::

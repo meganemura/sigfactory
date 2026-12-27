@@ -140,7 +140,7 @@ It runs only where sigfactory is built. So you do not have to install Lean eithe
 **Sora**: So "Verified" does not mean "all of it is right".
 
 **Haru**: Today it means this: for the types of contracts, there are proofs about how they are chosen, how they are taken back, and how we check what reached the RBS. These proofs do not cover every path that generates a type.
-[This document](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md) describes the border in detail. To look inside the proofs, there are the [extra chats on Lean](prove-a-contract.md).
+[This document](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md) describes the border in detail. To look inside the proofs, there are the [sigfactory case studies](prove-a-contract.md).
 
 ::: unpin
 :::

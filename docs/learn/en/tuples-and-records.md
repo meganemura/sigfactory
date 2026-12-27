@@ -1,5 +1,5 @@
 ---
-title: "More RBS · Extra 5: The shape of what is inside"
+title: "RBS Basics 8: The shape of what is inside"
 ---
 
 ::: summary In this chat
@@ -8,7 +8,7 @@ title: "More RBS · Extra 5: The shape of what is inside"
 
 ## 1. Right, and still an error
 
-**Sora**: I wrote a method that returns our best seller: its name, and how many we sold.
+**Mina**: I wrote a method that returns our best seller: its name, and how many we sold.
 
 ::: pin
 ```ruby
@@ -25,7 +25,7 @@ puts count + 1
 ```
 :::
 
-**Sora**: It is an array with a string and an integer in it, so I wrote this RBS.
+**Mina**: It is an array with a string and an integer in it, so I wrote this RBS.
 
 ```rbs
 def best: () -> Array[String | Integer]
@@ -37,13 +37,13 @@ Type `(::String | ::Integer | nil)`
 does not have method `upcase`
 ```
 
-**Sora**: `count + 1` gets the same kind of error.
+**Mina**: `count + 1` gets the same kind of error.
 
-**Sora**: But when I run it, it prints `MUG`.
+**Mina**: But when I run it, it prints `MUG`.
 
 **Haru**: Your type says "an array of some strings or integers". It does not say what is where.
 
-**Sora**: So `name` could be an integer. Or the array could be empty, and `name` could be `nil`.
+**Mina**: So `name` could be an integer. Or the array could be empty, and `name` could be `nil`.
 
 **Haru**: The type is not wrong, but it is too wide. Let's make it narrower.
 
@@ -57,7 +57,7 @@ def best: () -> [String, Integer]
 
 **Haru**: This is a **tuple**: an array with a string first, an integer second, and nothing more.
 
-**Sora**: The errors are gone! `Array[...]` says what is inside, and `[..., ...]` says what is where.
+**Mina**: The errors are gone! `Array[...]` says what is inside, and `[..., ...]` says what is where.
 
 **Haru**: If you return them in the wrong order, `[12, "Mug"]`, that is found too.
 
@@ -72,13 +72,13 @@ as type `[::String, ::Integer]`
 
 ## 3. Records
 
-**Haru**: A hash has a type like that too. It is called a **record**. It has nothing to do with a record in Rails, a row of a table.
+**Haru**: A hash has a type like that too. It is called a **record**. Each key gets its own value type.
 
 ```rbs
 def spec: () -> { color: String, size: Integer }
 ```
 
-**Sora**: "`:color` is a string, and `:size` is an integer." You can read it as it is.
+**Mina**: "`:color` is a string, and `:size` is an integer." You can read it as it is.
 
 **Haru**: Without a record, you write `Hash[type of the keys, type of the values]`.
 But with `Hash[Symbol, String | Integer]`, `spec[:size] + 1` is an error, since it could be a string. With the record, it passes.
@@ -92,7 +92,7 @@ as type `{ :color => ::String,
 :size => ::Integer }`
 ```
 
-**Sora**: `:size` is missing! And how do I write a key that may be missing?
+**Mina**: `:size` is missing! And how do I write a key that may be missing?
 
 **Haru**: Put a `?` in front of it, as for an argument you can leave out.
 
@@ -100,7 +100,7 @@ as type `{ :color => ::String,
 { size: Integer, ?note: String }
 ```
 
-**Sora**: Then `spec[:note]` is a `String?`, because it is `nil` when there is no note.
+**Mina**: Then `spec[:note]` is a `String?`, because it is `nil` when there is no note.
 
 **Haru**: +👍
 
@@ -114,50 +114,38 @@ best.reverse!
 puts best[1] + 1
 ```
 
-**Sora**: After `reverse!` it is `[12, "Mug"]`, so `best[1]` is `"Mug"`. You can't add 1 to that. It crashes!
+**Mina**: After `reverse!` it is `[12, "Mug"]`, so `best[1]` is `"Mug"`. You can't add 1 to that. It crashes!
 
 **Haru**: And what does Steep say?
 
-**Sora**: ...Nothing.
+**Mina**: ...Nothing.
 
 **Haru**: The tuple is the shape at the moment the method returned it. When you reverse it later, Steep still thinks that the second one is an integer.
 The same happens when you call `delete(:size)` on a hash whose type says `{ size: Integer }`.
 
-**Sora**: The type turns into a lie.
+**Mina**: The type turns into a lie.
 
 **Haru**: So use these types for things that you make, return, and then only read. If you want to change what is inside, make a class of your own.
-
-::: big accent
-For things you
-only read
-:::
 
 ::: unpin
 :::
 
-**Sora**: Does sigfactory write tuples and records for me?
+**Mina**: What if I want to return the ticket count and total with names?
 
-**Haru**: Records, yes, if you turn on `infer_types`, the switch from [chat 8 (type inference)](your-own-code.md). For `spec` it writes the same record as we did.
-For `best` it still writes the wide `Array[String | Integer]`.
+**Haru**: Try writing it first. One answer is `def total: (Integer count) -> { count: Integer, yen: Integer }`. If you return just the count, what’s missing?
 
-**Sora**: Does it write a record for every hash like that?
+**Mina**: The `yen` key. Even a free ticket needs it.
 
-**Haru**: No. Only when it can make sure that nobody changes the hash later. That is the trap we just saw. Tuples are still on trial.
-
-**Sora**: And if it can't be sure, it writes a wide type or `untyped`. Better than a lie.
-
-**Haru**: :ok:
-
-::: summary What Sora learned
+::: summary What Mina learned
 - A tuple `[String, Integer]` says what is at each place.
 - A record `{ size: Integer }` says what each key holds. A key that may be missing has a `?` in front.
 - If you change the array or the hash later, the type may no longer fit, and Steep does not notice. Use these types for things you only read.
 :::
 
-**Haru**: That was the last extra chat on RBS. [The syntax page of RBS](https://github.com/ruby/rbs/blob/master/docs/syntax.md) lists every form there is.
+**Haru**: That was the end of RBS Basics. [The syntax page of RBS](https://github.com/ruby/rbs/blob/master/docs/syntax.md) lists every form there is.
 
-**Sora**: I think I can read it now.
+**Mina**: I think I can read it now.
 
-**Sora**: :thanks:
+**Mina**: :thanks:
 
 **Haru**: :thanks:

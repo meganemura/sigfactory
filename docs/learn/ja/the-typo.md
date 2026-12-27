@@ -110,8 +110,9 @@ flowchart TB
 | [第10話（テストと証明）](test-and-proof.md) [第11話（Leanの定理の読み方）](reading-lean.md) [第12話（証明できた範囲）](what-is-proved.md) | Lean をゼロから。sigfactory が何を証明しているか |
 | [第13話（現在の到達点）](how-far.md) [第14話（今後の目標）](the-road.md) | 今どこまで来て、どこへ向かうか |
 | [第15話（エージェントの型を確かめる）](a-promise.md) | エージェントが書いた型を確かめる |
-| RBS 発展編 1 から 5 | RBS のもう少し先。読みたくなったときに |
-| Lean 発展編 1 から 6 | sigfactory の証明を、もっとくわしく |
+| [RBS 基礎編](rbs-first.md) | 型宣言を一つ書くところから |
+| [Lean 基礎編](lean-first.md) | 計算から証明まで |
+| [sigfactory 実例集](prove-a-contract.md) | Rails の契約を証明する |
 
 **ハル**: RBS を知っている人や、早く使ってみたい人は、[第4話（アプリへの導入）](your-app.md) に飛んでもいい。
 入れるかどうかを決めたいなら、[第4話（アプリへの導入）](your-app.md)のあとに [第13話（現在の到達点）](how-far.md) と [第14話（今後の目標）](the-road.md) を読んで。

@@ -113,7 +113,7 @@ interface _Needs_name
 end
 ```
 
-**Haru**: This is a simplified example. `(?)` leaves the arguments open. We do not know the return type either. See [more RBS](interfaces.md) for how to use one.
+**Haru**: This is a simplified example. `(?)` leaves the arguments open. We do not know the return type either. See [interfaces in RBS Basics](interfaces.md) for how to use one.
 
 **Sora**: And if it only calls `name` for a long greeting?
 
@@ -166,7 +166,7 @@ Even before anyone calls the method, sigfactory can give `name` the type `String
 ::: unpin
 :::
 
-**Haru**: Why may sigfactory say so? [Extra 1 on Lean](prove-a-contract.md) and [extra 4 on Lean](pass-it-on.md) explain the proofs about the models.
+**Haru**: Why may sigfactory say so? [A contract](prove-a-contract.md) and [passing arguments](pass-it-on.md) explain the proofs about the models.
 
 ::: summary What Sora learned
 - A call can tell us the class. An error can then appear inside the method.

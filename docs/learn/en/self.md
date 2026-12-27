@@ -1,5 +1,5 @@
 ---
-title: "More RBS · Extra 4: Return self"
+title: "RBS Basics 7: Return self"
 ---
 
 ::: summary In this chat
@@ -8,7 +8,7 @@ You can call `add` on a basket again and again, because `add` returns the basket
 
 ## 1. A chain
 
-**Sora**: I made a basket where you can chain the `add` calls.
+**Mina**: I made a basket where you can chain the `add` calls.
 
 ::: pin
 ```ruby
@@ -39,7 +39,7 @@ Basket.new.add("mug").add("tea")
 
 **Haru**: `add` ends with `self`, the basket itself, so you can call `add` again. What is its RBS?
 
-**Sora**: It returns the basket, so `Basket`.
+**Mina**: It returns the basket, so `Basket`.
 
 ```rbs
 def add: (String item) -> Basket
@@ -57,12 +57,12 @@ GiftBasket.new.add("mug").add("tea").wrap("red")
 Type `::Basket` does not have method `wrap`
 ```
 
-**Sora**: Huh? When I run it, it does get wrapped.
+**Mina**: Huh? When I run it, it does get wrapped.
 
 **Haru**: Yes, because what really comes back is a `GiftBasket`.
 But the RBS says "`add` returns a `Basket`".
 
-**Sora**: So for Steep, it turns into a plain basket as soon as it goes through `add`.
+**Mina**: So for Steep, it turns into a plain basket as soon as it goes through `add`.
 
 **Haru**: Write this instead.
 
@@ -72,11 +72,11 @@ def add: (String item) -> self
 
 **Haru**: In RBS, `self` means "the same type as the object you call it on". `add` on a plain basket returns a `Basket`, and `add` on a gift basket returns a `GiftBasket`.
 
-**Sora**: The error is gone!
+**Mina**: The error is gone!
 
 ## 3. A wrong self is found
 
-**Sora**: What if `add` returned a new basket? Say it ends with `Basket.new` and not with `self`.
+**Mina**: What if `add` returned a new basket? Say it ends with `Basket.new` and not with `self`.
 
 **Haru**: Try it.
 
@@ -87,11 +87,11 @@ Cannot allow method body have type
 type `self`
 ```
 
-**Sora**: But `Basket.new` is a basket too.
+**Mina**: But `Basket.new` is a basket too.
 
 **Haru**: Think of calling `add` on a gift basket.
 
-**Sora**: Oh! It should return a `GiftBasket`, and a plain basket comes back.
+**Mina**: Oh! It should return a `GiftBasket`, and a plain basket comes back.
 
 **Haru**: So it is not `self`. In that case, write `-> Basket`.
 
@@ -106,7 +106,7 @@ type `self`
 def dup: () -> self
 ```
 
-**Sora**: `dup` makes a copy. It doesn't return the object itself, and still it says `self`?
+**Mina**: `dup` makes a copy. It doesn't return the object itself, and still it says `self`?
 
 **Haru**: `self` in RBS is about the type. It means "of the same type", not "the same object". A copy has the same type, so this is right.
 
@@ -118,12 +118,12 @@ def dup: () -> self
 def tap: () { (self) -> void } -> self
 ```
 
-**Sora**: It takes no arguments, and a block. The block gets something of the same type as the object you call it on.
+**Mina**: It takes no arguments, and a block. The block gets something of the same type as the object you call it on.
 What the block returns is not used. And `tap` returns that same type again.
 
 **Haru**: +👏
 
-**Sora**: That's why you can put it in the middle of a chain to look inside.
+**Mina**: That's why you can put it in the middle of a chain to look inside.
 
 ```ruby
 [1, 2].tap { |list| puts list.size }.push(3)
@@ -137,12 +137,12 @@ What the block returns is not used. And `tap` returns that same type again.
 | not use it | `void` |
 | get an object of one class | the name of that class |
 
-::: summary What Sora learned
+::: summary What Mina learned
 - `self` means "the same type as the object you call it on". On a subclass, it is the subclass.
 - With the name of the class, you cannot go on to the methods that only a subclass has.
 - It need not be the same object. The copy from `dup` is `self` too.
 :::
 
-**Sora**: Can a type say even more?
+**Mina**: Can a type say even more?
 
 **Haru**: It can say what is at each place of an array. See [the next chat](tuples-and-records.md).
