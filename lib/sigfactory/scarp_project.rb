@@ -1363,7 +1363,10 @@ module Sigfactory
       digest << "exact joins\0" if @exact_joins
       digest << "answers\0" << @untyped_answers.to_a.join("\0") << "\0"
       changed = {} #: Hash[String, String]
-      Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root).sort.each do |file|
+      files = Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root)
+      # A temporary project can link entire source directories. Globs skip
+      # those, but explicit edits still belong to the checked input.
+      (files | @in_place.keys.select { File.file?(File.join(@root, _1)) }).sort.each do |file|
         next unless @steep.targets.any? { _1.possible_source_file?(Pathname(file)) }
 
         text = source(file)

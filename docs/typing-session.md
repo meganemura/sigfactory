@@ -183,10 +183,18 @@ or a caller passes it as an argument, the tool can repeat the check with
 implicit nil enabled. It reports a new mismatch at that value separately.
 Check the index against the array length or confirm the array cannot be
 empty on that path. If nil is possible, handle it or allow it in the type.
+The review follows chains such as `preferred.first || available.first`.
+Check that at least one list has an element or provide a final default.
+A direct read after `return default if rows.empty?` can use the nonempty
+list. This protects positions `0` and `-1` only, with no intervening statements.
+The review also follows a local variable assigned in an `if` or `unless`
+branch that can reach the return.
 
 A hash lookup can also return nil for a missing key. The draft check
 flags some reads with literal keys on literal hashes and filtered
 collections. Verify that the key is present or handle the missing case.
+For a literal hash, this includes a direct alias that removes a key
+with `clear`, `delete`, `shift` or `replace` before the read.
 The check cannot trace every lookup through branches and local variables.
 
 Where the checker can add a separate test target, it also looks for
