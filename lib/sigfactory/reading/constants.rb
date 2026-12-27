@@ -83,6 +83,7 @@ module Sigfactory
       #: (Prism::Node, Symbol) -> [Hash[String, Array[Line]], bool]
       def writes(root, last)
         lines = {} #: Hash[String, Array[Line]]
+        assignment = /\b#{last}\s*(?:[^\s=\w]{1,2})?=(?![=~>])/
         elsewhere = false
         queue = [[root, [], true]] #: Array[[Prism::Node, Array[String], bool]]
         while (node, nesting, plain = queue.shift)
@@ -91,7 +92,7 @@ module Sigfactory
             next
           elsif node.is_a?(Prism::ConstantWriteNode) && node.name == last && plain
             (lines[[*nesting.reverse, last].join("::").delete_prefix("::")] ||= []) << Line.new(value: node.value, nesting: nesting)
-          elsif written(node) == last || Sources.word(node)&.match?(/\b#{last}\s*(?:[^\s=\w]{1,2})?=(?![=~>])/)
+          elsif written(node) == last || Sources.word(node)&.match?(assignment)
             elsewhere = true
           end
           node.compact_child_nodes.each { |child| queue << [child, nesting, plain && PLAIN.include?(node.class)] }
