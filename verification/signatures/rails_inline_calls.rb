@@ -49,7 +49,36 @@ module RailsInlineCalls
         end
       end
     end
-    {commit: inventory.fetch("commit"), files: files.size, missing:, counts:, methods: hits.sort.to_h}
+    result = {commit: inventory.fetch("commit"), files: files.size, missing:, counts:, methods: hits.sort.to_h}
+    targets = inventory.fetch("rows").flat_map { _1.fetch("comparisons", {}).keys }.uniq
+    unless targets.empty?
+      result[:targets] = targets.to_h { |sha| [sha, by_version(sha, candidates, hits)] }
+    end
+    result
+  end
+
+  # Only uniquely matched sites have an inventory row to compare. Count a
+  # site once, including when several helpers differ or call super.
+  def self.by_version(sha, candidates, hits)
+    bodies = Hash.new(0)
+    local = Hash.new(0)
+    hits.each do |key, totals|
+      row = candidates.fetch(key).first
+      status = row.dig("comparisons", sha) || "unreported"
+      bodies[status] += totals[:sites]
+      next unless status == "same"
+
+      calls = row.dig("local_calls", sha)
+      check = if !calls
+        :not_checked
+      elsif calls.any? { _1["status"] != "same" }
+        :review
+      else
+        :no_difference_found
+      end
+      local[check] += totals[:sites]
+    end
+    {bodies:, local_calls_on_same_body: local}
   end
 end
 
