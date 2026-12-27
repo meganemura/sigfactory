@@ -1939,8 +1939,12 @@ module Sigfactory
           booted_files.include?(definition.path) && definition.settled && owners && owners.one? &&
             owners.all? { classes.include?(_1.delete_prefix("::")) }
         end.group_by(&:path)
+        matchers = response_matchers?(facts, whole)
         replacement = whole.find do |path, text|
-          response_replacement?(text) || replaces_response?(text, known: known.fetch(path, []))
+          blocked = Set.new #: Set[String]
+          stop = response_replacement?(text) || replaces_response?(text, known: known.fetch(path, []), blocked:, matchers:, apart: texts.key?(path) ? {} : whole)
+          blocked.each { |verb| found["#{ResponseReads::OWNER}##{verb}"] ||= path }
+          stop
         end
         found[ResponseReads::RESPONSE] = replacement.first if replacement
       end
@@ -3569,13 +3573,48 @@ module Sigfactory
 
     REQUEST_METHODS = %w[get post process response integration_session create_session copy_session_variables! from_response].freeze #: Array[String]
 
+    # A bare receive(message) need not be a mock matcher. Keep it as
+    # one if the app loads RSpec or can build a mock expectation.
+    #: (Facts, Hash[String, String]) -> bool
+    def response_matchers?(facts, texts)
+      libraries = facts.test_libraries
+      return true if !libraries || libraries.any? { _1.feature.include?("rspec") }
+
+      texts.any? do |path, text|
+        next true if path.start_with?("spec/") || text.match?(/\b(?:RSpec|rspec|allow_any_instance_of|expect_any_instance_of|receive_messages)\b/)
+        next false unless text.match?(/\b(?:allow|expect)\b/)
+
+        tree = Trees.of(text)
+        !tree.success? || Trees.nodes(tree.value).any? do |node|
+          node.is_a?(Prism::CallNode) && !node.receiver && %i[allow expect].include?(node.name)
+        end
+      end
+    end
+
+    # An ordinary method on a separate test class cannot be mixed into
+    # the runner. Keep any reopening, subclass or indirect definition.
+    #: (Prism::DefNode, Prism::ProgramNode, Hash[String, String]) -> bool
+    def separate_test_reader?(node, program, sources)
+      return false if node.receiver || node.name != :response || sources.empty?
+
+      program.statements.body.any? do |statement|
+        next false unless statement.is_a?(Prism::ClassNode) && statement.constant_path.is_a?(Prism::ConstantReadNode)
+        next false unless %w[Minitest::Test ::Minitest::Test].include?(statement.superclass&.slice)
+        next false unless statement.body.is_a?(Prism::StatementsNode) && statement.body.body.include?(node)
+
+        name = /\b#{Regexp.escape(statement.name.to_s)}\b/
+        sources.values.sum { |text| text.scan(name).size } == 1
+      end
+    end
+
     # A nested example group can install a method without naming its
     # class. A module included by that group can define it elsewhere.
-    #: (String, ?known: Array[Redefined::Definition]) -> bool
-    def replaces_response?(text, known: [])
+    #: (String, ?known: Array[Redefined::Definition], ?blocked: Set[String]?, ?matchers: bool, ?apart: Hash[String, String]) -> bool
+    def replaces_response?(text, known: [], blocked: nil, matchers: true, apart: {})
       return false unless text.match?(/\b(?:def|let|subject|define_method|define_singleton_method|alias|alias_method|attr|attr_reader|attr_accessor|stub|stubs|expects|receive|receive_messages)\b/)
 
-      Trees.nodes(Trees.of(text).value).any? do |node|
+      tree = Trees.of(text)
+      Trees.nodes(tree.value).any? do |node|
         case node
         when Prism::DefNode
           # For ordinary defs in loaded application files, replaced_readers
@@ -3584,14 +3623,30 @@ module Sigfactory
             next false if known.any? { _1.line == node.location.start_line && _1.names&.include?(node.name.to_s) }
           end
 
-          REQUEST_METHODS.include?(node.name.to_s)
+          REQUEST_METHODS.include?(node.name.to_s) && !(tree.success? && separate_test_reader?(node, tree.value, apart))
         when Prism::AliasMethodNode
           name = node.new_name
           !name.is_a?(Prism::SymbolNode) || REQUEST_METHODS.include?(name.unescaped)
         when Prism::CallNode
           next false unless %i[let let! subject subject! define_method define_singleton_method alias_method attr attr_reader attr_accessor stub stubs expects receive receive_messages].include?(node.name)
 
+          next false if !matchers && node.name == :receive
+          if %i[attr_reader attr_accessor].include?(node.name) && !node.receiver
+            definitions = known.select { _1.line == node.location.start_line && _1.label == node.name.to_s }
+            attributes = definitions.first&.names
+            next false if definitions.one? && attributes && attributes.all? { _1.is_a?(String) && !REQUEST_METHODS.include?(_1) }
+          end
+
           names = node.arguments&.arguments || []
+          if blocked && %i[stubs expects stub receive].include?(node.name)
+            next true unless names.one?
+
+            method = names.first
+            if (method.is_a?(Prism::SymbolNode) || method.is_a?(Prism::StringNode)) && %w[get post].include?(method.unescaped)
+              blocked << method.unescaped
+              next false
+            end
+          end
           names = names.first(1) unless %i[attr attr_reader attr_accessor].include?(node.name)
           names.any? do |name|
             case name

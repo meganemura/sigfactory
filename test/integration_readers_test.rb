@@ -98,6 +98,75 @@ class IntegrationReadersTest < Minitest::Test
     files.fetch("action_dispatch/integration/runner.rbs").lines.grep(pattern).map(&:strip).sort
   end
 
+  def test_a_reader_on_a_separate_test_class_is_not_the_runners
+    workspace = Sigfactory::Workspace.new(".")
+    source = "class Sample < Minitest::Test\n  def response = 1\nend"
+    extra = { "other.rb" => source }
+    assert workspace.replaces_response?(source)
+    refute workspace.replaces_response?(source, apart: extra)
+    ["class Derived < Sample; end", "class Sample; end", "Other = Sample"].each do |text|
+      assert workspace.replaces_response?(source, apart: extra.merge("second.rb" => text))
+    end
+    ["class Sample < ApplicationIntegrationTest; def response = 1; end",
+     "class Sample < Minitest::Test; class_eval { def response = 1 }; end",
+     "class Sample < Minitest::Test; def object.response = 1; end",
+     "class Sample < Minitest::Test; def response = 1; end; def response = 2"].each do |text|
+      assert workspace.replaces_response?(text, apart: { "other.rb" => text })
+    end
+  end
+
+  def test_a_receive_call_with_a_dynamic_argument_needs_a_matcher_environment
+    workspace = Sigfactory::Workspace.new(".")
+    data = Struct.new(:test_libraries).new([])
+    refute workspace.response_matchers?(data, { "test/helper.rb" => "receive(message)" })
+    assert workspace.response_matchers?(data, { "test/helper.rb" => "allow(self).to receive(message)" })
+    assert workspace.response_matchers?(data, { "spec/p_spec.rb" => "receive(message)" })
+    data.test_libraries = [Struct.new(:feature).new("rspec/mocks")]
+    assert workspace.response_matchers?(data, {})
+  end
+
+  def test_a_mock_keeps_the_other_request_available
+    data = response_facts
+    contracts = Sigfactory::Contracts.shipped
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      Dir.mkdir(File.join(dir, "spec"))
+      path = "spec/request_spec.rb"
+      verbs = lambda do |source|
+        File.write(File.join(dir, path), source)
+        Sigfactory::ResponseReads.verbs(data, contracts, workspace.written_variables([path], data)).sort
+      end
+      assert_equal [:get], verbs.call("Transport.any_instance.stubs(:post).raises")
+      assert_equal [:post], verbs.call("allow(self).to receive(:get)")
+      assert_empty verbs.call("allow(self).to receive(method)")
+      assert_empty verbs.call("stubs(:post); expects(:get)")
+      assert_empty verbs.call("stubs(:response)")
+    end
+  end
+
+  def test_a_stub_of_one_request_does_not_change_the_other_verb
+    workspace = Sigfactory::Workspace.new(".")
+    blocked = Set.new
+    refute workspace.replaces_response?("Transport.any_instance.stubs(:post).raises", blocked:)
+    assert_equal Set["post"], blocked
+    assert workspace.replaces_response?("stubs(method)", blocked:)
+    assert workspace.replaces_response?("allow(self).to receive(:response)", blocked:)
+    assert workspace.replaces_response?("receive(method)", blocked:)
+    refute workspace.replaces_response?("receive(message)", blocked:, matchers: false)
+    assert workspace.replaces_response?("stubs(:process)", blocked:, matchers: false)
+    assert workspace.replaces_response?("stubs(:post, :response)", blocked:)
+  end
+
+  def test_a_known_attribute_list_must_leave_request_methods_alone
+    workspace = Sigfactory::Workspace.new(".")
+    source = "class Parcel\n  NAMES = [:label, :size]\n  attr_accessor *NAMES\nend"
+    known = Sigfactory::Redefined.definitions({ "parcel.rb" => source })
+    assert workspace.replaces_response?(source)
+    refute workspace.replaces_response?(source, known:)
+    changed = source.sub(":label", ":response")
+    assert workspace.replaces_response?(changed, known: Sigfactory::Redefined.definitions({ "parcel.rb" => changed }))
+  end
+
   def test_response_replacements_in_code_and_in_comments
     workspace = Sigfactory::Workspace.new(".")
     refute workspace.response_replacement?("# 日本語\n# stub_const('ActionDispatch', Other)\n")

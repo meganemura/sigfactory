@@ -1379,10 +1379,20 @@ module Sigfactory
 
     REQUEST_METHODS: Array[String]
 
+    # A bare receive(message) need not be a mock matcher. Keep it as
+    # one if the app loads RSpec or can build a mock expectation.
+    # : (Facts, Hash[String, String]) -> bool
+    def response_matchers?: (Facts, Hash[String, String]) -> bool
+
+    # An ordinary method on a separate test class cannot be mixed into
+    # the runner. Keep any reopening, subclass or indirect definition.
+    # : (Prism::DefNode, Prism::ProgramNode, Hash[String, String]) -> bool
+    def separate_test_reader?: (Prism::DefNode, Prism::ProgramNode, Hash[String, String]) -> bool
+
     # A nested example group can install a method without naming its
     # class. A module included by that group can define it elsewhere.
-    # : (String, ?known: Array[Redefined::Definition]) -> bool
-    def replaces_response?: (String, ?known: Array[Redefined::Definition]) -> bool
+    # : (String, ?known: Array[Redefined::Definition], ?blocked: Set[String]?, ?matchers: bool, ?apart: Hash[String, String]) -> bool
+    def replaces_response?: (String, ?known: Array[Redefined::Definition], ?blocked: Set[String]?, ?matchers: bool, ?apart: Hash[String, String]) -> bool
 
     # A commented example of a replacement does not execute. Let the
     # parser identify comments so strings and heredocs remain visible.
