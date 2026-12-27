@@ -1062,18 +1062,22 @@ module Sigfactory
       leaks = [] #: Array[untyped]
       commands = [%w[assumed --json]]
       commands << %w[assumed --leaks --json] unless signature_texts.empty?
-      commands.each do |args|
-        Tempfile.create("sigfactory-assumed") do |file|
-          reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
-          status = reader.run(args)
-          reader.entry_checks.each { |claim, _| report.checked(claim) }
-          return status unless status.zero?
+      # Let the leak pass see the signatures prepared by assumed, then
+      # restore the caller's files even if either pass fails.
+      @workspace.holding_signatures do
+        commands.each do |args|
+          Tempfile.create("sigfactory-assumed") do |file|
+            reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
+            status = reader.run(args)
+            reader.entry_checks.each { |claim, _| report.checked(claim) }
+            return status unless status.zero?
 
-          file.rewind
-          file.each_line do |line|
-            row = JSON.parse(line)
-            report.add(row)
-            (args.include?("--leaks") ? leaks : assumed) << row if inputs
+            file.rewind
+            file.each_line do |line|
+              row = JSON.parse(line)
+              report.add(row)
+              (args.include?("--leaks") ? leaks : assumed) << row if inputs
+            end
           end
         end
       end
