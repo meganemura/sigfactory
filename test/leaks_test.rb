@@ -1063,6 +1063,22 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_only_identified_mailer_calls_supply_a_missing_keyword_observation
+    claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def invite: (room: Integer) -> void\nend\n").first
+    mailers = { ["::Desk", "invite"] => ["::Desk.invite", "::Desk::_Parameterized#invite"] }
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 4, name: "invite", kind: "typed", receiver: "const",
+                                           receiver_type: nil, reached: ["::Desk.invite"], arguments: [], keywords: { "room" => "::Integer" }, spread: nil)
+    check = ->(*calls) { Sigfactory::Leaks.forwarded_keyword?(claim, mailers, calls) }
+    assert check.call(call)
+    assert check.call(call.with(reached: ["::Desk::_Parameterized#invite"]))
+    refute check.call
+    refute check.call(call.with(reached: ["::Other.invite"]))
+    refute check.call(call.with(reached: ["::Desk.invite", "::Other.invite"]))
+    refute check.call(call, call.with(keywords: { "room" => "::String" }))
+    refute check.call(call.with(spread: "**opts"))
+    refute Sigfactory::Leaks.forwarded_keyword?(claim, {}, [call])
+  end
+
   def test_unresolved_calls_must_supply_a_compatible_argument
     claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def draw: (color: Symbol) -> void\nend\n").first
     call = Data.define(:arguments, :keywords, :spread, :placed).new([], { "color" => "::Symbol" }, nil, nil)

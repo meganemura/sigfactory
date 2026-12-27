@@ -38,6 +38,8 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader mailers(): Hash[[ String, String ], Array[String]]
+
       attr_reader dynamic_constants(): bool
 
       attr_reader outside_writes(): Hash[String?, Set[String]]
@@ -74,12 +76,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Array[String] unchecked, Integer rounds) -> instance
-                  | (dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], unchecked: Array[String], rounds: Integer) -> instance
+      def self.new: (Hash[[ String, String ], Array[String]] mailers, bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Array[String] unchecked, Integer rounds) -> instance
+                  | (mailers: Hash[[ String, String ], Array[String]], dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], unchecked: Array[String], rounds: Integer) -> instance
 
-      def self.members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
+      def self.members: () -> [ :mailers, :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
 
-      def members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
+      def members: () -> [ :mailers, :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -240,6 +242,11 @@ module Sigfactory
     def self.of: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
 
     NO_WRITE: String
+
+    # A mailer's instance action receives the class call's keywords.
+    # Only count calls identified by the existing delivery analysis.
+    # : (HandLines::Claim, Hash[[String, String], Array[String]], Array[Parameters::Call]) -> bool
+    def self.forwarded_keyword?: (HandLines::Claim, Hash[[ String, String ], Array[String]], Array[Parameters::Call]) -> bool
 
     UNSEEN: String
 

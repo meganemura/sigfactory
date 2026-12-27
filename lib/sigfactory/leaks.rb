@@ -121,6 +121,7 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     Judged = Data.define(
+      :mailers, #: Hash[[String, String], Array[String]]
       :dynamic_constants, #: bool
       :outside_writes, #: Hash[String?, Set[String]]
       :parents, #: Hash[String, String?]
@@ -652,6 +653,9 @@ module Sigfactory
             writes.each { |at| found << ["unread", at, "check this write or possible change to `#{claim.parameter}` after its entry check"] }
           end
         end
+        if found.one? && found.first.last == UNSEEN && forwarded_keyword?(claim, judged.mailers, judged.seen[1])
+          next []
+        end
         found.uniq.map do |kind, at, what|
           if kind == "rule" && what.start_with?("the value written at ", "the value passed at ") && what.include?("is untyped")
             model = claim.type.split(" & ").first.to_s.delete_prefix("::")
@@ -668,6 +672,19 @@ module Sigfactory
     end
 
     NO_WRITE = "no write of it was read, so a read of it may give nil" #: String
+    # A mailer's instance action receives the class call's keywords.
+    # Only count calls identified by the existing delivery analysis.
+    #: (HandLines::Claim, Hash[[String, String], Array[String]], Array[Parameters::Call]) -> bool
+    def self.forwarded_keyword?(claim, mailers, calls)
+      return false unless claim.kind == "argument" && !claim.singleton && !claim.number
+
+      routes = mailers[["::#{claim.owner}", claim.name]]
+      return false unless routes
+
+      sent = calls.select { _1.name == claim.name && _1.reached.intersect?(routes) }
+      !sent.empty? && sent.all? { _1.kind == "typed" && _1.reached.one? && compatible_slot?(claim, _1) }
+    end
+
     UNSEEN = "no value was compared with it" #: String
 
     #: (HandLines::Claim, Parameters::Call) -> bool
