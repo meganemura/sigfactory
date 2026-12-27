@@ -122,6 +122,15 @@ the result. The command fails on duplicate file paths, an empty file list
 or incomplete call data. Check that the supplied list covers the desired
 scope. The counts describe static sites. They do not measure runtime frequency.
 
+When the inventory includes target revisions, `targets` counts matched sites
+by body comparison for each commit. Missing comparisons count as `unreported`.
+For matching bodies, `local_calls_on_same_body` counts a site once under
+`review` if any reported helper differs, is unresolved or uses `super`.
+Without a local call report it counts under `not_checked`. An empty list
+or matching helpers give `no_difference_found`. Calls outside that search
+still need review. Select the commit the application uses before interpreting
+the counts.
+
 ## Comparing Rails inline comments
 
 Run the inventory against a local Git checkout of Rails. Use a fixed commit
