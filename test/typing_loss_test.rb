@@ -21,6 +21,55 @@ class TypingLossTest < Minitest::Test
     end
   RBS
 
+  def test_nested_losses_in_arguments_and_instance_variables
+    files = { "lib/q.rb" => "class Q; def read(x, label:); @rows = x; end; end" }
+    ["Array[String]", "Hash[Symbol, String]", "[Integer, String]", "{ a: Integer, b: String }", "Array[Array[String]]"].each do |type|
+      source = "class Q\n  @rows: #{type}\n  def read: (#{type}, label: #{type}) -> void\nend\n"
+      before = { "sigfactory/q.rbs" => source }
+      after = { "hand/q.rbs" => source.gsub("String", "untyped") }
+      losses = TypingLoss.report(files, before, after)[:newly_untyped]
+      assert_equal %w[ivar key place], losses.map { _1[:slot].first }.sort, type
+      assert_equal [2, 3, 3], losses.map { _1[:restoring_line][:line] }.sort
+      assert_empty TypingLoss.report(files, after, after)[:newly_untyped]
+    end
+  end
+
+  def test_losing_a_nested_result_uses_matching_positions_and_keys
+    files = { "lib/q.rb" => "class Q; def read = []; end" }
+    ["Array[String]", "Hash[Symbol, String]", "[Integer, String]", "{ a: Integer, b: String }",
+     "Array[Array[String]]", "Array[String]?", "Hash[Symbol, Array[String?]]"].each do |type|
+      source = "class Q\n  def read: () -> #{type}\nend\n"
+      before = { "sigfactory/q.rbs" => source }
+      after = { "hand/q.rbs" => source.sub("String", "untyped") }
+      losses = TypingLoss.report(files, before, after)[:newly_untyped]
+      assert_equal 1, losses.size, type
+      assert_equal 2, losses.first[:restoring_line][:line]
+      assert_empty TypingLoss.report(files, after, before)[:newly_untyped]
+    end
+  end
+
+  def test_partial_overload_losses_are_independent_of_order
+    files = { "lib/q.rb" => "class Q; def read(x) = x; end" }
+    arms = ["(Integer) -> Integer", "(String) -> String"]
+    signatures = ->(types) { "class Q\n  def read: #{types.join(' | ')}\nend\n" }
+    arms.permutation.each do |prior|
+      before = { "sigfactory/q.rbs" => signatures.call(prior) }
+      arms.permutation.each do |current|
+        [nil, "Integer", "String"].each do |lost|
+          written = current.map { |arm| lost ? arm.sub("-> #{lost}", "-> untyped") : arm }
+          after = { "hand/q.rbs" => signatures.call(written) }
+          rows = TypingLoss.report(files, before, after)[:newly_untyped]
+          assert_equal lost ? 1 : 0, rows.size
+          next unless lost
+
+          assert_equal ["result", "(#{lost}) -> untyped"], rows.first[:slot]
+          assert_equal 2, rows.first[:restoring_line][:line]
+          assert_empty TypingLoss.report(files, after, after)[:newly_untyped]
+        end
+      end
+    end
+  end
+
   def test_retry_keeps_nested_reopenings_that_prevent_restoration
     files = { "lib/item.rb" => "module Shop; class Item; def price(n) = n; end; end" }
     before = { "sigfactory/item.rbs" => "class Shop::Item\n  def price: (Integer) -> Integer\nend\n" }
