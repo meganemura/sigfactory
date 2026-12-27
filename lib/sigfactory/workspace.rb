@@ -2344,17 +2344,24 @@ module Sigfactory
       return {} if names.empty?
 
       texts = other_texts([])
+      # Extending an object with a wrapper also gives it the concerns
+      # the wrapper includes. Check each module once, including nested ones.
+      modules = named.select { |_, space| space.kind == "module" }
+      above = modules.keys.to_h { |path| [path, ancestors_of(path, named, settled, Set.new)] }
       names.filter_map do |name|
-        word = /\b#{Regexp.escape(name.split("::").last.to_s)}\b/
-        holds = ->(path) { (above = ancestors_of(path.delete_prefix("::"), named, settled, Set.new)) ? above.include?(name) : false } #: ^(String) -> bool
-        # A page runs on a view, which can extend itself with the module, and
-        # so may the methods of a helper.
-        place = texts.find do |path, text|
-          next text.match?(word) if path.start_with?("app/views/", "app/helpers/") || !%w[.rb .rake].include?(File.extname(path))
+        wrappers = above.filter_map { |path, chain| path if chain&.include?(name) }
+        place = ([name] | wrappers).lazy.filter_map do |carrier|
+          word = /\b#{Regexp.escape(carrier.split("::").last.to_s)}\b/
+          holds = ->(path) { (chain = ancestors_of(path.delete_prefix("::"), named, settled, Set.new)) ? chain.include?(carrier) : false } #: ^(String) -> bool
+          # A page runs on a view, which can extend itself with the module,
+          # and so may the methods of a helper.
+          texts.find do |path, text|
+            next text.match?(word) if path.start_with?("app/views/", "app/helpers/") || !%w[.rb .rake].include?(File.extname(path))
 
-          RouteReach.handed_module?(text, name, &holds)
-        end
-        ["#{name}#params", place.first] if place
+            RouteReach.handed_module?(text, carrier, &holds)
+          end&.first
+        end.first
+        ["#{name}#params", place] if place
       end.to_h
     end
 
