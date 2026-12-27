@@ -169,6 +169,7 @@ module Sigfactory
           when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableAndWriteNode,
                Prism::LocalVariableOrWriteNode, Prism::LocalVariableOperatorWriteNode
             entry.name == parameter.name
+          when Prism::CallNode then HOLDERS.include?(entry.name)
           when Prism::BlockNode then !entry.parameters.nil?
           when Prism::LambdaNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode then true
           else false
