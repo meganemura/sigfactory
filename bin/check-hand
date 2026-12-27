@@ -171,11 +171,13 @@ module CheckHand
     node = unwrapped(node)
     return unless node.is_a?(Prism::HashNode)
 
-    node.elements.map do |entry|
+    # Track only which values are nil, so compact can drop their keys.
+    node.elements.to_h do |entry|
       return unless entry.is_a?(Prism::AssocNode) && entry.value.static_literal?
 
-      literal_key(entry.key) or return
-    end.to_h { |key| [key, true] }
+      key = literal_key(entry.key) or return
+      [key, entry.value.is_a?(Prism::NilNode) ? nil : true]
+    end
   end
 
   def assigned_keys(tables, source)
@@ -184,10 +186,24 @@ module CheckHand
     when Prism::LocalVariableReadNode then tables[source.name]
     when Prism::HashNode then table_keys(source)
     when Prism::CallNode
-      return unless %i[dup clone].include?(source.name) && !source.arguments && !source.block
+      return if source.block
 
       original = unwrapped(source.receiver)
-      tables[original.name]&.dup if original.is_a?(Prism::LocalVariableReadNode)
+      return unless original.is_a?(Prism::LocalVariableReadNode)
+
+      table = tables[original.name] or return
+      if source.name == :merge
+        args = source.arguments&.arguments || []
+        others = args.map { |arg| assigned_keys(tables, arg) or return }
+        return table.merge(*others)
+      end
+      return if source.arguments
+
+      case source.name
+      when :to_h then table
+      when :dup, :clone then table.dup
+      when :compact then table.compact
+      end
     end
   end
 

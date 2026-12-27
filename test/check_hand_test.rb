@@ -494,6 +494,36 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_derived_hash_may_keep_the_default_of_the_original
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        copies = ["h.compact", "h.to_h", "h.merge({})", "h.merge({missing: 4})", "h.dup", "h.clone"]
+        edits = ["", "h.default = 4;", "copy.default = 5;"]
+        cases = copies.product(edits, ["missing", "a", "b"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(copy, edit, key), i|
+          "  def item#{i}; h = {a: 1, b: nil}; h.default_proc = ->(h,k) { 'tea' }; copy = #{copy}; #{edit} copy[:#{key}] || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map do |i|
+          copy, edit, key = cases[i]
+          next if edit.start_with?("copy") || (copy == "h.to_h" && !edit.empty?)
+
+          i + 2 if (key == "missing" && !copy.include?("missing:")) || (key == "b" && copy == "h.compact")
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
   def test_replace_copies_a_default_but_does_not_share_later_writes
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
