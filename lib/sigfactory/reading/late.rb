@@ -183,12 +183,15 @@ module Sigfactory
       #: (Entry, Set[Atom], Classes) { (String) -> bool } -> bool
       def ahead?(entry, on, classes)
         own = entry.itself ? "<#{entry.owner}>" : entry.owner
-        on.any? do |atom|
-          lines(atom, classes).any? do |line|
-            stop = line.index(own) || line.size
-            line.each_with_index.any? { |mark, index| index <= stop && yield(mark) }
+        on.each do |atom|
+          lines(atom, classes).each do |line|
+            line.each do |mark|
+              return true if yield(mark)
+              break if mark == own
+            end
           end
         end
+        false
       end
 
       # The classes and modules in which Ruby looks, in its order, on each
