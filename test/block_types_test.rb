@@ -53,6 +53,7 @@ class BlockTypesTest < Minitest::Test
     end
     valid = "Store.open { |item| item.missing }"
     assert direct.call(valid, call)
+    refute direct.call("assert_raises(NoMethodError) { Store.open { |item| item.missing } }", call)
     refute direct.call(valid, call, call)
     refute direct.call(valid, call.with(kind: "error"))
     refute direct.call(valid, call.with(reached: ["::Other.open"]))
@@ -81,6 +82,11 @@ class BlockTypesTest < Minitest::Test
     assert match.call("with_box { |box| box.label }", "label")
     assert match.call("with_box { |box| assert_equal 1, box.size }", "box.size")
     assert match.call("with_box { |box| assert_raises(Shop::Invalid) { box.read(1) } }", "read")
+    refute match.call("assert_raises(NoMethodError) { with_box { |box| box.label } }", "label")
+    refute match.call("begin; with_box { |box| box.read }; rescue ArgumentError; end", "read")
+    refute match.call("with_box { |box| box.read } rescue nil", "read")
+    refute match.call("def test_read; with_box { |box| box.read }; rescue; end", "read")
+    assert match.call("assert_raises(NoMethodError) { other }; with_box { |box| box.label }", "label")
     refute match.call("with_box { |box| assert_raises { box.read } }", "read")
     refute match.call("with_box { |box| assert_raise(::NoMethodError) { box.label } }", "label")
     refute match.call("with_box { |box| assert_raises(Error, ArgumentError) { box.read } }", "read")

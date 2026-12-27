@@ -152,7 +152,17 @@ module Sigfactory
     # not just somewhere on the same line or in a block of the same name.
     #: (String, Array[String], Integer, Integer, ?source: [String, Array[Parameters::Call]]?) -> bool
     def self.wrapped_call?(text, names, line, column, source: nil)
-      Trees.nodes(Trees.of(text).value).any? do |node|
+      parsed = Trees.of(text)
+      return false unless parsed.success?
+
+      # The exception assertion or rescue can surround the entire call,
+      # including the wrapper. Do not descend into those expressions.
+      queue = [parsed.value] #: Array[Prism::Node]
+      queue.any? do |node|
+        next false if node.is_a?(Prism::RescueModifierNode) || (node.is_a?(Prism::BeginNode) && node.rescue_clause)
+        next false if node.is_a?(Prism::CallNode) && expected_failure?(node)
+
+        queue.concat(node.compact_child_nodes)
         next false unless node.is_a?(Prism::CallNode)
         if source
           target = forwarded_target(node, source[0], source[1])
