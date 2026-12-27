@@ -184,6 +184,12 @@ flags some reads with literal keys on literal hashes and filtered
 collections. Verify that the key is present or handle the missing case.
 The check cannot trace every lookup through branches and local variables.
 
+Where the checker can add a separate test target, it also looks for
+array and hash arguments in extra test sources. It reads these files without
+running them. Their calls can raise review questions but cannot support
+a promise or change the app's diagnostic count. Inspect excluded callers
+manually, including any tests the checker could not add.
+
 Resolve argument and return mismatches. Investigate every untracked value,
 even with a clean diff. Dynamic calls, untyped receivers and declarations
 with no body can hide errors. Keep an uncertain draft outside `sig/` until
