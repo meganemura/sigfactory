@@ -34,6 +34,26 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_a_stopped_checker_can_hide_the_call_site
+    ruby = "class Desk\n  def label(n) = n\nend\n"
+    rbs = "class Desk\n  def label: (String n) -> String\nend\n"
+    ["", "def missing(\n"].each do |tail|
+      status, rows, err, = leaks(ruby, rbs) do |dir|
+        File.write(File.join(dir, "lib/use.rb"), "Desk.new.label(1)\n#{tail}")
+      end
+      assert_equal 0, status, err
+      refute_empty rows
+      if tail.empty?
+        assert_includes rows.map { _1[2] }, "lib/use.rb:1"
+        refute_includes err, "Incomplete leak report"
+      else
+        assert_includes err, "Incomplete leak report"
+        assert_includes err, "Unchecked: lib/use.rb"
+        refute_includes err, "Unchecked: lib/desk.rb"
+      end
+    end
+  end
+
   def test_a_class_object_write_is_not_an_absent_write
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk

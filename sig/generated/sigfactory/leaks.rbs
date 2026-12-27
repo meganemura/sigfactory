@@ -70,14 +70,16 @@ module Sigfactory
 
       attr_reader writers(): Set[[ String, String, bool ]]
 
+      attr_reader unchecked(): Array[String]
+
       attr_reader rounds(): Integer
 
-      def self.new: (bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Array[String] unchecked, Integer rounds) -> instance
+                  | (dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], unchecked: Array[String], rounds: Integer) -> instance
 
-      def self.members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
 
-      def members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the

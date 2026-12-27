@@ -6950,6 +6950,8 @@ module Sigfactory
         project.locals_at(local_notes.notes)
         project.reread_signatures(write_wanted(read.call(reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         asked = [project.results(typed), project.calls(typed) + project.template_calls, project.assignments(typed)] #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+        # Save coverage before the ensure block resets the checker.
+        unchecked = (checked - typed) | project.unchecked_sources(typed) | project.unchecked_templates
         more = {} #: Hash[[String, String, String], Array[String]]
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
@@ -7013,7 +7015,7 @@ module Sigfactory
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
         dynamic_constants = sources.each_value.any? { _1.match?(/\b(?:remove_const|const_missing|const_set|autoload)\b/) }
-        @judged = Leaks::Judged.new(dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        @judged = Leaks::Judged.new(unchecked:, dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

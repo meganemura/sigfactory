@@ -501,7 +501,17 @@ module Sigfactory
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
       end
-      return [[], done.decisions, []] if judged
+      if judged
+        # Inspect the checker that supplied the leak observations before the
+        # original signatures are restored. Keep warnings out of the JSON rows.
+        unchecked = @workspace.judged&.unchecked || []
+        unless unchecked.empty?
+          @err.puts "Incomplete leak report. Could not fully check #{count(unchecked.size, "source file")}. Call sites or writes may be missing."
+          unchecked.each { @err.puts "Unchecked: #{_1}" }
+        end
+        @err.puts "Incomplete leak report. Some types kept changing during inference and were left untyped." if done.bounded
+        return [[], done.decisions, []]
+      end
 
       said = [] #: Array[String]
       unless done.rounds.zero?

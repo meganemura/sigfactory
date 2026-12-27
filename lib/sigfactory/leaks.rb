@@ -137,6 +137,7 @@ module Sigfactory
       :classes, #: Set[String]
       :class_tests, #: ClassTests
       :writers, #: Set[[String, String, bool]]
+      :unchecked, #: Array[String]
       :rounds #: Integer
     )
 

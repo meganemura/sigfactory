@@ -5,6 +5,11 @@ This whole-project report combines the ordinary assumptions with the evidence
 from `assumed --leaks` for handwritten signatures. A signatures pass can take
 as long as a separate leak report. Keep the project unchanged during both passes.
 
+Read standard error alongside the report, including when saving JSON.
+An `Incomplete leak report` warning means some inferred types did not settle or
+the checker could not fully check a Ruby file or template. A missing call site or write
+can leave a claim without evidence. Recheck after fixing the reported files.
+
 Each line gives the source, review status, number of supported types, one
 subject or source location, failure condition and a check. Start at the top.
 If a value might be missing, for example, check the caller that supplies it

@@ -918,6 +918,10 @@ module Sigfactory
     # : (Array[String]) -> Set[[String, Integer, Integer, String]]
     def true_calls: (Array[String]) -> Set[[ String, Integer, Integer, String ]]
 
+    # Report the original paths instead of the generated Ruby wrappers.
+    # : () -> Array[String]
+    def unchecked_templates: () -> Array[String]
+
     # Report gaps in the last check without checking again or rebuilding calls.
     # : (Array[String]) -> Array[String]
     def unchecked_sources: (Array[String]) -> Array[String]

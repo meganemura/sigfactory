@@ -1515,6 +1515,12 @@ module Sigfactory
       found.to_set
     end
 
+    # Report the original paths instead of the generated Ruby wrappers.
+    #: () -> Array[String]
+    def unchecked_templates
+      unchecked_sources(@templates.keys).map { @templates.fetch(_1).path }
+    end
+
     # Report gaps in the last check without checking again or rebuilding calls.
     #: (Array[String]) -> Array[String]
     def unchecked_sources(paths)
