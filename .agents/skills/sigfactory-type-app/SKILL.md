@@ -41,7 +41,8 @@ While it runs, read callers of shared methods first. Trace arguments to their
 producers, then inspect bodies, returns and writes. Draft outside the app.
 
 - Visit every [missing slot](../../../docs/typing-session.md#inventory) once before leak analysis.
-  Draft with evidence or skip with a specific reason. Keep moving through the list.
+  Keep a [private decision](decisions.md) per slot with a Ruby source line, a specific candidate
+  and why you drafted or rejected it. Missing evidence or candidate means untouched.
 - After saving the baseline, apply batches and repeat [draft checks](../../../docs/typing-session.md#draft-checks).
   [Compare each overlay](../../../docs/typing-session.md#comparison) with the original tree.
   Preserve existing types, isolate conflicts and flag gaps in evidence.
