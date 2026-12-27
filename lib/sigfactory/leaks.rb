@@ -522,7 +522,9 @@ module Sigfactory
         found.concat(values(claim, line, roots)) if line
         found << ["unread", nil, UNSEEN] if (line.nil? || (line.agree.zero? && line.open.empty?)) && !%w[other rest relation yield].include?(claim.kind)
         found.concat(unmatched.fetch(claim.name, []).filter_map { |call| missed(claim, call) }) if claim.kind == "argument"
-        said = claim.kind == "yield" ? roots.yields(claim) : rules.of(claim, line)
+        # Compare a relative interface only after resolving its namespace.
+        compared = claim.type.match?(/\A_[A-Z]\w*\z/) && type.start_with?("::") ? guard : claim
+        said = claim.kind == "yield" ? roots.yields(claim) : rules.of(compared, line)
         if claim.kind == "store" && !claim.singleton && said.any? { _1.first == "early" } && roots.guarded_write?(guard, judged.inputs)
           # A constructor refusal about allocation, inheritance or another
           # path is independent of the guard and must survive.
@@ -994,6 +996,10 @@ module Sigfactory
           next %w[true false] if arm.delete_prefix("(").delete_suffix(")") == "bool"
           next arms(arm.delete_suffix("?")) + ["nil"] if arm.end_with?("?")
           next [arm] if arm.start_with?('"', "'") || (arm.start_with?(":") && !arm.start_with?("::"))
+
+          # Keep a standalone interface, including its namespace. Otherwise
+          # two unrelated absolute interface names would both become empty.
+          next [arm] if arm.match?(/\A::(?:[A-Z]\w*::)*_[A-Z]\w*\z/)
 
           # What sigfactory adds to a class with & makes it narrower. One checker
           # writes a union in a list with parentheses and a person without.

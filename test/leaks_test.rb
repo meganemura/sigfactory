@@ -517,6 +517,36 @@ class LeaksTest < Minitest::Test
     assert_includes found.map(&:first), "value of Desk#take"
   end
 
+  def test_the_interface_of_a_forwarded_value_is_resolved_before_comparison
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_reader :page
+        def run = print_page(page)
+        private def print_page(item) = item.print
+      end
+    RUBY
+      interface _Printable
+        def print: () -> void
+      end
+      class Desk
+        attr_reader page: _Printable
+        private def print_page: (_Printable item) -> void
+      end
+    RBS
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), "item of Desk#print_page", found.inspect
+  end
+
+  def test_a_standalone_interface_keeps_its_name
+    rules = Sigfactory::Leaks::Rules
+    assert_empty rules.outside("::_Printable", "::_Printable")
+    assert_equal ["::_Printable"], rules.outside("::_Printable", "_Printable")
+    assert_equal ["::_Printable"], rules.outside("::_Printable", "::_Readable")
+    assert_equal ["::Desk::_Printable"], rules.outside("::Desk::_Printable", "_Printable")
+    assert_equal ["nil"], rules.outside("::_Printable?", "::_Printable")
+    assert_empty rules.outside("::String & ::_Printable", "::String")
+  end
+
   def test_an_escaped_quote_does_not_introduce_a_union
     rules = Sigfactory::Leaks::Rules
     %w[String Integer Symbol nil].each do |name|

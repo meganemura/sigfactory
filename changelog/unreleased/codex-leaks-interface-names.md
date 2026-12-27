@@ -1,0 +1,1 @@
+- Compare standalone interface names in leak checks without discarding the name of an absolute interface.
