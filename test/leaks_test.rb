@@ -850,6 +850,24 @@ class LeaksTest < Minitest::Test
     assert_equal ["the result of Box#raw="], results.uniq
   end
 
+  def test_a_context_sensitive_assignment_still_has_to_check_its_argument
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_accessor :label
+        def clear
+          self.label = {}
+        end
+      end
+    RUBY
+      class Desk
+        def label=: (String value) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    assert_includes found.map(&:first), "value of Desk#label="
+    refute_includes found.map(&:first), "the result of Desk#label="
+  end
+
   def test_an_override_can_return_something_other_than_the_written_value
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"

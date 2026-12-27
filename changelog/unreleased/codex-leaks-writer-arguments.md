@@ -1,0 +1,1 @@
+- Check an attribute writer’s return independently of whether the assignment needs contextual typing. Keep checking the argument.

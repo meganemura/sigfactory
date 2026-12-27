@@ -7078,9 +7078,9 @@ module Sigfactory
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
         end
-        # A gem's callers may rely on contextual typing, so its published
-        # signature stays unchanged. Here we need only the writer's behavior.
-        writers = plain? ? KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors) : kept_arguments
+        # Contextual typing can prevent generating a generic writer signature.
+        # When checking a handwritten one, only the writer's behavior matters.
+        writers = KeptArguments.decide(methods, late, open: Set.new, ancestors: ancestors, booted: ruby_writers(facts))
         # Keeping the input describes one implementation. An override
         # may answer the same call and return an unrelated value.
         writers = writers - methods.filter_map do |method|
