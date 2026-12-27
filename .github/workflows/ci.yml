@@ -71,6 +71,7 @@ jobs:
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
       probes: ${{ steps.paths.outputs.probes }}
+      notes: ${{ steps.paths.outputs.notes }}
       smoke: ${{ steps.paths.outputs.smoke }}
       verified: ${{ steps.paths.outputs.verified }}
     steps:
@@ -97,6 +98,13 @@ jobs:
             git diff -z --name-only --no-renames HEAD^1 HEAD > "$paths"
             tr '\0' '\n' < "$paths"
             if [ -s "$paths" ]; then
+              # A single commit of skill notes has no Ruby refactoring to replay.
+              # A series can contain one even when the final diff is only notes.
+              if grep -zqvP '^\.agents/skills/[a-z0-9-]+/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.md\z' "$paths"; then
+                :
+              elif [ "$?" = 1 ]; then
+                echo "notes=true" >> "$GITHUB_OUTPUT"
+              fi
               # No test reads another workflow than this one.
               unread='^(docs|verification)/|\.md$|^\.github/workflows/(?!ci\.yml$)'
               if ! grep -zqvP "$unread" "$paths"; then
@@ -495,8 +503,10 @@ jobs:
   # change this file, so the verdict counts only when .github/ did not
   # change. The job starts after the probes, which need the machines.
   safe:
-    needs: probes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
+    needs: [changes, probes]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' && !github.event.pull_request.draft &&
+          !(github.event.pull_request.commits == 1 && needs.changes.outputs.notes == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
