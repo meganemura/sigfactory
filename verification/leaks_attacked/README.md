@@ -121,3 +121,9 @@ Where a module or a class below writes the same type to the variable, the row wi
 ## At 978b679c8
 
 Four changes that make the command faster (99e8b05f6, 553866915, 2db995f77, 978b679c8) give the same rows, text for text, as 542930130 before them: the 821 forms of the eight older files, 80 programs of `at_random.rb` (`RSEED` 1 and 2, 40 each), and two copies of the shop, there with `--roots --with-inputs` too. `rows.rb` prints the rows to compare. As a check of the comparison itself, a copy that keeps the old index of names after a site is removed gives other rows for the programs of `at_random.rb`.
+
+## At c640db77c
+
+The changes from 63653260f to dc7013314 make the command faster and give the same rows as before them, on all the form files here and on `at_random.rb` and `at_random_guards.rb`, whose programs have checks at a method's head and before calls, with one file a class.
+
+`one_line.rb` has 29 forms: several defs that start on one line, and the types of block and trailing parameters. At dc7013314 a `yield` in the first of two defs on a line has a row with no place, and the row about `is_a?` stands at the other method. At c640db77c each has its own place, and all 28 broken lines have a row. Types of a block are now told apart by their position, so the closing line may count more types with a leak than before for the same rows.
