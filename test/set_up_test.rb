@@ -99,6 +99,17 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_parent_writes_follow_the_parsed_class_name
+    cli = Sigfactory::CLI.allocate
+    ["", " ", "\n", " # base\n", "\n  # base\n  "].each do |gap|
+      ["attr_writer :user,\n :customer", "attr_accessor :customer", "def reset = @customer = nil",
+       "attr_reader :customer", "attr_writer :another"].each_with_index do |body, i|
+        src = "class ActiveSupport::#{gap}TestCase\n  #{body}\nend"
+        assert_equal i < 3, cli.send(:written_above?, { "test/base.rb" => src }, ["ActiveSupport::TestCase"], "@customer"), src
+      end
+    end
+  end
+
   def test_a_writer_mixed_into_a_controller_must_stay_on_that_controller
     concern = "module Paid; def changes = @order = 1; end"
     owner = "class OrdersController; include Paid; end"
@@ -285,7 +296,7 @@ class SetUpTest < Minitest::Test
 
       # A writer in a separate test base runs after the fixture lookup.
       File.write(File.join(dir, "test/base.rb"), <<~RUBY)
-        class ActiveSupport::TestCase
+        class ActiveSupport:: TestCase
           attr_writer :user,
                       :customer
 
@@ -298,7 +309,7 @@ class SetUpTest < Minitest::Test
       File.write(File.join(dir, "test/test_helper.rb"), "\nrequire_relative 'base'\n", mode: "a")
       File.write(File.join(dir, "test/fixture_reads_test.rb"), example.gsub(/@customer\.(name|nmae)/, "@customer.upcase"))
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      refute_match(%r{^test/fixture_reads_test\.rb:.*upcase}, out, out + err)
+      assert_empty out.lines.grep(%r{^test/fixture_reads_test\.rb:}), out + err
     end
   end
 
