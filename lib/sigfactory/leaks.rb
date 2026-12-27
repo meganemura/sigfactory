@@ -508,6 +508,18 @@ module Sigfactory
         # The comparison at the attribute's column concerns storage only.
         accessor = %w[reader writer].include?(claim.kind)
         line = seen[[claim.path, claim.line, claim.column, claim.subject]] unless accessor
+        # A shared overload result needs no choice of argument list. Require
+        # every observed exit to match, then keep the ordinary rule checks.
+        if claim.kind == "other" && claim.subject.start_with?("the result of ")
+          siblings = claims.select { _1.path == claim.path && _1.subject == claim.subject }
+          if siblings.size > 1 && siblings.all? { _1.type == claim.type }
+            exits = HandLines.return_sites(roots.method_sites(claim))
+            if !exits.empty? && exits.all? { |_, _, given| given == claim.type }
+              line = HandLines.observed(claim.path, claim.line, claim.column, claim.type, claim.subject, exits)
+              claim = claim.with(kind: "result")
+            end
+          end
+        end
         role = claim.kind
         claim = claim.with(kind: role == "reader" ? "result" : "argument") if accessor
         type = resolved.fetch([claim.path, claim.line, claim.column], "")

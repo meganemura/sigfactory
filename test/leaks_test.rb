@@ -537,6 +537,47 @@ class LeaksTest < Minitest::Test
     refute_includes found.map(&:first), "item of Desk#print_page", found.inspect
   end
 
+  def test_overload_results
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def ready?(flag)
+          return false if flag
+          true
+        end
+      end
+    RUBY
+      class Desk
+        def ready?: (String flag) -> bool | (Integer flag) -> bool
+      end
+    RBS
+    assert_equal 0, status, err
+    refute_includes found.map(&:first), "the result of Desk#ready?", found.inspect
+    assert_includes found.map(&:first), "flag of Desk#ready?"
+  end
+
+  def test_overload_results_keep_mixed_promises_and_unchecked_exits
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        def mixed(flag) = true
+        def uncertain(flag)
+          return flag if flag
+          false
+        end
+        def wrong(flag) = "no"
+      end
+    RUBY
+      class Desk
+        def mixed: (String flag) -> bool | (Integer flag) -> Integer
+        def uncertain: (String flag) -> bool | (Integer flag) -> bool
+        def wrong: (String flag) -> bool | (Integer flag) -> bool
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[mixed uncertain wrong].each do |name|
+      assert_includes found.map(&:first), "the result of Desk##{name}", found.inspect
+    end
+  end
+
   def test_a_standalone_interface_keeps_its_name
     rules = Sigfactory::Leaks::Rules
     assert_empty rules.outside("::_Printable", "::_Printable")
