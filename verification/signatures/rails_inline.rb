@@ -47,26 +47,29 @@ module RailsInline
       end
       row = {path: @path, line: node.location.start_line, key:, visibility:, kind:, types:, invalid:}
       @rows << row
-      row[:sends] = sends(node) if @local_calls && kind == :def
+      row[:sends], row[:uses_super] = sends(node) if @local_calls && kind == :def
       row[:digest] = TreeDigest.of(node, @encoding) if kind == :def
     rescue TreeDigest::Unknown => e
       row[:reason] = e.message
     end
 
-    # Retain only names. A block can change self, so these are candidates.
+    # Keep super separate from a method named super. A block can change self, so these are candidates.
     def sends(node)
       stack = node.compact_child_nodes
       names = []
+      uses_super = false
       until stack.empty?
         child = stack.pop
         next if Prism::DefNode === child || Prism::ClassNode === child || Prism::ModuleNode === child
 
-        if Prism::CallNode === child && (!child.receiver || Prism::SelfNode === child.receiver)
+        if Prism::SuperNode === child || Prism::ForwardingSuperNode === child
+          uses_super = true
+        elsif Prism::CallNode === child && (!child.receiver || Prism::SelfNode === child.receiver)
           names << child.name
         end
         stack.concat(child.compact_child_nodes)
       end
-      names.uniq
+      [names.uniq, uses_super]
     end
 
     def statements(node, owner, eigen, hidden, access)
@@ -224,6 +227,7 @@ module RailsInline
     result = []
     until queue.empty?
       caller, depth = queue.shift
+      result << {key: caller.fetch(:key), depth: depth + 1, status: :super} if caller[:uses_super]
       caller.fetch(:sends).each do |name|
         key = "#{owner}##{name}"
         next unless seen.add?(key)
@@ -314,7 +318,7 @@ if $PROGRAM_NAME == __FILE__
       end
     end
   end
-  rows.each { _1.delete(:sends) } if local_calls
+  rows.each { _1.delete(:sends); _1.delete(:uses_super) } if local_calls
   report = {commit: source.sha, rows:}
   if previous
     report[:previous] = previous.fetch(:commit)
