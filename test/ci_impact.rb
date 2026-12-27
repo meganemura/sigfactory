@@ -48,8 +48,22 @@ module CIImpact
       paths.none? { _1.start_with?("test/") && _1.end_with?(".rb") && File.file?(_1) }
   end
 
+  # Only the unit suite can narrow here. The probe command itself must
+  # still run on every case. Keep its callers and the review queue that
+  # consumes its changes, even when those tests are slow.
+  PROBE_TESTS = %w[test/probe_tool_test.rb test/probe_mutate_test.rb test/probe_variants_tool_test.rb
+                   test/queue_tool_test.rb].freeze
+
+  def self.full_tests?(paths)
+    if paths.include?("bin/probe") && (paths - PROBE_TESTS - %w[bin/probe .github/workflows/reviews.yml]).empty?
+      return false if (PROBE_TESTS + ["bin/probe"]).all? { File.file?(_1) }
+    end
+    full?(paths)
+  end
+
   def self.tests(paths, files, times)
     direct = ChangedTests.among(paths, files)
+    direct |= PROBE_TESTS if paths.include?("bin/probe")
     slow = times.filter_map { |name, seconds| name.split("#").first if seconds >= 5 }.uniq
     files.select do |file|
       next true if direct.include?(file) || CHECKS.include?(File.basename(file, "_test.rb"))
@@ -80,15 +94,14 @@ end
 if $PROGRAM_NAME == __FILE__
   command = ARGV.fetch(0)
   paths = CIImpact.changed
-  full = CIImpact.full?(paths)
   case command
   when "bin/test"
     files = Dir["test/**/*_test.rb"].reject { _1.include?("/fixture/") }.sort
-    selected = full ? [] : CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
+    selected = CIImpact.full_tests?(paths) ? [] : CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
   when "bin/probe"
     abort "expected test/probes" unless ARGV.pop == "test/probes"
     files = Dir["test/probes/**/*cases*.rb"].sort
-    selected = (full || File.exist?("test/probes/.probeignore")) ? [] : CIImpact.probes(paths, files)
+    selected = (CIImpact.full?(paths) || File.exist?("test/probes/.probeignore")) ? [] : CIImpact.probes(paths, files)
   else
     abort "unknown command"
   end

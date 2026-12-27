@@ -4,6 +4,20 @@ require "test_helper"
 require_relative "ci_impact"
 
 class CIImpactTest < Minitest::Test
+  def test_probe_changes_keep_all_probes_and_the_tools_that_read_their_results
+    [%w[bin/probe], %w[bin/probe test/probe_tool_test.rb], %w[bin/probe .github/workflows/reviews.yml]].each do |paths|
+      assert CIImpact.full?(paths)
+      refute CIImpact.full_tests?(paths)
+      files = CIImpact::PROBE_TESTS + %w[test/shop_test.rb]
+      selected = CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
+      assert_equal CIImpact::PROBE_TESTS, selected
+    end
+    %w[lib/sigfactory/cli.rb test/shop_facts.rb test/fixture/shop/Gemfile test/test_helper.rb
+       test/probes/places/cases.rb .github/workflows/ci.yml test/definitions_test.rb].each do |path|
+      assert CIImpact.full_tests?(["bin/probe", path]), path
+    end
+  end
+
   def test_shared_inputs_and_missing_evidence_keep_everything
     assert CIImpact.full?([])
     refute CIImpact.full?(CIImpact::TOOLING)
