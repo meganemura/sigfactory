@@ -25,6 +25,7 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 - Head changes invalidate evidence. Recheck overlaps and confirm the draft run is registered for the batch head before marking it ready.
 - Verify skips. Require the full ready run for that head, never a draft gate or a missing or pending check.
 - A green run can use a stale base. Find the tested merge SHA in the checkout log. Compare its tree with the intended result and its first parent with current main. Resolve drift and verify the combined changes before landing.
+- Changes to shipped contracts can alter the exact assumption count even when they touch different files. With the Shop bundle installed, check the proposed merge with `SIGFACTORY_FIXTURE=required bundle exec ruby bin/test test/shop_test.rb -n /test_check_counts_the_reads/`. Confirm the test ran. If the count changes, compare the individual entries from `sigfactory assumed` on both revisions before updating the expectation. Keep the exact assertion.
 
 ## Ordering simultaneous changes
 
