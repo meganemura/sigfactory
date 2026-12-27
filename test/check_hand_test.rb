@@ -144,6 +144,26 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_array_choices_at_a_draft_return
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/picker.rbs", "class Picker\nend\n")
+        methods = %w[first last sample min max].product(["[1] - [1]", "[1]", "[1].select { false }", "[1].drop(1)"])
+        draft = methods.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = methods.map.with_index { |(pick, list), i| "  def item#{i} = (#{list}).#{pick}" }
+        File.write("sig/hand/picker.rbs", ["class Picker", *draft, "end"].join("\n"))
+        File.write("lib/picker.rb", ["class Picker", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = methods.each_index.reject { |i| methods[i].last == "[1]" }.map { |i| i + 2 }
+        assert_equal expected, out.string.scan(/picker\.rb:(\d+):\d+: Review Array#/).flatten.map(&:to_i).sort, out.string
+        refute_includes out.string, "[error]"
+      end
+    end
+  end
+
   def test_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

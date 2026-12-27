@@ -84,15 +84,33 @@ module CheckHand
     end
   end
 
-  # Only recheck arguments of draft methods that receive Array#sample.
-  # The global switch also affects unrelated calls such as Hash#[].
-  def sample_sites(text, calls, names)
-    samples = calls.select { |c| c.reached.include?("::Array#sample") && c.arguments.empty? }.map(&:line).to_set
-    return [] if samples.empty?
+  PICKS = %w[first last sample min max].freeze
 
+  # Compare only values that cross a handwritten boundary. The global
+  # switch also affects unrelated calls such as Hash#[].
+  def pick_name(value, picks)
+    return unless value.is_a?(Prism::CallNode) && !value.arguments && !value.block
+    return unless picks.include?([(value.message_loc || value.location).start_line, value.name.to_s])
+    return if literal_choice?(value.receiver)
+
+    value.name
+  end
+
+  def pick_sites(text, calls, names, results, picks)
     targets = calls.select { |c| c.reached.any? { names.include?(_1) } }.to_set { [_1.line, _1.name] }
     nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value)
-    sites = []
+    sites = {}
+    bodies = results.select do |r|
+      r.owner && names.include?("::#{r.owner.delete_prefix("::")}#{r.singleton ? "." : "#"}#{r.name}")
+    end.to_set { [_1.line, _1.name] }
+    nodes.grep(Prism::DefNode).each do |node|
+      next unless bodies.include?([node.location.start_line, node.name.to_s])
+      next unless node.body.is_a?(Prism::StatementsNode)
+
+      last = node.body.body.last
+      name = pick_name(last, picks) or next
+      sites[[node.name_loc.start_line, node.name_loc.start_column, "Ruby::MethodBodyTypeMismatch"]] = name
+    end
     nodes.grep(Prism::StatementsNode).each do |statements|
       locals = {}
       statements.body.each do |statement|
@@ -106,10 +124,8 @@ module CheckHand
           arguments = node.arguments&.arguments || []
           arguments.flat_map { |a| a.is_a?(Prism::KeywordHashNode) ? a.elements.grep(Prism::AssocNode).map(&:value) : [a] }.each do |arg|
             pick = arg.is_a?(Prism::LocalVariableReadNode) ? locals[arg.name] : arg
-            next unless pick.is_a?(Prism::CallNode) && pick.name == :sample && samples.include?((pick.message_loc || pick.location).start_line)
-            next if literal_choice?(pick.receiver)
-
-            sites << [arg.location.start_line, arg.location.start_column]
+            name = pick_name(pick, picks) or next
+            sites[[arg.location.start_line, arg.location.start_column, "Ruby::ArgumentTypeMismatch"]] = name
           end
         end
         locals[statement.name] = statement.value if statement.is_a?(Prism::LocalVariableWriteNode)
@@ -128,15 +144,17 @@ module CheckHand
 
   # A possible empty list is a question for the author. Keep the normal
   # diagnostics, including the application's own nil policy, unchanged.
-  def review_samples(root, project, draft, calls, diagnostics)
-    return [] unless calls.any? { _1.name == "sample" }
+  def review_picks(root, project, draft, calls, results, diagnostics)
+    return [] if draft.empty? || calls.none? { PICKS.include?(_1.name) }
 
     names = draft.to_set { |owner, kind, name| "#{owner}#{kind == :singleton ? "." : "#"}#{name}" }
     sites = {}
+    by_path = results.group_by(&:path)
     calls.group_by(&:path).each do |path, rows|
-      next unless rows.any? { _1.name == "sample" }
+      picks = rows.select { |c| PICKS.include?(c.name) && c.arguments.empty? && c.reached.include?("::Array##{c.name}") }.to_set { [_1.line, _1.name] }
+      next if picks.empty?
 
-      places = sample_sites(Sigfactory::Inputs.text(File.join(root, path)), rows, names)
+      places = pick_sites(Sigfactory::Inputs.text(File.join(root, path)), rows, names, by_path.fetch(path, []), picks)
       sites[path] = places unless places.empty?
     end
     return [] if sites.empty?
@@ -144,10 +162,10 @@ module CheckHand
     existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
     project.returning_nil(true)
     project.diagnostics(sites.keys).filter_map do |d, _|
-      next unless sites[d.path]&.include?([d.line, d.column]) && !existing.include?([d.path, d.line, d.column])
-      next unless d.id == "Ruby::ArgumentTypeMismatch" && d.message.include?("nil")
+      next if existing.include?([d.path, d.line, d.column]) || !d.message.include?("nil")
+      name = sites.dig(d.path, [d.line, d.column, d.id]) or next
 
-      "#{d.path}:#{d.line}:#{d.column}: Review Array#sample: can the list be empty? With implicit nil: #{d.message}"
+      "#{d.path}:#{d.line}:#{d.column}: Review Array##{name}: can the list be empty? With implicit nil: #{d.message}"
     end.uniq
   end
 
@@ -181,7 +199,8 @@ module CheckHand
       diagnostics = project.diagnostics
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
-      lines = Sigfactory::HandLines.of(hand, project.results(files), project.assignments(files), calls) do |path|
+      results = project.results(files)
+      lines = Sigfactory::HandLines.of(hand, results, project.assignments(files), calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
@@ -191,9 +210,9 @@ module CheckHand
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
       unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
-      reviews = review_samples(root, project, draft, calls, diagnostics)
+      reviews = review_picks(root, project, draft, calls, results, diagnostics)
       reviews.each { out.puts _1 }
-      err.puts "#{reviews.size} possible nil arguments to review." unless reviews.empty?
+      err.puts "#{reviews.size} possible nil values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \

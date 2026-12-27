@@ -148,10 +148,11 @@ a setup or parsing problem. Exit 3 means no diagnostics but incomplete
 evidence. Treat any unexpected exit or missing summary as a failed run.
 If a file was skipped or the checker stopped, fix that first.
 
-An exit of 3 can also mean that a sampled argument needs review.
-When a checked call passes an array sample to a draft method, directly
+An exit of 3 can also mean that an array element needs review.
+When a draft method returns the result of `first`, `last`, `sample`, `min` or
+`max` on an array, or a caller passes that result to it directly
 or through a local variable, the tool can repeat the check with implicit
-nil enabled. It reports a new argument mismatch at that value separately.
+nil enabled. It reports a new type mismatch at that value separately.
 Check that the array cannot be empty on that path. If it can, handle the
 empty case before the call or check that the method accepts nil. This
 review does not establish whether a particular array is empty.

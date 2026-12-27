@@ -101,7 +101,7 @@ diff -u "$work/before" "$work/after"
 
 Read the summary on stderr for each run. Exit 1 means diagnostics were
 found, including existing ones. Exit 3 means no ordinary diagnostics but incomplete
-evidence or a possible nil argument to review. Review each untracked declaration, including aliases and overloads.
+evidence or a possible nil value to review. Review each untracked declaration, including aliases and overloads.
 A `self?.` declaration covers both the class and instance method. Check
 that the report has evidence for each side.
 If a run fails to load the project or
