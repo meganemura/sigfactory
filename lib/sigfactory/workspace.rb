@@ -7,6 +7,7 @@ require "json"
 require "open3"
 require "pathname"
 require "rbconfig"
+require_relative "response_reads"
 require_relative "argument_answers"
 require_relative "assigned"
 require_relative "baseline"
@@ -1488,6 +1489,9 @@ module Sigfactory
       mailer = outlines.any? { _1.superclass&.path&.delete_prefix("::") == Signatures::MAILER_BASE }
       library = mailer ? Signatures::LIBRARY_CLASSES + Signatures::MAILER_CLASSES : Signatures::LIBRARY_CLASSES
       named = library.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
+      if checked.any? { _1.start_with?("test/", "spec/") } && !known.call("ActionDispatch::TestResponse")
+        named << Facts::Reference.new(path: "::ActionDispatch::TestResponse", nesting: none)
+      end
       # A parameter that is handed a value of a request may hold a file.
       named << Facts::Reference.new(path: "::#{RequestValues::UPLOAD}", nesting: none) if !declared.declared?(RequestValues::UPLOAD) && sources.any? { !RequestValues.of(_1).empty? }
       # A block that a loader runs with a class it loads names the class in a
@@ -1496,7 +1500,7 @@ module Sigfactory
       loaded = (sources + other_texts(checked).values).flat_map { LoadedBlocks.paths(_1) }.uniq.reject { declared.declared?(_1) || defined.include?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       own = declared.names.select { declared.own?(_1) }
       opened = (outlined.reject { declared.declared?(_1) } | own).map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
-      members = @contracts.flat_map(&:typed)
+      members = @contracts.flat_map(&:typed).reject { _1.owner == ResponseReads::OWNER }
       # A member made for each value of the app names its owner with a key,
       # such as a model of the app, which the app's own code already names.
       # A guard and a name a library answers name their owner and the
@@ -1922,7 +1926,16 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+
       later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
+
+      # The runner reads a session slot. A replacement of the session,
+      # its response or the factory invalidates only the result.
+      if facts.check_tests
+        replacement = whole.find { |_, text| RESPONSE_REPLACEMENT.match?(text) || replaces_response?(text) }
+        found[ResponseReads::RESPONSE] = replacement.first if replacement
+      end
+
       found[ClosedWorld::MIXED] = later unless later.empty?
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
@@ -2601,6 +2614,16 @@ module Sigfactory
       requests.flat_map(&:premises).map { _1.key.sub(/@\d+\z/, "") }.uniq.each do |body|
         owner, _, name = body.rpartition(body.include?("#") ? "#" : ".")
         asked << [name, body.include?("#") ? owner : "#{owner}#{Signatures::SINGLETON}", RequestValues::METHOD, false]
+      end
+      if facts.check_tests
+        forwarders = @contracts.select { _1.forwards.include?(ResponseReads::FORWARD) }
+        forwarders.flat_map(&:premises).each do |premise|
+          body = premise.key.sub(/@\d+\z/, "")
+          owner, _, name = body.rpartition(body.include?("#") ? "#" : ".")
+          asked << [name, body.include?("#") ? owner : "#{owner}#{Signatures::SINGLETON}", ResponseReads::RESPONSE, false]
+        end
+        asked << ["response", "ActionDispatch::Integration::Session", ResponseReads::RESPONSE, false]
+        asked << ["response", "ActionDispatch::Integration::Runner", ResponseReads::RESPONSE, false]
       end
       # The content of a rich text comes from what its coder runs.
       Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER, false] } if Signatures.rich_texts?(facts)
@@ -3439,6 +3462,7 @@ module Sigfactory
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
     end
 
+
     # A checked Rails mailbox group answers process itself. A different
     # body of it or describe can instead run the block on a mailer.
     #: (Array[Outline::Namespace], Hash[String, String], Array[Redefined::Definition]) -> Set[String]
@@ -3523,6 +3547,53 @@ module Sigfactory
       end
       nil
     end
+
+    REQUEST_METHODS = %w[get post process response integration_session create_session copy_session_variables! from_response].freeze #: Array[String]
+
+    # A nested example group can install a method without naming its
+    # class. A module included by that group can define it elsewhere.
+    #: (String) -> bool
+    def replaces_response?(text)
+      return false unless text.match?(/\b(?:def|let|subject|define_method|define_singleton_method|alias|alias_method|attr|attr_reader|attr_accessor|stub|stubs|expects|receive|receive_messages)\b/)
+
+      Trees.nodes(Trees.of(text).value).any? do |node|
+        case node
+        when Prism::DefNode then REQUEST_METHODS.include?(node.name.to_s)
+        when Prism::AliasMethodNode
+          name = node.new_name
+          !name.is_a?(Prism::SymbolNode) || REQUEST_METHODS.include?(name.unescaped)
+        when Prism::CallNode
+          next false unless %i[let let! subject subject! define_method define_singleton_method alias_method attr attr_reader attr_accessor stub stubs expects receive receive_messages].include?(node.name)
+
+          names = node.arguments&.arguments || []
+          names = names.first(1) unless %i[attr attr_reader attr_accessor].include?(node.name)
+          names.any? do |name|
+            case name
+            when Prism::SymbolNode, Prism::StringNode then REQUEST_METHODS.include?(name.unescaped)
+            else true
+            end
+          end
+        else false
+        end
+      end
+    end
+
+    # Session.new and reading @response.body leave the slot alone. A
+    # different session class or another writer can change its contents.
+    RESPONSE_REPLACEMENT = /
+      @(?:response\b(?!\.\w)|integration_session\b)
+      | \b(?:APP_SESSIONS|TestResponse|integration_session|create_session|from_response)\b
+      | \bIntegration\s*::\s*(?:Session|Runner)\b (?! \.new\b )
+      | \b(?:class|module)\s+(?:::)?(?:\w+\s*::\s*)*ActionDispatch\b
+      | \bActionDispatch\b(?:\s|\\\n|\#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))
+      | (?<!:)[:'"]ActionDispatch\b
+      | \b(?:const_set|autoload)\b
+      | \bstub_const\b (?! \s* \(? \s* (?:
+          ["'] (?:(?!ActionDispatch\b)[A-Z]\w*::)* (?!ActionDispatch\b)[A-Z]\w* ["']
+        | (?:[A-Z]\w*::)* [A-Z]\w* \s*,\s* :(?!ActionDispatch\b)[A-Z]\w*
+      ) \s*, )
+    /x #: Regexp
+
 
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what

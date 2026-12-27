@@ -166,6 +166,77 @@ class DefinitionsTest < Minitest::Test
     refute override.call('RSpec.shared_context("extra") { def title = 42 }')
   end
 
+  def test_request_helpers_must_still_answer_the_session
+    source = <<~RUBY
+      module ActionDispatch
+        module Integration
+          module RequestHelpers
+            def get(path, **args) = process(:get, path, **args)
+            def post(path, **args) = process(:post, path, **args)
+          end
+          class Session
+            include RequestHelpers
+          end
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    check = ->(verb) { definitions.running("ActionDispatch::Integration::RequestHelpers##{verb}@0", @file, source, @dir).first }
+    session = scope.const_get("ActionDispatch::Integration::Session")
+    assert_equal "active", check.call(:get)
+    assert_equal "active", check.call(:post)
+    session.alias_method(:get, :post)
+    assert_equal "displaced", check.call(:get)
+    assert_equal "active", check.call(:post)
+    session.remove_method(:get)
+    assert_equal "active", check.call(:get)
+    session.send(:private, :get)
+    assert_equal "displaced", check.call(:get)
+    session.send(:public, :get)
+    # Ruby keeps a visibility entry owned by Session.
+    assert_equal session, session.public_instance_method(:get).owner
+    assert_equal "displaced", check.call(:get)
+    session.remove_method(:get)
+    assert_equal "active", check.call(:get)
+    session.prepend(Module.new { def post(*) = nil })
+    assert_equal "active", check.call(:get)
+    assert_equal "displaced", check.call(:post)
+  end
+
+  def test_response_factories_need_both_constructors
+    source = <<~RUBY
+      module ActionDispatch
+        module Integration
+          class Session
+          end
+        end
+        class TestResponse
+          def self.from_response(response)
+            new response.status, response.headers, response.body
+          end
+        end
+      end
+    RUBY
+    scope = Module.new
+    scope.module_eval(source, @file, 1)
+    definitions = Sigfactory::Definitions.dup
+    definitions.define_singleton_method(:constant) { |name| scope.const_get(name, false) }
+    check = -> { definitions.running("ActionDispatch::TestResponse.from_response@0", @file, source, @dir) }
+    assert_equal ["active", nil], check.call
+    %w[TestResponse Integration::Session].each do |name|
+      klass = scope.const_get("ActionDispatch::#{name}")
+      klass.define_singleton_method(:new) { 1 }
+      assert_equal "displaced", check.call.first, name
+      klass.singleton_class.remove_method(:new)
+      assert_equal ["active", nil], check.call
+    end
+    scope.const_get("ActionDispatch::Integration::Session").const_set(:ActionDispatch, Module.new)
+    assert_equal "displaced", check.call.first
+  end
+
   def test_expectation_target_constants_cannot_be_shadowed_inside_the_factory
     source = <<~RUBY
       module RSpec

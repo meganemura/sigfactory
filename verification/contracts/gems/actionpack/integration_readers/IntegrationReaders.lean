@@ -112,6 +112,49 @@ theorem nil_before_a_request : (run fresh [.read]).2 = [none] := rfl
 /-- After reset both are nil again. -/
 theorem nil_after_reset (path : Nat) : (run fresh [.request path, .reset, .read]).2 = [none] := rfl
 
+/-- Track just the last completed response, independently of how the
+    runner makes and replaces sessions. A read preserves the value. -/
+def responseReads (last : Option Nat) : List Call → List (Option Nat)
+  | [] => []
+  | .request path :: rest => responseReads (some path) rest
+  | .reset :: rest => responseReads none rest
+  | .read :: rest => last :: responseReads last rest
+
+/-- On every sequence of requests, reads and resets, the session gives
+    exactly the responses tracked above. A nil is possible after any reset.
+    This models only writes by the session, which the library contract must
+    check separately before assigning a result type. -/
+theorem all_response_reads (r : Runner) (calls : List Call) :
+    (run r calls).2 = responseReads (current r).1.last calls := by
+  induction calls generalizing r with
+  | nil => rfl
+  | cons call rest ih =>
+    cases call with
+    | request path =>
+      simp only [run, step, responseReads, Option.toList, List.nil_append, ih]
+      rfl
+    | reset =>
+      simp only [run, step, responseReads, Option.toList, List.nil_append, ih]
+      rfl
+    | read =>
+      simp only [run, step, responseReads, Option.toList, List.cons_append, List.nil_append, ih]
+      cases h : r.session <;> simp [current, h]
+
+/-- Earlier reads are unaffected by a later request. Regardless of
+    earlier resets, the first read immediately after a completed request
+    sees that request. No assumption is made about the following calls. -/
+theorem immediate_response (r : Runner) (before after : List Call) (path : Nat) :
+    (run r (before ++ .request path :: .read :: after)).2 =
+      (run r before).2 ++ some path :: responseReads (some path) after := by
+  rw [all_response_reads, all_response_reads]
+  suffices ∀ last, responseReads last (before ++ .request path :: .read :: after) =
+      responseReads last before ++ some path :: responseReads (some path) after from this _
+  induction before with
+  | nil => intro last; rfl
+  | cons c rest ih =>
+    intro last
+    cases c <;> simp only [List.cons_append, responseReads, ih]
+
 /-- The names the gem declares on the runner, in the contract's order. -/
 def declared : List String := ["request", "response", "session", "flash", "process"]
 

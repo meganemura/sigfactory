@@ -45,11 +45,112 @@ class IntegrationReadersTest < Minitest::Test
     shop.with(outside: shop.outside + [base.with(namespace: runner), base.with(namespace: test)])
   end
 
-  def declarations(data, pattern = /def (request|response):/)
+  def declarations(data, pattern = /def (request|response):/, written: {})
     contracts = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/integration_readers:") }
     outlines = Shop.outlines + Sigfactory::Outline.of("class ParcelTest < ActionDispatch::IntegrationTest\nend\n")
-    files = Sigfactory::Signatures.of(data, Shop.declarations, outlines, contracts)
+    files = Sigfactory::Signatures.of(data, Shop.declarations, outlines, contracts, written:)
     files.fetch("action_dispatch/integration/runner.rbs").lines.grep(pattern).map(&:strip).sort
+  end
+
+  def test_a_visible_replacement_takes_the_type_away
+    changed = Sigfactory::Workspace::RESPONSE_REPLACEMENT
+    [
+      "@response = :other", "instance_variable_set(:@response, 1)",
+      "ActionDispatch::Integration::Session.prepend(Other)",
+      "module ActionDispatch::Integration::Session::ActionDispatch; end",
+      "ActionDispatch::Integration::Session.const_set(%s[ActionDispatch], Other)",
+      "stub_const(ActionDispatch, :TestResponse, Replacement)",
+      "stub_const('ActionDispatch', Other)", "def TestResponse.new = 1",
+      "(other, ActionDispatch) = pair", "APP_SESSIONS.clear"
+    ].each { assert_match changed, _1 }
+    [
+      "@response.body", "ActionDispatch::Integration::Session.new(app)",
+      "stub_const(Other, :LIMIT, 3)", "stub_const('Shipping::LIMIT', 3)"
+    ].each { refute_match changed, _1 }
+  end
+
+  def test_other_ways_to_replace_the_forwarded_reader
+    workspace = Sigfactory::Workspace.new(".")
+    ["alias response other", "attr :response", "stubs(:response).returns(1)",
+     "expects(:response)", "stub(:response, 1)", "allow(self).to receive(:response)",
+     "receive_messages(response: 1)", "stubs(name)", "stubs(:copy_session_variables!)",
+     "allow(self).to receive(:get)", "stub(:post, nil)", "expects(:process)"].each do |source|
+      assert workspace.replaces_response?(source), source
+    end
+    ["alias other response", "attr :other", "stubs(:other)", "receive(:other)"].each do |source|
+      refute workspace.replaces_response?(source), source
+    end
+  end
+
+  def test_nested_replacements_in_request_groups
+    overrides = [
+      "let(:response) { 1 }", "subject(:response) { 1 }", "def response = 1",
+      "define_method(:response) { 1 }", "include Replacement"
+    ]
+    groups = [
+      "describe 'nested' do; %s; end", "context 'nested' do; %s; end",
+      "shared_examples 'nested' do; %s; end; include_examples 'nested'"
+    ]
+    data = response_facts
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      Dir.mkdir(File.join(dir, "spec"))
+      path = "spec/request_spec.rb"
+      replaced = lambda do |source|
+        File.write(File.join(dir, path), source)
+        written = workspace.written_variables([path], data)
+        Sigfactory::ResponseReads.verbs(data, Sigfactory::Contracts.shipped, written).empty?
+      end
+      refute replaced.call("RSpec.describe 'orders', type: :request do; it { response.body }; end")
+      missed = groups.product(overrides).reject do |group, override|
+        definition = "module Replacement; def response = 1; end" if override == "include Replacement"
+        replaced.call("#{definition}\nRSpec.describe 'orders', type: :request do; #{group % override}; end")
+      end
+      assert_empty missed
+      %w[Runner#method_missing Runner#respond_to_missing? Runner#integration_session
+         Runner#create_session Runner#response Session#process Session#reset! Session#response Session.new].each do |key|
+        owner, name = key.split(/[.#]/)
+        kind = owner == "Runner" ? "module" : "class"
+        prefix = key.include?(".") ? "self." : ""
+        assert replaced.call("#{kind} ActionDispatch::Integration::#{owner}; def #{prefix}#{name} = 1; end"), key
+      end
+      %w[new from_response].each do |name|
+        assert replaced.call("class ActionDispatch::TestResponse; def self.#{name} = 1; end"), name
+      end
+    end
+  end
+
+  def response_facts
+    shop = facts
+    base = shop.outside.find { _1.namespace.name == "ActiveSupport::TestCase" }
+    response = base.with(namespace: base.namespace.with(name: "ActionDispatch::TestResponse", defined_methods: []))
+    outside = shop.outside.select { ["ActiveSupport::TestCase", RUNNER, "ActionDispatch::IntegrationTest"].include?(_1.namespace.name) }
+    shop.with(check_tests: true, models: [], namespaces: [], outside: outside + [response])
+  end
+
+  def test_the_response_is_not_promised_outside_the_immediate_read
+    data = response_facts
+    pattern = /def response:/
+    assert_equal ["def response: () -> untyped"], declarations(data, pattern)
+    missing = data.typed_methods.reject { _1.owner == "ActionDispatch::Integration::Session" && _1.name == "response" }
+    assert_empty declarations(data.with(typed_methods: missing), pattern)
+    contracts = Sigfactory::Contracts.shipped
+    verbs = ->(facts, written = {}) { Sigfactory::ResponseReads.verbs(facts, contracts, written).sort }
+    assert_equal [:get, :post], verbs.call(data)
+    assert_empty verbs.call(data.with(check_tests: false))
+    assert_empty verbs.call(data.with(typed_methods: missing))
+    assert_empty verbs.call(data, { "#{RUNNER}#response" => "test/helper.rb" })
+    assert_equal [:post], verbs.call(data, { "#{RUNNER}#get" => "test/helper.rb" })
+    changed = data.typed_methods.map do |entry|
+      entry.owner == RUNNER && entry.name == "post" ? entry.with(defined_by: "elsewhere") : entry
+    end
+    assert_equal [:get], verbs.call(data.with(typed_methods: changed))
+    %w[ActionDispatch::Integration::Runner#method_missing ActionDispatch::Integration::Runner#respond_to_missing?
+       ActionDispatch::Integration::Runner#integration_session ActionDispatch::Integration::Runner#create_session
+       ActionDispatch::Integration::Runner#copy_session_variables! ActionDispatch::Integration::Session#reset!
+       ActionDispatch::Integration::Session#process ActionDispatch::TestResponse.from_response].each do |key|
+      assert_empty verbs.call(data.with(bodies: data.bodies.reject { _1.key == "#{key}@0" })), key
+    end
   end
 
   def test_each_name_needs_its_own_live_reader
@@ -110,7 +211,7 @@ class IntegrationReadersTest < Minitest::Test
   def test_no_path_or_reader_evidence_gives_no_name
     data = facts
     assert_empty declarations(data.with(typed_methods: nil))
-    methods = data.bodies.select { _1.key.start_with?("ActionDispatch::Integration::Runner#") }
+    methods = data.bodies.select { _1.key.start_with?("ActionDispatch::Integration::Runner#") && !_1.key.end_with?("#copy_session_variables!@0") }
     assert_equal 4, methods.size
     methods.each { |body| assert_empty declarations(data.with(bodies: data.bodies - [body])) }
   end

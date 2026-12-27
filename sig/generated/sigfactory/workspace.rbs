@@ -1377,6 +1377,17 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
     def self.group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
+    REQUEST_METHODS: Array[String]
+
+    # A nested example group can install a method without naming its
+    # class. A module included by that group can define it elsewhere.
+    # : (String) -> bool
+    def replaces_response?: (String) -> bool
+
+    # Session.new and reading @response.body leave the slot alone. A
+    # different session class or another writer can change its contents.
+    RESPONSE_REPLACEMENT: Regexp
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the
