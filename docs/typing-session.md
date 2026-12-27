@@ -1,4 +1,7 @@
-# Type a Rails app in batches
+# Rails typing command reference
+
+Start with the [Rails typing skill](../.agents/skills/sigfactory-type-app/SKILL.md).
+Use these commands as needed in the same shell.
 
 Work from the app root. Use a sigfactory checkout matching the bundle.
 The tools in `bin/` below live in that checkout. Keep the report directory
@@ -52,7 +55,21 @@ Enable `Sigfactory.infer_types = true` in `config/sigfactory.rb`.
 export RAILS_ENV=test
 tools=/path/to/sigfactory/bin
 work=$(mktemp -d)
-time bundle exec sigfactory rbs
+(time bundle exec sigfactory rbs) > "$work/baseline.log" 2>&1 &
+generation=$!
+```
+
+Save notes in `$work` while generation runs. When ready, collect the exit
+status in the original shell. If it fails, inspect `baseline.log` and stop
+before copying any signatures.
+
+```sh
+wait "$generation"
+```
+
+After a successful exit, keep the app unchanged through these commands.
+
+```sh
 cp -R sig "$work/before"
 time bundle exec sigfactory check --no-baseline --json > "$work/before.check"
 time bundle exec sigfactory stats --json > "$work/before.stats"
@@ -72,9 +89,14 @@ not lines of RBS. A declaration can fill several places or replace one
 that was already typed. Track the remaining gap after each full run.
 Report how far you fell short if the evidence runs out.
 
-## 2. Draft all supportable signatures by file
+## Inventory
 
-Open `list.json`. Its `counts.untyped` must match `types.untyped` in
+Use `files` in `list.json` to group work by folder. Track each row's
+`subject` and each `missing` entry's `slot`. Keep the baseline list intact.
+Mark a slot drafted with its evidence, or blocked with a concrete reason.
+Check for untouched slots at each checkpoint. Report any unfinished ones.
+
+Its `counts.untyped` must match `types.untyped` in
 `before.stats`. Start with files containing methods used in many places.
 If you already have output from `bundle exec sigfactory untyped --lines --json`
 for the baseline, pass that file to `typing-list`. The estimated number of
@@ -111,7 +133,7 @@ overridden framework readers in the same way. When the list includes
 `possible_readers`, inspect their `possible_callers` too. Look for
 inherited and dynamic reads separately.
 
-## 3. Check each batch without regenerating
+## Draft checks
 
 ```sh
 time bundle exec ruby "$tools/check-hand" > "$work/after.draft"
@@ -160,11 +182,8 @@ An ordinary comparison before regeneration can miss a lost result
 because its old generated declaration is still present. Always repeat
 the comparison after regeneration to find indirect losses.
 
-## 4. Regenerate and compare individual places
+## Comparison
 
-Budget the remaining time using your baseline timings. In a four-hour
-trial aim for one baseline, one combined run, a repair run if needed and
-a final confirmation. Reserve enough time for leak checks and the suite.
 Count actual inference runs, including those triggered by other commands.
 Leak analysis can run another series of rounds even when it leaves the
 generated files unchanged. Time it separately. Before starting another
@@ -214,7 +233,7 @@ with the same method name. Split the suspected group and regenerate in
 separate copies from the same baseline to confirm the cause. Keep
 independent changes. Never accept a loss simply because the total improved.
 
-## 5. Close leaks and report what remains
+## Leaks
 
 ```sh
 time bundle exec sigfactory assumed --roots --json --with-inputs > "$work/review.json"
@@ -245,15 +264,24 @@ against every remaining path. Record the evidence or withdraw the
 unsupported part. A declaration may occur in multiple groups. Do not sum
 the group sizes or treat a missing group as proof. Check raw leaks and
 groups without matched declarations separately. Batch the repairs before
-the next full run. Leave enough time to verify the repaired version.
+the next full run. Keep unverified edits out of the reported revision.
 
 Even when the writer-alone count is zero, inspect leaks, including unread
 rows. Record which input would break each claim and where it is checked.
 Use [premise roots](premise-roots.md) to find shared assumptions. Check
 circular support and later writes to collections. Only add a guard if
 the application should reject the excluded values. Remove redundant
-promises. After corrections repeat full generation, comparisons and leak
+promises. A changed revision requires fresh generation, comparisons and leak
 checks. Run the same tests with the original seed and compare failing names.
+
+## Run record
+
+Append one row per trial to the private record. At each checkpoint save the
+last verified revision and any pending measurements separately. Use one
+wall clock. Record setup time separately and stop work at minute 60.
+
+| Revision and change | 20 min | 40 min | 60 min | Active / waiting | Full runs / leak runs | Drafted / blocked / untouched | Known wrong / lost | Leaking claims / written | Longest delays | Setup |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Report `types.total - types.untyped` over the fixed `types.total` before
 and after, with separate class, interface and void counts. The
