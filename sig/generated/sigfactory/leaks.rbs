@@ -224,6 +224,11 @@ module Sigfactory
       def members: () -> [ :variables, :openings ]
     end
 
+    # A keyword required with the same absolute type in every overload
+    # can be checked without selecting a particular overload.
+    # : (HandLines::Claim, RBS::Source::RBS) -> bool
+    def self.shared_keyword?: (HandLines::Claim, RBS::Source::RBS) -> bool
+
     # A method's own unbounded variable accepts the value supplied at
     # this call. A receiver parameter or a bounded variable need not.
     # : (HandLines::Claim, RBS::Source::RBS) -> bool

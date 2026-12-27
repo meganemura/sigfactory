@@ -453,6 +453,23 @@ module Sigfactory
       :openings #: Hash[String, String]
     )
 
+    # A keyword required with the same absolute type in every overload
+    # can be checked without selecting a particular overload.
+    #: (HandLines::Claim, RBS::Source::RBS) -> bool
+    def self.shared_keyword?(claim, source)
+      name = claim.parameter
+      return false unless name && !claim.number && claim.type.start_with?("::")
+
+      locator = RBS::Locator.new(buffer: source.buffer, dirs: source.directives, decls: source.declarations)
+      member = locator.find(line: claim.line, column: claim.column).grep(RBS::AST::Members::MethodDefinition).first
+      return false unless member.is_a?(RBS::AST::Members::MethodDefinition) && member.overloads.size > 1 && !member.overloading?
+
+      member.overloads.all? do |overload|
+        function = overload.method_type.type
+        function.is_a?(RBS::Types::Function) && function.required_keywords[name.to_sym]&.type&.to_s == claim.type
+      end
+    end
+
     # A method's own unbounded variable accepts the value supplied at
     # this call. A receiver parameter or a bounded variable need not.
     #: (HandLines::Claim, RBS::Source::RBS) -> bool
@@ -536,6 +553,16 @@ module Sigfactory
         # The comparison at the attribute's column concerns storage only.
         accessor = %w[reader writer].include?(claim.kind)
         line = seen[[claim.path, claim.line, claim.column, claim.subject]] unless accessor
+        shared_delivery = false
+        if claim.kind == "other" && claim.parameter && !claim.number && judged.mailers.key?(["::#{claim.owner}", claim.name])
+          argument = claim.with(kind: "argument")
+          routes = judged.mailers.fetch(["::#{claim.owner}", claim.name])
+          identified = judged.seen[1].all? { _1.name != claim.name || _1.reached.intersect?(routes) }
+          if identified && forwarded_keyword?(argument, judged.mailers, judged.seen[1]) && shared_keyword?(claim, HandLines.source(claim.path, sources.fetch(claim.path)))
+            shared_delivery = true
+            claim = argument
+          end
+        end
         # A shared overload result needs no choice of argument list. Require
         # every observed exit to match, then keep the ordinary rule checks.
         if claim.kind == "other" && claim.subject.start_with?("the result of ")
@@ -589,7 +616,10 @@ module Sigfactory
             next false unless kind == "rule" && place && what == "the value passed at #{place} is untyped"
 
             file, _, number = place.rpartition(":")
-            roots.checked_argument?(guard, file, number.to_i)
+            roots.checked_argument?(guard, file, number.to_i) || (shared_delivery && judged.seen[1].any? do |call|
+              call.path == file && call.line == number.to_i && call.name == claim.name &&
+                call.reached.intersect?(judged.mailers.fetch(["::#{claim.owner}", claim.name]))
+            end)
           end
         end
         # An unresolved receiver may dispatch elsewhere. If the slot

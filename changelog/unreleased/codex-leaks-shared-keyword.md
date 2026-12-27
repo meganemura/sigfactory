@@ -1,0 +1,1 @@
+- Check required mailer keywords shared by all overloads when every call has an identified delivery route in `assumed --leaks`.

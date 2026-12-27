@@ -1063,6 +1063,20 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_shared_keyword_requires_the_same_required_type_in_every_overload
+    check = lambda do |second|
+      text = "class Desk\n  def invite: (room: ::String) -> void | (#{second}) -> void\nend\n"
+      claim = Sigfactory::HandLines.claims("desk.rbs" => text).first
+      Sigfactory::Leaks.shared_keyword?(claim, Sigfactory::HandLines.source("desk.rbs", text))
+    end
+    assert check.call("room: ::String, floor: ::Integer")
+    refute check.call("room: ::Integer")
+    refute check.call("room: untyped")
+    refute check.call("?room: ::String")
+    refute check.call("::String room")
+    refute check.call("floor: ::String")
+  end
+
   def test_checked_cache_requires_both_values_and_one_write
     source = "def read; @card ||= Card.new; end"
     claim = Sigfactory::HandLines.claims("desk.rbs" => "class Desk\n  def read: () -> ::Card\nend\n").first
