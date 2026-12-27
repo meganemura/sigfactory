@@ -44,10 +44,23 @@ module Sigfactory
       base = git(root, "merge-base", "--end-of-options", ref, "HEAD") or raise Unknown, "git finds no commit that #{ref} and HEAD share; fetch the history of both (a shallow clone has none)"
       base = base.strip
       # The signatures are what the change says of itself, and no code of it.
-      # Git omits the hunk for an exact rename, even from a document
-      # to a Ruby file. Match moved Ruby lines ourselves in both cases.
-      diff = git(root, "-c", "core.quotepath=off", "diff", "-U0", "--no-renames", "--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
+      diff = git(root, "-c", "core.quotepath=off", "diff", "-U0", "-M", "--relative", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
       added, removed = lines(diff)
+      # Keep Ruby renames out of the removed lines. Otherwise the same
+      # deletion can also hide a new line in a second file. Git shows no
+      # hunk for a pure rename, but a document becoming Ruby is new code.
+      status = git(root, "diff", "-M", "--relative", "--name-status", "-z", "--no-ext-diff", base, "--", ".", ":(exclude)sig", ":(exclude).sigfactory") or raise Unknown, "git diff #{base} failed"
+      names = [] #: Array[String]
+      fields = status.split("\0")
+      while (kind = fields.shift)
+        path = fields.shift or raise Unknown, "incomplete git diff"
+        names << path
+        next unless kind.start_with?("R")
+
+        destination = fields.shift or raise Unknown, "incomplete git diff"
+        names << destination
+        added[destination] = Set.new(1..File.foreach(File.join(root, destination)).count) if !Project.ruby?(path) && Project.ruby?(destination) && File.file?(File.join(root, destination))
+      end
       texts = {} #: Hash[String, String]
       untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard", "--", ".", ":(exclude)sig", ":(exclude).sigfactory") || ""
       untracked.split("\0").each { |path| added[path] = Set.new(1..File.foreach(File.join(root, path)).count) if File.file?(File.join(root, path)) }
@@ -63,8 +76,7 @@ module Sigfactory
 
       # A file with nothing but lines taken out, and one taken away, are in
       # no list of added lines. A moved file stands under both its paths.
-      named = git(root, "diff", "--name-only", "--no-renames", "-z", "--relative", base, "--", "*.rb", "*.ru", "*.rake") or raise Unknown, "git diff #{base} failed"
-      ruby = added.keys.select { _1.end_with?(".rb", ".ru", ".rake") } | named.split("\0")
+      ruby = (added.keys | names).select { _1.end_with?(".rb", ".ru", ".rake") }
       held = contents(root, base, signatures + ruby)
       ruby.each { |path| held[path]&.then { texts[path] = _1 } }
       new(base, added, held.values_at(*signatures).compact, texts, ruby)
