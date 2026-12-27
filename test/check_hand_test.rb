@@ -409,6 +409,54 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_writer_and_a_store_can_meet_on_a_descendant
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/cart.rb", <<~RUBY)
+          class BaseCart
+            attr_writer :count
+            def initialize = @count = 1
+          end
+          class Cart < BaseCart
+            def initialize = @count = 1
+          end
+        RUBY
+        File.write("sig/sigfactory/cart.rbs", "class BaseCart\n  def count=: [V] (V) -> V\nend\nclass Cart < BaseCart\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @count: Integer\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review @count of Cart: can count= store a value outside Integer?"
+      end
+    end
+  end
+
+  def test_writers_reach_descendants_and_mixin_hosts_but_not_siblings
+    Dir.mktmpdir do |root|
+      %w[include prepend].product(["Store", "Bridge"]).each do |mix, via|
+        File.write(File.join(root, "models.rb"), <<~RUBY)
+          module Shop
+            module Store; end
+            module Bridge; #{mix} Store; end
+            class Parent; end
+            class Cart < Parent; #{mix} #{via}; end
+            class Child < Cart; end
+            class Sibling < Parent; end
+          end
+          module Store; end
+        RUBY
+        receivers = CheckHand.writer_receivers(root, ["models.rb"])
+        %w[Shop::Store Shop::Parent Shop::Cart Shop::Child Shop::Sibling Store].product(["Shop::Cart", "Shop::Child"]).each do |writer, store|
+          writers = { ["::#{writer}", :instance, :count=] => "generated" }
+          hand = { "cart.rbs" => "class #{store}\n  @count: Integer\n  @other: Integer\nend\n" }
+          reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand), receivers)
+          assert_equal %w[Shop::Sibling Store].include?(writer) ? 0 : 1, reviews.size, [mix, via, writer, store].inspect
+        end
+      end
+    end
+  end
+
   def test_generic_store_reviews_match_the_owner_variable_and_method_kind
     types = ["String", "Integer?", "bool", "Array[String]"]
     cases = types.product(["@value", "self.@value", "@other", "@@value"], [true, false])
