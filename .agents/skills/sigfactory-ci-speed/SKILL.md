@@ -39,3 +39,7 @@ Inspect `.github/workflows`, `bin/test` and `tmp/test-times.json` if available. 
   In run 52053035016 the same runner and interval appeared under job IDs 160948385832 and 160958390866. Counting every ID added 399.5 runner minutes across that rerun.
 - Keep every probe for shared generator changes unless the excluded cases are independently covered before merge. A changed test and one Shop file per topic cannot establish coverage.
   In #1249 that rule missed `environment-reader/own_def_cases.rb`, where a singleton method makes `Rails.env.test?` return 7.
+- For draft checks, separate capability probes from full checks and time the Ruby work after each document.
+  Calls, assignments and results can already share a document. Extra test diagnostics can still ask Steep about overloads.
+  Compare stdout, stderr and exit status after each edit, including broken drafts and repairs.
+  A test caller passing an array pick needs the original diagnostics to distinguish a new nil refusal.

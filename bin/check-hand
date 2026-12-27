@@ -712,6 +712,9 @@ module CheckHand
       end
       sites[path] = places unless places.empty?
     end
+    return [] if sites.empty? && edits.empty?
+
+    diagnostics ||= yield
     existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
     extra = []
     nested_reviews = {}
@@ -808,9 +811,16 @@ module CheckHand
     end
     return [] if outside.empty?
 
-    extra = project.diagnostics(outside)
+    # The extra diagnostics are only a baseline for nil reviews. Ask
+    # scarp for the same document, but defer Steep's overload review
+    # until a test actually passes a pick to a draft method.
+    if project.is_a?(Sigfactory::ScarpProject)
+      project.diagnostics(outside, every: true)
+    else
+      extra = project.diagnostics(outside)
+    end
     err.puts "Additional test sources scanned for array and hash arguments: #{outside.size}."
-    review_picks(root, project, draft, project.calls(outside), [], extra)
+    review_picks(root, project, draft, project.calls(outside), [], extra) { project.diagnostics(outside) }
   end
 
   # A scalar id and an array of ids can each resolve a different overload.
