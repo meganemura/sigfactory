@@ -277,6 +277,33 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_hash_alias_can_remove_a_key_before_a_draft_read
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        edits = ["other.clear", "other.delete(:a)", "other.shift", "other.replace({b: 2})"]
+        controls = ["other.delete(:b)", "other.replace({a: 4})", "other.clear; other[:a] = 3",
+                    "other = {b: 2}; other.clear", "other.delete(:z)", "other.clear; h = {a: 3}"]
+        cases = (edits + controls).product(["h", "h.dup", "h.clone", "(h)"], ["h[:a]", "return h[:a]", "h[:a] || 0", "v = h[:a]; v", "other[:a]"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        expected = []
+        body = cases.map.with_index do |(edit, source, read), i|
+          missing = edits.include?(edit) && !source.include?(".") && !read.include?("||")
+          missing = edits.include?(edit) || edit.include?("other = ") || edit.include?("h = ") if read == "other[:a]"
+          expected << i + 2 if missing
+          "  def item#{i}; h = {a: 1, b: 2}; other = #{source}; #{edit}; #{read}; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_missing_keys_in_a_visible_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

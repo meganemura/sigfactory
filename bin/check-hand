@@ -138,9 +138,59 @@ module CheckHand
     end
   end
 
+  # Track insertion order for shift. A simple alias shares the same
+  # keys. A copy gets its own list. Stop at a branch or unknown effect.
+  def table_keys(node)
+    node = unwrapped(node)
+    return unless node.is_a?(Prism::HashNode)
+
+    node.elements.map do |entry|
+      return unless entry.is_a?(Prism::AssocNode) && literal_key(entry.value)
+
+      literal_key(entry.key) or return
+    end.uniq
+  end
+
+  def assigned_keys(tables, source)
+    source = unwrapped(source)
+    case source
+    when Prism::LocalVariableReadNode then tables[source.name]
+    when Prism::HashNode then table_keys(source)
+    when Prism::CallNode
+      return unless %i[dup clone].include?(source.name) && !source.arguments && !source.block
+
+      original = unwrapped(source.receiver)
+      tables[original.name]&.dup if original.is_a?(Prism::LocalVariableReadNode)
+    end
+  end
+
+  def update_tables(tables, statement)
+    if statement.is_a?(Prism::LocalVariableWriteNode)
+      keys = assigned_keys(tables, statement.value)
+      return tables[statement.name] = keys if keys
+    elsif statement.is_a?(Prism::CallNode) && !statement.block
+      receiver = unwrapped(statement.receiver)
+      keys = tables[receiver.name] if receiver.is_a?(Prism::LocalVariableReadNode)
+      if keys
+        args = statement.arguments&.arguments || []
+        case statement.name
+        when :clear then return keys.clear if args.empty?
+        when :shift then return keys.shift if args.empty?
+        when :delete
+          key = literal_key(args.first) if args.one?
+          return keys.delete(key) if key
+        when :replace
+          replacement = assigned_keys(tables, args.first) if args.one?
+          return keys.replace(replacement) if replacement
+        end
+      end
+    end
+    tables.clear
+  end
+
   # Compare only values that cross a handwritten boundary. The global
   # switch also affects unrelated calls elsewhere in the same method.
-  def pick_name(value, picks, locals, previous)
+  def pick_name(value, picks, locals, previous, tables = {})
     value = unwrapped(value)
     value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
     if value.is_a?(Prism::IfNode) || value.is_a?(Prism::UnlessNode)
@@ -160,13 +210,13 @@ module CheckHand
     # when the right side would have replaced it.
     conditional = value.is_a?(Prism::AndNode)
     value = unwrapped(value.left) while value.is_a?(Prism::AndNode)
-    return pick_name(value.value, picks, locals, previous) if value.is_a?(Prism::LocalVariableOrWriteNode)
+    return pick_name(value.value, picks, locals, previous, tables) if value.is_a?(Prism::LocalVariableOrWriteNode)
 
     # Both choices can be empty. A concrete default ends the chain.
     if value.is_a?(Prism::OrNode)
-      return unless pick_name(value.left, picks, locals, previous)
+      return unless pick_name(value.left, picks, locals, previous, tables)
 
-      return pick_name(value.right, picks, locals, previous)
+      return pick_name(value.right, picks, locals, previous, tables)
     end
 
     return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
@@ -179,6 +229,10 @@ module CheckHand
     arguments = value.arguments&.arguments || []
     if owner == :hash
       receiver = unwrapped(value.receiver)
+      if receiver.is_a?(Prism::LocalVariableReadNode) && arguments.one? && (keys = tables[receiver.name])
+        key = literal_key(arguments.first)
+        return :hash_lookup if key && !keys.include?(key)
+      end
       # Only follow an adjacent assignment in this same statement list.
       # A branch in between may already have checked the key.
       receiver = previous.value if receiver.is_a?(Prism::LocalVariableReadNode) && previous&.name == receiver.name
@@ -249,6 +303,7 @@ module CheckHand
   def returned_picks(statements, method, picks, sites, locals = {}, final: true, guard: nil)
     return locals unless statements
 
+    tables = {}
     previous = nil
     statements.body.each_with_index do |statement, i|
       last = final && statement.equal?(statements.body.last)
@@ -259,7 +314,7 @@ module CheckHand
       case statement
       when Prism::ReturnNode
         values = statement.arguments&.arguments || []
-        if !protected_read && values.one? && (name = pick_name(values.first, picks, locals, previous))
+        if !protected_read && values.one? && (name = pick_name(values.first, picks, locals, previous, tables))
           at = statement.keyword_loc
           sites[[at.start_line, at.start_character_column, "Ruby::ReturnTypeMismatch"]] = name
         end
@@ -274,12 +329,13 @@ module CheckHand
 
         locals = continuing.reduce { |left, right| left.merge(right) { |_, a, b| a || b } }
       else
-        name = pick_name(statement, picks, locals, previous) unless protected_read
+        name = pick_name(statement, picks, locals, previous, tables) unless protected_read
         locals[statement.name] = name if local_assignment?(statement)
         if last && name
           sites[[method.start_line, method.start_character_column, "Ruby::MethodBodyTypeMismatch"]] = name
         end
       end
+      update_tables(tables, statement)
       previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
     end
     locals
@@ -300,6 +356,7 @@ module CheckHand
     end
     nodes.grep(Prism::StatementsNode).each do |statements|
       locals = {}
+      tables = {}
       previous = nil
       statements.body.each do |statement|
         queue = [statement]
@@ -314,11 +371,12 @@ module CheckHand
             places = []
             value = unwrapped(arg) { |pair| places << pair.location }
             places << value.location
-            name = pick_name(value, picks, locals, previous) or next
+            name = pick_name(value, picks, locals, previous, tables) or next
             places.each { |at| sites[[at.start_line, at.start_character_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
-        locals[statement.name] = pick_name(statement.value, picks, locals, previous) if local_assignment?(statement)
+        locals[statement.name] = pick_name(statement.value, picks, locals, previous, tables) if local_assignment?(statement)
+        update_tables(tables, statement)
         previous = statement.is_a?(Prism::LocalVariableWriteNode) ? statement : nil
       end
     end

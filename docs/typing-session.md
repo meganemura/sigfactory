@@ -166,6 +166,8 @@ branch that can reach the return.
 A hash lookup can also return nil for a missing key. The draft check
 flags some reads with literal keys on literal hashes and filtered
 collections. Verify that the key is present or handle the missing case.
+For a literal hash, this includes a direct alias that removes a key
+with `clear`, `delete`, `shift` or `replace` before the read.
 The check cannot trace every lookup through branches and local variables.
 
 Resolve argument and return mismatches. Investigate every untracked value,
