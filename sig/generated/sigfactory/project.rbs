@@ -230,6 +230,8 @@ module Sigfactory
 
     @decided_types: Hash[String, Set[Set[String]]]
 
+    @setups: Hash[String, SetUp::Narrowed]
+
     @in_place: Hash[String, String]
 
     @said_anew: Hash[String, String]
@@ -239,8 +241,6 @@ module Sigfactory
     @written_out: Hash[String, String]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @modules_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -275,6 +275,8 @@ module Sigfactory
     @scripts: bool
 
     @beside: Set[String]
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
 
@@ -624,6 +626,15 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
+
+    # Apply setup facts only to the check, after signature inference.
+    # : (Hash[String, SetUp::Narrowed]) -> void
+    def setup_reads: (Hash[String, SetUp::Narrowed]) -> void
+
+    # Exclude only the === calls of the inserted case guards. A test
+    # declaration can itself make calls on the same opening line.
+    # : (String, Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
+    def original_test_calls: (String, Array[Hash[String, untyped]]) -> Array[Hash[String, untyped]]
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.

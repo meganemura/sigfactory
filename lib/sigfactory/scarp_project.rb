@@ -900,7 +900,9 @@ module Sigfactory
       paths.map do |path|
         file = files[path] or next({ "path" => path, "kind" => "ruby", "status" => "unread" })
 
-        file.slice("path", "kind", "status", "calls", "diagnostics")
+        row = file.slice("path", "kind", "status", "calls", "diagnostics")
+        row["calls"] = original_test_calls(path, row["calls"]) if row["calls"]
+        row
       end
     end
 
