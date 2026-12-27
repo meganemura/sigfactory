@@ -55,8 +55,10 @@ module RailsInline
       node.body.each do |s|
         if Prism::CallNode === s && !s.receiver && %i[private protected public private_class_method public_class_method module_function].include?(s.name)
           if s.arguments
-            s.arguments.arguments.each do |arg|
-              if Prism::SymbolNode === arg
+            arguments = s.arguments.arguments
+            arguments = arguments.first.elements if arguments.one? && Prism::ArrayNode === arguments.first
+            arguments.each do |arg|
+              if Prism::SymbolNode === arg || Prism::StringNode === arg
                 singleton = eigen || s.name.to_s.end_with?("_class_method")
                 key = "#{owner}#{'::<<self' if singleton}##{arg.unescaped}"
                 row = @rows.reverse_each.find { _1[:key] == key }
@@ -119,9 +121,11 @@ module RailsInline
     def attribute(node, owner, eigen, hidden, access)
       line = node.location.end_line
       return unless @comments[line]&.trailing? && @types.key?(line)
-      return unless node.arguments&.arguments&.one? && Prism::SymbolNode === node.arguments.arguments.first
+      return unless node.arguments&.arguments&.one?
+      argument = node.arguments.arguments.first
+      return unless Prism::SymbolNode === argument || Prism::StringNode === argument
 
-      name = node.arguments.arguments.first.unescaped
+      name = argument.unescaped
       type = @types.delete(line)
       key = "#{owner}#{'::<<self' if eigen}##{name}"
       visibility = hidden ? :nodoc : access

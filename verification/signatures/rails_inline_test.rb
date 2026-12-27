@@ -88,4 +88,20 @@ class RailsInlineTest < Minitest::Test
     assert_equal [:added], RailsInline.changes([], [fold]).map { _1[:status] }
     assert_equal [fold, fold].size, RailsInline.changes([fold], [fold, fold]).first[:after].size
   end
+
+  def test_named_visibility_changes_with_string_and_symbol_arguments
+    text = "class Paper\n#: () -> Integer\ndef size = 1\n"
+    public_rows = rows(text + "end")
+    [":size", "'size'", '"size"'].each do |name|
+      private_rows = rows(text + "private #{name}\nend")
+      assert_equal :private, private_rows.first[:visibility]
+      assert_equal :private, rows(text + "private [#{name}]\nend").first[:visibility]
+      assert_equal :visibility, RailsInline::Snapshot.compare(public_rows.first, RailsInline::Snapshot.index(private_rows))
+      assert_equal [:changed], RailsInline.changes(public_rows, private_rows).map { _1[:status] }
+      assert_equal :public, rows(text + "private :size\npublic #{name}\nend").first[:visibility]
+      assert_equal :protected, rows(text + "protected #{name}\nend").first[:visibility]
+      assert_equal :private, rows(text.sub("def size", "def self.size") + "private_class_method #{name}\nend").first[:visibility]
+      assert_equal "Paper::<<self#size", rows(text.sub("class", "module") + "module_function #{name}\nend").first[:key]
+    end
+  end
 end
