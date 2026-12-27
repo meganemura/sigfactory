@@ -3,6 +3,7 @@
 # Count source call sites with a unique declaration in the public inventory.
 # Emit only inventory keys and totals. No source locations or application names.
 require "json"
+require "rbs"
 
 module RailsInlineCalls
   def self.key(declaration)
@@ -57,17 +58,43 @@ module RailsInlineCalls
     result
   end
 
+  # Inspect the outer result only. A block or a parameter may have its
+  # own return type, and a site does not tell us which overload applies.
+  def self.result_kind(row)
+    types = row["types"]
+    return :unknown unless types.is_a?(Array) && !types.empty?
+
+    kinds = types.map do |type|
+      return :unknown unless type.is_a?(String)
+
+      signature = RBS::Parser.parse_method_type(type, require_eof: true)
+      return :unknown unless signature
+
+      case signature.type.return_type
+      when RBS::Types::Bases::Any then :untyped
+      when RBS::Types::Bases::Top then :top
+      when RBS::Types::Bases::Void then :void
+      else :other
+      end
+    end
+    kinds.uniq.one? ? kinds.first : :mixed
+  rescue RBS::ParsingError
+    :unknown
+  end
+
   # Only uniquely matched sites have an inventory row to compare. Count a
   # site once, including when several helpers differ or call super.
   def self.by_version(sha, candidates, hits)
     bodies = Hash.new(0)
     local = Hash.new(0)
+    results = Hash.new(0)
     hits.each do |key, totals|
       row = candidates.fetch(key).first
       status = row.dig("comparisons", sha) || "unreported"
       bodies[status] += totals[:sites]
       next unless status == "same"
 
+      results[result_kind(row)] += totals[:untyped_result] if totals[:untyped_result].positive?
       calls = row.dig("local_calls", sha)
       check = if !calls
         :not_checked
@@ -78,7 +105,7 @@ module RailsInlineCalls
       end
       local[check] += totals[:sites]
     end
-    {bodies:, local_calls_on_same_body: local}
+    {bodies:, local_calls_on_same_body: local, untyped_results_on_same_body: results}
   end
 end
 
