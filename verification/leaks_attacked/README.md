@@ -106,7 +106,7 @@ This head reads a file again whose whole text is the assignment of a constant, w
 
 ## At 5ba0c3470 and the four changes beside it
 
-`writes.rb` holds 43 forms of a wrong value written to a variable with a hand-written type, most of them one beside another.
+`writes.rb` holds 44 forms of a wrong value written to a variable with a hand-written type, most of them one beside another.
 The change names the line of each such write in place of a row with no line.
 In four forms the row now names the class's own write alone, though a module, or a class below, writes a value of the same type: `and in a module`, `and in two modules`, `and in a module of the class below`, `and below, may be nil`. Before, a row with no line stood for all of them.
 The other forms keep a row for every write that had one.
