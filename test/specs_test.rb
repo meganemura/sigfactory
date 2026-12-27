@@ -36,7 +36,12 @@ class SpecsTest < Minitest::Test
       text = "create(:customer, value: #{value})"
       assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
     end
-    ["create(:customer, value: (name; next nil))", "create(:customer, value: read((next nil)))",
+    ["create(:customer, name:)", "create(:customer, tags: Tag.where(id: [first, second]))"].each do |text|
+      assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
+    end
+    assert_empty Sigfactory::Specs.factory_lets("name = nil; let(:buyer) { create(:customer, name:) }")
+    ["create(:customer, tags: Tag.where(**query))", "create(:customer, tags: Tag.where(id: (next nil)))",
+     "create(:customer, value: (name; next nil))", "create(:customer, value: read((next nil)))",
      "create(:customer, value: read(&handler))", "create(:customer, value: read(*args))",
      "create(:customer, value: [*others])", "create(:customer, value: (next nil).name)",
      "create(:customer, value: owner.tap { next nil })", "create(:customer, **values)", "create(:customer, name: (next nil))",

@@ -1625,6 +1625,9 @@ end
           it("checks a chained attribute") { another.nme }
           let(:recent) { create(:customer, created_at: (1 + 2).days.ago) }
           it("checks an expression") { recent.nme }
+          let(:email) { "another@example.com" }
+          let(:contact) { create(:customer, email:) }
+          it("checks a shorthand attribute") { contact.nme }
           context "with a different buyer" do
             let(:buyer) { "guest" }
             it("reads a label") { buyer.upcase }
@@ -1637,7 +1640,8 @@ end
       assert_match(/contacts_spec\.rb:11:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:15:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:17:.*Customer.*nme/, out, err)
-      refute_match(/contacts_spec\.rb:(5|13|20):/, out, err)
+      assert_match(/contacts_spec\.rb:20:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|13|23):/, out, err)
     end
   end
 

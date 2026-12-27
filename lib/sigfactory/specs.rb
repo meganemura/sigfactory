@@ -43,11 +43,7 @@ module Sigfactory
         unless rest.empty?
           attributes = rest.first
           next unless rest.one? && attributes.is_a?(Prism::KeywordHashNode)
-          next unless attributes.elements.all? do |pair|
-            next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
-
-            factory_attribute?(pair.value)
-          end
+          next unless factory_attribute?(attributes)
         end
 
         found[node.location.start_line] = call
@@ -64,7 +60,9 @@ module Sigfactory
         case part
         when Prism::CallNode then !part.block
         when Prism::StatementsNode then part.body.one?
-        when Prism::ArgumentsNode, Prism::ParenthesesNode, Prism::ArrayNode,
+        when Prism::AssocNode then part.key.is_a?(Prism::SymbolNode)
+        when Prism::ImplicitNode then part.value.is_a?(Prism::CallNode)
+        when Prism::KeywordHashNode, Prism::ArgumentsNode, Prism::ParenthesesNode, Prism::ArrayNode,
              Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode,
              Prism::IntegerNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
         else false
