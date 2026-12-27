@@ -97,9 +97,9 @@ This head counts a check that spells the whole name of a class in a module, `rai
 ## At 6146b5025
 
 This head reads a file again whose whole text is the assignment of a constant, where it has no ending or one of Ruby's or a template's that sigfactory reads.
-`settings.rb` holds 170 forms: such a text in 49 places, alone, with another class of the project, and behind a `require`; other ways to write the line; and files of the same look that say nothing of the class.
+`settings.rb` holds 170 forms: such a text in 44 places, alone, with another class of the project, and behind a `require`; other ways to write the line; and files of the same look that say nothing of the class.
 
 - 33 forms that the base missed are listed now, and none that was listed is lost. 123 of the 159 forms that break the type are listed.
-- The 36 that are left are such a text under an ending that Ruby does not read by itself (`.txt`, `.conf`, `.ini`, `.tt`, `.env.local`, `.podspec`, `.god`) or under a rarer template's (`.jb`, `.arb`, `.axlsx`, `.prawn`, `.ruby`). One more statement in the file brings the row back.
+- The 36 that are left are such a text under an ending that Ruby does not read by itself (as `.txt`, `.conf`, `.ini`, `.tt`, `.env.local`, `.podspec`, `.god`) or under a rarer template's (`.jb`, `.arb`, `.axlsx`, `.prawn`, `.ruby`). One more statement in the file brings the row back.
 - 9 of the 11 files that say nothing of the class leave the row away, `RAILS_ENV=development` in `.env` among them. `Card=1` in `.env` and a `===` of another class in `docs/` bring a row that is not needed.
 - `qualified.rb` misses 19 forms in place of 26: the 7 files at its end are listed. The seven older files and two booted copies of the shop say what they said, and so does a copy with an `.env`, a `Dangerfile`, and an example in `docs/` that assign constants of their own.
