@@ -96,3 +96,21 @@ that produced the input rows. There is no need to repeat either command.
 With no handwritten signatures the leak pass is skipped and `leaks` is
 empty. Check the exit status before using the output. A failed pass
 produces no combined report.
+
+## Preview a changed declaration
+
+After generating signatures, edit a handwritten type and ask for its starting
+line, for example `sigfactory assumed --leaks --preview sig/hand/cart.rbs:7`.
+Omit the line to inspect a file or omit all paths to inspect all handwritten
+claims. Use project-relative paths. Several types can start on one line.
+
+This is an incomplete first look. It uses matching saved inference decisions when available and checks the signatures
+on disk without inferring types or checking freshness. The checker can itself
+rely on the declaration under review. Every claim remains unverified.
+Run `sigfactory assumed --leaks` afterwards for the full investigation.
+
+With `--json` the preview is one object with `complete: false`, a notice
+and a list of claims. Each claim identifies its RBS location. Where available,
+`open` lists sites with untyped values and `typed_places` counts observations
+with a type. A type can still be wrong. Null means no corresponding observation
+was available. Never feed a preview to readers of full reports.

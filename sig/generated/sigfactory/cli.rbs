@@ -345,6 +345,12 @@ module Sigfactory
     # : (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
     def leak_report: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [ Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]?
 
+    # Use the generated signatures already on disk, without rerunning inference.
+    # The checker sees the written types too. Even agreement may be circular,
+    # so retain every selected claim, including those with no observed value.
+    # : (Array[String], json: bool) -> Integer
+    def preview_leaks: (Array[String], json: bool) -> Integer
+
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.
     # @rbs project: Project
