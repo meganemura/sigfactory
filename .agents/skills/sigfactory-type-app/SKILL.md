@@ -15,7 +15,7 @@ Never count broad fillers, unsupported claims or unverified gains.
 
 ## Constraints
 
-Prepare gems, caches and the database in an isolated copy. Leave the original untouched.
+Before timing, prepare gems, caches and the database in a disposable copy. Leave the original untouched.
 [Candidate](source-review.md) · A summary hid `&.`. Check operators and branches in the
 original source inside the isolated copy. Share only aggregate results.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
