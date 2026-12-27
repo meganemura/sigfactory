@@ -65,7 +65,7 @@ module Sigfactory
     # @rbs forwarded: Set[[Symbol, Integer | String | Symbol]]
     #: (String, ?Set[Symbol], ?Set[[Symbol, Integer | String | Symbol]]) -> bool
     def self.zone_list_safe?(text, shared = Set[:TimeZone], forwarded = Set.new)
-      callbacks = forwarded.include?([:call, :indirect]) && text.match?(/method|lambda|proc|Proc|->/)
+      callbacks = forwarded.include?([:call, :indirect]) && text.match?(/method|->|\{|\bdo\b/)
       return true unless callbacks || shared.any? { text.include?(_1.to_s) } || forwarded.any? { |name, _| text.include?(name.to_s) }
 
       parsed = Trees.parse(text)
@@ -112,9 +112,14 @@ module Sigfactory
       # return the same value to callers of the new name.
       link = ->(other, original) do
         if original && other
+          if %w[method public_method instance_method public_instance_method].include?(original)
+            forwarded << [other.to_sym, :lookup]
+          elsif %w[define_method define_singleton_method].include?(original)
+            forwarded << [other.to_sym, :defines]
+          end
           forwarded.to_a.each do |name, slot|
             forwarded << [original.to_sym, slot] if name.to_s == other
-            forwarded << [other.to_sym, slot] if name.to_s == original && [:result, :yields].include?(slot)
+            forwarded << [other.to_sym, slot] if name.to_s == original && %i[result yields lookup defines].include?(slot)
           end
         end
         nil
@@ -171,13 +176,22 @@ module Sigfactory
             if part.name == :alias_method && args
               link.call(literal_name(args.arguments.first), literal_name(args.arguments[1]))
             end
-            if indirect && %i[method public_method instance_method public_instance_method].include?(part.name)
-              target = literal_name(args&.arguments&.first)
+            # A block installed as a method receives that method's
+            # arguments, even without an explicit call on a Proc.
+            sent = %i[send public_send __send__].include?(part.name)
+            operation = sent ? literal_name(args&.arguments&.first)&.to_sym : part.name
+            target = literal_name(args&.arguments&.at(sent ? 1 : 0))
+            if operation && (%i[define_method define_singleton_method].include?(operation) || forwarded.include?([operation, :defines]))
+              if forwarded.any? { |method, slot| (!target || method.to_s == target) && !%i[result yielded yields lookup defines indirect].include?(slot) }
+                forwarded << [:call, :indirect]
+              end
+            end
+            if indirect && operation && (%i[method public_method instance_method public_instance_method].include?(operation) || forwarded.include?([operation, :lookup]))
               forwarded << [target.to_sym, :positional] << [target.to_sym, :keywords] if target
             end
             carries = args && mentions_zone.call(args)
             if carries
-              if %i[send public_send __send__].include?(part.name)
+              if sent
                 name = literal_name(part.arguments&.arguments&.first)
                 forwarded << [name.to_sym, :positional] << [name.to_sym, :keywords] if name
                 forwarded << [:call, :indirect] if %w[call [] === yield bind_call].include?(name.to_s)
@@ -216,7 +230,8 @@ module Sigfactory
             forwarded << [part.name, :yielded] if block.body && mentions_zone.call(block.body)
             # The receiver or an argument can reach the block through
             # any iterator, including one implemented by the application.
-            next unless reaches_block || (indirect && (%i[lambda proc].include?(part.name) || (part.name == :new && receiver&.slice == "Proc")))
+            # Any block can escape as a Proc through a wrapper or alias.
+            next unless reaches_block || indirect
 
             if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
               implicit.merge(Trees.nodes(block))
@@ -244,7 +259,7 @@ module Sigfactory
 
             forwarded.each do |method, slot|
               next unless method == part.name
-              next if %i[result yielded yields indirect].include?(slot)
+              next if %i[result yielded yields lookup defines indirect].include?(slot)
 
               if slot == :hash || slot == :positional
                 next if slot == :hash && (!params.keywords.empty? || params.keyword_rest)
