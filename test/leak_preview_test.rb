@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "json"
+
+# A preview must never turn a claim into a checked type, even when a
+# generated signature or the handwritten declaration suggests agreement.
+class LeakPreviewTest < Minitest::Test
+  def example
+    Dir.mktmpdir do |dir|
+      files = {
+        "desk.gemspec" => 'Gem::Specification.new { |s| s.name = "desk"; s.version = "1"; s.summary = "Desk"; s.authors = ["Desk"]; s.files = ["lib/desk.rb"] }',
+        "lib/desk.rb" => "class Desk\n  def label(item) = item\nend\n",
+        "sig/hand/desk.rbs" => "class Desk\n  def label: (Integer item) -> String\n  def total: () -> Integer\nend\n",
+        "sig/hand/other.rbs" => "class Other\n  def total: () -> Integer\nend\n",
+        "Steepfile" => "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n",
+        "config/sigfactory.rb" => "Sigfactory.infer_types = true\n"
+      }
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      yield dir
+    end
+  end
+
+  def test_selected_claims_are_always_unverified
+    example do |dir|
+      status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "--json", "sig/hand/desk.rbs:2")
+      assert_equal 0, status, err
+      assert_includes err, "Incomplete"
+      report = JSON.parse(out)
+      assert_equal false, report.fetch("complete")
+      assert_includes report.fetch("notice"), "Incomplete"
+      rows = report.fetch("claims")
+      assert_equal %w[Integer String], rows.map { _1.fetch("type") }.sort
+      assert_equal [["sig/hand/desk.rbs", 2, "unverified"]], rows.map { _1.values_at("path", "line", "status") }.uniq
+      refute File.exist?(File.join(dir, ".sigfactory/results.json"))
+      assert_empty Dir[File.join(dir, "sig/sigfactory/**/*.rbs")]
+      status, out, err = Shop.sigfactory(dir, "assumed", "--leaks", "--preview")
+      assert_equal 0, status, err
+      assert_includes out.lines.first, "Incomplete"
+      assert_includes out, "sig/hand/other.rbs:2:"
+      status, _, err = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "sig/hand/desk.rbs:1")
+      assert_equal 2, status
+      assert_includes err, "No written type starts"
+    end
+  end
+
+  def test_no_selection_cannot_look_complete
+    Dir.mktmpdir do |dir|
+      status, out, = Shop.sigfactory(dir, "assumed", "--leaks", "--preview", "--json")
+      assert_equal 0, status
+      assert_equal false, JSON.parse(out).fetch("complete")
+      assert_empty JSON.parse(out).fetch("claims")
+      [%w[--preview], %w[--roots --preview], %w[--leaks --preview missing.rbs]].each do |args|
+        status, = Shop.sigfactory(dir, "assumed", *args)
+        refute_equal 0, status
+      end
+    end
+  end
+end

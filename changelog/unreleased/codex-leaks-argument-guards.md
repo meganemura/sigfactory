@@ -1,0 +1,1 @@
+- `assumed --leaks` reuses the parsed source and guard locations across argument checks while checking each call against its own file.

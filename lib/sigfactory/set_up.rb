@@ -322,6 +322,48 @@ module Sigfactory
       [unknown, readers]
     end
 
+    # A constant path can have a comment or a line break after ::.
+    # Use the name Ruby parsed for both direct writes and attribute macros.
+    #: (String, Set[String], String) -> bool
+    def self.written_above?(text, names, name)
+      return false unless text.match?(/\b(?:class|module)\b/)
+
+      direct = text.match?(/#{Regexp.escape(name)}\b/)
+      writer = name.start_with?("@") && text.match?(/\battr(?:_writer|_accessor)?\b/)
+      return false unless direct || writer
+
+      Trees.nodes(Trees.of(text).value).any? do |node|
+        next false unless node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        next false unless names.include?(node.name.to_s)
+
+        direct || attribute_writer?(node, name)
+      end
+    end
+
+    # A writer can be one name among several, on another line from
+    # the macro. A computed name can also designate the variable.
+    #: (Prism::Node, String) -> bool
+    def self.attribute_writer?(tree, name)
+      Trees.nodes(tree).any? do |node|
+        next false unless node.is_a?(Prism::CallNode) && %i[attr attr_accessor attr_writer].include?(node.name)
+
+        args = node.arguments&.arguments
+        next false unless args
+        if node.name == :attr
+          next false if args.one? && !args.first.is_a?(Prism::SplatNode)
+          next false if args.last.is_a?(Prism::FalseNode)
+        end
+        args.any? do |arg|
+          case arg
+          when Prism::StringNode then "@#{arg.unescaped}" == name
+          when Prism::SymbolNode then "@#{arg.unescaped}" == name
+          when Prism::TrueNode then false
+          else true
+          end
+        end
+      end
+    end
+
     # A method in a module, a class_eval or a callback can write the
     # variable on another class. An assignment inside an unrelated
     # class is local to it, but an indirect writer names no owner.
@@ -341,19 +383,7 @@ module Sigfactory
         end
         next true if text.match?(/\battr(?:_writer|_accessor)?\b.*\b#{word}\b/)
         if text.match?(/\battr(?:_writer|_accessor)?\b/) && text.match?(/\b(?:module|class_eval|module_eval|included|on_load)\b/)
-          writer = Trees.nodes(Trees.of(text).value).any? do |node|
-            next false unless node.is_a?(Prism::CallNode) && %i[attr attr_accessor attr_writer].include?(node.name)
-
-            args = node.arguments&.arguments
-            args && args.any? do |arg|
-              case arg
-              when Prism::StringNode then "@#{arg.unescaped}" == name
-              when Prism::SymbolNode then "@#{arg.unescaped}" == name
-              else true
-              end
-            end
-          end
-          next true if writer
+          next true if attribute_writer?(Trees.of(text).value, name)
         end
         next false unless text.include?(name) && text.match?(/\b(?:module|class_eval|module_eval|instance_eval|instance_exec|define_method|included|on_load|extend_object)\b/)
 

@@ -316,8 +316,11 @@ module Sigfactory
           method = method.with(open: nil)
         elsif !fresh.empty?
           gone.merge(fresh)
-          names = names.reject { fresh.include?([_1.path, _1.line]) }
-          calls = calls.reject { fresh.include?([_1.path, _1.line]) }
+          # Index the few reported sites instead of allocating a pair for every candidate.
+          lines = {} #: Hash[String, Set[Integer]]
+          fresh.each { |path, line| (lines[path] ||= Set.new) << line }
+          names = names.reject { lines[_1.path]&.include?(_1.line) }
+          calls = calls.reject { lines[_1.path]&.include?(_1.line) }
         elsif unread
           unread = false
         else
@@ -349,12 +352,39 @@ module Sigfactory
     # Keep a refusal from an earlier stage alongside the exits. A lost
     # hash shape is reported only after the rule has visited every exit.
     class Inputs
+      # @rbs @methods_by_name: Hash[String, Array[Results::Method]]
+      # @rbs @results_by_name: Hash[String, Array[Results::Result]]
+      # @rbs @writes_by_name: Hash[String, Array[Results::Assignment]]
+
+      # Keep all definitions in source order, including duplicate bodies
+      # and writes by other owners. Rebuild the groups for Data#with too.
+      #: (mutations: Hash[String, Array[String]], fillings: Hash[[String, String], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[String, String]]) -> void
+      def initialize(mutations:, fillings:, accessors:, methods:, results:, writes:, settled:)
+        @methods_by_name = methods.group_by(&:name)
+        @results_by_name = results.group_by(&:name)
+        @writes_by_name = writes.group_by(&:name)
+        super
+      end
+
+      #: (String, String, bool) -> Array[Results::Result]
+      def bodies(owner, name, singleton)
+        @results_by_name.fetch(name, []).select { _1.owner == owner && _1.singleton == singleton }
+      end
+
+      #: (String?, String, bool) -> Array[Results::Method]
+      def implementations(owner, name, singleton)
+        @methods_by_name.fetch(name, []).select { _1.owner == owner && _1.singleton == singleton }
+      end
+
+      #: (String) -> Array[Results::Assignment]
+      def assignments(name) = @writes_by_name.fetch(name, [])
+
       #: (String, String, bool, String) -> [Array[String], String?]?
       def exits(owner, name, singleton, first)
-        method = methods.find { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        method = @methods_by_name.fetch(name, []).find { _1.owner == owner && _1.singleton == singleton }
         return unless method
 
-        defs = results.select { _1.owner == owner && _1.name == name && _1.singleton == singleton }
+        defs = bodies(owner, name, singleton)
         return unless defs.one?
 
         body = defs.first
@@ -393,7 +423,7 @@ module Sigfactory
 
       #: (String, String, String) -> [Array[String], String?]?
       def stores(owner, name, first)
-        left = writes.select { _1.name == name }
+        left = assignments(name).dup
         # A mixin or a subclass may share this variable. Without the
         # rule's family table we cannot tell which writes reach it.
         return if left.empty? || left.any? { _1.owner != owner }
@@ -637,6 +667,7 @@ module Sigfactory
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
+      # @rbs @fills: Array[[Parameters::Call, Array[String]]]?
 
       # A reason that says again what HandLines shows by its place.
       SAID = /\A(?:the value its body ends with|a value it returns)\b.* (?:is|has) untyped\b|passes? (?:an )?untyped|\bis untyped\b/ #: Regexp
@@ -783,6 +814,19 @@ module Sigfactory
       # The methods that put a value into what they are called on.
       FILLS = %w[<< push append unshift prepend insert concat replace fill []= store add merge! update merge add? default=].to_set.freeze #: Set[String]
 
+      # Keep each call once, in checker order, even when several arms match.
+      #: () -> Array[[Parameters::Call, Array[String]]]
+      def possible_fills
+        @fills ||= @judged.seen[1].filter_map do |call|
+          next unless FILLS.include?(call.name) && call.receiver_type
+          next unless call.spread || (call.arguments.filter_map(&:last) + call.keywords.values).any? { _1.to_s.match?(/\buntyped\b/) }
+
+          arms = self.class.arms(call.receiver_type.to_s).select { _1.include?("[") }
+          [call, arms] unless arms.empty?
+        end
+      end
+      private :possible_fills
+
       # What a list or a hash of the line may come to hold. The calls are found
       # by the type of their receiver, since the line may be reached under
       # any name. A list that goes by a local with no type, or a send, is not
@@ -792,10 +836,7 @@ module Sigfactory
       #: (HandLines::Claim, String) -> Array[[String, String?, String]]
       def held(claim, type)
         written = self.class.arms(claim.type)
-        fills = @judged.seen[1].select do |call|
-          FILLS.include?(call.name) && call.receiver_type && (call.spread || (call.arguments.filter_map(&:last) + call.keywords.values).any? { _1.to_s.match?(/\buntyped\b/) }) &&
-            self.class.arms(call.receiver_type.to_s).any? { _1.include?("[") && written.include?(_1) }
-        end
+        fills = possible_fills.filter_map { |call, arms| call if arms.intersect?(written) }
         rows = fills.map { ["fill", "#{_1.path}:#{_1.line}".sub(TEMPLATE, "\\1"), "`#{_1.name}` puts a value with no type into a `#{_1.receiver_type}`"] } #: Array[[String, String?, String]]
         rows << ["fill", nil, "the rules give `#{type}`: code may change what it holds in a way that is not followed"]
       end
@@ -851,8 +892,16 @@ module Sigfactory
     # types, followed through the receiver, the arguments that choose the
     # result, the locals, and the branches of the def around it.
     class Roots
+      # @rbs @guards: Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]?
+      # @rbs @last_source: String?
+      # @rbs @last_tree: Prism::ProgramNode?
+      # @rbs @definitions: Hash[[String, Integer], Array[Prism::DefNode]]?
+      # @rbs @inventory: Array[Redefined::Definition]?
+      # @rbs @literal: Hash[String, Array[Integer]]
+      # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
-      # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @results: Hash[[String, Integer], Array[Results::Result]]
+      # @rbs @yield_sites: Hash[[String?, String, bool], Array[Results::Result]]
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
@@ -867,6 +916,9 @@ module Sigfactory
       # @rbs &text: (String) -> String?
       #: (Array[Parameters::Call], Array[Results::Result], Set[String], Set[String], ?ClassTests?, ?Set[String], ?Set[String]?) { (String) -> String? } -> void
       def initialize(calls, results, classes, records, class_tests = nil, nested = Set.new, unmixed = nil, &text)
+        @literal = {}
+        @other = []
+        @definitions = nil
         @unmixed = unmixed
         @nested = nested
         @caller_checks = Set.new
@@ -874,7 +926,10 @@ module Sigfactory
         @records = records
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
-        @results = results.to_h { [[_1.path, _1.line], _1] }
+        @results = results.group_by { [_1.path, _1.line] }
+        # Different methods can start on one line. For each method, visit
+        # that line once: definitions_at returns every matching def there.
+        @yield_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
       end
 
@@ -883,7 +938,7 @@ module Sigfactory
       # @rbs line: Integer
       #: (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of(claim, path, line)
-        tree = Trees.of(@text.call(path) || "").value
+        tree = source_tree(path)
         return [] if claim.kind == "argument" && checked_argument?(claim, path, line)
 
         places = [] #: Array[[String?, String]]
@@ -955,12 +1010,10 @@ module Sigfactory
       #: (HandLines::Claim) -> Array[[String, String?, String]]
       def yields(claim)
         found = [] #: Array[[String, String?, String]]
-        @results.each_value do |result|
-          next unless result.owner == "::#{claim.owner}" && result.name == claim.name && result.singleton == claim.singleton
-
-          root = Trees.of(@text.call(result.path) || "").value
-          walk(root, root) do |node, _|
-            next unless node.is_a?(Prism::DefNode) && node.location.start_line == result.line && node.name.to_s == claim.name
+        sites = @yield_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+        sites.uniq { [_1.path, _1.line] }.each do |result|
+          _, nodes = definitions_at(result.path, claim.name, result.line)
+          nodes.each do |node|
             pending = node.compact_child_nodes #: Array[Prism::Node]
             pending.each do |child|
               next if child.is_a?(Prism::DefNode) || child.is_a?(Prism::ClassNode) || child.is_a?(Prism::ModuleNode)
@@ -1016,8 +1069,14 @@ module Sigfactory
             line = node.location.start_line
             why = receiver_guard ? "the receiver can override its class check" : "check which constant Ruby finds for this class test before relying on the narrowed type"
             place = ["#{path}:#{line}", why] #: [String, String]
-            result = @results[[path, body.location.start_line]]
-            if result
+            # A second def on the same line must not take the first one's
+            # warning. Without a matching name keep every possible owner.
+            results = @results.fetch([path, body.location.start_line], [])
+            if body.is_a?(Prism::DefNode) && results.size > 1
+              matching = results.select { _1.name == body.name.to_s }
+              results = matching unless matching.empty?
+            end
+            results.each do |result|
               key = "#{result.owner}#{result.singleton ? "." : "#"}#{result.name}"
               (sites[["result", key]] ||= []) << place
             end
@@ -1041,18 +1100,17 @@ module Sigfactory
         return false unless inputs
 
         owner = "::#{claim.owner}"
-        writes = inputs.writes.select { _1.owner == owner && _1.name == claim.name }
+        writes = inputs.assignments(claim.name).select { _1.owner == owner }
         write = writes.first
         return false unless writes.one? && write && !write.singleton && write.within == "initialize" && Rules.outside(write.type, claim.type).empty?
 
-        defs = inputs.results.select { _1.owner == owner && _1.name == "initialize" && !_1.singleton }
+        defs = inputs.bodies(owner, "initialize", false)
         result = defs.first
         return false unless defs.one? && result && result.path == write.path
 
-        tree = Trees.of(@text.call(write.path) || "").value
+        _, nodes = definitions_at(write.path, "initialize", result.line)
         found = false
-        walk(tree, tree) do |node, _|
-          next unless node.is_a?(Prism::DefNode) && node.name == :initialize && node.location.start_line == result.line
+        nodes.each do |node|
           next unless node.body.is_a?(Prism::StatementsNode) && node.body.body.size == 2
 
           guard, store = node.body.body
@@ -1074,17 +1132,13 @@ module Sigfactory
         inputs = judged.inputs
         return unless inputs && claim.parameter
         owner = "::#{claim.owner}"
-        defs = inputs.results.select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        defs = inputs.bodies(owner, claim.name, claim.singleton)
         result = defs.first
         return unless defs.one? && result
 
         return if judged.named.key?([result.path, result.line])
 
-        tree = Trees.of(@text.call(result.path) || "").value
-        nodes = [] #: Array[Prism::DefNode]
-        walk(tree, tree) do |node, _|
-          nodes << node if node.is_a?(Prism::DefNode) && node.name.to_s == claim.name && node.location.start_line == result.line
-        end
+        tree, nodes = definitions_at(result.path, claim.name, result.line)
         node = nodes.first
         return unless nodes.one? && node && node.body.is_a?(Prism::StatementsNode)
         params = node.parameters
@@ -1192,45 +1246,28 @@ module Sigfactory
       def checked_argument?(claim, path, line)
         return false unless @calls.fetch([path, line, claim.name], []).one?
 
-        tree = Trees.of(@text.call(path) || "").value
-        found = false
-        count = 0
-        walk(tree, tree) do |node, _|
-          count += 1 if node.is_a?(Prism::CallNode) && node.name.to_s == claim.name && (node.message_loc || node.location).start_line == line
-          next unless node.is_a?(Prism::StatementsNode)
+        tree = source_tree(path)
+        guards = @guards ||= adjacent_guards(tree)
+        site = guards[[claim.name, line]] or return false
+        guard, call = site
+        return false unless raises?(guard.statements, path)
+        return false unless call.receiver.nil? || call.receiver.is_a?(Prism::LocalVariableReadNode) || call.receiver.is_a?(Prism::SelfNode)
 
-          node.body.each_cons(2) do |guard, statement|
-            next if statement.is_a?(Prism::MultiWriteNode) && !statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
-            next if statement.is_a?(Prism::MultiWriteNode) && (statement.rest || !statement.rights.empty?)
-            next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause && raises?(guard.statements, path)
+        value = argument(call, claim)
+        return false unless value.is_a?(Prism::LocalVariableReadNode)
 
-            call = case statement
-                   when Prism::IfNode then statement.predicate
-                   when Prism::LocalVariableWriteNode, Prism::MultiWriteNode then statement.value
-                   else statement
-                   end
-            call = call.left if call.is_a?(Prism::OrNode)
-            next unless call.is_a?(Prism::CallNode) && call.name.to_s == claim.name && (call.message_loc || call.location).start_line == line
-            next unless call.receiver.nil? || call.receiver.is_a?(Prism::LocalVariableReadNode) || call.receiver.is_a?(Prism::SelfNode)
+        first = call.arguments&.arguments&.first
+        if first.is_a?(Prism::KeywordHashNode)
+          return false if claim.number
+          return false unless first.elements.all? { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) }
+          return false unless first.elements.count { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) && item.key.unescaped == claim.parameter } == 1
 
-            value = argument(call, claim)
-            next unless value.is_a?(Prism::LocalVariableReadNode)
-
-            first = call.arguments&.arguments&.first
-            if first.is_a?(Prism::KeywordHashNode)
-              next if claim.number
-              next unless first.elements.all? { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) }
-              next unless first.elements.count { |item| item.is_a?(Prism::AssocNode) && item.key.is_a?(Prism::SymbolNode) && item.key.unescaped == claim.parameter } == 1
-
-              pair = first.elements.first
-              next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.value == value
-            else
-              next unless claim.number == 0 && first == value
-            end
-            found = true if accepts?(guard.predicate, value.name, path, claim.type)
-          end
+          pair = first.elements.first
+          return false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.value == value
+        else
+          return false unless claim.number == 0 && first == value
         end
-        return false unless found && count == 1
+        return false unless accepts?(guard.predicate, value.name, path, claim.type)
 
         @caller_checks << [claim, "#{path}:#{line}"]
         true
@@ -1238,14 +1275,97 @@ module Sigfactory
 
       private
 
+      # A second call of the same name on the same line makes the site
+      # ambiguous, even when only one of the calls follows a guard.
+      #: (Prism::ProgramNode) -> Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]
+      def adjacent_guards(tree)
+        guards = {} #: Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]
+        counts = Hash.new(0) #: Hash[[String, Integer], Integer]
+        walk(tree, tree) do |node, _|
+          if node.is_a?(Prism::CallNode)
+            counts[[node.name.to_s, (node.message_loc || node.location).start_line]] += 1
+          end
+          next unless node.is_a?(Prism::StatementsNode)
+
+          node.body.each_cons(2) do |guard, statement|
+            next if statement.is_a?(Prism::MultiWriteNode) && !statement.lefts.all? { _1.is_a?(Prism::LocalVariableTargetNode) }
+            next if statement.is_a?(Prism::MultiWriteNode) && (statement.rest || !statement.rights.empty?)
+            next unless guard.is_a?(Prism::UnlessNode) && !guard.else_clause
+
+            call = case statement
+                   when Prism::IfNode then statement.predicate
+                   when Prism::LocalVariableWriteNode, Prism::MultiWriteNode then statement.value
+                   else statement
+                   end
+            call = call.left if call.is_a?(Prism::OrNode)
+            next unless call.is_a?(Prism::CallNode)
+            guards[[call.name.to_s, (call.message_loc || call.location).start_line]] = [guard, call]
+          end
+        end
+        guards.select { |key, _| counts[key] == 1 }
+      end
+
+      # A path may change between questions. Only the parsed text is shared,
+      # never the evidence about calls or guards at that path.
+      #: (String) -> Prism::ProgramNode
+      def source_tree(path)
+        text = @text.call(path) || ""
+        tree = @last_tree
+        return tree if tree && @last_source == text && @last_source&.encoding == text.encoding
+
+        source = text.dup.freeze
+        root = Trees.of(source).value
+        @guards = nil
+        @last_source = source
+        @definitions = nil
+        @last_tree = root
+      end
+
+      # Keep every definition at a place, since a second one makes a guard ambiguous.
+      #: (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
+      def definitions_at(path, name, line)
+        root = source_tree(path)
+        definitions = @definitions ||= begin
+          index = {} #: Hash[[String, Integer], Array[Prism::DefNode]]
+          walk(root, root) do |node, _|
+            next unless node.is_a?(Prism::DefNode)
+
+            (index[[node.name.to_s, node.location.start_line]] ||= []) << node
+          end
+          index
+        end
+        [root, definitions.fetch([name, line], [])]
+      end
+
+      # Only a single literal can be ruled out here. Preserve the original
+      # order for the first competing definition named in the report.
+      #: (Array[Redefined::Definition], String) -> Array[Redefined::Definition]
+      def possible_definitions(inventory, name)
+        unless @inventory.equal?(inventory)
+          @literal.clear
+          @other.clear
+          inventory.each_with_index do |definition, index|
+            names = definition.names
+            literal = names&.first
+            if names&.size == 1 && literal.is_a?(String)
+              (@literal[literal] ||= []) << index
+            else
+              @other << index
+            end
+          end
+          @inventory = inventory
+        end
+        (@literal.fetch(name, []) + @other).sort.map { inventory.fetch(_1) }
+      end
+
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
       # A module may be prepended indirectly or extend a single receiver.
       #: (HandLines::Claim, Judged, Inputs, Results::Result) -> String?
       def competing_body(claim, judged, inputs, result)
-        methods = inputs.methods.select { _1.owner == result.owner && _1.name == claim.name && _1.singleton == claim.singleton }
+        methods = inputs.implementations(result.owner, claim.name, claim.singleton)
         parents = judged.parents
-        candidates = judged.inventory.select do |definition|
+        candidates = possible_definitions(judged.inventory, claim.name).select do |definition|
           # As in ClosedWorld, a prepend contributes its module's own
           # definitions and a computed load contributes the loaded texts.
           if definition.names
@@ -1380,7 +1500,7 @@ module Sigfactory
       #: (Prism::Node, String) -> bool
       def closed_case?(body, path)
         return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
-        return false if @results[[path, body.location.start_line]]&.returns&.any?
+        return false if @results.fetch([path, body.location.start_line], []).any? { !_1.returns.empty? }
 
         branch = body.body.body.last
         return false unless branch.is_a?(Prism::CaseNode) && branch.conditions.all? { |arm| arm.statements&.body&.last.is_a?(Prism::ConstantReadNode) }
@@ -1408,7 +1528,7 @@ module Sigfactory
       def checked?(read, body, type, path)
         return false unless read.is_a?(Prism::LocalVariableReadNode) && body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
 
-        return false if @results[[path, body.location.start_line]]&.returns&.any?
+        return false if @results.fetch([path, body.location.start_line], []).any? { !_1.returns.empty? }
 
         statements = body.body.body
         branch = statements.last
@@ -1446,6 +1566,29 @@ module Sigfactory
         tests.one? && tests.first.reached == ["::Module#==="] && tests.first.receiver_type == "singleton(::#{name})"
       end
 
+      # An argument can come from the call or from a default in the def.
+      # Keep the original walk order and enclosing body for both.
+      #: (Prism::Node, Integer) -> Array[[Prism::Node, Prism::Node]]
+      def argument_sites(tree, line)
+        sites = Trees.once(tree, :leak_argument_sites) do
+          by_line = {} #: Hash[Integer, Array[[Prism::Node, Prism::Node]]]
+          walk(tree, tree) do |node, body|
+            case node
+            when Prism::CallNode
+              at = (node.message_loc || node.location).start_line
+              (by_line[at] ||= []) << [node, body]
+            when Prism::DefNode
+              defaults = node.parameters&.optionals.to_a + node.parameters&.keywords.to_a
+              defaults.filter_map { _1.value.location.start_line unless _1.is_a?(Prism::RequiredKeywordParameterNode) }.uniq.each do |at|
+                (by_line[at] ||= []) << [node, body]
+              end
+            end
+          end
+          by_line
+        end
+        sites.fetch(line, [])
+      end
+
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim
       # @rbs tree: Prism::Node
@@ -1454,7 +1597,7 @@ module Sigfactory
       def starts(claim, tree, line)
         around = tree #: Prism::Node
         found = [] #: Array[Prism::Node]
-        walk(tree, tree) do |node, body|
+        visit = lambda do |node, body|
           case claim.kind
           when "result"
             next unless node.is_a?(Prism::DefNode) && node.location.start_line == line && node.name.to_s == claim.name
@@ -1479,6 +1622,11 @@ module Sigfactory
               end
             end
           end
+        end #: ^(untyped, Prism::Node) -> void
+        if claim.kind == "argument"
+          argument_sites(tree, line).each { |node, body| visit.call(node, body) }
+        else
+          walk(tree, tree, &visit)
         end
         [found, around]
       end

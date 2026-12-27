@@ -12,11 +12,15 @@ class MadeTextsTest < Minitest::Test
 
   def given = Contracts::MadeTexts.gives.to_h { [_1.fetch(:method), _1] }
 
+  def test_pluralize_preserves_the_optional_block_and_both_parameters
+    assert_equal "(?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String", given.fetch("String#pluralize").fetch(:type)
+  end
+
   def test_the_types
     results = given.group_by { _2.fetch(:type).split(" -> ").last }.transform_values { |rows| rows.map(&:first).sort }
     assert_equal({
       "::String" => %w[ActiveSupport::Digest::<<self#hexdigest ActiveSupport::JSON::<<self#encode ActiveSupport::MessageVerifier#generate Array#to_sentence
-                       String#demodulize String#parameterize String#remove String#singularize String#squish String#truncate String#underscore],
+                       String#demodulize String#parameterize String#pluralize String#remove String#singularize String#squish String#truncate String#underscore],
       "::Hash[K, untyped]" => %w[Hash#compact_blank], "::Array[untyped]" => %w[Array#compact_blank]
     }, results)
   end
@@ -46,7 +50,7 @@ class MadeTextsTest < Minitest::Test
   # The Inflector extends itself, and I18n a module of its own, so a def on
   # the module answers ahead of the def that the contract read.
   def test_each_call_on_a_module_asks_the_module
-    %w[demodulize underscore singularize parameterize].each do |name|
+    %w[demodulize underscore pluralize singularize parameterize].each do |name|
       row = given.fetch("String##{name}")
       row.fetch(:by).grep(/\A(?:ActiveSupport::Inflector|I18n::Base)#/).each do |body|
         asked = body.sub("I18n::Base#", "I18n::<<self#").sub("Inflector#", "Inflector::<<self#")

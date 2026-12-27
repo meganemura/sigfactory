@@ -44,6 +44,32 @@ class OverriddenCallsTest < Minitest::Test
     assert_equal [["Box", false], ["Box", true]], found(call("to_s", 6, ["::Module#to_s"]), first: nil).last.map { _1.take(2) }
   end
 
+  def test_call_owners_across_line_blocks_and_tied_spans
+    source = "class Box\n" + "\n" * 60 + <<~RUBY
+      def self.tag
+        title
+        title
+      end
+      class Inner; def label = title; end
+      title
+    end
+    RUBY
+    asked = []
+    answer = lambda { |owner, singleton, *| asked << [owner, singleton]; nil }
+    query = Sigfactory::OverriddenCalls.new({ "box.rb" => source }, Set.new, answer)
+    rows = [row("tag", 62, singleton: true), row("label", 66)]
+    [64, 63, 66, 67].each do |line|
+      asked.clear
+      query.found(rows, [call("title", line, ["::Kernel#title"])])
+      expected = case line
+                 when 63, 64 then [["Box", true]]
+                 when 66 then [["Box::Inner", false], ["Box::Inner", true]]
+                 else [["Box", false], ["Box", true]]
+                 end
+      assert_equal expected, asked, "line #{line}"
+    end
+  end
+
   # An error's message is what its to_s says, which the class itself may define.
   def test_the_message_of_an_error_asks_for_its_to_s
     asked = lambda do |reached|

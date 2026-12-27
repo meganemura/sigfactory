@@ -28,7 +28,7 @@ class ::String
   def last: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def mb_chars: () ?{ (untyped) -> untyped } -> untyped
   def parameterize: (?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String
-  def pluralize: (?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> untyped
+  def pluralize: (?untyped count, ?untyped locale) ?{ (untyped) -> untyped } -> ::String
   def present?: () ?{ (untyped) -> untyped } -> untyped
   def remove: (*untyped) -> ::String
   def remove!: (*untyped patterns) ?{ (untyped) -> untyped } -> untyped

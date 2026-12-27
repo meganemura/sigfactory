@@ -380,7 +380,12 @@ module Sigfactory
     # Whether a file holds code by its kind.
     # @rbs path: String
     # : (String) -> bool
-    def code_kind?: (String) -> bool
+    def self.code_kind?: (String) -> bool
+
+    # Rails runs ERB in configuration files and constructs objects for
+    # tags that name classes.
+    # : (String, String) -> bool
+    def self.yaml_code?: (String, String) -> bool
 
     # The text of a file that holds code, or nil.
     # @rbs path: String
@@ -522,8 +527,8 @@ module Sigfactory
     # @rbs name: String
     # @rbs owners: Array[String]
     # @rbs itself: bool
-    # : (Hash[String, String], Facts, String, Array[String], bool) -> bool
-    def answered?: (Hash[String, String], Facts, String, Array[String], bool) -> bool
+    # : (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
+    def answered?: (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
 
     # Whether the texts open a module of the name.
     # @rbs texts: Hash[String, String]

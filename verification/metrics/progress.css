@@ -154,6 +154,7 @@ svg .dot:not(.early) {filter:drop-shadow(0 0 3px currentColor)}
 .snippets pre {white-space:pre-wrap;overflow-wrap:anywhere;font: .94rem/1.55 ui-monospace,monospace;margin:0}
 .snippets pre+h3 {margin-top:20px}
 .example mark,.snippets mark {background:#ffd6b8;color:#552600}
+.example code.correct {background:#b9f2cf;color:#093e26;border-radius:4px;padding:.06em .22em}
 .generation strong {color:var(--mint);font-size:1.12rem}
 .generation small {font-weight:400;color:var(--text-secondary)}
 .generation td span {display:block}

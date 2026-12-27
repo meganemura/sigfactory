@@ -13,6 +13,16 @@ class RedefinedTest < Minitest::Test
 
   PATH = "lib/box.rb"
 
+  def test_each_range_and_hash_can_run_code_independently
+    walk = Sigfactory::Redefined::Walk.new(PATH, {}, [], Sigfactory::Redefined::Hierarchy.new({}))
+    source = "a = nil; 1..3; a..3; 1..3; {x: 1}; {a => 1}; {x: 1}; f(x: 1); f(**a); f(x: 1)"
+    tree = Prism.parse(source).value
+    guard = walk.send(:guard_of, [tree], tree.statements)
+    assert_equal ["a..3", "{a => 1}", "**a"], guard.exposures.filter_map { |node|
+      node.slice if node.is_a?(Prism::RangeNode) || node.is_a?(Prism::HashNode) || node.is_a?(Prism::KeywordHashNode)
+    }
+  end
+
   # Each form defines x and makes it return its own symbol, but for the
   # reader, which returns nil, and the def of another name.
   FORMS = [
@@ -114,6 +124,17 @@ class RedefinedTest < Minitest::Test
     second = "class Box\n  attr_writer :x\n  attr_accessor :x\nend\n"
     found = Sigfactory::Redefined.places({ "a.rb" => first, "b.rb" => second })
     assert_equal({ ["a.rb", 2] => "attr_accessor at b.rb:3 may replace it" }, found)
+  end
+
+  def test_the_first_replacement_can_be_computed_or_literal
+    others = 12.times.map { |i| "class Tin#{i}; def x = 1; end" }.join("\n")
+    original = "class Box\n  def x = 1\nend\n"
+    computed = "class Box\n  NAMES.each { define_method(_1) { 2 } }\nend\n"
+    literal = "class Box\n  def x = 3\nend\n"
+    texts = { PATH => original, "others.rb" => others, "computed.rb" => computed, "literal.rb" => literal }
+    assert_equal "define_method at computed.rb:2 may replace it", Sigfactory::Redefined.places(texts).fetch([PATH, 2])
+    reversed = Sigfactory::Redefined.definitions(texts).reverse
+    assert_equal "a def at literal.rb:2 defines it again", Sigfactory::Redefined.places(texts, among: reversed).fetch([PATH, 2])
   end
 
   def test_a_constant_receiver_and_a_class_eval_block_name_the_owner

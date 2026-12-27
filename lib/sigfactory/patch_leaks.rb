@@ -95,10 +95,15 @@ module Sigfactory
     # the reason alone (for example, "the rules give nil") is too broad
     # to identify a rename. Require an unambiguous pair of definitions
     # with the same owner, receiver, parameters and body.
-    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
-    def self.renames(before, after)
-      old = PatchedSignatures.defs(before)
-      now = PatchedSignatures.defs(after)
+    #: (Hash[String, String], Hash[String, String], ?surviving: Set[String]) -> Hash[String, String]
+    def self.renames(before, after, surviving: Set.new)
+      earlier = Set.new #: Set[String]
+      later = Set.new #: Set[String]
+      old = PatchedSignatures.defs(before, possible: earlier)
+      now = PatchedSignatures.defs(after, possible: later)
+      # A surviving method can change its locals, but its leak cannot
+      # move to another method just because the two return the same call.
+      surviving.merge(earlier & later)
       gone = old.except(*now.keys).values.group_by { identity(_1) }
       added = now.except(*old.keys).values.group_by { identity(_1) }
       names = {} #: Hash[String, String]
@@ -128,7 +133,7 @@ module Sigfactory
 
     # Match occurrences one for one. Prefer a surviving subject to a rename
     # so a second copy cannot consume the evidence for the original.
-    #: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) -> [Array[Entry], Integer]
+    #: (Array[Entry], Array[Entry], ?renames: Hash[String, String]) ?{ (Set[String]) -> Hash[String, String] } -> [Array[Entry], Integer]
     def self.compare(before, after, renames: {})
       # One queue per key keeps identical occurrences in their original
       # order. Only the unmatched entries need their Ruby source lexed.
@@ -136,9 +141,12 @@ module Sigfactory
       fresh = after.reject { exact[key(_1)]&.shift }
       left = exact.values.flatten(1)
       unless fresh.empty? || left.empty?
-        remaining = left.filter_map { rename_key(_1, renames) }.tally
+        # Read the definitions only if there are unmatched leaks on both sides.
+        surviving = Set.new #: Set[String]
+        renames = yield(surviving) if block_given?
+        remaining = left.filter_map { rename_key(_1, renames, surviving:) }.tally
         fresh = fresh.reject do |item|
-          name = rename_key(item)
+          name = rename_key(item, surviving:)
           next false unless name && remaining.fetch(name, 0).positive?
 
           remaining[name] -= 1
@@ -154,13 +162,15 @@ module Sigfactory
       [leak.kind, leak.type, leak.subject, reason(entry)]
     end
 
-    #: (Entry, ?Hash[String, String]?) -> [String, String, bool, String, String]?
-    def self.rename_key(entry, renames = nil)
+    #: (Entry, ?Hash[String, String]?, surviving: Set[String]) -> [String, String, bool, String, String, String?]?
+    def self.rename_key(entry, renames = nil, surviving:)
       leak = entry.leak
       if leak.at
         return if entry.source.empty?
 
-        [leak.kind, leak.type, true, shape(entry), reason(entry).sub(entry.source, "<source>")]
+        name = leak.subject.delete_prefix("the result of ")
+        kept = name if leak.kind == "result" && surviving.include?(name)
+        [leak.kind, leak.type, true, shape(entry), reason(entry).sub(entry.source, "<source>"), kept]
       else
         subject = leak.subject
         if renames
@@ -170,7 +180,7 @@ module Sigfactory
 
           subject = prefix + separator + renamed
         end
-        [leak.kind, leak.type, false, subject, reason(entry)]
+        [leak.kind, leak.type, false, subject, reason(entry), nil]
       end
     end
 

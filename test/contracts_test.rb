@@ -15,6 +15,21 @@ class ContractsTest < Minitest::Test
                           typed: [C::Member.new(owner: "Paper::Sheet", name: "fold", gem: "paper", path: "lib/paper/sheet.rb", shape: "(untyped times)", type: "(::Integer times) -> ::Paper::Crease", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)], guards: [], assumed: [])
   INKS = C::Contract.new(name: "ink/mixes", premises: [INK, FOLD], typed: [], guards: [], assumed: [])
 
+  def test_a_call_is_accounted_for_only_on_one_receiver
+    fold = FOLDS.typed.fetch(0)
+    crease = fold.with(name: "crease")
+    mix = fold.with(owner: "Ink::<<self", name: "mix")
+    calls = [crease.method_name, mix.method_name, "Ink#mix"]
+    caller = fold.with(by: calls, core: [crease.method_name, crease.method_name, mix.method_name])
+    assert_empty C.leaning([caller], [crease, mix])
+    assert C.asked_there?(caller, mix.method_name)
+
+    # An unshipped call and a repeated call both count toward ambiguity.
+    uncertain = caller.with(by: [*calls, "Other#crease", mix.method_name])
+    refute C.asked_there?(uncertain, crease.method_name)
+    assert_equal [[uncertain, [crease, mix, mix]]], C.leaning([uncertain], [crease, mix])
+  end
+
   def body(premise, digest: premise.bodies.first, state: "active", detail: nil)
     Sigfactory::Facts::Body.new(gem: premise.gem, version: "1.0.0", path: premise.path, key: premise.key, digest: digest, state: state, detail: detail)
   end
@@ -411,6 +426,7 @@ class ContractsTest < Minitest::Test
       activesupport/made_texts: Hash#compact_blank
       activesupport/made_texts: String#demodulize
       activesupport/made_texts: String#parameterize
+      activesupport/made_texts: String#pluralize
       activesupport/made_texts: String#remove
       activesupport/made_texts: String#singularize
       activesupport/made_texts: String#squish
