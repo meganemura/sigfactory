@@ -1623,6 +1623,8 @@ end
           it("leaves an unresolved trait alone") { combined.nme }
           let(:another) { create(:customer, name: buyer.name, preferences: [false]) }
           it("checks a chained attribute") { another.nme }
+          let(:recent) { create(:customer, created_at: (1 + 2).days.ago) }
+          it("checks an expression") { recent.nme }
           context "with a different buyer" do
             let(:buyer) { "guest" }
             it("reads a label") { buyer.upcase }
@@ -1634,7 +1636,8 @@ end
       assert_match(/contacts_spec\.rb:9:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:11:.*Customer.*nme/, out, err)
       assert_match(/contacts_spec\.rb:15:.*Customer.*nme/, out, err)
-      refute_match(/contacts_spec\.rb:(5|13|18):/, out, err)
+      assert_match(/contacts_spec\.rb:17:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|13|20):/, out, err)
     end
   end
 

@@ -60,14 +60,15 @@ module Sigfactory
     # result even when an attribute's own type is unknown.
     #: (Prism::Node) -> bool
     def self.factory_attribute?(node)
-      case node
-      when Prism::StringNode, Prism::IntegerNode, Prism::SymbolNode,
-           Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
-      when Prism::ArrayNode then node.elements.all? { factory_attribute?(_1) }
-      when Prism::CallNode
-        receiver = node.receiver
-        !node.arguments && !node.block && (!receiver || factory_attribute?(receiver))
-      else false
+      Trees.nodes(node).all? do |part|
+        case part
+        when Prism::CallNode then !part.block
+        when Prism::StatementsNode then part.body.one?
+        when Prism::ArgumentsNode, Prism::ParenthesesNode, Prism::ArrayNode,
+             Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode,
+             Prism::IntegerNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+        else false
+        end
       end
     end
     private_class_method :factory_attribute?
