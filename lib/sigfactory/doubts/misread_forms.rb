@@ -257,7 +257,23 @@ module Sigfactory
       # depth counts the scopes crossed to get to the variable's owner.
       parts = [[source, 0]] #: Array[[Prism::Node, Integer]]
       parts.each do |part, depth|
-        depth += 1 if part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode)
+        if part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode)
+          depth += 1
+          # A name after the semicolon starts out nil. A checker can
+          # confuse it with the outer variable even though Ruby does not.
+          params = part.parameters
+          if params.is_a?(Prism::BlockParametersNode) && !params.locals.empty?
+            body = part.body
+            first = body.is_a?(Prism::StatementsNode) ? body.body.first : nil
+            params.locals.each do |local|
+              if first.is_a?(Prism::LocalVariableWriteNode) && first.name == local.name
+                value = first.value
+                next if value.is_a?(Prism::LocalVariableReadNode) && params.parameters&.requireds&.any? { |arg| arg.is_a?(Prism::RequiredParameterNode) && arg.name == value.name }
+              end
+              pairs << [name, local.name.to_s]
+            end
+          end
+        end
         part.compact_child_nodes.each { |child| parts << [child, depth] }
         case part
         when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
