@@ -2039,6 +2039,13 @@ module Sigfactory
         typed.each do |member|
           next unless %w[Capybara::DSL#page RSpec::Matchers#expect].include?(member.method_name)
 
+          if member.method_name == "Capybara::DSL#page"
+            features = (facts.test_libraries || []).map(&:feature)
+            if features.include?("rails/test_help") && features.include?("capybara/rails") && features.none? { _1.include?("rspec") }
+              roots = facts.namespaces.select { _1.kind == "class" && !_1.superclass }.to_set(&:name)
+              found[Signatures::PLAIN_PAGE] = "test" if Workspace.plain_page?(whole, definitions, roots)
+            end
+          end
           place = Workspace.group_override(whole, definitions, member.name)
           found[member.method_name] ||= place if place
         end
@@ -3522,6 +3529,49 @@ module Sigfactory
         end
       end
       nil
+    end
+
+    # A group can replace page for an inherited helper. Only consider a
+    # direct DSL include in a test suite with no groups or session switches.
+    # A reader of an unrelated root class cannot be mixed into a test.
+    #: (Hash[String, String], Array[Redefined::Definition], Set[String]) -> bool
+    def self.plain_page?(texts, definitions, roots)
+      included = false
+      texts.each do |path, text|
+        return false if path.start_with?("spec/") || text.match?(/\b(?:RSpec|using_session|current_session|session_pool|specified_session|capybara_specified_session)\b/)
+        return false if text.include?("Capybara") && !path.start_with?("test/")
+        next unless path.start_with?("test/") && path.end_with?(".rb")
+        return false if text.match?(/\b(?:describe|let|define_method|alias_method|class_eval|module_eval|instance_eval|eval|stub_const|const_set)\b/)
+
+        parsed = Trees.of(text)
+        return false unless parsed.success?
+
+        includes = 0
+        Trees.nodes(parsed.value).each do |node|
+          case node
+          when Prism::CallNode
+            includes += 1 if node.name == :include && !node.receiver && node.slice == "include Capybara::DSL"
+            if %i[stub stubs expects define_singleton_method].include?(node.name)
+              target = node.arguments&.arguments&.first
+              return false unless target.is_a?(Prism::SymbolNode) || target.is_a?(Prism::StringNode)
+            end
+          when Prism::SymbolNode, Prism::StringNode
+            return false if node.unescaped == "page" && !node.slice.end_with?(":")
+          end
+        end
+        return false unless text.lines.reject { _1.lstrip.start_with?("#") }.sum { _1.scan(/Capybara/).size } == includes
+
+        included ||= includes.positive?
+      end
+      return false unless included
+
+      definitions.none? do |entry|
+        next true if entry.path.start_with?("test/") && entry.names.nil?
+        next false unless ClosedWorld.gives_in_sight?(entry, "page") { Outline.spelled_in(texts.fetch(entry.path), ["page"]).to_set }
+
+        owners = entry.owners
+        !(entry.path.start_with?("app/") && entry.label == "attr_reader" && owners && owners.one? && roots.include?(owners.fetch(0)))
+      end
     end
 
     # The words that take a type away wherever a text of the app spells

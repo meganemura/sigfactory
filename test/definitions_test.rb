@@ -137,6 +137,26 @@ class DefinitionsTest < Minitest::Test
     end
   end
 
+  def test_only_plain_minitest_can_keep_the_session_reader
+    helper = "class BrowserTest < ActiveSupport::TestCase\n  include Capybara::DSL\nend"
+    plain = lambda do |extra|
+      texts = { "test/test_helper.rb" => helper }.merge(extra)
+      Sigfactory::Workspace.plain_page?(texts, Sigfactory::Redefined.definitions(texts), Set["Resource"])
+    end
+    assert plain.call("test/post_test.rb" => "class PostsTest < BrowserTest; def test_edit; page.title; end; end")
+    assert plain.call("app/resource.rb" => "class Resource; attr_reader :page; end")
+    refute plain.call("spec/example_spec.rb" => "page")
+    [
+      "class BrowserTest; def page = 1; end", "class BrowserTest; attr_reader :page; end",
+      "module Other; def page = 1; end", "let(:page) { 42 }", "describe('group') { }",
+      "def Capybara.current_session = 1", "Capybara.session_pool.clear", "using_session(:other) {}",
+      'stub("pa" + "ge", 1) {}', 'self.stubs(name)', 'expects(chooser.call)',
+      'stub(:page, 1) {}', 'define_method("pa" + "ge") { 1 }', "alias_method :page, :other",
+      'stub(:"pa\\x67e", 1) {}', 'Capybara::DSL.const_set(:Other, Module.new)',
+      'Thread.current.thread_variable_set(:capybara_specified_session, 1)', "def invalid("
+    ].each { |text| refute plain.call("test/extra.rb" => text), text }
+  end
+
   def test_session_readers_and_pool_can_change_after_boot
     changed = Sigfactory::Workspace::SPELLED.fetch("Capybara::DSL#page")
     %w[current_session specified_session session_pool].each do |reader|
