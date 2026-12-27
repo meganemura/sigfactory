@@ -13,6 +13,16 @@ class RedefinedTest < Minitest::Test
 
   PATH = "lib/box.rb"
 
+  def test_each_range_and_hash_can_run_code_independently
+    walk = Sigfactory::Redefined::Walk.new(PATH, {}, [], Sigfactory::Redefined::Hierarchy.new({}))
+    source = "a = nil; 1..3; a..3; 1..3; {x: 1}; {a => 1}; {x: 1}; f(x: 1); f(**a); f(x: 1)"
+    tree = Prism.parse(source).value
+    guard = walk.send(:guard_of, [tree], tree.statements)
+    assert_equal ["a..3", "{a => 1}", "**a"], guard.exposures.filter_map { |node|
+      node.slice if node.is_a?(Prism::RangeNode) || node.is_a?(Prism::HashNode) || node.is_a?(Prism::KeywordHashNode)
+    }
+  end
+
   # Each form defines x and makes it return its own symbol, but for the
   # reader, which returns nil, and the def of another name.
   FORMS = [

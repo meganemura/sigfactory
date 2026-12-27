@@ -1424,6 +1424,8 @@ module Sigfactory
 
       @concern: String?
 
+      @runs: Hash[Class, bool]
+
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
       # @rbs path: String

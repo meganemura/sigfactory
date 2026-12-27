@@ -2909,6 +2909,7 @@ end
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @def: Prism::DefNode?
       # @rbs @concern: String?
+      # @rbs @runs: Hash[Class, bool]
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -2926,6 +2927,7 @@ end
       # @rbs handed: Hash[Prism::Node, Array[String]]
       #: (String, Hash[Symbol, Prism::ArrayNode], Array[Definition], Hierarchy, ?Prism::Node?, ?Hash[Symbol | Regexp, Symbol], ?Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]], ?Array[[Definition, Array[String]?]], ?Set[Symbol], ?Array[Symbol], ?Hash[Symbol, Array[Array[Prism::Node]]]?, ?Hash[Prism::Node, Array[String]]) -> void
       def initialize(path, tables, found, hierarchy, at = nil, aliases = {}, pairs = [], prepends = [], assigned = Set.new, code = [], macros = nil, handed = {})
+        @runs = {}
         @handed = handed
         @code = code
         @macros = macros
@@ -3899,7 +3901,10 @@ end
         when Prism::HashNode, Prism::KeywordHashNode
           node.elements.any? { |element| !element.is_a?(Prism::AssocNode) || PLAIN.none? { element.key.is_a?(_1) } }
         else
-          RUNNERS.any? { node.is_a?(_1) } || node.class.name.to_s.end_with?("OperatorWriteNode")
+          # Only the cases above depend on children of the node.
+          @runs.fetch(node.class) do |kind|
+            @runs[kind] = RUNNERS.any? { node.is_a?(_1) } || kind.name.to_s.end_with?("OperatorWriteNode")
+          end
         end
       end
 
