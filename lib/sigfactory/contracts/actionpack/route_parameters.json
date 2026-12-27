@@ -124,7 +124,8 @@
         "a library calls a method of a controller by name only where one of its own modules or classes defines that name",
         "a controller of a gem that inherits a controller of the application defines the actions its routes name",
         "a Rack application mounted in the routes that is no engine runs no controller of the application",
-        "no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request"
+        "no code outside the controllers, their views, and the modules the controllers include writes the parameters of a request",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

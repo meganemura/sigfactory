@@ -56,7 +56,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -122,7 +122,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -255,7 +255,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -387,7 +387,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -520,7 +520,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -653,7 +653,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -720,7 +720,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -877,7 +877,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -943,7 +943,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1009,7 +1009,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1136,7 +1136,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1253,7 +1253,7 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1277,6 +1277,16 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::StrongParameters#params=@0",
+          "bodies": [
+            "d987e21bd7065c303fba1efe32a46457787c62ccc699e8d5ffd4428968f75623"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -1290,13 +1300,16 @@
           "defined_by": null,
           "statement": null,
           "reads": null,
-          "reaches": null,
-          "writers": [],
+          "reaches": "@_params",
+          "writers": [
+            "params="
+          ],
           "generator": null,
           "expands": null,
           "answered_by": null,
           "by": [
-            "ActionController::StrongParameters#params"
+            "ActionController::StrongParameters#params",
+            "ActionController::StrongParameters#params="
           ],
           "registry": null,
           "partial": false,
@@ -1308,7 +1321,8 @@
       "answered": [],
       "assumed": [
         "request values are standard parsed HTTP parameters or permitted scalar objects",
-        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+        "no custom parameter parser, hidden parameter replacement, or overriding dispatch",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

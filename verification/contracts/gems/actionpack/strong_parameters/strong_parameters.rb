@@ -25,6 +25,7 @@ module Contracts
     # RBS, so the two sides of that check do not come from one constant.
     # The contract stops when the locked source lists other scalar classes.
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
+      "ActionController::StrongParameters#params=: @_params = value.is_a?(Hash) ? Parameters.new(value) : value",
       "def params", "Parameters.new(request.parameters, context)", "def [](key)",
       "convert_hashes_to_parameters(key, @parameters[key])", "def expect(*filters)",
       "params = permit_filters(filters)", "values = params.require(keys)", "values.size == 1 ? values.first : values",
@@ -43,7 +44,7 @@ module Contracts
     # whose Action Pack holds a reviewed body of the reader.
     PARAMS = "() -> ::ActionController::Parameters"
     gives "ActionController::StrongParameters#params", PARAMS,
-      by: ["ActionController::StrongParameters#params"]
+      by: ["ActionController::StrongParameters#params", "ActionController::StrongParameters#params="], keeps: "@_params", writers: ["params="]
     stands_on "rack-test", "lib/rack/test/uploaded_file.rb" => ["class UploadedFile"]
     # permit builds a new Parameters of its own class and returns it once
     # permit! has marked it, whatever the request holds. The call shapes of
@@ -132,7 +133,7 @@ module Contracts
     # It reads each Lean case through Parameters and a controller.
     observed_by "strong_parameters_conformance"
     assumes "request values are standard parsed HTTP parameters or permitted scalar objects",
-      "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      "no custom parameter parser, hidden parameter replacement, or overriding dispatch"
 
     # The scalar classes as the locked source lists them, or nil when the
     # table is not written as one constant a line.

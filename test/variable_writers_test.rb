@@ -67,6 +67,24 @@ class VariableWritersTest < Minitest::Test
     end
   end
 
+  def test_whole_params_replacement_is_distinct_from_a_parameter_write
+    writes = ["self.params = :other", "controller.params = 42", "self.params = {}", "self.params = ActionController::Parameters.new",
+              "self.send(:params=, 1)", "controller.public_send('params=', value)", "controller.method(:params=).call(other)",
+              "self.params, rest = pair", "controller&.params = other", "self.with(params: other) { params }"]
+    reads = ["params[:key] = 1", "params[:key] ||= 1", "params = {}", "params.permit(:key)", "params.require(:order)",
+             "params.merge(x: 2)", "controller.params[:key] = :other", "controller.params == other", "params.delete(:key)", "params.clear"]
+    (writes + reads).each do |code|
+      assert_equal writes.include?(code), Sigfactory::Outline.calls(code, ["params="]).include?("params="), code
+    end
+    [writes.first, reads.first, "@_params = 7"].each do |code|
+      Dir.mktmpdir do |root|
+        text = "class OrdersController < ActionController::Base; def sample; #{code}; params; end; end"
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/controllers/orders_controller.rb" => text }, Shop.facts)
+        assert_equal code != reads.first, written.key?("@_params") || written.key?("params="), code
+      end
+    end
+  end
+
   def test_a_shared_zone_list_affects_numeric_lookups_of_time_and_date
     readers = Sigfactory::Contracts.expand(Sigfactory::Contracts.shipped, Shop.facts.expansions).flat_map(&:typed)
     held = readers.select { _1.variables.include?("@zones") }.map { [_1.owner, _1.name] }
