@@ -39,3 +39,10 @@ This exercises actual save notifications and compares the displayed changes
 and status with fresh checks. A Steepfile may select extensionless files.
 The prototype hashes all regular files in the mirrored tree, including
 linked directories, so keep unrelated large trees out of the test project.
+
+    bundle exec ruby verification/experiments/check_hand/worker_order.rb
+
+This scarp regression checks that a signature edit in an earlier job can
+change a diagnostic in an unrelated Ruby file. The worker shares a fresh
+variable counter across files. Do not reuse a later answer based on direct
+references alone. Compare the actual messages including variable numbers.
