@@ -5837,10 +5837,11 @@ module Sigfactory
       project.exact_joins(true)
       project.generic_tails(true)
       checked = project.checked_files.select { Project.ruby?(_1) }
-      key = decisions_key(project, facts)
+      # Assumption reports neither load nor save the ordinary inference decisions.
+      key = decisions_key(project, facts) unless judged
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
-      if judged.nil? && (kept = decisions(key))
+      if key && (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -7106,7 +7107,7 @@ module Sigfactory
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
-      write_decisions(key, decisions)
+      write_decisions(key, decisions) if key
       write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
