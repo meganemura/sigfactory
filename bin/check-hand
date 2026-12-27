@@ -98,13 +98,46 @@ module CheckHand
 
   # Compare only values that cross a handwritten boundary. The global
   # switch also affects unrelated calls such as Hash#[].
-  def pick_name(value, picks)
+  def pick_name(value, picks, locals)
     value = unwrapped(value)
+    value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
+    return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
     return unless value.is_a?(Prism::CallNode) && !value.arguments && !value.block
     return unless picks.include?([(value.message_loc || value.location).start_line, value.name.to_s])
     return if literal_choice?(value.receiver)
 
     value.name
+  end
+
+  # Follow straight-line assignments into branches, keeping assignments
+  # made inside a branch local to that path. Do not enter nested methods.
+  def returned_picks(statements, method, picks, sites, locals = {}, final: true)
+    return unless statements
+
+    statements.body.each do |statement|
+      last = final && statement.equal?(statements.body.last)
+      case statement
+      when Prism::ReturnNode
+        values = statement.arguments&.arguments || []
+        if values.one? && (name = pick_name(values.first, picks, locals))
+          at = statement.keyword_loc
+          sites[[at.start_line, at.start_column, "Ruby::ReturnTypeMismatch"]] = name
+        end
+      when Prism::IfNode, Prism::UnlessNode
+        branch = statement
+        while branch.is_a?(Prism::IfNode) || branch.is_a?(Prism::UnlessNode)
+          returned_picks(branch.statements, method, picks, sites, locals.dup, final: last)
+          branch = branch.is_a?(Prism::IfNode) ? branch.subsequent : branch.else_clause
+        end
+        returned_picks(branch.statements, method, picks, sites, locals.dup, final: last) if branch
+      else
+        name = pick_name(statement, picks, locals)
+        locals[statement.name] = name if statement.is_a?(Prism::LocalVariableWriteNode)
+        if last && name
+          sites[[method.start_line, method.start_column, "Ruby::MethodBodyTypeMismatch"]] = name
+        end
+      end
+    end
   end
 
   def pick_sites(text, calls, names, results, picks)
@@ -118,9 +151,7 @@ module CheckHand
       next unless bodies.include?([node.location.start_line, node.name.to_s])
       next unless node.body.is_a?(Prism::StatementsNode)
 
-      last = node.body.body.last
-      name = pick_name(last, picks) or next
-      sites[[node.name_loc.start_line, node.name_loc.start_column, "Ruby::MethodBodyTypeMismatch"]] = name
+      returned_picks(node.body, node.name_loc, picks, sites)
     end
     nodes.grep(Prism::StatementsNode).each do |statements|
       locals = {}
@@ -137,12 +168,11 @@ module CheckHand
             places = []
             value = unwrapped(arg) { |pair| places << pair.location }
             places << value.location
-            pick = value.is_a?(Prism::LocalVariableReadNode) ? locals[value.name] : value
-            name = pick_name(pick, picks) or next
+            name = pick_name(value, picks, locals) or next
             places.each { |at| sites[[at.start_line, at.start_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
-        locals[statement.name] = statement.value if statement.is_a?(Prism::LocalVariableWriteNode)
+        locals[statement.name] = pick_name(statement.value, picks, locals) if statement.is_a?(Prism::LocalVariableWriteNode)
       end
     end
     sites
