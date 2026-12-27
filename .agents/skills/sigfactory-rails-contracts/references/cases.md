@@ -58,3 +58,18 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 
 - Compare the two `results.json` files with `bin/typediff BEFORE AFTER` to see which members gained a type, and check that none lost one or changed to a wider type.
 - A gain much smaller than the cause's count has a reason, usually the next call in the chain. Keep the next blocking cause in private notes.
+
+## When a Rails inline signature differs
+
+- Pin the annotated commit and the application's locked revision. A matching method name can hide a different call shape.
+  Run `ruby verification/signatures/rails_inline.rb --local-calls REPO ANNOTATED LOCKED`. Read both definitions, defaults and helpers, then check the actual owner and `super_method` in the bundle.
+  `Parameters#merge` takes one hash on Rails 8.1.4.1. A later definition takes several and forwards a block. Even when `Request#fullpath` matches, a mixin can change where `super` goes.
+- Compare inputs, block arguments and results separately. An intended input domain can omit calls that Ruby accepts.
+  Try one example within both domains and one at each boundary. Keep accepted arguments and blocks when only the result is established.
+  `"paper".pluralize(1.0) {}` returns a copy without yielding. Dropping the existing optional block would reject working code.
+- For a claimed result, follow every return through conversions and writers. An example outside the declared inputs cannot disprove that signature.
+  Run a minimal example and a control on each affected revision. Give both checkers the proposed declaration and include a typo to confirm they checked the expression.
+  `["a"].including(Article.all)` adds records through `to_ary`. Wrapping the relation in an array adds the relation. These calls need different element types.
+- If both signatures hold, keep the conditions that justify the narrower one. If either fails, save the witness and leave the shipped type alone pending review.
+  Check the counterexample against regenerated Shop signatures, including a visible replacement. Separate version differences from application assumptions.
+  `Time.current` can return a plain Time without a zone. A booted default zone supports a narrower result only while the zone and its dispatch remain valid.
