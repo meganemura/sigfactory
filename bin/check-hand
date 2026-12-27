@@ -72,8 +72,7 @@ module CheckHand
     names
   end
 
-  def mirror(root, dir, hand)
-    names = draft_names(hand)
+  def mirror(root, dir, hand, names)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
@@ -83,6 +82,73 @@ module CheckHand
       text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names) }
       File.write(target, text)
     end
+  end
+
+  # Only recheck arguments of draft methods that receive Array#sample.
+  # The global switch also affects unrelated calls such as Hash#[].
+  def sample_sites(text, calls, names)
+    samples = calls.select { |c| c.reached.include?("::Array#sample") && c.arguments.empty? }.map(&:line).to_set
+    return [] if samples.empty?
+
+    targets = calls.select { |c| c.reached.any? { names.include?(_1) } }.to_set { [_1.line, _1.name] }
+    nodes = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value)
+    sites = []
+    nodes.grep(Prism::StatementsNode).each do |statements|
+      locals = {}
+      statements.body.each do |statement|
+        queue = [statement]
+        queue.each do |node|
+          next if node.is_a?(Prism::StatementsNode)
+
+          queue.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode) && targets.include?([(node.message_loc || node.location).start_line, node.name.to_s])
+
+          arguments = node.arguments&.arguments || []
+          arguments.flat_map { |a| a.is_a?(Prism::KeywordHashNode) ? a.elements.grep(Prism::AssocNode).map(&:value) : [a] }.each do |arg|
+            pick = arg.is_a?(Prism::LocalVariableReadNode) ? locals[arg.name] : arg
+            next unless pick.is_a?(Prism::CallNode) && pick.name == :sample && samples.include?((pick.message_loc || pick.location).start_line)
+            next if literal_choice?(pick.receiver)
+
+            sites << [arg.location.start_line, arg.location.start_column]
+          end
+        end
+        locals[statement.name] = statement.value if statement.is_a?(Prism::LocalVariableWriteNode)
+      end
+    end
+    sites
+  end
+
+  def literal_choice?(list)
+    while list.is_a?(Prism::ParenthesesNode) && list.body.is_a?(Prism::StatementsNode) && list.body.body.one?
+      list = list.body.body.first
+    end
+    list = list.receiver if list.is_a?(Prism::CallNode) && list.name == :freeze && !list.arguments && !list.block
+    list.is_a?(Prism::ArrayNode) && list.elements.any? { !_1.is_a?(Prism::SplatNode) }
+  end
+
+  # A possible empty list is a question for the author. Keep the normal
+  # diagnostics, including the application's own nil policy, unchanged.
+  def review_samples(root, project, draft, calls, diagnostics)
+    return [] unless calls.any? { _1.name == "sample" }
+
+    names = draft.to_set { |owner, kind, name| "#{owner}#{kind == :singleton ? "." : "#"}#{name}" }
+    sites = {}
+    calls.group_by(&:path).each do |path, rows|
+      next unless rows.any? { _1.name == "sample" }
+
+      places = sample_sites(Sigfactory::Inputs.text(File.join(root, path)), rows, names)
+      sites[path] = places unless places.empty?
+    end
+    return [] if sites.empty?
+
+    existing = diagnostics.to_set { |d, _| [d.path, d.line, d.column] }
+    project.returning_nil(true)
+    project.diagnostics(sites.keys).filter_map do |d, _|
+      next unless sites[d.path]&.include?([d.line, d.column]) && !existing.include?([d.path, d.line, d.column])
+      next unless d.id == "Ruby::ArgumentTypeMismatch" && d.message.include?("nil")
+
+      "#{d.path}:#{d.line}:#{d.column}: Review Array#sample: can the list be empty? With implicit nil: #{d.message}"
+    end.uniq
   end
 
   def run(root, out, err)
@@ -95,7 +161,8 @@ module CheckHand
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
-      mirror(root, dir, hand)
+      draft = draft_names(hand)
+      mirror(root, dir, hand, draft)
       project = Sigfactory::Project.open(dir)
       # A short Steepfile can omit standard libraries the app loaded.
       # Read the last boot's list as check does, without booting again.
@@ -113,7 +180,8 @@ module CheckHand
       project.exact_joins(true)
       diagnostics = project.diagnostics
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
-      lines = Sigfactory::HandLines.of(hand, project.results(files), project.assignments(files), project.calls(files)) do |path|
+      calls = project.calls(files)
+      lines = Sigfactory::HandLines.of(hand, project.results(files), project.assignments(files), calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
@@ -123,13 +191,16 @@ module CheckHand
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
       unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
+      reviews = review_samples(root, project, draft, calls, diagnostics)
+      reviews.each { out.puts _1 }
+      err.puts "#{reviews.size} possible nil arguments to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
       return 1 unless diagnostics.empty?
 
-      incomplete.zero? ? 0 : 3
+      incomplete.zero? && reviews.empty? ? 0 : 3
     end
   rescue JSON::ParserError, RBS::ParsingError, Sigfactory::ScarpProject::Failed => e
     err.puts e.message
