@@ -133,3 +133,13 @@ document. The table disappears when the worker exits.
 This checks two hits and two misses, including a same-length Ruby edit
 with the original modification time restored. All four answers must
 equal those from separate processes.
+
+With the incremental worker, `CHECK_HAND_OVERLOADS=1` retains separate
+DeclaredOverloads indexes for the app and the additional test checks
+so that overlapping requests cannot replace each other's entries.
+Each new document still enumerates all signature paths, including
+libraries, and passes their full texts to `read` to refresh the index.
+Diagnostics belong to the current document. The regression test checks
+aliases after same-length edits and a rename.
+
+    bundle exec ruby verification/experiments/check_hand/overload_index.rb

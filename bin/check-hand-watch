@@ -149,6 +149,16 @@ module DraftWatch
 
     private
 
+    # Keep the signature index, never a document key. The first lookup
+    # in each project must still enumerate the current files and pass
+    # their full texts to DeclaredOverloads#read.
+    def declared_overloads
+      if ENV["CHECK_HAND_OVERLOADS"] == "1" && @checked_key
+        @overloads ||= DraftWatch.overload_index(@tests)
+      end
+      super
+    end
+
     # ScarpProject already validates the path and full parser input on
     # every new document. Share only that parse table within the worker.
     # Keep diagnostics, calls and all document-local indexes separate.
@@ -189,6 +199,12 @@ module DraftWatch
   end
 
   module_function
+
+  # A pending test request can outlive the app review. It must not
+  # replace the app index while that document still uses it.
+  def overload_index(tests)
+    (@overload_indexes ||= {})[tests] ||= Sigfactory::DeclaredOverloads.new
+  end
 
   def parsed_trees
     @parsed_trees ||= {}
