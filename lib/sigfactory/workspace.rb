@@ -3538,7 +3538,7 @@ module Sigfactory
     def self.plain_page?(texts, definitions, roots)
       included = false
       texts.each do |path, text|
-        return false if path.start_with?("spec/") || text.match?(/\b(?:RSpec|using_session|current_session|session_pool|specified_session|capybara_specified_session)\b/)
+        return false if path.start_with?("spec/") || text.match?(/\b(?:RSpec|using_session|current_session|session_pool|specified_session|capybara_specified_session|thread_variable_set)\b/)
         return false if text.include?("Capybara") && !path.start_with?("test/")
         next unless path.start_with?("test/") && path.end_with?(".rb")
         return false if text.match?(/\b(?:describe|let|define_method|alias_method|class_eval|module_eval|instance_eval|eval|stub_const|const_set)\b/)
@@ -3550,12 +3550,17 @@ module Sigfactory
         Trees.nodes(parsed.value).each do |node|
           case node
           when Prism::CallNode
+            return false if !node.receiver && %i[subject subject! let! context shared_examples shared_context].include?(node.name)
+
             includes += 1 if node.name == :include && !node.receiver && node.slice == "include Capybara::DSL"
             if %i[stub stubs expects define_singleton_method].include?(node.name)
               target = node.arguments&.arguments&.first
               return false unless target.is_a?(Prism::SymbolNode) || target.is_a?(Prism::StringNode)
             end
           when Prism::SymbolNode, Prism::StringNode
+            # A mock installed via send or method can compute the reader
+            # name even where there is no explicit call to stub.
+            return false if %w[stub stubs expects define_singleton_method thread_variable_set].include?(node.unescaped)
             return false if node.unescaped == "page" && !node.slice.end_with?(":")
           end
         end
