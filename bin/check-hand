@@ -166,7 +166,7 @@ module CheckHand
   end
 
   # Track insertion order for shift. A simple alias shares the same
-  # keys. A copy gets its own list. Stop at a branch or unknown effect.
+  # keys and default. Hash#dup and #replace copy both. Stop at a branch or unknown effect.
   def table_keys(node)
     node = unwrapped(node)
     return unless node.is_a?(Prism::HashNode)
@@ -175,7 +175,7 @@ module CheckHand
       return unless entry.is_a?(Prism::AssocNode) && entry.value.static_literal?
 
       literal_key(entry.key) or return
-    end.uniq
+    end.to_h { |key| [key, true] }
   end
 
   def assigned_keys(tables, source)
@@ -368,10 +368,8 @@ module CheckHand
     locals
   end
 
-  # Check a literal default on a known missing key without executing the
-  # proc. Only use a final read immediately after the assignment.
-  def default_read(method, picks)
-    *prefix, write, result = method.body.body
+  # Store source text only. Never run an application's default proc.
+  def literal_default(write)
     return unless write.is_a?(Prism::CallNode) && %i[default= default_proc=].include?(write.name) && !write.block
     return unless write.receiver.is_a?(Prism::LocalVariableReadNode)
     return unless write.arguments&.arguments&.one?
@@ -385,6 +383,11 @@ module CheckHand
     return unless literal_key(literal)
     return if literal.slice.include?("\n") || literal.slice.start_with?("<<")
 
+    literal.slice
+  end
+
+  def default_read(method, picks)
+    *prefix, result = method.body.body
     read = unwrapped(result)
     read = unwrapped(read.left) if read.is_a?(Prism::OrNode)
     return unless read.is_a?(Prism::CallNode) && read.name == :[] && !read.block
@@ -392,15 +395,26 @@ module CheckHand
     return unless picks[[read.location.start_line, read.location.start_character_column, "[]"]] == :hash
 
     tables = {}
-    prefix.each { |statement| update_tables(tables, statement) }
+    return unless read.location.start_line == read.location.end_line
+
+    written = false
+    prefix.each do |statement|
+      if (literal = literal_default(statement))
+        target = tables[statement.receiver.name] or return
+        target.default = literal
+        written = true
+      else
+        update_tables(tables, statement)
+        written = false if tables.empty?
+      end
+    end
+    return unless written
+
     keys = tables[read.receiver.name] or return
-    return unless tables[write.receiver.name] && read.location.start_line == read.location.end_line
     key = literal_key(read.arguments.arguments.first) or return
     return if keys.include?(key)
 
-    # A default assigned on a separate copy leaves this hash alone.
-    value = keys.equal?(tables[write.receiver.name]) ? literal.slice : "nil"
-    [read.location, value]
+    [read.location, keys.default || "nil"]
   end
 
   def pick_sites(text, calls, names, results, picks, defaults)

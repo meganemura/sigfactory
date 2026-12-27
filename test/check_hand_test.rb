@@ -472,6 +472,33 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_replace_copies_a_default_but_does_not_share_later_writes
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        defaults = ["", "donor.default = 7;", "donor.default_proc = ->(h,k) { 'tea' };"]
+        cases = defaults.product(["h", "h.dup", "h.clone"], ["", "donor.default = 3;", "other.default = 9;", "other.clear;"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(write, source, later), i|
+          "  def item#{i}; h = {a: 1}; h.default = 4; donor = {b: 2}; #{write} other = #{source}; other.replace(donor); #{later} h[:missing]; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map do |i|
+          write, source, later = cases[i]
+          i + 2 if source == "h" && !write.include?("7") && !later.start_with?("other.default")
+        end
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
   def test_a_missing_key_uses_the_default_of_its_own_hash
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
