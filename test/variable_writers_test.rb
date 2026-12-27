@@ -40,16 +40,24 @@ class VariableWritersTest < Minitest::Test
     readers = Sigfactory::Contracts.expand(Sigfactory::Contracts.shipped, Shop.facts.expansions).flat_map(&:typed)
     held = readers.select { _1.variables.include?("@zones") }.map { [_1.owner, _1.name] }
     assert_equal [%w[Date::<<self current], %w[Date::<<self tomorrow], %w[Date::<<self yesterday], %w[DateTime::<<self current], %w[Time::<<self current], %w[Time::<<self zone]], held.sort
-    ["ActiveSupport::TimeZone.all.unshift(zone)", "zones = TimeZone.all; zones << other", "TimeZone.all.map(&:name)", "TimeZone.all.dup.clear"].each_with_index do |code, i|
+    ["ActiveSupport::TimeZone.all.unshift(zone)", "zones = TimeZone.all; zones << other", "(::ActiveSupport::TimeZone).all.unshift(Time.utc(2020))", "TimeZone.all.map(&:name)", "TimeZone.all.dup.clear"].each_with_index do |code, i|
       Dir.mktmpdir do |root|
         written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => code }, Shop.facts)
-        assert_equal i < 2, written.key?("@zones"), code
+        assert_equal i < 3, written.key?("@zones"), code
         refute written.key?("@zone_default"), code
       end
     end
   end
 
   def test_readers_of_the_shared_zone_array
+    ["TimeZone", "ActiveSupport::TimeZone", "::ActiveSupport::TimeZone", "other || TimeZone"].product([1, 2, 3]).each do |name, depth|
+      receiver = "(" * depth + name + ")" * depth
+      ["all", "public_send(:all)", "send('all')"].each do |read|
+        call = "#{receiver}.#{read}"
+        refute Sigfactory::Outline.zone_list_safe?("#{call}.unshift(other)"), call
+        assert Sigfactory::Outline.zone_list_safe?("#{call}.map(&:name)"), call
+      end
+    end
     list = "::ActiveSupport::TimeZone.all"
     ["unshift(other)", "push(other)", "append(other)", "replace([other])", "insert(0, other)",
      "map! { other }", "concat(zones)", "send(:push, other)", "to_a.clear", "each {}.clear"].each do |call|

@@ -46,12 +46,20 @@ module Sigfactory
         node.receiver
       end.to_set
       nodes.all? do |node|
-        next true unless node.is_a?(Prism::CallNode) && node.name == :all
+        next true unless node.is_a?(Prism::CallNode)
 
+        sent = %i[send public_send __send__ method public_method].include?(node.name) && literal_name(node.arguments&.arguments&.first) == "all"
+        next true unless node.name == :all || sent
+        next true if queries.include?(node)
+
+        # A parenthesized or conditional receiver can still name the
+        # shared list. Look inside the receiver, not at its outer node.
         owner = node.receiver
-        next true unless owner.is_a?(Prism::ConstantReadNode) || owner.is_a?(Prism::ConstantPathNode)
+        next true unless owner
 
-        owner.name != :TimeZone || queries.include?(node)
+        Trees.nodes(owner).none? do |part|
+          (part.is_a?(Prism::ConstantReadNode) || part.is_a?(Prism::ConstantPathNode)) && part.name == :TimeZone
+        end
       end
     end
 
