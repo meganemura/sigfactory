@@ -70,8 +70,11 @@ module Sigfactory
       end
       aliases = Set.new #: Set[[Prism::Node, Symbol]]
       implicit = Set.new #: Set[Prism::Node]
+      yielded = Set.new #: Set[Prism::Node]
       mentions_zone = ->(root) do
         Trees.nodes(root).any? do |part|
+          next true if yielded.include?(part)
+
           case part
           when Prism::ConstantReadNode, Prism::ConstantPathNode then constants.include?(part.name)
           when Prism::LocalVariableReadNode then aliases.include?([scopes.fetch(part), part.name])
@@ -80,10 +83,11 @@ module Sigfactory
         end
       end #: ^(Prism::Node) -> bool
       loop do
-        before = aliases.size + constants.size + forwarded.size
+        before = aliases.size + constants.size + forwarded.size + yielded.size
         nodes.each do |part|
           case part
-          when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
+               Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode
             aliases << [scopes.fetch(part), part.name] if mentions_zone.call(part.value)
           when Prism::MultiWriteNode
             next unless mentions_zone.call(part.value)
@@ -111,8 +115,18 @@ module Sigfactory
             if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
               implicit.merge(Trees.nodes(block))
             elsif %i[then yield_self tap].include?(part.name) && block.parameters
-              Trees.nodes(block.parameters).each do |param|
-                aliases << [scopes.fetch(param), param.name] if param.is_a?(Prism::RequiredParameterNode)
+              parameters = block.parameters
+              names = Set.new #: Set[Symbol]
+              if parameters.is_a?(Prism::NumberedParametersNode)
+                names << :_1
+              else
+                Trees.nodes(parameters).each do |param|
+                  names << param.name if param.is_a?(Prism::RequiredParameterNode) || param.is_a?(Prism::OptionalParameterNode)
+                end
+              end
+              Trees.nodes(block).each do |read|
+                yielded << read if read.is_a?(Prism::ItLocalVariableReadNode) && parameters.is_a?(Prism::ItParametersNode)
+                yielded << read if read.is_a?(Prism::LocalVariableReadNode) && names.include?(read.name)
               end
             end
           when Prism::DefNode
@@ -132,7 +146,7 @@ module Sigfactory
             constants << part.name if mentions_zone.call(part.value)
           end
         end
-        break if before == aliases.size + constants.size + forwarded.size
+        break if before == aliases.size + constants.size + forwarded.size + yielded.size
       end
       queries = nodes.filter_map do |node|
         next unless node.is_a?(Prism::CallNode) && ZONE_QUERIES.include?(node.name)

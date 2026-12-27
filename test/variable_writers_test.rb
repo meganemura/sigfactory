@@ -115,6 +115,9 @@ class VariableWritersTest < Minitest::Test
   end
 
   def test_zone_class_storage_across_files
+    %w[it _1].each do |param|
+      assert Sigfactory::Outline.zone_list_safe?("TimeZone.then { #{param}.all.size }; Order.then { #{param}.all.clear }")
+    end
     callers = { "caller" => "change(TimeZone, Order, zone: TimeZone, model: Order)" }
     %w[z order zone model].each do |name|
       text = "def change(z, order, zone:, model:); #{name}.all.clear; end"
@@ -129,6 +132,12 @@ class VariableWritersTest < Minitest::Test
         ["", "z, other = #{owner}, nil; z.#{access}"],
         ["", "z = choice ? #{owner} : Other; z.#{access}"],
         ["", "#{owner}.then { |z| z.#{access} }"],
+        ["", "def self.run(z = #{owner}) = z.#{access}"],
+        ["", "def self.run(z: #{owner}) = z.#{access}"],
+        ["", "#{owner}.then { _1.#{access} }"],
+        ["", "#{owner}.then { it.#{access} }"],
+        ["", "#{owner}.tap { _1.#{access} }"],
+        ["", "#{owner}.yield_self { it.#{access} }"],
         ["Change.run(#{owner})", "def self.run(z) = z.#{access}"],
         ["ZONE_CLASS = #{owner}", "ZONE_CLASS.#{access}"],
         ["", "#{owner}.instance_exec { #{access} }"]
