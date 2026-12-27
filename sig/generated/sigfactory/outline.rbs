@@ -34,9 +34,9 @@ module Sigfactory
 
     # @rbs text: String
     # @rbs shared: Set[Symbol]
-    # @rbs forwarded: Set[[Symbol, Integer | String]]
-    # : (String, ?Set[Symbol], ?Set[[Symbol, Integer | String]]) -> bool
-    def self.zone_list_safe?: (String, ?Set[Symbol], ?Set[[ Symbol, Integer | String ]]) -> bool
+    # @rbs forwarded: Set[[Symbol, Integer | String | Symbol]]
+    # : (String, ?Set[Symbol], ?Set[[Symbol, Integer | String | Symbol]]) -> bool
+    def self.zone_list_safe?: (String, ?Set[Symbol], ?Set[[ Symbol, Integer | String | Symbol ]]) -> bool
 
     # Unlike a constant, the unnamed module has no lexical nesting.
     ROUTES: String

@@ -50,7 +50,7 @@ module Sigfactory
     #: (Hash[String, String]) -> String?
     def self.zone_list_write(texts)
       shared = Set[:TimeZone] #: Set[Symbol]
-      forwarded = Set.new #: Set[[Symbol, Integer | String]]
+      forwarded = Set.new #: Set[[Symbol, Integer | String | Symbol]]
       loop do
         before = shared.size + forwarded.size
         texts.each do |path, text|
@@ -62,8 +62,8 @@ module Sigfactory
 
     # @rbs text: String
     # @rbs shared: Set[Symbol]
-    # @rbs forwarded: Set[[Symbol, Integer | String]]
-    #: (String, ?Set[Symbol], ?Set[[Symbol, Integer | String]]) -> bool
+    # @rbs forwarded: Set[[Symbol, Integer | String | Symbol]]
+    #: (String, ?Set[Symbol], ?Set[[Symbol, Integer | String | Symbol]]) -> bool
     def self.zone_list_safe?(text, shared = Set[:TimeZone], forwarded = Set.new)
       return true unless shared.any? { text.include?(_1.to_s) } || forwarded.any? { |name, _| text.include?(name.to_s) }
 
@@ -127,16 +127,24 @@ module Sigfactory
               end
             end
           when Prism::CallNode
+            # After a splat the argument index is no longer a parameter
+            # index. A keyword hash also fills a positional slot when
+            # the method takes no keyword parameters.
+            spread = false
             part.arguments&.arguments&.each_with_index do |arg, index|
-              if arg.is_a?(Prism::KeywordHashNode)
-                arg.elements.each do |pair|
-                  next unless pair.is_a?(Prism::AssocNode) && mentions_zone.call(pair.value)
+              spread = true if arg.is_a?(Prism::SplatNode)
+              next unless mentions_zone.call(arg)
 
-                  key = literal_name(pair.key)
-                  forwarded << [part.name, key] if key
+              if arg.is_a?(Prism::KeywordHashNode)
+                forwarded << [part.name, :hash]
+                arg.elements.each do |pair|
+                  next unless mentions_zone.call(pair)
+
+                  key = pair.is_a?(Prism::AssocNode) ? literal_name(pair.key) : nil
+                  forwarded << [part.name, key || :keywords]
                 end
-              elsif mentions_zone.call(arg)
-                forwarded << [part.name, index]
+              else
+                forwarded << [part.name, spread ? :positional : index]
               end
             end
             block = part.block
@@ -166,7 +174,13 @@ module Sigfactory
             forwarded.each do |method, slot|
               next unless method == part.name
 
-              if slot.is_a?(Integer)
+              if slot == :hash || slot == :positional
+                next if slot == :hash && (!params.keywords.empty? || params.keyword_rest)
+
+                targets = [*params.requireds, *params.optionals, params.rest, *params.posts].compact
+              elsif slot == :keywords
+                targets = [*params.keywords, params.keyword_rest].compact
+              elsif slot.is_a?(Integer)
                 # The trailing arguments bind from the end. Without a
                 # known total count they may also take an optional slot.
                 if slot < params.requireds.size
