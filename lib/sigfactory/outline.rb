@@ -90,10 +90,22 @@ module Sigfactory
           when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
                Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode
             aliases << [scopes.fetch(part), part.name] if mentions_zone.call(part.value)
-          when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode
-            next unless mentions_zone.call(part.value)
+          when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::ForNode, Prism::CaseMatchNode
+            # Assignment, pattern matching and iteration all bind targets.
+            # Only the input is evidence, never the code inside the body.
+            value = case part
+                    when Prism::ForNode then part.collection
+                    when Prism::CaseMatchNode then part.predicate
+                    else part.value
+                    end
+            next unless value && mentions_zone.call(value)
 
-            Trees.nodes(part).each do |target|
+            targets = case part
+                      when Prism::ForNode then [part.index]
+                      when Prism::CaseMatchNode then part.conditions.map(&:pattern)
+                      else [part]
+                      end
+            targets.flat_map { Trees.nodes(_1) }.each do |target|
               aliases << [scopes.fetch(target), target.name] if target.is_a?(Prism::LocalVariableTargetNode)
               case target
               when Prism::ConstantTargetNode, Prism::InstanceVariableTargetNode, Prism::ClassVariableTargetNode, Prism::GlobalVariableTargetNode
@@ -114,11 +126,18 @@ module Sigfactory
               end
             end
             block = part.block
-            next unless block.is_a?(Prism::BlockNode) && part.receiver && mentions_zone.call(part.receiver)
+            next unless block.is_a?(Prism::BlockNode)
+
+            # The receiver or an argument can reach the block through
+            # any iterator, including one implemented by the application.
+            receiver = part.receiver
+            args = part.arguments
+            next unless (receiver && mentions_zone.call(receiver)) || (args && mentions_zone.call(args))
 
             if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
               implicit.merge(Trees.nodes(block))
-            elsif %i[then yield_self tap each each_with_index map collect select filter reject find detect any? all? none?].include?(part.name) && block.parameters
+            end
+            if block.parameters
               parameters = block.parameters
               names = Set.new #: Set[Symbol]
               if parameters.is_a?(Prism::NumberedParametersNode)
