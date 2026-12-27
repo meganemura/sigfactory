@@ -93,3 +93,13 @@ This head counts a check that spells the whole name of a class in a module, `rai
 - The last 7 are a file such as `Dangerfile`, `.simplecov`, or `tools/swap` with no Ruby ending and no first line, whose whole text is `Shop::Card = Class.new`. sigfactory takes such a text for settings. One more statement in the file, even a `require`, brings the row back. The head before this one misses the same files for a check of `::Card`, so this is no new miss.
 - The seven older files say what they said at 9c4587040, but for the one row that this change means to remove, `nested: ::Shop::Card checked` in `reasons.rb`.
 - In a booted copy of the shop, 12 such classes lose their row when nothing changes them, and keep it when a file of `app/`, `bin/`, `db/`, `lib/`, `lib/tasks/`, `script/`, `spec/`, `test/`, `vendor/`, the root, or an initializer writes the constant again.
+
+## At 6146b5025
+
+This head reads a file again whose whole text is the assignment of a constant, where it has no ending or one of Ruby's or a template's that sigfactory reads.
+`settings.rb` holds 170 forms: such a text in 49 places, alone, with another class of the project, and behind a `require`; other ways to write the line; and files of the same look that say nothing of the class.
+
+- 33 forms that the base missed are listed now, and none that was listed is lost. 123 of the 159 forms that break the type are listed.
+- The 36 that are left are such a text under an ending that Ruby does not read by itself (`.txt`, `.conf`, `.ini`, `.tt`, `.env.local`, `.podspec`, `.god`) or under a rarer template's (`.jb`, `.arb`, `.axlsx`, `.prawn`, `.ruby`). One more statement in the file brings the row back.
+- 9 of the 11 files that say nothing of the class leave the row away, `RAILS_ENV=development` in `.env` among them. `Card=1` in `.env` and a `===` of another class in `docs/` bring a row that is not needed.
+- `qualified.rb` misses 19 forms in place of 26: the 7 files at its end are listed. The seven older files and two booted copies of the shop say what they said, and so does a copy with an `.env`, a `Dangerfile`, and an example in `docs/` that assign constants of their own.
