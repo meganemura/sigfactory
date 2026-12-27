@@ -36,6 +36,22 @@ class VariableWritersTest < Minitest::Test
 
   def write(opening) = "#{opening}\n  def shift(value) = VAR = value\nend\n"
 
+  def test_collection_conversions_depend_on_dup_on_the_records_array
+    writes = ["def rows.dup = :copy", "rows.define_singleton_method(:dup) { :copy }"]
+    reads = ["rows.dup", "rows.map(&:dup)", "rows.size"]
+    (writes + reads).each do |code|
+      Dir.mktmpdir do |root|
+        text = "class Clock; def read(customer); rows = customer.orders.records; #{code}; end; end"
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => text }, Shop.facts)
+        %w[to_a to_ary].each do |name|
+          assert_equal writes.include?(code), written.key?("Order::ActiveRecord_Associations_CollectionProxy##{name} calls dup"), code
+          refute written.key?("Order::ActiveRecord_Relation##{name} calls dup"), code
+        end
+        refute written.key?("Order::ActiveRecord_Associations_CollectionProxy#records calls dup"), code
+      end
+    end
+  end
+
   def test_a_class_that_every_object_descends_from_writes_on_all_of_them
     %w[Object ::Object BasicObject].each { |name| assert_equal ALL, counted(write("class #{name}")), name }
     assert_equal ALL, counted(write("module Kernel"))

@@ -3465,7 +3465,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "core": [
+            "Array#dup"
+          ]
         }
       ],
       "guards": [],
@@ -3553,7 +3556,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "core": [
+            "Array#dup"
+          ]
         }
       ],
       "guards": [],
