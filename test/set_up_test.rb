@@ -59,7 +59,11 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.fixture_callbacks?([source.sub("class", "module")], outside:)
     refute Sigfactory::SetUp.fixture_callbacks?([source.sub("attr_", "other.attr_")], outside:)
     refute Sigfactory::SetUp.fixture_callbacks?([source + "; define_method(name) {}"], outside:)
-    refute Sigfactory::SetUp.fixture_callbacks?([source.sub("*fields", ":setup")], outside:)
+    assert Sigfactory::SetUp.fixture_callbacks?([source.sub("*fields", ":setup")], outside:)
+    assert Sigfactory::SetUp.fixture_callbacks?(["class Tool; attr_reader :options, :setup; end"])
+    refute Sigfactory::SetUp.fixture_callbacks?(["module Tool; attr_reader :setup; end"])
+    refute Sigfactory::SetUp.fixture_callbacks?(["class Tool; attr_reader :before_setup; end"])
+    assert_empty Sigfactory::SetUp.lookups(in_class("def setup; @order = orders(:paid); end\nattr_reader :setup\n"))
   end
 
   def test_a_writer_mixed_into_a_controller_must_stay_on_that_controller
