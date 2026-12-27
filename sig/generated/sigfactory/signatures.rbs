@@ -274,6 +274,8 @@ module Sigfactory
     # (ProjectedScopes).
     PROJECTED: String
 
+    ASSOCIATION_WRITE: String
+
     # The key, among what the app's files write, of a model whose values
     # before a change some text reads (EarlierValues).
     EARLIER: String

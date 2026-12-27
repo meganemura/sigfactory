@@ -14,7 +14,7 @@ An attribute has two types: what a read returns, and what an assignment or a que
 
 ## Saved records
 
-Readers assume a saved record: the primary key reads as present, a `NOT NULL` column reads as non-nil, and a `belongs_to` that the database holds to its record reads that record.
+In the absence of pending association writes, readers assume a saved record: the primary key reads as present, a `NOT NULL` column reads as non-nil, and a `belongs_to` that the database holds to its record reads that record.
 
 A record from `new`, `build`, or `find_or_initialize_by` may not be saved, and no database has held it to those columns. It is the model with the interface `Model::_Unsaved`, where the primary key, each `NOT NULL` column, and each such `belongs_to` read as their type or `nil`:
 
@@ -61,12 +61,14 @@ A `belongs_to` association reads as its record or `nil`, whether required or not
 
 ```ruby
 # line_items.order_id is NOT NULL and has a foreign key to orders.
+# The application does not write the association or its key.
 LineItem.find(1).order.note  # an Order
 LineItem.new.order.note      # refused: order can be nil until a row holds it
 ```
 
 - The booted app answers these from its database and its classes, so the foreign key counts however the app wrote it.
-- The writer still takes `nil`, and the checker does not follow an assignment: after `item.order = nil`, `item.order` is still an `Order` to it.
+- A writer accepts `nil` even on a saved record. The database constrains the saved row, but `item.order = nil` can immediately change the value read from memory. When an application writes the association or its foreign key, the reader includes `nil` even before the write and on other instances. This also covers writes through a second reference to the same record.
+- The scan includes literal keys in attribute assignment, updates and permitted parameters. A bulk assignment whose keys cannot be determined is treated as potentially changing any such association. Names alone do not identify the receiver, so an unrelated write with a matching key can also widen a reader. Dynamically computed method names and changes made outside the scanned sources may still be missed.
 - The database holds rows, not the records in memory. A record whose row was deleted with its target after it was loaded reads `nil`, and the checker does not see that.
 
 ## Custom types

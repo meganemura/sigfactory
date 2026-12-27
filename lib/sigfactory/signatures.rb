@@ -392,6 +392,7 @@ module Sigfactory
     # code of the app gives chosen columns where no signature shows it
     # (ProjectedScopes).
     PROJECTED = "projected " #: String
+    ASSOCIATION_WRITE = "association write " #: String
 
     # The key, among what the app's files write, of a model whose values
     # before a change some text reads (EarlierValues).
@@ -414,10 +415,16 @@ module Sigfactory
     def self.unsettled(facts, written)
       changed = written.keys.filter_map { _1.delete_prefix(CHANGED).split("#", 2) if _1.start_with?(CHANGED) }.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
       projected = projections(facts, written)
-      return facts if changed.empty? && projected.empty?
+      edited = written.keys.filter_map { _1.delete_prefix(ASSOCIATION_WRITE) if _1.start_with?(ASSOCIATION_WRITE) }.to_set
+      return facts if changed.empty? && projected.empty? && edited.empty?
 
       facts.with(models: facts.models.map do |model|
         model = model.with(untyped: [*model.untyped, Facts::Untyped.new(subject: "grouped relation", reason: projected.fetch(model.name), fix: nil, library: nil)]) if projected.key?(model.name)
+        unless edited.empty?
+          model = model.with(associations: model.associations.map do |one|
+            edited.include?("#{model.name}##{one.name}") ? one.with(held: false) : one
+          end)
+        end
         names = changed[model.name] or next model
         names += model.aliases.filter_map { |name, target| target if names.include?(name) }
         open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
