@@ -11,6 +11,12 @@ module Sigfactory
     # answers of another form are answers that are not there.
     LOOKUP: String
 
+    # Both sides of a patch use the same boot. The places it recorded in
+    # app files must read the comparison's text, even if the file has
+    # disappeared there. The locations in external gems stay as they are.
+    # : (String, String, ?libraries: Array[String]) -> void
+    def self.copy_lookup: (String, String, ?libraries: Array[String]) -> void
+
     # The texts of one booted app, which readers with other signatures share.
     class Program
       @classes: Classes

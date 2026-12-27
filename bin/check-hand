@@ -289,6 +289,42 @@ module CheckHand
     index.is_a?(Prism::IntegerNode) && (-size...size).cover?(index.value)
   end
 
+  # An untyped receiver can hide the nil path of a predicate. Point to
+  # the expression to review even when the checker has no type to compare.
+  def review_safe_booleans(root, claims, results)
+    names = claims.select { |c| c.kind == "result" && c.type == "bool" }.to_set do |c|
+      "::#{c.owner}#{c.singleton ? "." : "#"}#{c.name}"
+    end
+    return [] if names.empty?
+
+    unknown = results.select do |r|
+      r.owner && (r.body == "untyped" || r.returns.include?("untyped")) &&
+        names.include?("::#{r.owner.delete_prefix("::")}#{r.singleton ? "." : "#"}#{r.name}")
+    end
+    unknown.group_by(&:path).flat_map do |path, rows|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      next [] unless text.include?("&.")
+
+      sites = rows.to_set { [_1.line, _1.name] }
+      Sigfactory::Needs.defs(path => text).flat_map do |key, defs|
+        next [] unless names.include?(key)
+
+        defs.filter_map do |definition|
+          node = definition.node
+          next unless sites.include?([node.location.start_line, node.name.to_s])
+          next unless node.body.is_a?(Prism::StatementsNode)
+
+          value = unwrapped(node.body.body.last)
+          value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
+          next unless value.is_a?(Prism::CallNode) && value.safe_navigation?
+
+          "#{path}:#{value.location.start_line}: Review &. returning bool: can the receiver be nil? " \
+            "A nil receiver returns nil."
+        end
+      end
+    end
+  end
+
   # A possible empty list is a question for the author. Keep the normal
   # diagnostics, including the application's own nil policy, unchanged.
   def review_picks(root, project, draft, calls, results, diagnostics)
@@ -333,6 +369,65 @@ module CheckHand
     end.uniq
   end
 
+  # A reflective write can bypass a typed writer. A name match alone
+  # cannot identify the receiver, so ask for review without inferring a type.
+  def reflective_writes(root, paths, claims)
+    stores = claims.select { _1.kind == "store" }.group_by(&:name)
+    return [] if stores.empty?
+
+    paths.flat_map do |path|
+      next [] unless Sigfactory::TestHelperSelf.test?(path) && Sigfactory::Project.ruby?(path)
+
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      next [] unless text.include?("instance_variable_set")
+
+      nodes = [Prism.parse(text).value]
+      nodes.each { |node| nodes.concat(node.compact_child_nodes) }
+      nodes.grep(Prism::CallNode).filter_map do |call|
+        next unless call.name == :instance_variable_set
+
+        key = unwrapped(call.arguments&.arguments&.first)
+        name = case key
+               when Prism::SymbolNode, Prism::StringNode then key.unescaped
+               when Prism::InterpolatedStringNode
+                 # Prism also uses this node for adjacent string literals.
+                 next unless key.parts.all? { _1.is_a?(Prism::StringNode) }
+
+                 key.parts.map(&:unescaped).join
+               else next
+               end
+        matches = stores[name]
+        next unless matches
+
+        sites = matches.map { "#{_1.path}:#{_1.line}" }.uniq.join(", ")
+        "#{path}:#{call.location.start_line}: Review instance_variable_set for #{name}. " \
+          "Does the receiver match a handwritten store at #{sites}, and does the value fit?"
+      end
+    end.uniq
+  end
+
+  PICK_WORD = /\b#{Regexp.union(PICKS)}(?!\w)/
+
+  # Extra test callers may reveal a counterexample. Keep them out of
+  # the body evidence and ordinary diagnostics for the app itself.
+  def test_callers(root, project, draft, err)
+    return [] if draft.empty? || %w[test spec].none? { File.directory?(File.join(root, _1)) }
+
+    project.returning_nil(false)
+    project.checking_tests(true, apart: true)
+    outside = project.added_tests.select do |path|
+      next false unless Sigfactory::Project.ruby?(path)
+
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      text.include?("[") || text.match?(PICK_WORD)
+    end
+    return [] if outside.empty?
+
+    extra = project.diagnostics(outside)
+    err.puts "Additional test sources scanned for array and hash arguments: #{outside.size}."
+    review_picks(root, project, draft, project.calls(outside), [], extra)
+  end
+
   def run(root, out, err)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -374,17 +469,22 @@ module CheckHand
       # for aliases, overloads and methods outside the checked source.
       # A self?. declaration uses one location for two different methods.
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
-      unseen = Sigfactory::HandLines.claims(hand).reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
+      claims = Sigfactory::HandLines.claims(hand)
+      unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
-      reviews = review_picks(root, project, draft, calls, results, diagnostics)
+      reviews = review_safe_booleans(root, claims, results)
+      reviews += review_picks(root, project, draft, calls, results, diagnostics)
+      reviews += test_callers(root, project, draft, err)
       reviews.each { out.puts _1 }
       err.puts "#{reviews.size} possible nil values to review." unless reviews.empty?
       incomplete = lines.count(&:alone?) + unseen.size
       err.puts "#{files.size} Ruby files, #{diagnostics.size} diagnostics including existing ones. " \
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
+      writes = reflective_writes(root, project.checked_files, claims)
+      writes.each { out.puts _1 }
       return 1 unless diagnostics.empty?
-      return 3 unless dependencies.empty?
+      return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
     end

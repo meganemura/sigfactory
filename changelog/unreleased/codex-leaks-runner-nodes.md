@@ -1,0 +1,1 @@
+- When checking for redefinitions, signature generation and `assumed --leaks` reuse the classification of syntax nodes whose children cannot affect it.

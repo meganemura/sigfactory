@@ -70,6 +70,9 @@ module Sigfactory
     # : (Facts) -> Array[PatchLeaks::Entry]?
     def patch_entries: (Facts) -> Array[PatchLeaks::Entry]?
 
+    # Only the two passes of one roots report share checker answers.
+    attr_writer round_checks: ScarpProject::reports?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -91,8 +94,8 @@ module Sigfactory
     # : (Project, Declarations, ?brief: bool) -> Facts
     def read_app: (Project, Declarations, ?brief: bool) -> Facts
 
-    # : () -> Integer
-    def rbs: () -> Integer
+    # : (?preview: bool) -> Integer
+    def rbs: (?preview: bool) -> Integer
 
     # : (RbsProgress) -> Integer
     def generate_rbs: (RbsProgress) -> Integer
@@ -341,6 +344,12 @@ module Sigfactory
     # Both commands must judge the same written types with the same rules.
     # : (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
     def leak_report: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [ Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]?
+
+    # Use the generated signatures already on disk, without rerunning inference.
+    # The checker sees the written types too. Even agreement may be circular,
+    # so retain every selected claim, including those with no observed value.
+    # : (Array[String], json: bool) -> Integer
+    def preview_leaks: (Array[String], json: bool) -> Integer
 
     # A written type belongs to no checked file, so only a run over the whole
     # project lists it.

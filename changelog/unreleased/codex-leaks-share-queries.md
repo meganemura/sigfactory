@@ -1,0 +1,1 @@
+- `assumed --leaks` shares the indexes of calls and names across parameter checks while the set of sites is unchanged.

@@ -2811,8 +2811,19 @@ module Sigfactory
         return [] unless ancestors_of(owner, singleton).include?([host, :instance])
 
         before = strategy_lookup(owner, singleton).take_while { |ancestor, _| ancestor != host }
+        # A body inherited by a subclass still calls the strategy on self.
+        # Its inferred result must hold on every receiver of that body.
+        receivers = before.dup
+        if @facts.infer_types
+          holders.fetch([owner, singleton ? :singleton : :instance], Set.new).each do |held, side|
+            next if held == owner && side == (singleton ? :singleton : :instance)
+
+            receivers.concat(strategy_lookup(held, side == :singleton).take_while { |ancestor, _| ancestor != host })
+          end
+          receivers.uniq!
+        end
         collections.filter_map do |name, strategy|
-          next unless before.any? { |ancestor, kind| answers?(ancestor, kind, strategy) || answers?(ancestor, kind, "send") }
+          next unless receivers.any? { |ancestor, kind| answers?(ancestor, kind, strategy) || answers?(ancestor, kind, "send") }
           next if before.any? { |ancestor, kind| answers?(ancestor, kind, name) }
 
           method = contracted_method(host, name) or next
@@ -3870,11 +3881,23 @@ module Sigfactory
         # Every method of an owner asks the same of the classes and modules
         # around it, and a definition of any name asks it for each method.
         apart = {} #: Hash[[String, bool], Hash[String, bool]]
+        # Methods are sorted by owner and side. Whether two owners can
+        # meet is independent of the method name. Keep just one row.
+        previous = nil #: [String, bool]?
+        meetings = {} #: Hash[String, bool]
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
           owner, singleton, name = key
           kind = singleton ? :singleton : :instance
           above = ancestors_of(owner, singleton)
-          family = named.fetch([singleton, name]).filter_map { |other, _, _| other if other != owner && (loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind)) }
+          unless previous == [owner, singleton]
+            meetings.clear
+            previous = [owner, singleton]
+          end
+          family = named.fetch([singleton, name]).filter_map do |other, _, _|
+            next if other == owner
+
+            other if meetings.fetch(other) { meetings[other] = loose.include?(other) || loose.include?(owner) || meet?(owner, other, kind) }
+          end
           listed = ->(other) { found.key?([other, singleton, name]) || answers?(other, kind, name) }
           around = apart[[owner, singleton]] ||= {} #: Hash[String, bool]
           below = ->(other) { around.fetch(other) { around[other] = !above.include?([other, kind]) && (loose.include?(other) || meet?(owner, other, kind)) } }

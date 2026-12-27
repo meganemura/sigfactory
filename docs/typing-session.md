@@ -95,7 +95,7 @@ To read one small batch at a time, use the same private baseline throughout.
 
 ```sh
 touch "$work/notes.jsonl"
-bundle exec ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
+ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
 ```
 
 Read the returned bodies, candidate callers and reasons. The batch stays
@@ -170,6 +170,11 @@ a setup or parsing problem. Exit 3 means no diagnostics but incomplete
 evidence. Treat any unexpected exit or missing summary as a failed run.
 If a file was skipped or the checker stopped, fix that first.
 
+If a method declared to return `bool` ends in an untyped safe call
+like `items&.empty?`, check whether the receiver can be nil. A nil
+receiver returns nil. This review covers a direct final expression or
+final `return`. Check branches and intermediate variables yourself.
+
 An exit of 3 can also mean that an array element needs review.
 The tool checks reads by index (`[]`, `at`, `slice`, `slice!`, `delete_at`)
 and operations that can return nil on an empty array (`first`, `last`,
@@ -183,6 +188,18 @@ A hash lookup can also return nil for a missing key. The draft check
 flags some reads with literal keys on literal hashes and filtered
 collections. Verify that the key is present or handle the missing case.
 The check cannot trace every lookup through branches and local variables.
+
+Where the checker can add a separate test target, it also looks for
+array and hash arguments in extra test sources. It reads these files without
+running them. Their calls can raise review questions but cannot support
+a promise or change the app's diagnostic count. Inspect excluded callers
+manually, including any tests the checker could not add.
+
+For a handwritten instance variable, check test calls to
+`instance_variable_set` that use the same literal symbol or string.
+The draft check lists possible matches in the test sources it reads.
+Confirm the receiver and follow the assigned value to its readers.
+A name match alone proves nothing. Check dynamic names separately.
 
 Resolve argument and return mismatches. Investigate every untracked value,
 even with a clean diff. Dynamic calls, untyped receivers and declarations
@@ -309,6 +326,25 @@ circular support and later writes to collections. Only add a guard if
 the application should reject the excluded values. Remove redundant
 promises. A changed revision requires fresh generation, comparisons and leak
 checks. Run the same tests with the original seed and compare failing names.
+
+One matching argument or return type does not make a declaration redundant.
+Before trying a removal, save the current signatures, including handwritten
+files and `sigfactory/`, outside the app. The original baseline can miss
+types gained since then. In a disposable copy with time for a full comparison,
+use a fresh directory for each trial.
+
+```sh
+trial=$(mktemp -d "$work/removal.XXXXXXXX")
+cp -R sig "$trial/before"
+# Remove the candidate declaration in the disposable copy.
+time bundle exec sigfactory rbs
+time bundle exec ruby "$tools/typing-loss" "$trial/before" > "$trial/loss.json"
+```
+
+Exit 1 means a position lost its type. Review the JSON even if diagnostics
+stayed unchanged. Keep the
+declaration if removing it loses another type. Repeat the [comparison](#comparison)
+against the original baseline for the revision you intend to report.
 
 ## Timing
 

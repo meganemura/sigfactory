@@ -34,10 +34,17 @@ module ChangedTests
     end
   end
 
-  #: (String) -> Array[String]
-  def self.files(base)
+  # The CLI prints an exact count of shipped assumptions. A contract
+  # can move it without changing the CLI or the test of saved reads.
+  #: (Array[String]) -> bool
+  def self.assumptions?(paths)
+    paths.any? { _1.start_with?("lib/sigfactory/contracts/") }
+  end
+
+  #: (Array[String]) -> Array[String]
+  def self.files(paths)
     tests = Dir["test/**/*_test.rb", base: ROOT].reject { _1.include?("/fixture/") }.sort
-    among(paths(base), tests).map { File.join(ROOT, _1) }
+    among(paths, tests).map { File.join(ROOT, _1) }
   end
 
   #: (String, *String) -> Array[String]

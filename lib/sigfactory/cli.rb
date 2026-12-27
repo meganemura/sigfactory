@@ -78,12 +78,12 @@ module Sigfactory
     USAGE = <<~TEXT #: String
       usage: sigfactory init
              sigfactory facts [--json]
-             sigfactory rbs [--since REF]
+             sigfactory rbs [--since REF | --preview]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
-             sigfactory assumed [--roots | --leaks] [--json] [PATH ...]
+             sigfactory assumed [--roots | --leaks [--preview]] [--json] [PATH ...]
              sigfactory assumed --roots --json --with-inputs
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -151,21 +151,24 @@ module Sigfactory
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
       parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
+      parser.on("--preview") { options[:preview] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--preview") { options[:preview] = true } if command == "rbs"
       parser.on("--since REF") { |value| ref = value } if command == "rbs"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
       paths = parser.parse(args)
+      return usage if ref && options[:preview]
       return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
       renamed
       case command
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
-      when "rbs" then ref ? signatures_since(ref) : rbs
+      when "rbs" then ref ? signatures_since(ref) : rbs(preview: options.fetch(:preview, false))
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
@@ -178,6 +181,8 @@ module Sigfactory
       when "assumed"
         return usage if options[:roots] && (options[:leaks] || !paths.empty?)
         return usage if options[:inputs] && !(options[:roots] && options[:json])
+        return usage if options[:preview] && !options[:leaks]
+        return preview_leaks(paths, json: options.fetch(:json)) if options[:preview]
         return premise_roots(json: options.fetch(:json), inputs: options.fetch(:inputs, false)) if options[:roots]
 
         options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
@@ -244,6 +249,11 @@ module Sigfactory
       PatchLeaks.entries(result[1]) { text_of(_1) }
     end
 
+    protected
+
+    # Only the two passes of one roots report share checker answers.
+    attr_writer :round_checks #: ScarpProject::reports?
+
     private
 
     # Says what to write where the config sets a switch by an old name. It
@@ -296,9 +306,9 @@ module Sigfactory
       @workspace.reflect(@workspace.asking(declared, checked), declared.names, @workspace.unknown_references(checked, declared), standard_libraries(project), checked: checked, brief: brief)
     end
 
-    #: () -> Integer
-    def rbs
-      progress = RbsProgress.new(@err, @workspace)
+    #: (?preview: bool) -> Integer
+    def rbs(preview: false)
+      progress = RbsProgress.new(@err, @workspace, preview:)
       @workspace.round_progress = progress
       progress.watch { generate_rbs(progress) }
     ensure
@@ -380,19 +390,17 @@ module Sigfactory
       @err.puts "sigfactory: comparing Ruby and RBS with the current app's boot facts and libraries on both sides"
       require "tmpdir"
       before = Dir.mktmpdir do |dir|
-        change.copy_sources(@workspace.root, dir)
-        File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain?
+        change.copy_sources(@workspace.root, dir, context: @workspace.code_texts.first.keys)
+        Reading.copy_lookup(@workspace.root, dir, libraries: @workspace.local_gems)
+        File.write(File.join(dir, "base.gemspec"), "") if @workspace.plain? && Dir.glob("*.gemspec", base: dir).empty?
         CLI.new(root: dir, stdout: @out, stderr: @err, contracts: @workspace.contracts).patch_entries(facts)
       end
       return 2 unless before
 
       after = patch_entries(facts) or return 2
-      subjects = before.to_set { _1.leak.subject }
-      renames = {} #: Hash[String, String]
-      if after.any? { !_1.leak.at && !subjects.include?(_1.leak.subject) }
-        renames = PatchLeaks.renames(change.ruby_before(texts), texts)
+      fresh, fixed = PatchLeaks.compare(before, after) do |surviving|
+        PatchLeaks.renames(change.ruby_before(texts), texts, surviving:)
       end
-      fresh, fixed = PatchLeaks.compare(before, after, renames:)
       messages = fresh.map { PatchLeaks.advice(_1) }
       # A guard the checker cannot trust leaves the same leak on a rerun.
       if messages.any?
@@ -1060,20 +1068,26 @@ module Sigfactory
       # separately can repeat a full round of leak analysis.
       assumed = [] #: Array[untyped]
       leaks = [] #: Array[untyped]
+      checks = {} #: ScarpProject::reports
       commands = [%w[assumed --json]]
       commands << %w[assumed --leaks --json] unless signature_texts.empty?
-      commands.each do |args|
-        Tempfile.create("sigfactory-assumed") do |file|
-          reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
-          status = reader.run(args)
-          reader.entry_checks.each { |claim, _| report.checked(claim) }
-          return status unless status.zero?
+      # Let the leak pass see the signatures prepared by assumed, then
+      # restore the caller's files even if either pass fails.
+      @workspace.holding_signatures do
+        commands.each do |args|
+          Tempfile.create("sigfactory-assumed") do |file|
+            reader = CLI.new(stdout: file, stderr: @err, root: @workspace.root, contracts: @workspace.contracts)
+            reader.round_checks = checks
+            status = reader.run(args)
+            reader.entry_checks.each { |claim, _| report.checked(claim) }
+            return status unless status.zero?
 
-          file.rewind
-          file.each_line do |line|
-            row = JSON.parse(line)
-            report.add(row)
-            (args.include?("--leaks") ? leaks : assumed) << row if inputs
+            file.rewind
+            file.each_line do |line|
+              row = JSON.parse(line)
+              report.add(row)
+              (args.include?("--leaks") ? leaks : assumed) << row if inputs
+            end
           end
         end
       end
@@ -1096,6 +1110,9 @@ module Sigfactory
     # @rbs json: bool
     #: (Array[String], json: bool) -> Integer
     def leaks(paths, json:)
+      # Reuse only raw checker responses under ScarpProject's existing
+      # input key and byte limit. The rules still judge every written line.
+      @round_checks ||= {} #: ScarpProject::reports
       texts = signature_texts
       return 0 if texts.empty?
 
@@ -1129,6 +1146,8 @@ module Sigfactory
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
       0
+    ensure
+      @round_checks = nil
     end
 
     # Both commands must judge the same written types with the same rules.
@@ -1142,6 +1161,66 @@ module Sigfactory
       answer = @workspace.judged or return nil
       claims, found, entries, checks = Leaks.of(texts, answer, early) { text_of(_1) }
       [claims, found, answer.rounds, entries, checks]
+    end
+
+    # Use the generated signatures already on disk, without rerunning inference.
+    # The checker sees the written types too. Even agreement may be circular,
+    # so retain every selected claim, including those with no observed value.
+    #: (Array[String], json: bool) -> Integer
+    def preview_leaks(paths, json:)
+      note = "Incomplete preview using existing signatures. No new inference or signature freshness check. Run assumed --leaks for the full report."
+      @err.puts note
+      texts = signature_texts
+      selected = {} #: Hash[String, Array[Integer?]]
+      paths.each do |path|
+        file = texts.key?(path) ? path : path.sub(/:\d+\z/, "")
+        return usage unless texts.key?(file)
+
+        (selected[file] ||= []) << (file == path ? nil : path.delete_prefix("#{file}:").to_i)
+      end
+      texts = texts.slice(*selected.keys) unless selected.empty?
+      claims = HandLines.claims(texts, true)
+      selected.each do |file, numbers|
+        numbers.each do |number|
+          next unless number
+          next if claims.any? { _1.path == file && _1.line == number }
+
+          @err.puts "No written type starts at #{file}:#{number}"
+          return 2
+        end
+      end
+      claims.select! do |claim|
+        numbers = selected[claim.path]
+        !numbers || numbers.include?(nil) || numbers.include?(claim.line)
+      end
+      lines = [] #: Array[HandLines::Line]
+      unless claims.empty?
+        project, declared, facts, sources = open_app || (return 2)
+        saved = @workspace.kept_decisions(project, facts) if facts.infer_types
+        # Never settle on a cache miss. The caller has explicitly asked for a
+        # partial reading, and the missing decisions leave claims unverified.
+        prepare_calls(project, facts, declared, sources, saved || Results::NONE)
+        files = project.checked_files.select { Project.ruby?(_1) }
+        project.exact_joins(true)
+        lines = HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
+      end
+      seen = lines.to_h { [[_1.path, _1.line, _1.column, _1.type, _1.subject], _1] }
+      rows = claims.map do |claim|
+        observation = seen[[claim.path, claim.line, claim.column, claim.type, claim.subject]]
+        { path: claim.path, line: claim.line, column: claim.column, subject: claim.subject, type: claim.type,
+          status: "unverified", open: observation&.open, typed_places: observation&.agree }
+      end
+      if json
+        @out.puts JSON.generate(complete: false, notice: note, claims: rows)
+      else
+        @out.puts note
+        rows.each do |row|
+          sites = row[:open]
+          detail = Array === sites && !sites.empty? ? " (untyped at #{sites.join(", ")})" : ""
+          @out.puts "#{row[:path]}:#{row[:line]}:#{row[:column]}: unverified #{row[:subject]} (`#{row[:type]}`)#{detail}"
+        end
+      end
+      0
     end
 
     # A written type belongs to no checked file, so only a run over the whole
@@ -2741,8 +2820,8 @@ module Sigfactory
     # @rbs name: String
     #: (Hash[String, String], Array[String], String) -> bool
     def written_above?(code, above, name)
-      opens = /\b(?:class|module)\s+(?:::)?(?:\w+::)*(?:#{Regexp.union(above.map { _1.split("::").last.to_s }).source})\b/
-      code.each_value.any? { |text| text.match?(/#{Regexp.escape(name)}\b/) && text.match?(opens) }
+      names = above.map { _1.split("::").last.to_s }.to_set
+      code.each_value.any? { |text| SetUp.written_above?(text, names, name) }
     end
 
     # Whether a written value of the type is one: never nil, and none that

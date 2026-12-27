@@ -18,6 +18,11 @@ class ChangedTestsTest < Minitest::Test
     assert_equal %w[test/cli_test.rb test/probe_tool_test.rb], ChangedTests.among(["bin/probe", "test/cli_test.rb"], TESTS)
   end
 
+  def test_shipped_contracts_also_need_the_shop_assumption_count
+    assert ChangedTests.assumptions?(["lib/sigfactory/contracts/activesupport/made_texts.json"])
+    refute ChangedTests.assumptions?(["verification/contracts/gems/activesupport/made_texts.rb", "test/contracts_test.rb"])
+  end
+
   def test_docs_bring_none
     assert_empty ChangedTests.among(["docs/places.md", "changelog/unreleased/places.md"], TESTS)
   end

@@ -178,6 +178,26 @@ module Sigfactory
     # Keep a refusal from an earlier stage alongside the exits. A lost
     # hash shape is reported only after the rule has visited every exit.
     class Inputs
+      @methods_by_name: Hash[String, Array[Results::Method]]
+
+      @results_by_name: Hash[String, Array[Results::Result]]
+
+      @writes_by_name: Hash[String, Array[Results::Assignment]]
+
+      # Keep all definitions in source order, including duplicate bodies
+      # and writes by other owners. Rebuild the groups for Data#with too.
+      # : (mutations: Hash[String, Array[String]], fillings: Hash[[String, String], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[String, String]]) -> void
+      def initialize: (mutations: Hash[String, Array[String]], fillings: Hash[[ String, String ], Array[String]], accessors: Array[Redefined::Definition], methods: Array[Results::Method], results: Array[Results::Result], writes: Array[Results::Assignment], settled: Array[[ String, String ]]) -> void
+
+      # : (String, String, bool) -> Array[Results::Result]
+      def bodies: (String, String, bool) -> Array[Results::Result]
+
+      # : (String?, String, bool) -> Array[Results::Method]
+      def implementations: (String?, String, bool) -> Array[Results::Method]
+
+      # : (String) -> Array[Results::Assignment]
+      def assignments: (String) -> Array[Results::Assignment]
+
       # : (String, String, bool, String) -> [Array[String], String?]?
       def exits: (String, String, bool, String) -> [ Array[String], String? ]?
 
@@ -234,15 +254,17 @@ module Sigfactory
 
     # What the rules say of a written line.
     class Rules
-      @early: Early
+      @fills: Array[[ Parameters::Call, Array[String] ]]?
 
-      @judged: Judged
-
-      @methods: Hash[[ String, String, bool ], Results::Decision]
+      @parameters: Hash[[ String, String, String ], Parameters::Decision]
 
       @variables: Hash[[ String, String ], Results::Variable]
 
-      @parameters: Hash[[ String, String, String ], Parameters::Decision]
+      @methods: Hash[[ String, String, bool ], Results::Decision]
+
+      @judged: Judged
+
+      @early: Early
 
       # A reason that says again what HandLines shows by its place.
       SAID: Regexp
@@ -271,6 +293,10 @@ module Sigfactory
 
       # The methods that put a value into what they are called on.
       FILLS: Set[String]
+
+      # Keep each call once, in checker order, even when several arms match.
+      # : () -> Array[[Parameters::Call, Array[String]]]
+      def possible_fills: () -> Array[[ Parameters::Call, Array[String] ]]
 
       # What a list or a hash of the line may come to hold. The calls are found
       # by the type of their receiver, since the line may be reached under
@@ -307,9 +333,25 @@ module Sigfactory
 
       @class_tests: ClassTests?
 
-      @results: Hash[[ String, Integer ], Results::Result]
+      @yield_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
+
+      @results: Hash[[ String, Integer ], Array[Results::Result]]
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+
+      @other: Array[Integer]
+
+      @literal: Hash[String, Array[Integer]]
+
+      @inventory: Array[Redefined::Definition]?
+
+      @definitions: Hash[[ String, Integer ], Array[Prism::DefNode]]?
+
+      @last_tree: Prism::ProgramNode?
+
+      @last_source: String?
+
+      @guards: Hash[[ String, Integer ], [ Prism::UnlessNode, Prism::CallNode ]]?
 
       attr_reader caller_checks: Set[[ HandLines::Claim, String ]]
 
@@ -355,6 +397,25 @@ module Sigfactory
 
       private
 
+      # A second call of the same name on the same line makes the site
+      # ambiguous, even when only one of the calls follows a guard.
+      # : (Prism::ProgramNode) -> Hash[[String, Integer], [Prism::UnlessNode, Prism::CallNode]]
+      def adjacent_guards: (Prism::ProgramNode) -> Hash[[ String, Integer ], [ Prism::UnlessNode, Prism::CallNode ]]
+
+      # A path may change between questions. Only the parsed text is shared,
+      # never the evidence about calls or guards at that path.
+      # : (String) -> Prism::ProgramNode
+      def source_tree: (String) -> Prism::ProgramNode
+
+      # Keep every definition at a place, since a second one makes a guard ambiguous.
+      # : (String, String, Integer) -> [Prism::ProgramNode, Array[Prism::DefNode]]
+      def definitions_at: (String, String, Integer) -> [ Prism::ProgramNode, Array[Prism::DefNode] ]
+
+      # Only a single literal can be ruled out here. Preserve the original
+      # order for the first competing definition named in the report.
+      # : (Array[Redefined::Definition], String) -> Array[Redefined::Definition]
+      def possible_definitions: (Array[Redefined::Definition], String) -> Array[Redefined::Definition]
+
       # A guard protects only its own body. Include all possible receivers
       # even for constructors, which have no result method with a family.
       # A module may be prepended indirectly or extend a single receiver.
@@ -389,6 +450,11 @@ module Sigfactory
       # repeated after a test may give a different value.
       # : (Prism::Node, Prism::Node, String, String) -> bool
       def checked?: (Prism::Node, Prism::Node, String, String) -> bool
+
+      # An argument can come from the call or from a default in the def.
+      # Keep the original walk order and enclosing body for both.
+      # : (Prism::Node, Integer) -> Array[[Prism::Node, Prism::Node]]
+      def argument_sites: (Prism::Node, Integer) -> Array[[ Prism::Node, Prism::Node ]]
 
       # The expressions of the claim at the line, with the def around them.
       # @rbs claim: HandLines::Claim

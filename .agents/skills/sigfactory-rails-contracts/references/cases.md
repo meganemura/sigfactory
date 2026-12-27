@@ -58,3 +58,33 @@ Follow the README: one folder under `verification/contracts/gems/<gem>/<contract
 
 - Compare the two `results.json` files with `bin/typediff BEFORE AFTER` to see which members gained a type, and check that none lost one or changed to a wider type.
 - A gain much smaller than the cause's count has a reason, usually the next call in the chain. Keep the next blocking cause in private notes.
+
+## When a Rails inline signature differs
+
+- Pin the annotated commit and the application's locked revision. A matching method name can hide a different call shape.
+  Run `ruby verification/signatures/rails_inline.rb --local-calls --local-constants REPO ANNOTATED LOCKED`. Read both definitions, defaults and helpers, then check the actual owner and `super_method` in the bundle.
+  `Parameters#merge` takes one hash on Rails 8.1.4.1. A later definition takes several and forwards a block. Even when `Request#fullpath` matches, a mixin can change where `super` goes.
+- Compare inputs, block arguments and results separately. An intended input domain can omit calls that Ruby accepts.
+  Try one example within both domains and one at each boundary. Keep accepted arguments and blocks when only the result is established.
+  `"paper".pluralize(1.0) {}` returns a copy without yielding. Dropping the existing optional block would reject working code.
+- For a claimed result, follow every return through conversions and writers. An example outside the declared inputs cannot disprove that signature.
+  Run a minimal example and a control on each affected revision. Give both checkers the proposed declaration and include a typo to confirm they checked the expression.
+  `["a"].including(Article.all)` adds records through `to_ary`. Wrapping the relation in an array adds the relation. These calls need different element types.
+- If both signatures hold, keep the conditions that justify the narrower one. If either fails, save the witness and leave the shipped type alone pending review.
+  Check the counterexample against regenerated Shop signatures, including a visible replacement. Separate version differences from application assumptions.
+  `Time.current` can return a plain Time without a zone. A booted default zone supports a narrower result only while the zone and its dispatch remain valid.
+
+## When the annotated body matches
+
+- Check the helpers of the actual receiver. A subclass can keep the public method and change a private method it calls.
+  For example, define `BufferText < ActiveSupport::SafeBuffer` with `private def string_into_safe_buffer(*) = 42`.
+  Try `BufferText.new("Orders::Item").demodulize`. The Inflector calls `to_s`, which keeps the buffer, then takes a slice.
+  The owner of `[]` stays the same, but the result is now 42.
+  Compare with a plain String subclass. Check the inherited signature as well as the type inferred for the caller.
+- Check constant assignments even when every local call matches. The same lookup in `Request#request_method_symbol` can
+  see different supported verbs. Try `QUERY` on both versions. The inventory compares syntax in one file and cannot tell
+  what other code writes to a constant at runtime.
+- Count unique declarations on the revision the app uses. In `rails_inline_calls.rb`, a site can require both a helper review
+  and a constant review. Count it once. Keep an absent report separate from an empty list.
+  A change to one generated signature can show whether the checker propagates a result. Run the contract against fresh facts
+  separately to see whether its premises hold. A change to a library return need not change any inferred application signature.

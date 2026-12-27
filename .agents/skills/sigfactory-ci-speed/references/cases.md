@@ -59,6 +59,28 @@ RUBYOPT="-r/tmp/vernier_hook.rb" bundle exec ruby -Ilib exe/sigfactory rbs
 
 The output is a Firefox profiler JSON. Open it in the profiler, or sum the self time by function from its `stackTable` and `samples` with a short Ruby script. Install vernier once for each Ruby you profile, since it has a native part.
 
+### Measure signature generation
+
+- **First run.** Concurrent work can look like a regression before the changed code even runs.
+  Use fresh copies without facts, results or generated RBS. Run alone and time startup, rounds and final checks separately.
+  On four CPUs one baseline took 2,330 s under load and 1,530 s alone (381, 583 and 565 s by phase).
+
+- **Forking a scan.** Child CPU time includes concurrent work. Adding it to wall time overstates the cost.
+  Toggle only the worker count. Compare elapsed time, peak process-tree PSS, exit status, streams, RBS and `results.json`.
+  In one paired run, four workers slowed nine final `held_code` scans from 207 to 295 s with identical output.
+
+- **Sharing gem work.** Matching versions leave app-specific reopenings and ancestors unchecked.
+  Time independent file reads and parsing first. Count the longest worker per parallel section only once.
+  These operations accounted for an estimated 9.53 of 353.80 s before inference, too little to justify a shared cache here.
+
+- **Seeding inference.** Convergence can preserve stale types through mutual recursion.
+  Test a pair that loses its only concrete return and a union that narrows. Compare every result with a fresh start.
+  Both runs stabilized in two rounds, yet starting with previous types changed three of five results.
+
+- **Skipping calls.** Scarp's selected declarations omit dependencies such as failed lookups.
+  Replay all rounds, compare changed answers with the proposed work set and reject any miss, even after a stable round.
+  Across 18 rounds direct matches missed 1,246 of 1,631 changes. Rechecking 85.5% of calls still missed three.
+
 ## Change the code
 
 Shapes that gave real gains before:

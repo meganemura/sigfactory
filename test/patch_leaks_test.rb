@@ -121,6 +121,45 @@ class PatchLeaksTest < Minitest::Test
     end
   end
 
+  def test_only_unmatched_leaks_need_method_names
+    original = entry
+    assert_equal [[], 0], Sigfactory::PatchLeaks.compare([original], [original]) { flunk }
+    assert_equal [[original], 0], Sigfactory::PatchLeaks.compare([], [original]) { flunk }
+    renamed = entry(name: "label", input: "raw")
+    result = Sigfactory::PatchLeaks.compare([original], [renamed]) do |surviving|
+      surviving << "Desk#other"
+      {}
+    end
+    assert_equal [[], 0], result
+  end
+
+  def test_fixing_one_method_cannot_hide_a_leak_in_another
+    Dir.mktmpdir do |root|
+      write = lambda do |path, text|
+        full = File.join(root, path)
+        FileUtils.mkdir_p(File.dirname(full))
+        File.write(full, text)
+      end
+      write.call("desk.gemspec", 'Gem::Specification.new { |s| s.name = "desk"; s.version = "1"; s.summary = "d"; s.authors = ["d"]; s.files = [] }')
+      write.call("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+      write.call("config/sigfactory.rb", "Sigfactory.infer_types = true\n")
+      write.call("sig/hand.rbs", "module Area\nend\nclass Area::Desk\n  def title: (String text) -> String\n  def label: (String text) -> String\nend\n")
+      source = "require \"json\"\nmodule Area; end\nclass Area:: Desk\n  def size = 1\n  if true\n  def title(text)\n    JSON.parse(text)\n  end\n  def label(text)\n    text\n  end\n  end\nend\n"
+      write.call("lib/desk.rb", source)
+      code, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, code, err
+      [%w[init -q], %w[add -A], %w[-c user.name=Shop -c user.email=shop@example.com -c commit.gpgsign=false commit -q -m base]].each do |args|
+        assert system("git", "-C", root, *args)
+      end
+      edited = source.sub("JSON.parse(text)", "text").sub("def label(text)\n    text", "def label(text)\n    JSON.parse(text)")
+      write.call("lib/desk.rb", edited)
+      code, out, err = Shop.sigfactory(root, "rbs", "--since", "HEAD")
+      assert_equal 1, code, out + err
+      assert_includes out, "Desk#label"
+      assert_includes err, "1 leak removed"
+    end
+  end
+
   def test_compare_written_results_even_without_a_generated_method_diff
     Dir.mktmpdir do |root|
       write = lambda do |path, text|

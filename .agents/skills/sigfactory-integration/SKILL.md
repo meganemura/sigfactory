@@ -22,9 +22,13 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 
 ## Traps
 
+- Before starting CI on a handoff, check the proposed merge in a clean worktree. For changes under `changelog/unreleased/`, run `bundle exec ruby test/changelog_test.rb -n /test_the_entries_in_this_repository_are_lists/`. Each entry needs a Markdown list even when it has only one item.
+- For changes under `lib/`, run `bundle exec rbs-inline --output=sig/generated lib` and inspect `git status --short -- sig/generated` for modified and new files. If a fix changes the head, get fresh clearance before landing.
+
 - Head changes invalidate evidence. Recheck overlaps and confirm the draft run is registered for the batch head before marking it ready.
 - Verify skips. Require the full ready run for that head, never a draft gate or a missing or pending check.
 - A green run can use a stale base. Find the tested merge SHA in the checkout log. Compare its tree with the intended result and its first parent with current main. Resolve drift and verify the combined changes before landing.
+- Changes to shipped contracts can alter the exact assumption count even when they touch different files. With the Shop bundle installed, check the proposed merge with `SIGFACTORY_FIXTURE=required bundle exec ruby bin/test test/shop_test.rb -n /test_check_counts_the_reads/`. Confirm the test ran. If the count changes, compare the individual entries from `sigfactory assumed` on both revisions before updating the expectation. Keep the exact assertion.
 
 ## Ordering simultaneous changes
 
@@ -63,3 +67,27 @@ probe_archives() (
 A conflict, command failure or changed base leaves the comparison unknown.
 Twenty archives can still be partial. Only `bin/probe` checks each row,
 and Reviews runs the missing cases. Follow the usual order on a tie.
+
+## After a history rewrite
+
+- Freeze integration until the owner confirms the new tip. Fetch and prune,
+  then start from the verified new main in a clean worktree. Never merge
+  an old local main into the replacement.
+- Before every merge, including each batch member, fetch the exact PR head.
+  Use a full clone with replacement objects disabled. Check that main
+  descends from the replacement tip. Run
+  `git merge-base --is-ancestor OLD_MARKER PR_HEAD` with the recorded old
+  marker. Only exit 1 rules out that ancestor. Stop on errors or missing
+  objects. Compare all reachable commit IDs against the obsolete list too.
+  A branch can fork before the marker. Check both raw email fields across
+  the full history with `git log --format='%ae %ce'` against the known
+  incorrect identity. Match that identity specifically.
+- If contaminated, leave the PR open and ask its author to replay only
+  their changes on fresh main. Transfer a verdict only through an approved
+  old-to-new mapping with identical trees. Check CI on the new history.
+- Check `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`
+  against the approved identity in the active worktree. Environment values
+  can override configuration. Before pushing a batch branch, check each
+  locally created merge with `git log -1 --format='%ae %ce' MERGE_SHA`.
+  Stop if either field differs. Recheck the final ancestry and tree after
+  the server merge.

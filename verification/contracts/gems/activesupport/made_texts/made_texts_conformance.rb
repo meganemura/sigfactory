@@ -17,8 +17,12 @@ Contracts::Conformance.run("made_texts", plan: :required) do |check|
   kept = Hash.new { |all, method| all[method] = [] }
   words = ["", " a  b\n", "Shop::OrderLine", "orders", "Café au  lait", "::", "x" * 40]
   arguments = { "remove" => [[], ["a"], [/b/, "S"]], "squish" => [[]], "demodulize" => [[]], "underscore" => [[]], "singularize" => [[], [:en]], "truncate" => [[1], [5], [80]] }
+  arguments["pluralize"] = [[], [1], [2], [:en], [nil, :en], [1.0]]
   options = [{}, { separator: "_" }, { separator: "--" }, { separator: nil }, { preserve_case: true }, { locale: :en }]
   check.observing do
+    check.holds("pluralize accepts a block without yielding") do
+      "order".pluralize(2) { raise "unexpected yield" }.is_a?(String)
+    end
     (words + words.map(&:html_safe)).each do |word|
       arguments.each { |method, calls| calls.each { classes["String##{method}"] |= [text.(word.public_send(method, *_1))] } }
       options.each { classes["String#parameterize"] |= [text.(word.parameterize(**_1))] }

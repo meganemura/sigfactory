@@ -63,6 +63,18 @@ class ClassTestsTest < Minitest::Test
     end
   end
 
+  def test_nested_declarations_can_supply_a_bare_class_name
+    changes = ["module Types; class String; end; end", "class Types::String; end", "module Types::String; end"]
+    tests = ["v.is_a?(String)", "case v when String then v end", "String === v", "v in String"]
+    changes.product(tests).each do |change, body|
+      other = { "b.rb" => change }
+      assert held?(body, others: other, stand_ins: []), [change, body]
+      refute held?(body.sub("String", "::String"), others: other, stand_ins: [])
+      refute held?(body, others: { "b.rb" => "class String; end" }, stand_ins: [])
+      refute held?(body, others: { "b.rb" => "module Types; class ::String; end; end" }, stand_ins: [])
+    end
+  end
+
   def test_a_constant_that_a_text_gives_the_class
     assert held?("v.is_a?(Moment)", others: { "b.rb" => "Moment = ::Time" })
     assert held?("v.is_a?(Later)", others: { "b.rb" => "Moment = Time\nLater ||= Moment" })

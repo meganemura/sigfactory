@@ -43,6 +43,32 @@ class MisreadFormsTest < Minitest::Test
     ["order.note ||= (kept = 1)", "order&.note ||= 1", "order&.note = (kept = 1)"].each { |line| assert_empty scan("def get(order) = (#{line})").defs, line }
   end
 
+  def test_block_locals_can_still_be_nil
+    ["[1].map { |v; x| x }.first", "[1].then { |v; x| x }", "->(v; x) { x }.call(1)",
+     "[1].map { |v; x| [2].map { x }.first }.first", "[1].map { |v; x| x = v if false; x }.first"].each do |expr|
+      ["x&.to_s and return 0; y", "y&.to_s and return 0; x"].each do |tail|
+        assert_equal [1], Sigfactory::MisreadForms.scan("def get(x); y = #{expr}; #{tail}; end").defs.keys, expr
+      end
+    end
+  end
+
+  def test_copies_follow_captured_variables_but_not_block_parameters
+    defs = ->(expr) { Sigfactory::MisreadForms.scan("def get(x); y = #{expr}; x&.to_s and return 0; y; end").defs.keys }
+    ["[1].map { |x| x }", "[1].map { |x| [2].map { x } }", "[1].then { |x| x.first }",
+     "[1].map { |v; x| x = v; x }", "->(x) { x }.call(1)"].each { |expr| assert_empty defs.call(expr), expr }
+    ["[1].map { |v| x }", "[1].map { |v| [2].map { x } }", "x.then { |x| x }",
+     "[x].map { |x| x }", "->(v) { x }.call(1)"].each { |expr| assert_equal [1], defs.call(expr), expr }
+  end
+
+  def test_safe_writes_report_the_assignment_operator
+    %w[+= -= *= /= %= **= &= |= ^= <<= >>= ||= &&=].each do |operator|
+      line = "order&.count #{operator}"
+      found = scan("def update(order) = (#{line} (kept = 1))")
+      assert_includes found.defs.fetch(1), "`#{operator}`"
+      assert_empty scan("def update(order) = (#{line} 1)").defs
+    end
+  end
+
   def test_a_receiver_read_through_another_name
     defs = ->(body) { Sigfactory::MisreadForms.scan("def get(x); #{body}; end").defs.keys }
     ["x.itself", "[x].first", "{ k: x }.fetch(:k)", "x.then { |v| v }", "x.tap {}", "[x].last",

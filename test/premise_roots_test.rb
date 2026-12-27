@@ -61,7 +61,14 @@ class PremiseRootsTest < Minitest::Test
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
+      generated = File.join(dir, "sig/sigfactory")
+      FileUtils.mkdir_p(generated)
+      pinned = File.join(generated, "saved.rbs")
+      File.write(pinned, Sigfactory::Signatures::HEADER + "# fixed before analysis\n")
+      snapshot = -> { Dir[File.join(generated, "**/*")].select { File.file?(_1) }.to_h { [_1, File.binread(_1)] } }
+      before = snapshot.call
       status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json")
+      assert_equal before, snapshot.call
       assert_equal 0, status, err
       rows = out.lines.map { JSON.parse(_1) }
       items = rows.flat_map { _1.fetch("declarations", []) }.uniq
@@ -70,6 +77,7 @@ class PremiseRootsTest < Minitest::Test
 
       status, out, err = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
       assert_equal 0, status, err
+      assert_equal before, snapshot.call
       combined = JSON.parse(out)
       assert_equal rows, combined.fetch("roots")
       { "assumed" => [], "leaks" => ["--leaks"] }.each do |key, args|
@@ -79,9 +87,11 @@ class PremiseRootsTest < Minitest::Test
       end
       refute_empty combined.fetch("leaks")
 
+      before = snapshot.call
       File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = false\n")
       status, out, = Shop.sigfactory(dir, "assumed", "--roots", "--json", "--with-inputs")
       assert_equal 2, status
+      assert_equal before, snapshot.call
       assert_empty out
 
       File.rename(File.join(dir, "sig/hand/cart.rbs"), File.join(dir, "cart.rbs"))

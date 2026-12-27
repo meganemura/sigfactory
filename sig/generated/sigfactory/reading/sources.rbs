@@ -51,14 +51,18 @@ module Sigfactory
       # The calls that hand a def on as it is.
       WRAPS: Array[Symbol]
 
-      @trees: Hash[String, Prism::ProgramNode?]
+      @found: Hash[[ String, Integer, Symbol ], Unknown | Def | Reads | Forwards]
 
       @defs: Hash[String, Unknown | Hash[[ Integer, Symbol ], Unknown | Def]]
 
-      @found: Hash[[ String, Integer, Symbol ], Unknown | Def | Reads | Forwards]
+      @trees: Hash[String, Prism::ProgramNode?]
 
-      # : () -> void
-      def initialize: () -> void
+      @compare: bool
+
+      # The constant lookup path omits singleton classes. When comparing
+      # two definitions we also need each class << self in its exact place.
+      # : (?compare: bool) -> void
+      def initialize: (?compare: bool) -> void
 
       # @rbs path: String
       # : (String) -> Prism::ProgramNode?

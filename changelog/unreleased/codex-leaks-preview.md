@@ -1,0 +1,1 @@
+- Preview handwritten claims with `sigfactory assumed --leaks --preview [path.rbs[:line] ...]`. This incomplete check uses the signatures on disk, marks every selected claim unverified and skips inference.

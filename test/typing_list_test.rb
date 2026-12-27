@@ -3,6 +3,7 @@
 # Every place counted as untyped needs a row, even when the rounds
 # recorded no reason or an overload makes a parameter ambiguous.
 require_relative "test_helper"
+require "open3"
 load File.expand_path("../bin/typing-list", __dir__)
 
 class TypingListTest < Minitest::Test
@@ -71,6 +72,23 @@ class TypingListTest < Minitest::Test
     end
     saved["counts"]["untyped"] += 1
     assert_raises(ArgumentError) { TypingList.next_batch(saved, {}) }
+  end
+
+  def test_next_command_reads_saved_notes_without_the_project_or_checker
+    Dir.mktmpdir do |dir|
+      script = File.join(dir, "typing-list")
+      FileUtils.cp(File.expand_path("../bin/typing-list", __dir__), script)
+      saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
+      File.write(File.join(dir, "list.json"), JSON.generate(saved))
+      id = TypingList.next_batch(saved, {})[:batch].first["missing"].first["id"]
+      note = { "id" => id, "skip" => "caller", "why" => "unknown receiver" }
+      File.write(File.join(dir, "notes.jsonl"), JSON.generate(note))
+      out, err, status = Open3.capture3(Bundler.unbundled_env, RbConfig.ruby, script,
+                                       "--next", "list.json", "notes.jsonl", chdir: dir, unsetenv_others: true)
+      assert status.success?, err
+      expected = TypingList.next_batch(saved, id => note)
+      assert_equal JSON.pretty_generate(expected) + "\n", out
+    end
   end
 
   def test_notes_reject_duplicates_and_bad_rows

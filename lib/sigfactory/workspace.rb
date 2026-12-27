@@ -824,7 +824,7 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def listed(paths)
       paths.select do |path|
-        code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
+        Workspace.code_kind?(path) || !(path.start_with?("node_modules/", "coverage/") || path.end_with?(".log", ".rbs") || path == LOCAL_SECRET)
       end
     end
 
@@ -895,9 +895,16 @@ module Sigfactory
     # Whether a file holds code by its kind.
     # @rbs path: String
     #: (String) -> bool
-    def code_kind?(path)
+    def self.code_kind?(path)
       CODE_KINDS.include?(File.extname(path)) || File.basename(path) == "Rakefile" ||
         (File.extname(path).empty? && %w[bin script exe].include?(path.split("/").first))
+    end
+
+    # Rails runs ERB in configuration files and constructs objects for
+    # tags that name classes.
+    #: (String, String) -> bool
+    def self.yaml_code?(path, text)
+      path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))
     end
 
     # The text of a file that holds code, or nil.
@@ -908,13 +915,11 @@ module Sigfactory
       return unless File.file?(full)
       return @written_out.fetch(path) if @written_out.key?(path)
 
-      by_kind = code_kind?(path)
+      by_kind = Workspace.code_kind?(path)
       return if !by_kind && File.binread(full, 200).to_s.include?("\0")
 
       text = Inputs.text(full)
-      # Rails runs the ERB of a configuration file, and builds an object for
-      # a tag that names a class; other YAML holds no code.
-      return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+      return text if by_kind || Workspace.yaml_code?(path, text) || LoadedFiles.code?(text)
 
       LoadedFiles.commands(path, text)
     end
@@ -950,7 +955,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, named_route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, tested_view: nil, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, block_binding_writer: nil, other_raises: empty, class_named: empty, association_targets: {}, stand_ins: empty, class_checks: nil, other_holders: empty, odd_defaults: empty, evaluations: {}, library_writes: {}, core_places: nil, nil_answers: nil, class_answers: nil, literal_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, held_elements: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -1194,11 +1199,11 @@ module Sigfactory
     # @rbs name: String
     # @rbs owners: Array[String]
     # @rbs itself: bool
-    #: (Hash[String, String], Facts, String, Array[String], bool) -> bool
-    def answered?(texts, facts, name, owners, itself)
+    #: (Hash[String, String], Facts, String, Array[String], bool, ?definitions: Array[Redefined::Definition]) -> bool
+    def answered?(texts, facts, name, owners, itself, definitions: Redefined.definitions(texts))
       line = owners.dup
       line.each { |each| (above = facts.namespace(each)&.superclass) && !line.include?(above) && line << above }
-      Redefined.definitions(texts).any? do |each|
+      definitions.any? do |each|
         next if each.names.nil? && (given = each.label[/\Aprepend of (\S+)/, 1]) && module_text?(texts, given)
         next unless ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_in(texts.fetch(each.path, ""), [name]).to_set }
 
@@ -5837,10 +5842,11 @@ module Sigfactory
       project.exact_joins(true)
       project.generic_tails(true)
       checked = project.checked_files.select { Project.ruby?(_1) }
-      key = decisions_key(project, facts)
+      # Assumption reports neither load nor save the ordinary inference decisions.
+      key = decisions_key(project, facts) unless judged
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
-      if judged.nil? && (kept = decisions(key))
+      if key && (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -6005,7 +6011,13 @@ module Sigfactory
       # What a def gives where its text alone says it, whatever the checkers
       # take its other lines for (TextEnds). Not a def that a call takes: what
       # the call puts in its place gives its own.
-      operators = TextEnds::KEPT.flat_map { |type, names| names.select { answered?(texts, facts, _1.to_s, type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS, false) } }.to_set #: Set[Symbol]
+      # Each operator sees the same definitions. Redefined does not keep
+      # them between queries for a single file.
+      operator_definitions = Redefined.definitions(texts)
+      operators = TextEnds::KEPT.flat_map do |type, names|
+        owners = type.include?("Array") ? LiteralConstants::LISTS : LiteralConstants::TEXTS
+        names.select { answered?(texts, facts, _1.to_s, owners, false, definitions: operator_definitions) }
+      end.to_set #: Set[Symbol]
       told = {} #: Hash[[String, Integer], String]
       texts.each { |path, text| TextEnds.of(text, operators).each { |line, type| told[[path, line]] = type unless wrapped.key?([path, line]) } }
       # Where the checkers read `self` as another object than it was said of.
@@ -6939,6 +6951,9 @@ module Sigfactory
       end
       @inference_round = nil
       @round_progress&.advance(nil)
+      @round_progress&.preview do
+        needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project)
+      end
       if judged
         # The files stay as the run that settled left them.
         # What the checker says before that is what the leaks are read from,
@@ -6950,8 +6965,10 @@ module Sigfactory
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
         lines = judged_lines
-        # The first query for each public method uses the same calls.
+        # All methods start with the same calls and names. Once a site is
+        # removed, neither index describes the remaining evidence.
         initial_calls = Parameters.sorted(every_call)
+        initial_names = Parameters::Names.new(said_names)
         asking_rules = [[takers, true], [open_writers.(publics, every_call), false]] #: Array[[Array[Parameters::Method], bool]]
         asking_rules.each do |asked_methods, own|
           asked_methods.each do |method|
@@ -6961,10 +6978,11 @@ module Sigfactory
             except = nil #: String?
             Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
               remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone, except:)
-              answers = if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining)
+              sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
+              indexed = gone.empty? ? initial_names : Parameters::Names.new(some_names)
+              answers = if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
                         else
-                          sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
-                          Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls)
+                          Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
                         end
               except = Parameters.called_as(one) if answers.any? { _1.reason&.start_with?("a text calls ") }
               answers
@@ -6996,7 +7014,9 @@ module Sigfactory
         # A Ruby script containing just a constant assignment can look
         # like a settings file. It can still replace a guard namespace.
         scripts = code_texts.first.slice(*tool_files.to_a).select do |path, text|
-          (RUBY_NAMES.include?(File.basename(path)) || path.start_with?("bin/", "exe/", "script/")) &&
+          # Extensionless scripts include dotfiles such as .simplecov.
+          kind = File.extname(path)
+          (kind.empty? || RUBY_KINDS.include?(kind) || CODE_KINDS.include?(kind) || path.start_with?("bin/", "exe/", "script/")) &&
             text.match?(/\b[A-Z]\w*\s*(?:\|\||&&)?=/) && Trees.of(text).success?
         end
         outside = scripts.merge(other_texts(whole.keys))
@@ -7101,7 +7121,7 @@ module Sigfactory
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
-      write_decisions(key, decisions)
+      write_decisions(key, decisions) if key
       write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
@@ -8425,6 +8445,29 @@ module Sigfactory
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
         plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
+      # A literal has its own class, even if other classes answer this
+      # name with a block. Look for additions both at boot and in the code
+      # that can run later, including the test helper.
+      changed_examples = nil #: bool?
+      literal_may = lambda do |arm, name|
+        if changed_examples.nil?
+          changed_examples = ClosedWorld.constants_given(whole.values, ["RSpec"]).any? ||
+                             ClosedWorld.defined_names(definitions, whole, %w[test it specify describe context]).any?
+        end
+        next true if changed_examples
+
+        answers = facts.literal_answers&.[](arm)
+        next true unless answers && !answers.include?("method_missing") && !answers.include?(name)
+        next true if Interfaces.wanted?(name) || name.start_with?("::")
+
+        # The signature lineage can omit a superclass of a core class,
+        # for example Numeric above Integer. Its later writes count too.
+        patch = facts.patches.find { _1.name == arm.delete_prefix("::") }
+        next true unless patch
+
+        given, queried, = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
+        given.call(name, writer.lineage_of(arm) | patch.ancestors) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) }
+      end #: ^(String, String) -> bool
       without = check.call(decisions).map { said(_1) }
       # The checker gives a call of a template by the file it read, and a
       # line of one by the template.
@@ -8440,7 +8483,7 @@ module Sigfactory
         # Where sigfactory's check says nothing, it knows more of the code.
         places = lines.to_a.to_set { [_1.path, _1.line, _1.column] }
         lines = lines.to_a + plain.to_a.reject { places.include?([_1.path, _1.line, _1.column]) }.map { _1.with(plain: true) }
-        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) }, held: writer.declared.held_interfaces)
+        gone, looser = Interfaces.refuted(rows, lines, calls: placed, doubted:, texts: written, makes: known.makes, everyone: known.everyone, may:, literal_may:, own: ->(name) { writer.own?(name) }, held: writer.declared.held_interfaces)
         break if gone.empty? && looser.empty?
 
         rows, taken = Interfaces.settle(rows, gone, looser)

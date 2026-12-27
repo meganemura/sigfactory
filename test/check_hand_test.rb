@@ -6,6 +6,90 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_reflective_test_writes_only_ask_about_matching_handwritten_stores
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app test sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def initialize: () -> void\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @size: Integer\nend\n")
+        File.write("app/cart.rb", "class Cart\n  def initialize = @size = 1\nend\n")
+        File.write("test/cart_test.rb", <<~RUBY)
+          raise "Do not run tests"
+          cart.instance_variable_set(:@other, false)
+          # cart.instance_variable_set(:@size, false)
+          cart.instance_variable_get(:@size)
+          cart.instance_variable_set(variable, false)
+        RUBY
+        before = StringIO.new
+        assert_equal 0, CheckHand.run(root, before, StringIO.new), before.string
+        File.open("test/cart_test.rb", "a") do |file|
+          file.puts 'cart.instance_variable_set(:@size, false)'
+          file.puts 'cart.instance_variable_set("@size", value)'
+          file.puts 'cart.instance_variable_set(("@size"), false)'
+          file.puts 'cart.instance_variable_set(((:@size)), false)'
+          file.puts 'cart.instance_variable_set((variable), false)'
+          file.puts 'cart.instance_variable_set((:@size; :@other), false)'
+          file.puts 'cart.instance_variable_set("@si" "ze", false)'
+          file.puts 'cart.instance_variable_set(("@s" "i" "ze"), false)'
+          file.puts 'cart.instance_variable_set("@si" "#{suffix}ze", false)'
+          file.puts 'cart.instance_variable_set("@si" "zes", false)'
+        end
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews, rest = out.string.lines.partition { _1.include?("Review instance_variable_set") }
+        assert_equal before.string, rest.join
+        assert_equal %w[6 7 8 9 12 13], reviews.map { _1.split(":")[1] }
+        assert_includes reviews.first, "sig/hand/cart.rbs:2"
+      end
+    end
+  end
+
+  def test_extra_test_callers_only_add_sample_reviews
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app test sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/draw.rbs", "class Draw\nend\n")
+        File.write("sig/hand/draw.rbs", "class Draw\n  def take: (Integer n) -> bool\nend\n")
+        File.write("app/draw.rb", "class Draw\n  def take(n) = true\nend\nDraw.new.take(1)\n")
+        original = StringIO.new
+        assert_equal 0, CheckHand.run(root, original, StringIO.new), original.string
+        File.write("test/draw_test.rb", <<~RUBY)
+          Draw.new.take("wrong")
+          Draw.new.take([1].take(0).sample)
+          raise "Do not run this file"
+        RUBY
+        out = StringIO.new
+        err = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, err), out.string
+        reviews, other = out.string.lines.partition { _1.include?("Review Array#sample") }
+        assert_equal 1, reviews.size
+        assert_includes reviews.first, "test/draw_test.rb:2:"
+        assert_equal original.string, other.join
+        assert_includes err.string, "1 Ruby files, 0 diagnostics"
+
+        File.write("test/draw_test.rb", "Draw.new.take([1][2])\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review Array#[]"
+
+        File.write("test/draw_test.rb", "Draw.new.take({a: 1}[:b])\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review Hash#[]"
+
+        # A typed call found only in a test cannot discharge a promise.
+        File.write("app/draw.rb", "class Draw\n  def take(n) = true\nend\n")
+        File.write("test/draw_test.rb", "Draw.new.take([1].sample)\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "the checker followed no value"
+        refute_includes out.string, "Review Array#sample"
+      end
+    end
+  end
+
   def test_only_matching_members_are_removed
     generated = <<~RBS
       # café
@@ -120,6 +204,43 @@ class CheckHandTest < Minitest::Test
         assert_includes out.string, "lib/item.rb:"
         refute_includes out.string, "MonitorMixin"
         refute_includes out.string, "none of it is checked"
+      end
+    end
+  end
+
+  def test_an_untyped_safe_call_can_return_nil_instead_of_bool
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def items: () -> untyped\nend\n")
+        File.write("lib/cart.rb", <<~RUBY)
+          class Cart
+            def has = items&.include?(1)
+            def explicit
+              return (items&.include?(1))
+            end
+            def coerced = !!items&.include?(1)
+            def fallback = items&.include?(1) || false
+            def optional = items&.include?(1)
+            def self.has = true
+          end
+        RUBY
+        File.write("sig/hand/cart.rbs", <<~RBS)
+          class Cart
+            def has: () -> bool
+            def explicit: () -> bool
+            def coerced: () -> bool
+            def fallback: () -> bool
+            def optional: () -> bool?
+            def self.has: () -> bool
+          end
+        RBS
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews = out.string.lines.grep(/Review &\./)
+        assert_equal %w[2 4], reviews.map { _1.split(":")[1] }
+        assert_includes reviews.first, "nil receiver returns nil"
       end
     end
   end

@@ -1682,6 +1682,11 @@ module Sigfactory
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
 
+    # The classes of literals can gain public methods at boot. A custom
+    # method_missing can handle a name even when the class does not list it.
+    # : () -> Hash[String, Array[String]]
+    def self.literal_answers: () -> Hash[String, Array[String]]
+
     # The name of every public method that any class answers, and
     # method_missing where a library gives classes one. A class of the app
     # answers its own beside them, and any other name raises.

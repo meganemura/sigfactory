@@ -182,7 +182,10 @@ module Sigfactory
         nodes.concat(inner.compact_child_nodes)
         LOCAL_WRITES.any? { inner.is_a?(_1) }
       end
-      "it writes a local in the value of a `#{node.operator_loc.slice}` after `&.`" if found
+      return unless found
+
+      operator = node.is_a?(Prism::CallOperatorWriteNode) ? node.binary_operator_loc : node.operator_loc
+      "it writes a local in the value of a `#{operator.slice}` after `&.`"
     end
 
     # The places of the `and`s that leave where a safe call gives a value,
@@ -253,9 +256,32 @@ module Sigfactory
       pairs << [name, read_name(source)]
       return unless source.is_a?(Prism::CallNode) || source.is_a?(Prism::ArrayNode) || source.is_a?(Prism::HashNode)
 
-      Trees.nodes(source).each do |part|
+      # A block parameter of the same name is not an outer read. Prism's
+      # depth counts the scopes crossed to get to the variable's owner.
+      parts = [[source, 0]] #: Array[[Prism::Node, Integer]]
+      parts.each do |part, depth|
+        if part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode)
+          depth += 1
+          # A name after the semicolon starts out nil. A checker can
+          # confuse it with the outer variable even though Ruby does not.
+          params = part.parameters
+          if params.is_a?(Prism::BlockParametersNode) && !params.locals.empty?
+            body = part.body
+            first = body.is_a?(Prism::StatementsNode) ? body.body.first : nil
+            params.locals.each do |local|
+              if first.is_a?(Prism::LocalVariableWriteNode) && first.name == local.name
+                value = first.value
+                next if value.is_a?(Prism::LocalVariableReadNode) && params.parameters&.requireds&.any? { |arg| arg.is_a?(Prism::RequiredParameterNode) && arg.name == value.name }
+              end
+              pairs << [name, local.name.to_s]
+            end
+          end
+        end
+        part.compact_child_nodes.each { |child| parts << [child, depth] }
         case part
         when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+          next if part.is_a?(Prism::LocalVariableReadNode) && part.depth < depth
+
           pairs << [name, read_name(part)]
         when Prism::CallNode
           pairs << [name, read_name(part)] if part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)
