@@ -1,1 +1,1 @@
-- Keep a variable and its reader open when a generated attribute writer accepts arbitrary values.
+- A generated attribute writer takes the type of the variable that it writes, where that has one, so no call can store what the reader's type leaves out.

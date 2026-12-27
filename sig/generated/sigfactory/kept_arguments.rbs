@@ -53,8 +53,19 @@ module Sigfactory
     # since the writer has no body the checker reads.
     # @rbs methods: Array[Results::Decision]
     # @rbs parameters: Array[Parameters::Decision]
-    # : (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
-    def self.taken: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Decision], Array[Parameters::Decision], Array[Results::Variable]) -> Array[Parameters::Decision]
+    def self.taken: (Array[Results::Decision], Array[Parameters::Decision], Array[Results::Variable]) -> Array[Parameters::Decision]
+
+    # The methods, with each such writer of an object taking and giving the
+    # type of the variable that it writes. A writer that takes any value
+    # would let a call store what the type of the variable, and of its
+    # reader, leaves out. Where the variable has no type, nothing is left
+    # out, and the writer gives back what it was handed.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Decision], Array[Results::Variable]) -> Array[Results::Decision]
+    def self.held: (Array[Results::Decision], Array[Results::Variable]) -> Array[Results::Decision]
 
     # The names of the writers that some text assigns a value which the
     # checker may read in another way once the parameter has a type. The

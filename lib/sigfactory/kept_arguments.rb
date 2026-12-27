@@ -87,10 +87,34 @@ module Sigfactory
     # since the writer has no body the checker reads.
     # @rbs methods: Array[Results::Decision]
     # @rbs parameters: Array[Parameters::Decision]
-    #: (Array[Results::Decision], Array[Parameters::Decision]) -> Array[Parameters::Decision]
-    def self.taken(methods, parameters)
-      writers = methods.select { _1.type == TYPE && _1.name.end_with?("=") }.to_set { [_1.owner, _1.singleton ? "self.#{_1.name}" : _1.name] }
-      parameters.map { writers.include?([_1.owner, _1.method]) ? _1.with(type: TYPE, reason: nil) : _1 }
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Decision], Array[Parameters::Decision], Array[Results::Variable]) -> Array[Parameters::Decision]
+    def self.taken(methods, parameters, variables)
+      types = {} #: Hash[[String, String], String?]
+      methods.each do |method|
+        next unless method.type == TYPE && method.name.end_with?("=")
+
+        types[[method.owner, method.singleton ? "self.#{method.name}" : method.name]] = held([method], variables).fetch(0).type
+      end
+      parameters.map { |row| (type = types[[row.owner, row.method]]) ? row.with(type:, reason: nil) : row }
+    end
+
+    # The methods, with each such writer of an object taking and giving the
+    # type of the variable that it writes. A writer that takes any value
+    # would let a call store what the type of the variable, and of its
+    # reader, leaves out. Where the variable has no type, nothing is left
+    # out, and the writer gives back what it was handed.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs variables: Array[Results::Variable]
+    #: (Array[Results::Decision], Array[Results::Variable]) -> Array[Results::Decision]
+    def self.held(methods, variables)
+      types = variables.to_h { [[_1.owner, _1.name], _1.type] } #: Hash[[String, String], String?]
+      methods.map do |method|
+        next method if method.type != TYPE || method.singleton || !method.name.end_with?("=")
+
+        type = types[[method.owner, "@#{method.name.delete_suffix("=")}"]]
+        type ? method.with(type:) : method
+      end
     end
 
     # The names of the writers that some text assigns a value which the
