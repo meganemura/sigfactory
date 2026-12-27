@@ -27,6 +27,8 @@ module Sigfactory
 
   # Estimate only the rounds. Boot and the final checks have different costs.
   class RbsProgress < InitProgress
+    @preview: bool
+
     @round: Integer?
 
     @first: Float
@@ -35,8 +37,17 @@ module Sigfactory
 
     @lock: Thread::Mutex
 
-    # : (IO, Workspace) -> void
-    def initialize: (IO, Workspace) -> void
+    # : (IO, Workspace, ?preview: bool) -> void
+    def initialize: (IO, Workspace, ?preview: bool) -> void
+
+    # Rendering the signatures changes what the writer remembers. The
+    # parent must finish the checks as if nobody had asked for a preview.
+    # Publish the path only after the child has written every file.
+    # : () { () -> Hash[String, String] } -> void
+    def preview: () { () -> Hash[String, String] } -> void
+
+    # : (String) -> void
+    def notice: (String) -> void
 
     # : (Integer?) -> void
     def advance: (Integer?) -> void

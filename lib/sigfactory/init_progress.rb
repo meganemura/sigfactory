@@ -56,17 +56,66 @@ module Sigfactory
 
   # Estimate only the rounds. Boot and the final checks have different costs.
   class RbsProgress < InitProgress
+    # @rbs @preview: bool
     # @rbs @round: Integer?
     # @rbs @first: Float
     # @rbs @since: Float
     # @rbs @lock: Thread::Mutex
 
-    #: (IO, Workspace) -> void
-    def initialize(err, workspace)
-      super
+    #: (IO, Workspace, ?preview: bool) -> void
+    def initialize(err, workspace, preview: false)
+      super(err, workspace)
+      @preview = preview
       @stage = "reading project"
       @first = @since = now
       @lock = Mutex.new
+    end
+
+    # Rendering the signatures changes what the writer remembers. The
+    # parent must finish the checks as if nobody had asked for a preview.
+    # Publish the path only after the child has written every file.
+    #: () { () -> Hash[String, String] } -> void
+    def preview
+      return unless @preview
+
+      unless Process.respond_to?(:fork)
+        notice("preview unavailable without fork")
+        return
+      end
+      require "tmpdir"
+      base = File.expand_path(File.dirname(Workspace::CACHE), @workspace.root)
+      FileUtils.mkdir_p(base)
+      dir = Dir.mktmpdir("provisional-", base)
+      pid = fork do
+        begin
+          yield.each do |name, text|
+            path = File.expand_path(name, dir)
+            raise ArgumentError unless path.start_with?("#{dir}/") && path.end_with?(".rbs")
+
+            FileUtils.mkdir_p(File.dirname(path))
+            File.write(path, "# Provisional. For drafting only. Recheck against the final signatures.\n#{text}")
+          end
+          exit!(0)
+        ensure
+          exit!(1)
+        end
+      end #: Integer
+      if Process.wait2(pid).last.success?
+        notice("provisional RBS in #{dir.dump} for drafting only. Final checks are running. Recheck against sig/sigfactory/ after success.")
+      else
+        FileUtils.remove_entry_secure(dir)
+        notice("could not write a preview")
+      end
+    rescue SystemCallError
+      notice("could not write a preview")
+    end
+
+    #: (String) -> void
+    def notice(message)
+      @err.puts "sigfactory rbs: #{message}"
+      @err.flush
+    rescue IOError, SystemCallError
+      nil
     end
 
     #: (Integer?) -> void

@@ -49,6 +49,22 @@ For Rails apps after three rounds, the estimate uses their running average and a
 The estimate covers only the rounds and excludes the final checks. It
 returns to `unknown` if the run outlasts that range.
 
+### Drafting during final checks
+
+Run `bundle exec sigfactory rbs --preview` with type inference enabled.
+After the rounds finish, stderr gives the path to a provisional copy in
+`.sigfactory/cache/`. The command keeps running. Use the copy to plan edits
+in a separate workspace. Leave the running project unchanged.
+
+A preview may omit types, contain incorrect types or give a result that
+the final signatures mark as `void`. Do not commit the copy, load it in a
+checker or use it as evidence for a type. When the command succeeds, check
+every draft against the final `sig/sigfactory/`. Discard the preview if the
+command fails. You can delete the preview directory after use.
+
+A run that reuses saved results or skips inference has no rounds to preview.
+The preview needs Ruby with `fork` and cannot be combined with `--since`.
+
 ### Before a pull request
 
 Run `bundle exec sigfactory rbs --since origin/main` from the app root.
