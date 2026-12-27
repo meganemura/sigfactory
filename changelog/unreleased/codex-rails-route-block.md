@@ -1,0 +1,1 @@
+- Accept an optional block when reading a route parameter with `params.[](:id)`, as on the underlying Rails parameters.

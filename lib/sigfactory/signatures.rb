@@ -5966,11 +5966,13 @@ module Sigfactory
         return nil if rows.empty?
 
         # RBS reads a class only inside a namespace declared outside it.
+        # Both overloads call the same Parameters#[] as the plain
+        # receiver. It accepts an optional block and never yields to it.
         body = rows.map do |row|
           name = row.fetch("parameters").delete_prefix("Sigfactory::RouteParameters::")
           "    class #{name} < ::ActionController::Parameters\n" \
-            "      def []: (#{row.fetch("names")}) -> ::String\n" \
-            "            | (untyped key) -> untyped\n" \
+            "      def []: (#{row.fetch("names")}) ?{ (untyped) -> untyped } -> ::String\n" \
+            "            | (untyped key) ?{ (untyped) -> untyped } -> untyped\n" \
             "    end"
         end
         plain = [["", "::ActionController::Parameters"], *rows.reject { namespace_named(_1.fetch("controller"))&.kind == "class" }.map { |row| [row.fetch("parameters").split("::").last.to_s, "::#{row.fetch("parameters")}"] }]
