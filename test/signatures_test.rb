@@ -228,6 +228,21 @@ class SignaturesTest < Minitest::Test
     assert_includes order, "def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_Relation"
   end
 
+  def test_collections_reach_subclasses_but_disable_joins_needs_the_exact_target
+    order = Shop.facts.model("Order")
+    items = order.associations.find { _1.name == "line_items" }
+    target = Shop.facts.model(items.model).with(untyped: [], associations: [])
+    child = target.with(name: "SpecialItem", superclass: target.name)
+    plain = items.with(extensions: [], disable_joins: false)
+    other = order.with(name: "OtherOrder", associations: [items.with(extensions: ["UnknownExtension"], disable_joins: true)])
+    models = [order.with(associations: [plain], untyped: []), other, target, child]
+    relations = Sigfactory::ExtendedRelations.new(Shop.facts.with(models: models))
+    assert relations.association?(child, ["total"])
+    assert relations.joinless?(target)
+    refute relations.joinless?(child)
+    refute relations.association?(order, ["total"])
+  end
+
   def test_merge_stays_untyped_where_an_association_may_do_more_than_add_names
     written = lambda do |extended|
       models = Shop.facts.models.map do |model|

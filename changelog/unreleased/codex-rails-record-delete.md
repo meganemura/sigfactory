@@ -1,0 +1,1 @@
+- A record’s `delete` gives the model instance when Active Record supplies both `delete` and `freeze`. A block is accepted and ignored.

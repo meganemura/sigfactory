@@ -890,6 +890,61 @@
       "routed_tests": []
     },
     {
+      "name": "actionpack/strong_parameters: ActionController::Parameters#permit!",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "key": "ActionController::Parameters#permit!@0",
+          "bodies": [
+            "87fa8ff52b8f507259f91369f3e309cac51a3667a7cca4df08977d411086c08b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionController::Parameters",
+          "name": "permit!",
+          "gem": "actionpack",
+          "path": "lib/action_controller/metal/strong_parameters.rb",
+          "shape": "()",
+          "type": "() ?{ (untyped) -> untyped } -> self",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionController::Parameters#permit!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "request values are standard parsed HTTP parameters or permitted scalar objects",
+        "no custom parameter parser, forced parameter replacement, or overriding dispatch"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/strong_parameters: ActionController::Parameters#reverse_merge",
       "premises": [
         {

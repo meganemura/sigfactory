@@ -70,14 +70,16 @@ module Sigfactory
 
       attr_reader writers(): Set[[ String, String, bool ]]
 
+      attr_reader unchecked(): Array[String]
+
       attr_reader rounds(): Integer
 
-      def self.new: (bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Array[String] unchecked, Integer rounds) -> instance
+                  | (dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], unchecked: Array[String], rounds: Integer) -> instance
 
-      def self.members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
 
-      def members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :unchecked, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -222,14 +224,15 @@ module Sigfactory
     # source position. Keep the spelling the author used in the report.
     # A relative Card inside Desk can mean Desk::Card or a class in an
     # enclosing namespace, even when ::Card is also declared.
-    # : (Hash[String, String]) -> Hash[[String, Integer, Integer], String]
-    def self.guard_types: (Hash[String, String]) -> Hash[[ String, Integer, Integer ], String]
+    # : (HandLines::signatures) -> Hash[[String, Integer, Integer], String]
+    def self.guard_types: (HandLines::signatures) -> Hash[[ String, Integer, Integer ], String]
 
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
+    # @rbs files: ^() -> Array[String]
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Judged, Early) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
-    def self.of: (Hash[String, String], Judged, Early) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
+    # : (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [ Array[HandLines::Claim], Array[Leak], Array[[ HandLines::Claim, String ]], Set[[ HandLines::Claim, String ]] ]
 
     NO_WRITE: String
 
@@ -252,8 +255,16 @@ module Sigfactory
     # : (HandLines::Claim, HandLines::Line, Roots) -> Array[[String, String?, String]]
     def self.values: (HandLines::Claim, HandLines::Line, Roots) -> Array[[ String, String?, String ]]
 
+    # A compound assignment may show only a reader call. A multiple
+    # assignment may show a writer with no argument or receiver type.
+    # A matching name alone never establishes which method was reached.
+    # : (Array[HandLines::Claim], ^() -> Array[String]) { (String) -> String? } -> Hash[String, Array[String]]
+    def self.possible_writers: (Array[HandLines::Claim], ^() -> Array[String]) { (String) -> String? } -> Hash[String, Array[String]]
+
     # What the rules say of a written line.
     class Rules
+      @writer_sites: Hash[[ String, String ], Array[String]]?
+
       @fills: Array[[ Parameters::Call, Array[String] ]]?
 
       @parameters: Hash[[ String, String, String ], Parameters::Decision]
@@ -264,9 +275,16 @@ module Sigfactory
 
       @methods: Hash[[ String, String, bool ], Results::Decision]
 
+      @roots: Roots
+
       @judged: Judged
 
       @early: Early
+
+      # Use the owner in the reason: a related class may supply the writer.
+      # The checker has no def for a method made by attr_writer.
+      # : () -> Hash[[String, String], Array[String]]
+      def writer_sites: () -> Hash[[ String, String ], Array[String]]
 
       # A reason that says again what HandLines shows by its place.
       SAID: Regexp
@@ -274,8 +292,8 @@ module Sigfactory
       DEFAULTED: Regexp
 
       # @rbs judged: Judged
-      # : (Judged, Early) -> void
-      def initialize: (Judged, Early) -> void
+      # : (Judged, Early, Roots) -> void
+      def initialize: (Judged, Early, Roots) -> void
 
       # @rbs claim: HandLines::Claim
       # @rbs line: HandLines::Line?
@@ -335,7 +353,7 @@ module Sigfactory
 
       @class_tests: ClassTests?
 
-      @yield_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
+      @method_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
 
       @results: Hash[[ String, Integer ], Array[Results::Result]]
 
@@ -368,6 +386,9 @@ module Sigfactory
       # @rbs line: Integer
       # : (HandLines::Claim, String, Integer) -> Array[[String?, String]]
       def of: (HandLines::Claim, String, Integer) -> Array[[ String?, String ]]
+
+      # : (HandLines::Claim) -> Array[Results::Result]
+      def method_sites: (HandLines::Claim) -> Array[Results::Result]
 
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without

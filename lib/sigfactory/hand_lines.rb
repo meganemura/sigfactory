@@ -74,16 +74,45 @@ module Sigfactory
       :number #: Integer?
     )
 
+    # @rbs!
+    #   type parsed = Hash[String, RBS::Source::RBS | RBS::ParsingError]
+    #   type signatures = Hash[String, String] | parsed
+
+    # Keep the original spelling for claims and observations. Only the
+    # guard check resolves names, against all the files in this report.
+    #: (Hash[String, String]) -> parsed
+    def self.sources(signatures)
+      signatures.to_h do |path, text|
+        [path, source(path, text)]
+      rescue RBS::ParsingError => error
+        [path, error]
+      end
+    end
+
+    #: (String, String | RBS::Source::RBS | RBS::ParsingError) -> RBS::Source::RBS
+    def self.source(path, text)
+      raise text if text.is_a?(RBS::ParsingError)
+      return text if text.is_a?(RBS::Source::RBS)
+
+      buffer, directives, declarations = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+      RBS::Source::RBS.new(buffer, directives, declarations)
+    end
+
     # Every written type of the files but untyped and top, which claim nothing.
-    # @rbs signatures: Hash[String, String]
-    #: (Hash[String, String], ?bool) -> Array[Claim]
+    #: (signatures, ?bool) -> Array[Claim]
     def self.claims(signatures, accessors = false)
-      signatures.flat_map do |path, text|
-        _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+      signatures.each_key.flat_map do |path|
+        decls = source(path, signatures.fetch(path)).declarations
         decls.flat_map { claimed(_1, "", path) }.compact.reject { !accessors && %w[reader writer].include?(_1.kind) }
       rescue RBS::ParsingError => e
         [Claim.new(path:, line: e.location&.start_line || 1, column: 0, type: "", subject: "a file that does not parse", kind: "other", owner: "", name: "", singleton: false, parameter: nil, number: nil)]
       end
+    end
+
+    # A leading :: starts at the root even inside another declaration.
+    #: (String, String) -> String
+    def self.qualified(around, target)
+      target.start_with?("::") ? target.delete_prefix("::") : [around, target].reject(&:empty?).join("::")
     end
 
     # @rbs decl: untyped
@@ -94,7 +123,7 @@ module Sigfactory
       if decl.is_a?(RBS::AST::Declarations::ClassAlias) || decl.is_a?(RBS::AST::Declarations::ModuleAlias)
         role = decl.is_a?(RBS::AST::Declarations::ClassAlias) ? "class alias" : "module alias"
         target = decl.new_name.to_s
-        owner = target.start_with?("::") ? target.delete_prefix("::") : [around, target].reject(&:empty?).join("::")
+        owner = qualified(around, target)
         at = decl.location
         return [Claim.new(path:, line: at&.start_line || 1, column: at&.start_column || 0,
                           type: decl.old_name.to_s, subject: "#{role} #{owner}", kind: "relation",
@@ -102,7 +131,7 @@ module Sigfactory
       end
 
       if decl.is_a?(RBS::AST::Declarations::Interface)
-        interface = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+        interface = qualified(around, decl.name.to_s)
         return decl.members.map { relation(_1, interface, "interface member", path) }
       end
 
@@ -111,7 +140,7 @@ module Sigfactory
         return [type && claim(type, "#{decl.name}", path, "other", around, decl.name.to_s, false)]
       end
 
-      owner = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+      owner = qualified(around, decl.name.to_s)
       ancestors = if decl.is_a?(RBS::AST::Declarations::Module)
                     decl.self_types.map { relation(_1, owner, "self type", path) }
                   elsif decl.super_class
@@ -235,16 +264,20 @@ module Sigfactory
       Claim.new(path:, line: type.location&.start_line || 1, column: type.location&.start_column || 0, type: text, subject:, kind:, owner:, name:, singleton:, parameter:, number:)
     end
 
-    # @rbs signatures: Hash[String, String]
+    # @rbs signatures: signatures
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
+    #: (signatures, Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
     def self.of(signatures, results, assignments, calls, &text)
-      seen = Seen.new(results, assignments, calls, &text)
-      signatures.flat_map do |path, text|
-        _, _, decls = RBS::Parser.parse_signature(RBS::Buffer.new(name: Pathname(path), content: text))
+      observations(signatures, Seen.new(results, assignments, calls, &text))
+    end
+
+    #: (signatures, Seen) -> Array[Line]
+    def self.observations(signatures, seen)
+      signatures.each_key.flat_map do |path|
+        decls = source(path, signatures.fetch(path)).declarations
         decls.flat_map { members(_1, "", path, seen) }.compact
       rescue RBS::ParsingError
         []
@@ -259,7 +292,7 @@ module Sigfactory
     def self.members(decl, around, path, seen)
       return [] unless decl.is_a?(RBS::AST::Declarations::Class) || decl.is_a?(RBS::AST::Declarations::Module)
 
-      owner = [around, decl.name.to_s.delete_prefix("::")].reject(&:empty?).join("::")
+      owner = qualified(around, decl.name.to_s)
       decl.members.flat_map do |member|
         case member
         when RBS::AST::Members::InstanceVariable then [line(member.type, "#{member.name} of #{owner}", path, seen.written(owner, member.name.to_s, false))]
@@ -268,7 +301,9 @@ module Sigfactory
           name = member.ivar_name == false ? nil : (member.ivar_name || "@#{member.name}").to_s
           name ? [line(member.type, "#{name} of #{owner}", path, seen.written(owner, name, member.kind == :singleton))] : []
         when RBS::AST::Members::MethodDefinition
-          (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map { |singleton| method_lines(owner, member, singleton, path, seen) }
+          (member.kind == :singleton_instance ? [true, false] : [member.kind == :singleton]).flat_map do |singleton|
+            method_lines(owner, member, singleton, path, seen, in_module: decl.is_a?(RBS::AST::Declarations::Module))
+          end
         else members(member, owner, path, seen)
         end
       end
@@ -282,26 +317,51 @@ module Sigfactory
     # @rbs singleton: bool
     # @rbs path: String
     # @rbs seen: Seen
-    #: (String, untyped, bool, String, Seen) -> Array[Line?]
-    def self.method_lines(owner, member, singleton, path, seen)
+    #: (String, untyped, bool, String, Seen, in_module: bool) -> Array[Line?]
+    def self.method_lines(owner, member, singleton, path, seen, in_module:)
       name = member.name.to_s
+      dual = member.kind == :singleton_instance
       results = seen.results(owner, name, singleton)
+      # module_function and extend self can expose one instance body on
+      # both sides. Never replace an explicit singleton definition.
+      results = seen.results(owner, name, false) if in_module && dual && singleton && results.empty?
       function = member.overloads.first&.method_type&.type
-      return [] if results.empty? || member.overloads.size != 1 || !function.is_a?(RBS::Types::Function)
+      return [] if (results.empty? && !dual) || member.overloads.size != 1 || !function.is_a?(RBS::Types::Function)
 
       whose = "#{owner}#{singleton ? "." : "#"}#{name}"
-      ends = results.flat_map { |result| [[result.path, result.line, result.body], *result.returns.map { [result.path, result.line, _1] }] } #: Array[[String, Integer, String]]
+      ends = return_sites(results)
       # Nothing reads what initialize gives, and void says that nothing may.
-      found = name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
+      found = results.empty? || name == "initialize" || function.return_type.to_s == "void" ? [] : [line(function.return_type, "the result of #{whose}", path, ends)] #: Array[Line?]
       (function.required_positionals + function.optional_positionals).each_with_index do |param, number|
         default = (number < function.required_positionals.size ? [] : results.filter_map { seen.default(_1, number) }) #: Array[[String, Integer, String]]
-        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton) { _1.arguments[number]&.last })
+        found << line(param.type, "#{param.name || "parameter #{number + 1}"} of #{whose}", path, default + seen.passed(owner, name, singleton, dual) { _1.arguments[number]&.last })
       end
       function.required_keywords.merge(function.optional_keywords).each do |keyword, param|
         default = (function.optional_keywords.key?(keyword) ? results.filter_map { seen.default(_1, keyword) } : []) #: Array[[String, Integer, String]]
-        found << line(param.type, "#{keyword} of #{whose}", path, default + seen.passed(owner, name, singleton) { _1.keywords[keyword.to_s] })
+        found << line(param.type, "#{keyword} of #{whose}", path, default + seen.passed(owner, name, singleton, dual) { _1.keywords[keyword.to_s] })
       end
       found
+    end
+
+    #: (Array[Results::Result]) -> Array[[String, Integer, String]]
+    def self.return_sites(results)
+      results.flat_map { |result| [[result.path, result.line, result.body], *result.returns.map { [result.path, result.line, _1] }] } #: Array[[String, Integer, String]]
+    end
+
+    # The storage line of an attribute says nothing about an overriding
+    # reader or the argument of a writer. Keep missing evidence absent.
+    #: (Claim, Seen) -> Line?
+    def self.accessor_line(claim, seen)
+      places = case claim.kind
+               when "reader"
+                 return if claim.type == "void" || claim.name == "initialize"
+
+                 return_sites(seen.results(claim.owner, claim.name, claim.singleton))
+               when "writer"
+                 seen.passed(claim.owner, claim.name, claim.singleton) { _1.arguments.first&.last }
+               else return
+               end
+      observed(claim.path, claim.line, claim.column, claim.type, claim.subject, places) unless places.empty?
     end
 
     # nil for a line that claims nothing.
@@ -315,9 +375,14 @@ module Sigfactory
       return if %w[untyped top].include?(text)
 
       at = type.location || raise(ArgumentError, "a parsed type has a place")
+      observed(path, at.start_line, at.start_column, text, subject, places)
+    end
+
+    #: (String, Integer, Integer, String, String, Array[[String, Integer, String]]) -> Line
+    def self.observed(path, row, column, text, subject, places)
       # An untyped part that the line itself writes is no doubt about it.
       open, agree = places.partition { |_, _, given| Results.arms(given).include?("untyped") || (given.match?(/\buntyped\b/) && !text.match?(/\buntyped\b/)) }
-      Line.new(path:, line: at.start_line, column: at.start_column, type: text, subject:, agree: agree.size, open: open.map { |file, line, _| "#{file}:#{line}" }.uniq)
+      Line.new(path:, line: row, column:, type: text, subject:, agree: agree.size, open: open.map { |file, line, _| "#{file}:#{line}" }.uniq)
     end
 
     # What the checker said, by the class and the name it is of.
@@ -409,10 +474,19 @@ module Sigfactory
       # @rbs name: String
       # @rbs singleton: bool
       # @rbs &given: (Parameters::Call) -> String?
-      #: (String, String, bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
-      def passed(owner, name, singleton, &given)
+      #: (String, String, bool, ?bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
+      def passed(owner, name, singleton, dual = false, &given)
         key = name == "initialize" ? "::#{owner}.new" : "::#{owner}#{singleton ? "." : "#"}#{name}"
-        @calls.fetch(key, []).filter_map { |call| (type = given.call(call)) && [call.path, call.line, type] }
+        calls = @calls.fetch(key, [])
+        if dual && name != "initialize"
+          # A shared declaration can give both calls the same method name.
+          # Keep both possibilities for self, subclasses and union types.
+          other = "::#{owner}#{singleton ? "#" : "."}#{name}"
+          calls += @calls.fetch(other, []).reject { _1.reached.include?(key) }
+          opposite = singleton ? "::#{owner}" : "singleton(::#{owner})"
+          calls = calls.reject { _1.receiver_type == opposite }
+        end
+        calls.filter_map { |call| (type = given.call(call)) && [call.path, call.line, type] }
       end
     end
   end

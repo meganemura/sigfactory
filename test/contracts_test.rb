@@ -425,6 +425,7 @@ class ContractsTest < Minitest::Test
       activesupport/made_texts: Array#to_sentence
       activesupport/made_texts: Hash#compact_blank
       activesupport/made_texts: String#demodulize
+      activesupport/made_texts: String#humanize
       activesupport/made_texts: String#parameterize
       activesupport/made_texts: String#pluralize
       activesupport/made_texts: String#remove

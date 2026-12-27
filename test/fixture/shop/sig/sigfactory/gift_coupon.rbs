@@ -111,6 +111,7 @@ class ::GiftCoupon < ::Coupon
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
+  def delete: () ?{ (untyped) -> untyped } -> ::GiftCoupon
   def destroy: () -> (::GiftCoupon | bool)?
   def destroy!: () -> (::GiftCoupon | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
@@ -295,6 +296,7 @@ interface ::GiftCoupon::_Unsaved
   %a{pure} def percent: () -> ::Integer?
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def delete: () ?{ (untyped) -> untyped } -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def destroy: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | bool)?
   def destroy!: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
@@ -337,6 +339,7 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def first: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def first!: () -> ::GiftCoupon
+  def fourth: () ?{ (untyped) -> untyped } -> ::GiftCoupon?
   def having: (untyped opts, *untyped rest) -> ::GiftCoupon::ActiveRecord_Relation
   def in_batches: (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) { (::GiftCoupon::ActiveRecord_Relation) -> void } -> nil | (?of: ::Integer, ?start: ::Integer, ?finish: ::Integer, ?load: bool, ?error_on_ignore: bool, ?cursor: untyped, ?order: untyped, ?use_ranges: bool?) -> ::ActiveRecord::Batches::BatchEnumerator
   def last: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
@@ -359,6 +362,7 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def strict_loading: (?untyped value) -> ::GiftCoupon::ActiveRecord_Relation
   def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def take!: () -> ::GiftCoupon
+  def third: () ?{ (untyped) -> untyped } -> ::GiftCoupon?
   def to_a: () -> ::Array[::GiftCoupon]
   def to_ary: () -> ::Array[::GiftCoupon]
   def unscope: (*untyped args) -> ::GiftCoupon::ActiveRecord_Relation
@@ -512,6 +516,7 @@ class ::GiftCoupon::ActiveRecord_AssociationRelation < ::ActiveRecord::Associati
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::GiftCoupon]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::GiftCoupon], nil]
   def first: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def first!: () -> ::GiftCoupon
+  def fourth: () ?{ (untyped) -> untyped } -> ::GiftCoupon?
   def having: (untyped opts, *untyped rest) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def last: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def last!: () -> ::GiftCoupon
@@ -533,6 +538,7 @@ class ::GiftCoupon::ActiveRecord_AssociationRelation < ::ActiveRecord::Associati
   def strict_loading: (?untyped value) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def take: () -> ::GiftCoupon? | (::Integer) -> ::Array[::GiftCoupon]
   def take!: () -> ::GiftCoupon
+  def third: () ?{ (untyped) -> untyped } -> ::GiftCoupon?
   def to_a: () -> ::Array[::GiftCoupon]
   def to_ary: () -> ::Array[::GiftCoupon]
   def unscope: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation

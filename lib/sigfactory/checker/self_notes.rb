@@ -60,15 +60,18 @@ module Sigfactory
     def self.noted(text, instance_of)
       return text unless text.match?(/=\s*self\b/)
 
-      result = Trees.parse(text)
+      result = Trees.of(text)
       return text unless result.success?
 
       comments = result.comments.to_h { [_1.location.start_line, _1.location.slice] }
+      # Only self annotations affect ownership. Keep every comment for
+      # notes_of, which must leave an already occupied line alone.
+      told = comments.select { |_, comment| comment.match?(TOLD) }
       lines = text.lines
       notes = {} #: Hash[Integer, String]
-      owned(result.value, nil, false, instance_of, comments).each { |each| notes.merge!(notes_of(each, comments, lines)) }
+      owned(result.value, nil, false, instance_of, told).each { |each| notes.merge!(notes_of(each, comments, lines)) }
       notes.each { |line, note| lines[line - 1] = lines.fetch(line - 1).sub(/[ \t]*(\r?\n)?\z/) { " # @type var #{note}#{::Regexp.last_match(1)}" } }
-      lines.join
+      notes.empty? ? text : lines.join
     end
 
     # The defs in the bodies of named classes, and in `class << self` there,
@@ -83,7 +86,7 @@ module Sigfactory
     def self.owned(node, name, singleton, instance_of, comments)
       case node
       when Prism::DefNode
-        inside = comments.select { |line, comment| line.between?(node.location.start_line, node.location.end_line) && comment.match?(TOLD) }
+        inside = comments.select { |line, _| line.between?(node.location.start_line, node.location.end_line) }
         on_class = singleton || !node.receiver.nil?
         # Where the text does not say whose def it is, a signature may ask it
         # for `self`.

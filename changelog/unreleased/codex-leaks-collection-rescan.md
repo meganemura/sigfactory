@@ -1,0 +1,1 @@
+- Collection analysis skips a second pass over classes with no collection candidates while preserving writes that affect related classes.

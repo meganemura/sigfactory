@@ -74,6 +74,130 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_the_storage_and_reader_point_at_the_matching_automatic_writer
+    ruby = <<~RUBY
+      class Other
+        attr_writer :label
+      end
+      class Desk
+        # attr_accessor :label
+        attr_accessor :label
+        def initialize
+          @label = "hello"
+        end
+        class << self
+          attr_writer :label
+        end
+      end
+    RUBY
+    rbs = "class Desk\n  @label: String\n  def label: () -> String\n  def label=: (untyped) -> untyped\nend\n"
+    status, rows, err, = leaks(ruby, rbs)
+    assert_equal 0, status, err
+    warnings = rows.select { _1.last.include?("an attribute writer on ::Desk") }
+    assert_equal ["@label of Desk", "the result of Desk#label"], warnings.map(&:first).sort
+    assert_equal ["lib/desk.rb:6"], warnings.map { _1[2] }.uniq
+    assert rows.any? { _1[1] == "unread" }
+  end
+
+  def test_an_absolute_declaration_does_not_borrow_the_nested_methods_result
+    ruby = "class Desk\n  def name = unknown\nend\nmodule Outer\n  class Desk\n    def name = 'ok'\n  end\nend\n"
+    rbs = "module Outer\n  class ::Desk\n    def name: () -> String\n  end\nend\n"
+    status, rows, err, = leaks(ruby, rbs)
+    assert_equal 0, status, err
+    assert_equal [["the result of Desk#name", "result", "lib/desk.rb:2"]], rows.map { _1.first(3) }
+
+    status, rows, err, = leaks(ruby, rbs.sub("::Desk", "Desk"))
+    assert_equal 0, status, err
+    assert_empty rows
+  end
+
+  def test_a_stopped_checker_can_hide_the_call_site
+    ruby = "class Desk\n  def label(n) = n\nend\n"
+    rbs = "class Desk\n  def label: (String n) -> String\nend\n"
+    ["", "def missing(\n"].each do |tail|
+      status, rows, err, = leaks(ruby, rbs) do |dir|
+        File.write(File.join(dir, "lib/use.rb"), "Desk.new.label(1)\n#{tail}")
+      end
+      assert_equal 0, status, err
+      refute_empty rows
+      if tail.empty?
+        assert_includes rows.map { _1[2] }, "lib/use.rb:1"
+        refute_includes err, "Incomplete leak report"
+      else
+        assert_includes err, "Incomplete leak report"
+        assert_includes err, "Unchecked: lib/use.rb"
+        refute_includes err, "Unchecked: lib/desk.rb"
+      end
+    end
+  end
+
+  def test_a_shared_declaration_keeps_each_methods_return_site
+    rbs = "class Desk\n  def self?.label: () -> String\nend\n"
+    [["unknown", "'ok'", "Desk.label", 2], ["'ok'", "unknown", "Desk#label", 3]].each do |own, instance, method, line|
+      ruby = "class Desk\n  def self.label = #{own}\n  def label = #{instance}\nend\n"
+      status, rows, err, = leaks(ruby, rbs)
+      assert_equal 0, status, err
+      assert_equal [["the result of #{method}", "lib/desk.rb:#{line}"]], rows.map { _1.values_at(0, 2) }.uniq
+    end
+  end
+
+  def test_a_shared_declaration_keeps_a_class_call_with_the_class_method
+    ["", ":"].each do |suffix|
+      ruby = "class Desk\n  def self.label(item#{suffix}) = 'ok'\n  def label(item#{suffix}) = 'ok'\nend\nDesk.label(#{suffix.empty? ? 'unknown' : 'item: unknown'})\n"
+      rbs = "class Desk\n  def self?.label: (#{suffix.empty? ? 'String item' : 'item: String'}) -> String\nend\n"
+      status, rows, err, = leaks(ruby, rbs)
+      assert_equal 0, status, err
+      assert_equal ["item of Desk.label"], rows.select { _1[2] == "lib/desk.rb:5" }.map(&:first).uniq
+    end
+  end
+
+  def test_a_shared_declaration_does_not_supply_a_missing_class_method_body
+    status, rows, err, = leaks("class Desk\n  def label = unknown\nend\n", "class Desk\n  def self?.label: () -> String\nend\n")
+    assert_equal 0, status, err
+    assert_equal ["the result of Desk#label"], rows.select { _1[2] == "lib/desk.rb:2" }.map(&:first).uniq
+  end
+
+  def test_a_shared_declaration_keeps_the_call_of_a_module_method_with_one_body
+    ["module_function", "extend self"].each do |exposure|
+      status, rows, err, = leaks(<<~RUBY, "module Desk\n  def self?.label: (String x) -> String\nend\n")
+        require "json"
+        module Desk
+          #{exposure}
+          def label(x) = x.to_s
+        end
+        Desk.label(JSON.parse("1"))
+      RUBY
+      assert_equal 0, status, err
+      assert_includes rows.map { _1.take(3) }, ["x of Desk.label", "argument", "lib/desk.rb:6"]
+    end
+  end
+
+  def test_a_shared_declaration_keeps_calls_without_an_exact_receiver
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def self.label(x) = x.to_s
+        def label(x) = x.to_s
+        def self.go = label(JSON.parse("1"))
+        def self.run = self.label(JSON.parse("1"))
+      end
+      class Sub < Desk; end
+      Sub.label(JSON.parse("1"))
+      [Desk, Sub].each { |k| k.label(JSON.parse("1")) }
+    RUBY
+      class Desk
+        def self?.label: (String x) -> String
+      end
+      class Sub < Desk
+      end
+    RBS
+    assert_equal 0, status, err
+    %w[Desk.label Desk#label].each do |method|
+      sites = rows.select { _1.first == "x of #{method}" }.filter_map { _1[2] }
+      assert_equal [5, 6, 9, 10].map { "lib/desk.rb:#{_1}" }.sort, sites.uniq.sort
+    end
+  end
+
   def test_a_class_object_write_is_not_an_absent_write
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       class Desk
@@ -579,6 +703,27 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_only_the_matching_writers_first_argument_explains_its_result
+    status, found, err, = leaks(<<~RUBY, <<~RBS)
+      class Desk
+        attr_writer :raw
+      end
+      class Box
+        attr_writer :raw
+      end
+    RUBY
+      class Desk
+        def raw=: (String value) -> String
+      end
+      class Box
+        def raw=: (Integer value) -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    results = found.map(&:first).grep(/the result of/)
+    assert_equal ["the result of Box#raw="], results.uniq
+  end
+
   def test_an_override_can_return_something_other_than_the_written_value
     status, found, err, = leaks(<<~RUBY, <<~RBS)
       require "json"
@@ -1053,9 +1198,11 @@ class LeaksTest < Minitest::Test
       class Desk
         private
         def paint_card(item) = item
+        def self.paint_card(item) = item
       end
       class Other
         def paint_card(item) = item
+        def self.paint_card(item) = item
       end
     RUBY
       class Desk

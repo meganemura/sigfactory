@@ -1368,6 +1368,8 @@ module Sigfactory
       # A call of the writer can store a value the assignments in the file never show.
       attr_reader attribute_writers: Array[[ String, String ]]
 
+      attr_reader writer_sites: Array[[ String, String, Integer ]]
+
       @lets: Array[[ Builder, String, Prism::CallNode, Object ]]
 
       @concerns: bool
@@ -1646,11 +1648,11 @@ module Sigfactory
       # Readers take nothing and writers one value, which Ruby leaves
       # unnamed. A name that is not a literal is not settled, and a literal
       # true or false is attr's old way to ask for a writer.
-      # @rbs name: Symbol
+      # @rbs node: Prism::CallNode
       # @rbs arguments: Array[Prism::Node]
       # @rbs frame: Frame
-      # : (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
-      def attributes: (Symbol, Array[Prism::Node], Frame) -> Array[[ bool, String ]]
+      # : (Prism::CallNode, Array[Prism::Node], Frame) -> Array[[bool, String]]
+      def attributes: (Prism::CallNode, Array[Prism::Node], Frame) -> Array[[ bool, String ]]
 
       # Active Support's attributes of a class or module: each literal name
       # is a method of the class or module itself, and one of its instances

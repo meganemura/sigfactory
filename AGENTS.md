@@ -14,7 +14,7 @@ A procedure that recurs is a skill in `.agents/skills/<name>/SKILL.md`, which Co
 - [sigfactory-soundness-hunt](.agents/skills/sigfactory-soundness-hunt/SKILL.md): find values a written type does not hold, and keep each as a case in `test/probes/`.
 - [sigfactory-runtime-review](.agents/skills/sigfactory-runtime-review/SKILL.md): check with sigtap that the types a merged change writes for a Rails app hold while its suite runs; the queue `runtime` of `bin/queue` is the list.
 - [sigfactory-verdict](.agents/skills/sigfactory-verdict/SKILL.md) — Deliver an independent exact-SHA CLEAR or HOLD with controls and limits.
-- [sigfactory-type-app](.agents/skills/sigfactory-type-app/SKILL.md) — Type a Rails app in one hour and verify whole-app coverage, leaks and tests.
+- [sigfactory-type-app](.agents/skills/sigfactory-type-app/SKILL.md) — Type a Rails app in 30 minutes and verify whole-app coverage, leaks and tests.
 - [sigfactory-premises](.agents/skills/sigfactory-premises/SKILL.md) — Reduce unsupported trust and reconcile the remaining ledger with pinned evidence.
 - [sigfactory-integration](.agents/skills/sigfactory-integration/SKILL.md) — Check ordering, exact-head reviews and CI. Leave integration to an authorized maintainer and verify main afterward.
 - [sigfactory-learning-pages](.agents/skills/sigfactory-learning-pages/SKILL.md) — Align both languages with shipped behavior and verify the built site and published links.

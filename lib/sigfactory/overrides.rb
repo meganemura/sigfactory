@@ -377,10 +377,18 @@ module Sigfactory
     # @rbs below: ^(String) -> bool
     # @rbs own: String?
     # @rbs values: bool
-    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool) -> String?
-    def place(name, singleton, listed, below, own: nil, values: false)
+    # Keep a separate index for each meaning of listed in one survey.
+    # @rbs unlisted: Hash[[String, bool], Array[Redefined::Definition]]?
+    #: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?, ?values: bool, ?unlisted: Hash[[String, bool], Array[Redefined::Definition]]?) -> String?
+    def place(name, singleton, listed, below, own: nil, values: false, unlisted: nil)
       mine = own && /\Aprepend of (?:::)?(?:\w+::)*#{Regexp.escape(last(own))}\z/
-      candidates = [*@named[name], *@first_open]
+      named = @named[name]
+      # A definition on a value can count even when every owner lists
+      # the method. Otherwise those definitions can never pass below.
+      if unlisted && !values && named && named.size > 1
+        named = unlisted[[name, singleton]] ||= named.reject { |each| (each.owners || []).all? { listed.(_1) } }
+      end
+      candidates = [*named, *@first_open]
       candidates.concat(@unowned) if values
       found = candidates.find do |each|
         # A module that a call makes (`Module.new { def title = 1 }`) has no

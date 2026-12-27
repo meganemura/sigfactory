@@ -19,6 +19,7 @@ SHOP = {
 
         def fake
           String.class_eval { def remove!(*) = nil }
+          def (ActiveSupport::Inflector).humanize(*, **) = 42
           def (ActiveSupport::Inflector).demodulize(path) = nil
           ActiveSupport::Inflector.define_singleton_method(:underscore) { |_| :odd }
           %w[singularize].each { |name| String.send(:define_method, name) { |*| nil } }
@@ -32,6 +33,7 @@ SHOP = {
         def got_squish = "a".squish
         def got_signed = ActiveSupport::MessageVerifier.new("no secret").generate(1)
         def got_remove = "a".remove("a")
+        def caption = "order_id".humanize
         def got_remove_bang = String.new("a").remove!("a")
         def got_part = "A::B".demodulize
         def got_snake = "AB".underscore
@@ -55,6 +57,7 @@ CASES = [
   ["squish from a module that an initializer prepends", nil, "7", "TextProbe#got_squish"],
   ["generate with a create_message of an initializer", nil, "nil", "TextProbe#got_signed"],
   ["remove with a remove! by class_eval in a method", nil, "nil", "TextProbe#got_remove"],
+  ["humanize after replacing the Inflector method", nil, "42", "TextProbe#caption"],
   ["remove! replaced after boot", nil, "nil", "TextProbe#got_remove_bang"],
   ["demodulize with the Inflector's own by a def on it", nil, "nil", "TextProbe#got_part"],
   ["underscore with the Inflector's own by define_singleton_method", nil, ":odd", "TextProbe#got_snake"],

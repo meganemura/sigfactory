@@ -10,6 +10,7 @@ SHOP = {
       end
 
       module Later
+        def self.replace = ActionController::Parameters.define_method(:permit!) { 1 }
         def self.go = ActionController::Parameters.prepend(QuietKeys)
         def self.write = ActionController::Parameters.class_eval { def to_s = nil }
       end
@@ -17,6 +18,7 @@ SHOP = {
     "app/models/later_probe.rb" => <<~RUBY
       class LaterProbe
         def given = ActionController::Parameters.new("a" => "b")
+        def marked = given.permit!
         def told = given.to_s
         def held = given.key?("a")
         def kept = given.include?("a")
@@ -25,6 +27,7 @@ SHOP = {
   }
 }.freeze
 CASES = [
+  ["permit! replaced after boot", nil, "1", "LaterProbe#marked"],
   ["the text of params once a method writes to_s", nil, "nil", "LaterProbe#told"],
   ["whether params hold a key once a module is prepended", nil, "nil", "LaterProbe#held"],
   ["what neither changes", nil, "true", "LaterProbe#kept"]

@@ -18,6 +18,7 @@ SHOP = {
       def c8 = Coupon.first!.save!
       def c9 = Coupon.first!.update(percent: 3)
       def c10 = Coupon.first!.destroy!
+      def c11 = Coupon.first!.delete { 1 }
 
     RUBY
   ]
@@ -34,5 +35,6 @@ CASES = [
   ["c7 save", nil, "true", "Customer#c7"],
   ["c8 save!", nil, "true", "Customer#c8"],
   ["c9 update", nil, "true", "Customer#c9"],
+  ["c11 delete", nil, "Instance[%w[Coupon ApplicationRecord ActiveRecord::Base Object]]", "Customer#c11"],
   ["c10 destroy!", nil, "true", "Customer#c10"]
 ].freeze
