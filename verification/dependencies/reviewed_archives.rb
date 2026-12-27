@@ -35,10 +35,8 @@ module ReviewedArchives
     Contracts.all(root).flat_map do |folder|
       rows = folder.implementation.gives + folder.implementation.guards
       made = rows.filter_map { _1[:generator] }.flat_map do |generator|
-        found = reviewed.select { |key, _| key.end_with?(" #{generator}@0") && key.start_with?("#{folder.gem} ") }
-        raise "#{folder.name}: the reviewed list holds no body of #{generator}" if found.empty?
-
-        found.values.flat_map { (_1["reviewed"] || {}).values }
+        premise = Contracts::Shipped.premise(folder, generator, reviewed)
+        reviewed.fetch("#{premise.gem} #{premise.path} #{premise.key}").fetch("reviewed").values
       end
       values = folder.implementation.guards.flat_map { _1[:values] }.flat_map do |name|
         held = Contracts::Shipped::VALUES.fetch(name)
@@ -73,12 +71,18 @@ module ReviewedArchives
     end
   end
 
+  # The pinned Rails snapshot is a source checkout, not a RubyGems
+  # release. The builder still checks each required body against its digest.
+  def self.published?(id)
+    !id.match?(/\A(?:actionpack|actionview|activemodel|activerecord)-8\.2\.0\.alpha\z/)
+  end
+
   def self.main(argv)
     abort "usage: ruby verification/dependencies/reviewed_archives.rb DIR" unless argv.size == 1
 
     cache = argv.first
     FileUtils.mkdir_p(cache)
-    ids(ContractFiles.read_reviews(MethodDigests::LOCK)).each { fetch(cache, _1) }
+    ids(ContractFiles.read_reviews(MethodDigests::LOCK)).each { fetch(cache, _1) if published?(_1) }
   end
 end
 
