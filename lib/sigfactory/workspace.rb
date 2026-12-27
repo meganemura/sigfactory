@@ -310,10 +310,12 @@ module Sigfactory
     end
 
     # The facts as written, or nil when there are none this sigfactory can read.
-    #: () -> Facts?
-    def facts
+    #: (?Facts::Snapshot?) -> Facts?
+    def facts(snapshot = nil)
       path = File.join(@root, FACTS)
-      File.file?(path) ? Facts.load(path) : nil
+      return unless File.file?(path)
+
+      snapshot ? snapshot.read(path) : Facts.load(path)
     rescue Facts::Invalid
       nil
     end
@@ -990,8 +992,8 @@ module Sigfactory
     # brief says that the caller asks again, so a first boot may leave out
     # what takes most of its time (reflect).
     # @rbs brief: bool
-    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
-    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false)
+    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool, ?snapshot: Facts::Snapshot?) -> Facts
+    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false, snapshot: nil)
       unheld = @unheld
       raise BootFailed.new(unheld, "") if unheld
 
@@ -1000,7 +1002,7 @@ module Sigfactory
       # The text of a plain project is read again on every run: it costs a
       # parse of the checked files, as the outlines do, and boots nothing.
       return reflect(claims, names, (unknown_references(checked, declared) if libraries), reading, checked: checked) if plain?
-      current = facts
+      current = facts(snapshot)
       referenced = (unknown_references(checked, declared) if libraries)
       asked = current&.referenced
       unasked = referenced && (asked.nil? || !(referenced - asked).empty?)
@@ -6497,7 +6499,9 @@ module Sigfactory
         grown = made.with_more(now)
         if grown != made
           made = grown
-          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
+          unless collections.same_answers?(grown)
+            collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, typed: grown)
+          end
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
         given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
@@ -6956,6 +6960,8 @@ module Sigfactory
         project.locals_at(local_notes.notes)
         project.reread_signatures(write_wanted(read.call(reading.files_for(unwritten.call(decisions), hypotheses: @hypotheses))))
         asked = [project.results(typed), project.calls(typed) + project.template_calls, project.assignments(typed)] #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]
+        # Save coverage before the ensure block resets the checker.
+        unchecked = (checked - typed) | project.unchecked_sources(typed) | project.unchecked_templates
         more = {} #: Hash[[String, String, String], Array[String]]
         said_names = names + page_names
         every_call = called + (seen ? seen[3] : [])
@@ -7022,7 +7028,7 @@ module Sigfactory
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
         dynamic_constants = sources.each_value.any? { _1.match?(/\b(?:remove_const|const_missing|const_set|autoload)\b/) }
-        @judged = Leaks::Judged.new(dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        @judged = Leaks::Judged.new(unchecked:, dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})
@@ -9070,7 +9076,12 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     #: (Project, Facts) -> Results::Decisions?
-    def kept_decisions(project, facts) = decisions(decisions_key(project, facts))
+    def kept_decisions(project, facts)
+      # Computing the key reads the whole project, even for a one-line preview.
+      return unless File.file?(File.join(@root, RESULTS))
+
+      decisions(decisions_key(project, facts))
+    end
 
     # @rbs project: Project
     # @rbs facts: Facts

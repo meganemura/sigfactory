@@ -499,7 +499,17 @@ module Sigfactory
         project.reread
         project.diagnostics(hints: hints || false).map(&:first)
       end
-      return [[], done.decisions, []] if judged
+      if judged
+        # Inspect the checker that supplied the leak observations before the
+        # original signatures are restored. Keep warnings out of the JSON rows.
+        unchecked = @workspace.judged&.unchecked || []
+        unless unchecked.empty?
+          @err.puts "Incomplete leak report. Could not fully check #{count(unchecked.size, "source file")}. Call sites or writes may be missing."
+          unchecked.each { @err.puts "Unchecked: #{_1}" }
+        end
+        @err.puts "Incomplete leak report. Some types kept changing during inference and were left untyped." if done.bounded
+        return [[], done.decisions, []]
+      end
 
       said = [] #: Array[String]
       unless done.rounds.zero?
@@ -575,7 +585,8 @@ module Sigfactory
     # @rbs project: Project
     #: (Project) -> [Declarations, Facts]
     def declared_facts(project)
-      known = @workspace.facts
+      snapshot = Facts::Snapshot.new
+      known = @workspace.facts(snapshot)
       # A switch that changed since the facts were read changes what the app is
       # asked. The config's text says so before the boot, which then asks it
       # all at once. Where the app says otherwise, it is read again below.
@@ -584,7 +595,7 @@ module Sigfactory
       # With no facts, nearly every app is read a second time, for the
       # libraries that the first read names. So the first asks for little more.
       brief = known.nil? && !@workspace.plain?
-      facts = brief ? @workspace.fresh_facts(declared, **asked_of(project), brief: true) : fresh_facts(project, declared)
+      facts = brief ? @workspace.fresh_facts(declared, **asked_of(project), brief: true) : fresh_facts(project, declared, snapshot)
       return [declared, facts] unless read_as(project, facts) || brief
 
       declared = declarations(project)
@@ -633,9 +644,9 @@ module Sigfactory
 
     # @rbs project: Project
     # @rbs declared: Declarations
-    #: (Project, Declarations) -> Facts
-    def fresh_facts(project, declared)
-      facts = @workspace.fresh_facts(declared, **asked_of(project))
+    #: (Project, Declarations, ?Facts::Snapshot?) -> Facts
+    def fresh_facts(project, declared, snapshot = nil)
+      facts = @workspace.fresh_facts(declared, **asked_of(project), snapshot:)
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
       project.running(facts.file_owners)
@@ -1171,19 +1182,23 @@ module Sigfactory
       note = "Incomplete preview using existing signatures. No new inference or signature freshness check. Run assumed --leaks for the full report."
       @err.puts note
       texts = signature_texts
-      selected = {} #: Hash[String, Array[Integer?]]
+      selected = {} #: Hash[String, Set[Integer?]]
       paths.each do |path|
         file = texts.key?(path) ? path : path.sub(/:\d+\z/, "")
         return usage unless texts.key?(file)
 
-        (selected[file] ||= []) << (file == path ? nil : path.delete_prefix("#{file}:").to_i)
+        (selected[file] ||= Set.new) << (file == path ? nil : path.delete_prefix("#{file}:").to_i)
       end
       texts = texts.slice(*selected.keys) unless selected.empty?
       claims = HandLines.claims(texts, true)
+      # Only an explicit line needs validation. A file can also be requested
+      # in full, but that must not hide a bad line in the same request.
+      starts = nil #: Set[[String, Integer]]?
       selected.each do |file, numbers|
         numbers.each do |number|
           next unless number
-          next if claims.any? { _1.path == file && _1.line == number }
+          positions = starts ||= claims.to_set { [_1.path, _1.line] } #: Set[[String, Integer]]
+          next if positions.include?([file, number])
 
           @err.puts "No written type starts at #{file}:#{number}"
           return 2
@@ -1194,6 +1209,7 @@ module Sigfactory
         !numbers || numbers.include?(nil) || numbers.include?(claim.line)
       end
       lines = [] #: Array[HandLines::Line]
+      unchecked = nil #: Array[String]?
       unless claims.empty?
         project, declared, facts, sources = open_app || (return 2)
         saved = @workspace.kept_decisions(project, facts) if facts.infer_types
@@ -1202,7 +1218,18 @@ module Sigfactory
         prepare_calls(project, facts, declared, sources, saved || Results::NONE)
         files = project.checked_files.select { Project.ruby?(_1) }
         project.exact_joins(true)
-        lines = HandLines.of(texts, project.results(files), project.assignments(files), project.calls(files)) { text_of(_1) }
+        # Check every file for coverage. Only parameter observations need
+        # the arguments at call sites, including calls in other files.
+        results = project.results(files)
+        assignments = project.assignments(files)
+        calls = claims.any? { _1.kind == "argument" } ? project.calls(files) : [] #: Array[Parameters::Call]
+        lines = HandLines.of(texts, results, assignments, calls) { text_of(_1) }
+        unchecked = project.unchecked_sources(files)
+        unless unchecked.empty?
+          warning = "Preview could not fully check #{count(unchecked.size, "Ruby file")}. Observations may be missing."
+          @err.puts warning
+          note = "#{note} #{warning}"
+        end
       end
       seen = lines.to_h { [[_1.path, _1.line, _1.column, _1.type, _1.subject], _1] }
       rows = claims.map do |claim|
@@ -1211,9 +1238,10 @@ module Sigfactory
           status: "unverified", open: observation&.open, typed_places: observation&.agree }
       end
       if json
-        @out.puts JSON.generate(complete: false, notice: note, claims: rows)
+        @out.puts JSON.generate(complete: false, notice: note, unchecked_files: unchecked, claims: rows)
       else
         @out.puts note
+        unchecked&.each { |path| @out.puts "Unchecked: #{path}" }
         rows.each do |row|
           sites = row[:open]
           detail = Array === sites && !sites.empty? ? " (untyped at #{sites.join(", ")})" : ""

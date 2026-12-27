@@ -102,6 +102,24 @@ class ReadingTest < Minitest::Test
 
   def names(value) = value.is_a?(Sigfactory::Reading::Unknown) ? nil : value.map { _1.itself ? "singleton(#{_1.name})" : _1.name }.sort
 
+  def test_a_file_with_only_non_ascii_variable_writes
+    library = "class Cart\n  def initialize\n    @other = 0\n    @色 = 1\n    @item数 = 2\n  end\nend"
+    app = "class Cart\n  def clear\n    @色 = nil\n    @item数 = nil\n  end\nend"
+    read = reader(library:, app_text: app)
+    assert_equal [%w[Integer NilClass], %w[Integer NilClass]], [:@色, :@item数].map { names(read.variable("Cart", _1)) }
+  end
+
+  def test_a_non_ascii_name_passed_to_a_library_writer
+    library = <<~'CODE'
+      class Sheet
+        def fill(all) = all.each_entry { |key, value| instance_variable_set("@#{key}", value) }
+        def tone = @色 ||= "red"
+      end
+    CODE
+    read = reader(library:, app_text: 'class Cart; def go(it) = it.fill("色" => 1); end')
+    assert_nil names(read.result("Sheet", false, :tone))
+  end
+
   def test_a_method_of_a_library_whatever_a_call_passes
     read = reader
     given = %i[to_s size add printed small? plain twice color].to_h { [_1, names(read.result("Shelf::Label", false, _1))] }

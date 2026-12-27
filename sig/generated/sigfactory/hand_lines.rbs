@@ -92,10 +92,21 @@ module Sigfactory
       def members: () -> [ :path, :line, :column, :type, :subject, :kind, :owner, :name, :singleton, :parameter, :number ]
     end
 
+    type parsed = Hash[String, RBS::Source::RBS | RBS::ParsingError]
+
+    type signatures = Hash[String, String] | parsed
+
+    # Keep the original spelling for claims and observations. Only the
+    # guard check resolves names, against all the files in this report.
+    # : (Hash[String, String]) -> parsed
+    def self.sources: (Hash[String, String]) -> parsed
+
+    # : (String, String | RBS::Source::RBS | RBS::ParsingError) -> RBS::Source::RBS
+    def self.source: (String, String | RBS::Source::RBS | RBS::ParsingError) -> RBS::Source::RBS
+
     # Every written type of the files but untyped and top, which claim nothing.
-    # @rbs signatures: Hash[String, String]
-    # : (Hash[String, String], ?bool) -> Array[Claim]
-    def self.claims: (Hash[String, String], ?bool) -> Array[Claim]
+    # : (signatures, ?bool) -> Array[Claim]
+    def self.claims: (signatures, ?bool) -> Array[Claim]
 
     # @rbs decl: untyped
     # @rbs around: String
@@ -127,13 +138,13 @@ module Sigfactory
     # : (untyped, String, String, String, String, String, bool, ?String?, ?Integer?) -> Claim?
     def self.claim: (untyped, String, String, String, String, String, bool, ?String?, ?Integer?) -> Claim?
 
-    # @rbs signatures: Hash[String, String]
+    # @rbs signatures: signatures
     # @rbs results: Array[Results::Result]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
     # @rbs &text: (String) -> String?
-    # : (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
-    def self.of: (Hash[String, String], Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
+    # : (signatures, Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
+    def self.of: (signatures, Array[Results::Result], Array[Results::Assignment], Array[Parameters::Call]) { (String) -> String? } -> Array[Line]
 
     # @rbs decl: untyped
     # @rbs around: String
@@ -150,8 +161,8 @@ module Sigfactory
     # @rbs singleton: bool
     # @rbs path: String
     # @rbs seen: Seen
-    # : (String, untyped, bool, String, Seen) -> Array[Line?]
-    def self.method_lines: (String, untyped, bool, String, Seen) -> Array[Line?]
+    # : (String, untyped, bool, String, Seen, in_module: bool) -> Array[Line?]
+    def self.method_lines: (String, untyped, bool, String, Seen, in_module: bool) -> Array[Line?]
 
     # nil for a line that claims nothing.
     # @rbs type: untyped
@@ -219,8 +230,8 @@ module Sigfactory
       # @rbs name: String
       # @rbs singleton: bool
       # @rbs &given: (Parameters::Call) -> String?
-      # : (String, String, bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
-      def passed: (String, String, bool) { (Parameters::Call) -> String? } -> Array[[ String, Integer, String ]]
+      # : (String, String, bool, ?bool) { (Parameters::Call) -> String? } -> Array[[String, Integer, String]]
+      def passed: (String, String, bool, ?bool) { (Parameters::Call) -> String? } -> Array[[ String, Integer, String ]]
     end
   end
 end

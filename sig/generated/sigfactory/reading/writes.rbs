@@ -68,6 +68,10 @@ module Sigfactory
 
       HANDED: Array[String]
 
+      # The file filter sees bytes and the template filter sees characters.
+      # Let Prism decide which non-ASCII names are valid in either case.
+      VARIABLE: Regexp
+
       # A text with none of these holds no write.
       MAY_WRITE: Regexp
 

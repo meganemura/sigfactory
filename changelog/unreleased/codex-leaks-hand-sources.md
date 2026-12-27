@@ -1,0 +1,1 @@
+- Parse each handwritten signature file once per full assumption report, resolving names against that report’s complete set of files.

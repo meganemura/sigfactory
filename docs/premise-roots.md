@@ -5,6 +5,11 @@ This whole-project report combines the ordinary assumptions with the evidence
 from `assumed --leaks` for handwritten signatures. A signatures pass can take
 as long as a separate leak report. Keep the project unchanged during both passes.
 
+Read standard error alongside the report, including when saving JSON.
+An `Incomplete leak report` warning means some inferred types did not settle or
+the checker could not fully check a Ruby file or template. A missing call site or write
+can leave a claim without evidence. Recheck after fixing the reported files.
+
 Each line gives the source, review status, number of supported types, one
 subject or source location, failure condition and a check. Start at the top.
 If a value might be missing, for example, check the caller that supplies it
@@ -114,3 +119,9 @@ and a list of claims. Each claim identifies its RBS location. Where available,
 `open` lists sites with untyped values and `typed_places` counts observations
 with a type. A type can still be wrong. Null means no corresponding observation
 was available. Never feed a preview to readers of full reports.
+
+If the checker skips a Ruby file or stops partway through it, the preview
+reports the count and lists the paths. In JSON, `unchecked_files` contains those paths, or `null`
+when there were no claims to check. An empty list still leaves every claim
+unverified. Check for stale generated signatures that duplicate a handwritten
+declaration before interpreting missing observations.

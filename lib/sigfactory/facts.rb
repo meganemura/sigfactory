@@ -1170,12 +1170,49 @@ end
     #: (String) -> Facts
     def self.parse(text) = read(document(text, "facts"), [])
 
+    # One declaration read asks for the facts before and after choosing
+    # libraries. Recheck the app and every gem it named before reusing the
+    # parse. The ordinary input and contract checks still follow.
+    class Snapshot
+      # @rbs @path: String?
+      # @rbs @files: Hash[String, String]
+      # @rbs @facts: Facts?
+
+      #: () -> void
+      def initialize
+        @path = nil
+        @files = {}
+        @facts = nil
+      end
+
+      #: (String) -> Facts
+      def read(path)
+        previous = @facts
+        return previous if previous && path == @path && unchanged?
+
+        @path = path
+        @facts = nil
+        @files = {}
+        @facts = Facts.load(path, files: @files)
+      end
+
+      #: () -> bool
+      def unchanged?
+        @files.all? { |file, text| File.read(file, encoding: "UTF-8") == text }
+      rescue Errno::ENOENT
+        false
+      end
+      private :unchanged?
+    end
+
     # The facts of a file, with those of the gems it lists, which lie in
     # the folder beside it (FactsFiles).
     # @rbs path: String
-    #: (String) -> Facts
-    def self.load(path)
-      app = document(File.read(path, encoding: "UTF-8"), "facts")
+    #: (String, ?files: Hash[String, String]?) -> Facts
+    def self.load(path, files: nil)
+      source = File.read(path, encoding: "UTF-8")
+      files[path] = source if files
+      app = document(source, "facts")
       # Another format may lay its files out in another way, and is refused
       # by its number.
       # In this one a file that names no gems is broken, not an app with none.
@@ -1185,11 +1222,13 @@ end
         raise Invalid, "facts.gems: #{name.inspect} names no gem" unless name.match?(FactsFiles::NAME)
 
         file = "#{File.basename(FactsFiles.folder(path))}/#{name}.json"
+        full = File.join(File.dirname(path), file)
         text = begin
-          File.read(File.join(File.dirname(path), file), encoding: "UTF-8")
+          File.read(full, encoding: "UTF-8")
         rescue Errno::ENOENT
           raise Invalid, "facts.gems: #{file} is missing"
         end
+        files[full] = text if files
         part = document(text, file)
         given = Reader.new(part, file).fetch("gem", String)
         raise Invalid, "#{file}.gem: expected #{name.inspect}, got #{given.inspect}" unless given == name

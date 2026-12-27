@@ -406,6 +406,7 @@ module Sigfactory
     # @rbs hints: bool
     #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics(paths = [], untyped: false, every: false, hints: false)
+      selected = paths.to_set
       # sigfactory builds the project before it writes the signatures a check
       # reads, so each check reads the files again. With --results, scarp
       # marks locals and assignments whose type came from an untyped overload
@@ -416,7 +417,7 @@ module Sigfactory
       silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       files.keys.sort.each do |path|
-        next unless paths.empty? ? !silent.include?(path) : paths.include?(path)
+        next unless paths.empty? ? !silent.include?(path) : selected.include?(path)
 
         file = files.fetch(path)
         if file["kind"] == "signature"
@@ -464,10 +465,11 @@ module Sigfactory
     # @rbs roots: bool
     #: (?Array[String], ?roots: bool) -> Array[Query]
     def queries(paths = [], roots: false)
+      selected = paths.to_set
       files = @files || check
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
-        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
 
         root, parents = tree(path)
         next [] unless root
@@ -488,10 +490,11 @@ module Sigfactory
     # @rbs replaced: (^(Symbol) -> bool)?
     #: (?Array[String], ?literal_exits: Set[String]?, ?replaced: (^(Symbol) -> bool)?) -> Array[Results::Result]
     def results(paths = [], literal_exits: nil, replaced: nil)
+      selected = paths.to_set
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
-        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
         # A template's method is no method of the app.
         next [] if @templates.key?(path)
 
@@ -545,10 +548,11 @@ module Sigfactory
     # @rbs names: Array[String]
     #: (Array[String], Array[String]) -> Array[Results::Result]
     def block_results(paths, names)
+      selected = paths.to_set
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
-        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && paths.include?(path) && file["blocks"]
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && selected.include?(path) && file["blocks"]
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
@@ -761,10 +765,11 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Results::Assignment]
     def assignments(paths = [])
+      selected = paths.to_set
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
-        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
@@ -779,10 +784,11 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes(paths = [])
+      selected = paths.to_set
       files = files_with_results
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
-        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
 
         @templates.key?(path) ? [] : local_writes_in(path, file)
       end
@@ -817,10 +823,11 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
+      selected = paths.to_set
       files = @files || check
       found = files.keys.sort.flat_map do |path|
         file = files.fetch(path)
-        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
+        next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
 
         @templates.key?(path) ? [] : calls_in(path, file)
       end #: Array[Parameters::Call]
@@ -890,6 +897,18 @@ module Sigfactory
       (@overloads ||= DeclaredOverloads.new).read(library_texts.merge(signature_files.to_h { [_1, Inputs.text(File.join(@root, _1))] }))
     end
 
+    # A typed file can still contain a section where the checker stopped.
+    #: (Array[String]) -> Array[String]
+    def unchecked_sources(paths)
+      files = @files || {}
+      paths.reject do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" &&
+          file.fetch("unchecked").none? { _1["reason"] == "unexpected_error" } &&
+          file.fetch("diagnostics").none? { _1["code"] == UNEXPECTED }
+      end
+    end
+
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and
     # diagnostics. A file scarp does not read has the status unread.
@@ -909,9 +928,10 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Array[String]) -> Set[[String, Integer, Integer, String]]
     def true_calls(paths)
+      selected = paths.to_set
       found = Set.new #: Set[[String, Integer, Integer, String]]
       (@files || check).each do |path, file|
-        next unless file["kind"] == "ruby" && file["status"] == "typed" && paths.include?(path)
+        next unless file["kind"] == "ruby" && file["status"] == "typed" && selected.include?(path)
 
         (file["calls"] || []).each do |entry|
           next if entry["built"] || entry["receiver"] || entry["kind"] != "typed" || !Results.always_true?(entry["return_type"])
