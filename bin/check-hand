@@ -84,7 +84,14 @@ module CheckHand
     end
   end
 
-  PICKS = %w[first last sample min max].freeze
+  # Array overloads marked implicitly-returns-nil in core RBS, including
+  # slice, the alias of []. The second check decides the overload.
+  INDEXED = %w[[] at delete_at slice slice!].freeze
+  PICKS = (%w[first last sample min max shift] + INDEXED).freeze
+
+  def array_pick?(name, reached)
+    reached.include?("::Array##{name}") || (name == "slice" && reached.include?("::Array#[]"))
+  end
 
   # The checker can point to the outer parentheses or to the value
   # they enclose. Keep both locations, including those of nested pairs.
@@ -102,9 +109,16 @@ module CheckHand
     value = unwrapped(value)
     value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
     return locals[value.name] if value.is_a?(Prism::LocalVariableReadNode)
-    return unless value.is_a?(Prism::CallNode) && !value.arguments && !value.block
-    return unless picks.include?([(value.message_loc || value.location).start_line, value.name.to_s])
-    return if literal_choice?(value.receiver)
+    return unless value.is_a?(Prism::CallNode)
+    return unless picks.include?([value.location.start_line, value.location.start_character_column, value.name.to_s])
+    arguments = value.arguments&.arguments || []
+    if INDEXED.include?(value.name.to_s)
+      return unless arguments.one?
+      return if literal_choice?(value.receiver, arguments.first)
+    else
+      return unless arguments.empty? || (value.name == :sample && arguments.first.is_a?(Prism::KeywordHashNode))
+      return if literal_choice?(value.receiver)
+    end
 
     value.name
   end
@@ -121,7 +135,7 @@ module CheckHand
         values = statement.arguments&.arguments || []
         if values.one? && (name = pick_name(values.first, picks, locals))
           at = statement.keyword_loc
-          sites[[at.start_line, at.start_column, "Ruby::ReturnTypeMismatch"]] = name
+          sites[[at.start_line, at.start_character_column, "Ruby::ReturnTypeMismatch"]] = name
         end
       when Prism::IfNode, Prism::UnlessNode
         branch = statement
@@ -134,7 +148,7 @@ module CheckHand
         name = pick_name(statement, picks, locals)
         locals[statement.name] = name if statement.is_a?(Prism::LocalVariableWriteNode)
         if last && name
-          sites[[method.start_line, method.start_column, "Ruby::MethodBodyTypeMismatch"]] = name
+          sites[[method.start_line, method.start_character_column, "Ruby::MethodBodyTypeMismatch"]] = name
         end
       end
     end
@@ -161,7 +175,7 @@ module CheckHand
           next if node.is_a?(Prism::StatementsNode)
 
           queue.concat(node.compact_child_nodes)
-          next unless node.is_a?(Prism::CallNode) && targets.include?([(node.message_loc || node.location).start_line, node.name.to_s])
+          next unless node.is_a?(Prism::CallNode) && targets.include?([node.location.start_line, node.name.to_s])
 
           arguments = node.arguments&.arguments || []
           arguments.flat_map { |a| a.is_a?(Prism::KeywordHashNode) ? a.elements.grep(Prism::AssocNode).map(&:value) : [a] }.each do |arg|
@@ -169,7 +183,7 @@ module CheckHand
             value = unwrapped(arg) { |pair| places << pair.location }
             places << value.location
             name = pick_name(value, picks, locals) or next
-            places.each { |at| sites[[at.start_line, at.start_column, "Ruby::ArgumentTypeMismatch"]] = name }
+            places.each { |at| sites[[at.start_line, at.start_character_column, "Ruby::ArgumentTypeMismatch"]] = name }
           end
         end
         locals[statement.name] = pick_name(statement.value, picks, locals) if statement.is_a?(Prism::LocalVariableWriteNode)
@@ -178,10 +192,17 @@ module CheckHand
     sites
   end
 
-  def literal_choice?(list)
+  def literal_choice?(list, index = nil)
     list = unwrapped(list)
     list = unwrapped(list.receiver) if list.is_a?(Prism::CallNode) && list.name == :freeze && !list.arguments && !list.block
-    list.is_a?(Prism::ArrayNode) && list.elements.any? { !_1.is_a?(Prism::SplatNode) }
+    return false unless list.is_a?(Prism::ArrayNode)
+
+    # A splat may be empty. Count only the elements always present.
+    size = list.elements.count { !_1.is_a?(Prism::SplatNode) }
+    return size.positive? unless index
+
+    index = unwrapped(index)
+    index.is_a?(Prism::IntegerNode) && (-size...size).cover?(index.value)
   end
 
   # A possible empty list is a question for the author. Keep the normal
@@ -192,11 +213,23 @@ module CheckHand
     names = draft.to_set { |owner, kind, name| "#{owner}#{kind == :singleton ? "." : "#"}#{name}" }
     sites = {}
     by_path = results.group_by(&:path)
-    calls.group_by(&:path).each do |path, rows|
-      picks = rows.select { |c| PICKS.include?(c.name) && c.arguments.empty? && c.reached.include?("::Array##{c.name}") }.to_set { [_1.line, _1.name] }
-      next if picks.empty?
+    candidates = calls.select { |c| PICKS.include?(c.name) && array_pick?(c.name, c.reached) }.map(&:path).uniq
+    return [] if candidates.empty?
 
-      places = pick_sites(Sigfactory::Inputs.text(File.join(root, path)), rows, names, by_path.fetch(path, []), picks)
+    rows_by_path = calls.group_by(&:path)
+    project.call_files(candidates).each do |file|
+      path = file.fetch("path")
+      # Hash and Array can both answer [] on the same line. Use the
+      # start of the receiver, which also works across a line break.
+      picks = (file["calls"] || []).filter_map do |call|
+        name = call["method_name"]
+        next unless PICKS.include?(name) && call["kind"] == "typed"
+
+        reached = Sigfactory::Parameters.answered(call["method_decls"] || [], name, call["receiver_type"])
+        [call.dig("start", "line"), call.dig("start", "column"), name] if array_pick?(name, reached)
+      end.to_set
+      next if picks.empty?
+      places = pick_sites(Sigfactory::Inputs.text(File.join(root, path)), rows_by_path.fetch(path), names, by_path.fetch(path, []), picks)
       sites[path] = places unless places.empty?
     end
     return [] if sites.empty?
@@ -207,7 +240,8 @@ module CheckHand
       next if existing.include?([d.path, d.line, d.column]) || !d.message.include?("nil")
       name = sites.dig(d.path, [d.line, d.column, d.id]) or next
 
-      "#{d.path}:#{d.line}:#{d.column}: Review Array##{name}: can the list be empty? With implicit nil: #{d.message}"
+      question = INDEXED.include?(name.to_s) ? "can the index be out of bounds?" : "can the list be empty?"
+      "#{d.path}:#{d.line}:#{d.column}: Review Array##{name}: #{question} With implicit nil: #{d.message}"
     end.uniq
   end
 
