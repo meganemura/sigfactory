@@ -42,7 +42,8 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 
 - Use [typing-list --next](../../../docs/typing-session.md#inventory) to choose each batch.
   Read the sources, draft or skip with a specific reason and record each ID.
-  Repeat until the next batch is empty or the deadline arrives.
+  Trial 4 started two leak runs with 86 untouched. Apply this [candidate rule](first-pass.md).
+  Finish the pass before leak analysis. Never mark unseen slots skipped.
 - After saving the baseline, apply batches and repeat [draft checks](../../../docs/typing-session.md#draft-checks).
   [Compare each overlay](../../../docs/typing-session.md#comparison) with the original tree.
   Preserve existing types, isolate conflicts and flag gaps in evidence.
