@@ -502,6 +502,16 @@ module CheckHand
 
           value = unwrapped(node.body.body.last)
           value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
+          # A final local can carry the same nil through consecutive
+          # assignments. Stop before any intervening guard or other work.
+          if value.is_a?(Prism::LocalVariableReadNode)
+            node.body.body[0...-1].reverse_each do |write|
+              break unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == value.name
+
+              value = unwrapped(write.value)
+              break unless value.is_a?(Prism::LocalVariableReadNode)
+            end
+          end
           next unless value.is_a?(Prism::CallNode) && value.safe_navigation?
 
           "#{path}:#{value.location.start_line}: Review &. returning bool: can the receiver be nil? " \

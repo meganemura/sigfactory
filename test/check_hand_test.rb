@@ -205,6 +205,28 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_safe_call_returned_through_locals_can_still_be_nil
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def items: () -> untyped\nend\n")
+        calls = ["items&.include?(1)", "items&.empty?", "items&.any?", "items&.nil?"]
+        exposed = ["x", "return x", "(x)", "y = x; y", "y = (x); return (y)"]
+        protected = ["!!x", "x || false", "x = false; x", "x ||= false; x", "return false unless x; x", "!x.nil?", "x ? true : false"]
+        cases = calls.product(exposed + protected)
+        body = cases.map.with_index { |(call, last), i| "  def check#{i}; x = #{call}; #{last}; end" }
+        draft = cases.each_index.map { |i| "  def check#{i}: () -> bool" }
+        File.write("lib/cart.rb", ["class Cart", *body, "end"].join("\n"))
+        File.write("sig/hand/cart.rbs", ["class Cart", *draft, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        expected = cases.each_index.filter_map { |i| i + 2 if exposed.include?(cases[i].last) }
+        assert_equal expected, out.string.lines.grep(/Review &\./).map { _1.split(":")[1].to_i }.sort
+      end
+    end
+  end
+
   def test_an_untyped_safe_call_can_return_nil_instead_of_bool
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
