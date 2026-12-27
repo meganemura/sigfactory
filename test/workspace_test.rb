@@ -297,6 +297,36 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  def test_removing_the_last_declaration_rechecks_a_patched_owner
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "lib"))
+      File.write(File.join(dir, "lib/basket.rb"), "class Basket\n  include Enumerable\n  def size = 0\nend\n")
+      File.open(File.join(dir, "config/application.rb"), "a") { _1.puts "\nrequire_relative '../lib/basket'" }
+      File.write(File.join(dir, "app/models/cart_list.rb"), "class CartList\n  def basket = Basket.new\nend\n")
+      File.write(File.join(dir, "config/initializers/count.rb"), 'File.write("tmp-boots", "boot\\n", mode: "a")')
+      signature = File.join(dir, "sig/basket.rbs")
+      read = lambda do
+        status, _, err = Shop.sigfactory(dir, "untyped", "--all", "--json")
+        assert_equal 0, status, err
+        Sigfactory::Workspace.new(dir).facts
+      end
+
+      File.write(signature, "class Basket\n  def size: () -> Integer\nend\n")
+      assert read.call.patches.any? { _1.name == "Basket" }
+      boots = File.read(File.join(dir, "tmp-boots"))
+      File.write(signature, "class Basket\n  def size: () -> Numeric\nend\n")
+      assert read.call.patches.any? { _1.name == "Basket" }
+      assert_equal boots, File.read(File.join(dir, "tmp-boots"))
+
+      FileUtils.rm(signature)
+      facts = read.call
+      refute facts.patches.any? { _1.name == "Basket" }
+      assert facts.outside.any? { _1.namespace.name == "Basket" }
+    end
+  end
+
   # A change to one of the app's signature files changes what sigfactory
   # writes, not what the app holds, so the facts stand without a boot: the
   # copy has no bin/rails to boot with.
