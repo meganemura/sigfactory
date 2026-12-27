@@ -39,6 +39,7 @@ module Sigfactory
     # The project of Steep that says what other overloads give. It keeps the
     # signatures it read, since most of them stay the same between two checks.
     # @rbs @asked: Project?
+    # @rbs @node_index: [untyped, Hash[untyped, untyped], Hash[String, Array[untyped]], Hash[untyped, Array[untyped]]]?
     # @rbs @parsed: Hash[String, [String, [untyped, Hash[untyped, untyped]]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
     # @rbs @with_results: bool
@@ -1551,17 +1552,27 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> untyped
     def node_of(reported, root, parents)
-      nodes = [root, *parents.keys]
+      # Keep just the last tree. Parser nodes from different files can be
+      # structurally equal. Both identities must match before reusing buckets.
+      index = @node_index
+      unless index && index[0].equal?(root) && index[1].equal?(parents)
+        nodes = [root, *parents.keys]
+        calls = nodes.select { %i[send csend].include?(_1.type) }
+        by_name = calls.group_by { _1.children[1].to_s }
+        by_range = nodes.group_by { range_of(_1) }
+        index = @node_index = [root, parents, by_name, by_range]
+      end
       range = range_in(reported)
       name = reported.dig("call", "method_name")
       if name
-        sends = nodes.select do |node|
+        candidates = index[2][name] or return nil
+        sends = candidates.select do |node|
           around = range_of(node)
-          %i[send csend].include?(node.type) && node.children[1].to_s == name && around && covers?(around, range)
+          around && covers?(around, range)
         end
         sends.min_by { |node| (range_of(node) || raise).then { [_1[2] - _1[0], _1[3] - _1[1]] } }
       else
-        exact = nodes.select { range_of(_1) == range }
+        exact = index[3][range] or return nil
         # The innermost of the nodes that share the range.
         exact.find { |node| exact.none? { parents[_1].equal?(node) } }
       end
