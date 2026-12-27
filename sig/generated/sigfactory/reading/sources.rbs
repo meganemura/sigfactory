@@ -57,8 +57,11 @@ module Sigfactory
 
       @found: Hash[[ String, Integer, Symbol ], Unknown | Def | Reads | Forwards]
 
-      # : () -> void
-      def initialize: () -> void
+      # The constant lookup path omits singleton classes. When comparing
+      # two definitions we also need each class << self in its exact place.
+      # @rbs @compare: bool
+      # : (?compare: bool) -> void
+      def initialize: (?compare: bool) -> void
 
       # @rbs path: String
       # : (String) -> Prism::ProgramNode?

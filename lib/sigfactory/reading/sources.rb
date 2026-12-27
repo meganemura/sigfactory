@@ -37,8 +37,12 @@ module Sigfactory
       # @rbs @defs: Hash[String, Unknown | Hash[[Integer, Symbol], Unknown | Def]]
       # @rbs @found: Hash[[String, Integer, Symbol], Unknown | Def | Reads | Forwards]
 
-      #: () -> void
-      def initialize
+      # The constant lookup path omits singleton classes. When comparing
+      # two definitions we also need each class << self in its exact place.
+      # @rbs @compare: bool
+      #: (?compare: bool) -> void
+      def initialize(compare: false)
+        @compare = compare
         @trees = {}
         @defs = {}
         @found = {}
@@ -80,7 +84,8 @@ module Sigfactory
             queue << [node.body, [node.constant_path.slice, *nesting], plain] if node.body
             next
           when Prism::SingletonClassNode
-            queue << [node.body, nesting, plain && node.expression.is_a?(Prism::SelfNode)] if node.body
+            scope = @compare ? ["<<self", *nesting] : nesting
+            queue << [node.body, scope, plain && node.expression.is_a?(Prism::SelfNode)] if node.body
             next
           when Prism::DefNode
             key = [node.location.start_line, node.name] #: [Integer, Symbol]

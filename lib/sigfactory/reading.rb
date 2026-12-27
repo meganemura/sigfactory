@@ -37,7 +37,7 @@ module Sigfactory
       end #: ^(String) -> String
       %w[loaded compiled].each { |key| data.fetch(key).map! { |file| move.call(file) } }
       data.fetch("values").each_value { |place| place[0] = move.call(place[0]) }
-      sources = Sources.new
+      sources = Sources.new(compare: true)
       same = {} #: Hash[String, bool]
       data.fetch("modules").each_value do |row|
         %w[methods own].each do |key|

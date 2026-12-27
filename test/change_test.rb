@@ -32,6 +32,29 @@ class ChangeTest < Minitest::Test
     end
   end
 
+  def test_a_singleton_method_does_not_read_an_instance_method_at_the_same_line
+    Dir.mktmpdir do |root|
+      source = File.join(File.realpath(root), "app.rb")
+      File.write(source, "class App\n  class << self\n    def call = 2\n  end\nend\n")
+      row = { class: true, objects: ["App"], itself: ["<App>"], methods: {},
+              own: { call: [source, 3, "call"] }, writers: [], own_writers: [] }
+      path = File.join(root, Sigfactory::Reading::LOOKUP)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, JSON.generate(modules: { App: row }, constants: [], later: [], others: [],
+                                     values: {}, loaded: [source], compiled: []))
+      Dir.mktmpdir do |target|
+        copy = File.join(File.realpath(target), "app.rb")
+        lookup = File.join(target, Sigfactory::Reading::LOOKUP)
+        File.write(copy, "class App\n\n  def call = 1\n  def self.call = nil\nend\n")
+        Sigfactory::Reading.copy_lookup(root, target)
+        assert_nil Sigfactory::Reading::Classes.load(lookup).rows.fetch("App").own.fetch(:call)
+        File.write(copy, "class App\n  class << self\n    def call = 1\n  end\nend\n")
+        Sigfactory::Reading.copy_lookup(root, target)
+        assert_equal [copy, 3, :call], Sigfactory::Reading::Classes.load(lookup).rows.fetch("App").own.fetch(:call)
+      end
+    end
+  end
+
   def test_boot_locations_follow_the_copy_without_changing_external_paths
     Dir.mktmpdir do |root|
       source = File.join(File.realpath(root), "app.rb")
