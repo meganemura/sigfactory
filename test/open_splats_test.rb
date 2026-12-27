@@ -16,8 +16,12 @@ class OpenSplatsTest < Minitest::Test
         invalid = ["'text'", ":symbol", "nil", "false", "true", "1.5", "1, 2", "1, 2, 3", "1, nil", "nil, nil"]
         cases = valid + invalid
         methods = cases.each_index.map { |i| "  def item#{i}: () -> untyped" }
-        File.write("sig/box.rbs", ["class Box", "  def read: (Integer) -> Integer", *methods, "end"].join("\n"))
         bodies = cases.map.with_index { |value, i| "  def item#{i} = read(*[#{value}])" }
+        # A malformed rewrite of either legal call would discard all
+        # other changes in this file, including the excess arguments.
+        methods.concat(["  def plain: () -> Integer", "  def spaced: () -> Integer"])
+        File.write("sig/box.rbs", ["class Box", "  def read: (Integer) -> Integer", *methods, "end"].join("\n"))
+        bodies.concat(["  def plain = read(*[1,],)", "  def spaced = read(*[1 , ] , )"])
         source = ["class Box", *bodies, "end"].join("\n")
         File.write("lib/box.rb", source)
         project = Sigfactory::Project.open(root)
@@ -32,9 +36,11 @@ class OpenSplatsTest < Minitest::Test
 
   def test_literal_splats_leave_uncertain_lists_and_other_arguments_alone
     ["read(*items)", "read(*[value])", "read(*[1, *rest])", "read(1, *[2])", "read(*[{}])",
-     "read(*[])", "read(*[1,],)", "read(*[1], flag: true)", "read(*[\n1])"].each do |source|
+     "read(*[])", "read(*[1, value],)", "read(*[1], flag: true)", "read(*[\n1])"].each do |source|
       assert_nil Sigfactory::OpenSplats.explicit(source), source
     end
+    assert_equal "read(  1  ,)", Sigfactory::OpenSplats.explicit("read(*[1,],)")
+    assert_equal "read(  '船'  ,)", Sigfactory::OpenSplats.explicit("read(*['船',],)")
     assert_equal "読(  1 )", Sigfactory::OpenSplats.explicit("読(*[1])")
   end
 

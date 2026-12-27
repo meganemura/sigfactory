@@ -52,14 +52,18 @@ module Sigfactory
 
           list = splat.expression
           next unless list.is_a?(Prism::ArrayNode) && list.opening == "[" && list.elements.any?
-          next unless list.elements.all? { _1.static_literal? && !_1.is_a?(Prism::HashNode) }
+          next unless list.elements.all? { _1.is_a?(Prism::StringNode) || (_1.static_literal? && !_1.is_a?(Prism::HashNode)) }
 
           at = splat.location
           next unless node.location.start_line == node.location.end_line
 
           copy.setbyte(at.start_offset, 32)
           copy.setbyte(list.location.start_offset, 32)
-          copy.setbyte(list.location.end_offset - 1, 32)
+          # The array and the call can each have a trailing comma.
+          # Drop the inner one with the bracket, leaving byte offsets intact.
+          tail = list.elements.fetch(-1).location.end_offset
+          width = list.location.end_offset - tail
+          copy[tail, width] = " " * width
           changed = true
         end
       end
