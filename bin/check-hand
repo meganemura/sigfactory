@@ -428,6 +428,34 @@ module CheckHand
     review_picks(root, project, draft, project.calls(outside), [], extra)
   end
 
+  # A line can assign the same name on several owners. Match the
+  # checker's character column to the actual target before using a hint.
+  def store_targets(text)
+    targets = {}
+    nodes = [[Prism.parse(text).value, nil, false, false]]
+    nodes.each do |node, owner, singleton, eigen|
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        owner = Sigfactory::Redefined.nested_name(node, owner)
+        singleton = true
+        eigen = false
+      when Prism::SingletonClassNode
+        next unless node.expression.is_a?(Prism::SelfNode) && !eigen
+
+        eigen = true
+      when Prism::DefNode
+        next if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+
+        singleton = eigen || !node.receiver.nil?
+      when Prism::InstanceVariableWriteNode
+        at = node.name_loc
+        targets[[at.start_line, at.start_character_column]] = [owner, node.name.to_s, singleton]
+      end
+      node.compact_child_nodes.each { nodes << [_1, owner, singleton, eigen] }
+    end
+    targets
+  end
+
   def run(root, out, err)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -455,11 +483,28 @@ module CheckHand
         return 2
       end
       project.exact_joins(true)
-      diagnostics = project.diagnostics
+      claims = Sigfactory::HandLines.claims(hand)
+      stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
+      # Both checkers can report an incompatible assignment only as a hint.
+      # Ask for those rows before counting writes as evidence for a draft.
+      diagnostics = if stores.empty?
+                      project.diagnostics
+                    else
+                      project.with_missed_nils(true) { project.diagnostics(hints: true) }
+                    end
+      assignments = project.assignments(files)
+      targets = {}
+      diagnostics = diagnostics.select do |row, _|
+        next true if %w[warning error].include?(row.severity)
+        next false unless row.id == "Ruby::IncompatibleAssignment"
+
+        sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
+        stores.include?(sites[[row.line, row.column]])
+      end
       diagnostics.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
       results = project.results(files)
-      lines = Sigfactory::HandLines.of(hand, results, project.assignments(files), calls) do |path|
+      lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
       lines.select(&:alone?).each { |line| out.puts "#{line.path}:#{line.line}: #{line.message}" }
@@ -469,7 +514,6 @@ module CheckHand
       # for aliases, overloads and methods outside the checked source.
       # A self?. declaration uses one location for two different methods.
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
-      claims = Sigfactory::HandLines.claims(hand)
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
       reviews = review_safe_booleans(root, claims, results)

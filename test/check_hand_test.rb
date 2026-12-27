@@ -6,6 +6,62 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_only_the_handwritten_owner_gets_an_assignment_hint_on_a_shared_line
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        generated = []
+        hand = []
+        source = []
+        [false, true].product([false, true], ["", "'船'; "]).each_with_index do |(wrong, reverse, prefix), i|
+          generated << "class Bag#{i}\n  @size: Integer\nend"
+          hand << "class Cart#{i}\n  @size: Integer\nend"
+          cart = "class Cart#{i}; def initialize = @size = #{wrong ? 'false' : '1'}; end"
+          bag = "class Bag#{i}; def initialize = @size = 'tea'; end"
+          source << prefix + (reverse ? [bag, cart] : [cart, bag]).join("; ")
+        end
+        File.write("sig/sigfactory/bag.rbs", generated.join("\n"))
+        File.write("sig/hand/cart.rbs", hand.join("\n"))
+        File.write("app/cart.rb", source.join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal %w[5 6 7 8], out.string.scan(/app\/cart.rb:(\d+):\d+:/).flatten, out.string
+      end
+    end
+  end
+
+  def test_incompatible_assignment_hints_at_handwritten_stores
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        generated = ["class Plain", "end", "class Linked", "end"]
+        hand = []
+        source = []
+        rejected = []
+        5.times do |i|
+          ["Plain?", "(Plain | Linked)?", "Object?", nil].each_with_index do |type, j|
+            owner = "Board#{i}Case#{j}"
+            generated.concat(["class #{owner}", "  @rows: Plain?", "end"]) unless type
+            hand << "class #{owner}"
+            hand << "  @rows: #{type}" if type
+            hand.concat(["  def rows: () -> (Plain | Linked)", "  def display: () -> void", "end"])
+            source.concat(["class #{owner}", "  def rows = Linked.new", "  def display"])
+            rejected << source.size + 1 if j.zero?
+            source.concat(["    @rows = #{'(' * i}rows#{')' * i}", "    nil", "  end", "end"])
+          end
+        end
+        File.write("sig/sigfactory/board.rbs", generated.join("\n"))
+        File.write("sig/hand/board.rbs", hand.join("\n"))
+        File.write("app/board.rb", source.join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal rejected, out.string.scan(/app\/board.rb:(\d+):\d+:/).flatten.map(&:to_i), out.string
+      end
+    end
+  end
+
   def test_reflective_test_writes_only_ask_about_matching_handwritten_stores
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
