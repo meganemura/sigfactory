@@ -253,9 +253,16 @@ module Sigfactory
       pairs << [name, read_name(source)]
       return unless source.is_a?(Prism::CallNode) || source.is_a?(Prism::ArrayNode) || source.is_a?(Prism::HashNode)
 
-      Trees.nodes(source).each do |part|
+      # A block parameter of the same name is not an outer read. Prism's
+      # depth counts the scopes crossed to get to the variable's owner.
+      parts = [[source, 0]] #: Array[[Prism::Node, Integer]]
+      parts.each do |part, depth|
+        depth += 1 if part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode)
+        part.compact_child_nodes.each { |child| parts << [child, depth] }
         case part
         when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+          next if part.is_a?(Prism::LocalVariableReadNode) && part.depth < depth
+
           pairs << [name, read_name(part)]
         when Prism::CallNode
           pairs << [name, read_name(part)] if part.receiver.nil? || part.receiver.is_a?(Prism::SelfNode)
