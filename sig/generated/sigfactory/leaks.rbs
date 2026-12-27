@@ -335,7 +335,7 @@ module Sigfactory
 
       @yield_sites: Hash[[ String?, String, bool ], Array[Results::Result]]
 
-      @results: Hash[[ String, Integer ], Results::Result]
+      @results: Hash[[ String, Integer ], Array[Results::Result]]
 
       @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 

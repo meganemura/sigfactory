@@ -900,7 +900,7 @@ module Sigfactory
       # @rbs @literal: Hash[String, Array[Integer]]
       # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
-      # @rbs @results: Hash[[String, Integer], Results::Result]
+      # @rbs @results: Hash[[String, Integer], Array[Results::Result]]
       # @rbs @yield_sites: Hash[[String?, String, bool], Array[Results::Result]]
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
@@ -926,7 +926,7 @@ module Sigfactory
         @records = records
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
-        @results = results.to_h { [[_1.path, _1.line], _1] }
+        @results = results.group_by { [_1.path, _1.line] }
         # Different methods can start on one line. For each method, visit
         # that line once: definitions_at returns every matching def there.
         @yield_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
@@ -1069,8 +1069,14 @@ module Sigfactory
             line = node.location.start_line
             why = receiver_guard ? "the receiver can override its class check" : "check which constant Ruby finds for this class test before relying on the narrowed type"
             place = ["#{path}:#{line}", why] #: [String, String]
-            result = @results[[path, body.location.start_line]]
-            if result
+            # A second def on the same line must not take the first one's
+            # warning. Without a matching name keep every possible owner.
+            results = @results.fetch([path, body.location.start_line], [])
+            if body.is_a?(Prism::DefNode) && results.size > 1
+              matching = results.select { _1.name == body.name.to_s }
+              results = matching unless matching.empty?
+            end
+            results.each do |result|
               key = "#{result.owner}#{result.singleton ? "." : "#"}#{result.name}"
               (sites[["result", key]] ||= []) << place
             end
@@ -1494,7 +1500,7 @@ module Sigfactory
       #: (Prism::Node, String) -> bool
       def closed_case?(body, path)
         return false unless body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
-        return false if @results[[path, body.location.start_line]]&.returns&.any?
+        return false if @results.fetch([path, body.location.start_line], []).any? { !_1.returns.empty? }
 
         branch = body.body.body.last
         return false unless branch.is_a?(Prism::CaseNode) && branch.conditions.all? { |arm| arm.statements&.body&.last.is_a?(Prism::ConstantReadNode) }
@@ -1522,7 +1528,7 @@ module Sigfactory
       def checked?(read, body, type, path)
         return false unless read.is_a?(Prism::LocalVariableReadNode) && body.is_a?(Prism::DefNode) && body.body.is_a?(Prism::StatementsNode)
 
-        return false if @results[[path, body.location.start_line]]&.returns&.any?
+        return false if @results.fetch([path, body.location.start_line], []).any? { !_1.returns.empty? }
 
         statements = body.body.body
         branch = statements.last

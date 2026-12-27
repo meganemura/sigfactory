@@ -51,6 +51,23 @@ class LeaksTest < Minitest::Test
     refute found.any? { _1.last.include?("no write") }
   end
 
+  def test_a_receiver_check_belongs_to_the_method_that_makes_it
+    status, rows, err, = leaks(<<~RUBY, <<~RBS)
+      require "json"
+      class Desk
+        def read; x = JSON.parse('1'); raise unless x.is_a?(String); x; end; def next_item; 'ok'; end
+      end
+    RUBY
+      class Desk
+        def read: () -> String
+        def next_item: () -> String
+      end
+    RBS
+    assert_equal 0, status, err
+    checks = rows.select { _1.last.include?("receiver can override") }
+    assert_equal [["the result of Desk#read", "lib/desk.rb:3"]], checks.map { _1.values_at(0, 2) }
+  end
+
   def test_a_shadowed_constant_can_narrow_a_case_or_a_multiline_argument
     ["Desk::String, rest = Integer, 2", "Desk.public_send(:const_set, :String, Integer)"].each do |replacement|
       status, found, err, = leaks(<<~RUBY, <<~RBS)
@@ -1317,6 +1334,20 @@ class LeaksRecordTest < Minitest::Test
     rows = roots.of(Claim.new("result", "read", "String"), "desk.rb", 1)
     assert_includes rows.first.last, "previous entry"
     assert_includes rows.first.last, "fallback `source`"
+  end
+
+  def test_a_second_def_on_the_line_cannot_hide_an_earlier_return
+    calls = [
+      Call.new("desk.rb", 3, "===", ["::Module#==="], "singleton(::Item)", "bool"),
+      Call.new("desk.rb", 3, "raise", ["::Kernel#raise"], nil, "bot")
+    ]
+    text = "def other = 1; def item; return if ready\n value = lookup\n raise unless Item === value\n value\nend"
+    result = Sigfactory::Results::Result.new(path: "desk.rb", line: 1, owner: "::Desk", name: "item", singleton: false, body: "untyped", body_text: nil, returns: ["nil"])
+    other = result.with(name: "other", returns: [])
+    [[result, other], [other, result]].each do |results|
+      roots = Sigfactory::Leaks::Roots.new(calls, results, Set["Item"], Set.new) { text }
+      refute_empty roots.of(Claim.new("result", "item", "Item"), "desk.rb", 1)
+    end
   end
 
   def result(type, records)
