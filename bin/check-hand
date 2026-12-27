@@ -387,7 +387,12 @@ module CheckHand
     while (arg = pending.pop)
       if arg.is_a?(Prism::SplatNode)
         array = unwrapped(arg.expression)
-        break unless array.is_a?(Prism::ArrayNode)
+        unless array.is_a?(Prism::ArrayNode)
+          # It may supply a missing value to a curried setter, but
+          # neither its contents nor later argument positions are known.
+          prefix << arg
+          break
+        end
 
         pending.concat(array.elements.reverse)
       else

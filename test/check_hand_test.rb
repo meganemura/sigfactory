@@ -71,15 +71,20 @@ class CheckHandTest < Minitest::Test
                       "(:itself.to_proc << cart.method(OP)).call(KEY, false)",
                       "(cart.method(OP).to_proc >> :itself.to_proc).yield(KEY, false)",
                       "(cart.method(OP).curry >> :itself.to_proc).call(KEY).call(false)"])
+        %w[method public_method].product(["call(KEY, *values)", "call(KEY).call(*values)",
+                                         "call.call(KEY, *values)", "yield(KEY)[*values]"]).each do |lookup, form|
+          calls << "cart.#{lookup}(OP).curry.#{form}"
+        end
         writes = calls.product([":instance_variable_set", '("instance_" "variable_set")'], [":@size", '("@si" "ze")']).map do |call, op, key|
           call.sub("OP", op).sub("KEY", key)
         end
         controls = writes.flat_map do |line|
-          [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "").sub(".call(false)", "").sub("[false]", "")]
+          [line.gsub("size", "other").gsub('"ze"', '"de"'), line.sub("variable_set", "variable_get").sub(", false", "").sub(".call(false)", "").sub("[false]", "").sub(", *values", "").sub(".call(*values)", "").sub("[*values]", "")]
         end
         writes << "cart.instance_variable_set(:@size, *values)"
         controls << "cart.method(:instance_variable_set).curry.call(:@size)" << "cart.method(:instance_variable_set).curry.call.call(:@size)"
         controls << "cart.method(:instance_variable_set).yield(:@size, false)"
+        controls << "cart.method(:instance_variable_set).curry.call(*values, :@size, false)"
         controls << "cart.send(*args, :@size, false)" << "cart.method(name).call(:@size, false)"
         File.write("test/cart_test.rb", (writes + controls).join("\n"))
         out = StringIO.new
