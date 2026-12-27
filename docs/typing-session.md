@@ -157,6 +157,12 @@ Check that the array cannot be empty on that path. If it can, handle the
 empty case before the call or check that the method accepts nil. This
 review does not establish whether a particular array is empty.
 
+Where the checker can add a separate test target, it also looks for
+array arguments in extra test sources. It reads these files without
+running them. Their calls can raise review questions but cannot support
+a promise or change the app's diagnostic count. Inspect excluded callers
+manually, including any tests the checker could not add.
+
 Resolve argument and return mismatches. Investigate every untracked value,
 even with a clean diff. Dynamic calls, untyped receivers and declarations
 with no body can hide errors. Keep an uncertain draft outside `sig/` until
