@@ -31,3 +31,12 @@ unknowns, and regenerate it whenever the inputs change. Never concatenate
 reports or treat an empty summary as evidence of safety.
 
 Run `bundle exec ruby verification/leaks/top_test.rb` to check the summary.
+
+## Read the complete saved list
+
+With the same checkout that produced the report, run
+`bundle exec ruby verification/leaks/render.rb /path/to/leaks.jsonl`
+to recover the human-readable standard output of `assumed --leaks`.
+This takes the leak stream only, not the roots stream. Keep the original
+standard error separately for totals, entry checks and inference rounds.
+The formatter does not verify freshness or prove that the input is complete.
