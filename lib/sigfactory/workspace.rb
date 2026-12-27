@@ -6931,14 +6931,21 @@ module Sigfactory
         inputs = seen && Leaks::Inputs.new(mutations:, fillings:, accessors:, methods:, results: seen[0], writes: seen[2], settled:)
         # A gem's tests and scripts can reopen a class even though left_out
         # limits inference to the checked directories.
-        outside = other_texts(whole.keys)
+        # A Ruby script containing just a constant assignment can look
+        # like a settings file. It can still replace a guard namespace.
+        scripts = code_texts.first.slice(*tool_files.to_a).select do |path, text|
+          (RUBY_NAMES.include?(File.basename(path)) || path.start_with?("bin/", "exe/", "script/")) &&
+            text.match?(/\b[A-Z]\w*\s*(?:\|\||&&)?=/) && Trees.of(text).success?
+        end
+        outside = scripts.merge(other_texts(whole.keys))
         outside_writes = Leaks.outside_writes(outside)
-        sources = plain? ? outside.merge(whole) : whole
+        sources = (plain? ? outside : scripts).merge(whole)
         inventory = Redefined.definitions(sources)
         parents, nested, unmixed = Leaks.entry_classes(hierarchy.parents, sources.values, nested)
         class_tests = ClassTests.new(sources, facts.stand_ins, Interfaces.replaced(inventory, sources, held_names))
         other_each = Interfaces.replaced_on_lists(inventory, sources, facts.namespaces).call(:each)
-        @judged = Leaks::Judged.new(outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
+        dynamic_constants = sources.each_value.any? { _1.match?(/\b(?:remove_const|const_missing|const_set|autoload)\b/) }
+        @judged = Leaks::Judged.new(dynamic_constants:, outside_writes:, parents:, nested:, unmixed:, inventory:, named:, other_each:, inputs:, class_tests:, records: record_classes, classes: known_classes.to_set, writers:, decisions:, more:, seen: asked, rounds:)
         return Settled.new(decisions:, rounds:, touched: [], bounded:)
       end
       project.locals_at({})

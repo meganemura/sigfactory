@@ -38,6 +38,8 @@ module Sigfactory
     # What the rules said of the written lines. more holds, by the owner, the
     # method, and the parameter, the reasons behind the first one.
     class Judged < Data
+      attr_reader dynamic_constants(): bool
+
       attr_reader outside_writes(): Hash[String?, Set[String]]
 
       attr_reader parents(): Hash[String, String?]
@@ -70,12 +72,12 @@ module Sigfactory
 
       attr_reader rounds(): Integer
 
-      def self.new: (Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
-                  | (outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
+      def self.new: (bool dynamic_constants, Hash[String?, Set[String]] outside_writes, Hash[String, String?] parents, Set[String] nested, Set[String]? unmixed, Array[Redefined::Definition] inventory, Hash[[ String, Integer ], String] named, bool other_each, Inputs? inputs, Results::Decisions decisions, Hash[[ String, String, String ], Array[String]] more, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ] seen, Set[String] records, Set[String] classes, ClassTests class_tests, Set[[ String, String, bool ]] writers, Integer rounds) -> instance
+                  | (dynamic_constants: bool, outside_writes: Hash[String?, Set[String]], parents: Hash[String, String?], nested: Set[String], unmixed: Set[String]?, inventory: Array[Redefined::Definition], named: Hash[[ String, Integer ], String], other_each: bool, inputs: Inputs?, decisions: Results::Decisions, more: Hash[[ String, String, String ], Array[String]], seen: [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], records: Set[String], classes: Set[String], class_tests: ClassTests, writers: Set[[ String, String, bool ]], rounds: Integer) -> instance
 
-      def self.members: () -> [ :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def self.members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
 
-      def members: () -> [ :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
+      def members: () -> [ :dynamic_constants, :outside_writes, :parents, :nested, :unmixed, :inventory, :named, :other_each, :inputs, :decisions, :more, :seen, :records, :classes, :class_tests, :writers, :rounds ]
     end
 
     # One way a wrong value may come to a written line. at is the place in the
@@ -368,8 +370,14 @@ module Sigfactory
       # : (Prism::Node, Symbol) -> bool
       def message?: (Prism::Node, Symbol) -> bool
 
-      # : (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
-      def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?) -> bool
+      # Require each constant directly in its namespace, before this
+      # method. An inherited constant or a class opened through an alias
+      # does not establish that the path names the written class.
+      # : (Prism::ProgramNode, String, Integer) -> bool
+      def declared_path?: (Prism::ProgramNode, String, Integer) -> bool
+
+      # : (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?, ?qualified: bool) -> bool
+      def accepts?: (Prism::Node, Symbol, String, String, ?initialization: bool, ?owner: String?, ?qualified: bool) -> bool
 
       # : (Prism::Node, String) -> bool
       def closed_case?: (Prism::Node, String) -> bool
