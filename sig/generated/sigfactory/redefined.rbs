@@ -352,9 +352,9 @@ module Sigfactory
     # Runs the block for the types from bodies, which take code from outside
     # to change no type (ClosedWorld::OUTSIDE): a load of a path that no text
     # settles is then no definition. The files of the project that it may run
-    # are among the texts, and it is one all the same where the project itself
-    # writes the code of a class into a string (WrittenCode), since the file
-    # may be that one. A type that sigfactory ships stands on premises of its
+    # are among the texts, and where the project itself writes the code of a
+    # class into a string (WrittenCode), it is a definition of the names in
+    # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
     # own, which ask what the scripts of the project do to a library too, so
     # the caller asks about those with `on: false`.
     # @rbs [T] (?on: bool) { () -> T } -> T
@@ -983,6 +983,10 @@ module Sigfactory
 
     # The label of a load of a path that the text does not give.
     COMPUTED_LOAD: String
+
+    # What a load gives where the project writes the code of a class into a
+    # string, which that file may hold: the names of WrittenCode alone.
+    WRITTEN_LOAD: String
 
     # The label of an extend of an object that the text does not name.
     EXTENDED: String

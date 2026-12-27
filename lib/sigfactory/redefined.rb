@@ -458,9 +458,9 @@ module Sigfactory
     # Runs the block for the types from bodies, which take code from outside
     # to change no type (ClosedWorld::OUTSIDE): a load of a path that no text
     # settles is then no definition. The files of the project that it may run
-    # are among the texts, and it is one all the same where the project itself
-    # writes the code of a class into a string (WrittenCode), since the file
-    # may be that one. A type that sigfactory ships stands on premises of its
+    # are among the texts, and where the project itself writes the code of a
+    # class into a string (WrittenCode), it is a definition of the names in
+    # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
     # own, which ask what the scripts of the project do to a library too, so
     # the caller asks about those with `on: false`.
     # @rbs [T] (?on: bool) { () -> T } -> T
@@ -855,7 +855,7 @@ module Sigfactory
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
-      written = nil #: bool?
+      written = {} #: Hash[Symbol, Array[String]?]
       trees.each do |path, tree|
         Trees.nodes(tree).each do |node|
           # A runner's name made a proc (`each(&:result)`,
@@ -888,14 +888,17 @@ module Sigfactory
                     elsif kernel?(node.receiver) && computed?(arguments.first) && !listed.include?(node) && !(gem_bin && gem_bin?(arguments.first)) &&
                        !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
                        !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
-                      written = !@from_bodies || WrittenCode.any?(trees.map(&:last)) if written.nil?
-                      COMPUTED_LOAD if written
+                      written[:names] = (WrittenCode.names(trees.map(&:last)) if @from_bodies) unless written.key?(:names)
+                      names = written[:names]
+                      next if names&.empty?
+
+                      names ? WRITTEN_LOAD : COMPUTED_LOAD
                     end
                   end
           next unless label
 
           found << Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
-                                  names: nil, label: "#{sent}#{label}", settled: false, def: false)
+                                  names: label == WRITTEN_LOAD ? names : nil, label: "#{sent}#{label}", settled: false, def: false)
         end
       end
       found
@@ -1991,6 +1994,9 @@ module Sigfactory
 
     # The label of a load of a path that the text does not give.
     COMPUTED_LOAD = "load of a computed path" #: String
+    # What a load gives where the project writes the code of a class into a
+    # string, which that file may hold: the names of WrittenCode alone.
+    WRITTEN_LOAD = "load of code that a string holds" #: String
 
     # The label of an extend of an object that the text does not name.
     EXTENDED = "extend on an object" #: String

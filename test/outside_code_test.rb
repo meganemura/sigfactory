@@ -25,13 +25,15 @@ class OutsideCodeTest < Minitest::Test
     [
       'File.write(path, "class Box; def x = 2; end")', 'File.write(path, "class #{name}; def x = 2; end")', 'File.write(path, "def Box.x = 2")',
       'File.write(path, "Box.send(:define_method, :x) { 2 }")', 'File.write(path, "Box.attr_reader :x")', 'File.write(path, "include Late")',
-      "File.write(path, <<~CODE)\n  module Late\n  end\nCODE", 'CODE = "class << Box; end"', 'CODE = "one.instance_variable_set(:@x, 2)"'
+      "File.write(path, <<~CODE)\n  class Box\n    def x = 2\n  end\nCODE", 'File.write(path, "class Box; make #{name}; end")', 'File.write(path, "class Box; make :x; end")', 'File.write(path, "class Box; make %w[x y]; end")',
+      'File.write(path, "class Late < Box; def other = @x = 2; end")', 'File.write(path, "class Late < Box; X = 2; end")', 'File.write(path, "class Late; def go = x(2); end")', 'File.write(path, "class #{name}; end")', 'File.write(path, "class Late; def go = Box.new; end")', 'File.write(path, "class Late < Box; def initialize = super(1); end")', 'CODE = "class << Box; end"', 'CODE = "one.instance_variable_set(:@x, 2)"'
     ].each { |line| assert_includes places("#{LOAD}#{line}\n").keys, ["lib/box.rb", 2], line }
-    assert_includes places(LOAD, "bin/make" => 'CODE = "class Box; end"').keys, ["lib/box.rb", 2], "in another text"
+    assert_includes places(LOAD, "bin/make" => 'CODE = "class Box; def x = 2; end"').keys, ["lib/box.rb", 2], "in another text"
   end
 
   def test_other_strings_say_nothing
-    ['puts "every class that you include"', 'puts "attr_reader #{name}: #{type}"', 'File.write(path, "Crate.config do |c|\n  c.rate = 2\nend\n")', "x = \"\\xFF class\""].each do |line|
+    ['puts "every class that you include"', 'puts "attr_reader #{name}: #{type}"', 'File.write(path, "Crate.config do |c|\n  c.rate = 2\nend\n")', "x = \"\\xFF class\"",
+     'File.write(path, "class Todos; def pick(one) = one; end")'].each do |line|
       assert_empty places("#{LOAD}#{line}\n"), line
     end
   end
