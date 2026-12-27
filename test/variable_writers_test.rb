@@ -214,6 +214,33 @@ class VariableWritersTest < Minitest::Test
     end
   end
 
+  def test_the_callable_can_be_stored_separately_from_its_use
+    stores = [
+      "h = {}; h[:op] = VALUE; f = h.fetch(:op)",
+      "h = {}; h.store(:op, VALUE); f = h[:op]",
+      "a = []; a << VALUE; f = a.first",
+      "f, other = VALUE, nil",
+      "[VALUE] => [f]",
+      "for f in [VALUE]; end",
+      "def self.run(f, z) = CALL; run(VALUE, TimeZone)",
+      "def self.run(f:, z:) = CALL; run(f: VALUE, z: TimeZone)",
+      "def self.run(*args); f, z = args; CALL; end; run(VALUE, TimeZone)",
+      "[VALUE].each { |f| z = TimeZone; CALL }",
+      "class << self; attr_reader :op; end; @op = VALUE; f = op",
+      "f = VALUE"
+    ]
+    calls = ["f.call(z)", "f[z]", "f === z", "f.(z)", "z.then(&f)", "[z].each(&f)"]
+    stores.product(calls, ["method(:apply)", "->(v) { v.ACCESS }"], ["", ".dup"]).each do |store, call, value, copy|
+      access = "all#{copy}.unshift(Time.utc(2020))"
+      source = store.include?("CALL") ? store.sub("CALL", call) : "#{store}; z = TimeZone; #{call}"
+      texts = { "apply.rb" => "def self.apply(v) = v.#{access}",
+                "call.rb" => source.sub("VALUE", value.sub("ACCESS", access)) }
+      [texts, texts.to_a.reverse.to_h].each do |files|
+        assert_equal copy.empty?, !!Sigfactory::Outline.zone_list_write(files), files.inspect
+      end
+    end
+  end
+
   def test_readers_of_the_shared_zone_array
     ["z = ActiveSupport::TimeZone", "z ||= ::ActiveSupport::TimeZone", "Z = TimeZone; z = Z",
      "a = TimeZone; b = a; z = b", "z = (choice ? TimeZone : Other)"].product(["all", "send(:all)", "method(:all).call", "public_send('all')"]).each do |prefix, call|
