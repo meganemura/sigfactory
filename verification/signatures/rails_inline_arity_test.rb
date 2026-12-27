@@ -25,6 +25,14 @@ class RailsInlineArityTest < Minitest::Test
     assert_equal [["::Array", 0], ["::Array", 2], ["::Hash", 1]], report[:issues].map { [_1[:name], _1[:given]] }.sort
   end
 
+  def test_singletons_do_not_take_the_instance_type_parameters
+    types = %w[Array Hash Enumerable Enumerator].map { "() -> singleton(#{_1})" }
+    assert_equal({checked: 0, unknown: 0, skipped: 0, issues: []}, CORE.report(types))
+    report = CORE.report(["(singleton(Array)) -> Hash[singleton(Array)]"])
+    assert_equal 1, report[:checked]
+    assert_equal ["::Hash"], report[:issues].map { _1[:name] }
+  end
+
   def test_bad_syntax_does_not_hide_another_overload
     report = CORE.report(["(", "() -> Hash[Integer]"])
     assert_equal 1, report[:skipped]

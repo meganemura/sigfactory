@@ -218,8 +218,9 @@ to flag applications such as `Class[T]` when the installed RBS declares
 `core_arity` to each row. The ordinary `invalid` list still reports syntax
 errors only.
 
-- `checked` counts applications of core classes, interfaces and aliases,
-  including nested uses. `unknown` counts applications with no matching
+- `checked` counts applications of core instance types, interfaces and aliases,
+  including nested uses. A singleton such as `singleton(Array)` takes no
+  instance type arguments and is skipped. `unknown` counts applications with no matching
   core spelling. `skipped` counts signatures that failed to parse.
 - Each issue gives the zero-based index in `types`, the absolute name,
   the number of arguments given and the accepted minimum and maximum.

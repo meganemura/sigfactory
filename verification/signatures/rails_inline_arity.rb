@@ -20,7 +20,8 @@ module RailsInline
       types.each_with_index do |text, index|
         method = RBS::Parser.parse_method_type(text, require_eof: true)
         visit = lambda do |type|
-          if type.is_a?(RBS::Types::Application)
+          case type
+          when RBS::Types::ClassInstance, RBS::Types::Interface, RBS::Types::Alias
             name = type.name.absolute!
             if (params = @parameters[name])
               checked += 1
