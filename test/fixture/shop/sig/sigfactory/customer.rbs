@@ -166,20 +166,20 @@ class ::Customer < ::ApplicationRecord
   def updated_at_for_database: () -> untyped
   def theme: () -> untyped
   def theme=: (untyped) -> untyped
-  def orders: () -> (::Order::ActiveRecord_Associations_CollectionProxy & ::OrderListing)
+  def orders: () -> (::Order::ActiveRecord_Associations_UnsavedCollectionProxy & ::OrderListing)
   def orders=: (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order]) -> (::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order])?
-  def order_ids: () -> ::Array[::Order::Id]
+  def order_ids: () -> ::Array[::Order::Id?]
   def order_ids=: (::Array[(::Order::Id | ::Integer | ::String)]) -> ::Array[::Order]?
   %a{pure} def last_order: () -> ::Order?
   def last_order=: (::Order?) -> ::Order?
-  def build_last_order: (?untyped attributes) ?{ (::Order) -> void } -> ::Order
-  def create_last_order: (?untyped attributes) ?{ (::Order) -> void } -> (::Order & ::Order::_Unsaved)
-  def create_last_order!: (?untyped attributes) ?{ (::Order) -> void } -> (::Order & ::Order::_Unsaved)
+  def build_last_order: (?untyped attributes) ?{ ((::Order & ::Order::_Unsaved)) -> void } -> (::Order & ::Order::_Unsaved)
+  def create_last_order: (?untyped attributes) ?{ ((::Order & ::Order::_Unsaved)) -> void } -> (::Order & ::Order::_Unsaved)
+  def create_last_order!: (?untyped attributes) ?{ ((::Order & ::Order::_Unsaved)) -> void } -> (::Order & ::Order::_Unsaved)
   def reload_last_order: () -> ::Order?
   def reset_last_order: () -> void
-  def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
+  def line_items: () -> ::LineItem::ActiveRecord_Associations_UnsavedCollectionProxy
   def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem])?
-  def line_item_ids: () -> ::Array[::Integer]
+  def line_item_ids: () -> ::Array[::Integer?]
   def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]?
   def comments: () -> ::Comment::ActiveRecord_Associations_CollectionProxy
   def comments=: (::Comment::ActiveRecord_Associations_CollectionProxy | ::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Array[::Comment]) -> (::Comment::ActiveRecord_Associations_CollectionProxy | ::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation | ::Array[::Comment])?

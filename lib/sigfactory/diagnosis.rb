@@ -94,6 +94,7 @@ module Sigfactory
       "ActiveRecord_Relation" => :relation,
       "ActiveRecord_AssociationRelation" => :relation,
       "ActiveRecord_Associations_CollectionProxy" => :proxy,
+      "ActiveRecord_Associations_UnsavedCollectionProxy" => :proxy,
       "_WhereChain" => :where_chain
     }.freeze #: Hash[String, Symbol]
 
@@ -382,7 +383,7 @@ module Sigfactory
           accepted.include?("::Symbol")
         elsif member.match?(/\A-?\d+\z/)
           accepted.include?("::Integer")
-        elsif (model = member[/\A(::.+)::ActiveRecord_(?:Relation|Associations_CollectionProxy)\z/, 1])
+        elsif (model = member[/\A(::.+)::ActiveRecord_(?:Relation|Associations_(?:Unsaved)?CollectionProxy)\z/, 1])
           query && accepted.include?(model)
         else
           false

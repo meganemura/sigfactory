@@ -206,25 +206,25 @@ class ::Order < ::ApplicationRecord
   alias remark? note?
   %a{pure} def customer: () -> ::Customer?
   def customer=: (::Customer?) -> ::Customer?
-  def build_customer: (?untyped attributes) ?{ (::Customer) -> void } -> ::Customer
-  def create_customer: (?untyped attributes) ?{ (::Customer) -> void } -> (::Customer & ::Customer::_Unsaved)
-  def create_customer!: (?untyped attributes) ?{ (::Customer) -> void } -> (::Customer & ::Customer::_Unsaved)
+  def build_customer: (?untyped attributes) ?{ ((::Customer & ::Customer::_Unsaved)) -> void } -> (::Customer & ::Customer::_Unsaved)
+  def create_customer: (?untyped attributes) ?{ ((::Customer & ::Customer::_Unsaved)) -> void } -> (::Customer & ::Customer::_Unsaved)
+  def create_customer!: (?untyped attributes) ?{ ((::Customer & ::Customer::_Unsaved)) -> void } -> (::Customer & ::Customer::_Unsaved)
   def reload_customer: () -> ::Customer?
   def reset_customer: () -> void
   def customer_changed?: () -> bool
   def customer_previously_changed?: () -> bool
   %a{pure} def coupon: () -> ::Coupon?
   def coupon=: (::Coupon?) -> ::Coupon?
-  def build_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> ::Coupon
-  def create_coupon: (?untyped attributes) ?{ (::Coupon) -> void } -> (::Coupon & ::Coupon::_Unsaved)
-  def create_coupon!: (?untyped attributes) ?{ (::Coupon) -> void } -> (::Coupon & ::Coupon::_Unsaved)
+  def build_coupon: (?untyped attributes) ?{ ((::Coupon & ::Coupon::_Unsaved)) -> void } -> (::Coupon & ::Coupon::_Unsaved)
+  def create_coupon: (?untyped attributes) ?{ ((::Coupon & ::Coupon::_Unsaved)) -> void } -> (::Coupon & ::Coupon::_Unsaved)
+  def create_coupon!: (?untyped attributes) ?{ ((::Coupon & ::Coupon::_Unsaved)) -> void } -> (::Coupon & ::Coupon::_Unsaved)
   def reload_coupon: () -> ::Coupon?
   def reset_coupon: () -> void
   def coupon_changed?: () -> bool
   def coupon_previously_changed?: () -> bool
-  def line_items: () -> ::LineItem::ActiveRecord_Associations_CollectionProxy
+  def line_items: () -> ::LineItem::ActiveRecord_Associations_UnsavedCollectionProxy
   def line_items=: (::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem]) -> (::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem])?
-  def line_item_ids: () -> ::Array[::Integer]
+  def line_item_ids: () -> ::Array[::Integer?]
   def line_item_ids=: (::Array[::Integer]) -> ::Array[::LineItem]?
   def pending?: () -> bool
   def pending!: () -> true?
@@ -1056,6 +1056,35 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def `<<`: (*(::Order | ::Array[::Order])) -> self?
   def push: (*(::Order | ::Array[::Order])) -> self?
   def concat: (*(::Order | ::Array[::Order])) -> self?
+end
+
+class ::Order::ActiveRecord_Associations_UnsavedCollectionProxy < ::Order::ActiveRecord_Associations_CollectionProxy
+  include ::Enumerable[(::Order & ::Order::_Unsaved)]
+
+  def any?: () -> bool | () { (::Order & ::Order::_Unsaved) -> untyped } -> bool | (untyped pattern) -> bool
+  def count: () { (::Order & ::Order::_Unsaved) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
+  def each: () { (::Order & ::Order::_Unsaved) -> void } -> ::Array[::Order & ::Order::_Unsaved] | () -> ::Enumerator[::Order & ::Order::_Unsaved, ::Array[::Order & ::Order::_Unsaved]]
+  def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order & ::Order::_Unsaved) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order & ::Order::_Unsaved, nil]
+  def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order & ::Order::_Unsaved]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order & ::Order::_Unsaved], nil]
+  def first: () -> (::Order & ::Order::_Unsaved)? | (::Integer) -> ::Array[::Order & ::Order::_Unsaved]
+  def first!: () -> (::Order & ::Order::_Unsaved)
+  def last: () -> (::Order & ::Order::_Unsaved)? | (::Integer) -> ::Array[::Order & ::Order::_Unsaved]
+  def last!: () -> (::Order & ::Order::_Unsaved)
+  def many?: () -> bool | () { (::Order & ::Order::_Unsaved) -> untyped } -> bool
+  def none?: () -> bool | () { (::Order & ::Order::_Unsaved) -> untyped } -> bool | (untyped pattern) -> bool
+  def one?: () -> bool | () { (::Order & ::Order::_Unsaved) -> untyped } -> bool | (untyped pattern) -> bool
+  def records: () -> ::Array[::Order & ::Order::_Unsaved]
+  def take: () -> (::Order & ::Order::_Unsaved)? | (::Integer) -> ::Array[::Order & ::Order::_Unsaved]
+  def take!: () -> (::Order & ::Order::_Unsaved)
+  def to_a: () -> ::Array[::Order & ::Order::_Unsaved]
+  def to_ary: () -> ::Array[::Order & ::Order::_Unsaved]
+  def select: (:id key, *:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark columns) -> ::Order::ActiveRecord_AssociationRelation | (*:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_selects]) -> untyped | () { (::Order & ::Order::_Unsaved) -> boolish } -> ::Array[::Order & ::Order::_Unsaved]
+  def pluck: [T1, T2] (:id column) -> ::Array[::Order::Id?] | [T1, T2, T3, T4, T5] (:customer_id column) -> ::Array[::Customer::Id?] | [T1, T2, T3, T4] (:coupon_id column) -> ::Array[::Integer?] | [T1, T2, T3, T4, T5, T6, T7, T8] (:status column) -> ::Array[("pending" | "paid" | "shipped")?] | [T1, T2, T3, T4, T5, T6, T7, T8, T9] (:total column) -> ::Array[::Money?] | [T1, T2, T3, T4, T5, T6, T7] (:placed_at column) -> ::Array[::ActiveSupport::TimeWithZone?] | [T1, T2, T3, T4, T5, T6] (:note | :remark column) -> ::Array[::String?] | [T1, T2, T3] (:created_at | :updated_at column) -> ::Array[::ActiveSupport::TimeWithZone?] | [T1] (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, :id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute, *:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute) -> ::Array[::Array[untyped]?] | [T1] (::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> ::Array[untyped] | [T1] (*:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads | ::Array[:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute | ::Order::sigfactory_reads]) -> ::Array[untyped]
+  def sum: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String | ::Arel::Nodes::Node | ::Arel::Attributes::Attribute column) -> untyped | [T] (?T initial_value) { (::Order & ::Order::_Unsaved) -> T } -> T
+  def find: (::Order::Id | ::Integer | ::String id) -> (::Order & ::Order::_Unsaved) | (::Array[::Order::Id | ::Integer | ::String] ids) -> ::Array[::Order & ::Order::_Unsaved] | (::Order::Id | ::Integer | ::String, ::Order::Id | ::Integer | ::String, *::Order::Id | ::Integer | ::String) -> ::Array[::Order & ::Order::_Unsaved] | () { (::Order & ::Order::_Unsaved) -> boolish } -> (::Order & ::Order::_Unsaved)?
+  def replace: (::Array[::Order]) -> ::Array[::Order & ::Order::_Unsaved]? | (::Order::ActiveRecord_Associations_CollectionProxy) -> (::Array[::Order & ::Order::_Unsaved] | ::Order::ActiveRecord_Associations_CollectionProxy)?
+  def delete: (*::Order | ::Order::Id | ::Integer | ::String) -> ::Array[::Order & ::Order::_Unsaved]?
+  def destroy: (*::Order | ::Order::Id | ::Integer | ::String) -> ::Array[::Order & ::Order::_Unsaved]?
 end
 
 interface ::Order::_WhereChain

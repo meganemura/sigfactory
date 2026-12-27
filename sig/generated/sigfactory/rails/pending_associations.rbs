@@ -1,0 +1,27 @@
+# Generated from lib/sigfactory/rails/pending_associations.rb with RBS::Inline
+
+module Sigfactory
+  # A foreign key constrains the saved row, not pending edits to the
+  # object. Use the key name rather than the receiver spelling: another
+  # local, an argument or a form can write to that same object.
+  module PendingAssociations
+    BULK: Array[Symbol]
+
+    SINGLE: Array[Symbol]
+
+    SENDS: Array[Symbol]
+
+    # : (Prism::Node?) -> String?
+    def self.key: (Prism::Node?) -> String?
+
+    # : (Prism::Node?) -> Array[String?]
+    def self.keys: (Prism::Node?) -> Array[String?]
+
+    # The nil key denotes a bulk write whose keys are unknown.
+    # : (Prism::CallNode) -> Array[String?]
+    def self.written: (Prism::CallNode) -> Array[String?]
+
+    # : (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String]) -> Hash[String, String]
+    def self.found: (Hash[String, String], Array[Facts::Model], ?unknown: bool, ?targets: Hash[String, String]) -> Hash[String, String]
+  end
+end

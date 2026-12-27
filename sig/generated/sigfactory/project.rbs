@@ -206,8 +206,6 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @overloads: DeclaredOverloads?
-
     @known: ^(String) -> bool
 
     @self_of: ^(String) -> String?
@@ -234,6 +232,8 @@ module Sigfactory
 
     @in_place: Hash[String, String]
 
+    @signed: Hash[String, String]
+
     @said_anew: Hash[String, String]
 
     @read_texts: Hash[String, String]
@@ -241,6 +241,8 @@ module Sigfactory
     @written_out: Hash[String, String]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
+
+    @overloads: DeclaredOverloads?
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -549,6 +551,12 @@ module Sigfactory
     # @rbs &block: () -> T
     # : [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
     def telling: [T] (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> T } -> T
+
+    # Has the checker read each named signature file as the text given
+    # (KeptInMemory). It stands until the next call.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def signing: (Hash[String, String]) -> void
 
     # Yields while the diagnostics hold the hints about a nil that a written
     # type leaves out (MissedNils), and gives what the block gave.
@@ -989,6 +997,10 @@ module Sigfactory
     # The conversions of a request's value that the rounds give a type.
     # : () -> Set[[Symbol, String]]
     def converted: () -> Set[[ Symbol, String ]]
+
+    # The signature texts that the checker reads in place of the files.
+    # : () -> Hash[String, String]
+    def signed: () -> Hash[String, String]
 
     # Has the checker give a conversion of a request's value its type in the
     # rounds (RequestConversions), for the ones named here with their key.

@@ -1378,6 +1378,7 @@ module Sigfactory
       @templates.each_value do |template|
         changed[template.checked] = template.text if @steep.targets.any? { _1.possible_source_file?(Pathname(template.checked)) }
       end
+      changed.merge!(@signed)
       # scarp reads the Steepfile of its folder, so the libraries the
       # project reads beyond the ones the file names go there.
       changed["Steepfile"] = @steepfile unless @steepfile == File.read(File.join(@root, "Steepfile"), encoding: "UTF-8")

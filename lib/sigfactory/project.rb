@@ -379,6 +379,7 @@ module Sigfactory
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
     # @rbs @setups: Hash[String, SetUp::Narrowed]
     # @rbs @in_place: Hash[String, String]
+    # @rbs @signed: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @read_texts: Hash[String, String]
     # @rbs @written_out: Hash[String, String]
@@ -513,6 +514,7 @@ module Sigfactory
       @missed_nils = false
       @setups = {}
       @in_place = {}
+      @signed = {}
       @said_anew = {}
       @read_texts = {}
       @written_out = {}
@@ -832,6 +834,17 @@ module Sigfactory
       reread
     end
 
+    # Has the checker read each named signature file as the text given
+    # (KeptInMemory). It stands until the next call.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def signing(texts)
+      return if @signed == texts
+
+      @signed = texts
+      reread
+    end
+
     # Yields while the diagnostics hold the hints about a nil that a written
     # type leaves out (MissedNils), and gives what the block gave.
     # @rbs asked: bool
@@ -1017,7 +1030,7 @@ module Sigfactory
 
       text = own_text(path)
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
-      return text unless path.end_with?(".rb")
+      return @signed.fetch(path, text) unless path.end_with?(".rb")
 
       text = @in_place.fetch(path) { @setups[path]&.text || text }
       text = with_picks(Project.literal_calls(text))
@@ -1642,6 +1655,7 @@ module Sigfactory
       @written_out = other.texts_written_out
       @picks = other.picked
       @conversions = other.converted
+      @signed = other.signed
       @service = held
       reread
       self
@@ -1696,6 +1710,10 @@ module Sigfactory
     # The conversions of a request's value that the rounds give a type.
     #: () -> Set[[Symbol, String]]
     def converted = @conversions
+
+    # The signature texts that the checker reads in place of the files.
+    #: () -> Hash[String, String]
+    def signed = @signed
 
     # Has the checker give a conversion of a request's value its type in the
     # rounds (RequestConversions), for the ones named here with their key.

@@ -83,9 +83,9 @@ class ::Tracking::Scan < ::Tracking::Record
   def scanned_at_for_database: () -> untyped
   %a{pure} def shipment: () -> ::Tracking::Shipment?
   def shipment=: (::Tracking::Shipment?) -> ::Tracking::Shipment?
-  def build_shipment: (?untyped attributes) ?{ (::Tracking::Shipment) -> void } -> ::Tracking::Shipment
-  def create_shipment: (?untyped attributes) ?{ (::Tracking::Shipment) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
-  def create_shipment!: (?untyped attributes) ?{ (::Tracking::Shipment) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def build_shipment: (?untyped attributes) ?{ ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def create_shipment: (?untyped attributes) ?{ ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
+  def create_shipment!: (?untyped attributes) ?{ ((::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)) -> void } -> (::Tracking::Shipment & ::Tracking::Shipment::_Unsaved)
   def reload_shipment: () -> ::Tracking::Shipment?
   def reset_shipment: () -> void
   def shipment_changed?: () -> bool

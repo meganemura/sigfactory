@@ -67,6 +67,9 @@ require_relative "signed_lists"
 require_relative "rails/earlier_values"
 require_relative "rails/model_lists"
 require_relative "rails/projected_scopes"
+require_relative "rails/pending_associations"
+require_relative "rails/kept_records"
+require_relative "refusals/kept_in_memory"
 require_relative "replaced_calls"
 require_relative "doubts/clear_exits"
 require_relative "class_tests"
@@ -1937,6 +1940,10 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
+      targets = {} #: Hash[String, String]
+      PendingAssociations.found(whole, facts.models, targets:).each { |member, path| found[Signatures::ASSOCIATION_WRITE + member] = path }
+      targets.each { |member, path| found[Signatures::ASSOCIATION_TARGET + member] = path }
+      KeptRecords.found(whole, facts.models).each { |member, path| found[Signatures::KEPT_RECORDS + member] = path }
       EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
       EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
       ModelLists.found(whole, facts.models.map(&:name)).each { |model, place| found[Signatures::LISTED + model] = place }
@@ -4719,7 +4726,9 @@ module Sigfactory
           target = association.model
           next if association.collection || target.nil?
 
-          found[[owner, association.name]] = association.held ? "::#{target}" : "::#{target}?"
+          reads = association.held ? "::#{target}" : "::#{target}?"
+          reads = "(::#{target} & #{Signatures.unsaved_interface(target)})?" if writer.pending_association?(model.name, association.name)
+          found[[owner, association.name]] = reads
         end
         found.reject! { |(name, method), _| name == owner && (model.replaced.key?(method) || declared.answers?(model.name, :instance, method) || writer.late(model.name, false, method)) }
       end
@@ -4884,6 +4893,18 @@ module Sigfactory
       gone.each { |path| File.delete(File.join(@root, path)) }
       remove_empty_directories
       (changed.keys + gone).sort
+    end
+
+    # sigfactory's signature files that say what an association may hold in
+    # memory, as a check reads them (KeptInMemory).
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, String]
+    def loaded_signatures(facts, written)
+      held = Signatures.loaded_reads(facts, written)
+      return {} if held.empty? && Signatures.memory_associations(written).empty?
+
+      written_signatures.filter_map { |path| (text = KeptInMemory.loaded(held_text(path).to_s, held)) && [path, text] }.to_h
     end
 
     # The first signature file that differs from what the facts and the
@@ -5929,7 +5950,7 @@ module Sigfactory
       delegations.concat(included_delegations(checked, facts, delegations))
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
-      readers_written = written_readers(facts, declared, writer)
+      readers_written = written_readers(Signatures.unsettled(facts, writes), declared, writer)
       readers = checked.flat_map { |path| Outline.attribute_readers(code_text(path), hooks: HOOKS) }
                        .to_h { |owner, name, variable| [[owner, name], variable] } #: Hash[[String, String], String]
       in_blocks = checked.flat_map { |path| Outline.block_defs(code_text(path), once: RUNS_ONCE).map { "#{path}:#{_1}" } }

@@ -2019,6 +2019,13 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def write_wanted: (Hash[String, String]) -> Array[String]
 
+    # sigfactory's signature files that say what an association may hold in
+    # memory, as a check reads them (KeptInMemory).
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, String]
+    def loaded_signatures: (Facts, Hash[String, String]) -> Hash[String, String]
+
     # The first signature file that differs from what the facts and the
     # outlines give, that is missing, or that they no longer give.
     # @rbs facts: Facts
