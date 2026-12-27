@@ -2,16 +2,21 @@
 
 module Sigfactory
   # Pure: the trees of the app's texts in, the names that a string of Ruby
-  # there may give a method once it runs as a file, out. Code from outside the app is
-  # taken to change no type (ClosedWorld::OUTSIDE), and a file that the app
+  # there may give a method once it runs as a file, out. Code from outside the
+  # app is taken to change no type (ClosedWorld::OUTSIDE), and a file that it
   # writes and then loads is no code from outside:
   #
   #   File.write(path, "class Order; def title = 1; end")
   #   load(path)
   #
   # It asks for the string alone and not for the way it takes to the file,
-  # since a text has more ways to write a file than a reader can list. A
-  # string put together from parts that say nothing by themselves is not seen.
+  # since a text has more ways to write a file than a reader can list. The
+  # string may be put together from parts that are no Ruby by themselves
+  # (`"class Order; " + "def title = 1; end"`), in one place or in many, so a
+  # part that opens a class or starts a def counts too (FRAGMENT). Once there is
+  # one, every other string that reads as a call may be another part of it.
+  # Not seen: a keyword that no text spells whole (`"de" + name`), but for
+  # parts that stand beside each other as literals.
   # A class that such a string opens may be any, so its names count on every
   # class: the methods it defines, calls, or spells, since a macro of the app
   # may define one by the name it is handed. Where it does more than that, as
@@ -35,11 +40,118 @@ module Sigfactory
     # What a string of code may write besides a method.
     WRITES: Array[Class]
 
+    # A name in a part of a string of code.
+    NAME: String
+
+    # What a string that is no Ruby by itself holds where it is a part of code
+    # that changes a class: a class or a module that opens on a line of its
+    # own, a def, or a definer that is called. A sentence has the words
+    # without the signs around them.
+    FRAGMENT: Regexp
+
+    # A part that ends where a name may go on in the next one, or that has one
+    # from a template or a format.
+    CUT: Regexp
+
+    # The calls that give a string another text, by which a name in it changes.
+    REWRITES: Array[Symbol]
+
     # The names, none where no string changes a class, and nil where one may
     # change more than methods of names that the text shows.
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> Array[String]?
     def self.names: (Array[Prism::Node]) -> Array[String]?
+
+    # The literals of a tree that hold a text: the outermost ones, since a line
+    # of a heredoc is a node of its own, and the calls that join literals to
+    # one text. A joined text that is no Ruby by itself is read by its parts.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.literals: (Prism::Node) -> Array[Prism::Node]
+
+    # The text of literals that `+`, `<<`, `concat`, or `join` puts together,
+    # nil where a part of it is no literal.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.joined: (Prism::Node?) -> String?
+
+    # The nodes whose text a call may change before it runs, where they stand
+    # or by the name that they are written to: a local in its own text, any
+    # other name in every text.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Prism::Node]
+    def self.rewritten: (Array[Prism::Node]) -> Set[Prism::Node]
+
+    # The names in a string that is no code by itself, where others open a
+    # class: a call with signs of code around what it is handed, and what a
+    # variable is given. A sentence is a row of calls to Ruby.
+    # @rbs text: String
+    # @rbs read: Read
+    # : (String, Read) -> Array[String]?
+    def self.beside: (String, Read) -> Array[String]?
+
+    # The names in one part of a string of code, nil where it may change more.
+    # A piece that the text does not give is read where its own literal stands,
+    # or comes from outside the project, so it counts here only as the name of
+    # a method: of a def, or for a macro that makes one. The class that opens
+    # may have any name, since the names of the methods count on every class.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs read: Read
+    # : (Array[Prism::Node], Read) -> Array[String]?
+    def self.partly: (Array[Prism::Node], Read) -> Array[String]?
+
+    # : (String | Symbol) -> bool
+    def self.part?: (String | Symbol) -> bool
+
+    # Whether a `new` may make an object of a class of the texts. The word
+    # stands in sentences too.
+    # @rbs node: Prism::CallNode
+    # @rbs read: Read
+    # : (Prism::CallNode, Read) -> bool
+    def self.makes?: (Prism::CallNode, Read) -> bool
+
+    # What the texts read of constants, for a part that writes one: a class
+    # that it opens again may then hold another value under a name that the
+    # class reads. And the classes that they open, and the methods that make a
+    # method by themselves.
+    class Read
+      # A call that makes a method by the name it is given.
+      MAKES: Regexp
+
+      @names: Set[Symbol]
+
+      @opened: Set[String]
+
+      @definers: Set[Symbol]
+
+      # @rbs trees: Array[Prism::Node]
+      # : (Array[Prism::Node]) -> void
+      def initialize: (Array[Prism::Node]) -> void
+
+      # @rbs name: Symbol
+      # : (Symbol) -> bool
+      def constant?: (Symbol) -> bool
+
+      # @rbs name: String
+      # : (String) -> bool
+      def opened?: (String) -> bool
+
+      # @rbs name: Symbol
+      # : (Symbol) -> bool
+      def definer?: (Symbol) -> bool
+
+      private
+
+      # Whether a node makes a method by a name that it does not write.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def makes?: (Prism::Node) -> bool
+
+      # The last name of a path.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String
+      def last: (Prism::Node) -> String
+    end
 
     # The string that a literal writes, with a name in place of each part that
     # the text does not give: one of a class (`class #{name}`), and one of a

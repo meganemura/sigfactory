@@ -31,6 +31,22 @@ class OutsideCodeTest < Minitest::Test
     assert_includes places(LOAD, "bin/make" => 'CODE = "class Box; def x = 2; end"').keys, ["lib/box.rb", 2], "in another text"
   end
 
+  # The string may lie in parts that are no Ruby by themselves.
+  def test_a_part_of_a_string_of_code_counts
+    [
+      'File.write(path, "class Box; " + "def x = 2; end")', 'File.write(path, ["class Box", "def x = 2", "end"].join("\n"))', 'File.write(path, "cl" + "ass Box; de" + "f x = 2; end")',
+      'io << "class Box\n"; io << "  def x(\n"; io << ") = 2\nend\n"', 'head = "class Box; "; File.write(path, head + "def #{name} = 2; end")', 'File.write(path, "class Box; def " + name + " = 2; end")',
+      'File.write(path, "class Box; def " + name); File.write(path, " = 2; end")', 'File.write(path, "class Box; alias x " + name)', 'File.write(path, [*head, "class Box", "@x = 2", "end"].join("\n"))',
+      'File.write(path, ["class Box", *rest].join("\n")); rest = ["make :x"]', 'File.write(path, "Box.define_method(:x) {" + body)', 'File.write(path, "class Box; def y = 2; end".sub("y", name))',
+      'CODE = "class Box; def y = 2; end"; File.write(path, CODE.tr("y", "x"))', 'File.write(path, ERB.new("class <%= name %>\n  def y = 2\nend\n").result)', 'File.write(path, "class Late < Box; def go = " + "Box.new(2); end")',
+      'File.write(path, format("class Box; def %s = 2; end", name))', 'File.write(path, "class Box; def %<name>s = 2; end" % { name: })', 'File.write(path, format("class %s; make :x; end", name))'
+    ].each { |line| assert_includes places("#{LOAD}#{line}\n").keys, ["lib/box.rb", 2], line }
+    assert_includes places("#{LOAD}HEAD = \"class Box; \"\n", "lib/tail.rb" => "TAIL = [\"  def x(\", \") = 2\"]\n").keys, ["lib/box.rb", 2], "in two texts"
+    ['File.write(path, ["class #{name} < Todos", "  def pick(one)", "    one", "  end", "end"].join("\n"))', 'File.write(path, "class Todos; " + "def pick(one) = one; end")',
+     'File.write(path, ["class #{name}", *rest]); puts "no such file: #{name}", "the new one", "Order.new(1)", "a = 1"', 'puts "unknown class #{name} in #{path}", "a def of its own", "class"',
+     '["class #{name}", "  def #{body}: (#{given}) -> void", "end"]'].each { |line| assert_empty places("#{LOAD}#{line}\n"), line }
+  end
+
   def test_other_strings_say_nothing
     ['puts "every class that you include"', 'puts "attr_reader #{name}: #{type}"', 'File.write(path, "Crate.config do |c|\n  c.rate = 2\nend\n")', "x = \"\\xFF class\"",
      'File.write(path, "class Todos; def pick(one) = one; end")'].each do |line|

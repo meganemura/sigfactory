@@ -27,5 +27,18 @@ CASES = [
   ["OC19 a written macro that is handed a name", "class A\n  def self.fill(name, value) = define_method(name) { value }\n  fill(:rate, 1)\n  def label = \"t\"\nend\nclass B < A; end\n#{W}File.write(P, \"class ::B; fill(:label, 1); end\")\nload(P)\n", "B.new.label", "::A#label"],
   ["OC20 a written call of a private method", "class A\n  def self.go = new.send(:keep, 1)\n  def kept = @kept\n  private\n  def keep(value) = @kept = value\nend\nclass B < A; end\nA.go\n#{W}File.write(P, \"class ::B; def run = tap { keep('s') }; end\")\nload(P)\n", "B.new.run.kept", "::A#kept"],
   ["OC21 a written new", "class C\n  def initialize(rate) = @rate = rate\n  def rate = @rate\n  def self.one = new(1)\nend\n#{W}File.write(P, \"class ::D; def self.run = ::C.new('s'); end\")\nload(P)\n", "D.run.rate", "::C#rate"],
-  ["OC22 a written initialize", "class C\n  def initialize(rate) = @rate = rate\n  def rate = @rate\n  def self.one = new(1)\nend\n#{W}File.write(P, \"class ::D < ::C; def initialize = super('s'); end\")\nload(P)\n", "D.new.rate", "::C#rate"]
+  ["OC22 a written initialize", "class C\n  def initialize(rate) = @rate = rate\n  def rate = @rate\n  def self.one = new(1)\nend\n#{W}File.write(P, \"class ::D < ::C; def initialize = super('s'); end\")\nload(P)\n", "D.new.rate", "::C#rate"],
+  ["OC23 a written class in two parts", "#{S}#{W}File.write(P, \"class B; \" + \"def title = 2; end\")\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC24 written lines", "#{S}#{W}LINES = [\"class B\", \"  def title(*)\", \"    2\", \"  end\", \"end\"]\nFile.write(P, LINES.join(\"\n\"))\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC25 a written name of a def apart", "#{S}#{W}def self.code(name) = \"class B; def \" + name + \" = 2; end\"\nFile.write(P, code(\"title\"))\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC26 parts that are appended", "#{S}#{W}File.open(P, \"w\") { |f| f << \"class B\n\"; f << \"def title(\"; f << \") = 2\nend\n\" }\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC27 keywords in two parts", "#{S}#{W}File.write(P, \"cla\" + \"ss B; de\" + \"f title = 2; end\")\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC28 a written name that a gsub gives", "#{S}#{W}File.write(P, \"class B; def NAME = 2; end\".gsub(\"NAME\", \"title\"))\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC29 a constant that a gsub changes", "#{S}#{W}CODE = <<~CODE\n  class B\n    def one_name = 2\n  end\nCODE\nFile.write(P, CODE.sub(\"one_name\", \"title\"))\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC30 a written alias in parts", "#{S}#{W}File.write(P, \"class B; def other = 2; \" + \"alias title other; end\")\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC31 a macro's name in a part", "class A\n  def self.fill(name, value) = define_method(name) { value }\n  fill(:rate, 1)\n  def label = \"t\"\nend\nclass B < A; end\n#{W}def self.wrap(body) = [\"class B\", body, \"end\"].join(\"\n\")\nFile.write(P, wrap(\"fill(:label, 1)\"))\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC32 a variable in a part", "class C\n  def initialize = @rate = 1\n  def rate = @rate\nend\n#{W}def self.wrap(body) = [\"class C\", \"def go\", body, \"self\", \"end\", \"end\"].join(\"\n\")\nFile.write(P, wrap(\"@rate = 's'\"))\nload(P)\n", "C.new.go.rate", "::C#rate"],
+  ["OC33 a template of code", "#{S}#{W}require \"erb\"\nFile.write(P, ERB.new(\"class B\n  def <%= 'ti' + 'tle' %> = 2\nend\n\").result)\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC34 a format of code", "#{S}#{W}File.write(P, format(\"class B; def %s = 2; end\", \"title\"))\nload(P)\n", "B.new.label", "::A#label"],
+  ["OC35 parts of other names", "#{S}#{W}File.write(P, \"class B; \" + \"def pick(one) = one; end\")\nload(P)\n", "B.new.label", "::A#label"]
 ].freeze
