@@ -2063,6 +2063,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
+      constructor_helpers(project, facts) if facts.check_tests && !facts.infer_types
       setup_lookups(project, facts) if facts.check_tests && !facts.infer_types
       written = written(project, facts, declarations(project))
       # An association that code may write in memory reads as a loaded record
@@ -2074,6 +2075,48 @@ module Sigfactory
       hints = [] #: Array[[Diagnostic, (Call | Read)?]]
       found = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
       (found + hints).reject { |row,| KeptInMemory.wider?(row.message) }
+    end
+
+    #: (Project, Facts) -> void
+    def constructor_helpers(project, facts)
+      files = ruby_texts(project).select { |path, text| path.start_with?("test/") && text.include?(".new") }
+      candidates = files.transform_values { SetUp.constructors(_1) }.reject { |_, rows| rows.empty? }
+      return if candidates.empty?
+
+      changes = {} #: Hash[String, String]
+      sources = @workspace.other_texts([]).values
+      rspec = facts.test_libraries.nil? || !!facts.test_libraries&.any? { _1.feature.include?("rspec") }
+      project.call_files(candidates.keys).each do |file|
+        calls = file["calls"] or next
+        candidates.fetch(file.fetch("path")).each do |owner, name, call|
+          target = call.receiver&.slice or next
+          next unless SetUp.single_helper_owner?(sources, owner)
+          next if SetUp.helper_stubbed?(sources, name, target, rspec:)
+          next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
+          sites = calls.select do |row|
+            row["method_name"] == "new" && row.dig("start", "line") == call.location.start_line &&
+              row.dig("start", "column") == call.location.start_character_column && row.dig("end", "line") == call.location.end_line &&
+              row.dig("end", "column") == call.location.end_character_column
+          end
+          site = sites.first
+          next unless sites.one? && site && site["kind"] == "typed" && site["receiver_type"] == "singleton(::#{target})"
+          next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
+
+          type = site["return_type"]
+          next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
+          next unless SetUp.ordinary_new?(facts, target)
+
+          path = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
+          original = changes[path] || text_of(path)
+          next unless original && original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n")
+
+          pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
+          next unless original.scan(pattern).one?
+
+          changes[path] = original.sub(pattern) { "#{Regexp.last_match(1)}#{type}" }
+        end
+      end
+      project.test_results(changes) unless changes.empty?
     end
 
     # A setup lookup can tell the checker what an instance variable

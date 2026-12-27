@@ -13,6 +13,109 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
+  def test_a_shared_setup_can_replace_the_constructor_or_the_helper
+    stubbed = ->(text, rspec = false) { Sigfactory::SetUp.helper_stubbed?([text], "meter", "Parcel::Meter", rspec:) }
+    assert stubbed.call("setup { Meter.stubs(:new) }")
+    assert stubbed.call("def setup; stub(:meter, nil); end")
+    assert stubbed.call("Meter.define_singleton_method(:allocate) { nil }")
+    assert stubbed.call("stub_const(Parcel, :Meter, replacement)")
+    assert stubbed.call('stub_const("Parcel::Meter", replacement)')
+    assert stubbed.call("Meter.stub(name, nil)")
+    assert stubbed.call("allow(Meter).to receive(:new)", true)
+    refute stubbed.call("receive(data)")
+    refute stubbed.call("<%= receive(data) %>")
+    assert stubbed.call("<%= receive(data) %>", true)
+    refute stubbed.call("Meter.stubs(:default)")
+    refute stubbed.call("stub_const(Parcel, :Other, replacement)")
+  end
+
+  def test_the_constructor_must_be_ordinary_on_the_parent_as_well
+    method = Struct.new(:name, :singleton)
+    space = Struct.new(:kind, :superclass, :extends, :defined_methods)
+    child = space.new("class", "Parent", [], [])
+    parent = space.new("class", nil, [], [])
+    facts = { "Child" => child, "Parent" => parent }
+    def facts.namespace(name) = self[name]
+
+    assert Sigfactory::SetUp.ordinary_new?(facts, "Child")
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Absent")
+    parent.defined_methods << method.new("new", true)
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
+    parent.defined_methods.clear
+    parent.extends << "Factory"
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
+    parent.extends.clear
+    parent.superclass = "Child"
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
+  end
+
+  def test_constructor_helpers_exclude_replacements_and_early_exits
+    helper = "def meter = Parcel::Meter.new"
+    rows = Sigfactory::SetUp.constructors(in_class(helper + "\n"))
+    assert_equal [["OrderTest", "meter"]], rows.map { |owner, name, _| [owner, name] }
+    ["def meter = Parcel.new { break 1 }", "def meter = Parcel.new if true",
+     "def meter; return 1 if flag; Parcel.new; end", "def meter = Parcel&.new",
+     helper + "; alias meter other", helper + "; define_method(:meter) { nil }",
+     helper + "; def meter = nil", helper + "; test('x') { stub(:meter, nil) }",
+     helper + "; test('x') { Parcel::Meter.stubs(:new) }"].each do |source|
+      assert_empty Sigfactory::SetUp.constructors(in_class(source + "\n")), source
+    end
+    text = "class Parcel::OrderTest < ActiveSupport::TestCase; end"
+    assert Sigfactory::SetUp.single_helper_owner?([text, in_class("")], "Parcel::OrderTest")
+    refute Sigfactory::SetUp.single_helper_owner?([text, text], "Parcel::OrderTest")
+    refute Sigfactory::SetUp.single_helper_owner?([text, "class Mine < Parcel::OrderTest; end"], "Parcel::OrderTest")
+  end
+
+  def test_a_helper_returning_one_constructor_call
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n", mode: "a")
+      File.write(File.join(dir, "app/services/parcel_meter.rb"), <<~RUBY)
+        class ParcelMeter
+          def weight = 1
+        end
+      RUBY
+      File.write(File.join(dir, "app/models/draft_contact.rb"), <<~RUBY)
+        class DraftContact < ApplicationRecord
+          self.table_name = "customers"
+        end
+      RUBY
+      File.write(File.join(dir, "test/parcel_meter_test.rb"), <<~RUBY)
+        require "test_helper"
+        class ParcelMeterTest < ActiveSupport::TestCase
+          def meter = ParcelMeter.new
+          def other
+            return "text" if rand > 0.5
+            ParcelMeter.new
+          end
+          test "weight" do
+            copy = meter
+            copy.weight
+            copy.weigth
+            other.upcase
+          end
+          def unsaved_contact = DraftContact.new
+          test "a new record" do
+            draft = unsaved_contact
+            draft.nme
+          end
+          def extended_customer = Customer.new
+          test "an extended class" do
+            extended_customer.nme
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/parcel_meter_test.rb")
+      assert_match(/parcel_meter_test\.rb:11:.*ParcelMeter.*weigth/, out, err)
+      refute_match(/parcel_meter_test\.rb:(10|12):/, out, err)
+      assert_match(/parcel_meter_test\.rb:17:.*DraftContact.*_Unsaved.*nme/, out, err)
+      signature = File.read(File.join(dir, "sig/sigfactory/parcel_meter_test.rbs"))
+      refute_match(/parcel_meter_test\.rb:21:/, out, err)
+      assert_match(/def unsaved_contact: .* -> untyped$/, signature)
+    end
+  end
+
   def test_a_second_write_rules_out_a_fixture_lookup
     set = "@order = orders(:paid)\n"
     assert_equal ["@order"], Sigfactory::SetUp.lookups(set + "@orders = []").keys
