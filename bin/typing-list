@@ -4,7 +4,7 @@
 # One private JSON document for a batch of handwritten signatures. The
 # inventory is the one stats counts. Saved decisions explain what stopped
 # inference but do not tell us whether a handwritten signature filled a gap.
-require_relative "../lib/sigfactory"
+require_relative "../lib/sigfactory" unless $PROGRAM_NAME == __FILE__ && ARGV.first == "--next"
 require "digest"
 require "json"
 

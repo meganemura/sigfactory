@@ -78,7 +78,7 @@ Keep the private baseline list unchanged. Request one batch at a time.
 
 ```sh
 touch "$work/notes.jsonl"
-bundle exec ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
+ruby "$tools/typing-list" --next "$work/list.json" "$work/notes.jsonl"
 ```
 
 Read the returned bodies, candidate callers and reasons. The batch stays
