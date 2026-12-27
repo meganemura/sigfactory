@@ -39,6 +39,12 @@ regenerated afterwards, with 32 new diagnostics. The writer kept nilable instanc
 controllers and mailers. A separate reader found no wrong type in 30 promised positions, with one
 undecided. Leak analysis flagged 97 of 110.
 
+A second application was typed with 8 minutes of writing, after its baseline and before one
+regeneration. It went from 249 to 789 of 927 places, then 743 after removals, with no new diagnostic. Before
+the removals 30 of 32 new diagnostics were private or protected methods declared as public. A separate reader
+found 3 of 30 promised positions wrong, one reached by the application and two only by tests. Baseline and
+regeneration took about 32 minutes of that run.
+
 On the final signatures of the first trial, leak analysis found an open leak on 106 of
 the 127 promised positions that had a reason before.
 
