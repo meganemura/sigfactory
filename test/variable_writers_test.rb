@@ -58,6 +58,11 @@ class VariableWritersTest < Minitest::Test
         assert Sigfactory::Outline.zone_list_safe?("#{call}.map(&:name)"), call
       end
     end
+    ["method(:all)", "public_method('all')"].product(["dup", "clone"], ["call", "[]", "==="]).each do |lookup, copy, send|
+      bound = "ActiveSupport::TimeZone.#{lookup}"
+      refute Sigfactory::Outline.zone_list_safe?("#{bound}.#{copy}.#{send}().unshift(zone)")
+      assert Sigfactory::Outline.zone_list_safe?("#{bound}.#{send}().#{copy}.unshift(zone)")
+    end
     list = "::ActiveSupport::TimeZone.all"
     ["unshift(other)", "push(other)", "append(other)", "replace([other])", "insert(0, other)",
      "map! { other }", "concat(zones)", "send(:push, other)", "to_a.clear", "each {}.clear"].each do |call|

@@ -45,12 +45,20 @@ module Sigfactory
 
         node.receiver
       end.to_set
+      # A copy of the bound Method still returns the shared array.
+      # Only a query on its invocation result protects the list.
+      invoked = queries.filter_map do |query|
+        next unless query.is_a?(Prism::CallNode) && %i[call [] ===].include?(query.name)
+
+        query.receiver
+      end.to_set
       nodes.all? do |node|
         next true unless node.is_a?(Prism::CallNode)
 
         sent = %i[send public_send __send__ method public_method].include?(node.name) && literal_name(node.arguments&.arguments&.first) == "all"
         next true unless node.name == :all || sent
-        next true if queries.include?(node)
+        safe = %i[method public_method].include?(node.name) ? invoked : queries
+        next true if safe.include?(node)
 
         # A parenthesized or conditional receiver can still name the
         # shared list. Look inside the receiver, not at its outer node.
