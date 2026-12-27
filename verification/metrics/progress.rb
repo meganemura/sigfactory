@@ -90,7 +90,7 @@ module Dashboard
         <p class="mission">sigfactory reads your Rails app and writes type signatures (RBS). Use them to check queries before they run.</p>
         <div class="example">
           <pre>Order.where(<mark>staus</mark>: "paid")</pre>
-          <p>The Shop app has a <code>status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.</p>
+          <p>The Shop app has a <code class="correct">status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.</p>
         </div>
         <div class="actions">
           <a href="./learn/the-typo.html">See the error in Shop →</a>
