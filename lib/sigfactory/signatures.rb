@@ -8209,7 +8209,7 @@ module Sigfactory
     # A type that can also be nil. untyped already can.
     # @rbs type: String
     #: (String) -> String
-    def self.optional(type) = type == "untyped" || type.match?(/\A::[\w:]+\?\z/) ? type : "#{group(type)}?"
+    def self.optional(type) = type == "untyped" || type.match?(/\A[\w:]+\?\z/) ? type : "#{group(type)}?"
 
     # @rbs type: String
     #: (String) -> String
