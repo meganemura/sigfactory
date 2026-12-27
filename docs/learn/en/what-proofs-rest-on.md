@@ -1,5 +1,5 @@
 ---
-title: "More Lean · Extra 6: What a proof rests on"
+title: "sigfactory Case 6: What a proof rests on"
 ---
 
 ::: summary In this chat
@@ -22,7 +22,7 @@ theorem free (price : Nat) :
 warning: declaration uses `sorry`
 ```
 
-**Sora**: That is the `sorry` warning from chat 11.
+**Sora**: That is the `sorry` warning from [chat 11 (reading Lean theorems)](reading-lean.md).
 
 **Haru**: One more. An **axiom** says "take this as true, without a proof".
 
@@ -41,11 +41,6 @@ theorem impossible : 2 + 2 = 5 := by
 **Sora**: What?
 
 **Haru**: "If 1 = 2, then 2 + 2 = 5" is not wrong. What is wrong is the ground it stands on.
-
-::: big
-Ask what
-it rests on
-:::
 
 ## 2. Ask for the ground
 
@@ -72,7 +67,7 @@ it rests on
 ::: unpin
 :::
 
-**Haru**: Let's ask about the theorem of extra 2, and about the real theorem behind extra 5.
+**Haru**: Let's ask about the theorem of [withdrawal](take-types-back.md), and about the real theorem behind [your code](your-code-in-lean.md).
 
 ```
 'Removal.run_is_greatest' depends on
@@ -111,12 +106,12 @@ theorem current_user_is_optional :
 
 **Haru**: `native_decide` says "compile it, and compute the answer fast". The last line marks that we trust that answer without a proof.
 
-**Sora**: Is that different from `decide +kernel` in extra 1?
+**Sora**: Is that different from `decide +kernel` in [a contract](prove-a-contract.md)?
 
 **Haru**: There, the **kernel** of Lean computes it. The kernel is the small core of Lean that checks each step of a proof.
 With `native_decide`, you also trust the compiler, which is much larger.
 
-**Haru**: The checking of the sample shop app in extra 3 is like that too. The command `#guard` runs the function without the kernel.
+**Haru**: The checking of the sample shop app in [checking results](check-the-answer.md) is like that too. The command `#guard` runs the function without the kernel.
 
 | How | What you trust |
 | --- | --- |
@@ -133,7 +128,7 @@ With `native_decide`, you also trust the compiler, which is much larger.
 
 **Sora**: So if the ground is clean, I can relax?
 
-**Haru**: One thing is left. Do you remember what we said in chat 11?
+**Haru**: One thing is left. In [chat 11 (reading Lean theorems)](reading-lean.md), Lean checked the proof. What was left for us to read?
 
 **Sora**: "People read the claim."
 
@@ -141,13 +136,8 @@ With `native_decide`, you also trust the compiler, which is much larger.
 
 **Sora**: Then... the theorem fits nothing. You have a proof, and it is empty.
 
-**Haru**: It really happened. When we wrote the theorem behind extra 5, one premise was too strong. No run of any code could meet it, and Lean still accepted the proof.
+**Haru**: It really happened. When we wrote the theorem behind [your code](your-code-in-lean.md), one premise was too strong. No run of any code could meet it, and Lean still accepted the proof.
 We noticed it when we read the theorem again. Now the premise speaks only about the places that are really in the program.
-
-::: big accent
-Beware of an
-empty promise
-:::
 
 **Sora**: Lean checks that it is right. People check that it means something.
 
@@ -155,7 +145,7 @@ empty promise
 
 ## 5. All of it in one place
 
-**Haru**: Let's take the table of chat 12, and add what we saw in these extra chats.
+**Haru**: Let's take the table of [chat 12 (what is proved)](what-is-proved.md), and add what we saw in these case studies.
 
 ::: pin
 | Proved in Lean | About which world |
@@ -175,7 +165,7 @@ empty promise
 | The facts of the app are read correctly | Tests |
 | Ruby code is read correctly into the form of a model | Tests, and checked answers |
 | The Ruby rules that normally choose the types of your own code | Tests and probes |
-| The `interface` rule (chat 9) | Tests |
+| The `interface` rule in [chat 9 (argument types)](what-it-needs.md) | Tests |
 | The RBS parser and the type checker | We trust them |
 | The RBS of your app | Lean does not see it |
 :::
@@ -191,7 +181,7 @@ empty promise
 
 ## 6. Run it yourself
 
-**Haru**: The code of these extra chats is one file.
+**Haru**: The code of these case studies is one file.
 
 - [Run it in your browser](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean). There is nothing to install.
 - If you have [Lean](https://lean-lang.org/install/), run this in the repository of sigfactory.
@@ -203,7 +193,7 @@ $ lean \
   verification/lean/Withdrawal.lean
 ```
 
-**Haru**: The first one prints the answers of `#eval` and `#print axioms`. The second one is the real file behind extra 2. If it says nothing, it passed.
+**Haru**: The first one prints the answers of `#eval` and `#print axioms`. The second one is the real file behind [withdrawal](take-types-back.md). If it says nothing, it passed.
 
 **Sora**: I will change a number in a theorem and watch Lean refuse it.
 
@@ -216,7 +206,7 @@ $ lean \
 - Say what is proved together with the world it is about.
 :::
 
-**Haru**: That was the last extra chat on Lean. For more, there is [the document on verification](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md), and there are [the Lean files](https://github.com/meganemura/sigfactory/tree/main/verification/lean).
+**Haru**: That was the last case study. For more, there is [the document on verification](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md), and there are [the Lean files](https://github.com/meganemura/sigfactory/tree/main/verification/lean).
 
 **Sora**: I like the word "proved" more than I did before.
 

@@ -96,4 +96,4 @@ read reaches it.
 
 **Haru**: That's a separate promise. The checker found no call to `read`. Let's find out who calls it and what they pass in.
 
-**Haru**: For more, try [more RBS](bot-and-top.md) or [the Lean proofs](prove-a-contract.md).
+**Haru**: For more, try [RBS Basics](rbs-first.md) or [Lean Basics](lean-first.md).

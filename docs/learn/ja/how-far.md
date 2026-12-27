@@ -22,9 +22,7 @@ title: "これから 第13話: 今どこまで来た?"
 | Lobsters | 355 / 1,623 | 21.9% |
 | Writebook | 157 / 864 | 18.2% |
 
-::: note
-日本時間 2026 年 12 月 23 日の[公式計測](https://github.com/meganemura/sigfactory/blob/targets/generation.jsonl)。コミットは [ccfd339](https://github.com/meganemura/sigfactory/commit/ccfd339a8f0aeb8b096812738948279a487d3ddd)。一部しか計れなかったアプリは除いたよ。[プロジェクトのページ](../../ja/)にある新しい結果のうち、速報値はまだレビューを待っているよ。
-:::
+**ハル**: 日本時間 2026 年 12 月 23 日の[公式計測](https://github.com/meganemura/sigfactory/blob/targets/generation.jsonl)。コミットは [ccfd339](https://github.com/meganemura/sigfactory/commit/ccfd339a8f0aeb8b096812738948279a487d3ddd)。一部しか計れなかったアプリは除いたよ。[プロジェクトのページ](../../ja/)にある新しい結果のうち、速報値はまだレビューを待っているよ。
 
 **ソラ**: テストもアプリに入るの?
 

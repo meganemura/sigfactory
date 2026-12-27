@@ -40,12 +40,7 @@ sigfactory does not know what is in `@order`, so it does not know if `@order.not
 **Haru**: A person reads it that way. But a name is not a promise.
 Somebody could pass only the number of the order.
 
-**Haru**: This is the **`untyped`** from chat 3. sigfactory does not say that your code is wrong. It says that it did not check here.
-
-::: big
-It says what
-it did not check
-:::
+**Haru**: This is the **`untyped`** from [chat 3 (reading RBS)](reading-rbs.md). sigfactory does not say that your code is wrong. It says that it did not check here.
 
 ## 2. Tell it one thing
 
@@ -107,7 +102,7 @@ Once it knows one thing, it can check what comes after it.
 
 **Sora**: What if the RBS that I wrote is wrong?
 
-**Haru**: Where it can check, it tells you that the code and the RBS do not fit, as in chat 2.
+**Haru**: Where it can check, it tells you that the code and the RBS do not fit, as in [chat 2 (type basics)](what-is-a-type.md).
 It also tells you when your RBS does not fit the running app, for example when you wrote a method that does not exist.
 
 **Sora**: What if sigfactory writes the same method?
@@ -146,7 +141,7 @@ GiftCoupon answer orders
 **Haru**: That is not the plan. The goal is that a person writes almost nothing.
 
 **Haru**: sigfactory can also find types in the code itself. That part is still off by default.
-We will talk about it in [chat 8](your-own-code.md).
+We will talk about it in [chat 8 (type inference)](your-own-code.md).
 
 ::: summary What Sora learned
 - `untyped` means "I do not know". sigfactory tells you which places it did not check.

@@ -84,10 +84,6 @@ note.upcase if note
 
 **Haru**: Steep reads `if note`, and understands that `note` is not `nil` there.
 
-::: big
-It may be nil
-:::
-
 ## 3. untyped means "I do not know"
 
 **Sora**: And the last one, `untyped`?
@@ -102,9 +98,13 @@ It may be nil
 
 **Haru**: Right. And a value that you take out of an `untyped` value is `untyped` too. Nobody checks what comes after it either.
 
-::: note
-If you know TypeScript: `String?` is `string | null`, a `?` in front is an optional parameter, and `untyped` is close to `any`. Types in a separate file are like a `.d.ts`.
-:::
+**Sora**: I’ve seen `?` in TypeScript. Does it mean I can leave something out?
+
+**Haru**: Yes, when it comes before a parameter type. After a type, as in `String?`, it’s closer to TypeScript’s `string | null`.
+
+**Sora**: And is `untyped` like `any`?
+
+**Haru**: Pretty close. Keeping the types in another file is also like using a `.d.ts` file in TypeScript.
 
 **Haru**: `untyped` is easy to write. But the more you have, the fewer mistakes a type checker finds. It comes back in every chat from here on.
 
@@ -148,6 +148,6 @@ def name_was: () -> String?
 
 **Sora**: :ok:
 
-**Haru**: RBS has more to say than this. The [extra chats](bot-and-top.md) are about that, and they can wait.
+**Haru**: RBS has more to say than this. The [RBS Basics](rbs-first.md) are about that, and they can wait.
 
 **Haru**: Let's put it in your own app, in [the next chat](your-app.md).

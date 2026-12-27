@@ -1,5 +1,5 @@
 ---
-title: "Lean 発展編 6: 証明が立っている土台"
+title: "sigfactory 実例 6: 証明が立っている土台"
 ---
 
 ::: summary この話の内容
@@ -22,7 +22,7 @@ theorem free (price : Nat) :
 warning: declaration uses `sorry`
 ```
 
-**ソラ**: 第11話の、`sorry` の警告だ。
+**ソラ**: [第11話（Leanの定理の読み方）](reading-lean.md)の、`sorry` の警告だ。
 
 **ハル**: もう 1 つ。`axiom` は **公理(axiom)**。「証明なしで、正しいことにする」という宣言。
 
@@ -41,10 +41,6 @@ theorem impossible : 2 + 2 = 5 := by
 **ソラ**: えっ。
 
 **ハル**: 「1 = 2 が正しいなら、2 + 2 = 5」は、間違っていないからね。間違っているのは、土台のほう。
-
-::: big
-土台を聞こう
-:::
 
 ## 2. 土台を聞く
 
@@ -71,7 +67,7 @@ theorem impossible : 2 + 2 = 5 := by
 ::: unpin
 :::
 
-**ハル**: 発展編 2 の定理と、発展編 5 の本物の定理にも聞いてみよう。
+**ハル**: [型の取り消し](take-types-back.md) の定理と、[自分のコード](your-code-in-lean.md) の本物の定理にも聞いてみよう。
 
 ```
 'Removal.run_is_greatest' depends on
@@ -110,12 +106,12 @@ theorem current_user_is_optional :
 
 **ハル**: `native_decide` は、「コンパイルして、速く計算して確かめて」。計算の答えを、証明なしで信じるという印がつく。
 
-**ソラ**: 発展編 1 の `decide +kernel` とは違うの?
+**ソラ**: [契約の証明](prove-a-contract.md) の `decide +kernel` とは違うの?
 
 **ハル**: あちらは、Lean の **カーネル(kernel)** が計算する。カーネルは、証明を 1 歩ずつ確かめる、Lean の中心の小さな部分。
 `native_decide` は、もっと大きなコンパイラまで信じることになる。
 
-**ハル**: 発展編 3 の、Shop アプリの答え合わせもそう。`#guard` という命令で、カーネルを通さずに関数を動かしている。
+**ハル**: [答え合わせ](check-the-answer.md) の、Shop アプリの答え合わせもそう。`#guard` という命令で、カーネルを通さずに関数を動かしている。
 
 | やり方 | 信じるもの |
 | --- | --- |
@@ -132,7 +128,7 @@ theorem current_user_is_optional :
 
 **ソラ**: 土台がきれいなら、安心?
 
-**ハル**: もう 1 つ残っている。第11話で言ったこと、覚えている?
+**ハル**: もう 1 つ残っている。[第11話（Leanの定理の読み方）](reading-lean.md)では、Lean が証明を調べてくれたね。人が読むのはどこだった?
 
 **ソラ**: 「人は主張を読む」。
 
@@ -140,12 +136,8 @@ theorem current_user_is_optional :
 
 **ソラ**: ……何にも当てはまらない定理になる。証明はできるのに、中身は空っぽ。
 
-**ハル**: 本当にあったんだ。発展編 5 の定理を作っているとき、前提の 1 つが強すぎて、どう動かしても成り立たなかった。Lean は合格と言っていた。
+**ハル**: 本当にあったんだ。[自分のコード](your-code-in-lean.md) の定理を作っているとき、前提の 1 つが強すぎて、どう動かしても成り立たなかった。Lean は合格と言っていた。
 定理を読み直して気づき、「プログラムの中に実際に書いてあるところだけ」に直した。
-
-::: big accent
-空の約束に注意
-:::
 
 **ソラ**: Lean は「正しいか」を見て、「意味があるか」は人が見る。
 
@@ -153,7 +145,7 @@ theorem current_user_is_optional :
 
 ## 5. 全部まとめると
 
-**ハル**: 第12話の表を、発展編で見たことに合わせて、くわしくしよう。
+**ハル**: [第12話（証明できた範囲）](what-is-proved.md)の表を、実例集で見たことに合わせて、くわしくしよう。
 
 ::: pin
 | Lean で証明したこと | どの世界の話か |
@@ -173,7 +165,7 @@ theorem current_user_is_optional :
 | アプリの事実(facts)を正しく読む | テスト |
 | Ruby のコードを、模型の形に正しく読み取る | テスト、答え合わせ |
 | 自分のコードの型を、ふだん決めている Ruby の決まり | テストとプローブ |
-| `interface` の決まり(第9話) | テスト |
+| [第9話（引数に必要な型）](what-it-needs.md)の `interface` の決まり | テスト |
 | RBS のパーサと型チェッカー | 信じて使う |
 | ソラのアプリの RBS | Lean は見ていない |
 :::
@@ -189,7 +181,7 @@ theorem current_user_is_optional :
 
 ## 6. 自分で動かす
 
-**ハル**: 発展編のコードは、ファイルが 1 つあれば動く。
+**ハル**: 実例集のコードは、ファイルが 1 つあれば動く。
 
 - [ブラウザで動かす](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean)。何も入れなくていい。
 - 手元に [Lean](https://lean-lang.org/install/) があるなら、sigfactory のリポジトリで、次のように。
@@ -201,7 +193,7 @@ $ lean \
   verification/lean/Withdrawal.lean
 ```
 
-**ハル**: 1 つ目は、`#eval` と `#print axioms` の答えを出す。2 つ目は、発展編 2 の本物。何も言わなければ合格だよ。
+**ハル**: 1 つ目は、`#eval` と `#print axioms` の答えを出す。2 つ目は、[型の取り消し](take-types-back.md) の本物。何も言わなければ合格だよ。
 
 **ソラ**: 定理の数字を変えて、断られるところも見てみる。
 
@@ -214,7 +206,7 @@ $ lean \
 - 「何を証明したか」は、「どの世界の話か」と合わせて言う。
 :::
 
-**ハル**: Lean の発展編は、ここまで。もっと知りたくなったら、[検証の文書(英語)](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md) と [Lean のファイル](https://github.com/meganemura/sigfactory/tree/main/verification/lean) へどうぞ。
+**ハル**: sigfactory の実例集は、ここまで。もっと知りたくなったら、[検証の文書(英語)](https://github.com/meganemura/sigfactory/blob/main/docs/verified-rbs-generation.md) と [Lean のファイル](https://github.com/meganemura/sigfactory/tree/main/verification/lean) へどうぞ。
 
 **ソラ**: 「証明した」って言葉、前より好きになった。
 

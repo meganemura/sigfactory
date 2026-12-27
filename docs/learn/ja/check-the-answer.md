@@ -1,5 +1,5 @@
 ---
-title: "Lean 発展編 3: Ruby の答えを Lean が確かめる"
+title: "sigfactory 実例 3: Ruby の答えを Lean が確かめる"
 ---
 
 ::: summary この話の内容
@@ -17,10 +17,6 @@ Lean で証明したのは、Lean で書いた `run`。でも、型を引っこ�
 **ソラ**: 正しい答え。
 
 **ハル**: それなら、プログラムのほうは調べずに、出てきた答えを調べればいい。
-
-::: big
-答えを確かめる
-:::
 
 **ソラ**: 計算問題の、答え合わせだ。どう解いたかは見ない。
 
@@ -126,10 +122,6 @@ flowchart TB
 **ハル**: それから、わざと間違えた答えも渡す。型を選ぶところなら、1 つ余分に足した答え、1 つ足りない答え、型を空にした答え。
 それが `true` になったら、テストは失敗する。
 
-::: big accent
-だめな答えも試す
-:::
-
 ## 5. いつ、だれのところで動く?
 
 **ソラ**: わたしが `sigfactory rbs` を動かすたびに、Lean が答え合わせをするの?
@@ -170,9 +162,7 @@ sigfactory を変えるたびに、CI が Shop アプリの RBS を作って、�
 
 **ハル**: そう。Lean に渡す前の写し間違いは、Lean には見えない。だから、そこはテストで確かめている。
 
-::: note
-本物は、[選ぶところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Candidates.lean)、[引っこめるところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean)、[書くところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Emission.lean) の 3 つのファイル。Ruby から渡すところは [selection.rb](https://github.com/meganemura/sigfactory/blob/main/verification/lean/selection.rb) にある。
-:::
+**ハル**: 本物は、[選ぶところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Candidates.lean)、[引っこめるところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Withdrawal.lean)、[書くところ](https://github.com/meganemura/sigfactory/blob/main/verification/lean/Emission.lean) の 3 つのファイル。Ruby から渡すところは [selection.rb](https://github.com/meganemura/sigfactory/blob/main/verification/lean/selection.rb) にある。
 
 ::: summary ソラのまとめ
 - 大きなプログラムを証明するかわりに、出てきた答えを、証明した小さな係に確かめさせる。

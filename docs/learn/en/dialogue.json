@@ -18,11 +18,20 @@
     "how-far.md",
     "the-road.md",
     "a-promise.md",
+    "rbs-first.md",
+    "rbs-check.md",
+    "rbs-shapes.md",
     "bot-and-top.md",
     "anything.md",
     "interfaces.md",
     "self.md",
     "tuples-and-records.md",
+    "lean-first.md",
+    "lean-functions.md",
+    "lean-claims.md",
+    "lean-steps.md",
+    "lean-cases.md",
+    "lean-induction.md",
     "prove-a-contract.md",
     "take-types-back.md",
     "check-the-answer.md",
@@ -30,7 +39,9 @@
     "your-code-in-lean.md",
     "what-proofs-rest-on.md"
   ],
-  "articles": ["for-rbs-users.md"],
+  "articles": [
+    "for-rbs-users.md"
+  ],
   "cast": {
     "Sora": {
       "side": "right"
@@ -39,6 +50,10 @@
       "side": "left",
       "color": "#5856d6",
       "stickers": "foreman"
+    },
+    "Mina": {
+      "side": "right",
+      "color": "#51469c"
     }
   }
 }

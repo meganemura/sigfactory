@@ -3,7 +3,7 @@ title: "How it works · Chat 8: Types for your own code"
 ---
 
 ::: summary In this chat
-In chat 5, Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
+In [chat 5 (reducing untyped)](unknowns.md), Sora wrote the RBS of a class by hand. This time sigfactory finds the types in the code, so nobody has to write them.
 :::
 
 ## 1. Start with what you know
@@ -26,7 +26,7 @@ end
 ```
 :::
 
-**Haru**: With only the skeleton from chat 6, every return value is `untyped`.
+**Haru**: With only the skeleton from [chat 6 (the running app)](the-running-app.md), every return value is `untyped`.
 But you can tell some of them from the code.
 
 **Sora**: `title` is a string!
@@ -38,11 +38,6 @@ But you can tell some of them from the code.
 **Haru**: And next?
 
 **Sora**: `wide?` compares numbers, so it is `true` or `false`.
-
-::: big
-Know one,
-know the next
-:::
 
 **Haru**: sigfactory does the same.
 It writes the types it knows, and asks the type checker again, until nothing new comes out.
@@ -102,11 +97,6 @@ But in Ruby code with no types, somebody may put `"L"` there, and it may work we
 **Haru**: If we forget to list something, it gets through.
 A new rule lists the code that we checked to be safe. Anything else is `untyped`.
 Some of the older rules still list the dangerous forms.
-
-::: big accent
-Not known?
-It does not pass
-:::
 
 ## 3. Collect the failures
 
