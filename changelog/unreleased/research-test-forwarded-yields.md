@@ -1,0 +1,1 @@
+- With test checking and inference enabled, a test helper that passes a block argument straight through with `yield it` can now expose missing methods and required arguments at the call in the test.

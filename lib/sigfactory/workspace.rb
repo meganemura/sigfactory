@@ -7016,7 +7016,7 @@ module Sigfactory
         decisions = without_followers(decisions, unbodied, ruled, bodied, around, &hinted) if unbodied && !bodied.empty?
       end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
-      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, &hinted) if check
+      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, yielding_texts, tests: facts.check_tests, &hinted) if check
       if check
         exits = lambda do |tried, places|
           project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))
@@ -7893,17 +7893,42 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
     # @rbs read: Hash[String, [Array[BlockTypes::Found], String]] -- as BlockTypes reads each text that yields
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks(decisions, ruled, methods, results, texts, writer, project, doubted, calls, notes, read, &check)
+    #: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], tests: bool) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks(decisions, ruled, methods, results, texts, writer, project, doubted, calls, notes, read, tests:, &check)
       return decisions if read.empty?
 
       known = check.call(decisions).to_set { [_1.path, _1.line, _1.column, _1.id] }
-      left = handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read)
+      wrappers = {} #: Hash[[String, String], Array[String]]
+      left = handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read, tests ? wrappers : nil)
       scopes = texts.transform_values { NewLines.scopes(_1) }
       until left.empty?
         tried = decisions.with(blocks: left)
         more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?([_1.path, _1.line, _1.column, _1.id]) }
-        return tried if more.empty?
+        if more.empty?
+          # Keep the source independent of the wrapper. A missing
+          # method or argument in a test can be precisely what the
+          # class of the block parameter reveals.
+          extra = wrappers.filter_map do |(owner, name), sources|
+            next unless sources.one? && left.none? { !_1.singleton && _1.owner == owner && _1.name == name }
+
+            type = BlockTypes.forwarded_class(sources.fetch(0), left) or next
+            Results::Block.new(owner: owner, name: name, singleton: false, types: [type])
+          end
+          return tried if extra.empty?
+
+          forwarded = tried.with(blocks: left + extra)
+          accepted = check.call(forwarded).all? do |row|
+            next true if NewLines::UNREACHED.include?(row.id) || known.include?([row.path, row.line, row.column, row.id])
+
+            row.path.start_with?("test/") && row.path.end_with?("_test.rb") &&
+              %w[Ruby::NoMethod Ruby::InsufficientPositionalArguments].include?(row.id) &&
+              BlockTypes.wrapped_call?(texts.fetch(row.path, ""), extra.map(&:name), row.line, row.column)
+          end
+          return forwarded if accepted
+
+          check.call(tried)
+          return tried
+        end
 
         named = left.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: "", values: []) }
         blamed = more.flat_map do |line|
@@ -7930,8 +7955,8 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # @rbs read: Hash[String, [Array[BlockTypes::Found], String]]
-    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) -> Array[Results::Block]
-    def handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read)
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], ?Hash[[String, String], Array[String]]?) -> Array[Results::Block]
+    def handed_blocks(ruled, methods, results, texts, writer, project, doubted, calls, notes, read, wrappers = nil)
       open = ruled.methods.select { _1.type || _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       # What the checker reads wrong in a def does not count where it yields nothing.
       bare = ruled.methods.select { _1.reason.to_s.match?(VALUES_UNREAD) }.to_set { [_1.owner, _1.name, _1.singleton] }
@@ -7959,6 +7984,12 @@ module Sigfactory
         nothing = found.yields.all?(&:empty?)
         next unless open.include?(key) || (nothing && bare.include?(key))
         next if !nothing && found.lines.any? { doubted.include?([row.path, _1]) }
+
+        if wrappers && !row.singleton && row.path.start_with?("test/") && row.path.end_with?("_test.rb") && !found.bound.empty?
+          site = BlockTypes.forwarded(texts.fetch(row.path), found)
+          target = BlockTypes.forwarded_target(site, row.path, calls) if site
+          (wrappers[[key[0], key[1]]] ||= []) << target if target
+        end
 
         moved = found.bound.reject { |_, blocks| blocks.all? { kept.call(row.path, _1) } }
         given = found.yields.flatten.to_h { [_1, moved.key?(_1) ? ["untyped"] : types.fetch([row.path, _1], [])] }

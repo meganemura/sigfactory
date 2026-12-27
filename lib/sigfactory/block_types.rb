@@ -84,6 +84,108 @@ module Sigfactory
       [found.sort_by { _1.lines.first }, written(text, edits)]
     end
 
+    # A wrapper that passes the one argument of a block straight on.
+    # The caller still has to prove which method runs the block, and
+    # that its signature supplies exactly one value on every yield.
+    #: (String, Found) -> Prism::CallNode?
+    def self.forwarded(text, found)
+      return unless found.yields.one? && found.yields.first&.one? && text.include?("it")
+
+      defs = Trees.nodes(Trees.of(text).value).filter_map do |node|
+        node if node.is_a?(Prism::DefNode) && node.location.start_line == found.lines.first && node.name.to_s == found.name
+      end
+      return unless defs.one?
+
+      sites = yields_of(defs.fetch(0))
+      return unless sites && sites.one?
+
+      site = sites.fetch(0)
+      return unless site.arguments&.arguments&.first.is_a?(Prism::ItLocalVariableReadNode)
+
+      Trees.nodes(defs.fetch(0)).each do |call|
+        next unless call.is_a?(Prism::CallNode)
+        next if call.safe_navigation? || !call.receiver&.slice&.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+        block = call.block
+        next unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::ItParametersNode)
+
+        body = block.body
+        return call if body.is_a?(Prism::StatementsNode) && body.body == [site]
+      end
+      nil
+    end
+
+    # A typed call on one named class. Reaching a different constant,
+    # two sends on that line, or a method with no declaration decides
+    # nothing about the argument handed to the wrapper's block.
+    #: (Prism::CallNode, String, Array[Parameters::Call]) -> String?
+    def self.forwarded_target(site, path, calls)
+      owner = site.receiver&.slice or return
+      owner = "::#{owner.delete_prefix("::")}"
+      line = site.location.start_line
+      name = site.name.to_s
+      same = calls.select { _1.path == path && _1.line == line && _1.name == name }
+      return unless same.one?
+
+      call = same.fetch(0)
+      return unless call.kind == "typed" && call.receiver_type == "singleton(#{owner})"
+
+      target = "#{owner}.#{name}"
+      target if call.reached == [target]
+    end
+
+    # Use the block of the source method only once it stands on its
+    # own. A wrapper cannot establish its own type through a cycle.
+    #: (String, Array[Results::Block]) -> String?
+    def self.forwarded_class(target, blocks)
+      sources = blocks.select { _1.singleton && "#{_1.owner}.#{_1.name}" == target }
+      return unless sources.one?
+
+      source = sources.fetch(0)
+      return unless source.types.one?
+
+      type = source.types.fetch(0)
+      type if type.match?(/\A(?:::[A-Z]\w*)+\z/)
+    end
+
+    # A new refusal must point at the send to the parameter itself,
+    # not just somewhere on the same line or in a block of the same name.
+    #: (String, Array[String], Integer, Integer) -> bool
+    def self.wrapped_call?(text, names, line, column)
+      Trees.nodes(Trees.of(text).value).any? do |node|
+        next false unless node.is_a?(Prism::CallNode) && !node.receiver && names.include?(node.name.to_s)
+
+        block = node.block
+        next false unless block.is_a?(Prism::BlockNode) && block.parameters.is_a?(Prism::BlockParametersNode)
+
+        parameters = block.parameters.parameters
+        parameter = parameters&.requireds&.first
+        next false unless parameter.is_a?(Prism::RequiredParameterNode) && parameters&.slice == parameter.slice
+
+        body = block.body or next false
+        inside = Trees.nodes(body)
+        next false if inside.any? do |entry|
+          case entry
+          when Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableAndWriteNode,
+               Prism::LocalVariableOrWriteNode, Prism::LocalVariableOperatorWriteNode
+            entry.name == parameter.name
+          when Prism::BlockNode then !entry.parameters.nil?
+          when Prism::LambdaNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode then true
+          else false
+          end
+        end
+
+        inside.any? do |send|
+          next false unless send.is_a?(Prism::CallNode)
+
+          receiver = send.receiver
+          next false unless receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == parameter.name
+
+          [send.location, send.message_loc].compact.any? { _1.start_line == line && _1.start_character_column == column }
+        end
+      end
+    end
+
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode
     #: (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]
