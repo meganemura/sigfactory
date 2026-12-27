@@ -576,7 +576,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": "plain_strings",
+          "expands": "demodulized_strings",
           "answered_by": null,
           "by": [
             "String#demodulize",
