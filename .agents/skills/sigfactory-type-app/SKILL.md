@@ -36,7 +36,8 @@ survives a stop and the [estimated time left](../../../docs/typing-session.md#ti
 At each stage end, give one number, the next step and a revised range in
 one or two lines. Refresh the estimate every two minutes. Explain slips immediately.
 Share baseline coverage as soon as available. At minutes 10, 20, 40 and 60 give derived and promised
-coverage, open assumptions and the five supporting the most promises. Label pending work.
+coverage, open assumptions and the five supporting the most promises. Label pending work, and say
+"not analysed" for assumptions before the first leak analysis.
 
 ## Start
 
@@ -61,6 +62,8 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
+  Declaring `each` or `size` on an `Enumerable` class can untype relation calls in every model. A clean
+  draft check misses it. After regeneration read `sigfactory untyped` for the cause.
 - Before removing a declaration that matches one generated type, check its other positions.
   [Save the current signatures](../../../docs/typing-session.md#leaks) and run `typing-loss` after regeneration.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
