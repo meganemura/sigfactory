@@ -1366,7 +1366,7 @@ module Sigfactory
       files = Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root)
       # A temporary project can link entire source directories. Globs skip
       # those, but explicit edits still belong to the checked input.
-      (files | @in_place.keys.select { File.file?(File.join(@root, _1)) }).sort.each do |file|
+      (files | (@in_place.keys | @said_anew.keys).select { File.file?(File.join(@root, _1)) }).sort.each do |file|
         next unless @steep.targets.any? { _1.possible_source_file?(Pathname(file)) }
 
         text = source(file)

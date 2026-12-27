@@ -205,6 +205,30 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_safe_call_on_a_literal_cannot_add_nil_to_a_boolean_result
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\n  def maybe: () -> Integer?\nend\n")
+        valid = ["1&.even?", "(2)&.odd?", "'a'&.empty?", "false&.nil?", ":a&.nil?", "true&.nil?",
+                 "[1]&.empty?", "{a: 1}&.empty?", "1.2&.zero?", "0&.even?"]
+        invalid = ["1&.to_s", "maybe&.even?", "maybe&.odd?", "maybe&.zero?", "maybe&.positive?",
+                   "'a'&.length", "1&.to_f", "1&.wrong", "[1]&.length", "{a: 1}&.size"]
+        cases = valid + invalid
+        body = cases.map.with_index { |call, i| "  def check#{i} = #{call}" }
+        draft = cases.each_index.map { |i| "  def check#{i}: () -> bool" }
+        text = ["class Box", *body, "end"].join("\n")
+        File.write("lib/box.rb", text)
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal (12..21).to_a, out.string.scan(/lib\/box.rb:(\d+):\d+:/).flatten.map(&:to_i).uniq.sort, out.string
+        assert_equal text, File.read("lib/box.rb")
+      end
+    end
+  end
+
   def test_a_safe_call_returned_through_locals_can_still_be_nil
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
@@ -212,7 +236,7 @@ class CheckHandTest < Minitest::Test
         File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
         File.write("sig/sigfactory/cart.rbs", "class Cart\n  def items: () -> untyped\nend\n")
         calls = ["items&.include?(1)", "items&.empty?", "items&.any?", "items&.nil?"]
-        exposed = ["x", "return x", "(x)", "y = x; y", "y = (x); return (y)"]
+        exposed = ["y = x", "(y = x)", "x", "return x", "(x)", "y = x; y", "y = (x); return (y)"]
         protected = ["!!x", "x || false", "x = false; x", "x ||= false; x", "return false unless x; x", "!x.nil?", "x ? true : false"]
         cases = calls.product(exposed + protected)
         body = cases.map.with_index { |(call, last), i| "  def check#{i}; x = #{call}; #{last}; end" }
