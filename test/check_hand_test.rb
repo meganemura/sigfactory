@@ -494,6 +494,28 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_unrelated_literals_do_not_forget_a_hash_or_keep_an_overwritten_alias
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", "class Box\nend\n")
+        inserts = ["nil", "1", "true", ":ok", "'fine'", "h", "x = 1", "x = nil", "x = []", "x = [h, 1]", "x = {item: h}", "x = (1)"]
+        cases = inserts.product(["h", "h.dup"], ["", "other = nil;"])
+        draft = cases.each_index.map { |i| "  def item#{i}: () -> Integer" }
+        body = cases.map.with_index do |(insert, source, reset), i|
+          "  def item#{i}; h = {a: 1}; other = #{source}; #{insert}; #{reset} h.default_proc = ->(_,_) { 'tea' }; other&.[](:x) || 2; end"
+        end
+        File.write("sig/hand/box.rbs", ["class Box", *draft, "end"].join("\n"))
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map { |i| i + 2 if cases[i][1] == "h" && cases[i].last.empty? }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review Hash#/).flatten.map(&:to_i).sort, out.string
+      end
+    end
+  end
+
   def test_a_filter_writes_the_default_only_if_it_yields
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

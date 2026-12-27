@@ -236,10 +236,24 @@ module CheckHand
     end
   end
 
+  # Literal expressions and reads of locals do not invalidate other
+  # bindings. Do not use this for calls, interpolations or nested writes.
+  def inert?(node)
+    node = unwrapped(node)
+    return true if node.is_a?(Prism::LocalVariableReadNode) || literal_key(node)
+    return node.elements.all? { inert?(_1) } if node.is_a?(Prism::ArrayNode)
+    return node.elements.all? { _1.is_a?(Prism::AssocNode) && literal_key(_1.key) && inert?(_1.value) } if node.is_a?(Prism::HashNode)
+
+    false
+  end
+
   def update_tables(tables, statement, defaults: false)
     if statement.is_a?(Prism::LocalVariableWriteNode)
       keys = assigned_keys(tables, statement.value, defaults:)
       return tables[statement.name] = keys if keys
+      return tables.delete(statement.name) if inert?(statement.value)
+    elsif inert?(statement)
+      return
     elsif statement.is_a?(Prism::CallNode) && !statement.block
       receiver = unwrapped(statement.receiver)
       keys = tables[receiver.name] if receiver.is_a?(Prism::LocalVariableReadNode)
