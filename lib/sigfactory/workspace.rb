@@ -6939,6 +6939,9 @@ module Sigfactory
       end
       @inference_round = nil
       @round_progress&.advance(nil)
+      @round_progress&.preview do
+        needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project)
+      end
       if judged
         # The files stay as the run that settled left them.
         # What the checker says before that is what the leaks are read from,

@@ -78,7 +78,7 @@ module Sigfactory
     USAGE = <<~TEXT #: String
       usage: sigfactory init
              sigfactory facts [--json]
-             sigfactory rbs [--since REF]
+             sigfactory rbs [--since REF | --preview]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
@@ -153,19 +153,21 @@ module Sigfactory
       parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--preview") { options[:preview] = true } if command == "rbs"
       parser.on("--since REF") { |value| ref = value } if command == "rbs"
       parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
       paths = parser.parse(args)
+      return usage if ref && options[:preview]
       return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
       renamed
       case command
       when "init" then init
       when "facts" then facts(json: options.fetch(:json))
-      when "rbs" then ref ? signatures_since(ref) : rbs
+      when "rbs" then ref ? signatures_since(ref) : rbs(preview: options.fetch(:preview, false))
       when "check" then check(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), baseline: options.fetch(:baseline))
       when "baseline" then baseline
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
@@ -296,9 +298,9 @@ module Sigfactory
       @workspace.reflect(@workspace.asking(declared, checked), declared.names, @workspace.unknown_references(checked, declared), standard_libraries(project), checked: checked, brief: brief)
     end
 
-    #: () -> Integer
-    def rbs
-      progress = RbsProgress.new(@err, @workspace)
+    #: (?preview: bool) -> Integer
+    def rbs(preview: false)
+      progress = RbsProgress.new(@err, @workspace, preview:)
       @workspace.round_progress = progress
       progress.watch { generate_rbs(progress) }
     ensure
