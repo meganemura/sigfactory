@@ -34,6 +34,31 @@ class LeaksTest < Minitest::Test
     end
   end
 
+  def test_the_storage_and_reader_point_at_the_matching_automatic_writer
+    ruby = <<~RUBY
+      class Other
+        attr_writer :label
+      end
+      class Desk
+        # attr_accessor :label
+        attr_accessor :label
+        def initialize
+          @label = "hello"
+        end
+        class << self
+          attr_writer :label
+        end
+      end
+    RUBY
+    rbs = "class Desk\n  @label: String\n  def label: () -> String\n  def label=: (untyped) -> untyped\nend\n"
+    status, rows, err, = leaks(ruby, rbs)
+    assert_equal 0, status, err
+    warnings = rows.select { _1.last.include?("an attribute writer on ::Desk") }
+    assert_equal ["@label of Desk", "the result of Desk#label"], warnings.map(&:first).sort
+    assert_equal ["lib/desk.rb:6"], warnings.map { _1[2] }.uniq
+    assert rows.any? { _1[1] == "unread" }
+  end
+
   def test_an_absolute_declaration_does_not_borrow_the_nested_methods_result
     ruby = "class Desk\n  def name = unknown\nend\nmodule Outer\n  class Desk\n    def name = 'ok'\n  end\nend\n"
     rbs = "module Outer\n  class ::Desk\n    def name: () -> String\n  end\nend\n"

@@ -256,6 +256,8 @@ module Sigfactory
 
     # What the rules say of a written line.
     class Rules
+      @writer_sites: Hash[[ String, String ], Array[String]]?
+
       @fills: Array[[ Parameters::Call, Array[String] ]]?
 
       @parameters: Hash[[ String, String, String ], Parameters::Decision]
@@ -269,6 +271,11 @@ module Sigfactory
       @judged: Judged
 
       @early: Early
+
+      # Use the owner in the reason: a related class may supply the writer.
+      # The checker has no def for a method made by attr_writer.
+      # : () -> Hash[[String, String], Array[String]]
+      def writer_sites: () -> Hash[[ String, String ], Array[String]]
 
       # A reason that says again what HandLines shows by its place.
       SAID: Regexp

@@ -675,6 +675,29 @@ module Sigfactory
       # @rbs @variables: Hash[[String, String], Results::Variable]
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
       # @rbs @fills: Array[[Parameters::Call, Array[String]]]?
+      # @rbs @writer_sites: Hash[[String, String], Array[String]]?
+
+      # Use the owner in the reason: a related class may supply the writer.
+      # The checker has no def for a method made by attr_writer.
+      #: () -> Hash[[String, String], Array[String]]
+      def writer_sites
+        @writer_sites ||= begin
+          sites = {} #: Hash[[String, String], Array[String]]
+          @judged.inventory.each do |site|
+            next unless site.singleton == false && %w[attr_writer attr_accessor attr].include?(site.label)
+
+            site.owners&.each do |owner|
+              site.names&.each do |name|
+                next unless name.end_with?("=")
+
+                (sites[["::#{owner}", "@#{name.delete_suffix("=")}"]] ||= []) << "#{site.path}:#{site.line}"
+              end
+            end
+          end
+          sites
+        end
+      end
+      private :writer_sites
 
       # A reason that says again what HandLines shows by its place.
       SAID = /\A(?:the value its body ends with|a value it returns)\b.* (?:is|has) untyped\b|passes? (?:an )?untyped|\bis untyped\b/ #: Regexp
@@ -757,14 +780,27 @@ module Sigfactory
           reasons = reasons.take(reasons.size - 1) unless definitions.empty?
         end
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
-        rows = reasons.filter_map do |reason|
-          next ["unread", nil, HIDDEN] if reason == HIDDEN
+        rows = [] #: Array[[String, String?, String]]
+        reasons.each do |reason|
+          if reason == HIDDEN
+            rows << ["unread", nil, HIDDEN]
+            next
+          end
 
           at = reason[PLACE]
           next if reason.match?(SAID) && (at ? told.include?(at) : !told.empty?)
 
-          ["rule", at, reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")]
-        end #: Array[[String, String?, String]]
+          why = reason.sub(/, so sigfactory leaves (?:it|its result|its parameters) untyped\z/, "")
+          if !at && (claim.kind == "store" || claim.kind == "result") &&
+             (writer = why.match(/an attribute writer on (\S+) can store other values in (@[[:word:]]+)\z/))
+            places = writer_sites.fetch([writer[1].to_s, writer[2].to_s], [])
+            unless places.empty?
+              places.uniq.each { |place| rows << ["rule", place, why] }
+              next
+            end
+          end
+          rows << ["rule", at, why]
+        end
         definitions&.each do |body|
           advice = if @judged.records.include?("::#{claim.type.delete_prefix("::").delete_suffix("?")}")
                      "check that `#{claim.parameter}` is a saved record before passing it. A class check at entry also accepts unsaved records"
