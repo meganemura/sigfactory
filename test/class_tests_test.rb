@@ -15,6 +15,16 @@ class ClassTestsTest < Minitest::Test
     !tests.scan(text, calls).defs.empty?
   end
 
+  def test_only_a_relative_path_can_start_with_an_inherited_name
+    others = { "types.rb" => "module Types; module File; class Stat; end; end; end" }
+    ["v.is_a?(T)", "v.instance_of?((T))", "T === v", "case v when T then v end", "v in T"].each do |guard|
+      assert held?(guard.sub("T", "File::Stat"), others:), guard
+      assert held?(guard.sub("T", "File::Nested::Stat"), others:), guard
+      refute held?(guard.sub("T", "::File::Stat"), others:), guard
+      refute held?(guard.sub("T", "Other::Stat"), others:), guard
+    end
+  end
+
   def test_parenthesized_names_keep_their_scope
     others = { "types.rb" => "module Types; class String; end; end" }
     ["v.is_a?(T)", "v.kind_of?(T)", "v.instance_of?(T)", "T === v", "case v when T then v end"].each do |guard|
