@@ -1615,6 +1615,8 @@ end
             buyer.name
             buyer.nme
           end
+          let(:named) { create(:customer, name: "Alice") }
+          it("checks attributes") { named.nme }
           context "with a different buyer" do
             let(:buyer) { "guest" }
             it("reads a label") { buyer.upcase }
@@ -1623,7 +1625,8 @@ end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "spec/contacts_spec.rb")
       assert_match(/contacts_spec\.rb:6:.*Customer.*nme/, out, err)
-      refute_match(/contacts_spec\.rb:(5|10):/, out, err)
+      assert_match(/contacts_spec\.rb:9:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|12):/, out, err)
     end
   end
 

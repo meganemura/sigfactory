@@ -36,7 +36,18 @@ module Sigfactory
         call = body.body.first
         next unless call.is_a?(Prism::CallNode) && call.name == :create && !call.receiver && !call.block
         args = call.arguments&.arguments
-        next unless args && args.one? && args.first.is_a?(Prism::SymbolNode)
+        next unless args && args.first.is_a?(Prism::SymbolNode)
+        unless args.one?
+          attributes = args[1]
+          next unless args.size == 2 && attributes.is_a?(Prism::KeywordHashNode)
+          next unless attributes.elements.all? do |pair|
+            next false unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+
+            value = pair.value
+            value.is_a?(Prism::StringNode) || value.is_a?(Prism::IntegerNode) || value.is_a?(Prism::SymbolNode) ||
+              (value.is_a?(Prism::CallNode) && !value.receiver && !value.arguments && !value.block)
+          end
+        end
 
         found[node.location.start_line] = call
       end
