@@ -22,6 +22,6 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 
 ## Traps
 
-- Head changes invalidate old evidence. Recheck the base and overlapping files.
-- Verify skip conditions. Never count pending or absent checks as passed.
+- Head changes invalidate evidence. Recheck overlaps and confirm the draft run is registered for the batch head before marking it ready.
+- Verify skips. Require the full ready run for that head, never a draft gate or a missing or pending check.
 - A green run can use a stale base. Find the tested merge SHA in the checkout log. Compare its tree with the intended result and its first parent with current main. Resolve drift and verify the combined changes before landing.

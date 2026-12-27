@@ -5,7 +5,7 @@ description: Check or repair a shipped Rails or gem contract against the locked 
 
 ## Outcome
 
-Resolve a contract queue item by aligning the shipped signature, implementation evidence, Lean model and executable conformance. Submit the correction and recheck after integration.
+Align the shipped signature, locked source, Lean model and conformance. Submit the correction and recheck after integration.
 
 ## Evidence
 
@@ -20,7 +20,7 @@ Follow [application and disclosure rules](../../../AGENTS.md#visibility). No cov
 Read `verification/contracts/README.md`, `docs/goals.md` and the contract README. Use `ruby bin/queue contract next --claim --as NAME` for queue work. See [field notes](references/cases.md) for examples.
 
 ## Traps
-
-- Check conflict blocks, yielded arguments and permission state as well as fresh keys.
-- Before review, boot the shop and run `sigfactory rbs` with both Steep and scarp. Show that the control gets the promised type. Then override the method separately on the receiver's class, its parent and a module mixed in through global configuration. Check that the shipped type disappears wherever the override wins.
-- For a nested def installed by `module_exec`, review its lexical key and check dispatch on the installation host. Test a prepended replacement there.
+- Test fresh keys and conflicts, including yielded arguments and permissions.
+- Before review, boot Shop. On Steep and scarp, `sigfactory rbs` must type the control and withdraw the type for winning overrides on the class, parent or globally mixed-in module.
+- For `require`, vary the entry file and search order together. Shadow the helper or dependency on an existing path, prepend a path before or inside the helper, and try a later `require_relative` that removes the method. Check loaded files and final dispatch.
+- For nested defs installed by `module_exec` check the lexical key, host dispatch and a prepended override.
