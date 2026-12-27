@@ -113,6 +113,37 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_sample_passed_to_a_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/picker.rbs", "class Picker\nend\n")
+        File.write("sig/hand/picker.rbs", "class Picker\n  def take: (Integer n) -> bool\n  def maybe: (Integer? n) -> void\n  def by: (num: Integer) -> void\nend\n")
+        File.write("lib/picker.rb", <<~RUBY)
+          class Picker
+            def take(n) = true
+            def maybe(n) = nil
+            def by(num:) = nil
+          end
+          picker = Picker.new
+          choices = (1..3).to_a - (1..5).to_a
+          n = choices.sample
+          picker.take([1, 2].sample)
+          picker.maybe(n)
+          picker.take(n) if n
+          puts picker.take(n)
+          picker.take(choices.sample)
+          picker.by(num: choices.sample)
+        RUBY
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal [12, 13, 14], out.string.scan(/picker\.rb:(\d+):\d+: Review Array#sample/).flatten.map(&:to_i).sort, out.string
+        refute_includes out.string, "[error]"
+      end
+    end
+  end
+
   def test_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
