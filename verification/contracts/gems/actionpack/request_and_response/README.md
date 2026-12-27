@@ -13,6 +13,14 @@ What a controller reads from the request and the response of the request it runs
 
 `format` stays out. `format.json?` goes through `Mime::Type#method_missing`, and no plain type gives those readers. `session_options` stays out too, because its class depends on the session store.
 
+The gem also ships the boolean result of `Request#xml_http_request?`
+and its alias `xhr?`. The Rails annotation at
+`ae2b7b9d31db2833648537b149ad41aeefc6089d` agrees with the reviewed
+body. A normal return is the result of calling Ruby's `Regexp#match?` on
+a literal regexp. A missing header gives false. Keep the generated
+optional block and withhold the result when the checked method or the
+core matcher is replaced.
+
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked Action Pack and Rack: the bodies of `get_header`, `path`, `fullpath`, `user_agent`, `xml_http_request?`, `Request#headers`, the reader and the writer of `Http::Headers`, `Response#initialize`, and `Rack::Headers#[]=`.
