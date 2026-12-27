@@ -486,7 +486,7 @@ module Sigfactory
       roots = Roots.new(judged.seen[1], judged.seen[0], judged.classes, judged.records, judged.class_tests, judged.nested, judged.unmixed, &text)
       seen = HandLines.of(signatures, judged.seen[0], judged.seen[2], judged.seen[1], &text).to_h { [[_1.path, _1.line, _1.column], _1] }
       guards = roots.guarded_sites(judged.seen[1])
-      rules = Rules.new(judged, early)
+      rules = Rules.new(judged, early, roots)
       # HandLines goes by the method that a call reached. One that the checker
       # refused, or whose receiver has no type, reached none.
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
@@ -664,6 +664,7 @@ module Sigfactory
     class Rules
       # @rbs @early: Early
       # @rbs @judged: Judged
+      # @rbs @roots: Roots
       # @rbs @methods: Hash[[String, String, bool], Results::Decision]
       # @rbs @variables: Hash[[String, String], Results::Variable]
       # @rbs @parameters: Hash[[String, String, String], Parameters::Decision]
@@ -675,8 +676,9 @@ module Sigfactory
       DEFAULTED = /\Athe call at \S+ leaves it to its default\z/ #: Regexp
 
       # @rbs judged: Judged
-      #: (Judged, Early) -> void
-      def initialize(judged, early)
+      #: (Judged, Early, Roots) -> void
+      def initialize(judged, early, roots)
+        @roots = roots
         @early = early
         @judged = judged
         @methods = judged.decisions.methods.to_h { [[_1.owner.delete_prefix("::"), _1.name, _1.singleton], _1] }
@@ -745,7 +747,7 @@ module Sigfactory
         # checked code can still supply any value, even through a name.
         # Point at each matching definition, never at an unrelated method.
         if claim.kind == "argument" && reasons.last == HIDDEN && reasons[-2]&.start_with?(Parameters::UNREACHED)
-          definitions = @judged.seen[0].select { _1.owner == owner && _1.name == claim.name && _1.singleton == claim.singleton }
+          definitions = @roots.method_sites(claim)
           reasons = reasons.take(reasons.size - 1) unless definitions.empty?
         end
         told = (line&.open || []).to_set { _1.sub(TEMPLATE, "\\1") }
@@ -901,7 +903,7 @@ module Sigfactory
       # @rbs @other: Array[Integer]
       # @rbs @calls: Hash[[String, Integer, String], Array[Parameters::Call]]
       # @rbs @results: Hash[[String, Integer], Array[Results::Result]]
-      # @rbs @yield_sites: Hash[[String?, String, bool], Array[Results::Result]]
+      # @rbs @method_sites: Hash[[String?, String, bool], Array[Results::Result]]
       # @rbs @class_tests: ClassTests?
       # @rbs @records: Set[String]
       # @rbs @classes: Set[String]
@@ -927,9 +929,7 @@ module Sigfactory
         @classes = classes
         @calls = calls.group_by { [_1.path, _1.line, _1.name] }
         @results = results.group_by { [_1.path, _1.line] }
-        # Different methods can start on one line. For each method, visit
-        # that line once: definitions_at returns every matching def there.
-        @yield_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
+        @method_sites = results.group_by { [_1.owner, _1.name, _1.singleton] }
         @text = text
       end
 
@@ -1004,13 +1004,17 @@ module Sigfactory
         found.empty? ? [["#{path}:#{line}", "`#{short(given.first)}` has no type, for a reason not found"]] : found
       end
 
+      #: (HandLines::Claim) -> Array[Results::Result]
+      def method_sites(claim) = @method_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+
       # A block can also be forwarded, captured or called in another
       # method. Direct yields supply concrete places to check, without
       # certifying that those are all the calls of the block.
       #: (HandLines::Claim) -> Array[[String, String?, String]]
       def yields(claim)
         found = [] #: Array[[String, String?, String]]
-        sites = @yield_sites.fetch(["::#{claim.owner}", claim.name, claim.singleton], [])
+        # For yields only, definitions_at already returns every def on the line.
+        sites = method_sites(claim)
         sites.uniq { [_1.path, _1.line] }.each do |result|
           _, nodes = definitions_at(result.path, claim.name, result.line)
           nodes.each do |node|

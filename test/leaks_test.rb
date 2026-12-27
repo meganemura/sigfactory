@@ -1010,9 +1010,11 @@ class LeaksTest < Minitest::Test
       class Desk
         private
         def paint_card(item) = item
+        def self.paint_card(item) = item
       end
       class Other
         def paint_card(item) = item
+        def self.paint_card(item) = item
       end
     RUBY
       class Desk
