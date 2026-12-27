@@ -3,7 +3,7 @@
 From this checkout, run `bundle exec ruby verification/leaks/run.rb --constants`.
 Each example first runs the invented Ruby program to check that the method
 accepts the wrong argument. It then looks for that parameter on its own RBS
-line. The same eight changes run in the body, a test file and a Rakefile.
+line. The same nine changes run in the body, a test file and a Rakefile.
 Use `--advice` separately to check both accepted and rejected inputs after
 applying the suggested checks.
 
