@@ -1,0 +1,34 @@
+# Draft check experiment
+
+Run from an application with generated signatures. Use the same Ruby,
+bundle, working directory and checker as for the regular draft check.
+
+    bundle exec ruby /path/to/bin/check-hand-watch --watch
+
+The first report includes all draft messages. Later reports show changes
+to stdout and repeat the current summary on stderr. An empty diff says
+nothing about uncovered calls, leaked values, boot checks or tests.
+The checker rebuilds the project each time. It does not regenerate RBS.
+Changes saved during a check discard that report and trigger a retry.
+
+For a client, omit `--watch`. Write one line containing `check` and wait
+for one JSON line before writing another request. Read `status`, `stdout`
+and `stderr` as the exit status and streams of a normal draft check.
+A response with `error`, EOF or a failed worker is not a result. Retry
+with a fresh process. Close stdin or send `quit` to stop. The worker also
+exits after ten idle minutes or if its parent exits. Use a platform with
+Ruby fork support.
+
+By default only Ruby is preloaded. To try the experimental full-project
+checker, set `SCARP_EXECUTABLE` to the absolute path of a build supporting
+`serve --checks` and set `CHECK_HAND_SERVE=1`. Keep the environment fixed
+for the life of the client. The client may fall back to a regular check
+when it cannot obtain a document from the server.
+
+From this repository, run the comparison with the same environment:
+
+    SEED=1661 bundle exec ruby verification/experiments/check_hand/replay.rb
+
+This uses a temporary project and reports elapsed seconds. Any difference
+in either stream or the exit status aborts the run. Run multiple seeds.
+Do not infer edit latency on a large project from this small sample.

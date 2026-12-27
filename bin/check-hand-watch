@@ -1,0 +1,200 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Experimental. One JSON line per "check" on stdin, or --watch for a
+# short report on each save. Never reuse a previous request's answer.
+require "digest"
+require "json"
+require "rbconfig"
+require "tempfile"
+
+module DraftWatch
+  TOOL = File.expand_path("check-hand", __dir__)
+  PARENT = Process.ppid
+  IDLE = 600
+
+  # The optional checker only accepts the two complete documents we know
+  # how to request. Other options and failures use the ordinary checker.
+  module Documents
+    private
+
+    def check_text(changed, args)
+      mode = case args
+             when %w[check --format=json --calls --results --with-fixes --exact-joins] then "group"
+             when %w[check --format=json --calls --results --validate=skip --with-fixes --exact-joins] then "skip"
+             end
+      return super unless mode
+
+      doc = Tempfile.create("hand-document") do |output|
+        output.close
+        in_checked_root(changed) do |dir|
+          next if [dir, output.path].any? { _1.match?(/[\r\n\t]/) }
+
+          DraftWatch.request(mode, dir, output.path)
+        end
+      end
+      doc || super
+    end
+  end
+
+  module_function
+
+  def request(mode, root, file)
+    @writer.puts [mode, root, file].join("\t")
+    @writer.flush
+    return unless ["0\n", "1\n"].include?(@reader.gets)
+
+    File.read(file, encoding: "UTF-8")
+  rescue IOError, SystemCallError
+    nil
+  end
+
+  def stop
+    return unless @pid
+
+    @writer.close
+    @reader.close
+    Process.wait(@pid)
+    @pid = nil
+  end
+
+  def start
+    return unless ENV["CHECK_HAND_SERVE"] == "1" && Sigfactory::ScarpProject.available?
+
+    input, @writer = IO.pipe
+    @reader, output = IO.pipe
+    @pid = Process.spawn(Scarp.command_env, Scarp.executable, "serve", "--checks",
+                         in: input, out: output, err: File::NULL)
+    input.close
+    output.close
+    return if @reader.wait_readable(3) && @reader.gets == "ready\n"
+
+    stop
+  end
+
+  def digest(paths)
+    hash = Digest::SHA256.new
+    paths.sort.each do |path|
+      hash << path << "\0"
+      hash << (File.file?(path) ? Digest::SHA256.file(path).digest : "-")
+    end
+    hash.hexdigest
+  end
+
+  def environment
+    paths = [TOOL, __FILE__, "Gemfile", "Gemfile.lock", "Steepfile", ".sigfactory/facts.json"]
+    runtime = Dir.glob(File.expand_path("../lib/**/*.rb", __dir__))
+    runtime.concat(Gem.loaded_specs.values.map(&:loaded_from).compact)
+    # Never reuse an answer. The running executable is invalidated on
+    # replacement, truncation or a write, even when mtime was restored.
+    runtime << Scarp.executable if Sigfactory::ScarpProject.available?
+    identity = runtime.map do |path|
+      stat = File.stat(path)
+      [path, stat.dev, stat.ino, stat.size, stat.ctime, stat.mtime]
+    rescue Errno::ENOENT
+      [path]
+    end
+    [digest(paths), identity]
+  end
+
+  def sources
+    paths = Dir.children(".").reject { |name| name == ".git" }.flat_map do |name|
+      if File.directory?(name)
+        Dir.glob("**/*.{rbs,rb,rake,erb}", File::FNM_DOTMATCH, base: name).map { File.join(name, _1) }
+      else
+        name
+      end
+    end
+    digest(paths)
+  end
+
+  # The child owns every mutable Ruby checker object. A large transcript
+  # must not fill a pipe while the parent waits to reap the child.
+  def check
+    Tempfile.create("hand-out") do |out|
+      Tempfile.create("hand-err") do |err|
+        pid = fork do
+          STDOUT.reopen(out)
+          STDERR.reopen(err)
+          STDOUT.sync = STDERR.sync = true
+          Sigfactory::ScarpProject.prepend(Documents) if @pid
+          exit! CheckHand.run(Dir.pwd, STDOUT, STDERR)
+        end
+        status = Process.wait2(pid).last
+        out.rewind
+        err.rewind
+        {status: status.exitstatus || 2, stdout: out.read, stderr: err.read}
+      end
+    end
+  end
+
+  def run(watch)
+    require "io/wait"
+    load TOOL
+    start
+    # Load optional gems and the SHA implementation before recording the runtime.
+    Digest::SHA256.new
+    Sigfactory::ScarpProject.available?
+    baseline = environment
+    previous = nil
+    seen = nil
+    clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+    last = clock.call
+    $stdout.sync = true
+    pending = ENV.delete("CHECK_HAND_PENDING")
+    loop do
+      break if Process.ppid != PARENT || clock.call - last > IDLE
+      if watch
+        sleep 0.1 if seen
+      elsif pending
+        pending = false
+      else
+        next unless $stdin.wait_readable(1)
+        line = $stdin.gets
+        break if !line || line.chomp == "quit"
+        unless line.chomp == "check"
+          puts JSON.generate(error: "expected check or quit")
+          next
+        end
+      end
+      before = [environment, sources]
+      next if watch && seen == before
+
+      last = clock.call
+      warn "Checking draft..." if watch
+      if before.first != baseline
+        stop
+        # Reload the tools and consume the pending request after exec.
+        ENV["CHECK_HAND_PENDING"] = "1" unless watch
+        exec RbConfig.ruby, __FILE__, *ARGV
+      end
+      result = check
+      if before != [environment, sources]
+        warn "Inputs changed during check. Discarding the answer."
+        puts JSON.generate(error: "inputs changed during check") unless watch
+        seen = nil
+        next
+      end
+      seen = before
+      if watch
+        lines = result[:stdout].lines
+        added = lines - (previous || [])
+        removed = (previous || []) - lines
+        puts added
+        removed.each { |line| puts "Removed: #{line}" }
+        warn "No change in draft output." if previous && added.empty? && removed.empty?
+        warn result[:stderr]
+        warn "Draft exit #{result[:status]}. No tests or leak analysis."
+        previous = result[:status] == 2 ? nil : lines
+      else
+        puts JSON.generate(result)
+      end
+      last = clock.call
+    end
+  ensure
+    stop
+  end
+end
+
+abort "usage: check-hand-watch [--watch]" unless [[], ["--watch"]].include?(ARGV)
+DraftWatch.run(ARGV == ["--watch"])
