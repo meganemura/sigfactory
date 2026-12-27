@@ -1594,6 +1594,39 @@ end
     end
   end
 
+  def test_a_literal_factory_in_a_memoized_helper
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true\nSigfactory.infer_types = false" }
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "spec/rails_helper.rb", <<~RUBY)
+        require "rspec/rails"
+        RSpec.configure do |config|
+          config.include FactoryBot::Syntax::Methods
+        end
+      RUBY
+      Probe.write(dir, "spec/contacts_spec.rb", <<~RUBY)
+        require "rails_helper"
+        RSpec.describe Customer do
+          let(:buyer) { create(:customer) }
+          it "reads a record" do
+            buyer.name
+            buyer.nme
+          end
+          context "with a different buyer" do
+            let(:buyer) { "guest" }
+            it("reads a label") { buyer.upcase }
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "spec/contacts_spec.rb")
+      assert_match(/contacts_spec\.rb:6:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|10):/, out, err)
+    end
+  end
+
   def test_factory_collections_use_the_strategy_on_the_receiver
     Shop.require!(self)
     Dir.mktmpdir do |dir|

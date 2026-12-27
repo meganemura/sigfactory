@@ -14,6 +14,11 @@ module Sigfactory
   # another group, has no class, and nor have the groups in it: they stay
   # as the checker reads them now.
   module Specs
+    # A let with one direct FactoryBot call has the result of that
+    # expression only while RSpec forwards the block to that helper.
+    # : (String) -> Hash[Integer, Prism::CallNode]
+    def self.factory_lets: (String) -> Hash[Integer, Prism::CallNode]
+
     # The module the classes of the groups are written in.
     NAMESPACE: String
 

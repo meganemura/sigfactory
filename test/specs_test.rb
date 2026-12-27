@@ -18,6 +18,18 @@ class SpecsTest < Minitest::Test
     ["def context = 1", "class Page\n  attr_reader :context\n  delegate :feature, to: :page\nend", "let(:context) { 1 }", "define_method(:around) { 1 }"].each { |text| refute apart.(text), text }
   end
 
+  def test_only_the_literal_factory_call_can_supply_the_whole_let
+    %w[let let!].each do |word|
+      call = Sigfactory::Specs.factory_lets("#{word}(:buyer) { create(:customer) }")
+      assert_equal "create(:customer)", call.fetch(1).slice
+    end
+    ["other.create(:customer)", "create(kind)", "create(:customer, :quiet)", "create(:customer) { break nil }",
+     "create(:customer); nil", "next create(:customer)", "create(:customer) if ready"].each do |body|
+      assert_empty Sigfactory::Specs.factory_lets("let(:buyer) { #{body} }"), body
+    end
+    assert_empty Sigfactory::Specs.factory_lets("let(:buyer) { |example| create(:customer) }")
+  end
+
   def test_a_let_or_a_step_of_it_that_a_text_writes_again
     again = lambda do |text|
       classes = Sigfactory::Outline.of(text).select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }

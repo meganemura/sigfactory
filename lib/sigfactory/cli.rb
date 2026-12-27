@@ -2000,7 +2000,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      constructor_helpers(project, facts) if facts.check_tests && !facts.infer_types
+      test_helper_results(project, facts) if facts.check_tests && !facts.infer_types
       setup_lookups(project, facts) if facts.check_tests && !facts.infer_types
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
@@ -2011,37 +2011,62 @@ module Sigfactory
     end
 
     #: (Project, Facts) -> void
-    def constructor_helpers(project, facts)
-      files = ruby_texts(project).select { |path, text| path.start_with?("test/") && text.include?(".new") }
+    def test_helper_results(project, facts)
+      texts = ruby_texts(project)
+      files = texts.select { |path, text| path.start_with?("test/") && text.include?(".new") }
       candidates = files.transform_values { SetUp.constructors(_1) }.reject { |_, rows| rows.empty? }
+      specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("create") && text.include?("let") }
+                   .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
+      return if specs.empty? && candidates.empty?
+
+      sources = @workspace.other_texts([])
+      all = sources.merge(texts)
+      unless specs.empty? || Workspace.group_override(all, Redefined.definitions(all), "create")
+        @workspace.memoized(all, facts).each do |path, group, name, line, refused|
+          next if refused || !name.match?(/\A[a-z_]\w*\z/)
+
+          call = specs.dig(path, line) or next
+          (candidates[path] ||= []) << [group.delete_prefix("::"), name, call]
+        end
+      end
       return if candidates.empty?
 
       changes = {} #: Hash[String, String]
-      sources = @workspace.other_texts([]).values
+
       rspec = facts.test_libraries.nil? || !!facts.test_libraries&.any? { _1.feature.include?("rspec") }
       project.call_files(candidates.keys).each do |file|
         calls = file["calls"] or next
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
-          target = call.receiver&.slice or next
-          next unless SetUp.single_helper_owner?(sources, owner)
-          next if SetUp.helper_stubbed?(sources, name, target, rspec:)
+          factory = call.name == :create
           next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
           sites = calls.select do |row|
-            row["method_name"] == "new" && row.dig("start", "line") == call.location.start_line &&
+            row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
               row.dig("start", "column") == call.location.start_character_column && row.dig("end", "line") == call.location.end_line &&
               row.dig("end", "column") == call.location.end_character_column
           end
           site = sites.first
-          next unless sites.one? && site && site["kind"] == "typed" && site["receiver_type"] == "singleton(::#{target})"
-          next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
-
-          type = site["return_type"]
-          next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
-          next unless SetUp.ordinary_new?(facts, target)
+          type = site&.fetch("return_type", nil)
+          next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
+          if factory
+            # Steep gives self without its enclosing class. The exact
+            # helper declaration and memoized block above identify it.
+            next unless site["receiver_type"] == "self"
+            next if site.key?("self_type") && site["self_type"] != "::#{owner}"
+            next unless site["method_decls"] == ["::FactoryBot::Syntax::Methods#create"]
+            next unless type.match?(/\A(?:::[A-Z]\w*)+\z/) && facts.model(type.delete_prefix("::"))
+          else
+            target = call.receiver&.slice or next
+            next unless SetUp.single_helper_owner?(sources.values, owner)
+            next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
+            next unless site["receiver_type"] == "singleton(::#{target})"
+            next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
+            next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
+            next unless SetUp.ordinary_new?(facts, target)
+          end
 
           path = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
           original = changes[path] || text_of(path)
-          next unless original && original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n")
+          next unless original && original.include?("class ::#{owner} < ") && (factory || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n"))
 
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?

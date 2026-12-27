@@ -3,6 +3,7 @@
 
 require "digest/sha2"
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The example groups of an RSpec file, read from its text. RSpec makes a
@@ -18,6 +19,30 @@ module Sigfactory
   # another group, has no class, and nor have the groups in it: they stay
   # as the checker reads them now.
   module Specs
+    # A let with one direct FactoryBot call has the result of that
+    # expression only while RSpec forwards the block to that helper.
+    #: (String) -> Hash[Integer, Prism::CallNode]
+    def self.factory_lets(text)
+      tree = Trees.of(text)
+      return {} unless tree.success?
+
+      found = {} #: Hash[Integer, Prism::CallNode]
+      Trees.nodes(tree.value).each do |node|
+        next unless node.is_a?(Prism::CallNode) && %i[let let!].include?(node.name) && !node.receiver
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && !block.parameters
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one?
+        call = body.body.first
+        next unless call.is_a?(Prism::CallNode) && call.name == :create && !call.receiver && !call.block
+        args = call.arguments&.arguments
+        next unless args && args.one? && args.first.is_a?(Prism::SymbolNode)
+
+        found[node.location.start_line] = call
+      end
+      found
+    end
+
     # The module the classes of the groups are written in.
     NAMESPACE = "Sigfactory::Specs" #: String
 
