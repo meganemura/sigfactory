@@ -169,6 +169,43 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_an_untyped_safe_call_can_return_nil_instead_of_bool
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def items: () -> untyped\nend\n")
+        File.write("lib/cart.rb", <<~RUBY)
+          class Cart
+            def has = items&.include?(1)
+            def explicit
+              return (items&.include?(1))
+            end
+            def coerced = !!items&.include?(1)
+            def fallback = items&.include?(1) || false
+            def optional = items&.include?(1)
+            def self.has = true
+          end
+        RUBY
+        File.write("sig/hand/cart.rbs", <<~RBS)
+          class Cart
+            def has: () -> bool
+            def explicit: () -> bool
+            def coerced: () -> bool
+            def fallback: () -> bool
+            def optional: () -> bool?
+            def self.has: () -> bool
+          end
+        RBS
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews = out.string.lines.grep(/Review &\./)
+        assert_equal %w[2 4], reviews.map { _1.split(":")[1] }
+        assert_includes reviews.first, "nil receiver returns nil"
+      end
+    end
+  end
+
   def test_one_location_for_two_methods
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
