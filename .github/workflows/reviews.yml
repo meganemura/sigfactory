@@ -117,7 +117,9 @@ jobs:
       # minutes. No pull request waits for this one, so it takes half of them.
       max-parallel: 6
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        # Start the larger Shop groups first. The order only schedules
+        # work. The path determines the shard regardless of this order.
+        shard: [5, 2, 10, 3, 11, 6, 8, 0, 1, 7, 4, 9]
     env:
       SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
     steps:
