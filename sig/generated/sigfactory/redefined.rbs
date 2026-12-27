@@ -384,6 +384,11 @@ module Sigfactory
     # : (Definition) -> bool
     def self.copy?: (Definition) -> bool
 
+    # Only two single, literal names on single owners can be ruled apart
+    # by a different key. The side is still checked by same?.
+    # : (Definition) -> [String, String]?
+    def self.literal_key: (Definition) -> [ String, String ]?
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
     # settles count: one whose names or owners it leaves open (a computed

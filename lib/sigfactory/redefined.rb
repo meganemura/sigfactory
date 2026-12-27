@@ -560,6 +560,18 @@ module Sigfactory
     #: (Definition) -> bool
     def self.copy?(definition) = COPIES.include?(definition.label) && definition.settled && definition.names&.size == 1 && definition.names&.first.is_a?(String)
 
+    # Only two single, literal names on single owners can be ruled apart
+    # by a different key. The side is still checked by same?.
+    #: (Definition) -> [String, String]?
+    def self.literal_key(definition)
+      owners = definition.owners
+      names = definition.names
+      return unless owners && owners.size == 1 && names && names.size == 1
+
+      name = names.fetch(0)
+      [owners.fetch(0), name] if name.is_a?(String)
+    end
+
     # The place of each def ("path", line) that another definition may
     # replace, with the reason. With static, only the definitions the text
     # settles count: one whose names or owners it leaves open (a computed
@@ -577,9 +589,20 @@ module Sigfactory
     def self.places(texts, static: false, among: nil)
       found = among || definitions(texts)
       found = found.reject { open?(_1) } if static
+      groups = found.each_index.group_by { |i| literal_key(found.fetch(i)) }
+      uncertain = groups.fetch(nil, [])
       reasons = {} #: Hash[[String, Integer], String]
       found.select { _1.def && texts.key?(_1.path) }.each do |mine|
-        other = other(mine, found)
+        # Keep the first reason in source order, including computed names.
+        # When most candidates remain, searching directly costs less.
+        key = literal_key(mine)
+        indices = key && groups.fetch(key)
+        candidates = if indices && (indices.size + uncertain.size) * 2 < found.size
+                       (indices + uncertain).sort.map { found.fetch(_1) }
+                     else
+                       found
+                     end
+        other = other(mine, candidates)
         next unless other
 
         why = if other.def then "a def at #{other.path}:#{other.line} defines it again"

@@ -126,6 +126,17 @@ class RedefinedTest < Minitest::Test
     assert_equal({ ["a.rb", 2] => "attr_accessor at b.rb:3 may replace it" }, found)
   end
 
+  def test_the_first_replacement_can_be_computed_or_literal
+    others = 12.times.map { |i| "class Tin#{i}; def x = 1; end" }.join("\n")
+    original = "class Box\n  def x = 1\nend\n"
+    computed = "class Box\n  NAMES.each { define_method(_1) { 2 } }\nend\n"
+    literal = "class Box\n  def x = 3\nend\n"
+    texts = { PATH => original, "others.rb" => others, "computed.rb" => computed, "literal.rb" => literal }
+    assert_equal "define_method at computed.rb:2 may replace it", Sigfactory::Redefined.places(texts).fetch([PATH, 2])
+    reversed = Sigfactory::Redefined.definitions(texts).reverse
+    assert_equal "a def at literal.rb:2 defines it again", Sigfactory::Redefined.places(texts, among: reversed).fetch([PATH, 2])
+  end
+
   def test_a_constant_receiver_and_a_class_eval_block_name_the_owner
     text = <<~RUBY
       module Shop
