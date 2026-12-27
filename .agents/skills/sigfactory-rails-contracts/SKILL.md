@@ -29,4 +29,4 @@ Read `verification/contracts/README.md`, `docs/goals.md` and the contract README
   Rails 8.1 `ActionController::Parameters#merge` accepts a block with one hash and ignores it, even on a conflicting key.
 - When a gem receives an object through a handwritten interface, checking calls in the application alone can miss required methods.
   Trace the installed gem's delegates and try an object implementing only the proposed interface.
-  Bundler 4.0.12's lockfile parser can call `split` even when the caller only uses `match?`, `strip` and `each_line`.
+  Bundler 4.0.12's lockfile parser can call `split` even if a draft lists only `match?`, `strip` and `each_line`.
