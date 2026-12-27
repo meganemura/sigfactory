@@ -6,6 +6,42 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_a_scalar_id_can_reveal_a_nil_read_hidden_by_an_array_overload
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'lib'\n  signature 'sig'\nend\n")
+        File.write("sig/sigfactory/box.rbs", <<~RBS)
+          class Box
+          end
+          class User
+            def self.find: (Integer | String) -> User
+                         | (Array[Integer]) -> Array[User]
+            def count: () -> Integer?
+            def count=: (Integer) -> Integer
+          end
+        RBS
+        ids = ["Integer", "String", "Integer | String"]
+        reads = ["user.count + 1", "user.count += 1", "user.count.to_i + 1", "(user.count || 0) + 1"]
+        cases = ids.product(reads, %w[id user_id])
+        body = cases.map.with_index do |(_, read, key), i|
+          "  def item#{i}(#{key}:); user = User.find(#{key}); #{read}; end"
+        end
+        draft = cases.map.with_index do |(id, _, key), i|
+          "  def item#{i}: (#{key}: (#{id} | Array[Integer])) -> void"
+        end
+        text = ["class Box", *draft, "end"].join("\n")
+        File.write("sig/hand/box.rbs", text)
+        File.write("lib/box.rb", ["class Box", *body, "end"].join("\n"))
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new)
+        expected = cases.each_index.filter_map { |i| i + 2 if reads.take(2).include?(cases[i][1]) }
+        assert_equal expected, out.string.scan(/box\.rb:(\d+):\d+: Review find/).flatten.map(&:to_i).sort, out.string
+        assert_equal text, File.read("sig/hand/box.rbs")
+      end
+    end
+  end
+
   def test_only_matching_members_are_removed
     generated = <<~RBS
       # café
