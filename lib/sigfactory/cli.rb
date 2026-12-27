@@ -2263,7 +2263,8 @@ module Sigfactory
       read = project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
       raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
       pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
-      return {} if raising.empty? && pairs.empty?
+      splats = read.filter_map { |path, text| (body = OpenSplats.explicit(text)) && [path, body] }.to_h
+      return splats if raising.empty? && pairs.empty?
 
       calls = project.calls(raising.keys | pairs.keys).group_by(&:path)
       code = @workspace.other_texts([])
@@ -2275,7 +2276,8 @@ module Sigfactory
       texts = raising.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == raising.fetch(path) }
       # Both keep the lines, which are all that a call says of its place.
       taken = pairs.merge(texts.slice(*pairs.keys)).filter_map { |path, text| (written = YieldedValues.new(text, calls.fetch(path, [])).written) && [path, written] }.to_h
-      taken.empty? || !YieldedValues.own?(code) ? texts : texts.merge(taken)
+      texts.merge!(taken) unless taken.empty? || !YieldedValues.own?(code)
+      splats.merge(texts) { |_, _, body| OpenSplats.explicit(body) || body }
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range
