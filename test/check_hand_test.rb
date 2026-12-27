@@ -359,6 +359,38 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_generic_store_reviews_match_the_owner_variable_and_method_kind
+    types = ["String", "Integer?", "bool", "Array[String]"]
+    cases = types.product(["@value", "self.@value", "@other", "@@value"], [true, false])
+    hand = {}
+    writers = {}
+    expected = []
+    cases.each_with_index do |(type, key, singleton), i|
+      owner = "Item#{i}"
+      path = "sig/hand/item#{i}.rbs"
+      hand[path] = "class #{owner}\n  #{key}: #{type}\nend\n"
+      writers[["::#{owner}", singleton ? :singleton : :instance, :value=]] = "generated"
+      expected << path if key == (singleton ? "self.@value" : "@value")
+    end
+    reviews = CheckHand.review_writers(writers, Sigfactory::HandLines.claims(hand))
+    assert_equal expected.sort, reviews.map { _1.split(":").first }.sort
+  end
+
+  def test_generic_writers_can_bypass_a_handwritten_store_type
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/cart.rb", "class Cart\n  attr_writer :count\n  def initialize = @count = 1\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def count=: [Value] (Value) -> Value\nend\n")
+        File.write("sig/hand/cart.rbs", "class Cart\n  @count: Integer\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        assert_includes out.string, "Review @count of Cart: can count= store a value outside Integer?"
+      end
+    end
+  end
+
   def test_a_safe_call_on_a_literal_cannot_add_nil_to_a_boolean_result
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
