@@ -53,6 +53,7 @@ class TableSendsTest < Minitest::Test
       "class Hash\n  def [](key) = :two\nend\ndef go(a, how) = a.send({ x: :one }[how])", "module Two\n  def [](key) = :two\nend\nHash.prepend(Two)\ndef go(a, how) = a.send({ x: :one }[how])",
       "Hash.define_method(name) { |key| :two }\ndef go(a, how) = a.send({ x: :one }[how])",
       "module Line\n  NAMES = { a: :one }.freeze\n  class << self\n    NAMES = { a: :two }\n    def show(how) = send(NAMES[how], 1)\n  end\nend",
+      "class Hash\n  def freeze = { x: :two }\nend\nNAMES = { x: :one }.freeze\ndef go(a, how) = a.send(NAMES[how])", "class Hash\n  def default(key = nil) = :two\nend\ndef go(a, how) = a.send({ x: :one }[how])",
       "module Two\n  def [](key) = :two\nend\ndef go(a, how) = a.send({ x: :one }[how])", "module Two\n  def then = yield({})\nend\ndef go(a, how) = { x: :one }.then { a.send(_1[how]) }",
       "def go(a, how) = { x: :one }.then { |t| t = how; a.send(t[how]) }", "def go(a, how) = { x: :one }.then { fill(binding); a.send(_1[how]) }", "def go(a, how) = { x: :one }.then { |t = {}| a.send(t[how]) }",
       "def go(name) = instance_method(name) { 1 }.arity", "def go(name) = instance_method(name, 1).arity", "def go(name) = instance_method(name).arity { 1 }",
