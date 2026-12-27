@@ -447,8 +447,9 @@ module CheckHand
         next if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
 
         singleton = eigen || !node.receiver.nil?
-      when Prism::InstanceVariableWriteNode
-        at = node.name_loc
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOperatorWriteNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
+        at = node.location
         targets[[at.start_line, at.start_character_column]] = [owner, node.name.to_s, singleton]
       end
       node.compact_child_nodes.each { nodes << [_1, owner, singleton, eigen] }

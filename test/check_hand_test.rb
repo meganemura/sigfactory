@@ -31,6 +31,33 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_assignment_hints_include_compound_and_multiple_writes
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        forms = ["@size = false", "@size ||= false", "@size = 1; @size &&= false",
+                 "@size, _ = false, 1", "_, @size = 1, false", "(_, @size), _ = [1, false], 1", "@size = 1; @size += 0.5"]
+        generated = []
+        hand = []
+        source = []
+        forms.product([:wrong, :correct, :generated]).each_with_index do |(body, kind), i|
+          owner = "Cart#{i}"
+          body = body.sub("false", "2").sub("0.5", "1") if kind == :correct
+          generated << "class #{owner}\n  def initialize: () -> void\nend"
+          (kind == :generated ? generated : hand) << "class #{owner}\n  @size: Integer\nend"
+          source << "class #{owner}; def initialize; #{body}; end; end"
+        end
+        File.write("sig/sigfactory/cart.rbs", generated.join("\n"))
+        File.write("sig/hand/cart.rbs", hand.join("\n"))
+        File.write("app/cart.rb", source.join("\n"))
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new), out.string
+        assert_equal [1, 4, 7, 10, 13, 16, 19], out.string.scan(/app\/cart.rb:(\d+):\d+: .*Cannot assign/).flatten.map(&:to_i), out.string
+      end
+    end
+  end
+
   def test_incompatible_assignment_hints_at_handwritten_stores
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
