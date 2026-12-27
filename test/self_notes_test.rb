@@ -46,6 +46,8 @@ class SelfNotesTest < Minitest::Test
   # Where the note goes, and where none does. A note is wider than `self`,
   # so a def that hands the local on keeps the word.
   NOTED = {
+    "module Tea\n  def go # @type self: ::Slip\n    me = self # kept\n    run { me.zed }\n    1\n  end\nend\n" => nil,
+    "module Tea\n  def go # @type self: ::Slip\n    # kept\n    me = self\n    run { me.zed }\n    1\n  end\nend\n" => [4, "me: ::Slip"],
     "class Slip\n  def go\n    me = self\n    run { me.zed }\n    1\n  end\nend\n" => [3, "me: ::Slip"],
     "class Slip\n  def self.go\n    me = self\n    run { me.zed }\n    1\n  end\nend\n" => [3, "me: singleton(::Slip)"],
     "class Slip\n  class << self\n    def go\n      me = self\n      run { me.zed }\n      1\n    end\n  end\nend\n" => [4, "me: singleton(::Slip)"],
