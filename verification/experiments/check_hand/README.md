@@ -76,3 +76,7 @@ generated member locations for identical paths and contents. Every edit
 recomputes which members to mask. The handwritten declarations are always
 parsed again. Run `overlay_edits.rb` with this setting to check changes
 to types, member names, method kinds and generated files.
+
+Run `watch_link.rb` with event monitoring to test an atomic replacement
+of an intermediate link outside the project. The watcher checks the device
+and inode behind each visible symlink before it trusts a quiet event queue.

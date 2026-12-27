@@ -219,8 +219,9 @@ module DraftWatch
 
   def collect(path, paths, ancestors, listener = nil)
     stat = File.stat(path)
+    @links[path] = [stat.dev, stat.ino] if listener && File.symlink?(path)
     if stat.file?
-      listener.watch(path, *EVENTS) if listener && (stat.nlink > 1 || File.symlink?(path))
+      listener.watch(path, *EVENTS) if listener && (stat.nlink > 1 || @links.key?(path))
       paths << path
     elsif stat.directory?
       key = [stat.dev, stat.ino]
@@ -235,17 +236,27 @@ module DraftWatch
     paths << path
   end
 
+  # A link can traverse a second link outside this tree. An atomic
+  # replacement there can leave every watched inode untouched.
+  def same_links?
+    @links.all? do |path, identity|
+      stat = File.stat(path)
+      [stat.dev, stat.ino] == identity
+    end
+  end
+
   # Any pending event (including queue overflow) invalidates the entire
   # non-signature tree. Never interpret a partial event stream as a delta.
   def outside_signatures
     now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    return @outside if @listener && now < @refresh && !IO.select([@listener.to_io], nil, nil, 0)
+    return @outside if @listener && now < @refresh && same_links? && !IO.select([@listener.to_io], nil, nil, 0)
 
     # Also revisit the tree periodically for writes without an event
     # (for example via a shared mapping).
     @refresh = now + 30
     @listener&.close
     @listener = nil
+    @links = {}
     @listener = INotify::Notifier.new
     @listener.watch(".", *EVENTS)
     paths = []
