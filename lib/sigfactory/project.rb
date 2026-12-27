@@ -961,7 +961,10 @@ module Sigfactory
         next unless node.is_a?(Prism::CallNode) && node.safe_navigation?
 
         receiver = node.receiver
-        while receiver.is_a?(Prism::ParenthesesNode) && (body = receiver.body).is_a?(Prism::StatementsNode) && body.body.one?
+        loop do
+          group = receiver
+          break unless group.is_a?(Prism::ParenthesesNode) && (body = group.body).is_a?(Prism::StatementsNode) && body.body.one?
+
           receiver = body.body.first
         end
         case receiver
