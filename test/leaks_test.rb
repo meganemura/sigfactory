@@ -150,6 +150,43 @@ class LeaksTest < Minitest::Test
     assert rows.any? { _1.last.include?("resolves to `::Desk::Card`") }
   end
 
+  def test_absolute_guard_requires_a_stable_path_to_the_written_class
+    source = <<~RUBY
+      class Card; end
+      module Shop
+        class Card; end
+        class Desk
+          def take(item)
+            raise unless ::Shop::Card === item
+            item
+          end
+        end
+      end
+    RUBY
+    signature = "class Card\nend\nmodule Shop\n  class Card\n  end\n  class Desk\n    def take: (Card item) -> untyped\n  end\nend\n"
+    status, rows, err, = leaks(source, signature)
+    assert_equal 0, status, err
+    refute_includes rows.map(&:first), "item of Shop::Desk#take"
+    assert_includes err, "1 parameter checked at entry"
+    status, rows, err, = leaks(source, signature) do |dir|
+      File.write(File.join(dir, "Rakefile"), "Shop::Card = ::Card")
+    end
+    assert_equal 0, status, err
+    assert_includes rows.map(&:first), "item of Shop::Desk#take"
+    [
+      source.sub("::Shop::Card", "::Card"),
+      source + "Shop::Card = ::Card",
+      source + "Shop.send(:remove_const, :Card); Shop.const_set(:Card, ::Card)",
+      source + "module Other; Card = ::Card; end; Shop = Other",
+      source + "def (Shop::Card).===(value) = true",
+      source.sub("class Card; end\n  class Desk", "class Card; end if false\n  class Desk")
+    ].each do |unsafe|
+      status, rows, err, = leaks(unsafe, signature)
+      assert_equal 0, status, err
+      assert_includes rows.map(&:first), "item of Shop::Desk#take", unsafe
+    end
+  end
+
   def test_a_mixin_can_supply_a_constant_before_the_top_level
     source = <<~RUBY
       class Status; end
