@@ -16,6 +16,21 @@ class VariableWritersTest < Minitest::Test
   VARIABLES = { "@errors" => :errors, "@_request" => :request, "@zone_default" => :zone, "@application" => :application }.freeze
   ALL = VARIABLES.values.freeze
 
+  def test_flash_replacement_affects_the_delegates_but_not_the_session
+    targets = %w[ActionController::Base ActionDispatch::TestProcess ActionView::Helpers::ControllerHelper]
+    writes = ["request.flash = {}", "req.public_send(:flash=, {})", "req.send('flash=', {})", "req&.flash = {}", "req.method(:flash=).call({})"]
+    reads = ["flash[:notice] = 'ok'", "request.flash.now[:notice] = 'ok'", "req.flash == {}", "flash.clear"]
+    (writes + reads).each do |code|
+      Dir.mktmpdir do |root|
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => code }, Shop.facts)
+        targets.each do |owner|
+          assert_equal writes.include?(code), written.key?("#{owner}#flash"), code
+          refute written.key?("#{owner}#session"), code
+        end
+      end
+    end
+  end
+
   # The classes that the signatures of Ruby declare, as a run of the command
   # hands them over.
   Declared = Struct.new(:names) { def library?(name) = names.include?(name) }
@@ -35,6 +50,50 @@ class VariableWritersTest < Minitest::Test
   end
 
   def write(opening) = "#{opening}\n  def shift(value) = VAR = value\nend\n"
+
+  def test_a_shared_zone_list_affects_numeric_lookups_of_time_and_date
+    readers = Sigfactory::Contracts.expand(Sigfactory::Contracts.shipped, Shop.facts.expansions).flat_map(&:typed)
+    held = readers.select { _1.variables.include?("@zones") }.map { [_1.owner, _1.name] }
+    assert_equal [%w[Date::<<self current], %w[Date::<<self tomorrow], %w[Date::<<self yesterday], %w[DateTime::<<self current], %w[Time::<<self current], %w[Time::<<self zone]], held.sort
+    ["ActiveSupport::TimeZone.all.unshift(zone)", "zones = TimeZone.all; zones << other", "(::ActiveSupport::TimeZone).all.unshift(Time.utc(2020))", "TimeZone.all.map(&:name)", "TimeZone.all.dup.clear"].each_with_index do |code, i|
+      Dir.mktmpdir do |root|
+        written = Sigfactory::Workspace.new(root).send(:variables_written, { "app/a.rb" => code }, Shop.facts)
+        assert_equal i < 3, written.key?("@zones"), code
+        refute written.key?("@zone_default"), code
+      end
+    end
+  end
+
+  def test_readers_of_the_shared_zone_array
+    ["TimeZone", "ActiveSupport::TimeZone", "::ActiveSupport::TimeZone", "other || TimeZone"].product([1, 2, 3]).each do |name, depth|
+      receiver = "(" * depth + name + ")" * depth
+      ["all", "public_send(:all)", "send('all')"].each do |read|
+        call = "#{receiver}.#{read}"
+        refute Sigfactory::Outline.zone_list_safe?("#{call}.unshift(other)"), call
+        assert Sigfactory::Outline.zone_list_safe?("#{call}.map(&:name)"), call
+      end
+    end
+    ["method(:all)", "public_method('all')"].product(["dup", "clone"], ["call", "[]", "==="]).each do |lookup, copy, send|
+      bound = "ActiveSupport::TimeZone.#{lookup}"
+      refute Sigfactory::Outline.zone_list_safe?("#{bound}.#{copy}.#{send}().unshift(zone)")
+      assert Sigfactory::Outline.zone_list_safe?("#{bound}.#{send}().#{copy}.unshift(zone)")
+    end
+    list = "::ActiveSupport::TimeZone.all"
+    ["unshift(other)", "push(other)", "append(other)", "replace([other])", "insert(0, other)",
+     "map! { other }", "concat(zones)", "send(:push, other)", "to_a.clear", "each {}.clear"].each do |call|
+      refute Sigfactory::Outline.zone_list_safe?("#{list}.#{call}"), call
+    end
+    ["zones = #{list}; zones << other", "TimeZone.all[0] = other", "take(#{list})", "TimeZone&.all << other",
+     "ActiveSupport::TimeZone.\n all << other", "TimeZone::all.replace([])"].each do |text|
+      refute Sigfactory::Outline.zone_list_safe?(text), text
+    end
+    ["map(&:name)", "select(&:ok?)", "sort", "sort_by(&:name)", "dup << other", "size", "empty?", "first", "any?", "find(&:ok?)"].each do |call|
+      assert Sigfactory::Outline.zone_list_safe?("#{list}.#{call}"), call
+    end
+    ["# TimeZone.all << zone", "Order.all", "TimeZone['UTC']", "TimeZone.all_names", "TimeZone.all.map { |z| z.name }"].each do |text|
+      assert Sigfactory::Outline.zone_list_safe?(text), text
+    end
+  end
 
   def test_a_class_that_every_object_descends_from_writes_on_all_of_them
     %w[Object ::Object BasicObject].each { |name| assert_equal ALL, counted(write("class #{name}")), name }

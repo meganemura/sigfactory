@@ -1,0 +1,1 @@
+- Withhold the flash reader type when application code replaces the flash through the request writer.
