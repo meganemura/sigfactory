@@ -129,6 +129,20 @@ class VariableWritersTest < Minitest::Test
       [
         ["", "#{owner}.#{access}"],
         ["", "z = #{owner}; z.#{access}"],
+        ["", "def self.apply(z) = z.#{access}; f = method(:apply); f.call(#{owner})"],
+        ["", "f = lambda { |z| z.#{access} }; f.call(#{owner})"],
+        ["", "f = ->(z) { z.#{access} }; g = f; g.call(#{owner})"],
+        ["", "->(z) { z.#{access} }.call(#{owner})"],
+        ["", "def self.apply(z) = z.#{access}; def self.pass(...) = apply(...); pass(#{owner})"],
+        ["", "def self.apply(z) = z.#{access}; def self.pass(*) = apply(*); pass(#{owner})"],
+        ["", "def self.apply(z:) = z.#{access}; def self.pass(**) = apply(**); pass(z: #{owner})"],
+        ["", "def self.apply(z) = z.#{access}; public_send(:apply, #{owner})"],
+        ["", "def self.apply(z) = z.#{access}; method(:apply).call(#{owner})"],
+        ["", "def self.apply(z) = z.#{access}; method(:apply).to_proc.call(#{owner})"],
+        ["", "def self.apply(z) = z.#{access}; class << self; alias pass apply; end; pass(#{owner})"],
+        ["", "def self.apply(z) = z.#{access}; def self.owner = #{owner}; apply(owner())"],
+        ["", "def self.apply(z) = z.#{access}; def self.pass; apply(yield); end; pass { #{owner} }"],
+        ["", "f = ->(z) { z.#{access} }; f.call(#{owner})"],
         ["", "z, other = #{owner}, nil; z.#{access}"],
         ["", "z = choice ? #{owner} : Other; z.#{access}"],
         ["", "#{owner}.then { |z| z.#{access} }"],
@@ -184,6 +198,7 @@ class VariableWritersTest < Minitest::Test
       refute Sigfactory::Outline.zone_list_safe?("#{prefix}; z.#{call}.unshift(Time.utc(2020))")
       assert Sigfactory::Outline.zone_list_safe?("#{prefix}; z.#{call}.dup.clear")
     end
+    assert Sigfactory::Outline.zone_list_safe?("z = Other; f = ->(z) { z.all.size }; f.call(TimeZone); z.all.clear")
     assert Sigfactory::Outline.zone_list_safe?("def one; z = TimeZone; z.all.size; end; def two(z); z.all.clear; end")
     ["TimeZone", "ActiveSupport::TimeZone", "::ActiveSupport::TimeZone", "other || TimeZone"].product([1, 2, 3]).each do |name, depth|
       receiver = "(" * depth + name + ")" * depth

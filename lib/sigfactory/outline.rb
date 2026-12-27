@@ -83,13 +83,24 @@ module Sigfactory
         part.compact_child_nodes.each { |child| scopes[child] = scope }
       end
       aliases = Set.new #: Set[[Prism::Node, Symbol]]
+      invoked_locals = Set.new #: Set[[Prism::Node, Symbol]]
       implicit = Set.new #: Set[Prism::Node]
       yielded = Set.new #: Set[Prism::Node]
       mentions_zone = ->(root) do
         Trees.nodes(root).any? do |part|
           next true if yielded.include?(part)
 
+          scope = scopes.fetch(part, parsed.value)
           case part
+          when Prism::CallNode then forwarded.include?([part.name, :result])
+          when Prism::YieldNode then scope.is_a?(Prism::DefNode) && forwarded.include?([scope.name, :yielded])
+          when Prism::ForwardingArgumentsNode, Prism::SplatNode, Prism::AssocSplatNode
+            anonymous = case part
+                        when Prism::SplatNode then part.expression.nil?
+                        when Prism::AssocSplatNode then part.value.nil?
+                        else true
+                        end
+            anonymous && scope.is_a?(Prism::DefNode) && forwarded.any? { |name, slot| name == scope.name && slot != :result }
           when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode
             shared.include?(part.name)
           when Prism::LocalVariableReadNode then aliases.include?([scopes.fetch(part), part.name])
@@ -98,12 +109,22 @@ module Sigfactory
         end
       end #: ^(Prism::Node) -> bool
       loop do
-        before = aliases.size + shared.size + forwarded.size + yielded.size
+        before = aliases.size + invoked_locals.size + shared.size + forwarded.size + yielded.size
         nodes.each do |part|
           case part
           when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
                Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode
-            aliases << [scopes.fetch(part), part.name] if mentions_zone.call(part.value)
+            scope = scopes.fetch(part)
+            value = part.value
+            aliases << [scope, part.name] if mentions_zone.call(value)
+            if invoked_locals.include?([scope, part.name])
+              case value
+              when Prism::LocalVariableReadNode
+                invoked_locals << [scope, value.name]
+              when Prism::LambdaNode, Prism::CallNode
+                yielded << value
+              end
+            end
           when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::ForNode, Prism::CaseMatchNode
             # Assignment, pattern matching and iteration all bind targets.
             # Only the input is evidence, never the code inside the body.
@@ -126,12 +147,60 @@ module Sigfactory
                 shared << target.name
               end
             end
+          when Prism::LambdaNode
+            next unless yielded.include?(part) && part.parameters
+
+            names = zone_bindings(part.parameters)
+            Trees.nodes(part).each do |read|
+              yielded << read if read.is_a?(Prism::LocalVariableReadNode) && names.include?(read.name)
+            end
+          when Prism::AliasMethodNode
+            original = literal_name(part.old_name)
+            other = literal_name(part.new_name)
+            if original && other
+              forwarded.to_a.each do |name, slot|
+                forwarded << [original.to_sym, slot] if name.to_s == other
+              end
+            end
           when Prism::CallNode
+            # Dynamic dispatch with a literal target still binds arguments
+            # in the named method, even through Method#to_proc.
+            args = part.arguments
+            receiver = part.receiver
+            if yielded.include?(part) && %i[method public_method].include?(part.name)
+              name = literal_name(args&.arguments&.first)
+              forwarded << [name.to_sym, :positional] << [name.to_sym, :keywords] if name
+            end
+            if args && mentions_zone.call(args)
+              targets_by_name = [] #: Array[String]
+              if %i[send public_send __send__].include?(part.name)
+                target = literal_name(args.arguments.first)
+                targets_by_name << target if target
+              elsif receiver && %i[call [] === yield].include?(part.name)
+                Trees.nodes(receiver).each do |bound|
+                  if bound.is_a?(Prism::LambdaNode)
+                    yielded << bound
+                  elsif bound.is_a?(Prism::CallNode) && %i[method public_method].include?(bound.name)
+                    target = literal_name(bound.arguments&.arguments&.first)
+                    targets_by_name << target if target
+                  elsif bound.is_a?(Prism::LocalVariableReadNode)
+                    invoked_locals << [scopes.fetch(bound), bound.name]
+                  end
+                end
+              end
+              targets_by_name.each do |name|
+                forwarded << [name.to_sym, :positional] << [name.to_sym, :keywords]
+              end
+            end
             # After a splat the argument index is no longer a parameter
             # index. A keyword hash also fills a positional slot when
             # the method takes no keyword parameters.
             spread = false
             part.arguments&.arguments&.each_with_index do |arg, index|
+              if arg.is_a?(Prism::ForwardingArgumentsNode) && mentions_zone.call(arg)
+                forwarded << [part.name, :positional] << [part.name, :keywords]
+                next
+              end
               spread = true if arg.is_a?(Prism::SplatNode)
               next unless mentions_zone.call(arg)
 
@@ -150,11 +219,10 @@ module Sigfactory
             block = part.block
             next unless block.is_a?(Prism::BlockNode)
 
+            forwarded << [part.name, :yielded] if block.body && mentions_zone.call(block.body)
             # The receiver or an argument can reach the block through
             # any iterator, including one implemented by the application.
-            receiver = part.receiver
-            args = part.arguments
-            next unless (receiver && mentions_zone.call(receiver)) || (args && mentions_zone.call(args))
+            next unless yielded.include?(part) || (receiver && mentions_zone.call(receiver)) || (args && mentions_zone.call(args))
 
             if %i[instance_exec instance_eval class_exec class_eval].include?(part.name)
               implicit.merge(Trees.nodes(block))
@@ -168,11 +236,16 @@ module Sigfactory
               end
             end
           when Prism::DefNode
+            body = part.body
+            if body.is_a?(Prism::StatementsNode) && (last = body.body.last) && mentions_zone.call(last)
+              forwarded << [part.name, :result]
+            end
             params = part.parameters
             next unless params
 
             forwarded.each do |method, slot|
               next unless method == part.name
+              next if slot == :result || slot == :yielded
 
               if slot == :hash || slot == :positional
                 next if slot == :hash && (!params.keywords.empty? || params.keyword_rest)
@@ -206,7 +279,7 @@ module Sigfactory
             shared << part.name if mentions_zone.call(part.value)
           end
         end
-        break if before == aliases.size + shared.size + forwarded.size + yielded.size
+        break if before == aliases.size + invoked_locals.size + shared.size + forwarded.size + yielded.size
       end
       queries = nodes.filter_map do |node|
         next unless node.is_a?(Prism::CallNode) && ZONE_QUERIES.include?(node.name)
