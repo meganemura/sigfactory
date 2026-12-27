@@ -10,7 +10,9 @@ class RenderTest < Minitest::Test
     other = row.merge(subject: "price", kind: "other", at: nil, what: "different result")
     stream = StringIO.new([row, other, row.merge(subject: "title")].map { JSON.generate(_1) + "\n" }.join)
     out = StringIO.new
-    Render.show(stream, out)
+    diagnostics = StringIO.new
+    Render.show(stream, out, diagnostics)
+    assert_equal "3 input rows\n", diagnostics.string
     assert_equal 2, out.string.lines.size
     first, second = out.string.lines
     assert_includes first, "sig/shop.rbs:7"

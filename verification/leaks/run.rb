@@ -40,7 +40,11 @@ if ARGV == ["--constants"]
   cases = Constants.cases
   failures = cases.reject { |example| exercise(example, "item of Shop::Desk#take") }
   failures.each { puts "Missing #{_1.name}" }
-  puts "#{cases.size} cases, #{failures.size} mismatches"
+  if exercise(Constants.control, "item of Shop::Desk#take")
+    puts "Unexpected warning for unchanged class"
+    failures << Constants.control
+  end
+  puts "#{cases.size} changes, 1 control, #{failures.size} mismatches"
   exit(failures.empty? ? 0 : 1)
 end
 

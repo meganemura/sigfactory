@@ -36,6 +36,12 @@ module Constants
     prepend: "Shop::Card.singleton_class.prepend(Module.new { def ===(item) = true })"
   }.freeze
 
+  def self.control
+    witness = "desk = Shop::Desk.new; card = Shop::Card.new; " \
+              "desk.take(card).equal?(card) && (begin; desk.take(7); false; rescue TypeError; true; end)"
+    Examples::Example.new("unchanged", SOURCE, SIGNATURE, 5, witness)
+  end
+
   def self.cases
     CHANGES.to_a.product([nil, "test/change_test.rb", "Rakefile"]).map do |(name, change), path|
       files = { "lib/desk.rb" => SOURCE }

@@ -36,7 +36,7 @@ module Top
     groups = rank(input)
     selected = groups.reject { _1[:status] == "reviewed" }.first(5)
     selected.each { output.puts JSON.generate(_1) }
-    diagnostics.puts "#{selected.size} shown of #{groups.size} groups, #{groups.count { _1[:count].nil? }} with unknown count, #{groups.count { _1[:status] == "reviewed" }} reviewed. Keep the full report."
+    diagnostics.puts "#{groups.sum { _1[:lines].size }} input rows, #{selected.size} shown of #{groups.size} groups, #{groups.count { _1[:count].nil? }} with unknown count, #{groups.count { _1[:status] == "reviewed" }} reviewed. Keep the full report."
   end
 end
 

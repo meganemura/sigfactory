@@ -26,7 +26,7 @@ class TopTest < Minitest::Test
     err = StringIO.new
     Top.show(stream(rows), out, err)
     assert_equal [5, 3, 4, 6, 7], out.string.lines.flat_map { JSON.parse(_1).fetch("lines") }
-    assert_includes err.string, "5 shown of 8 groups, 1 with unknown count, 1 reviewed"
+    assert_includes err.string, "8 input rows, 5 shown of 8 groups, 1 with unknown count, 1 reviewed"
     assert_nil Top.rank(stream(rows)).last[:count]
     assert_empty Top.rank(stream([]))
     assert_raises(JSON::ParserError) { Top.rank(StringIO.new("{")) }

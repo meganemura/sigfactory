@@ -6,11 +6,12 @@ require "json"
 require_relative "../../lib/sigfactory/leaks"
 
 module Render
-  def self.show(input, output)
+  def self.show(input, output, diagnostics = $stderr)
     rows = input.each_line.map do |line|
       row = JSON.parse(line)
       Sigfactory::Leaks::Leak.new(*Sigfactory::Leaks::Leak.members.map { row.fetch(_1.to_s) })
     end
+    diagnostics.puts "#{rows.size} input rows"
     Sigfactory::Leaks.groups(rows, by_file: true).each do |lines|
       output.puts Sigfactory::Leaks.describe(rows, lines)
     end
