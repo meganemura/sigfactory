@@ -383,7 +383,15 @@ module ProbeTool
   def ready_shop
     dir = Dir.mktmpdir("probe-ready")
     at_exit { FileUtils.remove_entry(dir) if File.exist?(dir) }
-    Shop.copy(dir, database: true)
+    # Shop.copy prepares facts with inference off and reads the gems
+    # again with it on. Here only the second configuration is used.
+    # Other Rubies need the signatures that Shop.copy regenerates.
+    if Sigfactory::Inputs::RUBY == ShopFacts::SIGNATURES_RUBY
+      ShopFacts.lay_shop(dir)
+      FileUtils.cp(ShopFacts.database, File.join(dir, ShopFacts::DATABASE))
+    else
+      Shop.copy(dir, database: true)
+    end
     File.write(File.join(dir, Sigfactory::Init::CONFIG), INFERRING, mode: "a")
     status, out, err = Shop.sigfactory(dir, "facts")
     return @ready_shop = dir if status.zero?
