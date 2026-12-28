@@ -207,7 +207,7 @@ A computed type stays unknown.
 
 ### A gem with no Rails app
 
-In a folder with exactly one `*.gemspec` and no `bin/rails`, `init`, `rbs`, `check`, and `untyped` read the project from its text and run none of its code. The Steepfile is read as Steep reads it. sigfactory writes an `untyped` skeleton of each class and module the checked files define: its methods, its constants, and, for a `Struct.new` or `Data.define` class with literal members, its readers and `new`. It gives no type of its own yet. `sigfactory untyped` lists what the text does not settle, such as a `define_method`, a `def` in a block, or a `method_missing`. `config/sigfactory.rb` is read for its switches as written, and each takes `true` or `false`.
+In a folder with exactly one `*.gemspec` and no `bin/rails`, `init`, `rbs`, `check`, and `untyped` read the project from its text and run none of its code. The Steepfile is read as Steep reads it. sigfactory writes an `untyped` skeleton of each class and module the checked files define: its methods, its constants, and, for a `Struct.new` or `Data.define` class with literal members, its readers and `new`. To read types from the bodies of the methods as well, uncomment `Sigfactory.infer_types = true` in `config/sigfactory.rb`, which `init` writes commented out. `sigfactory untyped` lists what the text does not settle, such as a `define_method`, a `def` in a block, or a `method_missing`. `config/sigfactory.rb` is read for its switches as written, and each takes `true` or `false`.
 
 ## Commands
 

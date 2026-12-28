@@ -260,7 +260,8 @@ Rake ファイルは Rake が実行するときと同じく、Rake の DSL を�
 `Steepfile` は Steep と同じように読み込みます。
 sigfactory は検査対象ファイルで定義されているクラスとモジュールごとに `untyped` のスケルトンを生成します。
 スケルトンにはメソッドと定数が含まれ、メンバーをシンボルリテラルで定義した `Struct.new` や `Data.define` のクラスにはリーダーメソッドと `new` も生成します。
-sigfactory 独自の型推論はまだ行いません。
+メソッドの本体からも型を読み取るには、`config/sigfactory.rb` の `Sigfactory.infer_types = true` のコメントを外します。
+`init` はこの行をコメントアウトした状態で書き出します。
 `define_method`、ブロック内の `def`、`method_missing` などソースコードだけでは確定できないものは `sigfactory untyped` に一覧表示します。
 `config/sigfactory.rb` は記述されたスイッチのみを読み取り、各スイッチは `true` または `false` を受け取ります。
 

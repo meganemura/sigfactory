@@ -60,6 +60,12 @@ Use the steps below to investigate the remaining gaps.
 
    Here every input is allowed because the method handles unmatched values.
    An integer-only parameter would exclude a call with an existing amount.
+
+   `top` answers no method, so a body that calls `is_a?` or `to_s` on the value
+   refuses it. Do not write `Object` in its place to mean any value: an object
+   of a class below `BasicObject`, such as a `SimpleDelegator`, is not an
+   `Object`. Name the methods the body calls in an interface of your own, or
+   leave the value `untyped`.
 5. **Check the batch.**
    Have the agent write related declarations together. Repeat the draft check
    against the same generated signatures as you revise them. A clean diff

@@ -297,6 +297,9 @@ Exit 1 from `typing-loss` means at least one newly untyped place.
 If a place lost its type, inspect the reported hand line. Restore just the
 missing part of its earlier declaration. The tool tries replacements in
 memory. An unresolved loss needs a smaller comparison in a fresh copy.
+The earlier declaration may name an interface such as `_Needs_is_a_p`, which
+regeneration deletes once no generated signature uses it. Declare an
+interface of your own with the methods it listed, and name that one.
 Group edits by shared state, forwarded calls and method names. Inspect
 the generated signature diff across all files, including other classes
 with the same method name. Split the suspected group and regenerate in
