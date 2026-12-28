@@ -1070,7 +1070,7 @@ module Sigfactory
     # @rbs names: Names
     #: (Method, Names) -> String?
     def self.through_super(method, names)
-      name = names.spelled(%w[super], [nil, called_as(method), method.name]).first
+      name = names.spelled(%w[super], [nil, called_as(method), method.name]).find { accepts?(method, _1.passes) }
       # A `new` of a class's own builds that class or one below it.
       name ||= names.said(%w[new]).find { (method.callers + method.above).include?(_1.owner.to_s) } if method.name == "initialize"
       return unless name
@@ -1487,8 +1487,8 @@ module Sigfactory
     # @rbs path: String
     # @rbs text: String
     # @rbs data: bool
-    #: (String, String, ?data: bool) -> Array[Name]
-    def self.names_in(path, text, data: false)
+    #: (String, String, ?data: bool, ?entities: Set[String]) -> Array[Name]
+    def self.names_in(path, text, data: false, entities: Set.new)
       found = [] #: Array[Name]
       tree = Trees.of(text).value
       walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, sure: false, data: data ? DataNames.in(tree) : NO_DATA, tree:))
@@ -1496,7 +1496,7 @@ module Sigfactory
       found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
-      found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) } +
+      found + Elsewhere.handlers(tree, entities:).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) } +
         ComputedNames.runs(tree).map { |node, passes| Name.new(path: path, line: node.location.start_line, owner: nil, name: nil, how: "loose", passes: passes, around: []) } +
         affixes(path, text)
     end
@@ -1714,7 +1714,10 @@ module Sigfactory
       (given_names(node) & KEEPERS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
         how = frame.kind == "own" && frame.name == "new" && !blocked ? "new" : "super"
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: how, passes: nil, around: [])
+        # A bare super forwards the current arguments. An explicit super()
+        # cannot enter a method with a required positional or keyword parameter.
+        passes = 0 if node.is_a?(Prism::SuperNode) && node.arguments.nil? && how == "super"
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: how, passes:, around: [])
       end
       # A `private` of the app's own may leave a method public.
       if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)

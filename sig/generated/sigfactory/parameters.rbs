@@ -904,8 +904,8 @@ module Sigfactory
     # @rbs path: String
     # @rbs text: String
     # @rbs data: bool
-    # : (String, String, ?data: bool) -> Array[Name]
-    def self.names_in: (String, String, ?data: bool) -> Array[Name]
+    # : (String, String, ?data: bool, ?entities: Set[String]) -> Array[Name]
+    def self.names_in: (String, String, ?data: bool, ?entities: Set[String]) -> Array[Name]
 
     # The names that a library joins from what a text holds, which count in a
     # file that the check does not read too: the words of Elsewhere::JOINERS,
