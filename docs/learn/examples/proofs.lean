@@ -1,5 +1,5 @@
 /-
-The Lean code of the chats "More Lean" in docs/learn, in one file to try in a browser:
+The Lean code of the chats "RBS × Lean" and the sigfactory case studies in docs/learn, in one file to try in a browser:
 https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fproofs.lean
 
 Put the cursor on a line to see what Lean says about it.
@@ -344,3 +344,64 @@ end Core
 #print axioms Removal.run_is_greatest
 #print axioms HandOn.same_as_the_callee
 #print axioms Core.kinds_hold
+
+/-! ## RBS × Lean: One choice, adapted from verification/lean/BranchReturn.lean. -/
+namespace Badge
+
+inductive Kind where
+  | text | absent | number
+
+def pick (paid : Bool) (yes no : Kind) : Kind :=
+  if paid then yes else no
+
+def Fits (k : Kind) : Prop :=
+  k = .text ∨ k = .absent
+
+theorem eitherBranch (b : Bool) (x y : Kind) :
+    pick b x y = x ∨ pick b x y = y := by
+  cases b
+  · exact Or.inr rfl
+  · exact Or.inl rfl
+
+theorem twoTexts (b : Bool) (x y : Kind)
+    (hx : x = .text) (hy : y = .text) :
+    Fits (pick b x y) := by
+  rcases eitherBranch b x y with left | right
+  · exact Or.inl (left.trans hx)
+  · exact Or.inl (right.trans hy)
+
+theorem bothFit (b : Bool) (x y : Kind)
+    (hx : Fits x) (hy : Fits y) :
+    Fits (pick b x y) := by
+  rcases eitherBranch b x y with left | right
+  · rw [left]
+    exact hx
+  · rw [right]
+    exact hy
+
+theorem captionFits (b : Bool) :
+    Fits (pick b .text .absent) := by
+  exact bothFit b .text .absent
+    (Or.inl rfl) (Or.inr rfl)
+
+example (b : Bool) (x y : Kind)
+    (hx : x = .text) (hy : y = .text) :
+    Fits (pick b x y) :=
+  bothFit b x y (Or.inl hx) (Or.inl hy)
+
+example : ¬ Fits (pick false .text .number) := by
+  intro h
+  rcases h with h | h <;> cases h
+
+#print axioms captionFits
+
+def paidOnly (b : Bool) (result : Kind) : Prop :=
+  result = .text ↔ b = true
+
+example (b : Bool) : paidOnly b (pick b .text .absent) := by
+  cases b <;> simp [paidOnly, pick]
+
+example : ¬ paidOnly false (pick false .absent .text) := by
+  simp [paidOnly, pick]
+
+end Badge
