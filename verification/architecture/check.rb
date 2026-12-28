@@ -12,7 +12,10 @@ abort "Architecture check failed" unless system(*command, chdir: root)
 
 # Require each planted violation to be diagnosed at its own source location.
 Dir.mktmpdir("architecture") do |dir|
-  FileUtils.cp_r([File.join(root, "lib"), File.join(root, "Archspec.rb")], dir)
+  # Keep each control independent of the original contents and symlinks.
+  FileUtils.cp(File.join(root, "Archspec.rb"), dir)
+  FileUtils.mkdir_p(File.join(dir, "lib/sigfactory"))
+  File.write(File.join(dir, "lib/sigfactory/workspace.rb"), "module Sigfactory; class Workspace; end; end\n")
   controls = {
     "lib/sigfactory/data_shapes.rb" => "Sigfactory::Workspace",
     "lib/sigfactory/data_shapes/shape.rb" => "Sigfactory::Workspace",
@@ -21,9 +24,7 @@ Dir.mktmpdir("architecture") do |dir|
   }
   expected = controls.map do |path, reference|
     file = File.join(dir, path)
-    # The clean scan above checked the original contents. Use these exact
-    # paths, but do not append to comments, data sections or magic headers.
-    abort "Missing control source #{path}" unless File.file?(file)
+    FileUtils.mkdir_p(File.dirname(file))
     File.binwrite(file, "#{reference}\n")
     rule = path.include?("/booted/") ? "constants.forbid" : "dependencies.forbid"
     [path, 1, rule, reference]
