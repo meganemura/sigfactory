@@ -14,3 +14,32 @@ A small first-order core language for Ruby with explicit `havoc` (`../lean/CoreR
   `bundle exec ruby verification/semantics/experiment.rb --shop`
 - Evaluate external counterexample case files (`CASES = [[id, expr, extra?], ...]`):
   `bundle exec ruby verification/semantics/experiment.rb --cases /path/to/cases.rb`
+
+## Measure the external gates without changing inference
+
+Use an approved disposable copy with networking disabled and no secrets.
+Prepare its bundle and enable `Sigfactory.infer_types = true` in its
+configuration. Start from a fresh copy so a cached generation cannot skip the
+gates. From the copy's root, with `root` set to this checkout:
+
+```sh
+export SIGFACTORY_ALLOW_BOOT=1
+BUNDLE_GEMFILE="$root/Gemfile" bundle exec ruby "$root/verification/semantics/measure_gates.rb"
+```
+
+The JSON lines on standard error count the typed decisions at each gate.
+They include singleton methods. Each gate sees the original decisions three
+times, with no named assumptions, with library and Rails assumptions, and
+with checker site types also available. Each pass reports its own denominator,
+the assumptions recorded for matching rows, rejection reasons and wall time.
+The whole run includes all six calls and is unsuitable as a timing control.
+A gate with no typed decisions reports zero once and skips the checker.
+This experiment does not establish the correctness of any rejected type or
+the coverage of the final signatures. The separate `--shop` experiment above
+counts files containing havoc and never compares a type with Lean.
+
+The `kept_*` counts describe the existing gates. For example, a checker
+answer of `::Integer` can keep a product type of `::Integer | nil`. The
+external variable checker also omits the initial nil. These counts measure
+neither exact type equality nor derivation coverage. Discard the whole run
+on nonzero exit, including when the external checker failed.

@@ -3,6 +3,8 @@ Assigned targets/controller_variables.rb
 Bodies contracts/shipped.rb
 Bodies dependencies/method_digests.rb
 CallShapes metrics/shape_binding.rb
+CoreIvar semantics/measure_gates.rb
+CoreResults semantics/measure_gates.rb
 FormatArms lean/format_output.rb
 FormatArms metrics/format_obligations.rb
 HandLines inference/review_evidence.rb
