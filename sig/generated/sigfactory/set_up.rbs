@@ -74,10 +74,15 @@ module Sigfactory
     # : (String) -> Array[[String, String]]
     def self.replaced_helpers: (String) -> Array[[ String, String ]]
 
+    # A plain Array or Hash loses the arity or keys required by a tuple
+    # or record parameter. Keep the shape without guessing element types.
+    # : (Prism::HashNode | Prism::ArrayNode) -> String?
+    def self.collection_shape: (Prism::HashNode | Prism::ArrayNode) -> String?
+
     # Keep nil, decimal integers, plain strings and the result of a
     # checked constructor. Never guess a class from the helper name.
-    # : (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode]]
-    def self.helper_values: (String, ?setup: ^(String, bool) -> bool) -> Array[[ String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode ]]
+    # : (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode | Prism::HashNode | Prism::ArrayNode]]
+    def self.helper_values: (String, ?setup: ^(String, bool) -> bool) -> Array[[ String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode | Prism::HashNode | Prism::ArrayNode ]]
 
     # : (Prism::Node, blocks: bool) -> Prism::Node?
     def self.setup_body: (Prism::Node, blocks: bool) -> Prism::Node?

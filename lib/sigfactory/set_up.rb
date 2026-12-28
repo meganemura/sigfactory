@@ -172,14 +172,47 @@ module Sigfactory
       found
     end
 
+    # A plain Array or Hash loses the arity or keys required by a tuple
+    # or record parameter. Keep the shape without guessing element types.
+    #: (Prism::HashNode | Prism::ArrayNode) -> String?
+    def self.collection_shape(node)
+      return if node.elements.empty?
+
+      if node.is_a?(Prism::ArrayNode)
+        return if node.elements.any? { _1.is_a?(Prism::SplatNode) }
+
+        return "[#{node.elements.map { 'untyped' }.join(', ')}]"
+      end
+
+      keys = [] #: Array[String]
+      node.elements.each do |pair|
+        return unless pair.is_a?(Prism::AssocNode)
+
+        key = pair.key
+        case key
+        when Prism::SymbolNode
+          return unless key.unescaped.match?(/\A[a-zA-Z_]\w*\z/)
+          keys << ":#{key.unescaped}"
+        when Prism::StringNode
+          return unless key.unescaped.match?(/\A[a-zA-Z0-9 _.-]+\z/)
+          keys << key.unescaped.dump
+        else
+          return
+        end
+      end
+      return unless keys.uniq.size == keys.size
+
+      "{ #{keys.map { |key| "#{key} => untyped" }.join(', ')} }"
+    end
+
     # Keep nil, decimal integers, plain strings and the result of a
     # checked constructor. Never guess a class from the helper name.
-    #: (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode]]
+    #: (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode | Prism::HashNode | Prism::ArrayNode]]
     def self.helper_values(text, setup: ->(_, _) { false })
       tree = Trees.of(text)
       return [] unless tree.success?
 
-      found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode]]
+      found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode | Prism::HashNode | Prism::ArrayNode]]
       tree.value.statements.body.each do |klass|
         next unless klass.is_a?(Prism::ClassNode)
         parent = klass.superclass&.slice
@@ -241,6 +274,8 @@ module Sigfactory
 
           call = statements.body.first
           case call
+          when Prism::ArrayNode, Prism::HashNode
+            next if method.parameters || !collection_shape(call)
           when Prism::NilNode
             next if method.parameters
           when Prism::StringNode

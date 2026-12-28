@@ -1,0 +1,1 @@
+- Draft checks preserve the keys or length of fixed hash and array literals returned by Minitest helpers, so record and tuple parameters can be checked.

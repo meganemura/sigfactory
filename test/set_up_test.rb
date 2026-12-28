@@ -91,6 +91,18 @@ class SetUpTest < Minitest::Test
     assert_empty Sigfactory::SetUp.helper_values(in_class("def state(value) = 'paid'\n"))
   end
 
+  def test_only_fixed_collection_helpers_keep_their_shape
+    shape = lambda do |body|
+      rows = Sigfactory::SetUp.helper_values(in_class("def options = #{body}\n"))
+      Sigfactory::SetUp.collection_shape(rows.first.last) if rows.one?
+    end
+    assert_equal "[untyped, untyped]", shape.call("[first, second]")
+    assert_equal '{ :label => untyped, "code" => untyped }', shape.call('{ label: name, "code" => 1 }')
+    ["[]", "{}", "[*names]", "{ **options }", "{ name => 1 }", "{ a: 1, a: 2 }", "[items.map { break 1 }]"].each do |body|
+      assert_nil shape.call(body), body
+    end
+  end
+
   def test_only_decimal_integer_literals_can_be_copied_to_a_signature
     read = ->(expr) { Sigfactory::SetUp.helper_values(in_class("def count = #{expr}\n")) }
     %w[0 12 -3].each { |expr| assert_equal [expr], read.call(expr).map { _1.last.slice } }

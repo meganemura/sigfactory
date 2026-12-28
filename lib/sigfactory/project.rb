@@ -1080,10 +1080,15 @@ module Sigfactory
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
           memoized_helper = file.fetch("path").start_with?("spec/")
           next unless name.start_with?("@") || calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
-          if call.is_a?(Prism::NilNode) || call.is_a?(Prism::IntegerNode) || call.is_a?(Prism::StringNode)
+          unless call.is_a?(Prism::CallNode)
             next unless SetUp.single_helper_owner?(sources.values, owner)
             next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec:, constructor: false)
-            type = call.is_a?(Prism::StringNode) ? call.unescaped.dump : call.slice
+            type = case call
+                   when Prism::StringNode then call.unescaped.dump
+                   when Prism::ArrayNode, Prism::HashNode then SetUp.collection_shape(call)
+                   else call.slice
+                   end
+            next unless type
           else
             sites = calls.select do |row|
               row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
