@@ -259,6 +259,8 @@ local immediately before the stub and pass that local to `returns`.
 For `ParcelSource.stubs(:tag).with("box").returns(nil)`, the check
 follows `ParcelSource.tag("box")` when it resolves both methods.
 It skips a different key, computed arguments and block matchers.
+The same checks apply to `expects(:tag).returns(nil)` and
+`expects(:tag).once.with("box").returns(nil)`.
 
 For a local object, the test can assign it first and then stub a method.
 A call on that object may read the replacement inside the app. For

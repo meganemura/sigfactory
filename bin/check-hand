@@ -1696,7 +1696,7 @@ module CheckHand
     write.value if stub_literal?(write.value)
   end
 
-  # Mocha's stubs returns untyped. Require the Mocha declaration on
+  # Mocha's stubs and expects return untyped. Require the declaration on
   # the same receiver and a read before any intervening statement.
   def mocha_reviews(path, tree, sites, claims)
     tree.value.statements.body.grep(Prism::ClassNode).flat_map do |group|
@@ -1720,8 +1720,14 @@ module CheckHand
 
           entry = entry.receiver
         end
-        next unless entry.is_a?(Prism::CallNode) && entry.name == :stubs
-        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"]]
+        once = entry.is_a?(Prism::CallNode) && entry.name == :once
+        if once
+          next if entry.arguments || entry.block || entry.safe_navigation?
+          entry = entry.receiver
+        end
+        next unless entry.is_a?(Prism::CallNode) && %i[stubs expects].include?(entry.name)
+        next if once && entry.name != :expects
+        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods##{entry.name}"]]
         outer = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : read
         read = mocha_read(outer, required)
         next unless read.is_a?(Prism::CallNode) && read.receiver
@@ -1743,7 +1749,7 @@ module CheckHand
           next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == (read.equal?(outer) ? 0 : 1)
           next unless entry.receiver.is_a?(Prism::LocalVariableReadNode) && entry.receiver.depth.zero?
           loc = entry.location
-          rows = sites[[loc.start_line, loc.start_character_column, "stubs"]]
+          rows = sites[[loc.start_line, loc.start_character_column, entry.name.to_s]]
           next unless rows&.one?
           owner = rows.first["receiver_type"]
           next unless owner&.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)*\z/)

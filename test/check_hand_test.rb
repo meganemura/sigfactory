@@ -498,6 +498,16 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(keyed.sub("16", "number"), calls)
     assert_empty review.call(keyed.sub("0x10", "number"), calls)
     assert_empty review.call(keyed.sub(".returns", " { false }.returns"), calls)
+    expectation = keyed.sub("stubs(:label)", "expects(:label).once")
+    expected_calls = calls.map do |row|
+      next row unless row["method_name"] == "stubs"
+      row.merge("method_name" => "expects", "method_decls" => ["::Mocha::ObjectMethods#expects"])
+    end
+    assert_equal 1, review.call(expectation, expected_calls).size
+    assert_empty review.call(expectation, calls)
+    assert_empty review.call(expectation.sub(".once", ".never"), expected_calls)
+    assert_empty review.call(expectation.sub("16", "17"), expected_calls)
+    assert_empty review.call(expectation, expected_calls, "String?")
     messages = review.call(source, calls)
     assert_equal 1, messages.size
     assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"

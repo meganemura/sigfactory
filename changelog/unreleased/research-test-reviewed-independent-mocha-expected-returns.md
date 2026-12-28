@@ -1,0 +1,1 @@
+- Draft checks review Mocha expectations with a literal return value when the next call matches the expected method and arguments.
