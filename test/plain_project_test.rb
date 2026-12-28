@@ -39,6 +39,29 @@ class PlainProjectTest < Minitest::Test
     end
   end
 
+  def test_a_plain_gem_still_locates_calls_that_leak_past_a_handwritten_constructor
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p([File.join(root, "config"), File.join(root, "lib"), File.join(root, "sig/hand")])
+      File.write(File.join(root, "crate.gemspec"), GEMSPEC)
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      File.write(File.join(root, "Steepfile"), "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+      File.write(File.join(root, "lib/crate.rb"), <<~RUBY)
+        class Crate
+          def initialize(value = 1) = @value = value
+        end
+        Crate.public_send(["n", "ew"].join, 1)
+      RUBY
+      File.write(File.join(root, "sig/hand/crate.rbs"), <<~RBS)
+        class Crate
+          def initialize: (?String value) -> void
+        end
+      RBS
+      status, out, err = Shop.sigfactory(root, "assumed", "--leaks", "--json")
+      assert_equal 0, status, "#{out}#{err}"
+      assert_match(/lib\/crate\.rb:4/, out)
+    end
+  end
+
   CRATE = <<~RUBY
     require "json"
     require_relative "crate/parcel"

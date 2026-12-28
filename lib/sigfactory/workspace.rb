@@ -6118,9 +6118,6 @@ module Sigfactory
       read_there = read_pages + default_values.pages
       project.templating(read_there) unless read_there.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
-      # A gem's callers can reach initialize through new without naming
-      # the private method. Calls written in the gem do not bound its inputs.
-      takers.reject! { _1.name == "initialize" } if facts.read_from == "text"
       deliveries = writer.own_deliveries if @closed_world
       # What delivers a job or a mail decides for its parameters.
       delivered = deliveries ? (deliveries[:jobs] + deliveries[:mailers]).to_set { [_1.owner, _1.name] } : Set.new #: Set[[String, String]]
@@ -6499,6 +6496,11 @@ module Sigfactory
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       classes_handed = HandedClasses.new(every)
       takers = Workspace.following(bodies, takers).map { classes_handed.opening(_1) }
+      # Callers outside a gem can reach initialize through new. During
+      # leak analysis, local calls still help check handwritten signatures.
+      if facts.read_from == "text" && !judged
+        takers.reject! { _1.name == "initialize" }
+      end
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
