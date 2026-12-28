@@ -45,3 +45,7 @@ compiler boundary with the architecture test.
 The standalone example also rejects BEGIN and END for constructors
 and module names. The architecture controls cover loader references
 through send, Method objects, block forwarding and alias.
+
+Literal splats, wrapped selectors, nested sends and symbol procs can
+refer to loaders. In contrast, :load and :require as keys passed to
+fetch and [] through send are ordinary data. Check both directions.

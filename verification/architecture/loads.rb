@@ -59,16 +59,51 @@ module LoadBoundaries
   end
 
   LOADERS = %w[require require_relative load autoload].freeze
-  INDIRECT = %i[send __send__ public_send method public_method singleton_method instance_method
-                public_instance_method alias_method module_function].freeze
+  SEND = %w[send __send__ public_send].freeze
+  METHOD = %w[method public_method singleton_method instance_method public_instance_method].freeze
 
-  def loader_reference?(node)
-    return false unless INDIRECT.include?(node.name)
-
-    node.arguments&.arguments&.any? do |arg|
-      name = arg.is_a?(Prism::SymbolNode) ? arg.unescaped : literal(arg)
-      LOADERS.include?(name)
+  def selector(arg)
+    case arg
+    when Prism::SymbolNode then arg.unescaped
+    when Prism::ParenthesesNode then selector(arg.body)
+    when Prism::StatementsNode then selector(arg.body.first) if arg.body.size == 1
+    when Prism::CallNode
+      if %i[freeze dup clone +@ -@ to_sym intern to_s].include?(arg.name) && !arg.arguments
+        selector(arg.receiver)
+      else
+        literal(arg)
+      end
+    else literal(arg)
     end
+  end
+
+  def expand(args)
+    args.flat_map do |node|
+      if node.is_a?(Prism::SplatNode) && node.expression.is_a?(Prism::ArrayNode)
+        expand(node.expression.elements)
+      else
+        [node]
+      end
+    end
+  end
+
+  # Only the method selector is executable. Later arguments might
+  # contain data such as a hash key named :load.
+  def loader_reference?(node)
+    name = node.name.to_s
+    return LOADERS.include?(selector(node.receiver)) if name == "to_proc"
+    return false unless SEND.include?(name) || METHOD.include?(name) || %w[alias_method module_function].include?(name)
+
+    args = expand(node.arguments&.arguments || [])
+    while SEND.include?(name)
+      name = selector(args.shift)
+      return true if LOADERS.include?(name)
+    end
+    return LOADERS.include?(selector(args.first)) if METHOD.include?(name)
+    return LOADERS.include?(selector(args[1])) if name == "alias_method"
+    return args.any? { LOADERS.include?(selector(_1)) } if name == "module_function"
+
+    false
   end
 
   def violation(path, source)
@@ -77,6 +112,9 @@ module LoadBoundaries
 
     from = path.delete_suffix(".rb")
     tree.value.breadth_first_search do |node|
+      if node.is_a?(Prism::BlockArgumentNode)
+        next LOADERS.include?(selector(node.expression))
+      end
       if node.is_a?(Prism::AliasMethodNode)
         next LOADERS.include?(node.old_name.unescaped)
       end
@@ -132,6 +170,12 @@ module LoadBoundaries
                     'Kernel.public_send(:require, "lean_to_ruby/graph")', 'method(:require).call("lean_to_ruby/graph")',
                     '["lean_to_ruby/graph"].each(&method(:require))', 'Kernel.method(:require)["lean_to_ruby/graph"]',
                     'alias fetch_file require']
+    library.concat ['send(*[:require, "lean_to_ruby/graph"])', 'send("require".freeze, "lean_to_ruby/graph")',
+                    'method(*[:require]).call("lean_to_ruby/graph")', ':require.to_proc.call(Kernel, "lean_to_ruby/graph")',
+                    'send(:send, :require, "lean_to_ruby/graph")']
+    ['{load: 7}.public_send(:fetch, :load)', '{require: 7}.send(:[], :require)'].each do |source|
+      abort "Hash key treated as loader" if violation("lib/sigfactory/trees.rb", source)
+    end
     library.each { |source| abort "Missed library load" unless violation("lib/sigfactory/trees.rb", source) }
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')
