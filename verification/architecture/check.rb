@@ -38,7 +38,7 @@ Dir.mktmpdir("architecture") do |dir|
     file = File.join(dir, path)
     FileUtils.mkdir_p(File.dirname(file))
     # Keep the generated dependency target for the consumer control.
-    lines = path.end_with?("/derived.rb") ? ["module DerivedCore; class Program; end; end"] : []
+    lines = path.end_with?("/derived.rb") ? ["module SigfactoryDerivedCore; class Program; end; end"] : []
     rows = probes.map do |_, reference|
       lines << reference
       rule = case path
