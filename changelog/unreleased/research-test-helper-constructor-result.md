@@ -1,0 +1,1 @@
+- Test checking follows a helper that returns a single ordinary constructor call in an ActiveSupport test case. The result is used only during the check.

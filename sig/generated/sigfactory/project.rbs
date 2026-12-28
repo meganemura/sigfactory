@@ -230,6 +230,8 @@ module Sigfactory
 
     @setups: Hash[String, SetUp::Narrowed]
 
+    @test_results: Hash[String, String]
+
     @in_place: Hash[String, String]
 
     @signed: Hash[String, String]
@@ -239,8 +241,6 @@ module Sigfactory
     @read_texts: Hash[String, String]
 
     @written_out: Hash[String, String]
-
-    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @overloads: DeclaredOverloads?
 
@@ -277,6 +277,8 @@ module Sigfactory
     @scripts: bool
 
     @beside: Set[String]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
@@ -640,6 +642,11 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def with_picks: (String) -> String
+
+    # Use the signatures only while checking tests, leaving the files that
+    # inference wrote untouched.
+    # : (Hash[String, String]) -> void
+    def test_results: (Hash[String, String]) -> void
 
     # Apply setup facts only to the check, after signature inference.
     # : (Hash[String, SetUp::Narrowed]) -> void
