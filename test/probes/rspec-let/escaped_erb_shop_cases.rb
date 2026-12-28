@@ -16,6 +16,7 @@ SHOP = {
         CHANGE = ->(x) { x.extend Enumerable }
         MORE = proc { |x| class << x; include Enumerable; end }
         def install_reader = Module.instance_method(:attr_reader).bind_call(singleton_class, :count)
+        def install_count = :attr_reader.to_proc.call(singleton_class, :count)
         def change_status
           singleton_class.method(:attr_reader).call(:status)
           @status = 17

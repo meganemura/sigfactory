@@ -6,6 +6,7 @@ require "set"
 require_relative "assigned"
 require_relative "diagnosis"
 require_relative "reader_tests"
+require_relative "specs"
 require_relative "trees"
 
 module Sigfactory
@@ -61,7 +62,7 @@ module Sigfactory
     def self.helper_sources(texts)
       # ERB can be evaluated on a different receiver outside the view.
       # Keep all sources together when a caller selects the binding.
-      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel)\b/) }
+      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel|ExampleGroup|to_proc)\b/) }
       # A replacement sent indirectly in application code may run before
       # a let is read. The direct mock matcher cannot resolve these calls.
       return texts.values if texts.any? do |_, text|
@@ -69,9 +70,8 @@ module Sigfactory
       end
 
       texts.each do |path, text|
-        if path.start_with?("spec/") && text.match?(/\b(?:before|around|prepend_before|append_before|include_context|initialize|def|configure|shared_context|let!|subject!)(?!\w)/)
-          return texts.values
-        end
+        return texts.values if path.start_with?("spec/") && !plain_examples?(text)
+        return texts.values if !path.start_with?("spec/") && text.match?(/\bRSpec\b/)
         next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|instance_method|public_instance_method|extend|include|prepend)\b/)
 
         tree = Trees.of(text)
@@ -114,12 +114,48 @@ module Sigfactory
       end
     end
 
+    # A hook can be registered under an application-specific name. Only
+    # descend through groups whose declarations cannot run such a hook.
+    #: (String) -> bool
+    def self.plain_examples?(text)
+      tree = Trees.of(text)
+      return false unless tree.success?
+
+      pending = tree.value.statements.body.dup
+      until pending.empty?
+        call = pending.pop
+        return false unless call.is_a?(Prism::CallNode)
+        args = call.arguments&.arguments || []
+        if call.name == :require && !call.receiver && !call.block
+          file = args.first
+          return false unless args.one? && file.is_a?(Prism::StringNode) && %w[rails_helper spec_helper rspec/rails rspec/mocks].include?(file.unescaped)
+          next
+        end
+
+        block = call.block
+        return false unless block.is_a?(Prism::BlockNode) && !block.parameters
+        if Specs.group?(call)
+          return false unless args.one? && (args.first.is_a?(Prism::ConstantReadNode) || args.first.is_a?(Prism::StringNode))
+          body = block.body
+          return false unless body.is_a?(Prism::StatementsNode)
+          pending.concat(body.body)
+        elsif !call.receiver && call.name == :it
+          return false unless args.empty? || (args.one? && args.first.is_a?(Prism::StringNode))
+        elsif !call.receiver && call.name == :let
+          return false unless args.one? && args.first.is_a?(Prism::SymbolNode)
+        else
+          return false
+        end
+      end
+      true
+    end
+
     # Removing the template fallback must not let a call run on the
     # example before the helper. Accept only a single direct argument
     # in a one-statement example, with no earlier receiver expression.
     #: (String, String) -> bool
     def self.immediate_let?(text, name)
-      return false if text.match?(/\b(?:def|initialize|before|around|include_context|let!|subject!)(?!\w)/)
+      return false unless plain_examples?(text)
       tree = Trees.of(text)
       return false unless tree.success?
 

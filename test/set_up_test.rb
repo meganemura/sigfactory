@@ -33,6 +33,10 @@ class SetUpTest < Minitest::Test
     assert Sigfactory::SetUp.immediate_let?("it { Parcel.label(status) }", "status")
     refute Sigfactory::SetUp.immediate_let?("def initialize(...); super; change; end; it { Parcel.label(status) }", "status")
     refute Sigfactory::SetUp.immediate_let?("before { change }; it { Parcel.label(status) }", "status")
+    %w[background before around prepare_custom].each do |hook|
+      spec = "RSpec.describe Parcel do; #{hook} { change }; it { Parcel.label(status) }; end"
+      refute Sigfactory::SetUp.immediate_let?(spec, "status")
+    end
     ["change; Parcel.label(status)", "Parcel.label(change, status)", "other.label(status)",
      "Parcel.label(status); status", "Parcel.label(status()) { change }"].each do |body|
       refute Sigfactory::SetUp.immediate_let?("it { #{body} }", "status")
@@ -64,7 +68,7 @@ class SetUpTest < Minitest::Test
     indirect = { "app/views/show.html.erb" => "<p>Did you receive it?</p>",
                  "app/models/parcel.rb" => "def change_status = send(:define_singleton_method, :status) { 17 }" }
     assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
-    ["def change = extend Enumerable", "def change = extend ::Enumerable",
+    ["class RSpec::Core::ExampleGroup; end", "def change = extend Enumerable", "def change = extend ::Enumerable",
      "singleton_class.method(:attr_reader).call(:status)", "class Object; def change = 17; end"].each do |code|
       indirect["app/models/parcel.rb"] = code
       assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
