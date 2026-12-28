@@ -26,6 +26,12 @@ on:
       - "test/check_hand_test.rb"
       - "test/typing_list_test.rb"
       - "test/typing_loss_test.rb"
+      # The PR matrix runs changed Shop suites. Reviews compares probe
+      # cases on main, even when the test workflow does not start.
+      - "test/check_hand_shop_test.rb"
+      - "test/draft_helpers_shop_test.rb"
+      - "test/probes/*/cases.rb"
+      - "test/probes/*/*_cases.rb"
   # No paths-ignore here: main requires a check of this workflow, and a pull
   # request that skips the workflow would wait for it forever. The changes
   # job selects checks when ready. A draft publishes no required check.
