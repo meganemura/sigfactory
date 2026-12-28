@@ -11,8 +11,11 @@ module Sigfactory
   # answer is a file in the person's data folder and never one in the app,
   # since whoever wrote the app could then have given it. It holds for the
   # folder and not for its code: an app changes with every commit, and a
-  # question that comes each time is answered without reading it. It knows
-  # nothing of Rails, Bundler, or the commands.
+  # question that comes each time is answered without reading it. The git
+  # worktrees of a repository share one answer, since an allowed folder
+  # already covers each branch that is checked out in it, and a worktree
+  # only puts such a branch beside it. It knows nothing of Rails, Bundler,
+  # or the commands.
   class Permission
     # Allows the runs of one environment, such as a CI job, and records
     # nothing. No file that sigfactory reads from the app can set it.
@@ -23,6 +26,10 @@ module Sigfactory
 
     attr_reader :root #: String
 
+    # The folder the answer is kept for: the app's own, or, in a git
+    # worktree, the app's folder in the main checkout.
+    attr_reader :place #: String
+
     # @rbs @env: Hash[String, String?]
 
     # @rbs root: String
@@ -31,6 +38,7 @@ module Sigfactory
       # A link to an allowed folder is that folder, and an allowed link
       # that later leads elsewhere allows nothing there.
       @root = File.realpath(root)
+      @place = in_main_checkout || @root
       @env = env
     end
 
@@ -68,7 +76,51 @@ module Sigfactory
 
     # The path itself, so that a person can read which folders are allowed.
     #: () -> String
-    def text = "#{@root}\n"
+    def text = "#{@place}\n"
+
+    # The app's folder in the main checkout, or nil where the app is in no
+    # worktree. The worktree's .git file names a folder of the repository,
+    # and it alone shows nothing, since an unpacked app can bring one that
+    # names a repository somebody allowed. So the repository has to name
+    # this worktree too, which only code that runs here can have it do.
+    # The repository's own `commondir` is not read: it may name any folder.
+    #: () -> String?
+    def in_main_checkout
+      top = @root
+      top = File.dirname(top) until File.exist?(File.join(top, ".git")) || top == File.dirname(top)
+      link = File.join(top, ".git")
+      entry = named_in(link, "gitdir: ", top) or return
+      entry = File.realpath(entry)
+      entries = File.dirname(entry)
+      return unless File.basename(entries) == "worktrees"
+
+      back = named_in(File.join(entry, "gitdir"), "", entry) or return
+      return unless File.join(File.realpath(File.dirname(back)), File.basename(back)) == link
+
+      repository = File.dirname(entries)
+      main = File.basename(repository) == ".git" ? File.dirname(repository) : repository
+      # A repository may hold several apps, and the answer was for one.
+      File.join(main, @root.delete_prefix(top)).delete_suffix("/")
+    rescue SystemCallError
+      nil
+    end
+
+    # The path that one of git's one-line files holds after the prefix; git
+    # writes it relative to the file's folder where it is told to.
+    # @rbs file: String
+    # @rbs prefix: String
+    # @rbs folder: String
+    #: (String, String, String) -> String?
+    def named_in(file, prefix, folder)
+      return unless File.file?(file)
+
+      line = File.binread(file).force_encoding(@root.encoding).chomp
+      return if !line.valid_encoding? || line.include?("\0") || !line.start_with?(prefix)
+
+      # Not expand_path alone, which would read a leading ~ as a home.
+      path = line.delete_prefix(prefix)
+      File.expand_path(File.absolute_path?(path) ? path : File.join(folder, path))
+    end
 
     # nil where the data folder lies in the app, as with a container whose
     # home is the app's folder: a record there may have come with the app.
@@ -79,7 +131,8 @@ module Sigfactory
       return unless data
 
       folder = File.join(real(data), "sigfactory", "allowed")
-      File.join(folder, Digest::SHA256.hexdigest(@root)) unless "#{real(folder)}/".start_with?("#{@root.delete_suffix("/")}/")
+      inside = [@root, @place].any? { "#{real(folder)}/".start_with?("#{_1.delete_suffix("/")}/") }
+      File.join(folder, Digest::SHA256.hexdigest(@place)) unless inside
     end
 
     # The path with the links of the part that exists followed.

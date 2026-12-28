@@ -30,14 +30,14 @@ To read the models, sigfactory starts the app, so everything the app runs when i
 - Anywhere else, as under a coding agent, it exits 2. Run `bundle exec sigfactory allow` once in the app's root, after you have decided to trust the app.
 - In CI or a container, set `SIGFACTORY_ALLOW_BOOT=1` for the job. No other value allows anything, and neither does `CI=true`.
 
-sigfactory asks once for each folder, and not again when the code, the gems, or sigfactory itself changes. It asks again in another folder, such as a second clone, a git worktree, or the same app after you moved it. `sigfactory disallow` takes the permission back.
+sigfactory asks once for each folder, and not again when the code, the gems, or sigfactory itself changes. The git worktrees of a repository share one permission with its main checkout: allow the app in any of them, and `sigfactory disallow` in any of them takes it back from all. sigfactory asks again for another app of the same repository, in a second clone, and after you moved the app.
 
 The permission is a file in `$XDG_DATA_HOME/sigfactory/allowed/`, or `~/.local/share/sigfactory/allowed/`, that holds the path of the folder. sigfactory never reads one from inside the app, since an app could then bring its own.
 
 What the permission does not cover:
 
 - Bundler runs the app's `Gemfile` before sigfactory starts, and `bundle install` may run code of its gems. In a clone you do not trust, run neither.
-- A folder stays allowed when you check out another branch there. To read a stranger's branch, use a clone of its own.
+- A folder stays allowed when you check out another branch there, and so does a new worktree. To read a stranger's branch, use a clone of its own.
 - A gem with no `bin/rails` needs no permission, since sigfactory reads its code as text. Steep still runs its `Steepfile`.
 
 ## `sigfactory facts [--json]`

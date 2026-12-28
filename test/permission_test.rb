@@ -81,7 +81,7 @@ class PermissionTest < Minitest::Test
 
   def test_an_allowed_folder_is_not_asked_about_again_when_its_code_changes
     in_app do |app, env|
-      assert_equal [0, "", "sigfactory: allowed #{app} (sigfactory disallow takes it back)\n"], run_in(app, env, "allow")
+      assert_equal [0, "", "sigfactory: allowed #{app} and its git worktrees (sigfactory disallow takes it back)\n"], run_in(app, env, "allow")
       assert_empty ran(app)
       File.write(File.join(app, "bin/rails"), "# new\n", mode: "a")
       run_in(app, env, "facts")
@@ -98,7 +98,7 @@ class PermissionTest < Minitest::Test
       ["", "n", "yep"].each do |answer|
         status, said = at_terminal(app, env, answer, "facts")
         assert_equal 2, status
-        assert_includes said, "sigfactory asks once for each folder. Allow it? [y/N] "
+        assert_includes said, "sigfactory asks once for each folder and its git worktrees. Allow it? [y/N] "
         assert_operator said, :end_with?, "sigfactory has started nothing.\n"
       end
       assert_empty ran(app)
@@ -133,6 +133,122 @@ class PermissionTest < Minitest::Test
       File.delete(link)
       File.symlink(other, link)
       refute_predicate Sigfactory::Permission.new(link, env: env), :given?
+    end
+  end
+
+  def git(folder, *args)
+    out, status = Open3.capture2e("git", "-c", "user.name=Shop", "-c", "user.email=shop@example.com", *args, chdir: folder)
+    assert_predicate status, :success?, out
+  end
+
+  def committed(repository)
+    git(repository, "init", "-q")
+    git(repository, "add", ".")
+    git(repository, "commit", "-q", "-m", "Shop")
+  end
+
+  def test_one_answer_covers_the_worktrees_of_a_repository
+    in_app do |app, env|
+      committed(app)
+      tree = "#{app}-tree"
+      git(app, "worktree", "add", "-q", tree)
+      assert_equal 2, run_in(tree, env, "facts").first
+
+      run_in(app, env, "allow")
+      run_in(tree, env, "facts")
+      assert_equal [[], %w[booted]], [ran(app), ran(tree) - %w[ran]]
+
+      said = "#{app} and its git worktrees (sigfactory disallow takes it back)"
+      assert_equal [0, "", "sigfactory: no longer allowed: #{app}\n"], run_in(tree, env, "disallow")
+      assert_equal 2, run_in(app, env, "facts").first
+      assert_equal [0, "", "sigfactory: allowed #{said}\n"], run_in(tree, env, "allow")
+      refute_includes run_in(app, env, "facts").last, "not allowed"
+
+      clone = "#{app}-clone"
+      git(app, "clone", "-q", app, clone)
+      assert_equal 2, run_in(clone, env, "facts").first
+    end
+  end
+
+  def test_a_worktree_of_a_bare_repository_and_of_one_with_several_apps
+    in_app do |app, env|
+      env = env.compact
+      source = File.dirname(app)
+      %w[shop desk].each do |name|
+        FileUtils.mkdir_p(File.join(source, "all/apps", name))
+        File.write(File.join(source, "all/apps", name, "Gemfile"), "")
+      end
+      committed(File.join(source, "all"))
+      git(source, "clone", "-q", "--bare", "all", "all.git")
+      { "all" => "all", "all.git" => "bare" }.each do |repository, tree|
+        git(File.join(source, repository), "worktree", "add", "-q", "-b", "#{tree}-1", File.join(source, "#{tree}-1"))
+        git(File.join(source, repository), "worktree", "add", "-q", "-b", "#{tree}-2", File.join(source, "#{tree}-2"))
+        Sigfactory::Permission.new(File.join(source, "#{tree}-1/apps/shop"), env: env).give
+
+        assert_predicate Sigfactory::Permission.new(File.join(source, "#{tree}-2/apps/shop"), env: env), :given?
+        refute_predicate Sigfactory::Permission.new(File.join(source, "#{tree}-2/apps/desk"), env: env), :given?
+        refute_predicate Sigfactory::Permission.new(File.join(source, "#{tree}-2"), env: env), :given?
+      end
+      assert_predicate Sigfactory::Permission.new(File.join(source, "all/apps/shop"), env: env), :given?
+    end
+  end
+
+  # An archive can hold a .git file, or a link, with any text in it.
+  def test_an_app_that_names_an_allowed_repository_is_not_its_worktree
+    in_app do |app, env|
+      env = env.compact
+      committed(app)
+      tree = "#{app}-tree"
+      git(app, "worktree", "add", "-q", tree)
+      Sigfactory::Permission.new(app, env: env).give
+      assert_predicate Sigfactory::Permission.new(tree, env: env), :given?
+
+      other = "#{app}-other"
+      FileUtils.mkdir_p(File.join(other, "own/worktrees/tree"))
+      link = File.join(other, ".git")
+      FileUtils.cp(File.join(tree, ".git"), link)
+      refute_predicate Sigfactory::Permission.new(other, env: env), :given?
+      File.delete(link)
+      File.symlink(File.join(tree, ".git"), link)
+      refute_predicate Sigfactory::Permission.new(other, env: env), :given?
+      File.delete(link)
+
+      # Its own entry answers it, and says that it is the allowed one's.
+      File.write(link, "gitdir: own/worktrees/tree\n")
+      File.write(File.join(other, "own/worktrees/tree/gitdir"), "#{link}\n")
+      File.write(File.join(other, "own/worktrees/tree/commondir"), "#{app}/.git\n")
+      refute_predicate Sigfactory::Permission.new(other, env: env), :given?
+
+      ["", "gitdir: \n", "gitdir: gone\n", "gitdir: ~nobody/x\n", "gitdir: a\0b\n", "gitdir: \xFF\n".b].each do |text|
+        File.binwrite(link, text)
+        refute_predicate Sigfactory::Permission.new(other, env: env), :given?, text.inspect
+      end
+    end
+  end
+
+  def test_a_worktree_that_git_links_by_relative_paths
+    in_app do |app, env|
+      env = env.compact
+      committed(app)
+      tree = "#{app}-tree"
+      git(app, "worktree", "add", "-q", tree)
+      File.write(File.join(tree, ".git"), "gitdir: ../shop/.git/worktrees/shop-tree\n")
+      File.write(File.join(app, ".git/worktrees/shop-tree/gitdir"), "../../../../shop-tree/.git\n")
+      Sigfactory::Permission.new(app, env: env).give
+      assert_predicate Sigfactory::Permission.new(tree, env: env), :given?
+    end
+  end
+
+  # A home inside the repository holds what was committed there.
+  def test_a_record_inside_the_main_checkout_allows_no_worktree
+    in_app do |app, env|
+      committed(app)
+      tree = "#{app}-tree"
+      git(app, "worktree", "add", "-q", tree)
+      record = File.join(app, ".local/share/sigfactory/allowed", Digest::SHA256.hexdigest(app))
+      FileUtils.mkdir_p(File.dirname(record))
+      File.write(record, "#{app}\n")
+      refute_predicate Sigfactory::Permission.new(tree, env: env.merge("HOME" => app)), :given?
     end
   end
 

@@ -303,7 +303,7 @@ module Sigfactory
         return false
       end
 
-      @err.print "sigfactory asks once for each folder. Allow it? [y/N] "
+      @err.print "sigfactory asks once for each folder and its git worktrees. Allow it? [y/N] "
       unless @in.gets.to_s.strip.match?(/\Ay(es)?\z/i)
         @err.puts "sigfactory has started nothing."
         return false
@@ -315,7 +315,7 @@ module Sigfactory
     #: (Permission) -> bool
     def keep(permission)
       permission.give
-      @err.puts "sigfactory: allowed #{permission.root} (sigfactory disallow takes it back)"
+      @err.puts "sigfactory: allowed #{permission.place} and its git worktrees (sigfactory disallow takes it back)"
       true
     rescue Permission::Unkept => e
       @err.puts "sigfactory: the permission cannot be kept (#{e.message}); set #{Permission::VARIABLE}=1 instead"
@@ -339,7 +339,7 @@ module Sigfactory
     #: () -> Integer
     def disallow
       permission = Permission.new(@workspace.root)
-      @err.puts "sigfactory: #{permission.take_back ? "no longer allowed" : "was not allowed"}: #{permission.root}"
+      @err.puts "sigfactory: #{permission.take_back ? "no longer allowed" : "was not allowed"}: #{permission.place}"
       0
     rescue Permission::Unkept => e
       @err.puts "sigfactory: #{e.message}"
