@@ -274,6 +274,7 @@ module Sigfactory
     # @rbs place: Place
     #: (Prism::Node?, Place) -> Prism::HashNode?
     def self.handed(node, place)
+      return unless node
       block = place.block or return
       parameters = block.parameters
       name = case parameters

@@ -5,6 +5,21 @@ require "test_helper"
 # The sends that take their name from a table in the text, as one send for
 # each name, and the ones that have to stay.
 class TableSendsTest < Minitest::Test
+  def test_conversion_and_reflection_keep_the_original_dispatch
+    send_line = "def go(q, how) = q.send({ a: :one }[how], 1)"
+    ask = "def go(q, how) = q.instance_method(how).parameters"
+    no_change = [
+      "class NilClass; def to_str = 'one'; end\n#{send_line}",
+      "class UnboundMethod; def parameters = []; end\n#{ask}",
+      "class Box\n  def go(q, how) = q.send(TABLE[how], 1)\n  TABLE = { a: :one }.freeze\nend",
+      "def go(q, how)\n  key = { a: :one }[how]\n  change(__send__(:binding))\n  q.send(key, 1)\nend",
+      "def go(q, how) = { a: :one }.then { |t| change(send(:binding)); q.send(t[how], 1) }"
+    ]
+    no_change.each { |text| assert_empty Sigfactory::TableSends.of({ "a.rb" => text }), text }
+    assert_includes one("class Note; def to_str = 'one'; end\n#{send_line}\n"), "q.send(:one, 1)"
+    assert_includes one("class Note; def parameters = []; end\n#{ask}\n"), "instance_method(:itself)"
+  end
+
   LESS = %({ "more" => :>, "less" => :< })
 
   def test_a_table_in_the_call
