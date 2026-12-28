@@ -81,6 +81,7 @@ class DraftHelpersShopTest < Minitest::Test
             test "labels" do
               meter.label("ok")
               meter.label(nil)
+              meter.label(missing)
             end
             def reading = ParcelMeter.new
             attr_reader :reading
@@ -88,6 +89,7 @@ class DraftHelpersShopTest < Minitest::Test
               @reading = "paid"
               reading.upcase
             end
+            def missing = nil
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
@@ -102,8 +104,9 @@ class DraftHelpersShopTest < Minitest::Test
         generated = File.binread("sig/sigfactory/parcel_meter_test.rbs")
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 1, findings.size, findings.join
+        assert_equal 2, findings.size, findings.join
         assert_match(/parcel_meter_test\.rb:6:/, findings.first)
+        assert_match(/parcel_meter_test\.rb:7:/, findings.last)
         # A config edit must override the saved check_tests switch.
         config = File.read("config/sigfactory.rb")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
@@ -132,6 +135,41 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal generated, File.binread("sig/sigfactory/parcel_meter_test.rbs")
         File.write("test/shared.rb", "# A second definition\nclass ParcelMeterTest; def meter = Object.new; end\n")
         assert_empty check.call("String")
+      end
+    end
+  end
+
+  def test_a_test_helper_can_expose_a_literal_integer
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[app/services sig/hand])
+        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def self.label(value) = value.to_s\nend\n")
+        File.write("test/parcel_meter_test.rb", <<~RUBY)
+          require "test_helper"
+          class ParcelMeterTest < ActiveSupport::TestCase
+            def count = 12
+            test "labels" do
+              ParcelMeter.label(count)
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (#{type}) -> String\nend\n")
+          out = StringIO.new
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+          out.string.lines.grep(/parcel_meter_test\.rb/)
+        end
+        assert_empty check.call("12")
+        findings = check.call("String")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/parcel_meter_test\.rb:5:/, findings.first)
       end
     end
   end

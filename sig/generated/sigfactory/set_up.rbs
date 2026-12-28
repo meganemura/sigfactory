@@ -64,10 +64,10 @@ module Sigfactory
     # : (Array[String], String) -> bool
     def self.single_helper_owner?: (Array[String], String) -> bool
 
-    # A helper with one constructor expression can use the result already
-    # checked at that call. Never guess a class from the helper's name.
-    # : (String) -> Array[[String, String, Prism::CallNode]]
-    def self.constructors: (String) -> Array[[ String, String, Prism::CallNode ]]
+    # Keep exact nil and decimal integer literals, and the result of a
+    # checked constructor. Never guess a class from the helper name.
+    # : (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+    def self.helper_values: (String) -> Array[[ String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode ]]
 
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).
