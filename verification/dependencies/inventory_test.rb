@@ -130,7 +130,10 @@ class InventoryTest < Minitest::Test
       assert bundler.fetch(:toolchain)
       assert_equal "no cached variant", bundler.fetch(:error)
       assert_equal "missing or mismatched checksum", report[:gems].find { _1[:name] == "rack" }[:error]
-      assert_equal 4, report[:gems].find { _1[:name] == "sqlite3" }[:variants].size
+      # Compare every archive identity, including a source build when locked.
+      variants = lock.scan(/^    sqlite3 \(([^)]+)\)$/).flatten.map { "sqlite3-#{_1}" }
+      assert_operator variants.size, :>, 1
+      assert_equal variants.sort, report[:gems].find { _1[:name] == "sqlite3" }.fetch(:variants).sort
     end
   end
 
