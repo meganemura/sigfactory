@@ -125,6 +125,30 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_stub_examples_stay_inside_unconditional_groups_without_metadata
+    tree = Prism.parse(<<~RUBY)
+      RSpec.describe Parcel do
+        context "a customer" do
+          describe "an order" do
+            it("uses a label") { label }
+          end
+        end
+        context "skipped", skip: true do
+          it("never runs") { label }
+        end
+        before do
+          it("in a hook") { label }
+        end
+        if enabled?
+          it("conditional") { label }
+        end
+      end
+    RUBY
+    assert tree.success?
+    examples = CheckHand.stub_examples(tree.value.statements.body.first)
+    assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))
