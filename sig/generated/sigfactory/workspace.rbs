@@ -839,6 +839,19 @@ module Sigfactory
     # : (Facts, Array[String]) -> Hash[String, String]
     def made_by_models: (Facts, Array[String]) -> Hash[String, String]
 
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> bool
+    def fresh_modules?: (Hash[String, String], Array[Redefined::Definition]) -> bool
+
+    # An extension with a fresh empty module cannot hide a method of
+    # the library. Match by offset since a second extend on the same
+    # line may install a method.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> Array[Redefined::Definition]
+    def overriding: (Hash[String, String], Array[Redefined::Definition]) -> Array[Redefined::Definition]
+
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
     # the first place. Any file of the app counts, wherever it lies: a

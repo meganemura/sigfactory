@@ -1,0 +1,1 @@
+- Respect declared mailer variables and writes that precede every read when checking draft signatures.

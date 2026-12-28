@@ -1,0 +1,1 @@
+- Flag generated returns that directly depend on a collection reader or variable at risk in a draft.

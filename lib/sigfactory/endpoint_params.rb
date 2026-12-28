@@ -278,6 +278,28 @@ module Sigfactory
       routes.include?(line) && opening.fetch(line).one?
     end
 
+    # A signature for declared covers every call in the route. Give it
+    # only for direct reads of fresh copies. A copy kept in a variable
+    # could be changed independently of params.
+    # @rbs line: Integer
+    #: (Integer) -> bool
+    def declared_reads?(line)
+      block = opening.fetch(line, []).first
+      return false unless block && route?(line)
+
+      nodes = EndpointParams.nodes(block).filter_map { _1 if _1.is_a?(Prism::CallNode) }
+      calls = nodes.select { _1.name == :declared }
+      return false if calls.empty?
+
+      reads = nodes.filter_map { _1.receiver if _1.name == :[] }
+      calls.all? do |call|
+        given = call.arguments&.arguments || []
+        input = given.first
+        reads.include?(call) && !call.receiver && !call.block && given.size == 1 &&
+          input.is_a?(Prism::CallNode) && !input.receiver && !input.block && EndpointParams.params?(input)
+      end
+    end
+
     # The writes in a node, of the reads of params that the block takes,
     # given the receiver and the read.
     # @rbs node: Prism::Node

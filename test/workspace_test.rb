@@ -126,7 +126,7 @@ class WorkspaceTest < Minitest::Test
   # unset; a label outside ASCII must still compare equal on the second run.
   # A service that is handed a Grape endpoint may lie in any folder.
   def test_any_text_of_the_app_may_write_the_params_of_an_endpoint
-    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
+    input = Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
     endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: ["app/api/orders_api.rb"], scopes: [], inputs: [input], entities: [], answering: [])
     facts = Shop.facts.with(endpoints:)
     changed = ->(path, text) { Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { path => text }, {}, {}, facts) }
@@ -141,7 +141,7 @@ class WorkspaceTest < Minitest::Test
   end
 
   def test_only_a_fresh_empty_module_leaves_endpoint_params_alone
-    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders.rb", line: 2, reason: nil, params: [])
+    input = Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/orders.rb", line: 2, reason: nil, params: [])
     endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [input], entities: [], answering: [])
     facts = Shop.facts.with(endpoints:)
     changed = lambda do |code, extra = ""|
@@ -158,6 +158,23 @@ class WorkspaceTest < Minitest::Test
       "Module = Factory", "class Module; end", "module Store::Module; end", "Object.const_set(name, Factory)",
       "def Module.new = Other", "class Class; def new = Other; end", "Module.singleton_class.define_method(:new) { Other }"
     ].each { |extra| refute_empty changed.(empty, extra), extra }
+  end
+
+  def test_an_empty_extension_does_not_override_a_library_method
+    workspace = Sigfactory::Workspace.new(Dir.tmpdir)
+    extensions = lambda do |text, other = ""|
+      texts = { "script/log.rb" => text, "lib/extra.rb" => other }
+      definitions = Sigfactory::Redefined.definitions(texts)
+      workspace.send(:overriding, texts, definitions).select { _1.label == Sigfactory::Redefined::EXTENDED }
+    end
+    log = "logger.extend(Module.new)"
+    assert_empty extensions.(log)
+    assert_equal 1, extensions.("#{log}; controller.extend(replacement)").size
+    assert_equal 1, extensions.("controller.extend(Module.new { def head(*) = :changed })").size
+    assert_equal 1, extensions.("controller.extend(Module.new(&body))").size
+    assert_equal 1, extensions.(log, "def Module.new = Replacement").size
+    assert_equal 1, extensions.(log, "Module = Factory").size
+    assert_equal 1, extensions.("def run; #{log}; end").size
   end
 
   def test_a_label_outside_ascii_is_written_once

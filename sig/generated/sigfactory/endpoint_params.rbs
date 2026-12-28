@@ -168,6 +168,13 @@ module Sigfactory
     # : (Integer) -> bool
     def route?: (Integer) -> bool
 
+    # A signature for declared covers every call in the route. Give it
+    # only for direct reads of fresh copies. A copy kept in a variable
+    # could be changed independently of params.
+    # @rbs line: Integer
+    # : (Integer) -> bool
+    def declared_reads?: (Integer) -> bool
+
     # The writes in a node, of the reads of params that the block takes,
     # given the receiver and the read.
     # @rbs node: Prism::Node

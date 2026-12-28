@@ -11,6 +11,7 @@ require_relative "refusals/answering_classes"
 require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
+require_relative "refusals/calendar_writes"
 require_relative "refusals/condition_self"
 require_relative "refusals/given_paths"
 require_relative "guarded"
@@ -2979,7 +2980,7 @@ module Sigfactory
       pure, read_only, writes = readers(facts)
       calls = calls_named(project, facts, paths)
       found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts), named: NamedWrites.new(texts, ChangedReads.places(calls)))
-      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic)
+      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic) + CalendarWrites.of(files, calls, facts)
     end
 
     # The checker's calls, where a method of a model's record that a file of

@@ -15,6 +15,9 @@ class CheckHandTest < Minitest::Test
           class Bag
             def items = @items
             def count = items.size
+            def label = count.to_s
+            def ignored = (count; "ok")
+            def other(bag) = bag.count.to_s
             def pass(&block) = block.call(items)
           end
         RUBY
@@ -22,18 +25,25 @@ class CheckHandTest < Minitest::Test
           class Bag
             def items: () -> untyped
             def count: () -> Integer
+            def label: () -> String
+            def ignored: () -> String
+            def other: (Bag) -> String
             def pass: () { (Array[String]) -> void } -> void
           end
         RBS
         FileUtils.cp_r("sig", "before")
         File.write("sig/hand/bag.rbs", "class Bag\n  def items: () -> Array[String]\nend\n")
         out = StringIO.new
-        CheckHand.run(root, out, StringIO.new, saved: "before")
+        err = StringIO.new
+        CheckHand.run(root, out, err, saved: "before")
+        assert_includes err.string, "Only one step"
         assert_includes out.string, "At risk: Bag#count (Integer)"
-        assert_equal 1, out.string.scan("At risk:").size, out.string
+        assert_includes out.string, "At risk: Bag#label (String)"
+        assert_includes out.string, "depends on `count`"
+        assert_equal 2, out.string.scan("At risk:").size, out.string
         assert_includes out.string, "definition at app/bag.rb:3"
         assert_includes out.string, "collection returned by `items`"
-        refute_includes out.string, "app/bag.rb:4 may change"
+        refute_includes out.string, "app/bag.rb:7 may change"
         refute_includes out.string, "At risk: Bag#items"
       end
     end
@@ -156,6 +166,30 @@ class CheckHandTest < Minitest::Test
       expected = text.sub("|group|", "|group| # @implements ::#{owner}")
       assert_equal expected, CheckHand.example_text(root, path, text)
     end
+  end
+
+  def test_stub_examples_stay_inside_unconditional_groups_without_metadata
+    tree = Prism.parse(<<~RUBY)
+      RSpec.describe Parcel do
+        context "a customer" do
+          describe "an order" do
+            it("uses a label") { label }
+          end
+        end
+        context "skipped", skip: true do
+          it("never runs") { label }
+        end
+        before do
+          it("in a hook") { label }
+        end
+        if enabled?
+          it("conditional") { label }
+        end
+      end
+    RUBY
+    assert tree.success?
+    examples = CheckHand.stub_examples(tree.value.statements.body.first)
+    assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
   end
 
   def test_no_second_overload_review_without_a_pick

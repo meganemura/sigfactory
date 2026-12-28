@@ -37,7 +37,7 @@ class SignaturesTest < Minitest::Test
       { "controller" => name, "templates" => "bot", "partials" => "bot" }
     end
     routes = rows.map { { "controller" => _1.fetch("controller"), "names" => ":id", "parameters" => "RouteParams" } }
-    facts = Shop.facts.with(expansions: (Shop.facts.expansions || {}).merge("controller_renders" => rows, "route_parameters" => routes))
+    facts = Shop.facts.with(expansions: (Shop.facts.expansions || {}).merge("controller_renders" => rows, "route_parameters" => routes, "controller_helpers" => [{ "controller" => "LocalController" }]))
     outlines = Sigfactory::Outline.of("class LocalController; end")
     writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, outlines)
     assert writer.controller_renders?("LocalController")
@@ -45,6 +45,8 @@ class SignaturesTest < Minitest::Test
     refute writer.controller_renders?("Order")
     assert writer.route_parameters?("LocalController")
     refute writer.route_parameters?("EngineController")
+    assert writer.answers_on?("LocalController", false, "ActionController::StrongParameters")
+    refute writer.answers_on?("LocalController", false, "ActionController::Helpers")
   end
 
   # What the signatures would be if the app's own files were these.
@@ -92,9 +94,9 @@ class SignaturesTest < Minitest::Test
       places: [["app/api/orders_api.rb", 3, 0], ["app/api/orders_api.rb", 9, 0], ["app/api/health_api.rb", 2, 1]].map { |path, line, set| Sigfactory::Facts::EndpointPlace.new(path: path, line: line, helpers: set) },
       files: ["app/api/orders_api.rb"],
       scopes: ["OrdersApi"],
-      inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
+      inputs: [Sigfactory::Facts::EndpointInput.new(declared: true, path: "app/api/orders_api.rb", line: 9, reason: nil,
         params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
-        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
+        Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
       entities: [], answering: []
     )
     facts = Shop.facts.with(endpoints: endpoints)
@@ -139,10 +141,13 @@ class SignaturesTest < Minitest::Test
       class ::Sigfactory::Endpoints::Route1 < ::Sigfactory::Endpoints::Helpers1
         %a{pure}
         def params: () -> ::Sigfactory::Endpoints::Params1
+        def declared: (::Sigfactory::Endpoints::Params1) -> ::Sigfactory::Endpoints::Params1
       end
     RBS
     left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
     assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
+    replaced = { "Grape::Endpoint#declared" => "extras/late.rb:2" }
+    refute_includes written_with(app, facts: facts, written: replaced).fetch("_endpoints.rbs"), "def declared:"
     # What another text of the app writes takes the type of its key, or all.
     late = { "Grape::Endpoint#params id" => "extras/late.rb:2" }
     assert_includes written_with(app, facts: facts, written: late).fetch("_endpoints.rbs"), "def []: (:note | \"note\") -> ::String?\n"

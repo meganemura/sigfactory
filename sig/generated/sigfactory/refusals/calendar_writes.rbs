@@ -1,0 +1,34 @@
+# Generated from lib/sigfactory/refusals/calendar_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Rails can keep a number unchanged in a date or datetime attribute.
+  # Check the input at the call, leaving all other records' readers alone.
+  module CalendarWrites
+    WRITERS: Array[String]
+
+    INCOMPATIBLE: Array[String]
+
+    TYPES: Array[String]
+
+    # @rbs files: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
+
+    # @rbs call: Parameters::Call
+    # @rbs node: Prism::CallNode
+    # @rbs columns: Hash[String, Hash[String, String]]
+    # : (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    def self.check: (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+
+    # @rbs call: Parameters::Call
+    # @rbs value: Prism::Node
+    # @rbs owner: String
+    # @rbs key: String
+    # @rbs expected: String
+    # @rbs action: String
+    # : (Parameters::Call, Prism::Node, String, String, String, String) -> Diagnostic
+    def self.diagnostic: (Parameters::Call, Prism::Node, String, String, String, String) -> Diagnostic
+  end
+end
