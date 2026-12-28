@@ -7,8 +7,10 @@ require "prism"
 module LoadBoundaries
   module_function
 
+  GENERATED = "verification/semantics/derived"
+
   def forbidden?(from, target)
-    generated = "verification/semantics/derived"
+    generated = GENERATED
     entry = "verification/semantics/plan_reader"
     return true if from == generated
     return true if target == generated && from != entry
@@ -106,12 +108,31 @@ module LoadBoundaries
     false
   end
 
+  # Treat literal paths across the boundary as references independently
+  # of how Ruby passes them to a loader. Check both load roots.
+  def protected_path?(from, name)
+    return false unless name && name.valid_encoding? && name.match?(%r{(?:\A|/)(?:lean_to_ruby|sigfactory|verification/semantics/derived|steep|prism|rbs)(?:\.rb)?(?:/|\z)})
+    return false if name.include?("\0")
+
+    [ROOT, File.join(ROOT, File.dirname(from))].any? do |base|
+      target = File.absolute_path(name, base).delete_prefix("#{ROOT}/").delete_suffix(".rb")
+      target = "lib/#{target}" if target.match?(%r{\Asigfactory(?:/|\z)})
+      forbidden?(from, target)
+    end
+  end
+
   def violation(path, source)
     tree = Prism.parse(source, filepath: path)
     raise "Cannot parse #{path}" unless tree.success?
 
     from = path.delete_suffix(".rb")
     tree.value.breadth_first_search do |node|
+      case node
+      when Prism::StringNode, Prism::InterpolatedStringNode
+        next protected_path?(from, literal(node))
+      when Prism::CallNode
+        next true if node.name == :+ && protected_path?(from, literal(node))
+      end
       if node.is_a?(Prism::BlockArgumentNode)
         next LOADERS.include?(selector(node.expression))
       end
@@ -176,6 +197,12 @@ module LoadBoundaries
     ['{load: 7}.public_send(:fetch, :load)', '{require: 7}.send(:[], :require)'].each do |source|
       abort "Hash key treated as loader" if violation("lib/sigfactory/trees.rb", source)
     end
+    forms = ['Kernel.enum_for(:require,P).to_a', 'Kernel.to_enum(:require,P).to_a',
+             '[Kernel,P].reduce(:require)', '[P].inject(Kernel,:require)',
+             'Kernel.method(:send).call(:require,P)', 'Kernel.public_method(:public_send)[:require,P]',
+             'Kernel.send(:to_enum,:require,P).to_a', 'send(:"req#{"uire"}",P)',
+             'send(begin :require end,P)', 'send(*([:require,P]))']
+    library.concat forms.map { _1.sub("P", '"lean_to_ruby/graph"') }
     library.each { |source| abort "Missed library load" unless violation("lib/sigfactory/trees.rb", source) }
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')

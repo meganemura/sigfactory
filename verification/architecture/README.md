@@ -20,3 +20,8 @@ file a modified load path selects. Dynamically computed selectors,
 runtime patches and evaluated strings can introduce other dependencies.
 The standalone compiler example also runs from a separate directory in
 CI. The controls exercise individual violations and ordinary uses.
+
+A literal path naming a prohibited component counts as a source
+reference even when passed through an unfamiliar dispatch API or
+stored in a table. The check considers project-root and file-relative
+paths. This conservative rule may flag a path mentioned as data.

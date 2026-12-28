@@ -49,3 +49,7 @@ through send, Method objects, block forwarding and alias.
 Literal splats, wrapped selectors, nested sends and symbol procs can
 refer to loaders. In contrast, :load and :require as keys passed to
 fetch and [] through send are ordinary data. Check both directions.
+
+A literal path to a protected component is a reference regardless of
+the dispatch API. The controls include enum_for, to_enum, folds,
+captured dispatch methods and grouped selectors.
