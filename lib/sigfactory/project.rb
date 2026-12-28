@@ -1024,6 +1024,12 @@ module Sigfactory
 
       sources = workspace.other_texts([])
       all = sources.merge(texts)
+      # Shared test support can extend the instance from an inherited
+      # callback even when the concrete test class includes no module.
+      shared_lookup = all.any? do |path, text|
+        path.start_with?("test/") && !path.end_with?("_test.rb") &&
+          text.match?(/\b(?:include|extend|prepend|singleton_class|define_singleton_method)\b/)
+      end
       changes = {} #: Hash[String, String]
       unless specs.empty? && literals.empty?
         overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
@@ -1063,6 +1069,7 @@ module Sigfactory
           memoized_helper = file.fetch("path").start_with?("spec/")
           next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
           if call.is_a?(Prism::NilNode) || call.is_a?(Prism::IntegerNode)
+            next if shared_lookup
             next unless SetUp.single_helper_owner?(sources.values, owner)
             next if SetUp.helper_stubbed?(sources.values, name, owner, rspec:, constructor: false)
             type = call.slice

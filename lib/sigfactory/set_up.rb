@@ -175,6 +175,9 @@ module Sigfactory
         definitions = Assigned::Code.defined_names(klass).tally
         next if definitions.key?(Assigned::Code::UNKNOWN)
 
+        # An included module can install a setup callback that extends
+        # each test instance, ahead of its own literal helper in lookup.
+        mixed = Trees.nodes(klass).any? { _1.is_a?(Prism::CallNode) && _1.name == :include }
         body.body.each do |method|
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
@@ -183,6 +186,7 @@ module Sigfactory
           next unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
           call = statements.body.first
+          next if mixed && !call.is_a?(Prism::CallNode)
           case call
           when Prism::NilNode
             next if method.parameters

@@ -75,7 +75,7 @@ class SetUpTest < Minitest::Test
   def test_only_a_single_nil_in_an_unreplaced_argumentless_helper
     read = ->(source) { Sigfactory::SetUp.helper_values(in_class(source + "\n")) }
     assert_equal [["OrderTest", "missing"]], read.call("def missing = nil").map { |owner, name, _| [owner, name] }
-    ["def missing(value) = nil", "def missing = value || nil", "def missing; work; nil; end",
+    ["include WithLabels; def missing = nil", "def missing(value) = nil", "def missing = value || nil", "def missing; work; nil; end",
      "def missing = nil; def missing = 'paid'", "def missing = nil; alias missing other",
      "def missing = nil; test('status') { stub(:missing, 'paid') }"].each do |source|
       assert_empty read.call(source), source
