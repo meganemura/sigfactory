@@ -3373,7 +3373,9 @@ module Sigfactory
       # : () -> Array[String]
       def endpoint_names: () -> Array[String]
 
-      # The routes whose block reads a param with a type.
+      # Allocate route numbers from the booted inputs. The checker sees
+      # those inputs too, but not which keys later writes disqualified.
+      # Dropping a route here would shift every following self annotation.
       # : () -> Array[Facts::EndpointInput]
       def endpoint_inputs: () -> Array[Facts::EndpointInput]
 
