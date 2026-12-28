@@ -1,0 +1,1 @@
+- Draft checks compare literal stub results with tuple lengths, element positions and required or optional record fields.

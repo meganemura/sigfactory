@@ -588,6 +588,39 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*Hash\[Symbol, String\]/, entries.first)
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*String.*Hash\[Symbol, String\]/, entries.last)
         assert_empty check.call(["Symbol", "Integer", "bool", "Hash[Symbol | String, String?]"])
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "omits the second item" do
+              allow(ParcelProbe).to receive(:label).and_return(["paid"])
+              ParcelProbe.label
+            end
+            it "supplies the wrong second item" do
+              allow(ParcelProbe).to receive(:label).and_return(["paid", nil])
+              ParcelProbe.label
+            end
+            it "omits the required key" do
+              allow(ParcelProbe).to receive(:label).and_return({ size: 2 })
+              ParcelProbe.label
+            end
+            it "supplies an invalid optional value" do
+              allow(ParcelProbe).to receive(:label).and_return({ state: "paid", size: nil })
+              ParcelProbe.label
+            end
+            it "omits an optional key" do
+              allow(ParcelProbe).to receive(:label).and_return({ state: "paid" })
+              ParcelProbe.label
+            end
+            it "keeps the declared order" do
+              allow(ParcelProbe).to receive(:label).and_return(["paid", 1])
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        shapes = check.call(["Symbol", "Integer", "bool", "([String, Integer] | { state: String, ?size: Integer })"])
+        assert_equal 4, shapes.size, shapes.join
+        assert_equal %w[4 8 12 16], shapes.map { _1[/parcel_probe_spec\.rb:(\d+): Review/, 1] }
+        assert_empty check.call(["Symbol", "Integer", "bool", "([String] | [String, Integer?] | { ?state: String, ?size: Integer? })"])
       end
     end
   end

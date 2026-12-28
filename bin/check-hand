@@ -1311,6 +1311,24 @@ module CheckHand
       actual != "nil"
     when RBS::Types::Bases::Bool
       actual != "bool"
+    when RBS::Types::Tuple
+      return true unless value.is_a?(Prism::ArrayNode) && value.elements.size == type.types.size
+
+      type.types.zip(value.elements).any? { |item, node| excludes_stub?(item, stub_value(node), node) }
+    when RBS::Types::Record
+      return true unless value.is_a?(Prism::HashNode)
+
+      entries = stub_entries(value).to_h { |pair| [stub_input(pair.key), pair.value] }
+      type.fields.merge(type.optional_fields).any? do |key, item|
+        input = case key
+                when Symbol then [:symbol_node, key.to_s]
+                when String then [:string_node, key]
+                when Integer then [:integer_node, key]
+                else next false
+                end
+        node = entries[input]
+        node ? excludes_stub?(item, stub_value(node), node) : type.fields.key?(key)
+      end
     when RBS::Types::ClassInstance
       name = type.name.to_s.delete_prefix("::")
       if name == "Array" && value.is_a?(Prism::ArrayNode) && type.args.one?
