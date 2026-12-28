@@ -264,6 +264,15 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_trailing_parameters_skip_instance_variables_in_the_same_draft
+    path = "sig/hand/parcel.rbs"
+    source = "class Parcel\n  @name: String?\n  def self.label: (?Integer, String) -> String\nend\n"
+    trailing = {}
+    names = CheckHand.draft_names({ path => source }, trailing)
+    assert_includes names, ["::Parcel", :ivar, :@name]
+    assert_equal ["::Parcel.label"], trailing.keys
+  end
+
   def test_stub_examples_stay_inside_unconditional_groups_without_metadata
     tree = Prism.parse(<<~RUBY)
       RSpec.describe Parcel do
