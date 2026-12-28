@@ -19,7 +19,33 @@ module Sigfactory
   # another group, has no class, and nor have the groups in it: they stay
   # as the checker reads them now.
   module Specs
-    # A let with one direct FactoryBot call has the result of that
+    # Only nil or a plain symbol spelled the same in RBS. A branch, a rescue
+    # or a helper call can change the result of a memoized block.
+    #: (String) -> Hash[Integer, String]
+    def self.literal_lets(text)
+      found = {} #: Hash[Integer, String]
+      tree = Trees.of(text)
+      return found unless tree.success?
+
+      Trees.nodes(tree.value).each do |node|
+        next unless node.is_a?(Prism::CallNode) && !node.receiver && %i[let let!].include?(node.name)
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && !block.parameters
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+        value = body.body.first
+        case value
+        when Prism::NilNode
+          found[node.location.start_line] = "nil"
+        when Prism::SymbolNode
+          found[node.location.start_line] = value.slice if value.slice.match?(/\A:[a-z_]\w*\z/)
+        end
+      end
+      found
+    end
+
+    # A let with one direct construction has the result of that
     # expression only while RSpec forwards the block to that helper.
     #: (String) -> Hash[Integer, Prism::CallNode]
     def self.factory_lets(text)
@@ -34,7 +60,12 @@ module Sigfactory
         body = block.body
         next unless body.is_a?(Prism::StatementsNode) && body.body.one?
         call = body.body.first
-        next unless call.is_a?(Prism::CallNode) && call.name == :create && !call.receiver && !call.block
+        next unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
+        if call.name == :new && !call.arguments && call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+          found[node.location.start_line] = call
+          next
+        end
+        next unless call.name == :create && !call.receiver
         args = call.arguments&.arguments
         next unless args && args.first.is_a?(Prism::SymbolNode)
         # Only the factory overload selected for these literal traits
