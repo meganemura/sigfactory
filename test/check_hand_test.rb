@@ -484,6 +484,16 @@ class CheckHandTest < Minitest::Test
       claims = Sigfactory::HandLines.claims(hand).to_h { |c| [["::Parcel.#{c.name}", c.kind, c.number], c] }
       CheckHand.stub_reviews("test/parcel_test.rb", source, rows, claims)
     end
+    saved = source.sub("Parcel.render(Parcel.label)", "text = Parcel.label\n    Parcel.render(text)")
+    shifted = calls.take(2) + [calls[3].merge("start" => { "line" => 4, "column" => 11 }),
+                               calls[2].merge("start" => { "line" => 5, "column" => 4 })]
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def self.render: (String) -> String\nend\n" }
+    targets = { ["::Parcel.render", "argument", 0] => Sigfactory::HandLines.claims(hand).find { _1.kind == "argument" } }
+    check = ->(text, rows) { CheckHand.stub_reviews("test/parcel_test.rb", text, rows, targets) }
+    assert_match(/:5: Review ::Parcel.render.*nil/, check.call(saved, shifted).fetch(0))
+    assert_empty check.call(saved, shifted.take(3))
+    assert_empty check.call(saved.sub("render(text)", "render(other)"), shifted)
+    assert_empty check.call(saved.sub("render(text)", "render(text.to_s)"), shifted)
     assert_equal 2, review.call("String", "String").size
     assert_match(/:4: Review ::Parcel.render.*nil/, review.call("String?", "String").fetch(0))
     assert_match(/:3: Review ::Parcel.label.*nil/, review.call("String", "String?").fetch(0))

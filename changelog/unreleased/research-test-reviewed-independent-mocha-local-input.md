@@ -1,0 +1,1 @@
+- Draft checks follow a Mocha result saved in a local variable and passed unchanged to the next call.

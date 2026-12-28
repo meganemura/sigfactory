@@ -1709,7 +1709,7 @@ module CheckHand
         body = example.block.body.body
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         next if local && !local.depth.zero?
-        setup, read = body.drop(local ? 1 : 0)
+        setup, read, following = body.drop(local ? 1 : 0)
         next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
         entry = setup.receiver
         expected = nil
@@ -1728,7 +1728,8 @@ module CheckHand
         next unless entry.is_a?(Prism::CallNode) && %i[stubs expects].include?(entry.name)
         next if once && entry.name != :expects
         required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods##{entry.name}"]]
-        outer = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : read
+        write = read if read.is_a?(Prism::LocalVariableWriteNode)
+        outer = write ? write.value : read
         read = mocha_read(outer, required)
         depth = read.equal?(outer) ? 0 : 1
         input, position = stub_argument(read)
@@ -1737,6 +1738,15 @@ module CheckHand
           destination = "::#{receiver}.#{read.name}"
           required << [read, destination]
           read = input
+        elsif depth.zero? && (consumer = saved_consumer(write, following))
+          receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::")
+          if receiver
+            candidate = "::#{receiver}.#{consumer.name}"
+            if stub_declarations?(sites, [[consumer, candidate]])
+              destination = candidate
+              input, position = stub_argument(consumer)
+            end
+          end
         end
         next unless read.is_a?(Prism::CallNode) && read.receiver
         given = read.arguments&.arguments || []
@@ -1783,7 +1793,7 @@ module CheckHand
         notes = []
         description = stub_description(value, actual)
         if parameter && excludes_stub?(RBS::Parser.parse_type(parameter.type), actual, value)
-          notes << "#{path}:#{read.location.start_line}: Review #{destination}. The stub on line #{argument.location.start_line} passes #{description} from #{key}, but #{parameter.path}:#{parameter.line} requires #{parameter.type}."
+          notes << "#{path}:#{input.location.start_line}: Review #{destination}. The stub on line #{argument.location.start_line} passes #{description} from #{key}, but #{parameter.path}:#{parameter.line} requires #{parameter.type}."
         end
         if claim && excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
           notes << "#{path}:#{argument.location.start_line}: Review #{key}. The stub returns #{description} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
