@@ -57,9 +57,9 @@ module Sigfactory
     # A setup in a different file may replace the helper or its
     # constructor before the example runs. A dynamic stub can name
     # either. Treat receive as a matcher only with RSpec in use.
-    #: (Array[String], String, String, rspec: bool) -> bool
-    def self.helper_stubbed?(texts, name, target, rspec:)
-      held = [name, "new", "allocate"]
+    #: (Array[String], String, String, rspec: bool, ?constructor: bool) -> bool
+    def self.helper_stubbed?(texts, name, target, rspec:, constructor: true)
+      held = constructor ? [name, "new", "allocate"] : [name]
       texts.any? do |text|
         next false unless text.match?(/\b(?:stub|stubs|expects|stub_const|define_singleton_method)\b/) || (rspec && text.match?(/\breceive\b/))
 

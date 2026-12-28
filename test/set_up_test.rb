@@ -29,6 +29,14 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("stub_const(Parcel, :Other, replacement)")
   end
 
+  def test_a_literal_helper_has_no_constructor_to_replace
+    stubbed = ->(text) { Sigfactory::SetUp.helper_stubbed?([text], "status", "Group", rspec: true, constructor: false) }
+    refute stubbed.call("allow(Meter).to receive(:new)")
+    refute stubbed.call("Meter.stubs(:allocate)")
+    assert stubbed.call("allow(self).to receive(:status)")
+    assert stubbed.call("allow(self).to receive(name)")
+  end
+
   def test_the_constructor_must_be_ordinary_on_the_parent_as_well
     method = Struct.new(:name, :singleton)
     space = Struct.new(:kind, :superclass, :extends, :defined_methods)

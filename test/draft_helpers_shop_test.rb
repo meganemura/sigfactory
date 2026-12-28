@@ -144,7 +144,7 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
         FileUtils.mkdir_p(%w[spec app/services sig/hand])
-        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(value) = value.to_s\nend\n")
+        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(value) = value.to_s\n  def render(value) = value.to_s\nend\n")
         File.write("spec/rails_helper.rb", "require 'rspec/rails'\n")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"
@@ -154,6 +154,28 @@ class DraftHelpersShopTest < Minitest::Test
             end
             it "also accepts nil" do
               ParcelProbe.label(nil)
+            end
+            let(:parcel) { ParcelProbe.new }
+            it "renders a label" do
+              parcel.render("ok")
+              parcel.render(nil)
+            end
+            context "with a replacement" do
+              let(:parcel) { "replacement" }
+              it("uses a string") { parcel.upcase }
+            end
+            let(:missing) { nil }
+            it "also accepts a missing label" do
+              parcel.render(missing)
+            end
+            context "with a name" do
+              let(:missing) { "paid" }
+              it("uses a string") { ParcelProbe.label(missing) }
+            end
+            context "with a replacement in the same group" do
+              let(:another) { nil }
+              let(:another) { "paid" }
+              it("uses the latest definition") { ParcelProbe.label(another) }
             end
             context "with a method" do
               let(:replaced) { nil }
@@ -166,7 +188,7 @@ class DraftHelpersShopTest < Minitest::Test
         assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
         existing = nil
         check = lambda do |type, listed: false|
-          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (#{type}) -> String\nend\n")
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (#{type}) -> String\n  def render: (#{type}) -> String\nend\n")
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
@@ -176,18 +198,61 @@ class DraftHelpersShopTest < Minitest::Test
           # Explicit sources can also appear in the evidence report for a
           # hand declaration. Compare all diagnostics and reviews separately.
           evidence, findings = out.string.lines.grep(/parcel_probe_spec\.rb/).partition do |line|
-            line.start_with?("sig/hand/parcel_probe.rbs:") && line.include?("the value has no type at spec/parcel_probe_spec.rb:12")
+            line.start_with?("sig/hand/parcel_probe.rbs:") && line.include?("the value has no type at spec/parcel_probe_spec.rb:")
           end
           assert_equal(listed ? 1 : 0, evidence.size, evidence.join)
           findings
         end
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 1, findings.size, findings.join
+        assert_equal 3, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:7:/, findings.first)
+        assert_match(/parcel_probe_spec\.rb:12:/, findings[1])
+        assert_match(/parcel_probe_spec\.rb:20:/, findings.last)
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
         assert_equal findings, check.call("String", listed: true)
         assert_empty check.call("String?", listed: true)
+      end
+    end
+  end
+
+  def test_a_symbol_from_a_let_is_checked_against_the_draft_literal
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(value) = value.to_s\nend\n")
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            let(:status) { :paid }
+            it("labels the payment") { ParcelProbe.label(status) }
+            it "replaces an unrelated constructor" do
+              allow(ParcelProbe).to receive(:new).and_return(nil)
+            end
+            context "when open" do
+              let(:status) { :open }
+              it("labels the order") { ParcelProbe.label(status) }
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (#{type}) -> String\nend\n")
+          out = StringIO.new
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+          out.string.lines.grep(/parcel_probe_spec\.rb/)
+        end
+        assert_empty check.call(":paid | :open")
+        findings = check.call(":open")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:4:/, findings.first)
       end
     end
   end
