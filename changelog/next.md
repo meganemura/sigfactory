@@ -2,8 +2,11 @@
 
 It also takes back types that did not hold in every case. After the upgrade, some values may be `nil` or `untyped` where 0.3.0 gave them a type. Start with [Upgrading from 0.3.0](#upgrading-from-030).
 
+**A CI job that runs sigfactory in a Rails app needs one new line:** the environment variable `SIGFACTORY_ALLOW_BOOT=1`. Without it, the job stops with exit code 2.
+
 ### What is new
 
+- **sigfactory asks before it starts your app.** Reading the models runs the app's code, so sigfactory asks once for each folder. `sigfactory allow` gives the permission and `sigfactory disallow` takes it back.
 - **No RBS collection.** sigfactory takes the shape of Rails and of your other gems from the booted app. `sigfactory init` no longer writes `rbs_collection.yaml`. A collection that you have still works.
 - **No running database for most apps.** With SQLite or PostgreSQL on Rails 8.1 or later, sigfactory reads the tables from `db/schema.rb` or `db/structure.sql`.
 - **Views, routes, and migrations.** `sigfactory check` reads them by default and reports on the lines of the original files.
@@ -38,8 +41,9 @@ These types were narrower than what Rails can give:
 ### Upgrading from 0.3.0
 
 1. **Use Ruby 4.0 or 4.1.** The gem installs on Ruby 3.4, but nothing tests it there. It does not install on Ruby 3.3. It needs Steep 2.2, and so rbs 4.3 or later. Run `bundle update sigfactory`.
-2. **Update your RBS collection, or remove it.** With rbs 4.4, an older collection can stop the checker with an error such as `::Time.rfc3339 has duplicated definitions`. Run `bundle exec rbs collection update`. To go on without a collection, delete `rbs_collection.yaml`, `rbs_collection.lock.yaml`, and `.gem_rbs_collection/`.
-3. **Take the facts out of git.** They are a cache now. Commit `sig/sigfactory/`, `.sigfactory/baseline.json`, and `.sigfactory/.gitignore`:
+2. **Allow sigfactory to start your app.** Answer `y` at the terminal, or run `bundle exec sigfactory allow`. In CI and containers, set `SIGFACTORY_ALLOW_BOOT=1`; `CI=true` alone is not enough. The git worktrees of a repository share one permission, and a separate clone asks again. A gem with no `bin/rails` needs no permission.
+3. **Update your RBS collection, or remove it.** With rbs 4.4, an older collection can stop the checker with an error such as `::Time.rfc3339 has duplicated definitions`. Run `bundle exec rbs collection update`. To go on without a collection, delete `rbs_collection.yaml`, `rbs_collection.lock.yaml`, and `.gem_rbs_collection/`.
+4. **Take the facts out of git.** They are a cache now. Commit `sig/sigfactory/`, `.sigfactory/baseline.json`, and `.sigfactory/.gitignore`:
 
    ```sh
    git rm -r -f --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json
@@ -48,7 +52,7 @@ These types were narrower than what Rails can give:
    ```
 
    Expect a large diff in `sig/sigfactory/`. Without a collection it holds hundreds of new files, since sigfactory then writes the shape of the gems too.
-4. **Move your own signatures out of `sig/sigfactory/`.** sigfactory now stops with exit code 2 when it finds a file there that it did not write. It removed such a file before.
-5. **Correct signatures that name a relation.** A query on a model now returns `Order::ActiveRecord_Relation | Order::ActiveRecord_AssociationRelation`, and a query through an association returns `Order::ActiveRecord_AssociationRelation`. A signature of yours that says `-> Order::ActiveRecord_Relation` for such a method is refused until it names both.
-6. **Look at what `sigfactory check` prints**, then run `sigfactory baseline`. New findings can come from the views, routes, and migrations. To leave those files out, set `Sigfactory.check_templates = false` or `Sigfactory.check_db = false` in `config/sigfactory.rb`.
-7. **Let CI boot the app.** `sigfactory check --frozen` now reads the app to compare the committed signatures with it, so the job needs what a boot of your app needs. Run it with the `RAILS_ENV` in which you run `sigfactory rbs`.
+5. **Move your own signatures out of `sig/sigfactory/`.** sigfactory now stops with exit code 2 when it finds a file there that it did not write. It removed such a file before.
+6. **Correct signatures that name a relation.** A query on a model now returns `Order::ActiveRecord_Relation | Order::ActiveRecord_AssociationRelation`, and a query through an association returns `Order::ActiveRecord_AssociationRelation`. A signature of yours that says `-> Order::ActiveRecord_Relation` for such a method is refused until it names both.
+7. **Look at what `sigfactory check` prints**, then run `sigfactory baseline`. New findings can come from the views, routes, and migrations. To leave those files out, set `Sigfactory.check_templates = false` or `Sigfactory.check_db = false` in `config/sigfactory.rb`.
+8. **Let CI boot the app.** `sigfactory check --frozen` now reads the app to compare the committed signatures with it, so the job needs what a boot of your app needs. Run it with the `RAILS_ENV` in which you run `sigfactory rbs`.
