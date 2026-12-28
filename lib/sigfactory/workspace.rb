@@ -7508,6 +7508,20 @@ module Sigfactory
       end
       hidden = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "private" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
       shown = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "public" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
+      # The call's lexical owner is the API class. The checker sees the
+      # endpoint and the helper module that actually supplies the method.
+      helpers = Set.new #: Set[String]
+      if (endpoints = facts.endpoints)
+        modules = endpoints.helpers.flat_map(&:modules).to_set
+        calls.each do |call|
+          next unless call.kind == "typed" && !call.receiver && call.reached.size == 1 && endpoints.files.include?(call.path)
+
+          target = call.reached.fetch(0)
+          owner, _, name = target.rpartition("#")
+          helpers << target if name == call.name && modules.include?(owner.delete_prefix("::"))
+        end
+      end
+      routed_helpers = Set.new #: Set[String]
       asked = methods.filter_map do |method|
         key = [method.owner, method.name, method.singleton] #: [String, String, bool]
         next if method.declared || method.taken
@@ -7529,7 +7543,15 @@ module Sigfactory
         # What runs a job or a channel drops the value of any body that
         # answers, so one that a text puts ahead changes nothing there.
         next if method.replaced && !job && !listens && !connects
-        next if !action && !job && !moves && !listens && !connects && (method.library || writer.library_above?(name, method.singleton, method.name) || writer.library_adds?(name, method.singleton, method.name))
+        unless action || job || moves || listens || connects
+          next if method.library || writer.library_adds?(name, method.singleton, method.name)
+          if writer.library_above?(name, method.singleton, method.name)
+            target = "#{method.owner}##{method.name}"
+            next if method.singleton || !helpers.include?(target) || writer.library_above?(name, false, method.name, endpoint: true)
+
+            routed_helpers << target
+          end
+        end
 
         through = if moves then VoidResults::RUNS_MIGRATION
                   elsif job then VoidResults::RUNS_JOB
@@ -7545,7 +7567,7 @@ module Sigfactory
       related = meeting(writer)
       # A macro of a concern runs on the class itself.
       called = ->(one, other) { related.call(one, other) || writer.class_answers?(one.to_s.delete_prefix("::"), other.delete_prefix("::")) } #: ^(String?, String) -> bool
-      dropped = reader.dropped(asked, related, called:).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
+      dropped = reader.dropped(asked, related, called:, helpers: routed_helpers).to_set { [_1.owner, _1.name, _1.singleton] } & untyped
       decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
     end
 

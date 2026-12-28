@@ -24,6 +24,21 @@ class VoidResultsTest < Minitest::Test
 
   def controller(body, **options) = dropped("class ShopsController\n  def show = tick\n#{body}\nend\n", "show", owner: "::ShopsController", action: true, **options) == ["show"]
 
+  def test_a_route_can_drop_the_result_of_a_helper_it_does_not_include_on_the_api_class
+    asked = V::Asked.new(owner: "::Shop", name: "halt!", singleton: false, places: [["shop.rb", 2]], hidden: false, action: false, through: V::RUNS_ACTION, arounds: [])
+    check = lambda do |body, helpers = Set["::Shop#halt!"]|
+      texts = { "shop.rb" => "module Shop\n  def halt! = error!\nend", "api.rb" => "class Orders\n  get do\n#{body}\n  end\nend" }
+      reader = V.new(texts, {}, [], ->(*) { false })
+      reader.dropped([asked], ->(one, other) { one == other }, helpers:)
+    end
+    assert_equal [asked], check.("halt!; ok")
+    assert_empty check.("halt!; ok", Set.new)
+    assert_equal [asked], check.('halt!; public_send("check_#{name}")')
+    ["ok", "halt!", "log(halt!); ok", "halt!; send(:halt!)", "halt!; send(name)", 'halt!; public_send("halt#{suffix}")'].each do |body|
+      assert_empty check.(body), body
+    end
+  end
+
   # `LIST = class Shop ... end` takes the value of the last statement.
   def test_the_last_statement_of_a_class_whose_own_value_is_taken
     text = "class Shop\n  def run = tick\nend\n%s\n"
