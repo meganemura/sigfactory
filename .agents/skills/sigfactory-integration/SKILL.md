@@ -12,7 +12,7 @@ Give a ready or blocked decision for the current head and record the evidence. W
 Run `ruby bin/lane NUMBER` from a checkout of main. It names the lane, the verdict on the exact head and a red main.
 
 - Light: a successful CI passed gate for that head is enough. Land it at once and ask for no verdict.
-- Judged: also require its CLEAR with no later HOLD (exit 0). Inspect the author, the diff and the ordering, and account for every job.
+- Judged: also require its CLEAR with no later HOLD (exit 0). `bin/lane` links the report: read which cases ran, and that they are about this change. Run one again where you doubt it. Without a CLEAR, send the change back to its maker, who starts the agent that judges. Inspect the author, the diff and the ordering, and account for every job.
 
 For batches, verify each cleared head with `git merge-base --is-ancestor HEAD_SHA BATCH_SHA` (exit zero). After landing, repeat against freshly fetched `origin/main` for the merge and each head. Compare coverage on fixed inputs where applicable.
 
