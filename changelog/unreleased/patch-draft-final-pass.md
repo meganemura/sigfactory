@@ -1,0 +1,1 @@
+- Check tests, scripts and database files only against the saved and final signatures when a mailer draft needs another pass.

@@ -57,7 +57,16 @@ class CheckHandShopTest < Minitest::Test
         FileUtils.cp_r("sig", "before")
         File.write("sig/hand/receipt.rbs", "class ReceiptMailer\n  def receipt: (String?) -> void\nend\n")
         out = StringIO.new
-        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        # The mailer needs another pass. The extra sources only need
+        # the baseline and the final draft, never the intermediate one.
+        passes = []
+        checker = CheckHand.dup
+        checker.define_singleton_method(:switched_diagnostics) do |base, dir, loaded, switches|
+          passes << Dir.glob("sig/sigfactory/*/mailers.rbs", base: dir).any?
+          CheckHand.switched_diagnostics(base, dir, loaded, switches)
+        end
+        assert_equal 1, checker.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_equal [false, true], passes
         assert_match(/receipt_mailer.rb:4:.*nil/i, out.string)
         assert_equal ["receipt.rbs"], Dir.children("sig/sigfactory")
 
