@@ -60,9 +60,12 @@ module Sigfactory
 
     # The names, none where no string changes a class, and nil where one may
     # change more than methods of names that the text shows.
+    # Without the calls, the names are the ones that it may define: a call
+    # runs a method, and what defines one is handed the name.
     # @rbs trees: Array[Prism::Node]
-    # : (Array[Prism::Node]) -> Array[String]?
-    def self.names: (Array[Prism::Node]) -> Array[String]?
+    # @rbs calls: bool
+    # : (Array[Prism::Node], ?calls: bool) -> Array[String]?
+    def self.names: (Array[Prism::Node], ?calls: bool) -> Array[String]?
 
     # The literals of a tree that hold a text: the outermost ones, since a line
     # of a heredoc is a node of its own, and the calls that join literals to
@@ -89,8 +92,9 @@ module Sigfactory
     # variable is given. A sentence is a row of calls to Ruby.
     # @rbs text: String
     # @rbs read: Read
-    # : (String, Read) -> Array[String]?
-    def self.beside: (String, Read) -> Array[String]?
+    # @rbs calls: bool
+    # : (String, Read, calls: bool) -> Array[String]?
+    def self.beside: (String, Read, calls: bool) -> Array[String]?
 
     # The names in one part of a string of code, nil where it may change more.
     # A piece that the text does not give is read where its own literal stands,
@@ -99,8 +103,9 @@ module Sigfactory
     # may have any name, since the names of the methods count on every class.
     # @rbs nodes: Array[Prism::Node]
     # @rbs read: Read
-    # : (Array[Prism::Node], Read) -> Array[String]?
-    def self.partly: (Array[Prism::Node], Read) -> Array[String]?
+    # @rbs calls: bool
+    # : (Array[Prism::Node], Read, calls: bool) -> Array[String]?
+    def self.partly: (Array[Prism::Node], Read, calls: bool) -> Array[String]?
 
     # : (String | Symbol) -> bool
     def self.part?: (String | Symbol) -> bool
@@ -169,7 +174,8 @@ module Sigfactory
 
     # The names in a string of code, nil where it may change more.
     # @rbs nodes: Array[Prism::Node]
-    # : (Array[Prism::Node]) -> Array[String]?
-    def self.given: (Array[Prism::Node]) -> Array[String]?
+    # @rbs calls: bool
+    # : (Array[Prism::Node], calls: bool) -> Array[String]?
+    def self.given: (Array[Prism::Node], calls: bool) -> Array[String]?
   end
 end

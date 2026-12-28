@@ -6,6 +6,29 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_saved_signatures_exclude_existing_diagnostics_and_keep_new_ones
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/cart.rb", "class Cart\n  def existing = 1\n  def size = 2\nend\n")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\n  def existing: () -> String\n  def size: () -> Integer\nend\n")
+        FileUtils.cp_r("sig", "before")
+        out = StringIO.new
+        assert_equal 0, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_empty out.string
+        File.write("sig/hand/cart.rbs", "class Cart\n  def size: () -> String\nend\n")
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "app/cart.rb:3:"
+        refute_includes out.string, "app/cart.rb:2:"
+        File.write("sig/hand/cart.rbs", "class Cart\n  def size: () -> untyped\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "Draft loses Cart#size (result)"
+      end
+    end
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))

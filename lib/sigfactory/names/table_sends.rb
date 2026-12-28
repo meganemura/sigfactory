@@ -7,6 +7,7 @@ require_relative "../closed_world"
 require_relative "../redefined"
 require_relative "../trees"
 require_relative "given_names"
+require_relative "written_code"
 require_relative "../written_out"
 
 module Sigfactory
@@ -89,7 +90,15 @@ module Sigfactory
     #: (Hash[String, String]) -> bool
     def self.replaced?(texts)
       reach = OWNERS + texts.each_value.flat_map { |text| Trees.nodes(Trees.of(text).value).grep(Prism::ModuleNode).map { |node| node.is_a?(Prism::ModuleNode) ? node.name.to_s : "" } }
+      made = nil #: Array[String]?
       Redefined.definitions(texts).any? do |each|
+        # A string of code that calls `fetch` gives no Hash another one.
+        if each.label == Redefined::WRITTEN_LOAD && each.names
+          made ||= WrittenCode.names(texts.each_value.map { Trees.of(_1).value }, calls: false)
+          next true if made.nil?
+
+          each = each.with(names: made)
+        end
         next true if names?(each, UNBOUND)
         next false if each.singleton || !names?(each, LOOKUPS + HANDS + KEEPS)
 

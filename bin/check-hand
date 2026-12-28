@@ -1186,7 +1186,74 @@ module CheckHand
     found
   end
 
-  def run(root, out, err)
+  def check_project(root, dir, hand, stores, err)
+    project = Sigfactory::Project.open(dir)
+    # A short Steepfile can omit standard libraries the app loaded.
+    # Read the last boot's list as check does, without booting again.
+    facts = File.join(root, Sigfactory::Workspace::FACTS)
+    if File.file?(facts)
+      loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
+      loaded &= Sigfactory::Signatures::STANDARD_LIBRARIES.to_a
+      project.reading(loaded)
+    end
+    files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
+    ignored = hand.keys.reject { project.reads?(_1) }
+    unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
+      err.puts "Check the Steepfile reads generated signatures and Ruby sources. #{files.size} Ruby files, ignored signatures: #{ignored.join(", ")}"
+      return nil
+    end
+    project.exact_joins(true)
+    # The temporary project links source directories. Make literal
+    # edits visible even to checkers whose globs skip these links.
+    literals = files.filter_map do |path|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      written = Sigfactory::Project.literal_calls(text)
+      [path, written] unless written == text
+    end.to_h
+    project.saying_anew(literals) unless literals.empty?
+    # Both checkers can report an incompatible assignment only as a hint.
+    # Ask for those rows before counting writes as evidence for a draft.
+    diagnostics = if stores.empty?
+                    project.diagnostics
+                  else
+                    project.with_missed_nils(true) { project.diagnostics(hints: true) }
+                  end
+    assignments = project.assignments(files)
+    targets = {}
+    diagnostics = diagnostics.select do |row, _|
+      next true if %w[warning error].include?(row.severity)
+      next false unless row.id == "Ruby::IncompatibleAssignment"
+
+      sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
+      stores.include?(sites[[row.line, row.column]])
+    end
+    elsewhere = switched_diagnostics(root, dir, loaded)
+    [project, files, loaded, assignments, diagnostics, elsewhere]
+  end
+
+  # Compare the same Ruby sources and switches. A saved sig tree already
+  # contains its own hand declarations, so do not overlay today's draft.
+  def baseline(root, saved, stores, err)
+    unless Dir.glob("sigfactory/**/*.rbs", base: saved).any?
+      err.puts "Expected a saved copy of sig/ including sigfactory/."
+      return
+    end
+    Dir.mktmpdir("check-hand-before") do |dir|
+      (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
+        File.symlink(File.join(root, name), File.join(dir, name))
+      end
+      Dir.glob("**/*.rbs", base: saved).each do |path|
+        target = File.join(dir, "sig", path)
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(File.join(saved, path), target)
+      end
+      hand = Sigfactory::Declarations.app_files(dir).to_h { [_1, nil] }
+      checked = check_project(root, dir, hand, stores, err)
+      checked && checked[4] + checked[5]
+    end
+  end
+
+  def run(root, out, err, saved: nil)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
              "Run sigfactory rbs, check and assumed --leaks before accepting changes."
@@ -1200,51 +1267,38 @@ module CheckHand
       writers = {}
       links = []
       mirror(root, dir, hand, draft, writers:, links:)
-      project = Sigfactory::Project.open(dir)
-      # A short Steepfile can omit standard libraries the app loaded.
-      # Read the last boot's list as check does, without booting again.
-      facts = File.join(root, Sigfactory::Workspace::FACTS)
-      if File.file?(facts)
-        loaded = JSON.parse(Sigfactory::Inputs.text(facts)).dig("libraries", "loaded") || []
-        loaded &= Sigfactory::Signatures::STANDARD_LIBRARIES.to_a
-        project.reading(loaded)
-      end
-      files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
-      ignored = hand.keys.reject { project.reads?(_1) }
-      unless ignored.empty? && !files.empty? && project.reads?("sig/sigfactory/example.rbs")
-        err.puts "Check the Steepfile reads generated signatures and Ruby sources. #{files.size} Ruby files, ignored signatures: #{ignored.join(", ")}"
-        return 2
-      end
-      project.exact_joins(true)
-      # The temporary project links source directories. Make literal
-      # edits visible even to checkers whose globs skip these links.
-      literals = files.filter_map do |path|
-        text = Sigfactory::Inputs.text(File.join(root, path))
-        written = Sigfactory::Project.literal_calls(text)
-        [path, written] unless written == text
-      end.to_h
-      project.saying_anew(literals) unless literals.empty?
       claims = Sigfactory::HandLines.claims(hand)
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
-      # Both checkers can report an incompatible assignment only as a hint.
-      # Ask for those rows before counting writes as evidence for a draft.
-      diagnostics = if stores.empty?
-                      project.diagnostics
-                    else
-                      project.with_missed_nils(true) { project.diagnostics(hints: true) }
-                    end
-      assignments = project.assignments(files)
-      targets = {}
-      diagnostics = diagnostics.select do |row, _|
-        next true if %w[warning error].include?(row.severity)
-        next false unless row.id == "Ruby::IncompatibleAssignment"
+      checked = check_project(root, dir, hand, stores, err)
+      return 2 unless checked
 
-        sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
-        stores.include?(sites[[row.line, row.column]])
+      project, files, loaded, assignments, diagnostics, elsewhere = checked
+      if saved
+        prior = baseline(root, saved, stores, err)
+        return 2 unless prior
+
+        load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
+        sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+        losses = TypingLoss.report(sources, TypingLoss.read(saved), TypingLoss.read(File.join(dir, "sig")))[:newly_untyped]
+        losses.each do |loss|
+          out.puts "Draft loses #{loss[:subject]} (#{loss[:slot].join(" ")})."
+          previous = loss[:restoring_line]
+          out.puts "#{previous[:path]}:#{previous[:line]}: previous declaration: #{previous[:previous]}" if previous
+        end
+        err.puts "#{losses.size} directly lost types. Regeneration can still drop declarations, change callers or lose indirect types."
+        counts = prior.map(&:first).tally
+        fresh = (diagnostics + elsewhere).reject do |row, _|
+          next false unless counts.fetch(row, 0).positive?
+
+          counts[row] -= 1
+          true
+        end
+        fresh.each { |diagnostic, _| out.puts diagnostic }
+        err.puts "#{fresh.size} new diagnostics against saved signatures. Evidence and reviews below include existing issues."
+      else
+        diagnostics.each { |diagnostic, _| out.puts diagnostic }
+        elsewhere.each { |diagnostic, _| out.puts diagnostic }
       end
-      elsewhere = switched_diagnostics(root, dir, loaded)
-      diagnostics.each { |diagnostic, _| out.puts diagnostic }
-      elsewhere.each { |diagnostic, _| out.puts diagnostic }
       calls = project.calls(files)
       results = project.results(files)
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
@@ -1272,7 +1326,8 @@ module CheckHand
                "No evidence collected for #{unseen.size}."
       writes = reflective_writes(root, project.checked_files, claims)
       writes.each { out.puts _1 }
-      return 1 unless diagnostics.empty? && elsewhere.empty?
+      return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
+      return 3 if saved && !losses.empty?
       return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
@@ -1283,4 +1338,9 @@ module CheckHand
   end
 end
 
-exit CheckHand.run(Dir.pwd, $stdout, $stderr) if $PROGRAM_NAME == __FILE__
+if $PROGRAM_NAME == __FILE__
+  unless ARGV.empty? || (ARGV.size == 2 && ARGV.first == "--since-sig")
+    abort "usage: bin/check-hand [--since-sig SAVED_SIG_DIRECTORY]"
+  end
+  exit CheckHand.run(Dir.pwd, $stdout, $stderr, saved: ARGV[1])
+end

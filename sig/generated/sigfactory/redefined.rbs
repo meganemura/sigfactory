@@ -99,9 +99,12 @@ module Sigfactory
 
     # Whether the block of a call runs on the class around it, or in a test,
     # whose class is below no other one.
+    # Loose holds the names that the texts define, where they run a block that
+    # they are passed on another object.
     # @rbs call: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def self.keeps_self?: (Prism::CallNode) -> bool
+    # @rbs loose: Set[String]?
+    # : (Prism::CallNode, ?loose: Set[String]?) -> bool
+    def self.keeps_self?: (Prism::CallNode, ?loose: Set[String]?) -> bool
 
     # Whether a value is written out and holds no class: a literal, or a
     # lambda, which runs where it is called.
@@ -375,8 +378,17 @@ module Sigfactory
     def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
-    def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
+    # @rbs loose: Set[String]? -- as keeps_self? takes it
+    # : (Hash[String, String], ?loose: Set[String]?) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
+    def self.analyze: (Hash[String, String], ?loose: Set[String]?) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
+
+    # Whether a definition stands for a block or a module that the code is
+    # handed. Each block and each module of the texts counts by itself, a
+    # block as one that may run on any object, and what the texts do not
+    # hold is code from outside (ClosedWorld::OUTSIDE).
+    # @rbs definition: Definition
+    # : (Definition) -> bool
+    def self.handed_on?: (Definition) -> bool
 
     # A tracer runs between any two lines and has the Binding of the frame it
     # stops in, so it may write a local where the def calls nothing.
@@ -1081,6 +1093,10 @@ module Sigfactory
     # definer whose self a subclass may be reaches the subclasses, and a
     # class whose instances may be modules is told apart.
     class Hierarchy
+      # The names that the texts define, where a block that a method is given
+      # may run on any object (Redefined.keeps_self?), else nil.
+      attr_accessor loose: Set[String]?
+
       # Calls that mix a module into a class or a module.
       MIXERS: untyped
 

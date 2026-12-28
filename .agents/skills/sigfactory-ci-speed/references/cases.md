@@ -153,6 +153,11 @@ Measured and dropped (2026-12-25), so do not try them again without a new reason
 - What a child of `SideBySide` remembers dies with it. `ClassesAbove` kept what it had looked up in the process, a cache was held to that record, and what the children had looked up was gone: the facts were the same, while the next boot could have taken stale answers. Compare `.sigfactory/cache/` of both runs too, not only the output.
 
 
+- Before caching final checks, compare the inputs to each pass. Identical notes can hide changes to assignments and branch conditions.
+  In nine passes only five repeated all measured inputs. Reducing `Guarded.notes` calls from 18 to 4 left regeneration’s final stage at 170 seconds.
+- Before caching rendered signatures, time each declaration and compare its bytes with the previous round. Sum the time for identical declarations.
+  Of 45 seconds spent rendering during a 549-second run, at most 31 seconds could be saved by skipping identical declarations.
+
 - For regeneration, keep each fresh run’s own generated files and add the same saved handwritten RBS to every copy.
   Run baseline then candidate, then reverse the order. Compare each phase separately, including stdout and exit status.
   On one app the baseline alone varied by 38 seconds, more than the 7–12 seconds saved on the first generation.

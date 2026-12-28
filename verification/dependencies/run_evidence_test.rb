@@ -147,17 +147,18 @@ class RunEvidenceTest < Minitest::Test
   def test_the_calls_a_conformance_marks_as_observed_get_their_phase
     conformance = File.join(@dir, "mark_conformance.rb")
     File.write(conformance, <<~RUBY)
-      require "set"
-      kept = Set.new([1])
-      RunEvidence.observing { puts Set[2].include?(2) && kept.include?(1) }
+      # Set is native on newer Ruby. Phase evidence needs Ruby bodies.
+      require "shellwords"
+      kept = Shellwords.shellsplit("one")
+      RunEvidence.observing { puts Shellwords.shellsplit("one") == kept && Shellwords.shellescape("two") == "two" }
     RUBY
     out = File.join(@dir, "evidence")
     stdout, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), conformance)
     assert status.success?
     assert_equal "true\n", stdout
     phases = File.readlines(File.join(out, "mark_conformance.phases"), chomp: true).to_h { _1.split(" ", 4).values_at(2, 3) }
-    assert_equal "both", phases.fetch("Set#initialize@0")
-    assert_equal "observed", phases.fetch("Set#include?@0")
+    assert_equal "both", phases.fetch("Shellwords#shellsplit@0")
+    assert_equal "observed", phases.fetch("Shellwords#shellescape@0")
     assert_equal File.readlines(File.join(out, "mark_conformance.closure")).size, phases.size
   end
 
@@ -197,13 +198,13 @@ class RunEvidenceTest < Minitest::Test
 
   def test_the_methods_a_child_of_the_conformance_runs_count_for_the_conformance
     conformance = File.join(@dir, "child_conformance.rb")
-    # The parent never loads set; each child does, in a restored
+    # The parent never calls Shellwords.shellsplit; each child does, in a restored
     # environment, as a conformance on installed gems does.
     File.write(conformance, <<~RUBY)
       require "open3"
       require "rbconfig"
       2.times do |n|
-        out, status = Open3.capture2(*RunEvidence.child({}, RbConfig.ruby, "-e", "require 'set'; File.read(%q(#{README})) if \#{n} == 1; print Set[\#{n}].sum"))
+        out, status = Open3.capture2(*RunEvidence.child({}, RbConfig.ruby, "-e", "require 'shellwords'; File.read(%q(#{README})) if \#{n} == 1; print Shellwords.shellsplit('\#{n}').first"))
         abort "child failed" unless status.success?
         print out
       end
@@ -215,7 +216,7 @@ class RunEvidenceTest < Minitest::Test
     # One conformance, under its own name, and no part is left.
     assert_equal %w[child_conformance.closure child_conformance.json], Dir.children(out).sort
     closure = File.readlines(File.join(out, "child_conformance.closure"))
-    assert closure.any? { _1.start_with?("ruby set.rb Set#") }, "the children's methods are in the closure"
+    assert closure.any? { _1.start_with?("ruby shellwords.rb Shellwords#shellsplit@") }, "the children's methods are in the closure"
     facts = JSON.parse(File.read(File.join(out, "child_conformance.json")))
     assert_equal closure.size, facts.dig("closure", "methods")
     assert_empty facts.dig("closure", "two_bodies")
@@ -230,7 +231,7 @@ class RunEvidenceTest < Minitest::Test
     # Without the helper the child leaves nothing, as before.
     _, status = Open3.capture2({ RunEvidence::FOLDER => out }, RbConfig.ruby, "-r", File.expand_path("run_evidence", __dir__), "-e", "1")
     assert status.success?
-    refute File.readlines(File.join(out, "-e.closure")).any? { _1.start_with?("ruby set.rb") }
+    refute File.readlines(File.join(out, "-e.closure")).any? { _1.start_with?("ruby shellwords.rb Shellwords#shellsplit@") }
   end
 
   def test_the_loaded_gems_carry_the_digest_of_their_archive

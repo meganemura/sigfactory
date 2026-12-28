@@ -378,6 +378,7 @@ module Sigfactory
     # @rbs @missed_nils: bool
     # @rbs @decided_types: Hash[String, Set[Set[String]]]
     # @rbs @setups: Hash[String, SetUp::Narrowed]
+    # @rbs @test_results: Hash[String, String]
     # @rbs @in_place: Hash[String, String]
     # @rbs @signed: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
@@ -514,6 +515,7 @@ module Sigfactory
       @told_at = {}
       @missed_nils = false
       @setups = {}
+      @test_results = {}
       @in_place = {}
       @signed = {}
       @said_anew = {}
@@ -1008,6 +1010,14 @@ module Sigfactory
       @unmarked ? RequestConversions.written(picked, @conversions) : picked
     end
 
+    # Use the signatures only while checking tests, leaving the files that
+    # inference wrote untouched.
+    #: (Hash[String, String]) -> void
+    def test_results(signatures)
+      @test_results = signatures
+      reread
+    end
+
     # Apply setup facts only to the check, after signature inference.
     #: (Hash[String, SetUp::Narrowed]) -> void
     def setup_reads(edits)
@@ -1069,6 +1079,8 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> String
     def source(path)
+      return @test_results.fetch(path) if @test_results.key?(path)
+
       text = noted_text(path)
       notes = @widened_at.fetch(path, nil)
       BackReferences.numbered(notes ? Implements.locals(text, notes) : text)

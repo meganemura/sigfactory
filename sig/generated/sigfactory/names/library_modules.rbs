@@ -1,0 +1,50 @@
+# Generated from lib/sigfactory/names/library_modules.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the trees of the app's texts in, whether one of them hands on a
+  # module of a library as a value (`mix(order, Comparable)`) out. The methods
+  # of such a module stand in no text, so where code mixes a module that it is
+  # handed into an object, any name may be one of them. A module of the texts
+  # counts for the methods that it shows, and one that no text names comes
+  # from outside of the project (ClosedWorld::OUTSIDE).
+  #
+  # A name counts where it stands as a value that code may hand on: an
+  # argument, an element, or what a variable or a constant holds that is read
+  # for itself, and not only for a name in it (`N = Library::Names; N::Order`).
+  # It knows Prism and nothing of files.
+  module LibraryModules
+    # The questions about a class, which put nothing on an object, and
+    # `prepend`, which the readers of mixins follow on a class.
+    ASKS: Array[Symbol]
+
+    # A name such as MAX_SIZE holds a plain value.
+    PLAIN: Regexp
+
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.handed?: (Array[Prism::Node]) -> bool
+
+    # The nodes that stand in front of a call or of a longer name.
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[Prism::Node]
+    def self.asked: (Array[Prism::Node]) -> Set[Prism::Node]
+
+    # What a node hands on, or gives a name that is read for itself.
+    # @rbs node: Prism::Node
+    # @rbs locals: Set[Symbol]
+    # @rbs constants: Set[Symbol]
+    # : (Prism::Node, Set[Symbol], Set[Symbol]) -> Array[Prism::Node]
+    def self.values: (Prism::Node, Set[Symbol], Set[Symbol]) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # @rbs own: Set[String]
+    # : (Prism::Node, Set[String]) -> bool
+    def self.library?: (Prism::Node, Set[String]) -> bool
+
+    # Whether Ruby itself holds a class, or a value that is no module, under
+    # the name.
+    # @rbs name: String
+    # : (String) -> bool
+    def self.ruby_class?: (String) -> bool
+  end
+end

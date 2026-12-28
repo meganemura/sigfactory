@@ -44,7 +44,7 @@ module ObservationReplay
       rescue NameError
         nil
       end
-      same = actual && actual.original_name == :relay && code(actual).equal?(pin)
+      same = actual && actual.original_name == :relay && SelectorReplay.enters?(pin, actual, 2)
       model_same = model.public_method(:relay) == target
       original = same ? "[some (.body 1)]" : "[none]"
       dest = model_same ? "[some (.body 4)]" : "[none]"
@@ -71,7 +71,7 @@ module ObservationReplay
     shared.singleton_class.undef_method(:relay)
     compare.call(shared, false)
     a, b = [1, 2].map { closure(_1) }
-    raise unless code(a.method(:relay)).equal?(code(b.method(:relay))) && a.relay != b.relay
+    raise unless SelectorReplay.enters?(code(a.method(:relay)), b.method(:relay)) && a.relay != b.relay
     SelectorReplay.verify(lines)
     puts "#{lines.size - 3} observations and closure counterexample passed"
   end

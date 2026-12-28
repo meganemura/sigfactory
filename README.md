@@ -13,7 +13,7 @@ Generate RBS from a running Rails app and use Steep to catch mistakes in queries
 
 The verification badge counts directly checked signatures among all generated methods in the shop fixture. The other badges and [the dashboard](https://meganemura.github.io/sigfactory/) come from the scheduled runs on the [target applications](docs/goals.md#target-applications), each at a pinned commit; the badges show CodeTriage, the first of them. [docs/metrics.md](docs/metrics.md) defines each number.
 
-sigfactory reads the models of a booted Rails app and generates RBS signatures (and JSON facts) for their columns and associations. With those signatures, plain Steep refuses a misspelled column, a misspelled association, and a value of the wrong type. Where the app gives its ids [types of their own](docs/rules/README.md#custom-types), it also refuses the id of another table. `sigfactory check` runs Steep and rewrites each of those refusals in the model's own words.
+sigfactory reads the models of a booted Rails app and generates RBS signatures (and JSON facts) for their columns and associations. Can you read the total of a customer’s last order? If that order can be absent, `sigfactory check` flags the call on a possible `nil` before the code runs. Where the app gives its ids [types of their own](docs/rules/README.md#custom-types), Steep also refuses the id of another table. `sigfactory check` runs Steep and rewrites each of those refusals in the model's own words.
 
 It also writes a skeleton of every other class and module the app defines—exact in shape and `untyped` in everything else—so the first check of an app with no signatures of its own reports calls that cannot work, not undeclared classes.
 
@@ -73,20 +73,25 @@ bundle exec sigfactory rbs
 bundle exec sigfactory check
 ```
 
-A misspelled column in a query is reported as an error, with the closest column name the model has:
+In the Shop app, a customer can exist without any orders. Can we read the total of their last order? Here is `app/services/receipt.rb`.
 
 ```ruby
-Order.where(customer: @customer, staus: %w[paid shipped])
+class Receipt
+  def amount
+    customer = Customer.first!
+    customer.last_order.total
+  end
+end
 ```
 
+The generated signature is `%a{pure} def last_order: () -> ::Order?`. The `?` allows `nil`. Here is the finding for this line from `bundle exec sigfactory check`.
+
 ```
-$ bundle exec sigfactory check
-app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
-1 diagnostic
-sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
+app/services/receipt.rb:4:24: [error]
+Type `(::Order | nil)` does not have method `total`
 ```
 
-The last line says [what is known of the values of your code](docs/commands/README.md#what-the-last-line-says), since no diagnostics can also mean that nothing was known.
+If a missing order should give you no amount, write `customer.last_order&.total`. This clears the finding. Calls on `untyped` values go unchecked. [The last line](docs/commands/README.md#what-the-last-line-says) tells you how much type information is available.
 
 Run `sigfactory stats` to see type, call, and verification coverage for the checked files (`--json` prints machine-readable output for CI):
 
