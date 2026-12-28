@@ -1448,6 +1448,12 @@ module Sigfactory
     # different session class or another writer can change its contents.
     RESPONSE_REPLACEMENT: Regexp
 
+    # A group can replace page for an inherited helper. Only consider a
+    # direct DSL include in a test suite with no groups or session switches.
+    # A reader of an unrelated root class cannot be mixed into a test.
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]) -> bool
+    def self.plain_page?: (Hash[String, String], Array[Redefined::Definition], Set[String]) -> bool
+
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
     # `own` gives, so that type holds only for the generators that the

@@ -52,8 +52,15 @@ A reader on the example group's base class or a configured module can
 also answer before the DSL. The generated contract withdraws its result
 when it sees these competing definitions.
 
-The signature writer withholds the result of `page` even when all four
-reviewed methods are present. A memoized helper in an outer group runs on the inner group's instance.
+For a plain Minitest suite the writer can keep the session result when
+Rails test help and Capybara's Rails integration are loaded, the tests
+include the DSL directly, and the reviewed methods still hold. It
+checks for competing readers, indirect mocks and session switches.
+An attribute reader on a separate application class rooted at Object
+does not supply a reader to a test.
+
+For RSpec the writer withholds the result even if all four reviewed
+methods are present. A memoized helper in an outer group runs on the inner group's instance.
 An inner `let`, named subject, method or mixin can therefore change the
 answer to `page` inside an inherited helper. The same applies to
 `expect`. A visible reference to `current_session`, `specified_session`

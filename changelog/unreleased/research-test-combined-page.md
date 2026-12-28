@@ -1,0 +1,1 @@
+- In Minitest suites that include Capybara's DSL directly, `check` can report a missing method on `page` when the session reader is known. It leaves the result untyped in RSpec groups and when a test can replace the reader.
