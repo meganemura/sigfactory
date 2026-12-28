@@ -9,6 +9,32 @@ Aim to leave the next maintainer as few signatures and assumptions to check as p
 For a first pass over the whole application, follow [the Rails typing skill](../.agents/skills/sigfactory-type-app/SKILL.md).
 Use the steps below to investigate the remaining gaps.
 
+### Applying the procedure to a plain Ruby gem
+
+Run `bundle exec sigfactory init` to create a Steepfile if the gem has none.
+Review its targets before measuring. In a gem that uses only `lib/`, the
+`check_tests` and `check_scripts` switches cannot extend a target that checks
+`app/`. Add an explicit `check` path for each Rake task the checker should
+read, such as `check "lib/tasks/example.rake"`. A directory check like
+`check "lib"` finds Ruby files ending in `.rb`. Include `test/` or `spec/`
+in an appropriate Steepfile target when you want static checks of test code.
+
+Save the output of `sigfactory check --no-baseline --json` for the first
+measurement. `init` records existing diagnostics in the baseline, so a
+subsequent plain `check` reports only the differences. In a gem that
+conditionally uses Rails, an unknown Rails constant can lead to further
+diagnostics about its macros. Check which dependency signatures the target
+loads before adding handwritten types for the gem.
+
+The `types.total` denominator counts method results, method parameters,
+and instance variables. The default counts cover `.rb` files in the measured
+folders. Pass a Rake task's path to `sigfactory stats --json` to get its
+place counts. A gem with only constants and Rake task blocks can have zero
+counted places. Report its coverage as unavailable and list any handwritten
+constant types separately.
+
+### Typing procedure
+
 1. **Make a repeatable copy.** Pin the app revision, Ruby, lockfile,
    sigfactory revision and checker.
    Boot in the test environment. Use a disposable offline
@@ -116,6 +142,11 @@ target supplies no caller evidence.
 The tool uses scarp when available, otherwise Steep. It copies signatures
 into a temporary directory and removes generated definitions of the same
 methods and instance variables there. This avoids duplicate definitions.
+For a handwritten constant, regenerate in a copy to check the resulting
+signature tree. A draft check can report a duplicate generated constant,
+and a clean regenerated check can still leave the constant without
+assignment evidence. See [handwritten constants in draft checks](open-questions/handwritten-constants-in-draft-checks.md).
+
 It checks the Ruby files in the Steepfile together so a caller in another
 file can reveal a bad argument. It also lists handwritten types for which
 a value was untyped or no value could be followed.
