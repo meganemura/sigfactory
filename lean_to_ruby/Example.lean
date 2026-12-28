@@ -13,6 +13,7 @@ def basket : List Nat := []
 def count (a : Array) : Nat := a.Initialize
 
 def save (f : Nat → Nat → Nat) (n : Nat) : Option (Nat → Nat) := some (f n)
+def first {α β : Type} (_a : α) (b : β) : Option (Nat → β) := some (fun _ => b)
 end Shop
 
 def main : IO Unit := do

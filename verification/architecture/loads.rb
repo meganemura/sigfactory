@@ -25,6 +25,17 @@ module LoadBoundaries
   def literal(node)
     case node
     when Prism::StringNode then node.unescaped
+    when Prism::ParenthesesNode then literal(node.body)
+    when Prism::StatementsNode then literal(node.body.first) if node.body.size == 1
+    when Prism::EmbeddedStatementsNode then literal(node.statements)
+    when Prism::BeginNode
+      literal(node.statements) unless node.rescue_clause || node.else_clause || node.ensure_clause
+    when Prism::CallNode
+      if node.name == :+ && node.arguments&.arguments&.size == 1
+        left = literal(node.receiver)
+        right = literal(node.arguments.arguments.first)
+        left + right if left && right
+      end
     when Prism::InterpolatedStringNode
       parts = node.parts.map { literal(_1) }
       parts.join if parts.all?
@@ -70,6 +81,8 @@ module LoadBoundaries
     end
     compiler = "lean_to_ruby/test.rb"
     examples = ['require "sig" "factory"', "require #{File.join(root, 'lib/sigfactory.rb').dump}"]
+    examples.concat ['require((("sigfactory/version")))', 'require ("sig" + "factory")',
+                     'require "sig#{"factory"}"', 'require(begin "sigfactory" end)']
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')
     puts "Detected all #{controls.size + examples.size} forbidden literal loads."

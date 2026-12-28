@@ -42,23 +42,28 @@ module LeanToRuby
 
     private
 
-    def rbs(type)
+    def rbs(type, depth = 0)
       case type
       in ["String"] then "::String"
       in ["Nat"] then "::Integer"
       in ["Bool"] | ["Decidable", ["lcErased"]] then "bool"
-      in ["Option", t] then "option[#{rbs(t)}]"
-      in [("List" | "Array"), t] then "::Array[#{rbs(t)}]"
-      in ["Prod", a, b] then "[#{rbs(a)}, #{rbs(b)}]"
+      in ["Option", t] then "option[#{rbs(t, depth)}]"
+      in [("List" | "Array"), t] then "::Array[#{rbs(t, depth)}]"
+      in ["Prod", a, b] then "[#{rbs(a, depth)}, #{rbs(b, depth)}]"
       in ["parameter", id] then @generics.fetch(id)
-      in ["bound", i] then @generics.fetch(@params.fetch(-i - 1).first)
+      in ["bound", i]
+        # Each enclosing arrow binds one more variable in its codomain.
+        index = i - depth
+        raise Unsupported, type.inspect unless @params && index.between?(0, @params.size - 1)
+        @generics.fetch(@params.fetch(-index - 1).first) { raise Unsupported, type.inspect }
       in ["arrow", *, _]
         args = []
         while type.first == "arrow"
-          args << rbs(type.fetch(1))
+          args << rbs(type.fetch(1), depth)
+          depth += 1
           type = type.fetch(2)
         end
-        "^(#{args.join(", ")}) -> #{rbs(type)}"
+        "^(#{args.join(", ")}) -> #{rbs(type, depth)}"
       in [name] then @aliases.fetch(name) { raise Unsupported, name }
       else raise Unsupported, type.inspect
       end

@@ -78,3 +78,11 @@ end
     next
   end
 end
+
+decls = LeanToRuby.extract(File.join(__dir__, "Example.lean"), ["Shop.first"])
+generic = LeanToRuby::Graph.new("Shop", [], decls)
+signature = generic.signatures("Generic")
+raise signature unless signature.include?("option[^(::Integer) -> T1]")
+scope = Module.new
+scope.module_eval(generic.generate("Generic"))
+raise "wrong generic result" unless scope::Generic.first(nil, nil, 7, "red").value.call(0) == "red"
