@@ -1876,6 +1876,14 @@ module Sigfactory
       # : (String) -> bool
       def expanded_owner?: (String) -> bool
 
+      # A controller can have route parameters without a view class.
+      # Its instance helpers needs the same view as its class method.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs source: String?
+      # : (String, bool, String?) -> bool
+      def answers_on?: (String, bool, String?) -> bool
+
       # Whether the class is a controller whose `helpers` gives a view of
       # its own (Reflect::ControllerHelpers), one that sigfactory writes a
       # class for.
@@ -2593,8 +2601,9 @@ module Sigfactory
       # @rbs singleton: bool
       # @rbs method: String
       # @rbs but: Array[String] -- the classes and modules that do not count
-      # : (String, bool, String, ?but: Array[String]) -> bool
-      def library_above?: (String, bool, String, ?but: Array[String]) -> bool
+      # @rbs endpoint: bool -- the route runs the helper on a Grape endpoint
+      # : (String, bool, String, ?but: Array[String], ?endpoint: bool) -> bool
+      def library_above?: (String, bool, String, ?but: Array[String], ?endpoint: bool) -> bool
 
       # Whether a library adds the method to a class or module of Ruby's own
       # that an object which runs the owner's answers from, as Active Support
