@@ -1,0 +1,23 @@
+# Generated from lib/sigfactory/refusals/calendar_writes.rb with RBS::Inline
+
+module Sigfactory
+  # Rails can keep a number unchanged in a date or datetime attribute.
+  # Check the input at the call, leaving all other records' readers alone.
+  module CalendarWrites
+    WRITERS: Array[String]
+
+    TYPES: Array[String]
+
+    # @rbs files: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
+
+    # @rbs call: Parameters::Call
+    # @rbs node: Prism::CallNode
+    # @rbs columns: Hash[String, Hash[String, String]]
+    # : (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    def self.check: (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+  end
+end

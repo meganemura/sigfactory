@@ -12,6 +12,7 @@ module Sigfactory
   module DateWrites
     MAKES = %i[new build create create! find_or_initialize_by find_or_create_by find_or_create_by!].freeze #: Array[Symbol]
     FILLS = %i[assign_attributes attributes= update update! update_columns].freeze #: Array[Symbol]
+    KEYED = %i[[]= write_attribute _write_attribute update_column update_attribute update_attribute!].freeze #: Array[Symbol]
     TEMPORAL = /\b(?:Date|DateTime|Time|TimeWithZone)\b/ #: Regexp
 
     # @rbs facts: Facts
@@ -37,6 +38,7 @@ module Sigfactory
       result = Trees.parse(text)
       return NextValues::NONE unless result.success?
 
+      values = calls.select { KEYED.include?(_1.name.to_sym) }.group_by { [_1.line, _1.name] }
       unsafe = Set.new #: Set[Prism::Node]
       scopes = [result.value] #: Array[Prism::Node]
       scopes.each do |scope|
@@ -46,6 +48,7 @@ module Sigfactory
         end
         taps = nodes.filter_map { |call| call if call.is_a?(Prism::CallNode) && call.name == :tap && call.block.is_a?(Prism::BlockNode) }
         names = Set.new #: Set[String]
+        keyed = {} #: Hash[String, Set[String]]
         pairs = [] #: Array[[String, String]]
         # In (Order.new(row)).created_at the read starts before the
         # constructor but finishes after it. Process the receiver first.
@@ -59,9 +62,19 @@ module Sigfactory
             end
           when Prism::CallNode
             if reads.include?([(node.message_loc || node.location).start_line, node.name.to_s])
-              unsafe << node if names.include?(reference(node.receiver, taps))
+              target = reference(node.receiver, taps)
+              unsafe << node if names.include?(target) || keyed[node.name.to_s]&.include?(target)
             end
-            if FILLS.include?(node.name) && unknown?(node)
+            if KEYED.include?(node.name)
+              args = node.arguments&.arguments || []
+              key = args.first
+              next unless args.size == 2 && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
+
+              rows = values[[node.location.start_line, node.name.to_s]]
+              next if rows && rows.all? { %w[nil ::Date ::DateTime ::Time ::ActiveSupport::TimeWithZone ::String].include?(_1.arguments[1]&.last.to_s) }
+
+              (keyed[key.unescaped] ||= Set.new) << reference(node.receiver, taps)
+            elsif FILLS.include?(node.name) && unknown?(node)
               names << reference(node.receiver, taps)
             elsif MAKES.include?(node.name) && unknown?(node)
               names << reference(node, taps)
@@ -70,10 +83,12 @@ module Sigfactory
             end
           else next
           end
-          loop do
-            count = names.size
-            pairs.each { |to, from| names << to << from if names.include?(from) || names.include?(to) }
-            break if names.size == count
+          [names, *keyed.values].each do |aliases|
+            loop do
+              count = aliases.size
+              pairs.each { |to, from| aliases << to << from if aliases.include?(from) || aliases.include?(to) }
+              break if aliases.size == count
+            end
           end
         end
       end
