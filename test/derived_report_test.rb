@@ -46,6 +46,12 @@ class DerivedReportTest < Minitest::Test
       result = @output.string.lines.map { JSON.parse(_1) }.find { _1["rule"] == "result" }
       assert_equal [1, 1], result.fetch_values("same", "total")
       assert_equal "::Integer", result.dig("decisions", 0, "derived")
+      first = @output.string.dup
+      @output.truncate(0)
+      @output.rewind
+      cached = Sigfactory::CLI.new(root: root, stdout: @output, stderr: @error)
+      assert_equal 0, cached.run(%w[assumed --derived --json]), @error.string
+      assert_equal first, @output.string
       assert_empty Dir.glob(File.join(root, "sig/**/*.rbs"))
     end
   end

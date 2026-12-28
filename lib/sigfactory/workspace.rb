@@ -6096,6 +6096,8 @@ module Sigfactory
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
       if key && (kept = decisions(key))
+        sources_for_check = checked.to_h { |path| [path, code_text(path)] }
+        @core_observations = CoreObservations.collect(kept.variables, kept.methods, by_own_names(sources_for_check))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
