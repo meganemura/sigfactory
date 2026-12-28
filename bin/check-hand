@@ -707,6 +707,59 @@ module CheckHand
     value
   end
 
+  # Active Support implements these with reject or map on the receiver.
+  # Lazy overrides both. The generated Enumerable signatures leave the
+  # result untyped, so an Array draft gets no mismatch from the checker.
+  LAZY_LISTS = %w[compact_blank excluding without pluck].freeze
+
+  def review_lazy_arrays(root, project, claims, calls)
+    paths = calls.filter_map do |call|
+      call.path if LAZY_LISTS.include?(call.name) && call.receiver_type.to_s.include?("::Enumerator::Lazy[")
+    end.uniq
+    return [] if paths.empty?
+
+    arrays = claims.filter_map do |claim|
+      next unless claim.kind == "result" && claim.type.include?("Array")
+
+      type = RBS::Parser.parse_type(claim.type)
+      type = type.type if type.is_a?(RBS::Types::Optional)
+      next unless type.is_a?(RBS::Types::ClassInstance) && type.name.to_s.delete_prefix("::") == "Array"
+
+      ["::#{claim.owner}#{claim.singleton ? "." : "#"}#{claim.name}", claim]
+    end.to_h
+    return [] if arrays.empty?
+
+    project.call_files(paths).flat_map do |file|
+      # The two calls in lazy.compact_blank.to_a.compact_blank even
+      # start at the same place. Only the inner one sees a Lazy.
+      sites = (file["calls"] || []).filter_map do |call|
+        name = call["method_name"]
+        next unless LAZY_LISTS.include?(name) && call["kind"] == "typed" && call["return_type"] == "untyped"
+        next unless call["method_decls"] == ["::Enumerable##{name}"]
+        next unless Sigfactory::Results.arms(call["receiver_type"].to_s).all? { _1.start_with?("::Enumerator::Lazy[") }
+
+        [call.dig("end", "line"), call.dig("end", "column"), name]
+      end.to_set
+      next [] if sites.empty?
+
+      path = file.fetch("path")
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      Sigfactory::Needs.defs(path => text).flat_map do |key, defs|
+        claim = arrays[key] or next []
+
+        defs.filter_map do |definition|
+          value = final_value(definition.node)
+          next unless value.is_a?(Prism::CallNode)
+          at = value.location
+          next unless sites.include?([at.end_line, at.end_character_column, value.name.to_s])
+
+          "#{path}:#{value.message_loc&.start_line || at.start_line}: Review #{claim.subject} (#{claim.type}). " \
+            "Active Support's `#{value.name}` on Enumerator::Lazy can return another lazy enumerator."
+        end
+      end
+    end
+  end
+
   # An untyped receiver can hide the nil path of a predicate. Point to
   # the expression to review even when the checker has no type to compare.
   def review_safe_booleans(root, claims, results)
@@ -2100,6 +2153,7 @@ module CheckHand
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
+      reviews.concat(review_lazy_arrays(root, project, claims, calls))
       reviews.concat(review_safe_booleans(root, claims, results))
       reviews.concat(review_writers(writers, claims, writer_receivers(root, files, links))) unless writers.empty?
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
