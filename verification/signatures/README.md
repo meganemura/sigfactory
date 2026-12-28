@@ -203,6 +203,11 @@ removal and an addition. The comparison targets are independent of this
 history. A missing target file counts as absent.
 
 Each row lists the adjacent overloads or a trailing attribute annotation.
+For a list of literal names, one attribute annotation applies to each name.
+An accessor contributes both a reader and a writer, so count rows separately
+from source comments. A list with a computed name stays unattached.
+A union or intersection stays a single type in the generated result.
+Attribute rows have no method body to compare and do not count as matches.
 Check invalid syntax and unattached comments first. Visibility and owners
 are lexical estimates. Calls that install methods dynamically, aliases,
 reopenings and later overrides require separate review. The direct contract
