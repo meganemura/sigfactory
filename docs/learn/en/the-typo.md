@@ -1,100 +1,101 @@
 ---
-title: "Start · Chat 1: A typo that nobody notices"
+title: "Start · Chat 1: What if there is no last order?"
 ---
 
 ::: summary In this chat
-A typo in `where` fails late. Sora writes code that finds orders, and learns how to find the typo before the code runs.
+Show the total of a customer’s last order. Can we tell whether the code works for a new customer before running it?
 :::
 
-## 1. No error
+## 1. Same code, different customers
 
-**Sora**: I wrote code that finds the paid orders.
+**Sora**: In the Shop app, I want to show how much a customer spent on their last order.
 
 ```ruby
-orders = Order.where(staus: "paid")
+customer = Customer.first!
+customer.last_order.total
 ```
 
-**Haru**: You wrote `staus`. It should be `status`.
+**Haru**: `first!` fetches the first customer. What if that customer exists but hasn’t bought anything yet?
 
-**Sora**: 😮
+**Sora**: Is the total zero?
 
-**Sora**: But I ran this line, and there was no error.
-
-**Haru**: `where` only writes down what to look for.
-Rails asks the database later, when you use the result.
-
-**Haru**: So the error comes later too. Here is its first line.
+**Haru**: How would that differ from a free order? Let’s try a customer with no orders.
 
 ```
-SQLite3::SQLException: no such column: orders.staus:
+NoMethodError: undefined method 'total' for nil
 ```
 
-**Sora**: Then the first person to notice may be a user who opens the page.
+**Sora**: `nil` means there’s no value. But we do have a customer!
 
-**Haru**: Yes, unless a test runs that line.
+**Haru**: We’re missing the order. Look just to the left of `.total`. The value we call it on is the result of `customer.last_order`.
 
-## 2. Find it before it runs
+## 2. Catch it before it runs
 
-**Haru**: A tool called **sigfactory** says this.
+**Sora**: I could have missed that if I’d only tried regular customers.
 
-```
-$ bundle exec sigfactory check
-app/services/checkout.rb:17:37: [error]
-Order has no column staus.
-Did you mean status?
-```
+**Haru**: Let’s try `sigfactory check`. Here’s what I put in `app/services/receipt.rb`.
 
-**Sora**: It even asks, "Did you mean `status`?"
-
-**Haru**: The real message is one line, and it ends with a list of the columns of `Order`.
-
-**Sora**: What else can it find?
-
-**Haru**: I made some mistakes on purpose in a sample shop app. It finds each one before the code runs.
-
-| The wrong code | What is wrong |
-| --- | --- |
-| `Order.includes(:custmer)` | `custmer` has no `o`. The association of an order is named `customer` |
-| `Order.where(placed_at: 42)` | `placed_at` is a date and time. The number `42` cannot match it |
-| `Customer.first!.email.upcase` | A customer may have no `email` (`nil`), and then `upcase` fails |
-
-**Sora**: The third one works on most days, and then fails one day.
-
-**Haru**: +👍
-
-**Sora**: Is it like RuboCop?
-
-**Haru**: Not quite. RuboCop looks mostly at how the code is written. It does not know which columns `Order` has.
-
-**Sora**: :wow:
-
-## 3. How does it know?
-
-**Sora**: It does not run the code. So how does it know?
-
-**Haru**: Next to the code, there is a manual.
-
-**Haru**: The manual says things like "`Order` has a `status`, and it is a string".
-A tool compares the code with the manual, and looks for places that do not fit.
-
-**Haru**: The manual is called **RBS**, and the tool that compares is called a **type checker**.
-
-**Sora**: Who writes the manual?
-
-**Haru**: Usually a person does. But a Rails app needs far too much of it.
-So sigfactory makes it from your app.
-
-```mermaid
-flowchart TB
-  A["Your Rails app"] --> B["sigfactory makes<br>the manual (RBS)"]
-  B --> C["The type checker<br>compares"]
-  A --> C
-  C --> D["You read the mistake in the words of your model"]
+```ruby
+class Receipt
+  def amount
+    customer = Customer.first!
+    customer.last_order.total
+  end
+end
 ```
 
-**Sora**: What does the name mean?
+**Haru**: Here’s the finding for that call from `bundle exec sigfactory check`.
 
-**Haru**: What you write in RBS is called a **signature**, or `sig` for short. RBS files usually go in a folder called `sig/`. So sigfactory is a factory for signatures.
+```
+app/services/receipt.rb:4:24: [error]
+Type `(::Order | nil)` does not have method `total`
+```
+
+**Sora**: It points at `total` on line 4. Does `Order | nil` mean an order or no order?
+
+**Haru**: Yes. An order has a `total` method, but `nil` doesn’t. What should we show when there’s no order?
+
+**Sora**: I want the screen to say “No orders yet”, so I’ll return `nil` for the amount.
+
+```ruby
+customer.last_order&.total
+```
+
+**Haru**: When the value on the left is `nil`, `&.` skips the call and returns `nil`. Otherwise we get the total as usual. The finding on that line is gone.
+
+**Sora**: What if there are no customers?
+
+**Haru**: Then `first!` raises before we get there. We handled the case of a missing order.
+
+## 3. How can it tell?
+
+**Haru**: Look in another file. The `Customer` model declares this association.
+
+```ruby
+has_one :last_order, -> { order(placed_at: :desc) }, class_name: "Order"
+```
+
+**Sora**: It puts the newest orders first and takes one.
+
+**Haru**: Yes. Rails returns `nil` when a `has_one` association finds nothing. sigfactory boots the app, reads the association and writes down what kind of value the method returns. That kind is its type. RBS is the language we use to describe it.
+
+```rbs
+%a{pure} def last_order: () -> ::Order?
+```
+
+**Sora**: So the question mark after `::Order` means the order might be missing!
+
+**Haru**: Exactly. A type checker called Steep compares that signature with the code. `sigfactory check` runs it before you run the part that displays the order.
+
+**Sora**: Where else is it easy to lose track of the value?
+
+| Call | Value before the last call | One option |
+| --- | --- | --- |
+| `customer.last_order.total` | An order or `nil` | Use `last_order&.total` to return `nil` for no order |
+| `customer.email.upcase` | A string or `nil` | Use `email&.upcase` to return `nil` for no address |
+| `Order.where(status: "paid").total` | A collection of orders | Use `first!` for the first order if an empty result should raise |
+
+**Haru**: We tried all three in Shop. If the value we call a method on has type `untyped`, the checker skips the call.
 
 ## 4. The way ahead
 
@@ -118,9 +119,9 @@ flowchart TB
 If you want to decide whether to use it, read [chat 13 (current coverage)](how-far.md) and [chat 14 (future goals)](the-road.md) after [chat 4 (setup)](your-app.md).
 
 ::: summary What Sora learned
-- A typo in `where` gives no error until you use the result.
-- A type checker compares the code with a manual (RBS), and finds mistakes before the code runs.
-- sigfactory makes that manual from your Rails app.
+- Check the value just before the call. An order has a `total` method.
+- If the type allows `nil`, decide what should happen then.
+- Calls on `untyped` values go unchecked.
 :::
 
 **Sora**: First I want to know what RBS is.

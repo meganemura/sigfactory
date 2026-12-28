@@ -130,8 +130,8 @@ class ProgressTest < Minitest::Test
   end
 
   def test_example_tracks_shop_signature
-    order = File.read(File.expand_path("../../test/fixture/shop/sig/sigfactory/order.rbs", __dir__))
-    reader = order.lines.find { _1.include?("def status:") }.strip
+    customer = File.read(File.expand_path("../../test/fixture/shop/sig/sigfactory/customer.rbs", __dir__))
+    reader = customer.lines.find { _1.include?("def last_order:") }.strip
     assert_includes Dashboard.page([]), reader.gsub(">", "&gt;")
   end
 

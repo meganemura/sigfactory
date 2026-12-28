@@ -6,7 +6,7 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 
 | Chats | What the reader learns |
 | --- | --- |
-| 1 | The mistake that sigfactory finds, and which chats to read |
+| 1 | How a missing order affects a method call, and which chats to read |
 | 2 and 3 | What a type is, and how to read RBS |
 | 4 and 5 | How to add sigfactory to an app, and how to let it check more |
 | 6 to 9 | Where a type comes from |

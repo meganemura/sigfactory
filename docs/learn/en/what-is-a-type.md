@@ -84,7 +84,7 @@ Ruby does not look at it when your code runs. People and tools read it.
 
 ## 4. Compare the two
 
-**Haru**: The type checker from [chat 1 (a typo in a query)](the-typo.md) compares the code with the RBS. We use one called **Steep**.
+**Haru**: The type checker from [chat 1 (the missing order)](the-typo.md) compares the code with the RBS. We use one called **Steep**.
 
 ```
 $ steep check

@@ -63,7 +63,7 @@ def email: () -> ::String?
 
 **Haru**: `name` has `null: false`, so it cannot be empty. `email` does not have that.
 
-**Sora**: That is why it warned me about `email.upcase` in [chat 1 (a typo in a query)](the-typo.md).
+**Sora**: That is why it warned me about `email.upcase` in [chat 1 (the missing order)](the-typo.md).
 
 **Haru**: +👍
 

@@ -63,7 +63,7 @@ def email: () -> ::String?
 
 **ハル**: `name` は `null: false`(空にできない)だけど、`email` にはそれがないからね。
 
-**ソラ**: それで、[第1話（注文の検索ミス）](the-typo.md)の `email.upcase` が注意されたのか。
+**ソラ**: それで、[第1話（最後の注文と nil）](the-typo.md)の `email.upcase` が注意されたのか。
 
 **ハル**: +👍
 

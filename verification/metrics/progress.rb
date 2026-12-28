@@ -87,13 +87,15 @@ module Dashboard
         #{navigation}
         <img class="hero-mark" src="./sigfactory.svg" alt="" width="256" height="256">
         <h1>More types. <span>Fewer assumptions.</span></h1>
-        <p class="mission">sigfactory reads your Rails app and writes type signatures (RBS). Use them to check queries before they run.</p>
+        <p class="mission">Can you call this method on that value? sigfactory writes type signatures (RBS) from your Rails app and checks calls before you run the code.</p>
         <div class="example">
-          <pre>Order.where(<mark>staus</mark>: "paid")</pre>
-          <p>The Shop app has a <code class="correct">status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.</p>
+          <pre>customer.last_order<mark>.total</mark></pre>
+          <p>In Shop, <code>last_order</code> returns <code>nil</code> for a customer with no orders. <code>sigfactory check</code> uses Steep to flag the call to <code>total</code> on a possible <code>nil</code>.</p>
+          <pre>customer.last_order<code class="correct">&amp;.</code>total</pre>
+          <p>With <code>&amp;.</code>, no order means no amount (<code>nil</code>).</p>
         </div>
         <div class="actions">
-          <a href="./learn/the-typo.html">See the error in Shop →</a>
+          <a href="./learn/the-typo.html">Follow the call in Shop →</a>
           <a href="#generate">Install in your Rails app ↓</a>
         </div>
       </header>

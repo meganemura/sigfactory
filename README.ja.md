@@ -20,7 +20,7 @@
 各指標の定義は [docs/metrics.md](docs/metrics.md) にあります。
 
 sigfactory は、起動した Rails アプリからモデル情報を読み取り、カラムや関連の RBS シグネチャと JSON 形式のメタデータ（facts）を生成します。
-生成された RBS を使うことで、標準の Steep でカラム名・関連名の打ち間違いと型の不一致を検出できます。
+たとえば、最後の注文がないお客さんに注文金額を表示しようとすると、`sigfactory check` が実行前に `nil` へのメソッド呼び出しを指摘します。
 アプリが ID に[独自の型](docs/rules/README.ja.md#独自の属性型)を使っていれば、別テーブルの ID の誤用も検出できます。
 `sigfactory check` は Steep を実行し、これらのエラーをモデルの用語で分かりやすく書き換えて報告します。
 
@@ -100,21 +100,25 @@ bundle exec sigfactory rbs
 bundle exec sigfactory check
 ```
 
-クエリでカラム名を打ち間違えるとエラーになり、最も近いカラム名の候補が表示されます。
+Shop アプリの `Customer` には、最後の注文を返す関連 `last_order` があります。お客さんがいても、注文があるとは限りません。次の例を `app/services/receipt.rb` に置きます。
 
 ```ruby
-Order.where(customer: @customer, staus: %w[paid shipped])
+class Receipt
+  def amount
+    customer = Customer.first!
+    customer.last_order.total
+  end
+end
 ```
 
+生成された型は `%a{pure} def last_order: () -> ::Order?` です。`?` は `nil` も返るという意味です。`bundle exec sigfactory check` の出力から、この行の指摘を抜き出しました。
+
 ```
-$ bundle exec sigfactory check
-app/services/checkout.rb:17:37: [error] Order has no column staus. Did you mean status? (columns: id, customer_id, coupon_id, status, total, placed_at, note, created_at, updated_at)
-1 diagnostic
-sigfactory: types of 153 places: 42 class or value, 0 interface, 9 void, 102 untyped; calls on an untyped value are not checked (sigfactory untyped lists why it has no type)
+app/services/receipt.rb:4:24: [error]
+Type `(::Order | nil)` does not have method `total`
 ```
 
-最後の行は[コードの値についてどれだけ型が分かっているか](docs/commands/README.ja.md#最後の行の読み方)を示します。
-診断が 0 件でも、型が分からず検査していないだけの場合があるためです。
+注文がないときに金額も `nil` でよければ、`customer.last_order&.total` と書きます。これでこの指摘は消えます。`untyped` の値への呼び出しは検査されません。[出力の最後の行](docs/commands/README.ja.md#最後の行の読み方)で型が分かった範囲を確認できます。
 
 `sigfactory stats` を実行すると、検査対象ファイルの型カバレッジ、呼び出しカバレッジ、検証カバレッジを確認できます。
 CI 向けに `--json` オプションも使えます。

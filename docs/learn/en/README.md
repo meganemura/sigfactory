@@ -4,9 +4,9 @@
 
 **Haru**: I’m Haru. I use sigfactory to check types in Ruby. What happened?
 
-**Sora**: I misspelled a column name. Rails ran that line without a complaint. Could I have caught it sooner?
+**Sora**: I want to display the total of the last order. It works for a regular customer but crashes for someone who just signed up.
 
-**Haru**: Let’s look at your query in [chat 1 (a typo in a query)](the-typo.md). We’ll see how to spot the typo before the query runs.
+**Haru**: Let’s trace the value we ask for a total in [chat 1 (the missing order)](the-typo.md).
 
 **Sora**: I’m new to types and RBS. Can I try this in my own app?
 
