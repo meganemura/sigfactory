@@ -914,6 +914,65 @@ module CheckHand
     end
   end
 
+  # A handwritten result replaces the saved reader and can also hide the
+  # optional result used on the path from a validation to a read.
+  def reader_nils(root, models, claims)
+    parameterized = claims.select { !_1.singleton && %w[argument rest].include?(_1.kind) }.to_set { [_1.owner, _1.name] }
+    by_owner = claims.select do |claim|
+      claim.kind == "result" && !claim.singleton && !parameterized.include?([claim.owner, claim.name])
+    end.group_by(&:owner)
+    models.flat_map do |model|
+      readers = by_owner[model.name] or next []
+      defined = model.unsaved.defined
+      held = Sigfactory::Signatures.unsaved_readers(model)
+      sites = nil
+      readers.filter_map do |claim|
+        name = claim.name
+        next if defined.key?(name)
+
+        association = model.associations.find { _1.macro == "belongs_to" && _1.name == name && _1.model }
+        attribute = model.attributes.find { _1.name == name }
+        expected = association&.model || attribute&.reads
+        next unless expected && expected != "untyped" && claim.type.delete_prefix("::") == expected.delete_prefix("::")
+        next if claim.type.match?(/[?|]/)
+
+        place = "#{claim.path}:#{claim.line}: #{model.name}##{name}"
+        if association && !association.held
+          "#{place} removes nil from the generated association reader. Remove the declaration or use #{claim.type}?."
+        elsif held.include?(name)
+          sites ||= unsaved_reads(root, model)
+          reads = sites[name]
+          next if reads.empty?
+
+          "#{place} removes nil before save. Read at #{reads.uniq.join(", ")}. " \
+            "Remove the handwritten reader to preserve the saved and unsaved types."
+        end
+      end
+    end
+  end
+
+  def unsaved_reads(root, model)
+    paths = model.unsaved.defined.values.map(&:path) + model.unsaved.callbacks.map(&:path)
+    files = paths.compact.uniq.select { File.file?(File.join(root, _1)) }.to_h do |path|
+      [path, Sigfactory::Inputs.text(File.join(root, path))]
+    end
+    sites = Hash.new { |hash, key| hash[key] = [] }
+    trees = Sigfactory::Unsaved::Trees.new(files)
+    Sigfactory::Unsaved.reached(files, [model]).each do |row|
+      node = trees.spanning(row.path, row.first, row.last) or next
+      pending = node.compact_child_nodes
+      until pending.empty?
+        child = pending.pop
+        next if child.is_a?(Prism::DefNode)
+        if child.is_a?(Prism::CallNode) && (child.receiver.nil? || child.receiver.is_a?(Prism::SelfNode)) && !child.arguments
+          sites[child.name.to_s] << "#{row.path}:#{child.location.start_line} (#{row.through})"
+        end
+        pending.concat(child.compact_child_nodes)
+      end
+    end
+    sites
+  end
+
   # A reflective write can bypass a typed writer. A name match alone
   # cannot identify the receiver, so ask for review without inferring a type.
   def reflective_writes(root, paths, claims)
@@ -1568,6 +1627,7 @@ module CheckHand
                "#{incomplete} of #{lines.size + unseen.size} handwritten types lack evidence at some or all sites. " \
                "No evidence collected for #{unseen.size}."
       writes = reflective_writes(root, project.checked_files, claims)
+      writes.concat(reader_nils(root, snapshot.models, claims)) if snapshot
       writes.each { out.puts _1 }
       return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
       return 3 unless risks.empty?
