@@ -4,7 +4,8 @@ module LeanToRuby
   class Graph
     def signatures(namespace, aliases: {})
       @aliases = aliases.dup
-      @layouts.each_key { |name| @aliases[name] = snake(name.delete_prefix(@scope).tr(".", "_")) }
+      @layouts.each_key { |name| @aliases[name] = "layout_" + snake(name.delete_prefix(@scope).tr(".", "_")) }
+      unique!(@layouts.keys.map { @aliases.fetch(_1) } + ["option"])
       lines = ["module #{namespace}", "  class Some[out A] < ::Data", "    attr_reader value: A",
                "    def self.new: [T] (T) -> Some[T]", "  end", "  class None < ::Data",
                "    def self.new: () -> None", "  end", "  type option[A] = Some[A] | None"]

@@ -55,3 +55,10 @@ raise "partial application captured a local" unless scope::Capture.bind(9).call(
   scope.module_eval(LeanToRuby::Graph.new("Shop", [], decls).generate("Keyword"))
   raise "misparsed #{name}" unless scope::Keyword.label(7) == 7
 end
+
+begin
+  LeanToRuby::Graph.new("Shop", [], [["Shop.singletonMethodAdded", [], ["return", 1]]])
+  raise "runtime hook accepted"
+rescue LeanToRuby::Unsupported
+  puts "rejected runtime hook"
+end

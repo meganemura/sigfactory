@@ -16,3 +16,8 @@ even when the generated module has its own Array constructor.
 
 Its Initialize projection must also return 7. Without a separate field
 prefix the generated reader replaces the Data constructor.
+
+Run verification/semantics/control_derived.rb with the project bundle
+to parse aliases for Bool, Option and other reserved names and reject
+two layouts with a common normalized name. The standalone test also
+rejects singletonMethodAdded before Ruby invokes it as a definition hook.

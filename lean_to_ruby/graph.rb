@@ -22,7 +22,7 @@ module LeanToRuby
         short = name.gsub(@scope, "").sub(/\A_private\..*?\.\d+\./, "").gsub("._at_.", "_at_")
         [name, snake(short.tr(".", "_"))]
       end
-      unique!(@names.values + %w[pair string_eq lambda])
+      unique!(@names.values + %w[pair string_eq lambda singleton_method_added singleton_method_removed singleton_method_undefined])
       unique!(@constructors.values.map(&:first) + %w[Some None])
     end
 

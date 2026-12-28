@@ -31,3 +31,21 @@ translator = Sigfactory::Semantics::Translator.new(hypotheses: gamma, site_types
 program = translator.translate("class Cart; def add; @x = 1; end; end")
 plan = Sigfactory::Semantics::IvarChecker.new.build_plan(program, hypotheses: gamma)
 raise "unresolved site type" unless PlanReader.run(plan) == [nil]
+
+require "rbs"
+require_relative "../../lean_to_ruby/graph"
+require_relative "../../lean_to_ruby/signatures"
+
+names = %w[Bool Nil Void Untyped Top Bot Self Instance Class Option Array Integer String Data Cart Stock Symbol True False Hash List Type]
+layouts = names.map { |name| ["Shop.#{name}", [["Shop.#{name}.mk", [], []]]] }
+signatures = LeanToRuby::Graph.new("Shop", layouts, []).signatures("Inventory")
+RBS::Parser.parse_signature(signatures)
+raise "duplicate option alias" unless signatures.scan(/type option\b/).size == 1
+
+begin
+  aliases = [["Shop.XY", [["Shop.First", [], []]]], ["Shop.Xy", [["Shop.Second", [], []]]]]
+  LeanToRuby::Graph.new("Shop", aliases, []).signatures("Inventory")
+  raise "aliased layouts accepted"
+rescue LeanToRuby::Unsupported
+  puts "rejected duplicate layout aliases"
+end
