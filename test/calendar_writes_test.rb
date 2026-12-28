@@ -45,6 +45,27 @@ class CalendarWritesTest < Minitest::Test
     assert_empty check.call(call.with(keywords: { "placed_at" => "::Time" }))
   end
 
+  def test_literal_hashes_and_conditional_writes_keep_their_keys
+    text = <<~RUBY
+      c.assign_attributes({expires_on: 123})
+      c.assign_attributes("expires_on" => 123)
+      c[:expires_on] ||= 123
+      c[:expires_on] ||= nil
+      c[:percent] ||= 123
+      c.assign_attributes({"expires_on" => nil})
+      c[:expires_on]
+    RUBY
+    calls = text.lines.map.with_index(1) do |line, number|
+      index = line.start_with?("c[")
+      method = index ? "[]" : "assign_attributes"
+      target = index ? "::ActiveRecord::AttributeMethods#[]" : "::Coupon::_Unsaved#assign_attributes"
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: number, name: method, kind: "typed", receiver: "lvar",
+        receiver_type: "(::Coupon & ::Coupon::_Unsaved)", reached: [target], arguments: [], keywords: {}, spread: nil, gives: nil)
+    end
+    found = Sigfactory::CalendarWrites.of({ "a.rb" => text }, calls, Shop.facts)
+    assert_equal [1, 2, 3], found.map(&:line).sort
+  end
+
   def test_valid_casts_other_columns_and_unrelated_receivers
     assert_empty diagnostics(<<~RUBY)
       order[:placed_at] = Time.now

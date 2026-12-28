@@ -12,6 +12,8 @@ module Sigfactory
 
     KEYED: Array[Symbol]
 
+    SAFE_VALUES: Array[String]
+
     TEMPORAL: Regexp
 
     # @rbs facts: Facts

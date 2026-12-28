@@ -13,6 +13,7 @@ module Sigfactory
     MAKES = %i[new build create create! find_or_initialize_by find_or_create_by find_or_create_by!].freeze #: Array[Symbol]
     FILLS = %i[assign_attributes attributes= update update! update_columns].freeze #: Array[Symbol]
     KEYED = %i[[]= write_attribute _write_attribute update_column update_attribute update_attribute!].freeze #: Array[Symbol]
+    SAFE_VALUES = %w[nil ::Date ::DateTime ::Time ::ActiveSupport::TimeWithZone ::String].freeze #: Array[String]
     TEMPORAL = /\b(?:Date|DateTime|Time|TimeWithZone)\b/ #: Regexp
 
     # @rbs facts: Facts
@@ -60,6 +61,12 @@ module Sigfactory
             CollectionFlow.written_targets(node).each do |target, value|
               pairs << [target.name.to_s, reference(value, taps)] if value
             end
+          when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode
+            key = node.arguments&.arguments&.first
+            next unless key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode)
+            next if node.value.is_a?(Prism::NilNode) || node.value.is_a?(Prism::StringNode)
+
+            (keyed[key.unescaped] ||= Set.new) << reference(node.receiver, taps)
           when Prism::CallNode
             if reads.include?([(node.message_loc || node.location).start_line, node.name.to_s])
               target = reference(node.receiver, taps)
@@ -71,16 +78,22 @@ module Sigfactory
               next unless args.size == 2 && (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode))
 
               rows = values[[node.location.start_line, node.name.to_s]]
-              next if rows && rows.all? { %w[nil ::Date ::DateTime ::Time ::ActiveSupport::TimeWithZone ::String].include?(_1.arguments[1]&.last.to_s) }
+              next if rows && rows.all? { SAFE_VALUES.include?(_1.arguments[1]&.last.to_s) }
 
               (keyed[key.unescaped] ||= Set.new) << reference(node.receiver, taps)
-            elsif node.name == :assign_attributes && !unknown?(node)
-              values[[node.location.start_line, node.name.to_s]]&.each do |call|
-                call.keywords.each do |field, given|
-                  next if %w[nil ::Date ::DateTime ::Time ::ActiveSupport::TimeWithZone ::String].include?(given)
+            elsif %i[assign_attributes attributes=].include?(node.name) && !unknown?(node)
+              hash = node.arguments&.arguments&.first
+              next unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
 
-                  (keyed[field] ||= Set.new) << reference(node.receiver, taps)
-                end
+              rows = values[[node.location.start_line, node.name.to_s]]
+              hash.elements.each do |pair|
+                next unless pair.is_a?(Prism::AssocNode)
+                key = pair.key
+                next unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+                next if pair.value.is_a?(Prism::NilNode) || pair.value.is_a?(Prism::StringNode)
+                next if rows && rows.all? { SAFE_VALUES.include?(_1.keywords[key.unescaped].to_s) }
+
+                (keyed[key.unescaped] ||= Set.new) << reference(node.receiver, taps)
               end
             elsif FILLS.include?(node.name) && unknown?(node)
               names << reference(node.receiver, taps)

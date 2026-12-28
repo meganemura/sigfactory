@@ -17,10 +17,10 @@ module Sigfactory
     def self.of: (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
 
     # @rbs call: Parameters::Call
-    # @rbs node: Prism::CallNode
+    # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    # : (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
-    def self.check: (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    # : (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    def self.check: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
 
     # @rbs call: Parameters::Call
     # @rbs value: Prism::Node
