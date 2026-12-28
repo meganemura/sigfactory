@@ -21,17 +21,28 @@ module Sigfactory
   #
   # Rails itself runs two more on the controller, whose type no signature of a
   # lambda says: the one `layout` takes, and the one `rescue_from` takes as
-  # `with:`. Either may take a parameter.
+  # `with:`. Either may take a parameter. A mailer runs the lambda of any key
+  # of its `default` on itself, as in `default from: -> { sender }`.
+  #
+  # A block that the class methods of a concern hand to `define_method` is one
+  # more: the class that extends itself with them makes the method, so the
+  # block runs on an object of that class, and the checker reads it on the
+  # module.
   #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
     REFUSED: Regexp
 
+    ON_MODULE: Regexp
+
     CONDITIONS: Array[String]
 
     # The names that Rails gives a lambda under, by the macro.
     HANDLERS: Hash[Symbol, Array[String]]
+
+    # The macro that takes a lambda under any key.
+    DEFAULTS: Symbol
 
     # A lambda: where its body starts and ends.
     class Condition < Data
@@ -47,20 +58,22 @@ module Sigfactory
       def members: () -> [ :from, :to ]
     end
 
-    @text: String
-
     @found: Array[[ Condition, String, Array[Diagnostic] ]]
+
+    @text: String
 
     # @rbs diagnostic: Diagnostic
     # @rbs controllers: Set[String] -- each with `::` in front
     # : (Diagnostic, Set[String]) -> bool
     def self.may?: (Diagnostic, Set[String]) -> bool
 
-    # refused holds the diagnostics that may stand on it, all of this text.
+    # refused holds the diagnostics that may stand on it, all of this text, and
+    # extended a class that extends itself with each module, by its name.
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
-    # : (String, Array[Diagnostic]) -> void
-    def initialize: (String, Array[Diagnostic]) -> void
+    # @rbs extended: Hash[String, String]
+    # : (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
+    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
@@ -73,6 +86,15 @@ module Sigfactory
     def gone: (Array[Diagnostic]) -> Array[Diagnostic]
 
     private
+
+    # The blocks of `define_method` in the class methods of a concern, each
+    # with the module that Ruby keeps those in.
+    # @rbs node: Prism::Node
+    # @rbs nesting: String
+    # @rbs holder: String?
+    # @rbs &block: (Condition, String) -> void
+    # : (Prism::Node, String, String?) { (Condition, String) -> void } -> void
+    def defining: (Prism::Node, String, String?) { (Condition, String) -> void } -> void
 
     # The method that a refusal names, whatever type it names with it.
     # @rbs diagnostic: Diagnostic

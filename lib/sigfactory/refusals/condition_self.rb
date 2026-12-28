@@ -26,16 +26,26 @@ module Sigfactory
   #
   # Rails itself runs two more on the controller, whose type no signature of a
   # lambda says: the one `layout` takes, and the one `rescue_from` takes as
-  # `with:`. Either may take a parameter.
+  # `with:`. Either may take a parameter. A mailer runs the lambda of any key
+  # of its `default` on itself, as in `default from: -> { sender }`.
+  #
+  # A block that the class methods of a concern hand to `define_method` is one
+  # more: the class that extends itself with them makes the method, so the
+  # block runs on an object of that class, and the checker reads it on the
+  # module.
   #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class ConditionSelf
     REFUSED = /\AType `singleton\((::[^`()]+)\)` does not have method `([^`]+)`/ #: Regexp
+    ON_MODULE = /\AType `self` does not have method `/ #: Regexp
     CONDITIONS = %w[if unless].freeze #: Array[String]
 
     # The names that Rails gives a lambda under, by the macro.
     HANDLERS = { rescue_from: ["with"] }.freeze #: Hash[Symbol, Array[String]]
+
+    # The macro that takes a lambda under any key.
+    DEFAULTS = :default #: Symbol
 
     # A lambda: where its body starts and ends.
     Condition = Data.define(
@@ -50,28 +60,42 @@ module Sigfactory
     # @rbs controllers: Set[String] -- each with `::` in front
     #: (Diagnostic, Set[String]) -> bool
     def self.may?(diagnostic, controllers)
+      return true if diagnostic.message.match?(ON_MODULE)
+
       owner = REFUSED.match(diagnostic.message)&.[](1) or return false
       controllers.include?(owner)
     end
 
-    # refused holds the diagnostics that may stand on it, all of this text.
+    # refused holds the diagnostics that may stand on it, all of this text, and
+    # extended a class that extends itself with each module, by its name.
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
-    #: (String, Array[Diagnostic]) -> void
-    def initialize(text, refused)
+    # @rbs extended: Hash[String, String]
+    #: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
+    def initialize(text, refused, extended: {})
       @text = text
       starts = [0] #: Array[Integer]
       text.each_line { starts << (starts.fetch(-1) + _1.bytesize) }
       lines = text.lines
       conditions = [] #: Array[Condition]
       find(Trees.parse(text).value, conditions)
-      @found = conditions.filter_map do |condition|
-        rows = refused.select do |row|
+      within = lambda do |condition|
+        refused.select do |row|
           at = starts.fetch(row.line - 1) + lines.fetch(row.line - 1, "")[0, row.column].to_s.bytesize
           at.between?(condition.from, condition.to)
         end
+      end #: ^(Condition) -> Array[Diagnostic]
+      @found = conditions.filter_map do |condition|
+        rows = within.call(condition)
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
         [condition, owners.fetch(0), rows] if owners.one?
+      end
+      return if extended.empty?
+
+      defining(Trees.parse(text).value, "", nil) do |condition, holder|
+        owner = extended[holder] or next
+        rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
+        @found << [condition, owner, rows] if rows.any?
       end
     end
 
@@ -101,6 +125,30 @@ module Sigfactory
 
     private
 
+    # The blocks of `define_method` in the class methods of a concern, each
+    # with the module that Ruby keeps those in.
+    # @rbs node: Prism::Node
+    # @rbs nesting: String
+    # @rbs holder: String?
+    # @rbs &block: (Condition, String) -> void
+    #: (Prism::Node, String, String?) { (Condition, String) -> void } -> void
+    def defining(node, nesting, holder, &block)
+      case node
+      when Prism::ModuleNode
+        nesting = "#{"#{nesting}::" unless nesting.empty?}#{node.constant_path.slice.delete_prefix("::")}"
+        holder = nesting
+      when Prism::ClassNode, Prism::SingletonClassNode then return
+      when Prism::CallNode
+        body = node.block
+        if body.is_a?(Prism::BlockNode) && node.receiver.nil?
+          holder = "#{nesting}::ClassMethods" if node.name == :class_methods
+          # A block in this one runs on the same object.
+          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset), holder) if node.name == :define_method && holder
+        end
+      end
+      node.compact_child_nodes.each { defining(_1, nesting, holder, &block) }
+    end
+
     # The method that a refusal names, whatever type it names with it.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> String
@@ -125,7 +173,7 @@ module Sigfactory
           options.elements.each do |pair|
             next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
 
-            handler = handlers&.include?(key.unescaped) || false
+            handler = name == DEFAULTS || handlers&.include?(key.unescaped) || false
             condition = condition_of(pair.value, handler) if handler || CONDITIONS.include?(key.unescaped)
             found << condition if condition
           end

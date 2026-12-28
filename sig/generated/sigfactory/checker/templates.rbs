@@ -108,12 +108,15 @@ module Sigfactory
     # variable while the view renders, which the caller knows. The local is
     # as long as the variable, so every column stays. The held ones hold a
     # value wherever the page renders (ViewVariables::Decision#pages), so no
-    # local of theirs is nil.
+    # local of theirs is nil. The loaded ones hold a record of the class given
+    # there that a query loaded, though another page of the view gets a new one,
+    # so their locals take what such a query gives.
     # @rbs read: Read
     # @rbs names: Array[String]
     # @rbs held: Array[String]
-    # : (Read, Array[String], ?Array[String]) -> Read
-    def self.with_locals: (Read, Array[String], ?Array[String]) -> Read
+    # @rbs loaded: Hash[String, String]?
+    # : (Read, Array[String], ?Array[String], ?Hash[String, String]?) -> Read
+    def self.with_locals: (Read, Array[String], ?Array[String], ?Hash[String, String]?) -> Read
 
     # The local that stands for the variable in the code of a template, nil
     # where the code uses that name, or asks of the variable what a local

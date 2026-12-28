@@ -71,6 +71,38 @@ class UnnamedClassTest < Minitest::Test
     end
   RUBY
 
+  # Rails makes a module of the block for the views of the controller.
+  VIEWS = <<~RUBY
+    class NotesController < ApplicationController
+      helper do
+        def heading(text) = tag.h1(strong(text))
+        def strong(text) = link_to(text, "/")
+        def shown = signed
+        def wrong = sigend # raises
+      end
+      helper_method :signed
+
+      def index = render(inline: "a")
+      def wrong = heading("a") # raises
+
+      private
+
+      def signed = "me"
+    end
+  RUBY
+
+  def test_a_def_in_a_helper_block_answers_what_a_view_does
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/controllers"))
+      File.write(File.join(dir, "app/controllers/application_controller.rb"), "class ApplicationController < ActionController::Base\nend\n")
+      File.write(File.join(dir, "app/controllers/notes_controller.rb"), VIEWS)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/controllers/notes_controller.rb")
+      raising = VIEWS.lines.each_with_index.filter_map { |line, index| index + 1 if line.include?("# raises") }
+      assert_equal raising, out.lines.filter_map { Integer($1) if _1 =~ /notes_controller\.rb:(\d+):/ }.uniq, out + err
+    end
+  end
+
   def test_what_the_class_or_the_value_answers_is_not_refused
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

@@ -25,6 +25,7 @@ require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
 require_relative "refusals/unnamed_class"
 require_relative "refusals/open_splats"
+require_relative "refusals/empty_schemas"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -110,6 +111,8 @@ module Sigfactory
     # @rbs @read_as: Hash[String, String]
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
+    # @rbs @loaded: Hash[String, Hash[String, String]]?
+    # @rbs @roomless: Array[Guarded::Note]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
     # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?
@@ -1623,7 +1626,7 @@ module Sigfactory
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      project.view_locals(ViewVariables.nilable(decisions.variables), @held || {})
+      project.view_locals(ViewVariables.nilable(decisions.variables), @held || {}, @loaded || {})
       unsaved
     end
 
@@ -1646,10 +1649,12 @@ module Sigfactory
       others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
       @held = held
       @built = made
+      roomless = @roomless || []
       project.held_at(held)
       @own_reads = reads = OwnReaders.edits(files, others, variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") })
       lines = held.flat_map { |path, rows| rows.map { |line, note| [path, note.first, line] } }.group_by { [_1[0], _1[1]] }.transform_values { |rows| rows.map { _1[2] } } #: Hash[[String, String], Array[Integer]]
       BuiltValues.edits(files, variables.select { |owner, name,| made.include?([owner, name]) }, lines).each { |path, places| reads[path] = (reads.fetch(path, []) + places).uniq }
+      roomless.group_by(&:path).each { |path, rows| reads[path] = (reads.fetch(path, []) + BuiltValues.guarded(files.fetch(path), rows)).uniq }
       return if reads.empty?
 
       @own_texts = files.slice(*reads.keys)
@@ -1704,7 +1709,7 @@ module Sigfactory
       end #: ^(String, String) -> bool
       noted = lambda do |texts|
         notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:, typing:, replaceable: @workspace.replaceable, made: @workspace.made_elsewhere(files, facts), published: facts.read_from == "text", ways_known: (->(owner, name, variable) { @workspace.ways_known?(owner, name, variable) } if typing), pages: @workspace.pages(files, facts, decisions.variables), above:, raising: @workspace.raising(facts, declared, files, others, project), sets: @workspace.named_sets(files, facts, typing:), hosts: ForeignDefs.hosts(facts.controllers.map(&:name)) { |name| facts.namespace(name)&.superclass },
-                                             framed: -> { @workspace.frame_writer(texts, facts) })
+                                             framed: -> { @workspace.frame_writer(texts, facts) }, roomless: (@roomless = [] unless typing), loaded: (@loaded = {} unless typing))
         notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
       end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
       held = noted.call(files)
@@ -2170,6 +2175,7 @@ module Sigfactory
         hints.concat(hinted)
       end
       found = @said.reject { |diagnostic,| splats.unknown?(diagnostic) || UnsolvedValues.unsolved?(diagnostic) { @workspace.own_signatures } }
+      found = found.reject { |diagnostic,| EmptySchemas.asks?(diagnostic) { text_of(_1) } }
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
@@ -2723,8 +2729,9 @@ module Sigfactory
     end
 
     # The diagnostics without the calls of a condition that a controller
-    # hands to a macro, which runs it on the controller and not on the class
-    # (ConditionSelf). The checker reads those files again so.
+    # hands to a macro, which runs it on the controller and not on the class,
+    # and of a method that a concern defines on its classes (ConditionSelf).
+    # The checker reads those files again so.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -2734,7 +2741,8 @@ module Sigfactory
       refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
       return checked if refused.empty?
 
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path))] }
+      extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 

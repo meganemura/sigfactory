@@ -35,6 +35,10 @@ module Sigfactory
   # nil of the same call shows only then, as the block of `@items.each(&)`,
   # `given?` says that this one asks for nothing (CLI#without_ruled_nils).
   #
+  # `guarded` does the same for a def with no room that Guarded shows to start
+  # with a value, as `def show = render(json: @order.note)` behind a callback
+  # that finds the order.
+  #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, and a text or a diagnostic in, the places of the text and what to
   # write there, or whether the refused nil is one of these, out.
@@ -82,6 +86,26 @@ module Sigfactory
         end
       end
       found.transform_values(&:uniq)
+    end
+
+    # The reads in the defs that the notes of Guarded name by their first
+    # lines. One that may hold false is left as it is.
+    # @rbs text: String
+    # @rbs notes: Array[Guarded::Note]
+    #: (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
+    def self.guarded(text, notes)
+      by_line = notes.reject { _1.type.match?(/\b(?:bool|false)\b/) }.group_by(&:line)
+      found = [] #: Array[FilteredLists::place]
+      waiting = [Trees.parse(text).value] #: Array[Prism::Node]
+      while (one = waiting.shift)
+        waiting.concat(one.compact_child_nodes)
+        next unless one.is_a?(Prism::DefNode)
+
+        by_line.fetch(one.location.start_line, []).map(&:name).uniq.each do |name|
+          reads(one, name).each { |place| found << FilteredLists.over(place, "(#{name}||::Kernel.raise)") }
+        end
+      end
+      found.uniq
     end
 
     # @rbs node: Prism::Node

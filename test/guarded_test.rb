@@ -2,6 +2,8 @@
 
 require "test_helper"
 require "sigfactory/guarded"
+require "sigfactory/refusals/built_values"
+require "sigfactory/refusals/literal_shapes"
 
 # Which defs of a made-up parcels controller and a courier class read an
 # instance variable only where a guard shows it holds a value: an action
@@ -154,11 +156,40 @@ class GuardedTest < Minitest::Test
     [["parcels.rb", 11], ["parcels.rb", 16], ["courier.rb", 6], ["courier.rb", 13], ["courier.rb", 18]].each { refute_includes lines, _1 }
   end
 
-  def test_a_callback_with_a_condition_or_a_block_guards_no_action
+  def test_a_callback_with_a_condition_guards_no_action
     conditional = PARCELS_CONTROLLER.with(callbacks: [PARCELS_CONTROLLER.callbacks.first.with(conditional: true)])
     refute_includes notes([conditional]).map { _1.first(2) }, ["parcels.rb", 4]
-    block = PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)])
-    refute_includes notes([block]).map { _1.first(2) }, ["parcels.rb", 4]
+  end
+
+  # A callback with no name is a library's own block, as the one of
+  # `rate_limit`, or one that the app's text shows.
+  def test_a_block_behind_the_guard_keeps_it_unless_it_may_write_the_variable
+    controller = PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)])
+    held = ->(macro, others: {}, **given) do
+      files = FILES.merge("parcels.rb" => PARCELS.sub("before_action :find_parcel, only: [:show, :edit]\n", "before_action(:find_parcel, only: [:show, :edit]); #{macro}\n"))
+      Sigfactory::Guarded.notes(files, [controller], VARIABLES, others:, **given).any? { _1.path == "parcels.rb" && _1.line == 4 }
+    end
+    ["rate_limit to: 3, within: 1.minute", "before_action { fresh_when(@parcel) }", "before_action(only: :show) { |one| one.head(:ok) if @parcel }", "before_action -> { @seen = 1 }",
+     "skip_before_action(*NAMES)"].each { assert held.(_1), _1 }
+    ["before_action { @parcel = nil }", "before_action { reset_parcel }", "before_action { |one| one.send(:reset_parcel) }", "before_action { Forget.call(self) }", "before_action { |one| Forget.call(one) }",
+     "before_action { @parcel, @seen = nil, 1 }", "before_action { instance_variable_set(name, nil) }", "before_action { self.parcel &&= nil }", "before_action Forget.new", "before_action(*CHECKS)", "before_action(&CHECK)",
+     "before_action { instance_exec(&CHECK) }", "set_callback(:process_action, :before) { @parcel = nil }"].each { refute held.(_1), _1 }
+    refute held.("rate_limit", others: { "config/a.rb" => "ApplicationController.before_action { @parcel = nil }\n" })
+    refute held.("rate_limit", typing: true)
+  end
+
+  # A def of one line has no place for a note, so it is named by itself.
+  def test_a_guarded_def_of_one_line_is_named_apart
+    text = CHAINED.sub("def show = nil", "def show = render(json: @parcel.label)").sub("def index = nil", "def index = render(json: @parcel.label)")
+    at = ->(name) { Sigfactory::Facts::Place.new(path: "parcels.rb", line: text.lines.index { _1.match?(/def #{name}\b/) } + 1) }
+    controller = PARCELS_CONTROLLER.with(callbacks: [Sigfactory::Facts::ActionCallback.new(method: "find_parcel", only: %w[show edit], except: [], conditional: false)],
+      defined: %w[show edit index weigh find_parcel refuse_heavy].to_h { [_1, at.(_1)] })
+    roomless = []
+    Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], VARIABLES.take(1), written: Set[["parcels.rb", at.("find_parcel").line + 1, "@parcel"]], roomless:)
+    assert_equal [at.("show").line], roomless.map(&:line)
+    edits = Sigfactory::BuiltValues.guarded(text, roomless)
+    assert_equal text.sub("def show = render(json: @parcel.label)", "def show = render(json: (@parcel||::Kernel.raise).label)"),
+                 Sigfactory::LiteralShapes.new(text, [], Sigfactory::FilteredReaders::NO_QUERIES, Set.new, edits).written
   end
 
   CHAINED = <<~RUBY
@@ -319,11 +350,13 @@ class GuardedTest < Minitest::Test
 
   # A block callback that ran before the guard cannot take its value away:
   # `allow_browser`, in the ApplicationController of a new application, adds
-  # one. One that runs only for the action, after the guard, can.
+  # one. One that runs only for the action, after the guard, can where its text
+  # writes the variable.
   def test_a_block_that_runs_ahead_of_the_guard_leaves_it
     ahead = Sigfactory::Facts::ActionCallback.new(method: nil, only: nil, except: [], conditional: false)
     assert_includes notes([PARCELS_CONTROLLER.with(callbacks: [ahead, *PARCELS_CONTROLLER.callbacks])]).map { _1.first(2) }, ["parcels.rb", 4]
-    refute_includes notes([PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, ahead.with(only: %w[show])])]).map { _1.first(2) }, ["parcels.rb", 4]
+    after = PARCELS_CONTROLLER.with(callbacks: [*PARCELS_CONTROLLER.callbacks, ahead.with(only: %w[show])])
+    refute_includes notes([after], others: { "config/a.rb" => "ParcelsController.before_action(only: :show) { @parcel = nil }\n" }).map { _1.first(2) }, ["parcels.rb", 4]
   end
 
 # Between a guard and a read, a call that can reach a writer in a way the

@@ -390,6 +390,7 @@ module Sigfactory
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @pages: Array[Templates::Read]
     # @rbs @view_locals: Hash[String, Array[String]]
+    # @rbs @view_loaded: Hash[String, Hash[String, String]]
     # @rbs @view_held: Hash[String, Array[String]]
     # @rbs @loaded: bool
     # @rbs @checked: Hash[Pathname, untyped]
@@ -527,6 +528,7 @@ module Sigfactory
       @pages = []
       @view_locals = {}
       @view_held = {}
+      @view_loaded = {}
       @loaded = false
       @checked = {}
       @failed = {}
@@ -880,7 +882,7 @@ module Sigfactory
     #: (Array[Templates::Read]) -> void
     def templating(reads)
       @pages = reads
-      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []), @view_held.fetch(_1.path, []))] }
+      @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []), @view_held.fetch(_1.path, []), @view_loaded[_1.path])] }
     end
 
     # The text the checker reads for a template, by the path it reads it at.
@@ -892,16 +894,19 @@ module Sigfactory
     # class, which no code writes while a page renders. The templates then
     # read each through a local (Templates.with_locals). Gives whether that
     # changed what the checker reads. The notes name, for the path of a
-    # template, the ones that hold a value wherever it renders (Guarded).
+    # template, the ones that hold a value wherever it renders (Guarded), and
+    # loaded the ones that hold a record of a class that a query loaded.
     # @rbs names: Hash[String, Array[String]]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
-    #: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]]) -> bool
-    def view_locals(names, notes = {})
+    # @rbs loaded: Hash[String, Hash[String, String]]
+    #: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]], ?Hash[String, Hash[String, String]]) -> bool
+    def view_locals(names, notes = {}, loaded = {})
       held = notes.slice(*@pages.map(&:path)).transform_values { _1.each_value.map(&:first).sort }
-      return false if @view_locals == names && @view_held == held
+      return false if @view_locals == names && @view_held == held && @view_loaded == loaded
 
       @view_locals = names
       @view_held = held
+      @view_loaded = loaded
       templating(@pages)
       !@pages.empty?
     end
