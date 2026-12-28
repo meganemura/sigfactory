@@ -5,15 +5,18 @@ require_relative "compare_derived"
 # Evaluate a damaged copy in a separate namespace. A refusal on both
 # sides cannot demonstrate that the comparison observes a changed answer.
 mod = Module.new
-file = File.join(__dir__, "derived.rb")
+mod.const_set(:Sigfactory, Module.new)
+directory = File.expand_path("../../lib/sigfactory/core", __dir__)
+file = File.join(directory, "derived.rb")
 broken = File.read(file).sub('"::Integer"', '"::String"')
 mod.module_eval(broken, file)
-mod.module_eval(File.read(File.join(__dir__, "plan_reader.rb")), File.join(__dir__, "plan_reader.rb"))
+reader = File.join(directory, "plan_reader.rb")
+mod.module_eval(File.read(reader), reader)
 plans = CompareDerived.plans_for("class Cart; def add; @count = 1; end; def price; 7; end; end")
 expected = CompareDerived.lean_answers(plans)
-raise "normal generation differs" unless plans.map { PlanReader.run(_1) } == expected
+raise "normal generation differs" unless plans.map { Sigfactory::PlanReader.run(_1) } == expected
 
-actual = plans.map { mod::PlanReader.run(_1) }
+actual = plans.map { mod::Sigfactory::PlanReader.run(_1) }
 changes = expected.flatten.zip(actual.flatten).count { |a, b| a && b && a != b }
 raise "missed a damaged mapping" if changes.zero?
 puts "Detected #{changes} damaged answers"

@@ -121,6 +121,7 @@ require_relative "spec_constants"
 require_relative "super_reads"
 require_relative "spec_loads"
 require_relative "core_ivar"
+require_relative "core/observations"
 require_relative "core_results"
 require_relative "results"
 require_relative "class_named"
@@ -5981,6 +5982,7 @@ module Sigfactory
     end
 
     attr_reader :inference_round #: Integer?
+    attr_reader :core_observations #: Array[CoreObservations::Row]?
     attr_writer :round_progress #: RbsProgress?
 
     # What the rules said of the written lines in a settle with judged.
@@ -6588,6 +6590,7 @@ module Sigfactory
       built = LibraryObjects.built(facts.untyped_constants, facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(texts), apart)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
+      @core_observations = nil
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       earlier = nil #: Results::Decisions?
@@ -7113,6 +7116,7 @@ module Sigfactory
             end
           end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
+          @core_observations = CoreObservations.collect(decisions.variables, decisions.methods, texts)
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
             decisions = decisions.with(
               variables: CoreIvar.gate(

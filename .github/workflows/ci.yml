@@ -664,7 +664,7 @@ jobs:
       - name: Regenerate and compare the derived checker
         run: |
           bundle exec ruby verification/semantics/generate.rb
-          git diff --exit-code -- verification/semantics/derived.rb verification/semantics/derived.rbs
+          git diff --exit-code -- lib/sigfactory/core/derived.rb sig/derived.rbs
           bundle exec ruby verification/semantics/render_shop_test.rb
           bundle exec ruby verification/semantics/control_derived.rb
           bundle exec ruby verification/semantics/compare_derived.rb
@@ -674,8 +674,8 @@ jobs:
           export BUNDLE_GEMFILE="$PWD/Gemfile"
           dir=$(mktemp -d)
           mkdir "$dir/lib" "$dir/sig"
-          cp verification/semantics/derived.rb "$dir/lib/"
-          cp verification/semantics/derived.rbs "$dir/sig/"
+          cp lib/sigfactory/core/derived.rb "$dir/lib/"
+          cp sig/derived.rbs "$dir/sig/"
           cd "$dir"
           printf 'target :lib do\n  signature "sig"\n  check "lib"\nend\n' > Steepfile
           bundle exec scarp check --severity-level=hint

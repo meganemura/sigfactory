@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "rbs"
+require_relative "plan_reader"
+require_relative "plan_builder"
+
+module Sigfactory
+  # Compare without editing the decisions. Evidence here is conditional on
+  # the translation and the reach tables shared with the Lean oracle.
+  module CoreObservations
+    Row = Data.define(
+      :rule, #: String
+      :owner, #: String
+      :name, #: String
+      :existing, #: String?
+      :derived, #: String?
+      :reason, #: String
+      :hypotheses, #: Array[String]
+      :sites #: Array[String]
+    )
+
+    #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) -> Array[Row]
+    def self.collect(variables, methods, texts)
+      targets = { "ivar" => typed(variables), "result" => typed(methods) }
+      return [] if targets.values.all?(&:empty?)
+
+      translator = Semantics::Translator.new
+      program = translator.translate(texts.keys.sort.map { texts.fetch(_1) }.join("\n"))
+      builder = Semantics::PlanBuilder.new
+      targets.flat_map do |rule, items|
+        next [] if items.empty?
+
+        plan = if rule == "ivar"
+                 builder.build_plan(program)
+               else
+                 builder.build_result_plan(program, translator: translator)
+               end
+        compare(rule, items, plan)
+      end
+    rescue StandardError, SystemStackError => error
+      targets.flat_map do |rule, items|
+        items.map { |item| Row.new(rule, item.owner, item.name, item.type, nil, error.class.to_s, [], []) }
+      end
+    end
+
+    def self.typed(items)
+      items.select { |item| item.type && item.type != "untyped" }
+    end
+
+    def self.compare(rule, items, plan)
+      hypotheses = sites = []
+      havoc = false
+      answers = PlanReader.run(plan) do |used, given, unknown|
+        hypotheses = used
+        sites = given
+        havoc = unknown
+      end
+      by_key = {}
+      key = rule == "ivar" ? "ivar" : "method"
+      plan.fetch("queries").zip(answers).each do |query, answer|
+        id = query.fetch_values("klass", key)
+        by_key[id] = by_key.key?(id) ? nil : answer
+      end
+      items.map do |item|
+        id = [item.owner.delete_prefix("::"), item.name]
+        singleton = rule == "result" && item.singleton
+        derived = by_key[id] unless singleton
+        reason = if singleton
+                   "singleton"
+                 elsif !by_key.key?(id)
+                   "no query"
+                 elsif derived.nil?
+                   havoc ? "havoc" : "refused"
+                 elsif !RBS::Parser.parse_type(derived, require_eof: true)
+                   "invalid RBS"
+                 elsif derived == item.type
+                   "same"
+                 else
+                   "different spelling or type"
+                 end
+        Row.new(rule, item.owner, item.name, item.type, derived, reason, hypotheses, sites)
+      end
+    end
+  end
+end

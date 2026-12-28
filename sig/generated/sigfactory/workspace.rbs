@@ -2543,6 +2543,8 @@ module Sigfactory
 
     attr_reader inference_round: Integer?
 
+    attr_reader core_observations: Array[CoreObservations::Row]?
+
     attr_writer round_progress: RbsProgress?
 
     # What the rules said of the written lines in a settle with judged.

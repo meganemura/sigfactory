@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
+require_relative "../version"
 require_relative "derived"
 
 # Decode the same wire data as CoreRubyCheck. The generated module handles
 # rule selection, inference and printing, including the initial nil.
-module PlanReader
-  G = DerivedCore
+module Sigfactory::PlanReader
+  G = SigfactoryDerivedCore
   module_function
 
   def option(value)
@@ -65,6 +66,9 @@ module PlanReader
     end
     program = G::Program.new(classes, raw.fetch("top_level").map { expr(_1) })
     rule = plan.fetch("rule", "ivar")
+    if block_given?
+      yield G.program_used_hyps(program).uniq, G.program_used_sites(program).uniq, G.program_has_havoc(program)
+    end
     inputs = [rule, plan.fetch("hypotheses", []), reach(plan.fetch("reach")), reach(plan.fetch("sub", {})), program]
     plan.fetch("queries").map do |q|
       item = q.fetch(rule == "ivar" ? "ivar" : "method")
