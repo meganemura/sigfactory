@@ -4,8 +4,10 @@ require "fileutils"
 require "json"
 require "open3"
 require "tmpdir"
+require_relative "loads"
 
 root = File.expand_path("../..", __dir__)
+LoadBoundaries.check(root)
 abort "Do not accept architecture violations" unless Dir.glob("archspec_todo*", base: root).empty?
 command = [Gem.bin_path("archspec", "archspec"), "check"]
 abort "Architecture check failed" unless system(*command, chdir: root)
