@@ -1,0 +1,24 @@
+# frozen_string_literal: true
+
+# ERB emits a literal opener and runs the next tag on the example.
+SHOP = {
+  "config" => ["Sigfactory.check_tests = true"],
+  "write" => {
+    "app/views/orders/status.html.erb" => "<%% <% define_singleton_method(:status) { 17 } %>",
+    "spec/rails_helper.rb" => "require 'rspec/rails'\n",
+    "spec/models/probe_spec.rb" => <<~RUBY
+      require "rails_helper"
+
+      RSpec.describe Order do
+        let(:status) { :paid }
+        it do
+          ERB.new(File.read(Rails.root.join("app/views/orders/status.html.erb"))).result(proc {}.binding)
+          status
+        end
+      end
+    RUBY
+  }
+}.freeze
+CASES = [
+  ["an executable tag after an escaped opener", nil, "17", "Sigfactory::Specs::Group*L3#status"]
+].freeze

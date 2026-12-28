@@ -61,6 +61,8 @@ module Sigfactory
     def self.helper_sources(texts)
       texts.map do |path, text|
         next text unless path.end_with?(".erb") && text.match?(/\b(?:stub|stubs|expects|receive|receive_messages|receive_message_chain|should_receive|stub_const|define_singleton_method)\b/)
+        # Escaped delimiters can hide a second, executable opening tag.
+        next text if text.include?("<%%") || text.include?("%%>")
         next text if text.gsub(RouteReach::ERB_TAG, "").include?("<%")
 
         RouteReach.erb_code(text)

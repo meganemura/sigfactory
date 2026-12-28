@@ -2859,6 +2859,8 @@ module Sigfactory
         when Prism::SelfNode
           return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
         when Prism::CallNode
+          # A Proc can carry the example as the receiver of its binding.
+          return line if node.name == :binding
           if node.receiver.nil? && SELF_GIVERS.include?(node.name)
             sends = %i[send public_send __send__].include?(node.name)
             first = node.arguments&.arguments&.first

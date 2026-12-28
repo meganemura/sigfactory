@@ -42,6 +42,9 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("<% allow(self).to receive_messages(other: :paid) %>")
     assert stubbed.call("<%= receive(name) %>")
     assert stubbed.call("<% receive(name)")
+    ["<%% ", "<%%", "<%%\n", "<%% ignored %>"].each do |prefix|
+      assert stubbed.call(prefix + "<% define_singleton_method(:status) { 17 } %>")
+    end
   end
 
   def test_a_literal_helper_has_no_constructor_to_replace

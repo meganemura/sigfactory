@@ -511,6 +511,9 @@ class SpecsTest < Minitest::Test
     changes = ->(source) { Sigfactory::Outline.adds_lets(source, path: helper)&.delete_prefix("#{helper} ") }
     hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
     may = "at line 2, which may change what an example answers"
+    ["proc {}.binding", "callback = -> {}; callback.binding", "Proc.new {}.binding"].each do |capture|
+      assert_match(/holds the example as a value at line 2/, hook.call(capture))
+    end
     {
       "extend Loud" => "calls extend on the example #{may}",
       "define_singleton_method(:x) { 1 }" => "calls define_singleton_method on the example #{may}",
