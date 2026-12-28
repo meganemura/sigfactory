@@ -74,6 +74,7 @@ class LaneToolTest < Minitest::Test
     assert_empty found.select { light?(_1) }
     refute light?("verification/metrics/premises.ratchet.json")
     refute light?("test/fixture/shop/Gemfile.lock")
+    refute light?("verification/business_shop/Gemfile.lock")
   end
 
   def test_one_judged_file_decides_for_the_whole_change

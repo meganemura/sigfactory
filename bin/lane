@@ -49,8 +49,8 @@ module Lane
   # the workflows and names a file that is missing here.
   GATES = %r{\A(?:
     \.github/(?:workflows/(?:ci|release|reverted|reviews|verification)\.yml\z|actions/) |
-    bin/(?:changelog|lane|probe|queue|review-pending|test)\z |
-    verification/(?:check\.sh\z|(?:grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
+    bin/(?:business-shop|changelog|lane|probe|queue|review-pending|test)\z |
+    verification/(?:check\.sh\z|(?:business_shop|grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|targets/declaration_coverage\.rb\z|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
     test/probes/(?:.*/)?\.probeignore\z |
     test/(?!probes/|fixture/|(?:.*/)?[^/]+_test\.rb\z)
   )}x
