@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "json"
 require "open3"
 require "tmpdir"
 
@@ -18,12 +19,19 @@ Dir.mktmpdir("architecture") do |dir|
     "lib/sigfactory/booted/forms.rb" => "Steep::Project",
     "lib/sigfactory/booted/entities.rb" => "RBS::Parser"
   }
-  locations = controls.map do |path, reference|
+  expected = controls.map do |path, reference|
     file = File.join(dir, path)
-    File.open(file, "a") { |io| io.puts reference }
-    "#{path}:#{File.foreach(file).count}:"
+    # Exercise both a missing final LF and a trailing comment in the copy.
+    source = File.binread(file).chomp
+    source << "\n# Shop" if reference == "Steep::Project"
+    File.binwrite(file, "#{source}\n#{reference}\n")
+    rule = path.include?("/booted/") ? "constants.forbid" : "dependencies.forbid"
+    [path, source.count("\n") + 2, rule, reference]
   end
-  output, status = Open3.capture2e(*command, chdir: dir)
-  abort output unless status.exitstatus == 1 && locations.all? { |where| output.include?(where) }
-  puts "Detected all #{locations.size} planted violations."
+  output, status = Open3.capture2(*command, "--format", "json", chdir: dir)
+  actual = JSON.parse(output).fetch("violations").map do |row|
+    [*row.fetch_values("path", "line", "rule"), row.fetch("evidence").to_s.split.last]
+  end
+  abort output unless status.exitstatus == 1 && actual.sort == expected.sort
+  puts "Detected all #{expected.size} planted violations."
 end
