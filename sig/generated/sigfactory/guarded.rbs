@@ -599,8 +599,13 @@ module Sigfactory
       # : (ViewVariables::Page, Array[Results::Assignment]) -> String?
       def page_type: (ViewVariables::Page, Array[Results::Assignment]) -> String?
 
+      # Only a response that runs unconditionally before the return
+      # rules out the implicit page. Its arguments run before it does.
       # : (Prism::Node) -> bool
       def returns_to_page?: (Prism::Node) -> bool
+
+      # : (Prism::Node) -> bool
+      def response?: (Prism::Node) -> bool
 
       # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?

@@ -1177,24 +1177,88 @@ module Sigfactory
         return if rest.any? { clears?(page.owner, _1) }
         return action_type(page.action, page.found, writes) unless index
 
-        # Returning from an action without a response still renders its own
-        # page. The final assignment has not happened on a return from its
-        # right hand side either.
-        return if page.ends && parts.take(index + 1).any? { returns_to_page?(_1) }
-
         write = parts.fetch(index)
-        written_type(page.found, write, writes) if page.calls.all? { _1.location.start_offset > write.location.end_offset }
+        return unless page.calls.all? { _1.location.start_offset > write.location.end_offset }
+
+        loaded = written_type(page.found, write, writes) or return
+        return loaded unless page.ends
+
+        # An early return without a response renders this page too. Each
+        # such exit needs the same type, including one from the final RHS.
+        prior = action_type(page.action, page.found, writes)
+        parts.take(index + 1).each do |part|
+          assignment = part.is_a?(Prism::InstanceVariableWriteNode) && part.name == @name ? part : nil
+          value = assignment ? assignment.value : part
+          prior = nil if clears?(page.owner, value)
+          return if prior != loaded && returns_to_page?(value)
+
+          prior = written_type(page.found, part, writes) if assignment
+        end
+        loaded
+      end
+
+      # Only a response that runs unconditionally before the return
+      # rules out the implicit page. Its arguments run before it does.
+      #: (Prism::Node) -> bool
+      def returns_to_page?(node)
+        case node
+        when Prism::DefNode, Prism::LambdaNode then false
+        when Prism::IfNode, Prism::UnlessNode
+          predicate = node.predicate
+          return true if returns_to_page?(predicate)
+          return false if response?(predicate)
+
+          yes, no = node.is_a?(Prism::IfNode) ? [node.statements, node.subsequent] : [node.else_clause, node.statements]
+          (yes && !predicate.is_a?(Prism::FalseNode) && returns_to_page?(yes)) ||
+            (no && !predicate.is_a?(Prism::TrueNode) && returns_to_page?(no)) || false
+        when Prism::ReturnNode
+          value = node.arguments&.arguments&.first
+          !value || !response?(value) || returns_to_page?(value)
+        when Prism::StatementsNode, Prism::AndNode, Prism::OrNode
+          node.compact_child_nodes.each do |part|
+            return true if returns_to_page?(part)
+            return false if response?(part)
+          end
+          false
+        when Prism::CallNode
+          if node.block.is_a?(Prism::BlockNode) && node.name == :lambda &&
+             (node.receiver.nil? || %w[Kernel ::Kernel].include?(node.receiver.slice)) && !@code.may_define?(:lambda)
+            return false
+          end
+
+          node.compact_child_nodes.any? { returns_to_page?(_1) }
+        else node.compact_child_nodes.any? { returns_to_page?(_1) }
+        end
       end
 
       #: (Prism::Node) -> bool
-      def returns_to_page?(node)
-        return false if node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
-        if node.is_a?(Prism::ReturnNode)
-          value = node.arguments&.arguments&.first
-          return true unless value.is_a?(Prism::CallNode) && value.receiver.nil? && ends?(value.name, true)
+      def response?(node)
+        case node
+        when Prism::CallNode
+          receiver = node.receiver
+          if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+            return true if ends?(node.name, true)
+            if ClosedWorld::SENDS.include?(node.name) && !@code.may_define?(node.name)
+              first = node.arguments&.arguments&.first
+              return first.is_a?(Prism::SymbolNode) && ends?(first.unescaped.to_sym, true)
+            end
+          end
+          if node.name == :call && receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :method &&
+             !@code.may_define?(:method) && !@code.may_define?(:call)
+            first = receiver.arguments&.arguments&.first
+            return first.is_a?(Prism::SymbolNode) && ends?(first.unescaped.to_sym, true)
+          end
+          false
+        when Prism::LocalVariableWriteNode then response?(node.value)
+        when Prism::IfNode
+          yes = node.statements
+          no = node.subsequent
+          yes && no && response?(yes) && response?(no) || false
+        when Prism::ElseNode then (body = node.statements) ? response?(body) : false
+        when Prism::ParenthesesNode then (body = node.body) ? response?(body) : false
+        when Prism::StatementsNode then node.body.any? { response?(_1) }
+        else false
         end
-
-        node.compact_child_nodes.any? { returns_to_page?(_1) }
       end
 
       #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?

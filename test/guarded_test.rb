@@ -16,8 +16,25 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
-    ["return if blank?", "items.each { return if blank? }", "@item = find { return }"].each { assert returns.(_1), _1 }
-    ["return head(:ok)", "return redirect_to('/')", "-> { return }", "def other = 1"].each { refute returns.(_1), _1 }
+    ["redirect_to('/') if blocked?; return", "return head(items.map { return }.first)", "return if blank?", "items.each { return if blank? }", "@item = find { return }"].each { assert returns.(_1), _1 }
+    ["if blocked?; redirect_to('/'); return; end", "head(:ok) and return", "return (redirect_to '/')", "lambda { return }.call", "return head(:ok)", "return redirect_to('/')", "-> { return }", "def other = 1"].each { refute returns.(_1), _1 }
+  end
+
+  def test_the_type_at_an_early_exit_must_agree_with_the_last_write
+    loaded = lambda do |before|
+      source = "class Pages\n  def show\n    @item = Item.#{before}\n    return if blank?\n    @item = Item.find(2)\n  end\nend\n"
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => source })
+      found = code.find("::Pages", :show).last
+      page = Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: :show, found:, calls: [], ends: true)
+      writes = found.node.body.body.grep(Prism::InstanceVariableWriteNode).map do |part|
+        type = part.value.name == :find ? "::Item" : "(::Item & ::Item::_Unsaved)"
+        Sigfactory::Results::Assignment.new(owner: "::Pages", name: "@item", singleton: false, type:, within: "show", path: "pages.rb", line: part.location.start_line)
+      end
+      Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).page_type(page, writes)
+    end
+    assert_equal "::Item", loaded.("find(1)")
+    assert_nil loaded.("new")
+    assert_nil loaded.("find(1)\n    @item = Item.new if blank?")
   end
 
   def test_every_page_must_load_the_same_record_in_a_shared_view
