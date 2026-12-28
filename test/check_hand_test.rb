@@ -95,6 +95,56 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_only_generated_flag_overloads_are_provisional
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/gate.rb", <<~RUBY)
+          class Gate
+            def check(person, active)
+              accept(person, active: active)
+            end
+          end
+        RUBY
+        File.write("sig/sigfactory/gate.rbs", <<~RBS)
+          module Sigfactory
+            interface _Needs_email
+              def email: () -> String
+            end
+          end
+          class Gate
+            def check: (untyped, bool) -> bool
+          end
+        RBS
+        overload = <<~RBS
+          class Gate
+            def accept: (untyped person, active: (false | nil)) -> bool
+                      | (::Sigfactory::_Needs_email person, ?active: bool) -> bool
+          end
+        RBS
+        File.write("sig/sigfactory/accept.rbs", overload)
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/gate.rbs", "class Gate\n  def check: (String?, bool) -> bool\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        status = CheckHand.run(root, out, err, saved: "before")
+        assert_equal 3, status, out.string + err.string
+        assert_includes out.string, "Review ::Gate#accept"
+        assert_includes err.string, "Saved overload mismatches to review after regeneration: 1"
+        File.write("sig/hand/gate.rbs", "class Gate\n  def check: (String, bool) -> bool\nend\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        refute_includes out.string, "Review ::Gate#accept"
+        File.write("sig/hand/gate.rbs", "class Gate\n  def check: (String?, bool) -> bool\nend\n")
+        File.write("sig/hand/accept.rbs", overload)
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        refute_includes out.string, "Review ::Gate#accept"
+      end
+    end
+  end
+
   def test_moving_a_generated_file_to_the_draft_invalidates_the_snapshot
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
