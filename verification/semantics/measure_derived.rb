@@ -8,6 +8,51 @@ require_relative "unreadable"
 module MeasureDerived
   extend self
 
+  # The names of the methods Rails generates from the schema, which the
+  # translator classifies under `H_rails_generated`: each attribute's
+  # reader, writer, and predicate, each association's reader and writer,
+  # each scope, each enum value's predicate, bang, and scope, and the
+  # generated methods the facts list. A name missed here is read as a
+  # library call under `H_lib_ivar_frame`, so the split only names which
+  # hypothesis a type stands on; it never decides whether one is typed.
+  def rails_generated(facts)
+    names = []
+    facts.models.each do |model|
+      (model.attributes + model.virtual_attributes).each { |a| names << a.name << "#{a.name}=" << "#{a.name}?" }
+      model.aliases.each_key { |n| names << n << "#{n}=" << "#{n}?" }
+      model.associations.each { |a| names << a.name << "#{a.name}=" }
+      names.concat(model.scopes)
+      model.enums.each do |enum|
+        enum.values.each do |value|
+          base = [enum.prefix, value, enum.suffix].compact.join("_")
+          names << base << "#{base}?" << "#{base}!"
+        end
+      end
+      model.generated_methods.each { |m| names << m.name }
+    end
+    names.uniq.sort
+  end
+
+  # Write-site types from the rounds' assignments, keyed by `path:line:@name`.
+  # Omitted when untyped, empty, or conflicting at the same site (fail closed).
+  def site_types(assignments)
+    by_site = {}
+    assignments.each do |a|
+      key = "#{a.path}:#{a.line}:#{a.name}"
+      ty = a.type
+      if ty.nil? || ty.empty? || ty == "untyped"
+        by_site[key] = nil
+      elsif by_site.key?(key)
+        by_site[key] = nil unless by_site[key] == ty
+      else
+        by_site[key] = ty
+      end
+    end
+    out = {}
+    by_site.each { |k, v| out[k] = v if v }
+    out
+  end
+
   def sites_for(texts, raw)
     offsets = {}
     offset = 0
@@ -69,11 +114,16 @@ module MeasureDerived
     end
     Sigfactory::CoreObservations.singleton_class.prepend(hook)
     if mode == "matrix"
-      ENV["SIGFACTORY_CORE_RESULTS"] = "1"
-      Sigfactory::CoreResults.singleton_class.define_method(:gate) do |methods, _texts, rails_generated:, site_types:, **_options|
-        captured << [rails_generated, site_types]
-        methods
+      inputs = Module.new do
+        define_method(:observe_core) do |variables, methods, texts, &context|
+          raise "Use a fresh project copy" unless context
+
+          facts, assignments = context.call
+          captured << [MeasureDerived.rails_generated(facts), MeasureDerived.site_types(assignments)]
+          super(variables, methods, texts, &context)
+        end
       end
+      Sigfactory::Workspace.prepend(inputs)
     end
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     status = Sigfactory::CLI.new.run(["rbs"])
@@ -86,6 +136,5 @@ end
 
 if $PROGRAM_NAME == __FILE__
   abort "Expected on, off or matrix" unless ARGV.size == 1 && %w[on off matrix].include?(ARGV.first)
-  abort "Unset the legacy gate switches" if %w[SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS].any? { ENV[_1] == "1" }
   MeasureDerived.run(ARGV.first)
 end

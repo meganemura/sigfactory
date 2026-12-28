@@ -2552,8 +2552,8 @@ module Sigfactory
     # : () { () -> void } -> Array[CoreObservations::Row]
     def with_line_premises: () { () -> void } -> Array[CoreObservations::Row]
 
-    # : (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) -> void
-    def observe_core: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) -> void
+    # : (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) ?{ () -> [Facts, Array[Results::Assignment]] } -> void
+    def observe_core: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) ?{ () -> [ Facts, Array[Results::Assignment] ] } -> void
 
     attr_writer round_progress: RbsProgress?
 
@@ -3570,10 +3570,9 @@ module Sigfactory
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
     # @rbs methods: Array[Results::Method]
-    # @rbs shipped: Hash[String, Array[String]]
-    # @rbs core_hypotheses: Hash[String, Array[String]]
-    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
-    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    # @rbs hypotheses: Hash[String, Array[String]]
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Array[Results::Method], Hash[String, Array[String]]) -> void
 
     # The reason of a row whose type kept changing.
     MOVING: String
