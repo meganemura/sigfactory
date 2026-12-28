@@ -8,6 +8,20 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_literal_parts_must_fit_a_mixer_or_an_indirect_call
+    late = ->(call) { Sigfactory::ClosedWorld.late_mixins({ "test/a.rb" => "def hook(n, m) = A.#{call}" }) }
+    ['public_send("#{n}_label=", m)', 'send(:"label_#{n}", m)'].each { assert_empty late.call(_1) }
+    ['public_send("pre#{n}", m)', 'send("#{n}lude", m)', 'send("#{n}", m)',
+     'send("s#{n}", :prepend, m)', 'send(n, m)'].each { refute_empty late.call(_1) }
+  end
+
+  def test_a_partial_send_can_still_define_another_body
+    ['Order.define_method(:total) { nil }', 'Order.send("define_#{kind}", :total) { nil }',
+     'Order.public_send("#{kind}_method", :total) { nil }'].each do |text|
+      assert Sigfactory::ClosedWorld.may_define?({ "app/a.rb" => text }, "total"), text
+    end
+  end
+
   def test_an_unbound_method_can_run_on_an_object_without_the_module
     %w[Quoted ::Quoted Sales::Quoted ::Sales::Quoted].product(["instance_method", "public_instance_method", "send(:instance_method, :quote)", "public_send('public_instance_method', :quote)"], ["bind(self).call", "bind_call(self)"]).each do |owner, lookup, use|
       call = "#{owner}.#{lookup.include?("(") ? lookup : "#{lookup}(:quote)"}"

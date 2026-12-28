@@ -1389,6 +1389,16 @@ module Sigfactory
       return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
       return MIXERS.any? { _1.name == named } if named
 
+      # An interpolated name can only mix in a module if the literal
+      # boundaries fit a mixer. A nested send can still dispatch another name.
+      if SENDS.include?(node.name) && (first.is_a?(Prism::InterpolatedStringNode) || first.is_a?(Prism::InterpolatedSymbolNode))
+        left = first.parts.first
+        right = first.parts.last
+        prefix = left.is_a?(Prism::StringNode) ? left.unescaped.b : ""
+        suffix = right.is_a?(Prism::StringNode) ? right.unescaped.b : ""
+        return false unless [*MIXERS, *SENDS, *METHOD_OBJECTS].any? { _1.name.start_with?(prefix) && _1.name.end_with?(suffix) }
+      end
+
       names = given[first.location.start_offset] if first && GivenNames.read?(first)
       return MIXERS.any? { names.include?(_1.name) } if names
 
