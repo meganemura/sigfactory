@@ -49,6 +49,7 @@ class SetUpTest < Minitest::Test
     assert stubbed.call("<%= receive(name) %>")
     assert stubbed.call("<% receive(name)")
     assert stubbed.call("Title\n% Parcel.define_singleton_method(:new) { 17 }\n")
+    assert stubbed.call("  % Parcel.define_singleton_method(:new) { 17 }")
     ["<%% ", "<%%", "<%%\n", "<%% ignored %>"].each do |prefix|
       assert stubbed.call(prefix + "<% define_singleton_method(:status) { 17 } %>")
     end

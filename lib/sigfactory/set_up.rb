@@ -61,10 +61,10 @@ module Sigfactory
     def self.helper_sources(texts)
       texts.map do |path, text|
         next text unless path.start_with?("app/views/") && path.end_with?(".html.erb")
-        next text if text.match?(/^%/) # ERB percent trim mode
 
         prose = text.gsub(/<%=[ \t]*'[^'\\%<\r\n]*'[ \t]*%>/, "")
-        prose.include?("<%") ? text : ""
+        # A caller may strip or dedent a percent line before rendering.
+        prose.include?("%") ? text : ""
       end
     end
 
