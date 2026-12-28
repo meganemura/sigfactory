@@ -321,4 +321,178 @@ class QueueToolTest < Minitest::Test
   ensure
     WorkQueue.define_singleton_method(:add, original)
   end
+
+  def without_issues
+    made = []
+    original = WorkQueue.method(:add)
+    WorkQueue.define_singleton_method(:add) { |_repo, queue, title:, body:| made << queue[:issues].first; [{ "number" => made.size }, true] }
+    yield
+    made
+  ensure
+    WorkQueue.define_singleton_method(:add, original)
+  end
+
+  def test_a_change_judged_before_its_merge_gets_no_soundness_review_after_it
+    change = { "number" => 5, "title" => "Type x" }
+    assert_equal ["queue: runtime"], without_issues { WorkQueue.open_reviews("o/r", change, "high", judged: true) }
+    assert_empty without_issues { WorkQueue.open_reviews("o/r", change, "medium", judged: true) }
+  end
+
+  # Runs the block in a repository with one commit for each hash of files.
+  def with_history(*steps)
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        git = ->(*args) { system("git", "-c", "user.name=a", "-c", "user.email=a@example.com", *args, out: File::NULL, exception: true) }
+        git.("init", "-q")
+        shas = steps.map do |files|
+          files.each { |path, text| FileUtils.mkdir_p(File.dirname(path)); File.write(path, text) }
+          git.("add", ".")
+          git.("commit", "-qm", "step", "--allow-empty")
+          `git rev-parse HEAD`.strip
+        end
+        yield shas
+      end
+    end
+  end
+
+  SHOP_SIGNATURE = "test/fixture/shop/sig/sigfactory/order.rbs"
+
+  def range_risks(shas, rows) = WorkQueue.range_risks(shas.drop(1).map { { "commit" => _1 } }, shas.first, shas.last, rows)
+
+  def test_the_probes_of_a_range_count_for_each_merge_that_can_move_a_type
+    with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "docs/a.md" => "1" }, { "lib/a.rb" => "3" }) do |shas|
+      found = range_risks(shas, [probe_row("untyped", "ok", now_type: "::Integer")])
+      assert_equal ["high", nil, "high"], found.map { _1["kind"] }
+    end
+  end
+
+  # A row that changed with no merge that could change it is a gap in what
+  # bin/lane knows, so no merge is left out for it.
+  def test_a_change_that_no_merge_explains_counts_for_all
+    with_history({ "docs/a.md" => "0" }, { "docs/a.md" => "1" }, { "bin/x" => "1" }) do |shas|
+      assert_equal %w[high high], range_risks(shas, [probe_row("untyped", "ok", now_type: "::Integer")]).map { _1["kind"] }
+    end
+  end
+
+  def test_a_signature_counts_for_its_own_merge_and_not_once_it_is_taken_back
+    typed = "  def total: () -> ::Integer\n"
+    untyped = "  def total: () -> untyped\n"
+    with_history({ SHOP_SIGNATURE => untyped }, { SHOP_SIGNATURE => typed }, { "lib/a.rb" => "2" }) do |shas|
+      assert_equal ["high", nil], range_risks(shas, []).map { _1["kind"] }
+    end
+    with_history({ SHOP_SIGNATURE => untyped }, { SHOP_SIGNATURE => typed }, { SHOP_SIGNATURE => untyped }) do |shas|
+      assert_equal [nil, nil], range_risks(shas, []).map { _1["kind"] }
+    end
+  end
+
+  # The type stands as it was and a value stopped fitting it, or its run
+  # stopped: no type moved, so the kind alone would ask for nothing.
+  def test_a_row_that_breaks_under_a_type_that_stays_asks_for_a_soundness_review
+    hole = { "base" => { "verdict" => "ok", "type" => "::Integer" }, "now" => { "verdict" => "HOLE", "type" => "::Integer" } }
+    assert_nil WorkQueue.risk(probe_changes: [hole], signature_diff: "").first
+    with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "docs/a.md" => "1" }) do |shas|
+      [hole, probe_row("untyped", "error")].each do |row|
+        assert_equal ["medium", nil], range_risks(shas, [row]).map { WorkQueue.asked(_1, nil) }
+        assert_equal ["high", "medium"], range_risks(shas, [row]).zip(["high", "medium"]).map { |merge, stated| WorkQueue.asked(merge, stated) }
+      end
+    end
+  end
+
+  # Runs the block in a repository with one commit for each message.
+  def with_messages(*messages)
+    with_history({ "a" => "0" }) do
+      messages.each { system("git", "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "--allow-empty", "-m", _1, exception: true) }
+      yield
+    end
+  end
+
+  # A GitHub that knows these pull requests, and the merge commit of one.
+  def with_pulls(*pulls)
+    original = WorkQueue.method(:gh)
+    WorkQueue.define_singleton_method(:gh) do |path|
+      number = path[%r{/pulls/(\d+)\z}, 1]
+      next pulls.find { _1["number"] == number.to_i } if number
+
+      sha = path[%r{/commits/(\h+)/pulls\z}, 1]
+      pulls.select { _1["merge_commit_sha"].to_s.start_with?(sha) }
+    end
+    made = []
+    add = WorkQueue.method(:add)
+    WorkQueue.define_singleton_method(:add) { |_repo, queue, title:, body:| made << [queue[:issues], title, body]; [{ "number" => 1 }, true] }
+    yield
+    made
+  ensure
+    WorkQueue.define_singleton_method(:gh, original)
+    WorkQueue.define_singleton_method(:add, add) if add
+  end
+
+  def test_a_revert_is_read_from_the_title_and_a_revert_of_a_revert_is_none
+    with_messages(%(Merge pull request #5 from o/b\n\nRevert "Type x"), %(Revert "Type y" (#6)), %(Revert the lock of scarp),
+                  %(Revert "Revert "Type y""), %(Reapply "Type x"), "Reverted issues get a queue", "Type z\n\nRevert this when it is slow.") do
+      assert_equal [%(Revert "Type x"), %(Revert "Type y"), "Revert the lock of scarp"], WorkQueue.reverts("HEAD").map { _1["title"] }
+    end
+  end
+
+  def test_a_reverted_change_gets_an_issue_that_names_what_it_closed
+    with_messages("Merge pull request #4 from o/a\n\nType x", %(Merge pull request #5 from o/b\n\nRevert "Type x")) do
+      revert = WorkQueue.reverts("HEAD").first
+      made = with_pulls({ "number" => 4, "title" => "Type x", "body" => "Closes #2 and fixes #3." },
+                        { "number" => 5, "title" => %(Revert "Type x"), "body" => "Reverts #4 to return main to green.", "merged_at" => "t", "merge_commit_sha" => revert["commit"] }) { WorkQueue.open_reverted("o/r", revert) }
+      labels, title, body = made.fetch(0)
+      assert_equal [["queue: reverted"], "Bring back #4, reverted by #5: Type x"], [labels, title]
+      assert body.start_with?("Refs #5\n")
+      assert_includes body, "Issues that closed with it and may be open work again: #2, #3."
+    end
+  end
+
+  def test_what_a_revert_took_back_is_found_in_each_form_people_write
+    with_messages("Merge pull request #4 from o/a\n\nType x", "Type y (#7)", "Type z (#8)", "Type w (#9)", "Last") do
+      numbers = ->(title, text) { WorkQueue.reverted_numbers("o/r", { "title" => title, "commit" => "HEAD" }, text) }
+      merge = `git rev-parse HEAD~1`.strip
+      with_pulls({ "number" => 9, "merged_at" => "t", "merge_commit_sha" => merge }) do
+        assert_equal [4], numbers.(%(Revert "Type x"), "")
+        assert_equal [7], numbers.(%(Revert "Type y"), "")
+        assert_equal [8], numbers.("Revert it", "Reverts o/r#8")
+        assert_equal [8], numbers.("Revert it", %(Revert "Merge pull request #8 from o/c"))
+        assert_equal [9], numbers.("Revert it", "This reverts commit #{merge}.")
+        assert_equal [9], numbers.("Revert it", "This reverts commit #{merge[0, 10]}.")
+        assert_empty numbers.("Revert it", "Main was red, see #3.")
+      end
+    end
+  end
+
+  def test_a_revert_that_may_mean_several_changes_names_none
+    with_messages("Same (#7)", "Type z (#8)", "Merge pull request #9 from o/a\n\nSame", "Once (#10)", "Last") do
+      numbers = ->(title, text) { WorkQueue.reverted_numbers("o/r", { "title" => title, "commit" => "HEAD" }, text) }
+      merge = `git rev-parse HEAD~1`.strip
+      two = [8, 10].map { { "number" => _1, "merged_at" => "t", "merge_commit_sha" => merge } }
+      with_pulls(*two) do
+        assert_empty numbers.(%(Revert "Same"), "")
+        assert_equal [7], numbers.(%(Revert "Same"), "Reverts #7")
+        assert_equal [10], numbers.(%(Revert "Once"), "")
+        assert_empty numbers.("Revert it", "Reverts other/repo#8")
+        assert_equal [8], numbers.("Revert it", "Reverts O/R#8")
+        assert_equal [10], numbers.(%(Revert "Once"), "Reverts other/repo#8")
+        assert_empty numbers.("Revert it", "This reverts commit #{merge}.")
+        assert_empty numbers.("Revert it", "This reverts commit #{"ab" * 20}.")
+        assert_empty numbers.("Revert it", "Reverts #3, which is an issue.")
+      end
+    end
+  end
+  def test_a_revert_that_names_nothing_still_gets_its_issue
+    with_messages("Revert the lock of scarp") do
+      revert = WorkQueue.reverts("HEAD").first
+      _, title, body = with_pulls { WorkQueue.open_reverted("o/r", revert) }.fetch(0)
+      assert_equal "Bring back what #{revert["commit"][0, 12]} reverted: Revert the lock of scarp", title
+      assert_includes body, "does not name the pull request it took back"
+    end
+  end
+
+  def test_a_new_wrong_type_or_a_missing_shard_is_not_covered_by_a_verdict
+    assert WorkQueue.broken?(probe_row("ok", "HOLE"))
+    assert WorkQueue.broken?(probe_row("untyped", "error"))
+    refute WorkQueue.broken?(probe_row("HOLE", "HOLE", now_type: "::Integer"))
+    refute WorkQueue.broken?(probe_row("untyped", "ok"))
+    assert WorkQueue.broken?({ "file" => "x.json", "missing" => true, "now" => { "verdict" => "ok" } })
+  end
 end

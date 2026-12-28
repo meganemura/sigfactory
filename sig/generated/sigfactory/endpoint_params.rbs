@@ -104,8 +104,9 @@ module Sigfactory
     # another params. In a test, a stub names the params of what it stubs.
     # @rbs test: bool
     # @rbs readers: ^(String) -> bool
-    # : (bare: bool, ?test: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
-    def writes_on_others: (bare: bool, ?test: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
+    # @rbs fresh: bool
+    # : (bare: bool, ?test: bool, ?fresh: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
+    def writes_on_others: (bare: bool, ?test: bool, ?fresh: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
 
     # Notes that a node may write any key, at the first such line.
     # @rbs keys: Hash[String, Integer]
@@ -120,6 +121,10 @@ module Sigfactory
     # The modules of the text, by their last names.
     # : () -> Array[String]
     def modules: () -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.empty_extension?: (Prism::Node) -> bool
 
     # Whether code outside an endpoint may reach the params of one in a way
     # that names no params: a string it runs, a variable or a method it

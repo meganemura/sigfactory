@@ -2257,6 +2257,13 @@ module Sigfactory
       endpoints = facts.endpoints
       return {} if endpoints.nil? || endpoints.inputs.empty?
 
+      # A fresh module cannot supply another params. Keep the barrier if
+      # the app can name a different Module or replace the constructor.
+      fresh = texts.values.any? { _1.include?("Module.new") } &&
+        texts.values.none? { _1.match?(/\bModule\b(?!\.new\b)|\bclass\s+(?:::)?Class\b|\bconst_set\b/) } &&
+        Redefined.definitions(texts).none? do |change|
+          change.names ? %w[new extend extend_object extended].any? { ClosedWorld.gives?(change, _1) } : change.label != "extend on an object"
+        end
       readings = texts.sort.to_h.transform_values { EndpointParams.new(_1) }
       defining = readings.each_value.flat_map(&:readers).to_set
       known = readings.each_value.flat_map(&:modules).to_set
@@ -2265,7 +2272,7 @@ module Sigfactory
       readings.each do |path, reading|
         test = path.match?(%r{(?:\A|/)(?:test|spec)/})
         bare = !test && !compiled.key?(path) && !path.match?(%r{(?:\A|/)app/controllers/}) && !endpoints.files.include?(path)
-        reading.writes_on_others(bare:, test:, readers:).each { |key, line| found["#{Signatures::ENDPOINT_PARAMS} #{key}"] ||= "#{path}:#{line}" }
+        reading.writes_on_others(bare:, test:, fresh:, readers:).each { |key, line| found["#{Signatures::ENDPOINT_PARAMS} #{key}"] ||= "#{path}:#{line}" }
       end
       hidden = uncompiled.find { |_, text| text.match?(/[\w)\]]&?\.params\b/) }&.first
       found["#{Signatures::ENDPOINT_PARAMS} #{EndpointParams::ANY}"] ||= hidden if hidden

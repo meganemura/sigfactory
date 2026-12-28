@@ -1,0 +1,1 @@
+- Keep the types of Grape route parameters when a top-level call such as `logger.extend(Module.new)` adds an empty module.

@@ -33,6 +33,32 @@ class TypingListTest < Minitest::Test
     "variables" => [{ "owner" => "::Item", "name" => "@amount", "reason" => "unknown store" }]
   }.freeze
 
+  def test_preview_gives_source_locations_without_a_saved_inventory
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "item.rbs")
+      File.write(path, "# Provisional. For drafting only. Recheck against the final signatures.\n" + RBS)
+      result = JSON.parse(JSON.generate(TypingList.preview(FILES, dir)))
+      assert result.fetch("provisional")
+      rows = result.fetch("candidates").fetch("lib/item.rb")
+      price = rows.find { _1.fetch("subject") == "Item#price" }
+      assert_equal ["key", "result"], price.fetch("positions").map { _1.fetch("slot").first }.sort
+      assert_equal "lib/use.rb", price.fetch("possible_callers").first.fetch("path")
+      refute_includes JSON.generate(result), "Integer"
+      refute_includes JSON.generate(result), "reason"
+      assert_raises(ArgumentError) { TypingList.next_batch(result, {}) }
+      assert_raises(ArgumentError) { TypingList.review(result, {}) }
+    end
+  end
+
+  def test_preview_rejects_an_empty_or_mixed_directory
+    Dir.mktmpdir do |dir|
+      assert_raises(ArgumentError) { TypingList.preview(FILES, dir) }
+      File.write(File.join(dir, "draft.rbs"), "# Provisional. For drafting only.\n" + RBS)
+      File.write(File.join(dir, "final.rbs"), RBS)
+      assert_raises(ArgumentError) { TypingList.preview(FILES, dir) }
+    end
+  end
+
   def test_next_batch_preserves_context_and_requires_an_account_for_every_slot
     saved = JSON.parse(JSON.generate(TypingList.report(FILES, [RBS], RESULTS)))
     original = JSON.generate(saved)

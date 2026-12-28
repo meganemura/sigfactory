@@ -143,4 +143,42 @@ class CheckHandShopTest < Minitest::Test
       end
     end
   end
+
+  def test_handwritten_readers_can_hide_nil_in_callbacks_and_scoped_associations
+    path = "appointment.rb"
+    callback = Sigfactory::Facts::Callback.new(chain: "validate", kind: "before", condition: nil,
+                                               method: "ordered", path: nil, line: nil)
+    place = Sigfactory::Facts::Place.new(path:, line: 2)
+    base = Shop.facts.models.first
+    column = base.attributes.first.with(name: "starts_at", reads: "::Time", type: "datetime", null: false)
+    venue = Shop.facts.models.flat_map(&:associations).find { _1.macro == "belongs_to" }
+    association = venue.with(name: "venue", model: "Venue", held: false)
+    unsaved = base.unsaved.with(callbacks: [callback], defined: { "ordered" => place })
+    model = base.with(name: "Appointment", attributes: [column], associations: [association], unsaved:)
+    hand = "class Appointment\n  def starts_at: () -> ::Time\n  def venue: () -> ::Venue\nend\n"
+    Dir.mktmpdir do |root|
+      File.write(File.join(root, path), <<~RUBY)
+        class Appointment
+          def ordered
+            other.starts_at
+            self.starts_at
+          end
+        end
+      RUBY
+      check = lambda do |text, target|
+        CheckHand.reader_nils(root, [target], Sigfactory::HandLines.claims("sig/a.rbs" => text))
+      end
+      rows = check.call(hand, model)
+      assert_equal 2, rows.size
+      assert_includes rows.first, "sig/a.rbs:2: Appointment#starts_at removes nil before save"
+      assert_includes rows.first, "appointment.rb:4 (validate > ordered)"
+      refute_includes rows.first, "appointment.rb:3"
+      assert_includes rows.last, "sig/a.rbs:3: Appointment#venue"
+      assert_includes rows.last, "::Venue?"
+      assert_empty check.call(hand.gsub("()", "(Integer)"), model)
+      assert_empty check.call(hand.gsub(/(Time|Venue)$/, '\1?'), model)
+      assert_empty check.call(hand, model.with(associations: [association.with(held: true)],
+                                               unsaved: unsaved.with(defined: unsaved.defined.merge("starts_at" => place))))
+    end
+  end
 end
