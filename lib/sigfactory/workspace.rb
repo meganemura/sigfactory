@@ -1532,7 +1532,10 @@ module Sigfactory
       # string, and only the booted app knows whether that is its name. An
       # initializer, which is not checked, holds most of them.
       loaded = (sources + other_texts(checked).values).flat_map { LoadedBlocks.paths(_1) }.uniq.reject { declared.declared?(_1) || defined.include?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      # A collection may declare both classes without the calls that
+      # the delivery delegates. Read both method tables even then.
       own = declared.names.select { declared.own?(_1) }
+      own |= [Signatures::DELIVERY, Signatures::MESSAGE].select { declared.declared?(_1) } if mailer
       opened = (outlined.reject { declared.declared?(_1) } | own).map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       members = @contracts.flat_map(&:typed)
       # A member made for each value of the app names its owner with a key,

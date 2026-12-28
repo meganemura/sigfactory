@@ -1749,6 +1749,12 @@ module Sigfactory
       # : (String) -> Facts::Namespace?
       def namespace_named: (String) -> Facts::Namespace?
 
+      # A collection can describe both classes but omit the delegation.
+      # Consult their runtime methods without reopening the message itself.
+      # @rbs name: String
+      # : (String) -> Facts::Namespace?
+      def mailer_namespace: (String) -> Facts::Namespace?
+
       # The first patch of the facts with the name, nil when there is none,
       # from an index as namespace_named keeps one.
       # @rbs name: String
