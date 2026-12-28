@@ -688,6 +688,25 @@ module CheckHand
     index.is_a?(Prism::IntegerNode) && (-size...size).cover?(index.value)
   end
 
+  def final_value(node)
+    return unless node.body.is_a?(Prism::StatementsNode)
+
+    value = unwrapped(node.body.body.last)
+    value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
+    value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
+    # A final local can carry the same value through consecutive
+    # assignments. Stop before any intervening guard or other work.
+    if value.is_a?(Prism::LocalVariableReadNode)
+      node.body.body[0...-1].reverse_each do |write|
+        break unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == value.name
+
+        value = unwrapped(write.value)
+        break unless value.is_a?(Prism::LocalVariableReadNode)
+      end
+    end
+    value
+  end
+
   # An untyped receiver can hide the nil path of a predicate. Point to
   # the expression to review even when the checker has no type to compare.
   def review_safe_booleans(root, claims, results)
@@ -711,21 +730,7 @@ module CheckHand
         defs.filter_map do |definition|
           node = definition.node
           next unless sites.include?([node.location.start_line, node.name.to_s])
-          next unless node.body.is_a?(Prism::StatementsNode)
-
-          value = unwrapped(node.body.body.last)
-          value = unwrapped(value.arguments.arguments.first) if value.is_a?(Prism::ReturnNode) && value.arguments&.arguments&.one?
-          value = unwrapped(value.value) while value.is_a?(Prism::LocalVariableWriteNode)
-          # A final local can carry the same nil through consecutive
-          # assignments. Stop before any intervening guard or other work.
-          if value.is_a?(Prism::LocalVariableReadNode)
-            node.body.body[0...-1].reverse_each do |write|
-              break unless write.is_a?(Prism::LocalVariableWriteNode) && write.name == value.name
-
-              value = unwrapped(write.value)
-              break unless value.is_a?(Prism::LocalVariableReadNode)
-            end
-          end
+          value = final_value(node)
           next unless value.is_a?(Prism::CallNode) && value.safe_navigation?
 
           "#{path}:#{value.location.start_line}: Review &. returning bool: can the receiver be nil? " \
