@@ -13,6 +13,7 @@ load File.expand_path("../bin/lane", __dir__)
 class LaneToolTest < Minitest::Test
   SHA = "a" * 40
   REPORT = "Head: #{SHA}\nBase: #{"b" * 40}\n\n```ruby\nCASES = [].freeze\n```\n"
+  CLEAR = "CLEAR\n\n#{REPORT}"
 
   def changed(path, deleted = 0) = Lane::Changed.new(path: path, deleted: deleted)
 
@@ -42,7 +43,7 @@ class LaneToolTest < Minitest::Test
     %w[lib/sigfactory/cli.rb lib/sigfactory/ruby_places.json exe/sigfactory Gemfile Gemfile.lock sigfactory.gemspec
        test/fixture/shop/sig/sigfactory/order.rbs verification/contracts/README.md verification/lean/LedgerCheck.lean
        verification/metrics/premises.lock/rails.json .github/workflows/ci.yml .github/actions/shop-bundle/action.yml
-       .agents/skills/sigfactory-verdict/SKILL.md bin/lane bin/probe bin/queue bin/review-pending bin/test test/ci_impact.rb test/test_helper.rb test/support/rails.rbs
+       .agents/skills/sigfactory-verdict/SKILL.md .claude/skills bin/lane bin/probe bin/queue bin/review-pending bin/test test/ci_impact.rb test/test_helper.rb test/support/rails.rbs
        test/probes/.probeignore test/probes/topic/.probeignore Rakefile new/place.rb].each do |path|
       refute light?(path), path
     end
@@ -115,9 +116,21 @@ class LaneToolTest < Minitest::Test
   def comment(id, body, role = "OWNER", at = "2026-12-28T10:00:00Z") = { "id" => id, "body" => body, "author_association" => role, "created_at" => at }
 
   def test_the_newest_verdict_of_an_account_with_a_role_counts
-    with_answers("comments" => [comment(1, "CLEAR\n\ntried x"), comment(2, "looks good", "OWNER", "2026-12-28T12:00:00Z")]) { assert_equal "CLEAR", Lane.verdict("o/r", SHA) }
-    with_answers("comments" => [comment(2, "HOLD", "OWNER", "2026-12-28T11:00:00Z"), comment(1, "CLEAR")]) { assert_equal "HOLD", Lane.verdict("o/r", SHA) }
-    with_answers("comments" => [comment(1, "CLEAR", "NONE"), comment(2, "CLEARLY wrong"), comment(3, "not CLEAR")]) { assert_nil Lane.verdict("o/r", SHA) }
+    with_answers("comments" => [comment(1, CLEAR), comment(2, "looks good", "OWNER", "2026-12-28T12:00:00Z")]) { assert_equal "CLEAR", Lane.verdict("o/r", SHA) }
+    with_answers("comments" => [comment(2, "HOLD", "OWNER", "2026-12-28T11:00:00Z"), comment(1, CLEAR)]) { assert_equal "HOLD", Lane.verdict("o/r", SHA) }
+    with_answers("comments" => [comment(1, CLEAR, "NONE"), comment(2, CLEAR.sub("CLEAR", "CLEARLY")), comment(3, "not CLEAR")]) { assert_nil Lane.verdict("o/r", SHA) }
+  end
+
+  def test_a_clear_with_nothing_to_run_again_changes_nothing
+    bare = comment(2, "CLEAR\n\nlooks fine", "OWNER", "2026-12-28T12:00:00Z")
+    with_answers("comments" => [bare]) { assert_nil Lane.verdict("o/r", SHA) }
+    with_answers("comments" => [comment(1, "HOLD"), bare]) { assert_equal "HOLD", Lane.verdict("o/r", SHA) }
+    with_answers("comments" => [comment(1, CLEAR), bare]) { assert_equal 1, Lane.newest("o/r", SHA)["id"] }
+  end
+
+  def test_a_fenced_block_is_read_as_markdown_reads_one
+    ["```\n\nx\n```", "~~~ruby\nx\n~~~", "````\n```\nx\n```\n````", "  ```\n  x\n  ```"].each { assert Lane.fenced?(_1), _1 }
+    ["", "x", "```\n```\nx\n```\n```", "```\n \n```", "`x`"].each { refute Lane.fenced?(_1), _1 }
   end
 
   def test_a_verdict_names_a_full_sha

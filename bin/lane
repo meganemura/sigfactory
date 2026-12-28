@@ -56,7 +56,7 @@ module Lane
   # The skill of the verdict is among them, since no person reads a judged
   # change after it.
   GATES = %r{\A(?:
-    \.agents/skills/sigfactory-verdict/ |
+    \.agents/skills/sigfactory-verdict/ | \.claude/skills\z |
     \.github/(?:workflows/(?:ci|release|reverted|reviews|verification)\.yml\z|actions/) |
     bin/(?:business-shop|changelog|lane|probe|queue|review-pending|test)\z |
     verification/(?:check\.sh\z|(?:business_shop|grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|targets/declaration_coverage\.rb\z|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
@@ -69,7 +69,8 @@ module Lane
   ROLES = %w[OWNER MEMBER COLLABORATOR].freeze
   VERDICT = /\A(CLEAR|HOLD)\b/
   SHA = /\A[0-9a-f]{40}\z/
-  # The longest comment that GitHub takes.
+  # The longest comment that GitHub takes, in characters. Held in bytes here,
+  # since one argument of a command may not be much longer than that.
   LONGEST = 65_536
 
   Changed = Struct.new(:path, :deleted, keyword_init: true)
@@ -127,11 +128,15 @@ module Lane
   # "CLEAR", "HOLD", or nil: what the newest verdict on this commit says.
   def verdict(repo, sha) = newest(repo, sha)&.fetch("body")&.[](VERDICT, 1)
 
-  # The comment that holds the newest verdict on this commit.
+  # The comment that holds the newest verdict on this commit. A CLEAR that
+  # nobody can run again is none: it takes no HOLD away, and a full one
+  # before it still stands. Everything that asks for a verdict asks here.
   def newest(repo, sha)
     said = pages("repos/#{repo}/commits/#{sha}/comments").select { ROLES.include?(_1["author_association"]) }
-    said.select { _1["body"].to_s.match?(VERDICT) }.max_by { [_1["created_at"], _1["id"]] }
+    said.select { counts?(_1["body"].to_s, sha) }.max_by { [_1["created_at"], _1["id"]] }
   end
+
+  def counts?(body, sha) = body[VERDICT, 1] == "HOLD" || (body.match?(VERDICT) && lacks(body, sha).nil?)
 
   # What a report of this commit lacks, nil when whoever merges can run it
   # again: the two revisions, and a fenced block that holds something.
@@ -139,7 +144,20 @@ module Lane
     return "a line \"Head: #{sha}\"" unless report.match?(/^Head: #{sha}\s*$/)
     return "a line \"Base: \" with the full SHA it was compared with" unless report[/^Base: ([0-9a-f]{40})\s*$/, 1]&.!=(sha)
 
-    "the cases that ran, in a fenced block" unless report.match?(/^```[^\n`]*\n(?!```)[^\n]*\S.*?^```/m)
+    "the cases that ran, in a fenced block" unless fenced?(report)
+  end
+
+  # Whether some fenced block, as Markdown reads one, holds a line of text.
+  def fenced?(text)
+    fence = nil
+    text.each_line do |line|
+      mark = line[/\A {0,3}(`{3,}|~{3,})/, 1]
+      if fence.nil? then fence = mark
+      elsif mark&.start_with?(fence) then fence = nil
+      elsif line.match?(/\S/) then return true
+      end
+    end
+    false
   end
 
   def judge(repo, sha, word, report)
@@ -149,7 +167,7 @@ module Lane
     raise ArgumentError, "the report lacks #{lack}" if lack
 
     body = "#{word}\n\n#{report.strip}\n"
-    raise ArgumentError, "the report is longer than a comment may be: keep the cases, cut the output" if body.size > LONGEST
+    raise ArgumentError, "the report is longer than a comment may be: keep the cases, cut the output" if body.bytesize > LONGEST
 
     gh("-X", "POST", "repos/#{repo}/commits/#{sha}/comments", "-f", "body=#{body}")
   end
@@ -213,14 +231,12 @@ if $PROGRAM_NAME == __FILE__
     why = Lane.reasons(Lane.of_pull(repo, ARGV.first))
     said = Lane.newest(repo, head)
     verdict = said && said["body"][Lane::VERDICT, 1]
-    lack = Lane.lacks(said["body"], head) if verdict == "CLEAR"
-    puts Lane.show(why), "head #{head}: #{said ? "#{verdict} #{said["html_url"]}" : "no verdict"}"
-    puts "  which does not count: its report lacks #{lack}" if lack
+    puts Lane.show(why), "head #{head}: #{said ? "#{verdict} #{said["html_url"]}" : "no verdict with a report"}"
     if (green, run = Lane.red_main(repo))
       puts "main is red since #{run["head_sha"]}: #{run["html_url"]}",
            "  revert the cause, one of: git log --first-parent --oneline #{green || "GREEN"}..#{run["head_sha"]}"
     end
-    exit 2 if verdict == "HOLD" || (why.any? && (verdict != "CLEAR" || lack))
+    exit 2 if verdict == "HOLD" || (why.any? && verdict != "CLEAR")
   else
     abort parser.banner
   end
