@@ -242,8 +242,6 @@ module Sigfactory
 
     @written_out: Hash[String, String]
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
     @overloads: DeclaredOverloads?
 
     @library_texts: [ untyped, Hash[String, String] ]?
@@ -279,6 +277,8 @@ module Sigfactory
     @scripts: bool
 
     @beside: Set[String]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
