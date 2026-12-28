@@ -7,11 +7,11 @@ require "prism"
 module LoadBoundaries
   module_function
 
-  GENERATED = "verification/semantics/derived"
+  GENERATED = "lib/sigfactory/core/derived"
 
   def forbidden?(from, target)
     generated = GENERATED
-    entry = "verification/semantics/plan_reader"
+    entry = "lib/sigfactory/core/plan_reader"
     return true if from == generated
     return true if target == generated && from != entry
     return true if from.start_with?("lib/") && target.start_with?("lean_to_ruby/")
@@ -219,7 +219,6 @@ module LoadBoundaries
 
   def check(root)
     paths = Dir.glob("{lib,lean_to_ruby}/**/*.rb", base: root)
-    paths.concat %w[verification/semantics/derived.rb verification/semantics/plan_reader.rb]
     paths.each do |path|
       hit = violation(path, File.binread(File.join(root, path)))
       abort "#{path}:#{hit.location.start_line}: forbidden load" if hit
@@ -230,8 +229,8 @@ module LoadBoundaries
       "lib/sigfactory/booted/entities.rb" => 'require "rbs/parser"',
       "lean_to_ruby/generate.rb" => 'require "sigfactory"',
       "lib/sigfactory/trees.rb" => 'require_relative "../../lean_to_ruby/graph"',
-      "verification/semantics/derived.rb" => 'require "prism"',
-      "lib/sigfactory/project.rb" => 'require_relative "../../verification/semantics/derived"'
+      "lib/sigfactory/core/derived.rb" => 'require "prism"',
+      "lib/sigfactory/project.rb" => 'require_relative "core/derived"'
     }
     controls.each do |path, source|
       abort "Missed forbidden load in #{path}" unless violation(path, source)
@@ -262,7 +261,7 @@ module LoadBoundaries
              'Kernel.send(:to_enum,:require,P).to_a', 'send(:"req#{"uire"}",P)',
              'send(begin :require end,P)', 'send(*([:require,P]))']
     library.concat forms.map { _1.sub("P", '"lean_to_ruby/graph"') }
-    library << 'Kernel.enum_for(:require,"verification/./semantics/derived").to_a'
+    library << 'Kernel.enum_for(:require,"lib/./sigfactory/core/derived").to_a'
     forms.concat ['send(*:require,P)', 'send(*"require",P)', ':send.to_proc.call(Kernel,:require,P)',
                   ':public_send.to_proc[Kernel,:require,P]', '[[Kernel,:require,P]].each { |a| :__send__.to_proc.call(*a) }',
                   '[Kernel,P].reduce(:require,&nil)', '[Kernel,P].inject(:require,&nil)',
