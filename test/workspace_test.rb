@@ -169,6 +169,11 @@ class WorkspaceTest < Minitest::Test
     end
     log = "logger.extend(Module.new)"
     assert_empty extensions.(log)
+    assert_empty extensions.("#{log}.extend(Module.new)")
+    ["extend(patch)", "extend(Module.new { def head(*) = :changed })", "send(:extend, patch)", "__send__(:extend, patch)"].each do |inner|
+      refute_empty extensions.("controller.#{inner}.extend(Module.new)"), inner
+      refute_empty extensions.("controller.#{inner}.itself.extend(Module.new)"), inner
+    end
     assert_equal 1, extensions.("#{log}; controller.extend(replacement)").size
     assert_equal 1, extensions.("controller.extend(Module.new { def head(*) = :changed })").size
     assert_equal 1, extensions.("controller.extend(Module.new(&body))").size

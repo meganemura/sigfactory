@@ -1,0 +1,1 @@
+- Keep method overrides from an earlier extension when a chain ends in `extend(Module.new)`.

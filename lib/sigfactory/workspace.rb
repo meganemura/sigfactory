@@ -2287,8 +2287,9 @@ module Sigfactory
     end
 
     # An extension with a fresh empty module cannot hide a method of
-    # the library. Match by offset since a second extend on the same
-    # line may install a method.
+    # the library. A chained call shares its receiver's starting offset.
+    # Only discard an extension when the whole chain at that offset is
+    # accounted for by fresh empty modules.
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], Array[Redefined::Definition]) -> Array[Redefined::Definition]
@@ -2299,7 +2300,13 @@ module Sigfactory
         next false unless change.label == Redefined::EXTENDED
 
         Trees.of(texts.fetch(change.path)).value.statements.body.any? do |node|
-          node.location.start_offset == change.offset && EndpointParams.empty_extension?(node)
+          next false unless node.location.start_offset == change.offset && EndpointParams.empty_extension?(node)
+
+          Trees.nodes(node).none? do |part|
+            next false unless part.is_a?(Prism::CallNode) && part.location.start_offset == change.offset
+
+            ClosedWorld::SENDS.include?(part.name) || (part.name == :extend && !EndpointParams.empty_extension?(part))
+          end
         end
       end
     end
