@@ -15,6 +15,41 @@ class InlineTemplatesTest < Minitest::Test
     ["ERB\n", "erb_template(text)\n", "<<~ERB\n  <%= a %>\nERB\n", "template \"a\"\n"].each { |text| assert_empty texts(text), text }
   end
 
+  def test_a_file_read_as_erb_can_call_the_constructor_outside_the_load_path
+    Dir.mktmpdir do |dir|
+      write = ->(path, text) { File.write(File.join(dir, path).tap { FileUtils.mkdir_p(File.dirname(_1)) }, text) }
+      write.("crate.gemspec", 'Gem::Specification.new { |s| s.name = "crate"; s.version = "1"; s.summary = "Invented"; s.authors = ["Nobody"] }')
+      write.("Steepfile", "target :lib do\n  check \"lib\"\n  signature \"sig\"\nend\n")
+      write.("config/sigfactory.rb", "Sigfactory.infer_types = true\n")
+      write.("lib/box.rb", <<~RUBY)
+        class Box
+          ALL = {}
+          def initialize(x)
+            @x = x
+            ALL[x] = self
+          end
+          def value = @x
+          def self.make = new(1)
+          def self.all = ALL.values
+          def self.render(path) = ERB.new(File.read(path)).result
+        end
+      RUBY
+      # Only the template changes between runs. A comment makes no call.
+      check = lambda do |page|
+        write.("templates/a.erb", page)
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, out + err
+        File.read(File.join(dir, "sig/sigfactory/box.rbs"))
+      end
+      assert_includes check.('<%# Box.new("s") %>'), "initialize: (::Integer x)"
+      ['Box.method(:new).call("s")', 'Box.send(:new, "s")', 'Box.public_send(:new, "s")', 'Box.new("s")'].each do |call|
+        rbs = check.("<% #{call} %>")
+        assert_includes rbs, "initialize: (untyped x)", call
+        refute_includes rbs, "@x: ::Integer", call
+      end
+    end
+  end
+
   TAG = <<~RUBY
     class PriceTag
       def self.erb_template(text) = @text = text

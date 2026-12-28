@@ -25,6 +25,14 @@ module Sigfactory
 
     NAME: Regexp
 
+    # A file read by ERB can be outside the folders that a gem loads.
+    # Give its compiled Ruby to the same readers as a loaded Ruby file.
+    # Keep the raw file too, for the readers of its original text.
+    # @rbs texts: Hash[String, String]
+    # @rbs pages: Hash[String, String]
+    # : (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    def self.files: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
+
     # The template of each such call, by a path that names the file, the
     # line, and the language.
     # @rbs texts: Hash[String, String]

@@ -249,6 +249,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @file_pages: Set[String]
     # @rbs @code_texts: [Hash[String, String], Set[String]]?
     # @rbs @evaluations: Hash[String, Array[String]]
     # @rbs @renamed: Renamed?
@@ -274,6 +275,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
+      @file_pages = Set.new
       @shared_late = Set.new
       @body_signatures = {}
       @contracts = contracts
@@ -623,7 +625,9 @@ module Sigfactory
       texts = @other_texts ||= begin
         texts, apart = code_texts
         found = texts.except(*apart.to_a)
-        found = found.merge(InlineTemplates.texts(found))
+        pages = InlineTemplates.files(found, code_files[1])
+        @file_pages = pages.keys.to_set
+        found = found.merge(InlineTemplates.texts(found), pages)
         renamed = Renamed.new(found, @evaluations)
         @renamed = renamed
         found = renamed.plain(found)
@@ -826,7 +830,7 @@ module Sigfactory
       return texts unless plain?
 
       folders = read.filter_map { |path| path.split("/").first if path.include?("/") }.to_set
-      beside = texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
+      beside = texts.select { |path, _| @file_pages.include?(path) || (path.include?("/") && folders.include?(path.split("/").first)) }
       return beside if beside.size == texts.size
 
       sources = other_texts([]).slice(*read).values + beside.values

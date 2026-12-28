@@ -1,0 +1,1 @@
+- Count calls from ERB files read by `ERB.new(File.read(path))` when inferring constructor arguments and the instance variables they set, even outside a gem’s load path.
