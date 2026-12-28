@@ -1033,7 +1033,7 @@ module Sigfactory
             owner = group.delete_prefix("::")
             if SetUp.helper_stubbed?(sources.values, name, owner, rspec: true, constructor: false)
               next unless definitions && !definitions.include?(name.to_sym) && !definitions.include?(Assigned::Code::UNKNOWN)
-              next unless SetUp.immediate_let?(texts.fetch(path), name)
+              next unless SetUp.plain_examples?(texts.fetch(path), name)
               next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec: true, constructor: false)
             end
 

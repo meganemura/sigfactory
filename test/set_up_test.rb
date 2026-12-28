@@ -30,16 +30,17 @@ class SetUpTest < Minitest::Test
   end
 
   def test_only_an_immediate_helper_argument_can_ignore_prose
-    assert Sigfactory::SetUp.immediate_let?("it { Parcel.label(status) }", "status")
-    refute Sigfactory::SetUp.immediate_let?("def initialize(...); super; change; end; it { Parcel.label(status) }", "status")
-    refute Sigfactory::SetUp.immediate_let?("before { change }; it { Parcel.label(status) }", "status")
+    assert Sigfactory::SetUp.plain_examples?("it { Parcel.label(status) }", "status")
+    refute Sigfactory::SetUp.plain_examples?("it { change { group } }; it { Parcel.label(status) }", "status")
+    refute Sigfactory::SetUp.plain_examples?("def initialize(...); super; change; end; it { Parcel.label(status) }", "status")
+    refute Sigfactory::SetUp.plain_examples?("before { change }; it { Parcel.label(status) }", "status")
     %w[background before around prepare_custom].each do |hook|
       spec = "RSpec.describe Parcel do; #{hook} { change }; it { Parcel.label(status) }; end"
-      refute Sigfactory::SetUp.immediate_let?(spec, "status")
+      refute Sigfactory::SetUp.plain_examples?(spec, "status")
     end
     ["change; Parcel.label(status)", "Parcel.label(change, status)", "other.label(status)",
      "Parcel.label(status); status", "Parcel.label(status()) { change }"].each do |body|
-      refute Sigfactory::SetUp.immediate_let?("it { #{body} }", "status")
+      refute Sigfactory::SetUp.plain_examples?("it { #{body} }", "status")
     end
     ["->(x) { x.extend Enumerable }", "->(x) { x.singleton_class.include Enumerable }"].each do |source|
       files = { "app/views/info.html.erb" => "<p>receive</p>", "app/models/parcel.rb" => source }

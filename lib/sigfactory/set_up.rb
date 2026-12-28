@@ -116,11 +116,13 @@ module Sigfactory
 
     # A hook can be registered under an application-specific name. Only
     # descend through groups whose declarations cannot run such a hook.
-    #: (String) -> bool
-    def self.plain_examples?(text)
+    #: (String, ?String?) -> bool
+    def self.plain_examples?(text, name = nil)
       tree = Trees.of(text)
       return false unless tree.success?
 
+      seen = false
+      literals = Specs.literal_lets(text)
       pending = tree.value.statements.body.dup
       until pending.empty?
         call = pending.pop
@@ -141,44 +143,23 @@ module Sigfactory
           pending.concat(body.body)
         elsif !call.receiver && call.name == :it
           return false unless args.empty? || (args.one? && args.first.is_a?(Prism::StringNode))
+          body = block.body
+          return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+          send = body.body.first
+          return false unless send.is_a?(Prism::CallNode) && send.receiver.is_a?(Prism::ConstantReadNode) && !send.block
+          values = send.arguments&.arguments
+          return false unless values&.one?
+          read = values.first
+          return false unless read.is_a?(Prism::CallNode) && !read.receiver && !read.arguments && !read.block
+          seen = true if read.name.to_s == name
         elsif !call.receiver && call.name == :let
+          return false unless literals.key?(call.location.start_line)
           return false unless args.one? && args.first.is_a?(Prism::SymbolNode)
         else
           return false
         end
       end
-      true
-    end
-
-    # Removing the template fallback must not let a call run on the
-    # example before the helper. Accept only a single direct argument
-    # in a one-statement example, with no earlier receiver expression.
-    #: (String, String) -> bool
-    def self.immediate_let?(text, name)
-      return false unless plain_examples?(text)
-      tree = Trees.of(text)
-      return false unless tree.success?
-
-      calls = Trees.nodes(tree.value).filter_map { _1 if _1.is_a?(Prism::CallNode) }
-      reads = calls.select { _1.name.to_s == name }
-      return false if reads.empty?
-
-      direct = calls.filter_map do |example|
-        next unless example.name == :it && !example.receiver
-        block = example.block
-        next unless block.is_a?(Prism::BlockNode) && !block.parameters
-        body = block.body
-        next unless body.is_a?(Prism::StatementsNode) && body.body.one?
-        call = body.body.first
-        next unless call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::ConstantReadNode) && !call.block
-        args = call.arguments&.arguments
-        next unless args&.one?
-        read = args.first
-        next unless read.is_a?(Prism::CallNode) && !read.receiver && !read.arguments && !read.block
-
-        read
-      end
-      (reads - direct).empty?
+      name.nil? || seen
     end
 
     # Code run outside the example can install a method on the example

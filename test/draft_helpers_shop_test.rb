@@ -224,7 +224,6 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
         FileUtils.mkdir_p(%w[spec app/services app/views/parcels sig/hand])
-        File.write("app/views/parcels/show.html.erb", "<p>Did you receive it?</p><%= 'yes' %>")
         File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(value) = value.to_s\nend\n")
         File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\n")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
@@ -253,6 +252,22 @@ class DraftHelpersShopTest < Minitest::Test
           out.string.lines.grep(/parcel_probe_spec\.rb/)
         end
         assert_empty check.call(":paid | :open")
+        findings = check.call(":open")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:4:/, findings.first)
+
+        File.write("app/views/parcels/show.html.erb", "<p>Did you receive it?</p><%= 'yes' %>")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            let(:status) { :paid }
+            it("labels the payment") { ParcelProbe.label(status) }
+          end
+        RUBY
+        File.rename("sig/hand/parcel_probe.rbs", "original.rbs")
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        assert_empty check.call(":paid")
         findings = check.call(":open")
         assert_equal 1, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:4:/, findings.first)
