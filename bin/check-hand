@@ -1190,6 +1190,24 @@ module CheckHand
     targets
   end
 
+  # Keep the group's generated self only where the last boot wrote it.
+  def example_text(root, path, text)
+    return text unless path.start_with?("spec/")
+    tree = Sigfactory::Trees.of(text)
+    return text unless tree.success?
+
+    lines = text.lines
+    Sigfactory::Specs.groups(tree.value, path).each do |group|
+      file = File.join(root, "sig/sigfactory", Sigfactory::Signatures.path_of(group.name))
+      next unless File.file?(file)
+      rbs = Sigfactory::Inputs.text(file)
+      next unless rbs.lines.any? { _1.start_with?("class ::#{group.name} < ::") }
+
+      lines[group.line - 1] = Sigfactory::Implements.ending(lines.fetch(group.line - 1), "@implements ::#{group.name}")
+    end
+    lines.join
+  end
+
   def draft_helpers(root, dir, project, helpers)
     path = File.join(root, Sigfactory::Workspace::FACTS)
     return unless File.file?(path)
@@ -1218,6 +1236,7 @@ module CheckHand
         notes = Sigfactory::ModuleSelf.notes(text, types)
         written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
       end
+      written = example_text(dir, path, written) if check_tests
       [path, written] unless written == text
     end.to_h
     project.saying_anew(literals) unless literals.empty?

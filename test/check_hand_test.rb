@@ -109,6 +109,22 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_only_a_generated_group_gets_a_note_in_the_draft
+    Dir.mktmpdir do |root|
+      path = "spec/parcel_spec.rb"
+      text = "RSpec.describe Parcel do |group|\n  context 'nested' do\n  end\nend\n"
+      assert_equal text, CheckHand.example_text(root, path, text)
+      owner = Sigfactory::Specs.name(path, 1)
+      file = File.join(root, "sig/sigfactory", Sigfactory::Signatures.path_of(owner))
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "class ::Other < ::Object\nend\n")
+      assert_equal text, CheckHand.example_text(root, path, text)
+      File.write(file, "class ::#{owner} < ::Object\nend\n")
+      expected = text.sub("|group|", "|group| # @implements ::#{owner}")
+      assert_equal expected, CheckHand.example_text(root, path, text)
+    end
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))
