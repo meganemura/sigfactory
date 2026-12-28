@@ -1011,11 +1011,14 @@ module Sigfactory
     def constructor_helpers(facts, workspace, texts)
       files = texts.select { |path, text| path.start_with?("test/") && text.include?("def") }
       callbacks = nil #: bool?
-      setup = lambda do |name|
+      blocks = nil #: bool?
+      setup = lambda do |name, block|
         code = workspace.other_texts([])
         callbacks = SetUp.fixture_callbacks?(code.values) if callbacks.nil?
+        blocks = SetUp.blocks_run?(code) if block && blocks.nil?
+        next false if block && !blocks
         callbacks == true && !SetUp.open_write?(code.values, name, Set.new)
-      end #: ^(String) -> bool
+      end #: ^(String, bool) -> bool
       candidates = files.transform_values { SetUp.helper_values(_1, setup:) }.reject { |_, rows| rows.empty? }
       specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") && (text.include?("create") || text.include?(".new")) }
                    .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }

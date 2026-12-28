@@ -144,8 +144,8 @@ module Sigfactory
 
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
-    #: (String, ?setup: ^(String) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
-    def self.helper_values(text, setup: ->(_) { false })
+    #: (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+    def self.helper_values(text, setup: ->(_, _) { false })
       tree = Trees.of(text)
       return [] unless tree.success?
 
@@ -173,8 +173,7 @@ module Sigfactory
         definitions = Assigned::Code.defined_names(klass).tally
         next if definitions.key?(Assigned::Code::UNKNOWN)
 
-        initial = text.match?(/\bdef\s+@/) ? setup_write(body) : nil
-        initial = nil if initial && !setup.call(initial.name.to_s)
+        initial = text.match?(/\bdef\s+@/) ? setup_write(body, setup) : nil
         body.body.each do |method|
           if method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
             singleton_targets(method, text, initial).each { |name, call| found << [owner, name, call] }
@@ -213,11 +212,21 @@ module Sigfactory
       found
     end
 
+    #: (Prism::Node, blocks: bool) -> Prism::Node?
+    def self.setup_body(node, blocks:)
+      case node
+      when Prism::DefNode then node.body if node.name == :setup && node.receiver.nil? && node.parameters.nil?
+      when Prism::CallNode
+        block = node.block
+        block.body if blocks && node.name == :setup && node.receiver.nil? && node.arguments.nil? && block.is_a?(Prism::BlockNode) && block.parameters.nil?
+      end
+    end
+
     # Between this setup and the first statement of a test, another
     # callback could have changed the object. Only accept a single setup
-    # method beside ordinary test declarations, with no other class code.
-    #: (Prism::StatementsNode) -> Prism::InstanceVariableWriteNode?
-    def self.setup_write(body)
+    # callback beside ordinary test declarations, with no other class code.
+    #: (Prism::StatementsNode, ^(String, bool) -> bool) -> Prism::InstanceVariableWriteNode?
+    def self.setup_write(body, setup)
       others = body.body.reject do |node|
         next false unless node.is_a?(Prism::CallNode) && !node.receiver && node.name == :test
 
@@ -225,13 +234,13 @@ module Sigfactory
         node.block.is_a?(Prism::BlockNode) && args && args.one? && args.first.is_a?(Prism::StringNode)
       end
       method = others.first
-      return unless others.one? && method.is_a?(Prism::DefNode) && !method.receiver && method.name == :setup && !method.parameters
+      return unless others.one? && method
 
-      statements = method.body
+      statements = setup_body(method, blocks: true)
       return unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
       write = statements.body.first
-      write if write.is_a?(Prism::InstanceVariableWriteNode)
+      write if write.is_a?(Prism::InstanceVariableWriteNode) && setup.call(write.name.to_s, method.is_a?(Prism::CallNode))
     end
     private_class_method :setup_write
 
@@ -827,13 +836,7 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Array[[Symbol, Numeric]]
     def first_writes(node)
-      body =
-        case node
-        when Prism::DefNode then node.body if node.name == :setup && node.receiver.nil? && node.parameters.nil?
-        when Prism::CallNode
-          block = node.block
-          block.body if @blocks && node.name == :setup && node.receiver.nil? && node.arguments.nil? && block.is_a?(Prism::BlockNode) && block.parameters.nil?
-        end
+      body = SetUp.setup_body(node, blocks: @blocks)
       return [] unless body.is_a?(Prism::StatementsNode)
 
       body.body.take_while { !leaves?(_1) }.filter_map { [_1.name, place(node, _1.location.end_offset)] if _1.is_a?(Prism::InstanceVariableWriteNode) }

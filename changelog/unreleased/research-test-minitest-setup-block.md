@@ -1,0 +1,1 @@
+- Draft checks also follow an object constructed by an unconditional Minitest setup block when the test immediately replaces a method on it.

@@ -207,6 +207,14 @@ class CheckHandTest < Minitest::Test
               def @from_setup.label = 12
             end
           end
+          class BlockMeterTest < ActiveSupport::TestCase
+            setup do
+              @from_block = ParcelMeter.new
+            end
+            test "overrides the block result" do
+              def @from_block.label = 12
+            end
+          end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
@@ -217,10 +225,11 @@ class CheckHandTest < Minitest::Test
           CheckHand.run(dir, out, StringIO.new)
           findings = out.string.lines.grep(/test\/parcel_meter_test\.rb:/)
           if type == "String"
-            assert_equal 3, findings.size, findings.join
+            assert_equal 4, findings.size, findings.join
             assert_match(/parcel_meter_test\.rb:5:/, findings.first)
             assert_match(/parcel_meter_test\.rb:7:/, findings[1])
-            assert_match(/parcel_meter_test\.rb:13:/, findings.last)
+            assert_match(/parcel_meter_test\.rb:13:/, findings[2])
+            assert_match(/parcel_meter_test\.rb:21:/, findings.last)
           else
             assert_empty findings
           end

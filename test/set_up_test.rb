@@ -96,9 +96,15 @@ class SetUpTest < Minitest::Test
         def @order.status = 1
       end
     RUBY
-    read = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(name) { name == "@order" }) }
+    read = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(name, block) { !block && name == "@order" }) }
     assert_equal ["@order"], read.call(body).map { _1[1] }
     assert_empty Sigfactory::SetUp.helper_values(in_class(body))
+    callback = body.sub("def setup", "setup do")
+    assert_empty read.call(callback)
+    allowed = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(name, block) { block && name == "@order" }) }
+    assert_equal ["@order"], allowed.call(callback).map { _1[1] }
+    assert_empty allowed.call(callback.sub("setup do", "setup if: :ready? do"))
+    assert_empty allowed.call(callback.sub("setup do", "setup do |test|"))
     [body.sub("Order.new", "Order.new if ready"), body.sub("def @", "reload; def @"),
      body.sub("Order.new", "Order.new; reset"), body + "setup { reset }\n",
      body + "def after_setup = reset\n", body + "test('other') { @order = nil }\n",
