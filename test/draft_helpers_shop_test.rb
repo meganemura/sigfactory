@@ -170,12 +170,18 @@ class DraftHelpersShopTest < Minitest::Test
         findings = check.call("String")
         assert_equal 1, findings.size, findings.join
         assert_match(/parcel_meter_test\.rb:5:/, findings.first)
-        inherited = File.expand_path("probes/minitest-helpers/inherited_setup.rb", __dir__)
-        File.write("test/parcel_meter_test.rb", File.read(inherited), mode: "a")
-        FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
-        _, _, err = Shop.sigfactory(dir, "rbs")
-        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-        assert_empty check.call("String")
+        original = File.read("test/parcel_meter_test.rb")
+        %w[singleton_setup inherited_setup].each do |name|
+          probe = File.expand_path("probes/minitest-helpers/#{name}.rb", __dir__)
+          File.write("test/parcel_meter_test.rb", original + File.read(probe))
+          FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
+          _, _, err = Shop.sigfactory(dir, "rbs")
+          assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+          # The checker can already warn about the singleton definitions.
+          baseline = check.call("untyped")
+          assert_empty baseline.grep(/parcel_meter_test\.rb:5:/)
+          assert_equal baseline, check.call("String")
+        end
       end
     end
   end

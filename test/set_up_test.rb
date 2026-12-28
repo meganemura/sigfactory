@@ -64,6 +64,13 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
   end
 
+  def test_shared_callbacks_and_singleton_definitions_can_replace_a_helper
+    refute Sigfactory::SetUp.changes_lookup?(in_class("setup { regular }"))
+    assert Sigfactory::SetUp.changes_lookup?("class ActiveSupport::TestCase; setup { install }; end")
+    assert Sigfactory::SetUp.changes_lookup?("module Helpers; def setup; def self.count = 'ok'; end; end")
+    assert Sigfactory::SetUp.changes_lookup?("class << self; def count = 'ok'; end")
+  end
+
   def test_only_decimal_integer_literals_can_be_copied_to_a_signature
     read = ->(expr) { Sigfactory::SetUp.helper_values(in_class("def count = #{expr}\n")) }
     %w[0 12 -3].each { |expr| assert_equal [expr], read.call(expr).map { _1.last.slice } }

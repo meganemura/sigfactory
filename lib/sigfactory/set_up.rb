@@ -144,12 +144,26 @@ module Sigfactory
       count == 1
     end
 
-    # Include symbols and strings: the operation may be passed to
-    # public_send or obtained as a Method before the test starts.
+    # A setup on the shared base runs on each concrete instance. A
+    # singleton definition there wins over the helper in the subclass,
+    # whether installed directly or through a module or a bound method.
     #: (String) -> bool
     def self.changes_lookup?(text)
-      text.match?(/\b(?:extend|prepend|extend_object|singleton_class|define_singleton_method|class_eval|module_eval|instance_eval|eval)\b/) ||
-        text.match?(/\b(?:include|send|__send__|public_send|method|public_method)\b/) && text.match?(/\b(?:TestCase|setup|before_setup|after_setup)\b/)
+      return true if text.match?(/\b(?:extend|prepend|extend_object|singleton_class|define_singleton_method|class_eval|module_eval|instance_eval|eval)\b/)
+      return true if text.match?(/\b(?:include|send|__send__|public_send|method|public_method)\b/) && text.match?(/\b(?:TestCase|setup|before_setup|after_setup)\b/)
+      return false unless text.match?(/\b(?:def|class|TestCase)\b/)
+
+      tree = Trees.of(text)
+      !tree.success? || Trees.nodes(tree.value).any? do |node|
+        case node
+        when Prism::SingletonClassNode then true
+        when Prism::DefNode then !node.receiver.nil?
+        when Prism::ClassNode
+          node.constant_path.slice.split("::").last == "TestCase" &&
+            node.slice.match?(/\b(?:setup|before_setup|after_setup|initialize|run|set_callback)\b/)
+        else false
+        end
+      end
     end
 
     # Keep exact nil and decimal integer literals, and the result of a

@@ -64,8 +64,9 @@ module Sigfactory
     # : (Array[String], String) -> bool
     def self.single_helper_owner?: (Array[String], String) -> bool
 
-    # Include symbols and strings: the operation may be passed to
-    # public_send or obtained as a Method before the test starts.
+    # A setup on the shared base runs on each concrete instance. A
+    # singleton definition there wins over the helper in the subclass,
+    # whether installed directly or through a module or a bound method.
     # : (String) -> bool
     def self.changes_lookup?: (String) -> bool
 
