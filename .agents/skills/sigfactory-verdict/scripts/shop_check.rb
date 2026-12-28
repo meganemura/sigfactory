@@ -16,6 +16,8 @@
 # The head is this checkout, and --base one that bin/worktree made.
 #
 # It says nothing of Ruby. Run the lines too, in the copy that --keep leaves.
+# The Shop's bundle must be installed for each checkout. A folder takes half a
+# minute for both, and the first of a new checkout two minutes.
 
 require "fileutils"
 require "open3"
@@ -43,6 +45,8 @@ end
 
 check(*ARGV.drop(1)) if ARGV.first == "--in"
 
+# A run that is cut off keeps the folders it finished.
+$stdout.sync = true
 options = { config: "Sigfactory.infer_types = true", without: [] }
 folders = OptionParser.new do |parser|
   parser.on("--base CHECKOUT") { options[:base] = File.expand_path(_1) }

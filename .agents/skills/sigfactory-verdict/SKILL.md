@@ -17,15 +17,15 @@ Look for the whole class, not the first case. A repair of one spelling comes bac
 ## Work
 
 1. Read `git diff BASE...HEAD` in full, before the description and the tests. `ruby bin/lane --diff BASE HEAD` says whether it is judged at all.
-2. Write one sentence for each thing the change now types, accepts, or stops reporting: "this is right unless ...". A text that is searched for a name, a list of forms, and an order of events are each such a sentence.
-3. Take each sentence through [the attacks](references/attacks.md), and write the cases in one file, 20 or more at a time ([the form](../../../test/probes/README.md)). Two controls stand beside them: one that is typed on the head, or the file shows nothing, and the thing the change compares itself to, where it says "as X does".
-4. Run them on both revisions: `bundle exec bin/probe --ref HEAD --base BASE CASES.rb` prints only the rows that differ, so run it once without `--base` too. Where the change moves a finding of `check` and no type, `scripts/shop_check.rb` compares the lines. For the rest, run the command or call the changed method, on both.
+2. Write one sentence for each thing the change now types, accepts, or stops reporting: "this is right unless ...". A text that is searched for a name, a list of forms, and an order of events are each such a sentence. Write them for the whole diff first, and give each one a case before you go deep into any.
+3. Take each sentence through [the attacks](references/attacks.md), and write the cases, for a type 20 or more in one file ([the form](../../../test/probes/README.md)). Two controls stand beside them: one that is typed on the head, or the file shows nothing, and the thing the change compares itself to, where it says "as X does".
+4. Run them on both revisions: `bundle exec bin/probe --ref HEAD --base BASE CASES.rb` prints only the rows that differ, so run it once without `--base` too. Where the change moves a finding of `check` and no type, `scripts/shop_check.rb` compares the lines. It runs about five folders at a time, so screen the spellings first by calling the changed method itself. For a tool, call it with each input, and look for every other caller of what it promises.
 5. For each witness, try its nearest neighbors, then cut it down. Say whether the base has it too.
-6. Decide. HOLD on a new wrong type, a finding that is lost, right code that is now refused, or a tool that says less than is true, and where you are not sure. Say which sentence is false, one witness for each way it fails, and the narrowest rule that would close them all. Where the code lists what is dangerous, that is most often a list of what is known to be harmless.
+6. Decide. HOLD on a new wrong type, a finding that is lost, right code that is now refused, or a tool that says less than is true, and where you are not sure. A finding lost only in code that nobody would write goes into the report and is no HOLD; a wrong type is one however odd the code. Say which sentence is false, one witness for each way it fails, and the narrowest rule that would close them all. Where the code lists what is dangerous, that is most often a list of what is known to be harmless.
 
 ## Evidence
 
-The report starts with `Head: SHA` and `Base: SHA`, then the Ruby and the checker, what was tried and held, and what was not tried. The cases that ran stand in a fenced block, controls too, so that whoever merges can run them again. `bin/lane` refuses a report without these.
+The report starts with the plain lines `Head: SHA` and `Base: SHA`, both in full, then the Ruby and the checker, what was tried and held, and what was not tried. The cases that ran stand in a fenced block, controls too, so that whoever merges can run them again. `bin/lane` refuses a report without these.
 A witness ran. An example that was only read is a question, marked so. For leaks compare `sigfactory assumed --leaks --json` with the flows seen, false positives included.
 
 ## Constraints
