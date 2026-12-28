@@ -13,7 +13,7 @@ module LeanToRuby
       @layouts.each do |type, variants|
         variants.each do |name, fields|
           constant = name.delete_prefix(@scope).delete_suffix(".mk").split(".").map { _1.sub(/\A./, &:upcase) }.join
-          raise Unsupported, constant unless /\A[A-Z]\w*\z/.match?(constant)
+          validate_constant!(constant)
           @constructors[name] = [constant, fields.map { "field_#{snake(_1)}" }, type]
         end
       end
@@ -28,7 +28,7 @@ module LeanToRuby
     end
 
     def generate(namespace)
-      raise Unsupported, namespace unless /\A[A-Z]\w*\z/.match?(namespace)
+      validate_constant!(namespace)
       @lines = ["# frozen_string_literal: true", "# Generated from Lean. Do not edit.", "", "module #{namespace}"]
       @depth = 1
       line "Some = ::Data.define(:value)"
@@ -56,6 +56,10 @@ module LeanToRuby
     end
 
     private
+
+    def validate_constant!(name)
+      raise Unsupported, name unless /\A[A-Z]\w*\z/.match?(name) && !%w[BEGIN END].include?(name)
+    end
 
     def snake(s)
       id = s.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase

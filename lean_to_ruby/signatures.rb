@@ -3,6 +3,7 @@
 module LeanToRuby
   class Graph
     def signatures(namespace, aliases: {})
+      validate_constant!(namespace)
       @aliases = aliases.dup
       @layouts.each_key { |name| @aliases[name] = "layout_" + snake(name.delete_prefix(@scope).tr(".", "_")) }
       unique!(@layouts.keys.map { @aliases.fetch(_1) } + ["option"])

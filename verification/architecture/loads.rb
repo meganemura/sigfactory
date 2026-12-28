@@ -58,13 +58,31 @@ module LoadBoundaries
     end
   end
 
+  LOADERS = %w[require require_relative load autoload].freeze
+  INDIRECT = %i[send __send__ public_send method public_method singleton_method instance_method
+                public_instance_method alias_method module_function].freeze
+
+  def loader_reference?(node)
+    return false unless INDIRECT.include?(node.name)
+
+    node.arguments&.arguments&.any? do |arg|
+      name = arg.is_a?(Prism::SymbolNode) ? arg.unescaped : literal(arg)
+      LOADERS.include?(name)
+    end
+  end
+
   def violation(path, source)
     tree = Prism.parse(source, filepath: path)
     raise "Cannot parse #{path}" unless tree.success?
 
     from = path.delete_suffix(".rb")
     tree.value.breadth_first_search do |node|
-      next false unless node.is_a?(Prism::CallNode) && %i[require require_relative load autoload].include?(node.name)
+      if node.is_a?(Prism::AliasMethodNode)
+        next LOADERS.include?(node.old_name.unescaped)
+      end
+      next false unless node.is_a?(Prism::CallNode)
+      next true if loader_reference?(node)
+      next false unless LOADERS.include?(node.name.to_s)
       next false unless node.arguments
       name = literal(node.arguments.arguments[node.name == :autoload ? 1 : 0])
       if from.start_with?("lean_to_ruby/")
@@ -110,6 +128,10 @@ module LoadBoundaries
     library = ['autoload :LeanToRuby, "lean_to_ruby/graph"', 'require(*["lean_to_ruby/graph"])',
                'require(+"lean_to_ruby/graph")', 'require(-"lean_to_ruby/graph")',
                'require("lean_to_ruby/graph".freeze)']
+    library.concat ['send(:require, "lean_to_ruby/graph")', '__send__("require", "lean_to_ruby/graph")',
+                    'Kernel.public_send(:require, "lean_to_ruby/graph")', 'method(:require).call("lean_to_ruby/graph")',
+                    '["lean_to_ruby/graph"].each(&method(:require))', 'Kernel.method(:require)["lean_to_ruby/graph"]',
+                    'alias fetch_file require']
     library.each { |source| abort "Missed library load" unless violation("lib/sigfactory/trees.rb", source) }
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')

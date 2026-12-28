@@ -41,3 +41,7 @@ Shop.packed instantiates the result variable in a stored function at
 another function type. The compiler must refuse the change of arity.
 Check autoload and dynamically wrapped requires on both sides of the
 compiler boundary with the architecture test.
+
+The standalone example also rejects BEGIN and END for constructors
+and module names. The architecture controls cover loader references
+through send, Method objects, block forwarding and alias.

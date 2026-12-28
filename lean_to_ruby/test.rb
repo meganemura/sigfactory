@@ -106,3 +106,16 @@ begin
 rescue LeanToRuby::Unsupported => error
   raise unless error.message == "function type argument"
 end
+
+%w[BEGIN END].each do |name|
+  graph = LeanToRuby::Graph.new("Shop", [], [])
+  [-> { graph.generate(name) }, -> { graph.signatures(name) },
+   -> { LeanToRuby::Graph.new("Shop", [["Shop.#{name}", [["Shop.#{name}.mk", [], []]]]], []) }].each do |attempt|
+    begin
+      attempt.call
+      raise "reserved constant accepted"
+    rescue LeanToRuby::Unsupported
+      next
+    end
+  end
+end
