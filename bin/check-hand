@@ -1494,6 +1494,10 @@ module CheckHand
   def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
     return unless read.is_a?(Prism::CallNode) && !read.block && !read.safe_navigation?
     target = read.receiver
+    if local && (target.is_a?(Prism::ConstantReadNode) || target.is_a?(Prism::ConstantPathNode))
+      saved = local
+      local = nil
+    end
     if local
       return unless local.is_a?(Prism::LocalVariableWriteNode) && local.depth.zero?
       return unless target.is_a?(Prism::LocalVariableReadNode) && target.depth.zero? && target.name == local.name
@@ -1600,14 +1604,15 @@ module CheckHand
     return if indirect && !yield("::#{owner}", read.name, name.unescaped)
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
-      value = values.fetch(index)
+      source = values.fetch(index)
+      value = saved ? assigned_stub_value(saved, source) : source
       actual = stub_value(value)
       next unless actual && excludes_stub?(type, actual, value)
 
       if consumer
-        return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{stub_description(value, actual)} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
+        return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{source.location.start_line} passes #{stub_description(value, actual)} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
       end
-      return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+      return "#{path}:#{source.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
     end
     nil
   end

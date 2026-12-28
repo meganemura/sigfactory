@@ -17,6 +17,7 @@ class DraftHelpersShopTest < Minitest::Test
         FileUtils.mkdir_p(%w[spec app/services sig/hand])
         File.write("app/services/parcel_probe.rb", <<~RUBY)
           class ParcelProbe
+            def self.status = "paid"
             def label = "paid"
             def format_label
               value = label
@@ -59,12 +60,28 @@ class DraftHelpersShopTest < Minitest::Test
               allow(parcel).to receive(:label).and_return("paid")
               parcel.format_label
             end
+            it "returns the immediately assigned value" do
+              status = nil
+              allow(ParcelProbe).to receive(:status).and_return(status)
+              ParcelProbe.status
+            end
+            it "returns a compatible saved string" do
+              status = "paid"
+              allow(ParcelProbe).to receive(:status).and_return(status)
+              ParcelProbe.status
+            end
+            it "changes the saved value" do
+              status = nil
+              status = "paid"
+              allow(ParcelProbe).to receive(:status).and_return(status)
+              ParcelProbe.status
+            end
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
         check = lambda do |type|
-          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def label: () -> #{type}\n  def format_label: () -> String\nend\n")
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.status: () -> #{type}\n  def label: () -> #{type}\n  def format_label: () -> String\nend\n")
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
@@ -72,8 +89,9 @@ class DraftHelpersShopTest < Minitest::Test
         end
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 2, findings.size, findings.join
-        assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe#label.*nil.*String/, findings.last)
+        assert_equal 3, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe#label.*nil.*String/, findings[1])
+        assert_match(/parcel_probe_spec\.rb:30: Review ::ParcelProbe\.status.*nil.*String/, findings.last)
         assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe#label.*nil.*String/, findings.first)
       end
     end

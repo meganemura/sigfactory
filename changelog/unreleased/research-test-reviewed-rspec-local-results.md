@@ -1,0 +1,1 @@
+- Draft checks follow a literal assigned immediately before an RSpec class method stub that returns the saved value.
