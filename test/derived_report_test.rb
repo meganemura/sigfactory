@@ -58,6 +58,31 @@ class DerivedReportTest < Minitest::Test
     end
   end
 
+  def test_line_premises_are_separate_and_opt_in
+    refute_equal 0, @cli.run(%w[assumed --line-premises])
+    Dir.mktmpdir do |root|
+      %w[lib config sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "shop.gemspec"), "Gem::Specification.new { |s| s.name = 'shop' }")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      File.write(File.join(root, "Steepfile"), "target :lib do\n  signature 'sig'\n  check 'lib'\nend\n")
+      File.write(File.join(root, "lib/shop.rb"), "class Cart; def price; 7; end; end\nunknown_call\n")
+      report = lambda do |*args|
+        output = StringIO.new
+        cli = Sigfactory::CLI.new(root: root, stdout: output, stderr: @error)
+        assert_equal 0, cli.run(["assumed", "--derived", *args]), @error.string
+        output.string
+      end
+      rows = report.call("--line-premises", "--json").lines.map { JSON.parse(_1) }
+      assert_equal [nil, nil, true, true], rows.map { _1["conditional"] }
+      assert_equal [0, 1], rows[1].fetch_values("same", "total")
+      assert_equal [1, 1], rows[3].fetch_values("same", "total")
+      assert_equal ["H_line_preserves_types:lib/shop.rb:2"], rows[3]["hypotheses"]
+      assert_includes report.call("--line-premises"), "H_line_preserves_types:lib/shop.rb:2"
+      assert_equal rows.first(2), report.call("--json").lines.map { JSON.parse(_1) }
+      assert_empty Dir.glob(File.join(root, "sig/**/*.rbs"))
+    end
+  end
+
   def test_other_modes_cannot_be_combined
     %w[--roots --leaks --preview --with-inputs cart.rb].each do |arg|
       refute_equal 0, @cli.run(["assumed", "--derived", arg])

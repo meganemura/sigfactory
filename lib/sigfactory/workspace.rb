@@ -5983,6 +5983,28 @@ module Sigfactory
 
     attr_reader :inference_round #: Integer?
     attr_reader :core_observations #: Array[CoreObservations::Row]?
+    # @rbs @line_observations: Array[CoreObservations::Row]?
+
+    # Scope the extra comparison to one explicit report, even if writing fails.
+    #: () { () -> void } -> Array[CoreObservations::Row]
+    def with_line_premises
+      earlier = @line_observations
+      extra = [] #: Array[CoreObservations::Row]
+      @line_observations = extra
+      yield
+      extra
+    ensure
+      @line_observations = earlier
+    end
+
+    #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) -> void
+    def observe_core(variables, methods, texts)
+      @core_observations = CoreObservations.collect(variables, methods, texts)
+      if (extra = @line_observations)
+        extra.replace(CoreObservations.collect(variables, methods, texts, line_premises: true))
+      end
+    end
+
     attr_writer :round_progress #: RbsProgress?
 
     # What the rules said of the written lines in a settle with judged.
@@ -6097,7 +6119,7 @@ module Sigfactory
       calls = module_calls(project.checked_files)
       if key && (kept = decisions(key))
         sources_for_check = checked.to_h { |path| [path, code_text(path)] }
-        @core_observations = CoreObservations.collect(kept.variables, kept.methods, by_own_names(sources_for_check))
+        observe_core(kept.variables, kept.methods, by_own_names(sources_for_check))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -7386,7 +7408,7 @@ module Sigfactory
       decisions = Workspace.answering_views(decisions, asked_of_views)
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
       # Compare the same final decisions on cold runs and cache hits.
-      @core_observations = CoreObservations.collect(decisions.variables, decisions.methods, texts)
+      observe_core(decisions.variables, decisions.methods, texts)
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.

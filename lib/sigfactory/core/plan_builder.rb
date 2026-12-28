@@ -177,7 +177,7 @@ module Sigfactory
                          "new_name" => al.new_name.to_s, "old_name" => al.old_name.to_s }
         end
         all_havocs.each do |h|
-          top_level << { "tag" => "havoc", "reason" => h.reason.to_s }
+          top_level << expr_to_json(h, find)
         end
 
         {

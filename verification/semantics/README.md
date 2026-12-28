@@ -117,3 +117,17 @@ A line is a distinct starting line in that ordered input. Multiple markers
 can share one line. Counts by kind can overlap across kinds. Parse failure
 invalidates a measurement. Totals describe the translator's input, which
 can differ from the files on disk. No new premise is enabled by the count.
+
+### Conditional line comparisons
+
+Run `sigfactory assumed --derived --line-premises` to repeat the comparison
+on the same decisions. The first pair of rows is unchanged. With `--json`,
+the next pair has `conditional: true` and lists shared hypotheses once per
+rule. The matrix repeats each of its three settings with this option.
+
+Each name `H_line_preserves_types:path:line` assumes that all opaque steps
+represented at that source line preserve the typing assumptions. Their
+return values remain unknown. Multiple steps on a line share the name.
+A missing location, parse failure or unresolved superclass stays opaque.
+No line premise is proved here. A conditional match must never be counted
+as an unconditional match or used to change the signatures.

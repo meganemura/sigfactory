@@ -25,7 +25,7 @@ module MeasureDerived
     end
   end
 
-  def summarize(rows, gamma, seconds)
+  def summarize(rows, gamma, seconds, line_premises: false)
     %w[ivar result].map do |rule|
       items = rows.select { _1.rule == rule }
       positive = items.select(&:derived)
@@ -34,7 +34,7 @@ module MeasureDerived
 
         item.hypotheses.empty? ? "none" : "named"
       end
-      { rule:, gamma:, total: items.size, derived: positive.size, reasons: items.map(&:reason).tally,
+      { rule:, gamma:, line_premises:, assumed_lines: items.flat_map(&:hypotheses).uniq.count { _1.start_with?("H_line_preserves_types:") }, total: items.size, derived: positive.size, reasons: items.map(&:reason).tally,
         dependencies: dependencies.tally, comparison_seconds_for_both_rules: seconds }
     end
   end
@@ -57,11 +57,11 @@ module MeasureDerived
           named = %w[H_lib_ivar_frame H_lib_block_self H_rails_generated]
           unreadable << Unreadable.count(texts)
           unreadable << Unreadable.count(texts, hypotheses: named, rails_generated:)
-          [named, named + ["H_checker_site"]].each do |gamma|
+          [[], named, named + ["H_checker_site"]].product([false, true]).drop(1).each do |gamma, line_premises|
             started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             sites = gamma.include?("H_checker_site") ? MeasureDerived.sites_for(texts, site_types) : {}
-            conditional = super(variables, methods, texts, hypotheses: gamma, rails_generated:, sites:)
-            events.concat MeasureDerived.summarize(conditional, gamma, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+            conditional = super(variables, methods, texts, hypotheses: gamma, rails_generated:, sites:, line_premises:)
+            events.concat MeasureDerived.summarize(conditional, gamma, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, line_premises:)
           end
         end
         rows
@@ -79,7 +79,7 @@ module MeasureDerived
     status = Sigfactory::CLI.new.run(["rbs"])
     duration = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
     abort "rbs failed" unless status.zero?
-    abort "Unexpected comparison count" unless events.size == { "off" => 1, "on" => 2, "matrix" => 6 }.fetch(mode)
+    abort "Unexpected comparison count" unless events.size == { "off" => 1, "on" => 2, "matrix" => 12 }.fetch(mode)
     warn JSON.generate(mode:, rbs_seconds: duration, unreadable:, events:)
   end
 end

@@ -29,8 +29,8 @@ module Sigfactory
       def members: () -> [ :rule, :owner, :name, :existing, :derived, :reason, :hypotheses, :sites ]
     end
 
-    # : (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]]) -> Array[Row]
-    def self.collect: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [ String, String ]]) -> Array[Row]
+    # : (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]], ?line_premises: bool) -> Array[Row]
+    def self.collect: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [ String, String ]], ?line_premises: bool) -> Array[Row]
 
     def self.typed: (untyped items) -> untyped
 
