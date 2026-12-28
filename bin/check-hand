@@ -110,7 +110,61 @@ module CheckHand
     names
   end
 
+  # A call on a new record can reach the generated _Unsaved interface
+  # before the class. Keep the interface's own result and block. Only
+  # fill open keyword slots with the same name and requiredness.
+  def draft_keywords(hand)
+    found = {}
+    hand.each do |path, text|
+      declarations(path, text) do |(owner, kind, name), _, member|
+        next unless kind == :instance && member.is_a?(RBS::AST::Members::MethodDefinition)
+        next unless member.overloads.one?
+
+        function = member.overloads.first.method_type.type
+        next unless function.is_a?(RBS::Types::Function)
+        next if function.required_keywords.empty? && function.optional_keywords.empty?
+
+        found[[owner, name]] = function
+      end
+    end
+    found
+  end
+
+  def unsaved_keywords(text, keywords)
+    return text if keywords.empty? || !text.include?("::_Unsaved")
+
+    edits = {}
+    RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Interface).each do |node|
+      owner = node.name.to_s.delete_suffix("::_Unsaved")
+      next if owner == node.name.to_s
+
+      node.members.grep(RBS::AST::Members::MethodDefinition).each do |member|
+        draft = keywords[[owner, member.name]]
+        next unless draft && member.overloads.one?
+
+        current = member.overloads.first.method_type.type
+        next unless current.is_a?(RBS::Types::Function)
+
+        [[current.required_keywords, draft.required_keywords],
+         [current.optional_keywords, draft.optional_keywords]].each do |original, written|
+          original.each do |key, parameter|
+            type = written[key]&.type
+            next unless parameter.type.is_a?(RBS::Types::Bases::Any) && type
+            next if Sigfactory::OpenType.untyped?(type)
+
+            at = parameter.type.location
+            edits[at.start_pos...at.end_pos] = type.to_s
+          end
+        end
+      end
+    end
+    copy = text.dup
+    edits.sort_by { |range, _| -range.begin }.each { |range, type| copy[range] = type }
+    copy
+  end
+
   def mirror(root, dir, hand, names = draft_names(hand), writers: nil, links: nil)
+    keywords = draft_keywords(hand)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
@@ -118,6 +172,7 @@ module CheckHand
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
       text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:, links:) }
+      text = unsaved_keywords(text, keywords) if path.start_with?("sig/sigfactory/")
       File.write(target, text)
     end
   end
@@ -1186,7 +1241,97 @@ module CheckHand
     found
   end
 
-  def check_project(root, dir, hand, stores, err)
+  def module_receivers(root, dir, project, files, workspace, facts)
+    return {} unless facts
+
+    declared = Sigfactory::Declarations.read(dir, project.libraries(Sigfactory::CLI::SIGNATURE))
+    outlines = workspace.outlines(facts, project.checked_files)
+    texts = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    mixed = texts.values.flat_map { Sigfactory::Outline.mixed_at_top(_1, %w[include extend prepend]) }
+    types = Sigfactory::Signatures.mixed_selves(facts, declared, outlines, workspace.contracts, mixed)
+    types.merge(Sigfactory::Signatures.module_selves(facts, declared, outlines, workspace.contracts))
+  end
+
+  # A saved return type can still appear in the inventory after its
+  # supporting body stops producing a type. Compare only unchanged defs
+  # outside the handwritten declarations and report the observed change.
+  def lost_bodies(before, after, draft, saved)
+    known = before.to_h { |row| [[row.path, row.line, row.owner, row.name, row.singleton], row] }
+    typed = nil
+    after.filter_map do |row|
+      next unless row.owner && [row.body, *row.returns].include?("untyped")
+      next if draft.include?([row.owner, row.singleton ? :singleton : :instance, row.name.to_sym])
+
+      old = known[[row.path, row.line, row.owner, row.name, row.singleton]]
+      next unless old && ![old.body, *old.returns].include?("untyped")
+
+      key = "#{row.owner.delete_prefix("::")}#{row.singleton ? "." : "#"}#{row.name}"
+      typed ||= Sigfactory::Stats.typed_method_keys(saved.select { |path, _| path.start_with?("sigfactory/") }.values)
+      next unless typed.include?(key)
+
+      "#{row.path}:#{row.line}: #{key} still has a generated signature, but the checker lost a return type in its body. " \
+        "Check the edited calls it returns and confirm the result after regeneration."
+    end
+  end
+
+  # If a draft gives a previously untyped write a type, a mailer's
+  # templates can start reporting calls even when no signature of the
+  # view was edited. Follow the same write and render decisions once.
+  def mailer_writes(root, dir, files, assignments, previous, facts, unsettled)
+    old = previous.group_by { [_1.owner, _1.name] }
+    changed = assignments.filter_map do |write|
+      key = [write.owner, write.name]
+      next if write.singleton || !write.owner || write.type == "untyped"
+      next unless old.fetch(key, []).any? { _1.type == "untyped" }
+
+      key
+    end.to_set
+    return false if changed.empty?
+
+    workspace = Sigfactory::Workspace.new(root)
+    return false unless facts&.check_templates
+
+    mailers = facts.namespaces.select { !_1.mailer_actions.empty? }.to_set { "::#{_1.name}" }
+    changed.select! { |owner, _| mailers.include?(owner) }
+    return false if changed.empty?
+
+    rows = Sigfactory::Results.variables(assignments)
+    texts = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    views = workspace.view_variables(texts, facts)
+    rows += views.variables(rows, assignments) if views
+    additions = rows.filter_map do |row|
+      next unless row.type && changed.include?([row.owner.delete_prefix(Sigfactory::Templates::VIEWS), row.name])
+
+      [[row.owner, :ivar, row.name.to_sym], row.type]
+    end.to_h
+    return false if additions.empty?
+
+    Dir.glob("sig/**/*.rbs", base: dir).each do |path|
+      declarations(path, Sigfactory::Inputs.text(File.join(dir, path)), draft: true) { |key, _| additions.delete(key) }
+    end
+    return false if additions.empty?
+
+    # A later round can discard element types when a collection escapes.
+    # No collection flow was proved here. Keep the actual draft intact
+    # and leave those additional variables for the final check.
+    collections = Sigfactory::Widened.new
+    additions.delete_if do |(owner, _, name), type|
+      next false unless type.match?(/::(?:Array|Hash|Set)\[/) && !collections.wide?(type)
+
+      unsettled << [owner.delete_prefix(Sigfactory::Templates::VIEWS), name]
+      true
+    end
+    return false if additions.empty?
+
+    body = additions.map { |(owner, _, name), type| "class #{owner}\n  #{name}: #{type}\nend\n" }
+    folder = Dir.mktmpdir("preview", File.join(dir, "sig/sigfactory"))
+    File.write(File.join(folder, "mailers.rbs"), body.join)
+    # Only the view decisions know which variables stay unchanged while
+    # rendering. Read them through locals as the full check does.
+    Sigfactory::ViewVariables.nilable(rows.select { additions.key?([_1.owner, :ivar, _1.name.to_sym]) })
+  end
+
+  def check_project(root, dir, hand, stores, err, snapshot, locals: {})
     project = Sigfactory::Project.open(dir)
     # A short Steepfile can omit standard libraries the app loaded.
     # Read the last boot's list as check does, without booting again.
@@ -1203,11 +1348,22 @@ module CheckHand
       return nil
     end
     project.exact_joins(true)
-    # The temporary project links source directories. Make literal
+    workspace = Sigfactory::Workspace.new(root)
+    if snapshot&.check_templates
+      pages = Sigfactory::Templates.read(snapshot, workspace.contracts) + Sigfactory::Templates.routes(snapshot)
+      available = pages.select { File.file?(File.join(root, _1.path)) }
+      err.puts "Skipped #{pages.size - available.size} missing template or route files." unless pages.size == available.size
+      project.templating(available)
+      project.view_locals(locals) unless locals.empty?
+    end
+    types = module_receivers(root, dir, project, files, workspace, snapshot)
+    # The temporary project links source directories. Make receiver and literal
     # edits visible even to checkers whose globs skip these links.
     literals = files.filter_map do |path|
       text = Sigfactory::Inputs.text(File.join(root, path))
       written = Sigfactory::Project.literal_calls(text)
+      notes = Sigfactory::ModuleSelf.notes(text, types)
+      written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
       [path, written] unless written == text
     end.to_h
     project.saying_anew(literals) unless literals.empty?
@@ -1233,7 +1389,7 @@ module CheckHand
 
   # Compare the same Ruby sources and switches. A saved sig tree already
   # contains its own hand declarations, so do not overlay today's draft.
-  def baseline(root, saved, stores, err)
+  def baseline(root, saved, stores, err, snapshot)
     unless Dir.glob("sigfactory/**/*.rbs", base: saved).any?
       err.puts "Expected a saved copy of sig/ including sigfactory/."
       return
@@ -1248,8 +1404,31 @@ module CheckHand
         FileUtils.cp(File.join(saved, path), target)
       end
       hand = Sigfactory::Declarations.app_files(dir).to_h { [_1, nil] }
-      checked = check_project(root, dir, hand, stores, err)
-      checked && checked[4] + checked[5]
+      checked = check_project(root, dir, hand, stores, err, snapshot)
+      checked && [checked[4] + checked[5], checked[3], checked.first.results(checked[1])]
+    end
+  end
+
+  # Compare before overlaying any draft members. The generator can
+  # overwrite marked files and refuses unfamiliar files in its directory.
+  def generated_edits(root, saved)
+    paths = Dir.glob("sigfactory/**/*.rbs", base: File.join(root, "sig"))
+    (paths | Dir.glob("sigfactory/**/*.rbs", base: saved)).sort.filter_map do |path|
+      current = File.join(root, "sig", path)
+      prior = File.join(saved, path)
+      unless File.file?(current)
+        next "sig/#{path}: missing since the snapshot. Restore the generated copy before comparing the draft."
+      end
+      next if File.file?(prior) && FileUtils.compare_file(current, prior)
+
+      text = File.binread(current)
+      effect = if text.empty? || text.start_with?(Sigfactory::Signatures::MARK)
+                 "regeneration can replace or remove this file"
+               else
+                 "regeneration refuses unmarked files here"
+               end
+      "sig/#{path}: changed inside generated signatures since the snapshot; #{effect}. " \
+        "Keep handwritten declarations in sig/hand/ and restore the generated copy before comparing."
     end
   end
 
@@ -1257,9 +1436,19 @@ module CheckHand
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
              "Run sigfactory rbs, check and assumed --leaks before accepting changes."
+    if saved && Dir.glob("sigfactory/**/*.rbs", base: saved).any?
+      edits = generated_edits(root, saved)
+      edits.each { out.puts _1 }
+      return 2 unless edits.empty?
+    end
     unless File.file?(File.join(root, "Steepfile")) && Dir.glob("sig/sigfactory/**/*.rbs", base: root).any?
       err.puts "Need a Steepfile and generated signatures. Run sigfactory rbs first."
       return 2
+    end
+    snapshot = Sigfactory::Workspace.new(root).facts
+    unless snapshot
+      err.puts "Missing or incomplete boot facts. Cannot check saved templates, mailer propagation or module receivers. " \
+               "Keep .sigfactory/facts.json and .sigfactory/facts/ together from the same generation."
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
@@ -1269,23 +1458,36 @@ module CheckHand
       mirror(root, dir, hand, draft, writers:, links:)
       claims = Sigfactory::HandLines.claims(hand)
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
-      checked = check_project(root, dir, hand, stores, err)
+      checked = check_project(root, dir, hand, stores, err, snapshot)
       return 2 unless checked
 
       project, files, loaded, assignments, diagnostics, elsewhere = checked
       if saved
-        prior = baseline(root, saved, stores, err)
+        prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
         return 2 unless prior
+        unsettled = Set.new
+        locals = mailer_writes(root, dir, files, assignments, earlier, snapshot, unsettled)
+        unsettled.each do |owner, name|
+          err.puts "Not projected: #{owner} #{name}. Collection element types may change during inference. " \
+                   "Check its readers and templates after regeneration."
+        end
+        if locals
+          checked = check_project(root, dir, hand, stores, err, snapshot, locals:)
+          return 2 unless checked
+
+          project, files, loaded, assignments, diagnostics, elsewhere = checked
+        end
 
         load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
         sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
-        losses = TypingLoss.report(sources, TypingLoss.read(saved), TypingLoss.read(File.join(dir, "sig")))[:newly_untyped]
+        original = TypingLoss.read(saved)
+        losses = TypingLoss.report(sources, original, TypingLoss.read(File.join(dir, "sig")))[:newly_untyped]
         losses.each do |loss|
           out.puts "Draft loses #{loss[:subject]} (#{loss[:slot].join(" ")})."
           previous = loss[:restoring_line]
           out.puts "#{previous[:path]}:#{previous[:line]}: previous declaration: #{previous[:previous]}" if previous
         end
-        err.puts "#{losses.size} directly lost types. Regeneration can still drop declarations, change callers or lose indirect types."
+        err.puts "#{losses.size} directly lost types. Regeneration can still drop declarations, change callers or lose indirect types. Only newly typed mailer writes are propagated to views."
         counts = prior.map(&:first).tally
         fresh = (diagnostics + elsewhere).reject do |row, _|
           next false unless counts.fetch(row, 0).positive?
@@ -1301,6 +1503,8 @@ module CheckHand
       end
       calls = project.calls(files)
       results = project.results(files)
+      risks = saved ? lost_bodies(bodies, results, draft, original) : []
+      risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
@@ -1327,7 +1531,8 @@ module CheckHand
       writes = reflective_writes(root, project.checked_files, claims)
       writes.each { out.puts _1 }
       return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
-      return 3 if saved && !losses.empty?
+      return 3 unless risks.empty?
+      return 3 if saved && (!losses.empty? || !unsettled.empty?)
       return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
