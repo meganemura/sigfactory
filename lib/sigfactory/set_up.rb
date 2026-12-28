@@ -238,7 +238,8 @@ module Sigfactory
       tree.value.statements.body.each do |klass|
         next unless klass.is_a?(Prism::ClassNode)
         parent = klass.superclass&.slice
-        next unless parent == "ActiveSupport::TestCase" || parent == "ActiveJob::TestCase" || parent == "ActionDispatch::IntegrationTest"
+        direct = %w[ActiveSupport::TestCase ActiveJob::TestCase ActionDispatch::IntegrationTest].include?(parent.to_s)
+        next unless direct || parent&.match?(/\A[A-Z]\w*TestCase\z/)
         owner = klass.constant_path.slice
         next unless owner.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*Test\z/)
         next if Trees.nodes(klass).any? do |part|
@@ -284,7 +285,7 @@ module Sigfactory
           receivers.tally.each { |name, count| reads[name] = reads.fetch(name, 0) + count - 1 }
         end
         body.body.each do |method|
-          if parent != "ActionDispatch::IntegrationTest" && method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
+          if direct && parent != "ActionDispatch::IntegrationTest" && method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
             singleton_targets(method, text, initial, reads).each { |name, call| found << [owner, name, call] }
           end
           next if parent == "ActiveJob::TestCase"
@@ -295,6 +296,7 @@ module Sigfactory
           next unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
           call = statements.body.first
+          next unless direct || (call.is_a?(Prism::CallNode) && call.name == :find_by!)
           case call
           when Prism::ArrayNode, Prism::HashNode
             next if method.parameters || !collection_shape(call)
@@ -306,7 +308,7 @@ module Sigfactory
           when Prism::IntegerNode
             next if method.parameters || !call.slice.match?(/\A-?(?:0|[1-9]\d*)\z/)
           when Prism::CallNode
-            if call.name == :create!
+            if call.name == :create! || call.name == :find_by!
               next if method.parameters
               args = call.arguments&.arguments
               next unless args&.one? && args.first.is_a?(Prism::KeywordHashNode)

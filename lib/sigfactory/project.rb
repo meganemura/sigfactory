@@ -1098,14 +1098,14 @@ module Sigfactory
             site = sites.first
             type = site&.fetch("return_type", nil)
             next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
-            if call.name == :create!
+            if call.name == :create! || call.name == :find_by!
               target = call.receiver&.slice or next
               next unless facts.model(target) && site["receiver_type"] == "singleton(::#{target})"
-              next unless site["method_decls"] == ["::#{target}.create!"]
+              next unless site["method_decls"] == ["::#{target}.#{call.name}"]
               next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
               next unless SetUp.single_helper_owner?(sources.values, owner)
               next if SetUp.helper_stubbed?(helper_sources, name, target, rspec:)
-              next if SetUp.helper_stubbed?(helper_sources, "create!", target, rspec:, constructor: false)
+              next if SetUp.helper_stubbed?(helper_sources, call.name.to_s, target, rspec:, constructor: false)
             elsif call.name == :create
               # Steep gives self without its enclosing class. The exact
               # helper declaration and memoized block above identify it.
@@ -1134,8 +1134,17 @@ module Sigfactory
             changes[path] = original.sub(/^class ::#{Regexp.escape(owner)} < ::(?:ActiveSupport|ActiveJob)::TestCase$/) { |line| "#{line}\n  #{name}: #{type}" }
             next
           end
-          next unless memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n") ||
-                      ((!call.is_a?(Prism::CallNode) || call.name == :create!) && original.include?("class ::#{owner} < ::ActionDispatch::IntegrationTest\n"))
+          unless memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n")
+            if original.include?("class ::#{owner} < ::ActionDispatch::IntegrationTest\n")
+              next if call.is_a?(Prism::CallNode) && !%i[create! find_by!].include?(call.name)
+            else
+              # For an application test base, check its generated parent.
+              next unless call.is_a?(Prism::CallNode) && call.name == :find_by!
+              parent = original[/^class ::#{Regexp.escape(owner)} < ::([A-Z]\w*TestCase)$/, 1] or next
+              base = yield(File.join(Workspace::SIGNATURES, Signatures.path_of(parent)))
+              next unless base&.match?(/^class ::#{Regexp.escape(parent)} < ::(?:ActiveSupport::TestCase|ActionDispatch::(?:SystemTestCase|IntegrationTest))$/)
+            end
+          end
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?
 

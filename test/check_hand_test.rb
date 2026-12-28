@@ -95,13 +95,21 @@ class CheckHandTest < Minitest::Test
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n")
         FileUtils.mkdir_p("sig/hand")
         File.write("app/models/customer.rb", "\nclass Customer\n  def badge(value) = value.to_s\nend\n", mode: "a")
+        File.write("test/badge_base_test_case.rb", "class BadgeBaseTestCase < ActiveSupport::TestCase\nend\n")
         File.write("test/badge_test.rb", <<~RUBY)
           require "test_helper"
+          require_relative "badge_base_test_case"
           class BadgeTest < ActionDispatch::IntegrationTest
             def buyer = Customer.create!(name: "Aki", email: "aki@example.com")
             test "labels" do
               buyer.badge("paid")
               buyer.badge(nil)
+            end
+          end
+          class LookupTest < BadgeBaseTestCase
+            def recipient = Customer.find_by!(name: "Aki")
+            test "labels" do
+              recipient.badge(nil)
             end
           end
         RUBY
@@ -116,9 +124,10 @@ class CheckHandTest < Minitest::Test
         end
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 1, findings.size, findings.join
-        assert_match(/badge_test\.rb:6:/, findings.first)
-        File.write("test/shared.rb", "Customer.stubs(:create!)\n")
+        assert_equal 2, findings.size, findings.join
+        assert_match(/badge_test\.rb:13:/, findings.last)
+        assert_match(/badge_test\.rb:7:/, findings.first)
+        File.write("test/shared.rb", "Customer.stubs(:create!)\nCustomer.stubs(:find_by!)\n")
         assert_empty check.call("String")
       end
     end

@@ -1,0 +1,1 @@
+- Draft checks follow a single record found with find_by! through a Minitest helper when its model and test base are known.
