@@ -148,6 +148,13 @@ uses, aliases and calls through blocks. Check defaults, early returns,
 rescues, unsaved records and every write to an instance variable.
 A test can disprove a signature. Values observed in tests cannot justify it.
 
+Check `possible_replacements` in the preview or inventory. In Shop, a
+test can define `def @item.price = nil` on a single item. Follow that
+object to the call and check whether the replacement is still active.
+These sites match by name across the checked Ruby files, including the
+tests added by `check_tests`. Search separately for stubs and dynamic
+definitions even when the field is absent.
+
 Keep a note beside each proposed type with the reason it was missing and
 the evidence that answers that reason. For example, if the recorded reason
 names an untyped argument, follow it to its producer. If another definition

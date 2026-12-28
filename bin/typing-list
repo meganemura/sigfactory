@@ -161,10 +161,33 @@ module TypingList
     end
   end
 
-  def report(files, signatures, results, advice = {})
+  # Only a lead for the reader. Test definitions never join the measured
+  # files, the caller counts or the evidence for a type.
+  def replacements(sources)
+    found = Hash.new { |h, k| h[k] = [] }
+    sources.each do |path, text|
+      next unless text.include?("def")
+
+      tree = Sigfactory::Trees.of(text)
+      next unless tree.success?
+
+      Sigfactory::Trees.nodes(tree.value).each do |node|
+        next unless node.is_a?(Prism::DefNode)
+
+        case node.receiver
+        when Prism::InstanceVariableReadNode, Prism::LocalVariableReadNode, Prism::CallNode
+          found[node.name.to_s] << { path:, line: node.location.start_line, receiver: node.receiver.slice }
+        end
+      end
+    end
+    found
+  end
+
+  def report(files, signatures, results, advice = {}, tests = {})
     why = reasons(results)
     said = comments(signatures)
     methods, callers, macros = index(files)
+    alternatives = replacements(files.merge(tests))
     definitions, readers = bodies(files, callers)
     groups = {}
     counts = Sigfactory::TypeBreakdown.new(files).measure(signatures) do |key, slot|
@@ -180,6 +203,7 @@ module TypingList
         calls = ivar ? [] : callers[method]
         entry = { subject: ivar ? "#{key} #{name}" : key, path: paths.first, bodies:,
                   possible_declarations: declarations, possible_callers: calls, estimate: ivar ? nil : advice[key], missing: [] }
+        entry[:possible_replacements] = alternatives[method] if !ivar && key.include?("#") && alternatives.key?(method)
         entry[:possible_readers] = readers[id] + accessors(key, name, methods, macros, callers) if ivar
         entry
       end
@@ -322,7 +346,7 @@ module TypingList
 
   # Keep the preview out of the checker and the saved inventory. A position
   # can disappear during final checks, even if its source has not changed.
-  def preview(files, dir)
+  def preview(files, dir, tests = {})
     signatures = Dir.glob("**/*.rbs", base: dir).sort.map do |path|
       text = Sigfactory::Inputs.text(File.join(dir, path))
       raise ArgumentError, "Expected provisional RBS" unless text.start_with?("# Provisional. ")
@@ -332,10 +356,10 @@ module TypingList
     raise ArgumentError, "No provisional RBS found" if signatures.empty?
 
     empty = { "methods" => [], "parameters" => [], "variables" => [] }
-    rows = report(files, signatures, empty)
+    rows = report(files, signatures, empty, {}, tests)
     candidates = rows[:files].transform_values do |group|
       group.map do |row|
-        row.slice(:subject, :bodies, :possible_callers, :possible_readers, :possible_declarations)
+        row.slice(:subject, :bodies, :possible_callers, :possible_readers, :possible_declarations, :possible_replacements)
            .merge(positions: row[:missing].map { _1.slice(:slot, :name) })
       end
     end
@@ -350,7 +374,10 @@ module TypingList
     paths = project.checked_files.select { _1.end_with?(".rb") && _1.start_with?(*folders) }
     files = paths.to_h { [_1, Sigfactory::Inputs.text(_1)] }
     files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
-    return preview(files, provisional) if provisional
+    project.checking_tests(true, apart: true) if facts["check_tests"]
+    tests = project.checked_files.select { _1.start_with?("test/", "spec/") && _1.end_with?(".rb") }
+    extra = (tests - paths).to_h { [_1, Sigfactory::Inputs.text(_1)] }
+    return preview(files, provisional, extra) if provisional
 
     advice = {}
     if lines
@@ -360,7 +387,7 @@ module TypingList
       end
     end
     report(files, Dir["sig/**/*.rbs"].sort.map { Sigfactory::Inputs.text(_1) },
-           JSON.parse(File.read(".sigfactory/results.json")), advice)
+           JSON.parse(File.read(".sigfactory/results.json")), advice, extra)
   end
 end
 
