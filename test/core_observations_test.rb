@@ -40,4 +40,16 @@ class CoreObservationsTest < Minitest::Test
     end
   end
 
+  def test_end_marker_only_ends_its_own_source
+    item = Item.new("Cart", "price", "::Integer", false)
+    other = "class Cart; def price; :free; end; end"
+    ["\n", "\r\n"].each do |newline|
+      source = [CART, "__END__", "not ruby ("].join(newline)
+      single = Sigfactory::CoreObservations.collect([], [item], { "cart.rb" => source })
+      assert_equal "same", single.first.reason
+      both = Sigfactory::CoreObservations.collect([], [item], { "cart.rb" => source, "other.rb" => other })
+      assert_nil both.first.derived
+      assert_equal item.type, both.first.existing
+    end
+  end
 end

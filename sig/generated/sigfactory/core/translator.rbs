@@ -359,6 +359,11 @@ module Sigfactory
 
       def translate: (untyped source) -> untyped
 
+      # Parse in file scope. Keep the virtual line numbers used by site
+      # hypotheses, without sharing local variables or __END__ markers.
+      # : (Array[String]) -> Program
+      def translate_files: (Array[String]) -> Program
+
       private
 
       def attach_foreign_attr_writes!: () -> untyped

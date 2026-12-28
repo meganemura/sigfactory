@@ -26,7 +26,7 @@ module Sigfactory
       return [] if targets.values.all?(&:empty?)
 
       translator = Semantics::Translator.new
-      program = translator.translate(texts.keys.sort.map { texts.fetch(_1) }.join("\n"))
+      program = translator.translate_files(texts.keys.sort.map { texts.fetch(_1) })
       builder = Semantics::PlanBuilder.new
       targets.flat_map do |rule, items|
         next [] if items.empty?

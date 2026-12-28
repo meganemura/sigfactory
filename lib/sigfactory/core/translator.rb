@@ -243,7 +243,19 @@ module Sigfactory
       end
 
       def translate(source)
-        result = Trees.parse(source)
+        translate_files([source])
+      end
+
+      # Parse in file scope. Keep the virtual line numbers used by site
+      # hypotheses, without sharing local variables or __END__ markers.
+      #: (Array[String]) -> Program
+      def translate_files(sources)
+        line = 1
+        results = sources.map do |source|
+          result = Trees.parse(source, line: line)
+          line += source.count("\n") + 1
+          result
+        end
         @havocs = [] #: Array[Havoc]
         @classes = [] #: Array[ClassDef]
         @modules = [] #: Array[ModuleDef]
@@ -256,14 +268,14 @@ module Sigfactory
         @attr_writers = Hash.new { |h, k| h[k] = Set.new }
         @all_attr_writer_names = Set.new
         @foreign_attr_writes = Hash.new { |h, k| h[k] = [] }
-        unless result.success?
+        unless results.all?(&:success?)
           h = Havoc.new(reason: "parse_error", node_class: "Prism::ParseResult", line: 1)
           @havocs << h
           return Program.new(classes: [], modules: [], mixins: [], const_aliases: [], aliases: [], top_level: [h], havocs: @havocs)
         end
 
-        collect_defined_methods(result.value, [])
-        top = translate_node(result.value, [])
+        results.each { |result| collect_defined_methods(result.value, []) }
+        top = results.map { |result| translate_node(result.value, []) }
         attach_foreign_attr_writes!
         Program.new(
           classes: @classes,
@@ -271,7 +283,7 @@ module Sigfactory
           mixins: @mixins,
           const_aliases: @const_aliases,
           aliases: @aliases,
-          top_level: [top],
+          top_level: top,
           havocs: @havocs
         )
       end
