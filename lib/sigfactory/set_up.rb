@@ -69,15 +69,15 @@ module Sigfactory
       end
 
       texts.each do |path, text|
-        if path.start_with?("spec/") && text.match?(/\b(?:before|around|prepend_before|append_before|include_context|let!|subject!)(?!\w)/)
+        if path.start_with?("spec/") && text.match?(/\b(?:before|around|prepend_before|append_before|include_context|initialize|def|configure|shared_context|let!|subject!)(?!\w)/)
           return texts.values
         end
-        next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|extend|include|prepend)\b/)
+        next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|instance_method|public_instance_method|extend|include|prepend)\b/)
 
         tree = Trees.of(text)
         return texts.values unless tree.success?
         Trees.nodes(tree.value).each do |node|
-          if (node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)) && node.slice.match?(/\b(?:extend|include|prepend)\b/)
+          if (node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SingletonClassNode)) && node.slice.match?(/\b(?:extend|include|prepend)\b/)
             return texts.values
           end
           next unless node.is_a?(Prism::CallNode)
@@ -86,7 +86,7 @@ module Sigfactory
             return texts.values unless target.is_a?(Prism::ConstantReadNode) || target.is_a?(Prism::ConstantPathNode)
           end
           return texts.values if node.name == :extend && path.start_with?("spec/", "test/")
-          return texts.values if %i[method public_method singleton_method].include?(node.name)
+          return texts.values if %i[method public_method singleton_method instance_method public_instance_method].include?(node.name)
 
           if node.name == :alias_method
             target = node.arguments&.arguments&.first
@@ -119,6 +119,7 @@ module Sigfactory
     # in a one-statement example, with no earlier receiver expression.
     #: (String, String) -> bool
     def self.immediate_let?(text, name)
+      return false if text.match?(/\b(?:def|initialize|before|around|include_context|let!|subject!)(?!\w)/)
       tree = Trees.of(text)
       return false unless tree.success?
 

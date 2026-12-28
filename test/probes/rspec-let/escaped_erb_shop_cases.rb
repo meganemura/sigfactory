@@ -14,6 +14,8 @@ SHOP = {
     "app/models/indirect_override.rb" => <<~RUBY,
       module IndirectOverride
         CHANGE = ->(x) { x.extend Enumerable }
+        MORE = proc { |x| class << x; include Enumerable; end }
+        def install_reader = Module.instance_method(:attr_reader).bind_call(singleton_class, :count)
         def change_status
           singleton_class.method(:attr_reader).call(:status)
           @status = 17

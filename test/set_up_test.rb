@@ -31,6 +31,8 @@ class SetUpTest < Minitest::Test
 
   def test_only_an_immediate_helper_argument_can_ignore_prose
     assert Sigfactory::SetUp.immediate_let?("it { Parcel.label(status) }", "status")
+    refute Sigfactory::SetUp.immediate_let?("def initialize(...); super; change; end; it { Parcel.label(status) }", "status")
+    refute Sigfactory::SetUp.immediate_let?("before { change }; it { Parcel.label(status) }", "status")
     ["change; Parcel.label(status)", "Parcel.label(change, status)", "other.label(status)",
      "Parcel.label(status); status", "Parcel.label(status()) { change }"].each do |body|
       refute Sigfactory::SetUp.immediate_let?("it { #{body} }", "status")
