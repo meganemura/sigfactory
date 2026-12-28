@@ -79,6 +79,14 @@ class SetUpTest < Minitest::Test
     assert_empty Sigfactory::SetUp.helper_values(in_class("def self.count = 12\n"))
   end
 
+  def test_literal_helpers_need_the_instance_to_stay_in_the_test
+    probe = File.read(File.expand_path("probes/minitest-helpers/app_extension.rb", __dir__))
+    assert_empty Sigfactory::SetUp.helper_values(probe)
+    assert_empty Sigfactory::SetUp.helper_values(probe.sub("install(self)", "install(binding.receiver)"))
+    assert_empty Sigfactory::SetUp.helper_values(probe.sub("install(self)", "install(method(:count).receiver)"))
+    assert_equal 2, Sigfactory::SetUp.helper_values(probe.sub("ParcelMeter.install(self)", "")).size
+  end
+
   def test_literal_helpers_need_a_plain_class_body
     probe = File.read(File.expand_path("probes/minitest-helpers/external_install.rb", __dir__))
     assert_empty Sigfactory::SetUp.helper_values(probe)

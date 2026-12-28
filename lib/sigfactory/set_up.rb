@@ -199,7 +199,13 @@ module Sigfactory
 
         # A class-body call can pass the class to an installer or run a
         # macro that replaces a method. Only trust plain declarations.
-        plain = body.body.all? do |entry|
+        # Code outside the test can install singleton methods once it
+        # receives the instance, its binding or a bound method.
+        escapes = Trees.nodes(klass).any? do |part|
+          part.is_a?(Prism::SelfNode) ||
+            (part.is_a?(Prism::CallNode) && %i[binding method public_method singleton_class].include?(part.name))
+        end
+        plain = !escapes && body.body.all? do |entry|
           case entry
           when Prism::DefNode
             !entry.receiver && !%i[initialize setup before_setup after_setup run].include?(entry.name)

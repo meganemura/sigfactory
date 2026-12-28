@@ -164,12 +164,21 @@ class DraftHelpersShopTest < Minitest::Test
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+          assert_empty out.string.lines.grep(/app_extension_test\.rb:/) if type == "String"
           out.string.lines.grep(/parcel_meter_test\.rb/)
         end
         assert_empty check.call("12")
         findings = check.call("String")
         assert_equal 1, findings.size, findings.join
         assert_match(/parcel_meter_test\.rb:5:/, findings.first)
+        probes = File.expand_path("probes/minitest-helpers", __dir__)
+        FileUtils.cp(File.join(probes, "parcel_meter.rb"), "app/services/parcel_meter.rb")
+        FileUtils.cp(File.join(probes, "app_extension.rb"), "test/app_extension_test.rb")
+        FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+        check.call("String")
+        FileUtils.mv("test/app_extension_test.rb", "previous-test.txt")
         original = File.read("test/parcel_meter_test.rb")
         %w[singleton_setup inherited_setup].each do |name|
           probe = File.expand_path("probes/minitest-helpers/#{name}.rb", __dir__)
