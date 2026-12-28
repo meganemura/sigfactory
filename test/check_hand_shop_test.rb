@@ -61,6 +61,14 @@ class CheckHandShopTest < Minitest::Test
         assert_match(/receipt_mailer.rb:4:.*nil/i, out.string)
         assert_equal ["receipt.rbs"], Dir.children("sig/sigfactory")
 
+        # The same read after an unconditional non-null write is safe.
+        File.write("sig/hand/receipt.rbs", "class ReceiptMailer\n  def receipt: (String) -> void\nend\n")
+        out = StringIO.new
+        err = StringIO.new
+        CheckHand.run(root, out, err, saved: "before")
+        assert_includes err.string, "0 new diagnostics against saved signatures"
+        refute_match(/receipt_mailer.rb:4:.*nil/i, out.string)
+
         File.write("app/mailers/receipt_mailer.rb", "class ReceiptMailer\n  def receipt(label)\n    @label = label\n  end\nend\n")
         draft = "class ReceiptMailer\n  def receipt: (::Array[::String]?) -> void\nend\n"
         File.write("sig/hand/receipt.rbs", draft)
@@ -141,6 +149,39 @@ class CheckHandShopTest < Minitest::Test
         assert_match(/app\/parcel.rb:3:.*nil/, out.string)
         assert_equal source, File.read("app/parcel.rb")
       end
+    end
+  end
+
+  def test_declared_mailer_variable_is_not_inferred_again_for_the_view
+    Dir.mktmpdir do |root|
+      owner = "::ReceiptMailer"
+      path = "app/mailers/receipt_mailer.rb"
+      FileUtils.mkdir_p(File.join(root, "app/mailers"))
+      FileUtils.mkdir_p(File.join(root, "sig/sigfactory"))
+      File.write(File.join(root, path), <<~RUBY)
+        class ReceiptMailer < ActionMailer::Base
+          def receipt(order)
+            @order = order
+            mail(to: order.email)
+          end
+        end
+      RUBY
+      page = Sigfactory::Facts::Template.new(path: "app/views/receipt_mailer/receipt.html.erb",
+                                             code: "@order.number\n", owner:, owners: [owner], default_render: [],
+                                             handler: "erb", format: "html", rendered_by: nil, locals: nil,
+                                             undeclared_locals: nil, streamed: nil, unrendered: nil, unread: nil)
+      facts = Shop.facts.with(check_templates: true, templates: [page])
+      write = Sigfactory::Results::Assignment.new(path:, owner:, line: 3, name: "@order", type: "::Order | nil",
+                                                   within: "receipt", singleton: false)
+      project = -> { CheckHand.mailer_writes(root, root, [path], [write], [write.with(type: "untyped")], facts, Set.new) }
+      hand = File.join(root, "sig/receipt.rbs")
+      File.write(hand, "class ReceiptMailer\n  @order: Order?\nend\n")
+      refute project.call
+      assert_empty Dir.children(File.join(root, "sig/sigfactory"))
+      File.write(hand, "class ReceiptMailer\nend\n")
+      project.call
+      preview = Dir.glob(File.join(root, "sig/sigfactory/*/mailers.rbs")).fetch(0)
+      assert_includes File.read(preview), "::Sigfactory::Views::ReceiptMailer"
     end
   end
 end
