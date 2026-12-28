@@ -11,7 +11,7 @@
 # Boundary: does not run Steep, does not load or execute target Ruby code,
 # and does not modify lib/.
 
-require "prism"
+require_relative "../trees"
 require "set"
 
 module Sigfactory
@@ -243,7 +243,7 @@ module Sigfactory
       end
 
       def translate(source)
-        result = Prism.parse(source)
+        result = Trees.parse(source)
         @havocs = [] #: Array[Havoc]
         @classes = [] #: Array[ClassDef]
         @modules = [] #: Array[ModuleDef]
