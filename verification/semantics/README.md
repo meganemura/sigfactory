@@ -37,3 +37,9 @@ An empty gate, an unavailable checker and a refusal are different outcomes.
 This experiment does not establish the correctness of any rejected type or
 the coverage of the final signatures. The separate `--shop` experiment above
 counts files containing havoc and never compares a type with Lean.
+
+The `kept_*` counts describe the existing gates. For example, a checker
+answer of `::Integer` can keep a product type of `::Integer | nil`. The
+external variable checker also omits the initial nil. These counts measure
+neither exact type equality nor derivation coverage. Discard the whole run
+on nonzero exit, including when the external checker failed.

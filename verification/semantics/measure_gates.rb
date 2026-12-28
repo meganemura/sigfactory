@@ -7,6 +7,7 @@ require_relative "../../lib/sigfactory/core_results"
 
 module MeasureGates
   OBSERVED = []
+  FAILED = []
 
   def gate(rows, texts, **options)
     OBSERVED << name
@@ -28,10 +29,11 @@ module MeasureGates
                 "m:#{before.owner}##{before.name}"
               end
         premises = used.fetch(key, [])
-        next "same_without_named" if premises.empty?
+        next "kept_without_named" if premises.empty?
 
-        premises.include?("hypothesis:H_checker_site") ? "same_with_site" : "same_with_other_named"
+        premises.include?("hypothesis:H_checker_site") ? "kept_with_site" : "kept_with_other_named"
       end.tally
+      FAILED << name if counts.keys.any? { _1.match?(/: checker (failed|unavailable)/) }
       warn JSON.generate(gate: name, hypotheses: hypotheses, total: counts.values.sum, counts: counts, seconds: seconds)
     end
     rows
@@ -48,3 +50,4 @@ exit status unless status.zero?
 
 expected = [Sigfactory::CoreIvar.name, Sigfactory::CoreResults.name]
 abort "Expected one pass of each gate. Use a fresh copy with inference enabled." unless MeasureGates::OBSERVED.sort == expected.sort
+abort "External checker failed. Discard these measurements." unless MeasureGates::FAILED.empty?
