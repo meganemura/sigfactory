@@ -10,6 +10,8 @@ module Sigfactory
 
     FILLS: Array[Symbol]
 
+    KEYED: Array[Symbol]
+
     TEMPORAL: Regexp
 
     # @rbs facts: Facts

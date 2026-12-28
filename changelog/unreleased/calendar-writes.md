@@ -1,0 +1,1 @@
+- Report incompatible writes and numeric SQL aliases for date and datetime columns. Keep unrelated readers typed.
