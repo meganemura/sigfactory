@@ -588,6 +588,18 @@ module Sigfactory
     # : (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
     def self.template?: (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
 
+    # Whether a call runs, at the top level, a template that is the text of a
+    # file whose path the text does not write (`ERB.new(File.read(path)).result`),
+    # which is what a load of that path does. With a binding of the caller's
+    # (`result(binding)`) it would write the caller's locals and variables,
+    # which no load does, so that is not one. own is what defined_names gives.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs own: ^(String) -> bool
+    # : (Prism::CallNode, Symbol, Array[Prism::Node], ^(String) -> bool) -> bool
+    def self.file_template?: (Prism::CallNode, Symbol, Array[Prism::Node], ^(String) -> bool) -> bool
+
     # Whether a node makes a template: `new` on a template class.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool

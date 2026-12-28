@@ -72,6 +72,21 @@ class OutsideCodeTest < Minitest::Test
     assert_includes places(LOAD, "lib/late.rb" => "class Box\n  def x = 2\nend\n").keys, ["lib/box.rb", 2]
   end
 
+  # The file of a computed path, run as a template at the top level, is that
+  # file loaded.
+  def test_a_template_of_a_file_is_a_load_of_it
+    ["ERB.new(File.read(path)).result", "ERB.new(File.read(path), trim_mode: \"-\").result", "ERB.new(::File.read(path)).result_with_hash(one)", "::ERB.new(File.read(path)).run"].each do |line|
+      assert_empty places("def render(path, one) = #{line}\n"), line
+      assert_includes Sigfactory::Redefined.places({ "lib/box.rb" => "#{BOX}def render(path, one) = #{line}\n" }).keys, ["lib/box.rb", 2], line
+    end
+    ["ERB.new(File.read(path)).result(binding)", "ERB.new(File.read(path)).run(binding)", "ERB.new(File.read(\"a.erb\")).result", "ERB.new(path).result", "ERB.new(File.read(path)).def_method(Box, \"x\")", "Erubi::Engine.new(File.read(path)).result"].each do |line|
+      assert_includes places("def render(path) = #{line}\n").keys, ["lib/box.rb", 2], line
+    end
+    assert_includes places("def render(path) = ERB.new(File.read(path)).result\n", "lib/file.rb" => "module File\n  def self.read(_) = \"\"\nend\n").keys, ["lib/box.rb", 2], "File of the project"
+    assert_includes places("def render(path) = ERB.new(File.read(path)).result\nFile.write(path, \"class Box; def x = 2; end\")\n").keys, ["lib/box.rb", 2], "code of the project"
+    assert_equal [["lib/box.rb", 1]], Sigfactory::ComputedFiles.of({ "lib/box.rb" => "def render(path) = ERB.new(File.read(path)).result\n" })
+  end
+
   # The lines that may run code the project made, for a person to read.
   def test_the_lines_that_run_a_file_by_a_computed_path
     lines = ->(text, more = {}) { Sigfactory::ComputedFiles.of({ "lib/box.rb" => text }.merge(more)) }

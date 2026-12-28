@@ -911,7 +911,17 @@ module Sigfactory
                   # on whatever the list holds.
                   when :inject, :reduce then Folds.names(arguments, node.block).filter_map { Outline.spelled(_1) }.find { code.include?(_1.to_sym) }&.then { "#{name} by #{_1}" }
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
-                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
+                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module
+                    if template?(node.receiver, templates, path)
+                      # A template that is a file of a computed path, run at the top
+                      # level, is the load of that file, so it is read as one.
+                      if @from_bodies && file_template?(node, name, arguments, own)
+                        written[:names] = WrittenCode.names(trees.map(&:last)) unless written.key?(:names)
+                        names = written[:names]
+                        next if names&.empty?
+                      end
+                      names ? WRITTEN_LOAD : "#{name} of a template"
+                    end
                   when :load
                     if kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
                     elsif kernel?(node.receiver) && computed?(arguments.first) && !listed.include?(node) && !(gem_bin && gem_bin?(arguments.first)) &&
@@ -1020,6 +1030,28 @@ module Sigfactory
       return true if templates.nil?
 
       made?(receiver) || receiver.is_a?(Prism::LocalVariableReadNode) && (templates[path] || []).include?(receiver.name)
+    end
+
+    # Whether a call runs, at the top level, a template that is the text of a
+    # file whose path the text does not write (`ERB.new(File.read(path)).result`),
+    # which is what a load of that path does. With a binding of the caller's
+    # (`result(binding)`) it would write the caller's locals and variables,
+    # which no load does, so that is not one. own is what defined_names gives.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs own: ^(String) -> bool
+    #: (Prism::CallNode, Symbol, Array[Prism::Node], ^(String) -> bool) -> bool
+    def self.file_template?(node, name, arguments, own)
+      return false unless node.block.nil? && (name == :result_with_hash ? arguments.size == 1 : %i[result run].include?(name) && arguments.empty?)
+
+      made = node.receiver
+      return false unless made.is_a?(Prism::CallNode) && made.name == :new && made.receiver&.slice&.delete_prefix("::") == "ERB"
+
+      read = made.arguments&.arguments&.first
+      return false unless read.is_a?(Prism::CallNode) && read.name == :read && read.receiver&.slice&.delete_prefix("::") == "File"
+
+      computed?(read.arguments&.arguments&.first) && !own.call("ERB") && !own.call("File")
     end
 
     # Whether a node makes a template: `new` on a template class.
