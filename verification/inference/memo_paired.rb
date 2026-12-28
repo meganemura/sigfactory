@@ -26,7 +26,10 @@ module MemoPaired
       if args.first == "rbs"
         File.write(File.join(out, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       end
-      stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-r#{File.expand_path("memo_trace.rb", __dir__)}", EXE, *args, chdir: out)
+      # Command-line -r runs before Bundler in RUBYOPT. Load the trace
+      # after setup so the default JSON gem cannot displace the locked one.
+      trace = File.expand_path("memo_trace.rb", __dir__)
+      stdout, stderr, status = Open3.capture3(env, RbConfig.ruby, "-e", "require ARGV.shift; load ARGV.shift", trace, EXE, *args, chdir: out)
       File.write(File.join(out, "#{args.first}.log"), stderr)
       raise "#{args.first} failed in #{out}" unless status.success?
       File.write(File.join(out, "stats.json"), stdout) if args.first == "stats"
