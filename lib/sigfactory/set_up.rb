@@ -173,8 +173,8 @@ module Sigfactory
     # in a module declaration changes the module itself.
     #: (String) -> bool
     def self.installs_methods?(text)
-      return true if text.match?(/\b(?:define_method|define_singleton_method|extend_object|instance_exec|instance_eval|ObjectSpace|TestCase)\b/)
-      return false unless text.match?(/\b(?:def|extend)\b/)
+      return true if text.match?(/\b(?:define_method|define_singleton_method|extend_object|instance_exec|instance_eval|ObjectSpace|TestCase|send|public_send|__send__)\b/)
+      return false unless text.match?(/\b(?:def|extend|singleton_class)\b/)
 
       tree = Trees.of(text)
       !tree.success? || Trees.nodes(tree.value).any? do |node|
@@ -183,7 +183,11 @@ module Sigfactory
           receiver = node.receiver
           (receiver && !receiver.is_a?(Prism::SelfNode)) || node.slice.match?(/\bextend\b/)
         when Prism::CallNode
-          node.name == :extend && !node.receiver.nil?
+          if node.name == :singleton_class
+            !node.receiver.is_a?(Prism::ConstantReadNode) && !node.receiver.is_a?(Prism::ConstantPathNode)
+          else
+            node.name == :extend && !node.receiver.nil?
+          end
         when Prism::SymbolNode, Prism::StringNode
           node.unescaped == "extend" && !node.slice.end_with?(":")
         else false
@@ -224,11 +228,14 @@ module Sigfactory
 
         # A class-body call can pass the class to an installer or run a
         # macro that replaces a method. Only trust plain declarations.
-        # Code outside the test can install singleton methods once it
-        # receives the instance, its binding or a bound method.
+        # An implicit send such as itself or tap can pass the test
+        # instance to arbitrary application code. Limit such sends to
+        # declarations above and methods defined on the test itself.
         escapes = Trees.nodes(klass).any? do |part|
-          part.is_a?(Prism::SelfNode) ||
-            (part.is_a?(Prism::CallNode) && %i[binding method public_method singleton_class].include?(part.name))
+          next true if part.is_a?(Prism::SelfNode)
+          next false unless part.is_a?(Prism::CallNode) && !part.receiver
+
+          !%i[test attr_reader].include?(part.name) && !definitions.key?(part.name)
         end
         plain = !escapes && body.body.all? do |entry|
           case entry

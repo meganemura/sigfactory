@@ -186,11 +186,16 @@ class DraftHelpersShopTest < Minitest::Test
           assert_equal baseline, check.call("String")
         end
         File.write("test/parcel_meter_test.rb", original)
-        FileUtils.cp(File.join(probes, "app_extension.rb"), "test/app_extension_test.rb")
-        FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
-        _, _, err = Shop.sigfactory(dir, "rbs")
-        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-        check.call("String")
+        extension = File.read(File.join(probes, "app_extension.rb"))
+        %w[parcel_meter indirect_install].each do |source|
+          FileUtils.cp(File.join(probes, "#{source}.rb"), "app/services/parcel_meter.rb")
+          code = source == "indirect_install" ? extension.sub("install(tap {})", "dispatch(tap {})") : extension
+          File.write("test/app_extension_test.rb", code)
+          FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
+          _, _, err = Shop.sigfactory(dir, "rbs")
+          assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+          check.call("String")
+        end
       end
     end
   end

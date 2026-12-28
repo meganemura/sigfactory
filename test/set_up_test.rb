@@ -67,6 +67,10 @@ class SetUpTest < Minitest::Test
   def test_application_code_can_install_helpers_on_an_indirect_receiver
     root = File.expand_path("probes/minitest-helpers", __dir__)
     assert Sigfactory::SetUp.installs_methods?(File.read(File.join(root, "parcel_meter.rb")))
+    assert Sigfactory::SetUp.installs_methods?(File.read(File.join(root, "indirect_install.rb")))
+    assert Sigfactory::SetUp.installs_methods?("def install(t) = t.singleton_class.include(Labels)")
+    assert Sigfactory::SetUp.installs_methods?('target.send("ex" + "tend", Labels)')
+    assert_empty Sigfactory::SetUp.helper_values(File.read(File.join(root, "app_extension.rb")))
     assert Sigfactory::SetUp.changes_lookup?(File.read(File.join(root, "registered_setup.rb")))
     assert Sigfactory::SetUp.installs_methods?("def install(t); def t.count = 12; end")
     refute Sigfactory::SetUp.installs_methods?("module Labels; extend ActiveSupport::Concern; end")
