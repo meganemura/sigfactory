@@ -13,6 +13,13 @@ class ScaffoldCheckTest < Minitest::Test
 
       def show = nil
 
+      def edit
+        @order = Order.new
+        return if params[:blank]
+
+        @order = Order.find(params[:id])
+      end
+
       def new
         @order = Order.new
       end
@@ -58,12 +65,13 @@ class ScaffoldCheckTest < Minitest::Test
       FileUtils.mkdir_p([File.join(dir, "app/controllers"), File.join(dir, "app/views/notes")])
       # A service of the shop writes an @order that no text shows the class of.
       FileUtils.rm_rf(File.join(dir, "app/services"))
-      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources :notes, except: :edit\nend\n")
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources :notes\nend\n")
       File.write(File.join(dir, "app/controllers/notes_controller.rb"), CONTROLLER)
       File.write(File.join(dir, "app/views/notes/show.html.erb"), SHOW)
       File.write(File.join(dir, "app/views/notes/new.html.erb"), NEW)
+      File.write(File.join(dir, "app/views/notes/edit.html.erb"), NEW)
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      { "app/controllers/notes_controller.rb" => CONTROLLER, "app/views/notes/show.html.erb" => SHOW, "app/views/notes/new.html.erb" => NEW }.each do |path, text|
+      { "app/controllers/notes_controller.rb" => CONTROLLER, "app/views/notes/show.html.erb" => SHOW, "app/views/notes/new.html.erb" => NEW, "app/views/notes/edit.html.erb" => NEW }.each do |path, text|
         raising = text.lines.each_with_index.filter_map { |line, index| index + 1 if line.include?("# raises") }
         assert_equal raising, out.lines.filter_map { Integer($1) if _1 =~ /\A#{path}:(\d+):/ }.uniq, path + out + err
       end

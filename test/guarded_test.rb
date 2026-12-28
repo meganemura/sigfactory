@@ -10,6 +10,16 @@ require "sigfactory/refusals/literal_shapes"
 # that a before_action guards, the callback itself after its guard, a
 # private method called only after a guard, and the cases that keep nil.
 class GuardedTest < Minitest::Test
+  def test_only_an_action_return_without_a_response_can_render_early
+    returns = lambda do |statement|
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def show\n    #{statement}\n  end\nend\n" })
+      walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
+      walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
+    end
+    ["return if blank?", "items.each { return if blank? }", "@item = find { return }"].each { assert returns.(_1), _1 }
+    ["return head(:ok)", "return redirect_to('/')", "-> { return }", "def other = 1"].each { refute returns.(_1), _1 }
+  end
+
   def test_every_page_must_load_the_same_record_in_a_shared_view
     code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def show = 1\n  def other = 2\nend\n" })
     pages = %i[show other].map do |action|

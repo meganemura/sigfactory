@@ -1177,8 +1177,24 @@ module Sigfactory
         return if rest.any? { clears?(page.owner, _1) }
         return action_type(page.action, page.found, writes) unless index
 
+        # Returning from an action without a response still renders its own
+        # page. The final assignment has not happened on a return from its
+        # right hand side either.
+        return if page.ends && parts.take(index + 1).any? { returns_to_page?(_1) }
+
         write = parts.fetch(index)
         written_type(page.found, write, writes) if page.calls.all? { _1.location.start_offset > write.location.end_offset }
+      end
+
+      #: (Prism::Node) -> bool
+      def returns_to_page?(node)
+        return false if node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+        if node.is_a?(Prism::ReturnNode)
+          value = node.arguments&.arguments&.first
+          return true unless value.is_a?(Prism::CallNode) && value.receiver.nil? && ends?(value.name, true)
+        end
+
+        node.compact_child_nodes.any? { returns_to_page?(_1) }
       end
 
       #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?

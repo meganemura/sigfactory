@@ -1,0 +1,1 @@
+- Check nullable timestamps in an implicitly rendered view when the action can return before loading a saved record.
