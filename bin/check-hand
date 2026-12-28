@@ -1523,8 +1523,49 @@ module CheckHand
     end
   end
 
+  # A stub can be read inside an app method. Follow one unconditional
+  # first call on self, before any other expression or default argument.
+  def first_stub_read?(project, definitions, owner, method, name)
+    rows = definitions[[owner, method.to_s]]
+    return false unless rows&.one?
+
+    row = rows.first
+    return false unless row.path.start_with?("app/")
+
+    tree = Sigfactory::Trees.of(Sigfactory::Inputs.text(File.join(project.root, row.path)))
+    return false unless tree.success?
+
+    nodes = Sigfactory::Trees.nodes(tree.value).select do |node|
+      node.is_a?(Prism::DefNode) && node.name == method && node.location.start_line == row.line
+    end
+    return false unless nodes.one?
+    node = nodes.first
+    return false if node.receiver || node.parameters || !node.body.is_a?(Prism::StatementsNode)
+
+    call = node.body.body.first
+    call = call.value if call.is_a?(Prism::LocalVariableWriteNode)
+    return false unless call.is_a?(Prism::CallNode) && call.name.to_s == name && !call.receiver && !call.arguments && !call.block
+
+    file = project.call_files([row.path]).first
+    sites = (file["calls"] || []).group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
+    stub_declarations?(sites, [[call, "#{owner}##{name}"]])
+  end
+
+  def mocha_read(node, required)
+    return node unless node.is_a?(Prism::CallNode) && !node.receiver && node.name == :assert_raises
+
+    args = node.arguments&.arguments
+    return unless args&.one? && Sigfactory::Specs.constant(args.first)
+    block = node.block
+    return unless block.is_a?(Prism::BlockNode) && !block.parameters && block.body.is_a?(Prism::StatementsNode)
+    return unless block.body.body.one?
+
+    required << [node, "::ActiveSupport::Testing::Assertions#assert_raises"]
+    block.body.body.first
+  end
+
   # Mocha's stubs returns untyped. Require the Mocha declaration on
-  # the same constant and a direct read before any other statement.
+  # the same receiver and a read before any intervening statement.
   def mocha_reviews(path, tree, sites, claims)
     tree.value.statements.body.grep(Prism::ClassNode).flat_map do |group|
       next [] unless group.body.is_a?(Prism::StatementsNode)
@@ -1533,36 +1574,58 @@ module CheckHand
         next unless example.name == :test && !example.receiver && example.block.is_a?(Prism::BlockNode)
         next if example.block.parameters || !example.block.body.is_a?(Prism::StatementsNode)
 
-        setup, read = example.block.body.body
+        body = example.block.body.body
+        local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
+        next if local && !local.depth.zero?
+        setup, read = body.drop(local ? 1 : 0)
         next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
         entry = setup.receiver
         next unless entry.is_a?(Prism::CallNode) && entry.name == :stubs
+        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"]]
+        outer = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : read
+        read = mocha_read(outer, required)
         next unless read.is_a?(Prism::CallNode) && !read.arguments && read.receiver
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
         next unless entry.receiver&.slice == read.receiver.slice
-        owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
-        key = "::#{owner}.#{read.name}"
-        claim = claims[[key, "result", nil]] or next
         names = entry.arguments&.arguments
-        next unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+        next unless names&.one? && names.first.is_a?(Prism::SymbolNode)
+        name = names.first.unescaped
+        if local
+          target = read.receiver
+          next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == (read.equal?(outer) ? 0 : 1)
+          next unless entry.receiver.is_a?(Prism::LocalVariableReadNode) && entry.receiver.depth.zero?
+          loc = entry.location
+          rows = sites[[loc.start_line, loc.start_character_column, "stubs"]]
+          next unless rows&.one?
+          owner = rows.first["receiver_type"]
+          next unless owner&.match?(/\A::[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+          key = "#{owner}##{name}"
+          required << [read, "#{owner}##{read.name}"]
+        else
+          owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
+          next unless name == read.name.to_s
+          key = "::#{owner}.#{name}"
+          required << [read, key]
+        end
+        claim = claims[[key, "result", nil]] or next
         values = setup.arguments&.arguments
         next unless values&.one?
         value = values.first
         actual = stub_value(value) or next
-        required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"], [read, key]]
         next unless stub_declarations?(sites, required)
         next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
+        next if name != read.name.to_s && !(block_given? && yield(owner, read.name, name))
 
         "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
       end
     end
   end
 
-  def stub_reviews(path, text, calls, claims)
+  def stub_reviews(path, text, calls, claims, &forward)
     sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
     tree = Sigfactory::Trees.of(text)
     return [] unless tree.success?
-    return mocha_reviews(path, tree, sites, claims) if path.start_with?("test/")
+    return mocha_reviews(path, tree, sites, claims, &forward) if path.start_with?("test/")
     tree.value.statements.body.flat_map do |group|
       next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
       group_args = group.arguments&.arguments
@@ -1634,10 +1697,15 @@ module CheckHand
   end
 
   def collect_stubs(project, stubs, results, reviews)
+    definitions = nil
     unless stubs.empty?
       project.call_files(stubs.keys).each do |file|
         path = file.fetch("path")
-        reviews.concat(stub_reviews(path, stubs.fetch(path), file["calls"] || [], results))
+        notes = stub_reviews(path, stubs.fetch(path), file["calls"] || [], results) do |owner, method, name|
+          definitions ||= project.results.reject(&:singleton).group_by { [_1.owner, _1.name] }
+          first_stub_read?(project, definitions, owner, method, name)
+        end
+        reviews.concat(notes)
       end
     end
   end
