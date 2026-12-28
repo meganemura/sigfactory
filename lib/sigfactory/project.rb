@@ -1024,11 +1024,10 @@ module Sigfactory
 
       sources = workspace.other_texts([])
       all = sources.merge(texts)
-      # Shared test support can extend the instance from an inherited
-      # callback even when the concrete test class includes no module.
+      # Any test can register a callback on the base class. An extension
+      # through send or a bound method also changes instance lookup.
       shared_lookup = all.any? do |path, text|
-        path.start_with?("test/") && !path.end_with?("_test.rb") &&
-          text.match?(/\b(?:include|extend|prepend|singleton_class|define_singleton_method)\b/)
+        path.start_with?("test/") && SetUp.changes_lookup?(text)
       end
       changes = {} #: Hash[String, String]
       unless specs.empty? && literals.empty?

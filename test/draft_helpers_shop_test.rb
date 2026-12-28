@@ -157,8 +157,6 @@ class DraftHelpersShopTest < Minitest::Test
             end
           end
         RUBY
-        probe = File.expand_path("probes/minitest-helpers/extended_setup.rb", __dir__)
-        FileUtils.cp(probe, "test/extended_meter_test.rb")
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
         check = lambda do |type|
@@ -166,22 +164,40 @@ class DraftHelpersShopTest < Minitest::Test
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
-          assert_empty out.string.lines.grep(/extended_meter_test\.rb:/) if type == "String"
           out.string.lines.grep(/parcel_meter_test\.rb/)
         end
         assert_empty check.call("12")
         findings = check.call("String")
         assert_equal 1, findings.size, findings.join
         assert_match(/parcel_meter_test\.rb:5:/, findings.first)
-        File.write("test/test_helper.rb", <<~RUBY, mode: "a")
-          module SharedLabels
-            def count = "ok"
-          end
-          class ActiveSupport::TestCase
-            setup { extend SharedLabels }
-          end
-        RUBY
+        inherited = File.expand_path("probes/minitest-helpers/inherited_setup.rb", __dir__)
+        File.write("test/parcel_meter_test.rb", File.read(inherited), mode: "a")
+        FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
         assert_empty check.call("String")
+      end
+    end
+  end
+
+  def test_setup_can_extend_the_test_instance_before_a_literal_helper_call
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[app/services sig/hand])
+        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def self.label(value) = value.to_s\nend\n")
+        probe = File.expand_path("probes/minitest-helpers/extended_setup.rb", __dir__)
+        FileUtils.cp(probe, "test/extended_meter_test.rb")
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+        File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (String) -> String\nend\n")
+        out = StringIO.new
+        errors = StringIO.new
+        refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+        assert_empty out.string.lines.grep(/extended_meter_test\.rb:/)
       end
     end
   end

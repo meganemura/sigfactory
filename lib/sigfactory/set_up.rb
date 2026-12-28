@@ -144,6 +144,14 @@ module Sigfactory
       count == 1
     end
 
+    # Include symbols and strings: the operation may be passed to
+    # public_send or obtained as a Method before the test starts.
+    #: (String) -> bool
+    def self.changes_lookup?(text)
+      text.match?(/\b(?:extend|prepend|extend_object|singleton_class|define_singleton_method|class_eval|module_eval|instance_eval|eval)\b/) ||
+        text.match?(/\b(?:include|send|__send__|public_send|method|public_method)\b/) && text.match?(/\b(?:TestCase|setup|before_setup|after_setup)\b/)
+    end
+
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
     #: (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]

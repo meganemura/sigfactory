@@ -64,6 +64,11 @@ module Sigfactory
     # : (Array[String], String) -> bool
     def self.single_helper_owner?: (Array[String], String) -> bool
 
+    # Include symbols and strings: the operation may be passed to
+    # public_send or obtained as a Method before the test starts.
+    # : (String) -> bool
+    def self.changes_lookup?: (String) -> bool
+
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
     # : (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
