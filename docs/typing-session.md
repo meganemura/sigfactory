@@ -228,6 +228,12 @@ follow the result through a local variable into the next call. Inspect
 hooks, computed replacements and intervening calls separately. A stub
 can expose a conflict with a draft but cannot establish the app's type.
 
+In an Active Support test, the draft check also recognizes a Mocha
+replacement such as `ParcelSource.stubs(:label).returns(nil)` followed
+by `ParcelSource.label`. These must be the first two statements of
+the test. It checks one literal return value against the class method's
+draft when the checker identifies Mocha's `stubs` and the method read.
+
 For a handwritten instance variable, check test calls to
 `instance_variable_set` that use the same literal symbol or string.
 The draft check lists possible matches in the test sources it reads.
