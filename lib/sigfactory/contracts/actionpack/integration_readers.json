@@ -3,6 +3,232 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "actionpack/integration_readers: ActionDispatch::Integration::Runner#get",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#get@0",
+          "bodies": [
+            "fea8f2bcfee92dba949a19d13d9e5bc10f73fbcce5ed3744ffff926328d04f20"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::RequestHelpers#get@0",
+          "bodies": [
+            "75b29fb1ac6009e1fea4385ffc97208aed61a4da1ced6f5572cebe53b69b2164"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Session#process@0",
+          "bodies": [
+            "3791dcb3ba73dbdae2fa0512b06677efb7500ec78c727abbfa28de99aa45f828",
+            "97adda2f35c879709a5d2fb998a91a21db0c614a0a3a8502c63798abc32b93e1",
+            "a0ced2051a2222e490cd87993224f16ef79f7e5fc582daa61694199a55f761fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#copy_session_variables!@0",
+          "bodies": [
+            "8422a09415ec5c25f2427be3fa5de4f931f91c4f47180c8b0142054ab22bdd07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "get",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": "b85be75870d8cffc397e77a5c41261efb8574cc234c51fe3c818e0f8eeb9e073",
+          "statement": "%w(get post patch put head delete cookies assigns follow_redirect!).each do |method|\n        # reset the html_document variable, except for cookies/assigns calls\n        unless method == \"cookies\" || method == \"assigns\"\n          reset_html_document = \"@html_document = nil\"\n        end\n\n        module_eval <<~RUBY, __FILE__, __LINE__ + 1\n          def #{method}(...)\n            #{reset_html_document}\n\n            result = integration_session.#{method}(...)\n            copy_session_variables!\n            result\n          end\n        RUBY\n      end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#get",
+            "ActionDispatch::Integration::RequestHelpers#get",
+            "ActionDispatch::Integration::Session#process",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session",
+            "ActionDispatch::Integration::Runner#copy_session_variables!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: ActionDispatch::Integration::Runner#post",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#post@0",
+          "bodies": [
+            "f52ca7cc0506969dfc61c1d35e9ee52b1b48d196e43b133ed8d8d439879ef8a3"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::RequestHelpers#post@0",
+          "bodies": [
+            "e02fbad7f94b50db3bd68373f4063c0b01f106a9d4724aebe168e4bbd27026a7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Session#process@0",
+          "bodies": [
+            "3791dcb3ba73dbdae2fa0512b06677efb7500ec78c727abbfa28de99aa45f828",
+            "97adda2f35c879709a5d2fb998a91a21db0c614a0a3a8502c63798abc32b93e1",
+            "a0ced2051a2222e490cd87993224f16ef79f7e5fc582daa61694199a55f761fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#copy_session_variables!@0",
+          "bodies": [
+            "8422a09415ec5c25f2427be3fa5de4f931f91c4f47180c8b0142054ab22bdd07"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionDispatch::Integration::Runner",
+          "name": "post",
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "shape": "(*untyped, **untyped)",
+          "type": "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+          "defined_by": "b85be75870d8cffc397e77a5c41261efb8574cc234c51fe3c818e0f8eeb9e073",
+          "statement": "%w(get post patch put head delete cookies assigns follow_redirect!).each do |method|\n        # reset the html_document variable, except for cookies/assigns calls\n        unless method == \"cookies\" || method == \"assigns\"\n          reset_html_document = \"@html_document = nil\"\n        end\n\n        module_eval <<~RUBY, __FILE__, __LINE__ + 1\n          def #{method}(...)\n            #{reset_html_document}\n\n            result = integration_session.#{method}(...)\n            copy_session_variables!\n            result\n          end\n        RUBY\n      end",
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionDispatch::Integration::Runner#post",
+            "ActionDispatch::Integration::RequestHelpers#post",
+            "ActionDispatch::Integration::Session#process",
+            "ActionDispatch::Integration::Runner#integration_session",
+            "ActionDispatch::Integration::Runner#create_session",
+            "ActionDispatch::Integration::Runner#copy_session_variables!"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionpack/integration_readers: answers ActionDispatch::Integration::Runner#flash",
       "premises": [
         {
@@ -72,6 +298,7 @@
       ],
       "assumed": [
         "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
         "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
@@ -154,6 +381,7 @@
       ],
       "assumed": [
         "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
         "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
@@ -236,6 +464,7 @@
       ],
       "assumed": [
         "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
         "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
@@ -318,6 +547,7 @@
       ],
       "assumed": [
         "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
         "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
@@ -400,10 +630,107 @@
       ],
       "assumed": [
         "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
         "a class that includes the runner does not intercept the forwarded names before it"
       ],
       "string_ids": false,
       "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionpack/integration_readers: forwards ActionDispatch::Integration::Runner#method_missing",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#method_missing@0",
+          "bodies": [
+            "0d2e7511b88b76732f248026bdcf703814a4d390144153baa9979598d1ee598f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#respond_to_missing?@0",
+          "bodies": [
+            "28bb3e171625474d1c8ad6b08aa97ea028475146e1b76b084f8f5dd821377cf6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#integration_session@0",
+          "bodies": [
+            "dc6fca09b5a9042e3c2456abf2897ae3756eb8366a5970451314fb081f3f3568"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Runner#create_session@0",
+          "bodies": [
+            "4bc6aac6b9e6f74f92b4aa025514053530b7e1573c7ccb53a7e8234f38c4029d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Session#process@0",
+          "bodies": [
+            "3791dcb3ba73dbdae2fa0512b06677efb7500ec78c727abbfa28de99aa45f828",
+            "97adda2f35c879709a5d2fb998a91a21db0c614a0a3a8502c63798abc32b93e1",
+            "a0ced2051a2222e490cd87993224f16ef79f7e5fc582daa61694199a55f761fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/integration.rb",
+          "key": "ActionDispatch::Integration::Session#reset!@0",
+          "bodies": [
+            "fa0c7ddfd38c9e774f8b8dd21f4ed250d6f5d05923340fcacee0b9ac56999ec4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/test_response.rb",
+          "key": "ActionDispatch::TestResponse.from_response@0",
+          "bodies": [
+            "d37b6ba60a9f6239d66a6f5049fbec037a60ae1f7b271c2b35f32595ed2021e0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the runner uses a session it creates and the route helpers leave its public methods in place",
+        "only the session writes its response, using the Rails response factory or clearing it on reset",
+        "a class that includes the runner does not intercept the forwarded names before it"
+      ],
+      "string_ids": false,
+      "forwards": [
+        "ActionDispatch::Integration::Runner#method_missing"
+      ],
       "renders": [],
       "writes": [],
       "spec_shared": [],

@@ -1,0 +1,88 @@
+# Generated from lib/sigfactory/response_reads.rb with RBS::Inline
+
+module Sigfactory
+  # Identify the read in a request followed immediately by a response
+  # read. The caller must first establish which verbs complete a request
+  # and that both calls use the runner's session. Neither the selector
+  # nor a declaration alone proves these facts.
+  class ResponseReads
+    RUNNER: ::String
+
+    VERBS: Array[Symbol]
+
+    OWNER: ::String
+
+    SESSION: ::String
+
+    FORWARD: ::String
+
+    RESPONSE: ::String
+
+    # A successful call alone does not establish that Rails performed
+    # the request. The generated runner method and the session helper
+    # must both be intact, independently for each verb.
+    # : (Facts, Array[Contracts::Contract], Hash[String, String]) -> Array[Symbol]
+    def self.verbs: (Facts, Array[Contracts::Contract], Hash[String, String]) -> Array[Symbol]
+
+    @sites: Hash[[ Integer, Integer, String ], Array[Hash[String, untyped]]]
+
+    @verbs: Array[Symbol]
+
+    # : (Array[Symbol], Array[Hash[String, untyped]]) -> void
+    def initialize: (Array[Symbol], Array[Hash[String, untyped]]) -> void
+
+    # : (String) -> Array[Prism::CallNode]
+    def reads: (String) -> Array[Prism::CallNode]
+
+    # The synthetic guard follows a complete line. Its local occupies
+    # exactly the eight bytes of the original response send.
+    class Move < Data
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader offset(): Integer
+
+      attr_reader read(): Prism::CallNode
+
+      attr_reader local(): String
+
+      def self.new: (Integer line, Integer column, Integer offset, Prism::CallNode read, String local) -> instance
+                  | (line: Integer, column: Integer, offset: Integer, read: Prism::CallNode, local: String) -> instance
+
+      def self.members: () -> [ :line, :column, :offset, :read, :local ]
+
+      def members: () -> [ :line, :column, :offset, :read, :local ]
+    end
+
+    class Move
+      # : () -> String
+      def prefix: () -> String
+
+      # : () -> String
+      def guard: () -> String
+
+      # : (Hash[String, untyped]) -> Hash[String, untyped]?
+      def original: (Hash[String, untyped]) -> Hash[String, untyped]?
+    end
+
+    # : (String, Array[Move]) -> String
+    def self.written: (String, Array[Move]) -> String
+
+    # : (String) -> Array[Move]
+    def moves: (String) -> Array[Move]
+
+    # : (String) { (Prism::CallNode, Prism::CallNode) -> void } -> void
+    def each_read: (String) { (Prism::CallNode, Prism::CallNode) -> void } -> void
+
+    private
+
+    # : (Prism::CallNode) -> String?
+    def runner: (Prism::CallNode) -> String?
+
+    # In assert_equal 200, response.status the literal cannot change
+    # the session. An earlier call or even a constant lookup can.
+    # : (Prism::Node) -> Prism::CallNode?
+    def first: (Prism::Node) -> Prism::CallNode?
+  end
+end

@@ -1,0 +1,1 @@
+- When checking Minitest integration tests and RSpec request specs, Sigfactory can flag a missing method on `response` immediately after a Rails `get` or `post`.

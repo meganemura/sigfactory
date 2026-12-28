@@ -7,6 +7,7 @@ require "json"
 require "open3"
 require "pathname"
 require "rbconfig"
+require_relative "response_reads"
 require_relative "argument_answers"
 require_relative "assigned"
 require_relative "baseline"
@@ -1526,6 +1527,9 @@ module Sigfactory
       mailer = outlines.any? { _1.superclass&.path&.delete_prefix("::") == Signatures::MAILER_BASE }
       library = mailer ? Signatures::LIBRARY_CLASSES + Signatures::MAILER_CLASSES : Signatures::LIBRARY_CLASSES
       named = library.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
+      if checked.any? { _1.start_with?("test/", "spec/") } && !known.call("ActionDispatch::TestResponse")
+        named << Facts::Reference.new(path: "::ActionDispatch::TestResponse", nesting: none)
+      end
       # A parameter that is handed a value of a request may hold a file.
       named << Facts::Reference.new(path: "::#{RequestValues::UPLOAD}", nesting: none) if !declared.declared?(RequestValues::UPLOAD) && sources.any? { !RequestValues.of(_1).empty? }
       # A block that a loader runs with a class it loads names the class in a
@@ -1534,7 +1538,7 @@ module Sigfactory
       loaded = (sources + other_texts(checked).values).flat_map { LoadedBlocks.paths(_1) }.uniq.reject { declared.declared?(_1) || defined.include?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       own = declared.names.select { declared.own?(_1) }
       opened = (outlined.reject { declared.declared?(_1) } | own).map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
-      members = @contracts.flat_map(&:typed)
+      members = @contracts.flat_map(&:typed).reject { _1.owner == ResponseReads::OWNER }
       # A member made for each value of the app names its owner with a key,
       # such as a model of the app, which the app's own code already names.
       # A guard and a name a library answers name their owner and the
@@ -1961,7 +1965,29 @@ module Sigfactory
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
+
       later = mixed ? (mixed | ClosedWorld.rebound(whole)).to_a.sort.join(" ") : ClosedWorld::ANY_MODULE
+
+      # The runner reads a session slot. A replacement of the session,
+      # its response or the factory invalidates only the result.
+      if facts.check_tests
+        booted_files = ran(facts)
+        classes = facts.namespaces.select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") } - ROOTS
+        known = definitions.select do |definition|
+          owners = definition.owners
+          booted_files.include?(definition.path) && definition.settled && owners && owners.one? &&
+            owners.all? { classes.include?(_1.delete_prefix("::")) }
+        end.group_by(&:path)
+        matchers = response_matchers?(facts, whole)
+        replacement = whole.find do |path, text|
+          blocked = Set.new #: Set[String]
+          stop = response_replacement?(text) || replaces_response?(text, known: known.fetch(path, []), blocked:, matchers:, apart: texts.key?(path) ? {} : whole)
+          blocked.each { |verb| found["#{ResponseReads::OWNER}##{verb}"] ||= path }
+          stop
+        end
+        found[ResponseReads::RESPONSE] = replacement.first if replacement
+      end
+
       found[ClosedWorld::MIXED] = later unless later.empty?
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
@@ -2654,6 +2680,26 @@ module Sigfactory
       requests.flat_map(&:premises).map { _1.key.sub(/@\d+\z/, "") }.uniq.each do |body|
         owner, _, name = body.rpartition(body.include?("#") ? "#" : ".")
         asked << [name, body.include?("#") ? owner : "#{owner}#{Signatures::SINGLETON}", RequestValues::METHOD, false]
+      end
+      if facts.check_tests
+        forwarders = @contracts.select { _1.forwards.include?(ResponseReads::FORWARD) }
+        forwarders.flat_map(&:premises).each do |premise|
+          body = premise.key.sub(/@\d+\z/, "")
+          owner, _, name = body.rpartition(body.include?("#") ? "#" : ".")
+          # The checked process body overwrites @response after the
+          # request. Earlier resets cannot supply this read, and an
+          # intervening call disqualifies it. A reopening of Session or
+          # a write to either slot still invalidates the whole path.
+          next if body == "ActionDispatch::Integration::Session#reset!"
+
+          asked << [name, body.include?("#") ? owner : "#{owner}#{Signatures::SINGLETON}", ResponseReads::RESPONSE, false]
+        end
+        %w[get post].each do |verb|
+          asked << [verb, ResponseReads::OWNER, "#{ResponseReads::OWNER}##{verb}", false]
+          asked << [verb, ResponseReads::SESSION, "#{ResponseReads::OWNER}##{verb}", false]
+        end
+        asked << ["response", "ActionDispatch::Integration::Session", ResponseReads::RESPONSE, false]
+        asked << ["response", "ActionDispatch::Integration::Runner", ResponseReads::RESPONSE, false]
       end
       # The content of a rich text comes from what its coder runs.
       Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER, false] } if Signatures.rich_texts?(facts)
@@ -3507,6 +3553,7 @@ module Sigfactory
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
     end
 
+
     # A checked Rails mailbox group answers process itself. A different
     # body of it or describe can instead run the block on a mailer.
     #: (Array[Outline::Namespace], Hash[String, String], Array[Redefined::Definition]) -> Set[String]
@@ -3654,6 +3701,128 @@ module Sigfactory
       end
       nil
     end
+
+    REQUEST_METHODS = %w[get post process response integration_session create_session copy_session_variables! from_response].freeze #: Array[String]
+
+    # A bare receive(message) need not be a mock matcher. Keep it as
+    # one if the app loads RSpec or can build a mock expectation.
+    #: (Facts, Hash[String, String]) -> bool
+    def response_matchers?(facts, texts)
+      libraries = facts.test_libraries
+      return true if !libraries || libraries.any? { _1.feature.include?("rspec") }
+
+      texts.any? do |path, text|
+        next true if path.start_with?("spec/") || text.match?(/\b(?:RSpec|rspec|allow_any_instance_of|expect_any_instance_of|receive_messages)\b/)
+        next false unless text.match?(/\b(?:allow|expect)\b/)
+
+        tree = Trees.of(text)
+        !tree.success? || Trees.nodes(tree.value).any? do |node|
+          node.is_a?(Prism::CallNode) && !node.receiver && %i[allow expect].include?(node.name)
+        end
+      end
+    end
+
+    # An ordinary method on a separate test class cannot be mixed into
+    # the runner. Keep any reopening, subclass or indirect definition.
+    #: (Prism::DefNode, Prism::ProgramNode, Hash[String, String]) -> bool
+    def separate_test_reader?(node, program, sources)
+      return false if node.receiver || node.name != :response || sources.empty?
+
+      program.statements.body.any? do |statement|
+        next false unless statement.is_a?(Prism::ClassNode) && statement.constant_path.is_a?(Prism::ConstantReadNode)
+        next false unless %w[Minitest::Test ::Minitest::Test].include?(statement.superclass&.slice)
+        next false unless statement.body.is_a?(Prism::StatementsNode) && statement.body.body.include?(node)
+
+        name = /\b#{Regexp.escape(statement.name.to_s)}\b/
+        sources.values.sum { |text| text.scan(name).size } == 1
+      end
+    end
+
+    # A nested example group can install a method without naming its
+    # class. A module included by that group can define it elsewhere.
+    #: (String, ?known: Array[Redefined::Definition], ?blocked: Set[String]?, ?matchers: bool, ?apart: Hash[String, String]) -> bool
+    def replaces_response?(text, known: [], blocked: nil, matchers: true, apart: {})
+      return false unless text.match?(/\b(?:def|let|subject|define_method|define_singleton_method|alias|alias_method|attr|attr_reader|attr_accessor|stub|stubs|expects|receive|receive_messages)\b/)
+
+      tree = Trees.of(text)
+      Trees.nodes(tree.value).any? do |node|
+        case node
+        when Prism::DefNode
+          # For ordinary defs in loaded application files, replaced_readers
+          # checks the owner and its ancestors against both dispatches.
+          if %i[get post process].include?(node.name) && (!node.receiver || node.receiver.is_a?(Prism::SelfNode))
+            next false if known.any? { _1.line == node.location.start_line && _1.names&.include?(node.name.to_s) }
+          end
+
+          REQUEST_METHODS.include?(node.name.to_s) && !(tree.success? && separate_test_reader?(node, tree.value, apart))
+        when Prism::AliasMethodNode
+          name = node.new_name
+          !name.is_a?(Prism::SymbolNode) || REQUEST_METHODS.include?(name.unescaped)
+        when Prism::CallNode
+          next false unless %i[let let! subject subject! define_method define_singleton_method alias_method attr attr_reader attr_accessor stub stubs expects receive receive_messages].include?(node.name)
+
+          next false if !matchers && node.name == :receive
+          if %i[attr_reader attr_accessor].include?(node.name) && !node.receiver
+            definitions = known.select { _1.line == node.location.start_line && _1.label == node.name.to_s }
+            attributes = definitions.first&.names
+            next false if definitions.one? && attributes && attributes.all? { _1.is_a?(String) && !REQUEST_METHODS.include?(_1) }
+          end
+
+          names = node.arguments&.arguments || []
+          if blocked && %i[stubs expects stub receive].include?(node.name)
+            next true unless names.one?
+
+            method = names.first
+            if (method.is_a?(Prism::SymbolNode) || method.is_a?(Prism::StringNode)) && %w[get post].include?(method.unescaped)
+              blocked << method.unescaped
+              next false
+            end
+          end
+          names = names.first(1) unless %i[attr attr_reader attr_accessor].include?(node.name)
+          names.any? do |name|
+            case name
+            when Prism::SymbolNode, Prism::StringNode then REQUEST_METHODS.include?(name.unescaped)
+            else true
+            end
+          end
+        else false
+        end
+      end
+    end
+
+    # A commented example of a replacement does not execute. Let the
+    # parser identify comments so strings and heredocs remain visible.
+    #: (String) -> bool
+    def response_replacement?(text)
+      return false unless RESPONSE_REPLACEMENT.match?(text)
+
+      tree = Trees.of(text)
+      return true unless tree.success?
+
+      code = text.b
+      tree.comments.each do |comment|
+        loc = comment.location
+        code[loc.start_offset, loc.length] = " " * loc.length
+      end
+      RESPONSE_REPLACEMENT.match?(code.force_encoding(text.encoding))
+    end
+
+    # Session.new and reading @response.body leave the slot alone. A
+    # different session class or another writer can change its contents.
+    RESPONSE_REPLACEMENT = /
+      @(?:response\b(?!\.\w)|integration_session\b)
+      | \b(?:APP_SESSIONS|TestResponse|integration_session|create_session|from_response)\b
+      | \bIntegration\s*::\s*(?:Session|Runner)\b (?! \.new\b )
+      | \b(?:class|module)\s+(?:::)?(?:\w+\s*::\s*)*ActionDispatch\b
+      | \bActionDispatch\b(?:\s|\\\n|\#[^\n]*\n)*(?:[,)]|in\b|\|\|=|&&=|=(?!=))
+      | (?<!:)[:'"]ActionDispatch\b
+      | \b(?:const_set|autoload)\b
+      | \bstub_const\b (?! \s* \(? \s* (?:
+          ["'] (?:(?!ActionDispatch\b)[A-Z]\w*::)* (?!ActionDispatch\b)[A-Z]\w* ["']
+        | (?:[A-Z]\w*::)* [A-Z]\w* \s*,\s* :(?!ActionDispatch\b)[A-Z]\w*
+      ) \s*, )
+    /x #: Regexp
+
 
     # The words that take a type away wherever a text of the app spells
     # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what

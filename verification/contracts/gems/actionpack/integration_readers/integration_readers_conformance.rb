@@ -22,6 +22,7 @@ Contracts::Conformance.run("integration_readers", plan: :required) do |check|
         !value.nil? && value.equal?(runner.integration_session.public_send(name))
       end
     end
+    check.holds("the response comes from the Rails factory") { runner.response.is_a?(ActionDispatch::TestResponse) }
     runner.reset!
     check.holds("a reset clears both values") { runner.request.nil? && runner.response.nil? }
     # A request spec group includes the runner without being an

@@ -10,14 +10,24 @@ module Contracts
   class IntegrationReaders < Contract
     about "A class that includes the integration runner answers requests and reads through its current session."
     after "integration"
-    stands_on "actionpack", "lib/action_dispatch/testing/integration.rb" => [
+    stands_on "actionpack", "lib/action_dispatch/testing/test_response.rb" => [
+      "ActionDispatch::TestResponse.from_response: new response.status, response.headers, response.body"
+    ], "lib/action_dispatch/testing/integration.rb" => [
+      "ActionDispatch::Integration::Runner#copy_session_variables!: @response   = @integration_session.response",
+      ['result = integration_session.#{method}(...)', "ActionDispatch::Integration::Runner#get: result = integration_session.get(...)"],
+      ['result = integration_session.#{method}(...)', "ActionDispatch::Integration::Runner#post: result = integration_session.post(...)"],
+      "ActionDispatch::Integration::RequestHelpers#get: process(:get, path, **args)",
+      "ActionDispatch::Integration::RequestHelpers#post: process(:post, path, **args)",
+      "ActionDispatch::Integration::Session#process: @response = ActionDispatch::TestResponse.from_response(response)",
+      "ActionDispatch::Integration::Session#reset!: @controller = @request = @response = nil",
       "ActionDispatch::Integration::Runner#method_missing: integration_session.public_send(method, ...).tap do",
       "ActionDispatch::Integration::Runner#respond_to_missing?: integration_session.respond_to?(method) || super",
       "ActionDispatch::Integration::Runner#integration_session: @integration_session ||= create_session(app)",
       "ActionDispatch::Integration::Runner#create_session: klass = APP_SESSIONS[app] ||= Class.new(Integration::Session) {"
     ]
     at_run_time "APP_SESSIONS and @integration_session", assumed: "the runner uses a session it creates and the route helpers leave its public methods in place"
-    at_run_time "@request and @response", free: "the names exist even before a request and after reset, when both values are nil"
+    at_run_time "@response", assumed: "only the session writes its response, using the Rails response factory or clearing it on reset"
+    at_run_time "@request", free: "the public reader exists even when the request is nil"
     assumes "a class that includes the runner does not intercept the forwarded names before it"
     observed_by "integration_readers_conformance"
 
@@ -25,6 +35,35 @@ module Contracts
     BY = %w[method_missing respond_to_missing? integration_session create_session].map { "#{RUNNER}##{_1}" }.freeze
     NAMES = %w[request response].freeze
     SESSION = "ActionDispatch::Integration::Session"
+    # The loop makes several methods from one statement. Hold its
+    # digest and the corresponding public session helper independently.
+    REQUEST_LOOP = <<~'SOURCE'.chomp
+      %w(get post patch put head delete cookies assigns follow_redirect!).each do |method|
+              # reset the html_document variable, except for cookies/assigns calls
+              unless method == "cookies" || method == "assigns"
+                reset_html_document = "@html_document = nil"
+              end
+
+              module_eval <<~RUBY, __FILE__, __LINE__ + 1
+                def #{method}(...)
+                  #{reset_html_document}
+
+                  result = integration_session.#{method}(...)
+                  copy_session_variables!
+                  result
+                end
+              RUBY
+            end
+    SOURCE
+    %w[get post].each do |verb|
+      gives "#{RUNNER}##{verb}", "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped",
+        defined_by: REQUEST_LOOP, shape: "(*untyped, **untyped)",
+        by: ["#{RUNNER}##{verb}", "ActionDispatch::Integration::RequestHelpers##{verb}", "#{SESSION}#process",
+             "#{RUNNER}#integration_session", "#{RUNNER}#create_session", "#{RUNNER}#copy_session_variables!"]
+    end
+    # Keep the result separate from the name. A change to the factory
+    # can invalidate the type without removing the public session reader.
+    forwards "#{RUNNER}#method_missing", by: [*BY, "#{SESSION}#process", "#{SESSION}#reset!", "ActionDispatch::TestResponse.from_response"]
     FORWARDED = {
       "session" => "()",
       "flash" => "()",

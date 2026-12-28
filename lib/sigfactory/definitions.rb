@@ -139,6 +139,50 @@ module Sigfactory
       end
       target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
+      # A RequestHelpers def can remain intact after Session has
+      # replaced it. The runner calls the public method on Session.
+      if key.match?(/\AActionDispatch::Integration::RequestHelpers#(?:get|post)@0\z/)
+        session = constant("ActionDispatch::Integration::Session")
+        verb = match[4].to_s.to_sym
+        return ["unloaded", "the integration session is unavailable"] unless Class === session
+
+        begin
+          implementation = Module.instance_method(:public_instance_method).bind_call(session, verb)
+        rescue NameError
+          return ["displaced", "the integration session has no public request helper"]
+        end
+        unless BasicObject.instance_method(:equal?).bind_call(implementation.owner, owner) && implementation.original_name == verb
+          return ["displaced", "the integration session does not use the public request helper"]
+        end
+      end
+      if key == "ActionDispatch::TestResponse.from_response@0"
+        # The runner constructs a subclass of Session. Its .new can be
+        # inherited from Session, independently of the response factory.
+        [owner, constant("ActionDispatch::Integration::Session")].each do |klass|
+          return ["displaced", "the constructor has no class"] unless Class === klass
+
+          singleton = Kernel.instance_method(:singleton_class).bind_call(klass)
+          constructor = begin
+            Module.instance_method(:instance_method).bind_call(singleton, :new)
+          rescue NameError
+            nil
+          end
+          unless constructor&.owner == Class && constructor.source_location.nil?
+            return ["displaced", "the session or response has a different constructor"]
+          end
+        end
+        # Session#process resolves ActionDispatch lexically and then
+        # through the session's ancestors. Object holds the intended name.
+        ancestors = Module.instance_method(:ancestors)
+        present = Module.instance_method(:const_defined?)
+        identical = BasicObject.instance_method(:equal?)
+        %w[ActionDispatch ActionDispatch::Integration ActionDispatch::Integration::Session].each do |name|
+          scope = constant(name)
+          if !scope || ancestors.bind_call(scope).any? { |mod| !identical.bind_call(mod, Object) && present.bind_call(mod, :ActionDispatch, false) }
+            return ["displaced", "the session cannot resolve the response factory"]
+          end
+        end
+      end
       # The factory names both constructors without a leading ::. A
       # constant on the factory itself wins over its enclosing module.
       if key == "RSpec::Expectations::ExpectationTarget.for@0"

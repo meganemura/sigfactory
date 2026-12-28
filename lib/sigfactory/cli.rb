@@ -2078,6 +2078,13 @@ module Sigfactory
       # An association that code may write in memory reads as a loaded record
       # gives it (KeptInMemory).
       project.signing(@workspace.loaded_signatures(facts, written))
+      if facts.check_tests
+        files = ruby_texts(project).select { |path, text| path.start_with?("test/", "spec/requests/") && text.include?("response") && text.match?(/\b(?:get|post)\b/) }
+        unless files.empty?
+          verbs = ResponseReads.verbs(facts, @workspace.contracts, written)
+          project.response_reads(files, verbs)
+        end
+      end
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
