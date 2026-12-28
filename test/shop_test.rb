@@ -243,7 +243,7 @@ class ShopTest < Minitest::Test
       File.write(labelled, "\n#{File.read(labelled)}")
       File.write(File.join(dir, "app/services/planted.rb"), PLANTED.sub("  end\nend\n", "    1 + \"a\"\n  end\nend\n"))
       File.write(File.join(dir, "sig/planted.rbs"), PLANTED_RBS)
-      assert_equal [1, <<~TEXT, "6 diagnostics (45 in the baseline)\n"], Shop.sigfactory(dir, "check")
+      assert_equal [1, <<~TEXT, "6 diagnostics (45 in the baseline; 5 cannot go in it)\n"], Shop.sigfactory(dir, "check")
         app/services/planted.rb:5:16: [error] Order has no column nte. Did you mean note? #{ORDER_COLUMNS}
         app/services/planted.rb:6:39: [error] Order.customer_id takes Customer::Id, Integer, or String, not Order::Id.
         app/services/planted.rb:7:22: [error] LineItem has no association ordr. Did you mean order? (associations: order)

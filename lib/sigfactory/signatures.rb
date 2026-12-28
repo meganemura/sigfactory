@@ -7659,15 +7659,28 @@ module Sigfactory
           next if name == Outline::ROUTES
           next if selfless && (@writer.declared.self_type?(name) || @writer.self_typed?(name))
 
-          known(name, "include")&.then { "include #{_1}" }
+          mixin_line(name, :include)
         end
-        prepends = @namespace.prepends.filter_map { |name| known(name, "prepend")&.then { "prepend #{_1}" } }
+        prepends = @namespace.prepends.filter_map { |name| mixin_line(name, :prepend) }
         extensions = @namespace.extends.filter_map do |name|
           next if name == Outline::ROUTES
 
-          known(name, "extend")&.then { "extend #{_1}" }
+          mixin_line(name, :extend)
         end
         includes + prepends + route_helpers + extensions + queries
+      end
+
+      # sigfactory can give a generic module no argument but untyped, and
+      # RBS would read that one in place of the argument a signature of the
+      # app's own gives it. So where the module is mixed in by a signature,
+      # the line is left to that signature.
+      #: (String, Symbol) -> String?
+      def mixin_line(name, how)
+        written = known(name, how.to_s) or return nil
+        generic = !@writer.declared.type_params(name).empty?
+        return nil if generic && @writer.declared.mixes?([@name.delete_prefix("::")], how, name.delete_prefix("::"))
+
+        "#{how} #{written}"
       end
 
       # The lines that take the type of a route helper away from a test where

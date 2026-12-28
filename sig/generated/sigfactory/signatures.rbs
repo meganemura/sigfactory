@@ -3991,6 +3991,13 @@ module Sigfactory
       # : () -> Array[String]
       def mixins: () -> Array[String]
 
+      # sigfactory can give a generic module no argument but untyped, and
+      # RBS would read that one in place of the argument a signature of the
+      # app's own gives it. So where the module is mixed in by a signature,
+      # the line is left to that signature.
+      # : (String, Symbol) -> String?
+      def mixin_line: (String, Symbol) -> String?
+
       # The lines that take the type of a route helper away from a test where
       # another method may answer the name first (Writer#ahead_of_routes). A
       # method that the test's signature writes itself needs none, and

@@ -1559,7 +1559,7 @@ module Sigfactory
       root, parents = tree(file.fetch("path"))
       stopped = file.fetch("unchecked").select { _1["reason"] == "unexpected_error" && _1["start"] }
       found = stopped.map do |code|
-        [not_checked(path, code.dig("start", "line"), code.dig("start", "column"), "Steep stopped on this code, so it is not checked: #{code["message"]}"), nil]
+        [not_checked(path, code.dig("start", "line"), code.dig("start", "column"), "scarp stopped on this code, so it is not checked: #{code["message"]}"), nil]
       end #: Array[[Diagnostic, (Call | Read)?]]
       file.fetch("diagnostics").each do |reported|
         next unless (hints || SEVERITIES.value?(reported["severity"]) || missed_nil?(reported["code"].to_s, reported["header"].to_s)) && reported["code"] != UNEXPECTED
@@ -1580,10 +1580,10 @@ module Sigfactory
     #: (Pathname, Array[Hash[String, untyped]]) -> Diagnostic
     def not_checked_file(path, unchecked)
       syntax = unchecked.find { _1["reason"] == "syntax_error" && _1["start"] }
-      return not_checked(path, 1, 0, "Steep stopped on this file, so none of it is checked") unless syntax
+      return not_checked(path, 1, 0, "scarp stopped on this file, so none of it is checked") unless syntax
 
       not_checked(path, syntax.dig("start", "line"), syntax.dig("start", "column"),
-                  "Steep cannot parse this file, so none of it is checked: #{syntax["message"]}")
+                  "scarp cannot parse this file, so none of it is checked: #{syntax["message"]}")
     end
 
     # The node a diagnostic sits on. The document gives its range; one on a
