@@ -61,3 +61,11 @@ reference to the generated file, including verification/./semantics.
 Exercise generated calls with single-operand splats, captured dispatch
 via symbol procs, nil blocks on folds, aliases and symbol name access.
 Keep the ordinary hash and explicit fold-block controls.
+
+Run test/derived_report_test.rb for the cold and warm comparison.
+Cart#echo returns its argument. A later rule types it after the rounds.
+Both reports must include it with the same decision and refusal.
+
+In test/core_observations_test.rb a file ends its Ruby section with
+__END__. A second file overrides Cart#price. The first method alone
+matches Integer. The combined input must refuse for both LF and CRLF.

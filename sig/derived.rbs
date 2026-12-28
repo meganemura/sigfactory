@@ -1,4 +1,4 @@
-module DerivedCore
+module SigfactoryDerivedCore
   class Some[out A] < ::Data
     attr_reader value: A
     def self.new: [T] (T) -> Some[T]

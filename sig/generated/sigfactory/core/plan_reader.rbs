@@ -1,0 +1,20 @@
+# Generated from lib/sigfactory/core/plan_reader.rb with RBS::Inline
+
+# Decode the same wire data as CoreRubyCheck. The generated module handles
+# rule selection, inference and printing, including the initial nil.
+module Sigfactory::PlanReader
+  # : [A < Object, B] (A?) { (A) -> B } -> SigfactoryDerivedCore::option[B]
+  def self.option: [A < Object, B] (A?) { (A) -> B } -> SigfactoryDerivedCore::option[B]
+
+  # : (String) -> SigfactoryDerivedCore::layout_ty
+  def self.ty: (String) -> SigfactoryDerivedCore::layout_ty
+
+  # : (Hash[String, untyped]) -> SigfactoryDerivedCore::layout_expr
+  def self.expr: (Hash[String, untyped]) -> SigfactoryDerivedCore::layout_expr
+
+  # : (Hash[String, Array[String]]) -> ^(String, String) -> bool
+  def self.reach: (Hash[String, Array[String]]) -> ^(String, String) -> bool
+
+  # : (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
+  def self.run: (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
+end

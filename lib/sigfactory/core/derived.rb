@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 # Generated from Lean. Do not edit.
 
-module DerivedCore
+module SigfactoryDerivedCore
   Some = ::Data.define(:value)
   None = ::Data.define()
   Program = ::Data.define(:field_classes, :field_top_level)

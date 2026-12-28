@@ -49,7 +49,7 @@ on nonzero exit, including when the external checker failed.
 Run `bundle exec ruby verification/semantics/generate.rb` at the checkout root
 with the compiler pinned by `verification/lean/lean-toolchain`. This builds
 the Lean modules, follows calls from the dispatcher and provenance roots,
-and writes `derived.rb` and `derived.rbs`. Unknown primitives, missing
+and writes `lib/sigfactory/core/derived.rb` and `sig/derived.rbs`. Unknown primitives, missing
 definitions and unsupported instructions stop generation.
 
 - `bundle exec ruby verification/semantics/render_shop_test.rb` reads Lean's
@@ -71,3 +71,18 @@ literal expression oracle sound. The proofs assume the runtime invariants,
 library steps and any supplied site types stated in their premises. They do
 not verify Prism translation, the compiler, the Ruby emitter, class name
 resolution, the RBS parser, or correspondence with the actual Ruby VM.
+
+### Observation during inference
+
+After inference converges, `Workspace#core_observations` holds one row per
+typed variable or return decision. The reader calls the generated checker
+with no named hypotheses or checker sites. Each row retains the proposed
+type, the derived spelling (if any), and the reason for the comparison.
+Only an exact match after parsing the derived RBS counts as `same`.
+Different spellings can denote the same type. A difference therefore needs
+investigation. A missing query, singleton method or checker failure gives
+no confirmation. These observations never modify a decision.
+
+The Lean oracle and the gem share the translator and plan builder in
+`lib/sigfactory/core/`. Comparing their answers tests extraction and plan
+decoding. It leaves the shared translation and reach tables as assumptions.

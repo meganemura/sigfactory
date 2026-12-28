@@ -5,7 +5,7 @@ require "open3"
 require "tempfile"
 require "hegel"
 require_relative "ivar_checker"
-require_relative "plan_reader"
+require_relative "../../lib/sigfactory/core/plan_reader"
 
 module CompareDerived
   extend Hegel::Syntax::Methods
@@ -73,7 +73,7 @@ module CompareDerived
       expected = lean_answers(batch)
       raise "missing plans" unless expected.size == batch.size
       batch.zip(expected).each do |plan, answers|
-        actual = PlanReader.run(plan)
+        actual = Sigfactory::PlanReader.run(plan)
         raise "missing answers" unless actual.length == answers.length
         total += answers.size
         accepted += answers.compact.size

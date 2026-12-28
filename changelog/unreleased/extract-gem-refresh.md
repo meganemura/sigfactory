@@ -1,0 +1,1 @@
+- `sigfactory assumed --derived` compares inferred instance variable and return types with the Ruby checker generated from Lean. Add `--json` for individual decisions. The comparison leaves the types written by `sigfactory rbs` unchanged.

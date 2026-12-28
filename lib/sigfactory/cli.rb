@@ -91,6 +91,7 @@ module Sigfactory
              sigfactory unchecked [--json] [PATH ...]
              sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
              sigfactory assumed [--roots | --leaks [--preview]] [--json] [PATH ...]
+             sigfactory assumed --derived [--json]
              sigfactory assumed --roots --json --with-inputs
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -166,6 +167,7 @@ module Sigfactory
       parser.on("--roots") { options[:roots] = true } if %w[untyped assumed].include?(command)
       parser.on("--with-inputs") { options[:inputs] = true } if command == "assumed"
       parser.on("--preview") { options[:preview] = true } if command == "assumed"
+      parser.on("--derived") { options[:derived] = true } if command == "assumed"
       parser.on("--leaks") { options[:leaks] = true } if command == "assumed"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
       parser.on("--preview") { options[:preview] = true } if command == "rbs"
@@ -197,6 +199,11 @@ module Sigfactory
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed"
+        if options[:derived]
+          return usage if !paths.empty? || options[:roots] || options[:leaks] || options[:preview] || options[:inputs]
+
+          return derived_report(json: options.fetch(:json))
+        end
         return usage if options[:roots] && (options[:leaks] || !paths.empty?)
         return usage if options[:inputs] && !(options[:roots] && options[:json])
         return usage if options[:preview] && !options[:leaks]
@@ -1100,6 +1107,46 @@ module Sigfactory
       report.entries.each { @out.puts(json ? JSON.generate(_1.to_h) : _1.to_s) }
       @err.puts report.summary
       0
+    end
+
+    # Compare fresh decisions while keeping the signatures on disk intact.
+    #: (json: bool) -> Integer
+    def derived_report(json:)
+      project, declared, facts, sources = open_app || (return 2)
+      unless facts.infer_types
+        @err.puts "sigfactory: assumed --derived needs Sigfactory.infer_types = true"
+        return 2
+      end
+      @workspace.holding_signatures { write_signatures(project, facts, declared, sources) }
+      rows = @workspace.core_observations
+      unless rows
+        @err.puts "sigfactory: no Core Ruby comparison was recorded"
+        return 2
+      end
+
+      print_derived(rows, json:)
+      0
+    end
+
+    #: (Array[CoreObservations::Row], json: bool) -> void
+    def print_derived(rows, json:)
+      %w[ivar result].each do |rule|
+        items = rows.select { _1.rule == rule }
+        counts = items.map(&:reason).tally
+        same = counts.fetch("same", 0)
+        if json
+          @out.puts JSON.generate(rule:, same:, total: items.size, counts:, decisions: items.map(&:to_h))
+          next
+        end
+
+        @out.puts "#{rule}: #{same}/#{items.size} match under the Core Ruby translation and reach assumptions"
+        counts.sort.each { |reason, size| @out.puts "  #{reason}: #{size}" }
+        items.each do |row|
+          given = row.hypotheses + row.sites
+          premise = given.empty? ? "no named hypotheses" : given.join(", ")
+          @out.puts "  #{row.owner} #{row.name}: #{row.reason} (#{premise})"
+        end
+      end
     end
 
     # What a check let pass on something it took for granted and cannot

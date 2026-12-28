@@ -121,6 +121,7 @@ require_relative "spec_constants"
 require_relative "super_reads"
 require_relative "spec_loads"
 require_relative "core_ivar"
+require_relative "core/observations"
 require_relative "core_results"
 require_relative "results"
 require_relative "class_named"
@@ -5981,6 +5982,7 @@ module Sigfactory
     end
 
     attr_reader :inference_round #: Integer?
+    attr_reader :core_observations #: Array[CoreObservations::Row]?
     attr_writer :round_progress #: RbsProgress?
 
     # What the rules said of the written lines in a settle with judged.
@@ -6094,6 +6096,8 @@ module Sigfactory
       writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
       if key && (kept = decisions(key))
+        sources_for_check = checked.to_h { |path| [path, code_text(path)] }
+        @core_observations = CoreObservations.collect(kept.variables, kept.methods, by_own_names(sources_for_check))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -6588,6 +6592,7 @@ module Sigfactory
       built = LibraryObjects.built(facts.untyped_constants, facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(texts), apart)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
+      @core_observations = nil
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       earlier = nil #: Results::Decisions?
@@ -7380,6 +7385,8 @@ module Sigfactory
       decisions = Workspace.clear_current(decisions) unless current.empty?
       decisions = Workspace.answering_views(decisions, asked_of_views)
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
+      # Compare the same final decisions on cold runs and cache hits.
+      @core_observations = CoreObservations.collect(decisions.variables, decisions.methods, texts)
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.

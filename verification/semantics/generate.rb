@@ -6,7 +6,7 @@ require_relative "../../lean_to_ruby/graph"
 require_relative "../../lean_to_ruby/signatures"
 
 root = File.expand_path("../..", __dir__)
-output = ARGV.fetch(0, File.join(__dir__, "derived.rb"))
+output = ARGV.fetch(0, File.join(root, "lib/sigfactory/core/derived.rb"))
 Dir.mktmpdir do |dir|
   %w[CoreRuby CoreRubyCheck DeriveRbs DerivePlan].each do |name|
     FileUtils.cp("#{root}/verification/lean/#{name}.lean", dir)
@@ -30,11 +30,11 @@ Dir.mktmpdir do |dir|
   decls = out.lines.grep(/^DECL /) { JSON.parse(_1.delete_prefix("DECL ")) }
   raise "Incomplete export" unless layouts.size == 6 && decls.any? { _1.first == "Sigfactory.CoreRuby.Chain.dispatch" }
   graph = LeanToRuby::Graph.new("Sigfactory.CoreRuby", layouts, decls)
-  ruby = graph.generate("DerivedCore")
+  ruby = graph.generate("SigfactoryDerivedCore")
   aliases = %w[ClassId MethodName IvarName].to_h { |name| ["Sigfactory.CoreRuby.#{name}", "::String"] }
-  rbs = graph.signatures("DerivedCore", aliases: aliases)
+  rbs = graph.signatures("SigfactoryDerivedCore", aliases: aliases)
   raise "Expected a Ruby output path" unless output.end_with?(".rb")
-  File.write(output.delete_suffix(".rb") + ".rbs", rbs)
+  File.write(ARGV.empty? ? File.join(root, "sig/derived.rbs") : output.delete_suffix(".rb") + ".rbs", rbs)
   raise "Invalid output" unless Prism.parse(ruby).success?
   File.write(output, ruby)
 end

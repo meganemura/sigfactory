@@ -23,12 +23,12 @@ Dir.mktmpdir("architecture") do |dir|
   controls = [
     ["lean_to_ruby/generate.rb", "Sigfactory::Workspace"],
     ["lib/sigfactory/trees.rb", "LeanToRuby::Graph"],
-    ["lib/sigfactory/project.rb", "DerivedCore::Program"],
-    ["verification/semantics/derived.rb", "Sigfactory::Workspace"],
-    ["verification/semantics/derived.rb", "Prism::Node"],
-    ["verification/semantics/derived.rb", "Steep::Project"],
-    ["verification/semantics/derived.rb", "RBS::Parser"],
-    ["verification/semantics/derived.rb", "LeanToRuby::Graph"],
+    ["lib/sigfactory/project.rb", "SigfactoryDerivedCore::Program"],
+    ["lib/sigfactory/core/derived.rb", "Sigfactory::Workspace"],
+    ["lib/sigfactory/core/derived.rb", "Prism::Node"],
+    ["lib/sigfactory/core/derived.rb", "Steep::Project"],
+    ["lib/sigfactory/core/derived.rb", "RBS::Parser"],
+    ["lib/sigfactory/core/derived.rb", "LeanToRuby::Graph"],
     ["lib/sigfactory/data_shapes.rb", "Sigfactory::Workspace"],
     ["lib/sigfactory/data_shapes/shape.rb", "Sigfactory::Workspace"],
     ["lib/sigfactory/booted/forms.rb", "Steep::Project"],
@@ -38,7 +38,7 @@ Dir.mktmpdir("architecture") do |dir|
     file = File.join(dir, path)
     FileUtils.mkdir_p(File.dirname(file))
     # Keep the generated dependency target for the consumer control.
-    lines = path.end_with?("/derived.rb") ? ["module DerivedCore; class Program; end; end"] : []
+    lines = path.end_with?("/derived.rb") ? ["module SigfactoryDerivedCore; class Program; end; end"] : []
     rows = probes.map do |_, reference|
       lines << reference
       rule = case path
