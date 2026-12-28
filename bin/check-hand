@@ -1420,9 +1420,13 @@ module CheckHand
         next if example.block.parameters
 
         statements = example.block.body
-        next unless statements.is_a?(Prism::StatementsNode) && statements.body.size.between?(2, 3)
-        local = statements.body.first if statements.body.size == 3
-        setup, read = statements.body.last(2)
+        next unless statements.is_a?(Prism::StatementsNode)
+        body = statements.body
+        local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
+        setup, read = body.drop(local ? 1 : 0)
+        # The right side runs immediately, even if assertions on the
+        # saved result follow. Do not descend into conditional writes.
+        read = read.value if read.is_a?(Prism::LocalVariableWriteNode)
         stub_review(path, setup, expected_value(read), claims, sites, local)
       end
     end
