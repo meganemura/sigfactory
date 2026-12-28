@@ -2259,6 +2259,9 @@ module Sigfactory
         return application_object? if name == Facts::APPLICATION_OBJECT
         return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
         return true if @facts.views.any? { "#{Templates::VIEWS}#{_1.owner}" == "::#{name}" }
+        if name.start_with?("Sigfactory::Views::") && name.end_with?("::HelperProxy")
+          return true if controller_helpers?(name.delete_prefix("Sigfactory::Views::").delete_suffix("::HelperProxy"))
+        end
         return !@facts.tested_view.nil? if name == TESTED_VIEW
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
@@ -7026,12 +7029,19 @@ module Sigfactory
         owned = views.map do |view|
           view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, route_helpers_of(view), [view])
         end
+        # Class helpers extend an empty view with the helper modules.
+        # Only a controller instance builds a view with the route set.
+        proxies = views.filter_map do |view|
+          next unless controller_helpers?(view.owner.delete_prefix("::"))
+
+          view_class("#{Templates::VIEWS}#{view.owner}::HelperProxy", view.helpers, view.helper_methods, [], [view])
+        end
         namespaces = views.flat_map do |view|
           parts = view.owner.delete_prefix("::").split("::")
           (1...parts.size).map { "module #{Templates::VIEWS}::#{parts.take(_1).join("::")}\nend\n" }
         end
         shared_module = shared.empty? ? [] : ["module #{Templates::SHARED}\nend\n", *shared] #: Array[String]
-        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned, *shared_module].join("\n")
+        ["module ::Sigfactory\nend\n", any, "module #{Templates::VIEWS}\nend\n", *namespaces.uniq, *owned, *proxies, *shared_module].join("\n")
       end
 
       # Whether `helper` of the library's spec groups gives the view the
@@ -8051,7 +8061,18 @@ module Sigfactory
           leave("methods from its library", "the app opens #{@name}, and its library defines #{@namespace.gem_methods.size} of its methods, which sigfactory writes untyped, as the booted app reports them",
                 "declare them in a signature file under sig/")
         end
-        @namespace.defined_methods.filter_map { defined_method(_1) }
+        lines = @namespace.defined_methods.filter_map { defined_method(_1) }
+        # MessageDelivery delegates missing calls to the message. Expose
+        # those calls without making a delivery a subtype of Mail::Message.
+        if @name == DELIVERY && (message = @writer.namespace_named(MESSAGE))
+          lines += message.defined_methods.filter_map do |method|
+            next if method.singleton || method.visibility != "public" || written?(false, method.name)
+            next if @writer.declared.answers?("Object", :instance, method.name) || @writer.declared.answers?("Delegator", :instance, method.name)
+            name = spell(method.name) or next
+            "def #{name}: #{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"
+          end
+        end
+        lines
       end
 
       # The line of one of them, or nil where a signature declares it
@@ -8177,7 +8198,6 @@ module Sigfactory
         return [] if @namespace.mailer_actions.empty? || @writer.model?(@name)
 
         delivery = "::#{DELIVERY}" if @writer.known?(DELIVERY)
-        delivery = "(#{delivery} & ::#{MESSAGE})" if delivery && @writer.known?(MESSAGE)
         delivery ||= leave("what its actions return", "the signatures the app reads do not declare #{DELIVERY}, so it is untyped", UNDECLARED_FIX) || "untyped"
         @namespace.mailer_actions.filter_map do |method|
           next if written?(true, method.name) || @namespace.generated_methods.any? { _1.singleton && _1.name == method.name }
@@ -8215,7 +8235,7 @@ module Sigfactory
       def parameterized_interface
         return "" unless parameterized?
 
-        delivery = @writer.known?(MESSAGE) ? "(::#{PARAMETERIZED_DELIVERY} & ::#{MESSAGE})" : "::#{PARAMETERIZED_DELIVERY}"
+        delivery = "::#{PARAMETERIZED_DELIVERY}"
         actions = @namespace.mailer_actions.filter_map do |method|
           # A name RBS cannot spell is already left out of the class methods.
           next if method.name.include?("`")

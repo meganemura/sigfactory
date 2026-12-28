@@ -1,6 +1,6 @@
 # Controller helpers
 
-What a controller's `helpers` gives, on the class (`CardsController.helpers`) and on an object: the view class that sigfactory writes for the controller, `Sigfactory::Views::CardsController`, which holds the controller's helpers.
+An instance gets the controller view, such as `Sigfactory::Views::CardsController`. The class gets its `HelperProxy`, which includes the helper modules without the view’s routes.
 
 ## What it stands on
 
