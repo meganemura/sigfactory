@@ -42,19 +42,36 @@ module LoadBoundaries
     end
   end
 
+  # Current application boot paths and non-Kernel readers. New dynamic
+  # loads need review even when no constant reference is visible.
+  def known_dynamic?(path, node)
+    case [path, node.name, node.receiver&.slice, node.arguments&.slice]
+    in ["lib/sigfactory/booted/schema_file.rb", :load, nil, "@path"]
+      true
+    in ["lib/sigfactory/reflect.rb", :load, nil, "config"] |
+       ["lib/sigfactory/reflect.rb", :require, nil, "feature" | "queries"] |
+       ["lib/sigfactory/rails_command.rb", :require, nil, 'File.expand_path("config/boot")']
+      true
+    in [_, :load, "Marshal" | "Facts" | "Classes" | "asked", _]
+      true
+    else false
+    end
+  end
+
   def violation(path, source)
     tree = Prism.parse(source, filepath: path)
     raise "Cannot parse #{path}" unless tree.success?
 
     from = path.delete_suffix(".rb")
     tree.value.breadth_first_search do |node|
-      next false unless node.is_a?(Prism::CallNode) && %i[require require_relative load].include?(node.name)
-      name = literal(node.arguments&.arguments&.first)
+      next false unless node.is_a?(Prism::CallNode) && %i[require require_relative load autoload].include?(node.name)
+      next false unless node.arguments
+      name = literal(node.arguments.arguments[node.name == :autoload ? 1 : 0])
       if from.start_with?("lean_to_ruby/")
         allowed = { require: %w[json open3 tmpdir inventory], require_relative: %w[graph signatures generate] }
         next !allowed.fetch(node.name, []).include?(name)
       end
-      next false unless name
+      next !known_dynamic?(path, node) unless name
 
       base = node.name == :require_relative ? File.dirname(path) : "."
       absolute = File.absolute_path(name, File.join(ROOT, base))
@@ -89,8 +106,13 @@ module LoadBoundaries
                      'require "sig#{"factory"}"', 'require(begin "sigfactory" end)']
     examples.concat [%q{require(*["sigfactory/version"])}, %q{require(+"sigfactory")},
                      %q{require(-"sigfactory")}, %q{require("sigfactory".freeze)}]
+    examples << 'autoload :Sigfactory, "sigfactory/version"'
+    library = ['autoload :LeanToRuby, "lean_to_ruby/graph"', 'require(*["lean_to_ruby/graph"])',
+               'require(+"lean_to_ruby/graph")', 'require(-"lean_to_ruby/graph")',
+               'require("lean_to_ruby/graph".freeze)']
+    library.each { |source| abort "Missed library load" unless violation("lib/sigfactory/trees.rb", source) }
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')
-    puts "Detected all #{controls.size + examples.size} forbidden literal loads."
+    puts "Detected all #{controls.size + examples.size + library.size} forbidden literal loads."
   end
 end

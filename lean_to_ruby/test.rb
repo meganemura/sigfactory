@@ -98,3 +98,11 @@ begin
 rescue LeanToRuby::Unsupported => error
   raise unless error.message.include?("unsupported function-valued local application")
 end
+
+decls = LeanToRuby.extract(File.join(__dir__, "Example.lean"), %w[Shop.pack Shop.packed])
+begin
+  LeanToRuby::Graph.new("Shop", [], decls).generate("Packed")
+  raise "function type argument accepted"
+rescue LeanToRuby::Unsupported => error
+  raise unless error.message == "function type argument"
+end

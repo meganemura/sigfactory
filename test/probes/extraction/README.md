@@ -36,3 +36,8 @@ Shop.keep applies a callback with a polymorphic result. Shop.saved
 instantiates it at a function type, so the local application must be
 rejected before erasure. The architecture check also exercises splats,
 unary plus and minus, and freeze against the compiler import list.
+
+Shop.packed instantiates the result variable in a stored function at
+another function type. The compiler must refuse the change of arity.
+Check autoload and dynamically wrapped requires on both sides of the
+compiler boundary with the architecture test.

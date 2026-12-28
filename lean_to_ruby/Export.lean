@@ -19,7 +19,7 @@ def param (p : Param .pure) : Json :=
 def arg : Arg .pure → Json
   | .fvar v => varId v
   | .erased => .null
-  | .type .. => .null
+  | .type t _ => if t.isForall then .arr #["functionType"] else .null
 
 def rhs (result : Expr) : LetValue .pure → CoreM Json
   | .lit (.nat n) => pure (.arr #["nat", toJson n])

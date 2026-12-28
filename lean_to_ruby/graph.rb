@@ -93,7 +93,7 @@ module LeanToRuby
     end
 
     def args(ids)
-      ids.map { |id| id.nil? ? "nil" : @env.fetch(id) }
+      ids.map { |id| id.nil? || id == ["functionType"] ? "nil" : @env.fetch(id) }
     end
 
     def code(node)
@@ -173,6 +173,9 @@ module LeanToRuby
       in ["call", fn, ids]
         values = args(ids)
         if @names.key?(fn)
+          # Instantiating a type parameter with an arrow can change the
+          # arity of a returned closure after type erasure.
+          raise Unsupported, "function type argument" if ids.include?(["functionType"])
           missing = @decls.fetch(fn).first.size - ids.size
           raise Unsupported, fn if missing.negative?
           # A supplied operand may itself be a local named arg_1. Do not

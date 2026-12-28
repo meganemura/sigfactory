@@ -16,6 +16,8 @@ def save (f : Nat → Nat → Nat) (n : Nat) : Option (Nat → Nat) := some (f n
 def first {α β : Type} (_a : α) (b : β) : Option (Nat → β) := some (fun _ => b)
 def keep {β : Type} (f : Nat → β) (n : Nat) : Option β := some (f n)
 def saved (f : Nat → Nat → Nat) (n : Nat) : Option (Nat → Nat) := keep f n
+def pack {β : Type} (b : β) : Option (Nat → β) := some (fun _ => b)
+def packed (f : Nat → Nat) : Option (Nat → Nat → Nat) := pack f
 end Shop
 
 def main : IO Unit := do
