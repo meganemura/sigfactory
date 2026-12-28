@@ -1,0 +1,1 @@
+- Draft checks recognize a stub read on explicit `self` or in an unconditional return at the start of an instance method.

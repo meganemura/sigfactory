@@ -1636,7 +1636,13 @@ module CheckHand
 
     call = node.body.body.first
     call = call.value if call.is_a?(Prism::LocalVariableWriteNode)
-    return false unless call.is_a?(Prism::CallNode) && call.name.to_s == name && !call.receiver && !call.arguments && !call.block
+    if call.is_a?(Prism::ReturnNode)
+      args = call.arguments&.arguments
+      return false unless args&.one?
+      call = args.first
+    end
+    return false unless call.is_a?(Prism::CallNode) && call.name.to_s == name && !call.arguments && !call.block
+    return false if call.receiver && !call.receiver.is_a?(Prism::SelfNode)
 
     file = project.call_files([row.path]).first
     sites = (file["calls"] || []).group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
