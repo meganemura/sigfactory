@@ -26,4 +26,18 @@ class CoreObservationsTest < Minitest::Test
     assert_equal ["no query"], rows.map(&:reason)
     assert_nil rows.first.derived
   end
+  def test_deep_expression_fails_closed_without_withdrawing_the_decision
+    source = "class Cart; def price; " + ("1;" * 12_000) + "end; end"
+    item = Item.new("Cart", "price", "::Integer", false)
+    rows = Sigfactory::CoreObservations.collect([], [item], { "cart.rb" => source })
+    assert_equal 1, rows.size
+    assert_equal "::Integer", rows.first.existing
+    if rows.first.reason == "same"
+      assert_equal "::Integer", rows.first.derived
+    else
+      assert_equal "SystemStackError", rows.first.reason
+      assert_nil rows.first.derived
+    end
+  end
+
 end
