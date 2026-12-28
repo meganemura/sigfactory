@@ -59,6 +59,35 @@ class TypingListTest < Minitest::Test
     assert_raises(ArgumentError) { TypingList.next_batch(saved, ids.first => { "skip" => "busy", "why" => "later" }) }
   end
 
+  def test_a_hand_written_untyped_shows_its_signature_comment
+    files = { "lib/order.rb" => <<~RUBY }
+      class Order
+        attr_reader :note
+        def add(item) = item
+        def total = @total
+      end
+    RUBY
+    rbs = <<~RBS
+      module Shop
+      end
+      class Order
+        # Whatever the scanner read.
+        def add: (untyped) -> untyped
+
+        # Set by the
+        # importer.
+        attr_reader note: untyped
+
+        def total: () -> untyped
+      end
+    RBS
+    rows = TypingList.report(files, [rbs], { "methods" => [], "parameters" => [], "variables" => [] })[:files].values.flatten
+    reasons = rows.flat_map { |row| row[:missing].map { [row[:subject], _1[:reason]] } }.group_by(&:first)
+    assert_equal ["Its signature comment: Whatever the scanner read."], reasons.fetch("Order#add").map(&:last).uniq
+    assert_equal ["Its signature comment: Set by the importer."], reasons.fetch("Order#note").map(&:last)
+    assert_equal ["No reason recorded for this place"], reasons.fetch("Order#total").map(&:last)
+  end
+
   def test_batches_stop_at_the_file_boundary_and_keep_methods_whole
     row = ->(n) { { "missing" => Array.new(n) { { "slot" => ["result"] } } } }
     saved = { "counts" => { "untyped" => 13 }, "files" => { "a" => [row.call(9), row.call(3)], "b" => [row.call(1)] } }
