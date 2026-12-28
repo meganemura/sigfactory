@@ -7,12 +7,12 @@ class ::ReceiptMailer < ::ActionMailer::Base
 
   def receipt: (untyped order, ?copy: untyped) ?{ (?) -> untyped } -> untyped
   private def store_name: () ?{ (?) -> untyped } -> untyped
-  def self.order_mention: (untyped order) ?{ (?) -> untyped } -> (::ActionMailer::MessageDelivery & ::Mail::Message)
-  %a{mailer_action: receipt_mailer} def self.receipt: (untyped order, ?copy: untyped) ?{ (?) -> untyped } -> (::ActionMailer::MessageDelivery & ::Mail::Message)
+  def self.order_mention: (untyped order) ?{ (?) -> untyped } -> ::ActionMailer::MessageDelivery
+  %a{mailer_action: receipt_mailer} def self.receipt: (untyped order, ?copy: untyped) ?{ (?) -> untyped } -> ::ActionMailer::MessageDelivery
   def self.with: (untyped params) -> (::ActionMailer::Parameterized::Mailer & ::ReceiptMailer::_Parameterized)
 end
 
 interface ::ReceiptMailer::_Parameterized
-  def order_mention: (untyped order) ?{ (?) -> untyped } -> (::ActionMailer::Parameterized::MessageDelivery & ::Mail::Message)
-  def receipt: (untyped order, ?copy: untyped) ?{ (?) -> untyped } -> (::ActionMailer::Parameterized::MessageDelivery & ::Mail::Message)
+  def order_mention: (untyped order) ?{ (?) -> untyped } -> ::ActionMailer::Parameterized::MessageDelivery
+  def receipt: (untyped order, ?copy: untyped) ?{ (?) -> untyped } -> ::ActionMailer::Parameterized::MessageDelivery
 end

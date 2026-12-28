@@ -226,6 +226,12 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, unforwarded: { [helpers, "label"] => why, [helpers, "code"] => why })
   end
 
+  def test_a_class_writer_does_not_return_the_instance_writer_result
+    methods = [method_of("session="), method_of("session=", singleton: true)]
+    rows = decide(methods, [result("session=", "::User")], class_forwards: { [OWNER, "session="] => [OWNER, "session="] })
+    assert_equal ["::User", nil], rows.map { _1[1] }
+  end
+
   def test_a_class_forward_gets_the_type_of_its_instance_method
     forwards = { [OWNER, "label"] => [OWNER, "label"], [OWNER, "weight"] => [OWNER, "weight"], [OWNER, "made"] => [OWNER, "made"] }
     methods = [method_of("label"), method_of("weight"), *%w[label weight made].map { method_of(_1, singleton: true) },
