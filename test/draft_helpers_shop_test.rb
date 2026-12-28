@@ -197,6 +197,8 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def self.label(value) = value.to_s\nend\n")
         probe = File.expand_path("probes/minitest-helpers/extended_setup.rb", __dir__)
         FileUtils.cp(probe, "test/extended_meter_test.rb")
+        installer = File.expand_path("probes/minitest-helpers/external_install.rb", __dir__)
+        File.write("test/extended_meter_test.rb", File.read(installer), mode: "a")
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
         File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (String) -> String\nend\n")

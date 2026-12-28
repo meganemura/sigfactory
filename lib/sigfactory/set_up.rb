@@ -149,7 +149,7 @@ module Sigfactory
     # whether installed directly or through a module or a bound method.
     #: (String) -> bool
     def self.changes_lookup?(text)
-      return true if text.match?(/\b(?:extend|prepend|extend_object|singleton_class|define_singleton_method|class_eval|module_eval|instance_eval|eval)\b/)
+      return true if text.match?(/\b(?:extend|prepend|extend_object|singleton_class|define_method|define_singleton_method|class_eval|module_eval|instance_eval|eval)\b/)
       return true if text.match?(/\b(?:include|send|__send__|public_send|method|public_method)\b/) && text.match?(/\b(?:TestCase|setup|before_setup|after_setup)\b/)
       return false unless text.match?(/\b(?:def|class|TestCase)\b/)
 
@@ -197,9 +197,24 @@ module Sigfactory
         definitions = Assigned::Code.defined_names(klass).tally
         next if definitions.key?(Assigned::Code::UNKNOWN)
 
-        # An included module can install a setup callback that extends
-        # each test instance, ahead of its own literal helper in lookup.
-        mixed = Trees.nodes(klass).any? { _1.is_a?(Prism::CallNode) && _1.name == :include }
+        # A class-body call can pass the class to an installer or run a
+        # macro that replaces a method. Only trust plain declarations.
+        plain = body.body.all? do |entry|
+          case entry
+          when Prism::DefNode
+            !entry.receiver && !%i[initialize setup before_setup after_setup run].include?(entry.name)
+          when Prism::CallNode
+            next false if entry.receiver || entry.safe_navigation?
+
+            args = entry.arguments&.arguments
+            if entry.name == :test
+              args && args.one? && args.first.is_a?(Prism::StringNode) && entry.block.is_a?(Prism::BlockNode)
+            else
+              entry.name == :attr_reader && !entry.block && args && args.all? { _1.is_a?(Prism::SymbolNode) }
+            end
+          else false
+          end
+        end
         body.body.each do |method|
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
@@ -208,7 +223,7 @@ module Sigfactory
           next unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
           call = statements.body.first
-          next if mixed && !call.is_a?(Prism::CallNode)
+          next unless plain || call.is_a?(Prism::CallNode)
           case call
           when Prism::NilNode
             next if method.parameters

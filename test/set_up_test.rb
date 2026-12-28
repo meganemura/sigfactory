@@ -79,6 +79,15 @@ class SetUpTest < Minitest::Test
     assert_empty Sigfactory::SetUp.helper_values(in_class("def self.count = 12\n"))
   end
 
+  def test_literal_helpers_need_a_plain_class_body
+    probe = File.read(File.expand_path("probes/minitest-helpers/external_install.rb", __dir__))
+    assert_empty Sigfactory::SetUp.helper_values(probe)
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def count = 12; install"))
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def count = 12; install { self }"))
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def count = 12; def setup = install"))
+    assert_equal 2, Sigfactory::SetUp.helper_values(probe.sub("  LabelInstaller.install(self)", "")).size
+  end
+
   def test_only_a_single_nil_in_an_unreplaced_argumentless_helper
     read = ->(source) { Sigfactory::SetUp.helper_values(in_class(source + "\n")) }
     assert_equal [["OrderTest", "missing"]], read.call("def missing = nil").map { |owner, name, _| [owner, name] }
