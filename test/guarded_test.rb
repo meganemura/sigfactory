@@ -190,7 +190,11 @@ class GuardedTest < Minitest::Test
     end
     ["rate_limit to: 3, within: 1.minute", "before_action { fresh_when(@parcel) }", "before_action(only: :show) { |one| one.head(:ok) if @parcel }", "before_action -> { @seen = 1 }",
      "skip_before_action(*NAMES)"].each { assert held.(_1), _1 }
-    ["before_action { @parcel = nil }", "before_action { reset_parcel }", "before_action { |one| one.send(:reset_parcel) }", "before_action { Forget.call(self) }", "before_action { |one| Forget.call(one) }",
+    ["before_action { itself.reset_parcel }", "before_action { tap(&:reset_parcel) }",
+     "before_action(if: -> { reset_parcel; true }) { head :ok }", "before_action(unless: [:reset_parcel]) { head :ok }",
+     "content_security_policy { reset_parcel }", "rate_limit to: 9, within: 1.minute, by: :reset_parcel",
+     "rate_limit to: 9, within: 1.minute, by: -> { reset_parcel; 'a' }", "rate_limit to: 9, within: 1.minute, with: :reset_parcel",
+     "before_action { @parcel = nil }", "before_action { reset_parcel }", "before_action { |one| one.send(:reset_parcel) }", "before_action { Forget.call(self) }", "before_action { |one| Forget.call(one) }",
      "before_action { @parcel, @seen = nil, 1 }", "before_action { instance_variable_set(name, nil) }", "before_action { self.parcel &&= nil }", "before_action Forget.new", "before_action(*CHECKS)", "before_action(&CHECK)",
      "before_action { instance_exec(&CHECK) }", "set_callback(:process_action, :before) { @parcel = nil }"].each { refute held.(_1), _1 }
     refute held.("rate_limit", others: { "config/a.rb" => "ApplicationController.before_action { @parcel = nil }\n" })

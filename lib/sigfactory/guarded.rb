@@ -531,20 +531,31 @@ module Sigfactory
 
     # What the blocks that the texts give a callback macro write and call on
     # the controller, nil for what the text does not show. A callback that is
-    # no symbol is one of these, or a library's own block, as the one of
-    # `rate_limit`, which knows no variable of the app.
+    # no symbol may come from a macro that runs a supplied block or calls
+    # a method on the controller, including its conditions and rate key.
     # @rbs texts: Array[String]
     #: (Array[String]) -> Set[Symbol?]
     def self.nameless(texts)
       found = Set.new #: Set[Symbol?]
-      pending = texts.select { _1.match?(/_action\b|\bset_callback\b/) }.map { Trees.parse(_1).value } #: Array[Prism::Node]
+      pending = texts.select { _1.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/) }.map { Trees.parse(_1).value } #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || node.name == :set_callback) && !node.name.start_with?("skip_")
+        next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || %i[set_callback rate_limit content_security_policy].include?(node.name)) && !node.name.start_with?("skip_")
 
         [*node.arguments&.arguments, node.block].compact.each do |given|
           case given
-          when Prism::SymbolNode, Prism::StringNode, Prism::KeywordHashNode then next
+          when Prism::SymbolNode, Prism::StringNode then next
+          when Prism::KeywordHashNode
+            given.elements.each do |option|
+              unless option.is_a?(Prism::AssocNode) && (key = literal_name(option.key))
+                found << nil
+                next
+              end
+              next if %i[only except prepend].include?(key)
+              next if node.name == :rate_limit && %i[to within store name scope].include?(key)
+
+              callback_option(option.value, found)
+            end
           when Prism::BlockNode, Prism::LambdaNode then in_callback(given, found)
           else found << nil
           end
@@ -553,6 +564,19 @@ module Sigfactory
       found
     end
     private_class_method :nameless
+
+    # Conditions can be lists. A value supplied by another expression may
+    # be an arbitrary callable, so there is no bound on what it can write.
+    #: (Prism::Node, Set[Symbol?]) -> void
+    def self.callback_option(value, found)
+      case value
+      when Prism::ArrayNode then value.elements.each { callback_option(_1, found) }
+      when Prism::BlockNode, Prism::LambdaNode then in_callback(value, found)
+      when Prism::SymbolNode then found << value.unescaped.to_sym
+      else found << nil
+      end
+    end
+    private_class_method :callback_option
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
@@ -569,8 +593,11 @@ module Sigfactory
         when Prism::CallNode
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
-          found << nil if node.block.is_a?(Prism::BlockArgumentNode) && !node.block.expression.is_a?(Prism::SymbolNode)
-          next unless node.receiver.nil? || held.include?(node.receiver.class)
+          # A symbol passed to tap can call a writer on self. A receiver
+          # such as itself can also return the controller.
+          if (block = node.block).is_a?(Prism::BlockArgumentNode)
+            found << literal_name(block.expression)
+          end
 
           by_name = BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
           found << (by_name ? literal_name(node.arguments&.arguments&.first) : node.name)
