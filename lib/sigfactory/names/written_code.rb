@@ -114,6 +114,33 @@ module Sigfactory
       found.uniq
     end
 
+    # What a template writes that may give a class a method, or run a text
+    # that may.
+    TAGGED = /(?:\A|[;\s({|])(?:class\s+(?:<<|[A-Z:])|module\s+[A-Z:]|def\s|alias\s|undef\s)|(?<![\w:])(?:define_method|define_singleton_method|undef_method|remove_method|alias_method|instance_variable_set|const_set|send|__send__|public_send|include|prepend|extend|refine|eval|(?:class|module|instance)_(?:eval|exec))(?![\w?!:])|(?<![\w:])attr(?:_reader|_writer|_accessor)?\s*[(:]/ #: Regexp
+
+    # Whether a text holds a tag of a template whose code may change a class.
+    # A tag may be cut by the end of the text, or open before it starts, since
+    # a program may put a template together from parts.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.tagged?(text)
+      text = text.scrub
+      return false unless text.include?("<%") || text.include?("%>")
+
+      parts = text.split("<%", -1)
+      front = parts.shift.to_s
+      tags = parts.reject { _1.start_with?("%", "#") }.map { _1.split("%>", 2).first.to_s }
+      tags << front.split("%>", 2).first.to_s if front.include?("%>")
+      tags.any? { _1.sub(/\A[=-]/, " ").match?(TAGGED) }
+    end
+
+    # Whether a string of the texts is such a template.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.template?(trees)
+      trees.any? { |tree| literals(tree).any? { |node| strings(node).any? { tagged?(_1) } } }
+    end
+
     # The literals of a tree that hold a text: the outermost ones, since a line
     # of a heredoc is a node of its own, and the calls that join literals to
     # one text. A joined text that is no Ruby by itself is read by its parts.

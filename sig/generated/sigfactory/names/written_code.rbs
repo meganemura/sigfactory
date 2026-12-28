@@ -67,6 +67,22 @@ module Sigfactory
     # : (Array[Prism::Node], ?calls: bool) -> Array[String]?
     def self.names: (Array[Prism::Node], ?calls: bool) -> Array[String]?
 
+    # What a template writes that may give a class a method, or run a text
+    # that may.
+    TAGGED: Regexp
+
+    # Whether a text holds a tag of a template whose code may change a class.
+    # A tag may be cut by the end of the text, or open before it starts, since
+    # a program may put a template together from parts.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.tagged?: (String) -> bool
+
+    # Whether a string of the texts is such a template.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.template?: (Array[Prism::Node]) -> bool
+
     # The literals of a tree that hold a text: the outermost ones, since a line
     # of a heredoc is a node of its own, and the calls that join literals to
     # one text. A joined text that is no Ruby by itself is read by its parts.

@@ -87,6 +87,21 @@ class OutsideCodeTest < Minitest::Test
     assert_equal [["lib/box.rb", 1]], Sigfactory::ComputedFiles.of({ "lib/box.rb" => "def render(path) = ERB.new(File.read(path)).result\n" })
   end
 
+  # A template the project writes in tags is no Ruby as a whole, so no name is
+  # read from it, and it keeps every template of a computed path.
+  def test_a_template_the_project_writes_keeps_the_barrier
+    render = "def render(path) = ERB.new(File.read(path)).result\n"
+    ["File.write(path, \"<% class Box %><% def x = nil %><% end %>\")", "File.write(path, \"<% def x = nil\" + \" %>\")",
+     "File.write(path, <<~T)\n  <%= Box.send(:define_method, :x) { nil } %>\nT"].each do |line|
+      assert_includes places("#{render}#{line}\n").keys, ["lib/box.rb", 2], line
+    end
+    assert_empty places("#{render}File.write(path, \"<% if one %><%= title.class %><% end %>\")\n")
+    assert_includes places("def render(path) = ERB.new(File.read(path), trim_mode: \"%\").result\n").keys, ["lib/box.rb", 2]
+    assert Sigfactory::WrittenCode.tagged?("class: 1 <% def x = nil %>")
+    refute Sigfactory::WrittenCode.tagged?("<%# def x %><%% def y %><div class=\"a\">")
+    assert_includes Sigfactory::Redefined.from_bodies(templated: true) { Sigfactory::Redefined.places({ "lib/box.rb" => "#{BOX}#{render}" }).keys }, ["lib/box.rb", 2]
+  end
+
   # The lines that may run code the project made, for a person to read.
   def test_the_lines_that_run_a_file_by_a_computed_path
     lines = ->(text, more = {}) { Sigfactory::ComputedFiles.of({ "lib/box.rb" => text }.merge(more)) }

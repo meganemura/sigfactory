@@ -634,6 +634,16 @@ module Sigfactory
       texts.reject { |path, _| taken.include?(path) }
     end
 
+    # Whether a file of the app that is no Ruby file is a template whose code
+    # may change a class (WrittenCode.tagged?). A template of a computed path
+    # may run it.
+    #: () -> bool
+    def templated?
+      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).reject { %w[.git .sigfactory node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rb") || _1.match?(INSTALLED_GEMS) }
+      files.any? { File.file?(File.join(@root, _1)) && WrittenCode.tagged?(Inputs.text(File.join(@root, _1))) }
+    end
+
+
     # The app's files that never run beside its code (ToolFiles).
     #: () -> Set[String]
     def tool_files = code_texts.last
@@ -5887,7 +5897,7 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]], ?guards: (^(Results::Decisions, Hash[String, Set[Integer]]) -> Hash[String, Hash[Integer, [String, String]]])?, ?judged: Declarations?) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], guards: nil, judged: nil, &check)
       # What the texts are written out as stands on the same definitions.
-      Redefined.from_bodies do
+      Redefined.from_bodies(templated: templated?) do
         writing_out(project, facts) do
           knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, guards:, judged:, &check) }
         end
@@ -9695,6 +9705,8 @@ module Sigfactory
       own.each { |path| digest << File.read(path, mode: "rb") << "\0" }
       # What the app's own files name of the generated interfaces.
       digest << JSON.generate(Declarations.held_interfaces(@root).sort) << "\0"
+      # Whether a template of the app keeps every template of a computed path.
+      digest << templated?.to_s << "\0"
       digest.hexdigest
     end
 
