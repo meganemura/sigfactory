@@ -140,6 +140,26 @@ class WorkspaceTest < Minitest::Test
     assert_empty Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { "extras/late.rb" => late }, {}, {}, Shop.facts)
   end
 
+  def test_only_a_fresh_empty_module_leaves_endpoint_params_alone
+    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders.rb", line: 2, reason: nil, params: [])
+    endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [input], entities: [], answering: [])
+    facts = Shop.facts.with(endpoints:)
+    changed = lambda do |code, extra = ""|
+      texts = { "script/log.rb" => code, "lib/other.rb" => extra }
+      Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, texts, {}, {}, facts)
+    end
+    empty = "logger = Rails.logger; logger.extend(Module.new)"
+    assert_empty changed.(empty)
+    refute_empty changed.("class Log < Library; #{empty}; end")
+    ["Module.new { def params = {} }", "Module.new(&body)", "Module.new, Other", "Other", "replacement"].each do |argument|
+      refute_empty changed.("api.extend(#{argument})"), argument
+    end
+    [
+      "Module = Factory", "class Module; end", "module Store::Module; end", "Object.const_set(name, Factory)",
+      "def Module.new = Other", "class Class; def new = Other; end", "Module.singleton_class.define_method(:new) { Other }"
+    ].each { |extra| refute_empty changed.(empty, extra), extra }
+  end
+
   def test_a_label_outside_ascii_is_written_once
     Dir.mktmpdir do |dir|
       order = Shop.facts.model("Order") or flunk
