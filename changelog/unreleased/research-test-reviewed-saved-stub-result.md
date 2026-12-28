@@ -1,0 +1,1 @@
+- Draft checks also review a stubbed RSpec result saved in a local variable immediately after the replacement.

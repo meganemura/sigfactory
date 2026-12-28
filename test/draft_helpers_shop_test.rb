@@ -340,6 +340,22 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return("ok")
               ParcelProbe.label
             end
+            it "keeps the immediate result for an assertion" do
+              allow(ParcelProbe).to receive(:label).with("box").and_return(nil)
+              result = ParcelProbe.label("box")
+              expect(result).to be_nil
+            end
+            it "can skip a conditional assignment" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              result = ParcelProbe.label if false
+            end
+            it "does not read the first stub after replacing it" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              allow(ParcelProbe).to receive(:label).and_return("paid")
+              result = ParcelProbe.label
+            end
+          end
+          RSpec.describe ParcelProbe do
             it "has skipped metadata", skip: true do
               allow(ParcelProbe).to receive(:label).and_return(nil)
               ParcelProbe.label
@@ -380,7 +396,7 @@ class DraftHelpersShopTest < Minitest::Test
           out.string.lines.grep(/parcel_probe_spec\.rb/)
         end
         findings = check.call("String")
-        assert_equal 7, findings.size, findings.join
+        assert_equal 8, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*String/, findings.first)
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String/, findings[1])
         assert_match(/parcel_probe_spec\.rb:12: Review ::ParcelProbe\.label.*nil/, findings[2])
@@ -388,6 +404,7 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:29: Review ::ParcelProbe#note.*nil/, findings[4])
         assert_match(/parcel_probe_spec\.rb:38: Review ::ParcelProbe\.label.*nil/, findings[5])
         assert_match(/parcel_probe_spec\.rb:43: Review ::ParcelProbe\.label.*nil/, findings[6])
+        assert_match(/parcel_probe_spec\.rb:72: Review ::ParcelProbe\.label.*nil/, findings[7])
         optional = check.call("String?")
         assert_equal 1, optional.size, optional.join
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String\?/, optional.first)
