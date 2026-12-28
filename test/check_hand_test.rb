@@ -6,6 +6,23 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_lost_return_evidence_beyond_the_handwritten_method
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/bag.rb", "class Bag\n  def item = label\n  def label = 'tea'\nend\n")
+        File.write("sig/sigfactory/bag.rbs", "class Bag\n  def item: () -> String\n  def label: () -> String\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/bag.rbs", "class Bag\n  def label: () -> untyped\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "Draft loses Bag#label"
+        assert_includes out.string, "Bag#item still has a generated signature"
+      end
+    end
+  end
+
   def test_only_open_keywords_in_the_unsaved_interface_follow_the_draft
     hand = { "sig/edit.rbs" => <<~RBS }
       class Bag

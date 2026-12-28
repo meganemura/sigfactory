@@ -1252,6 +1252,28 @@ module CheckHand
     types.merge(Sigfactory::Signatures.module_selves(facts, declared, outlines, workspace.contracts))
   end
 
+  # A saved return type can still appear in the inventory after its
+  # supporting body stops producing a type. Compare only unchanged defs
+  # outside the handwritten declarations and report the observed change.
+  def lost_bodies(before, after, draft, saved)
+    known = before.to_h { |row| [[row.path, row.line, row.owner, row.name, row.singleton], row] }
+    typed = nil
+    after.filter_map do |row|
+      next unless row.owner && [row.body, *row.returns].include?("untyped")
+      next if draft.include?([row.owner, row.singleton ? :singleton : :instance, row.name.to_sym])
+
+      old = known[[row.path, row.line, row.owner, row.name, row.singleton]]
+      next unless old && ![old.body, *old.returns].include?("untyped")
+
+      key = "#{row.owner.delete_prefix("::")}#{row.singleton ? "." : "#"}#{row.name}"
+      typed ||= Sigfactory::Stats.typed_method_keys(saved.select { |path, _| path.start_with?("sigfactory/") }.values)
+      next unless typed.include?(key)
+
+      "#{row.path}:#{row.line}: #{key} still has a generated signature, but the checker lost a return type in its body. " \
+        "Check the edited calls it returns and confirm the result after regeneration."
+    end
+  end
+
   # If a draft gives a previously untyped write a type, a mailer's
   # templates can start reporting calls even when no signature of the
   # view was edited. Follow the same write and render decisions once.
@@ -1370,7 +1392,7 @@ module CheckHand
       end
       hand = Sigfactory::Declarations.app_files(dir).to_h { [_1, nil] }
       checked = check_project(root, dir, hand, stores, err)
-      checked && [checked[4] + checked[5], checked[3]]
+      checked && [checked[4] + checked[5], checked[3], checked.first.results(checked[1])]
     end
   end
 
@@ -1419,7 +1441,7 @@ module CheckHand
 
       project, files, loaded, assignments, diagnostics, elsewhere = checked
       if saved
-        prior, earlier = baseline(root, saved, stores, err)
+        prior, earlier, bodies = baseline(root, saved, stores, err)
         return 2 unless prior
         if mailer_writes(root, dir, files, assignments, earlier)
           checked = check_project(root, dir, hand, stores, err)
@@ -1430,7 +1452,8 @@ module CheckHand
 
         load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
         sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
-        losses = TypingLoss.report(sources, TypingLoss.read(saved), TypingLoss.read(File.join(dir, "sig")))[:newly_untyped]
+        original = TypingLoss.read(saved)
+        losses = TypingLoss.report(sources, original, TypingLoss.read(File.join(dir, "sig")))[:newly_untyped]
         losses.each do |loss|
           out.puts "Draft loses #{loss[:subject]} (#{loss[:slot].join(" ")})."
           previous = loss[:restoring_line]
@@ -1452,6 +1475,8 @@ module CheckHand
       end
       calls = project.calls(files)
       results = project.results(files)
+      risks = saved ? lost_bodies(bodies, results, draft, original) : []
+      risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
       end
@@ -1478,6 +1503,7 @@ module CheckHand
       writes = reflective_writes(root, project.checked_files, claims)
       writes.each { out.puts _1 }
       return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
+      return 3 unless risks.empty?
       return 3 if saved && !losses.empty?
       return 3 unless dependencies.empty? && writes.empty?
 
