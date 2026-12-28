@@ -64,22 +64,10 @@ module Sigfactory
     # : (Array[String], String) -> bool
     def self.single_helper_owner?: (Array[String], String) -> bool
 
-    # A setup on the shared base runs on each concrete instance. A
-    # singleton definition there wins over the helper in the subclass,
-    # whether installed directly or through a module or a bound method.
-    # : (String) -> bool
-    def self.changes_lookup?: (String) -> bool
-
-    # The object can reach application code indirectly, e.g. through
-    # tap. Look for operations on the receiving side as well. An extend
-    # in a module declaration changes the module itself.
-    # : (String) -> bool
-    def self.installs_methods?: (String) -> bool
-
-    # Keep exact nil and decimal integer literals, and the result of a
-    # checked constructor. Never guess a class from the helper name.
-    # : (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
-    def self.helper_values: (String) -> Array[[ String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode ]]
+    # A helper with one constructor expression can use the result already
+    # checked at that call. Never guess a class from the helper's name.
+    # : (String) -> Array[[String, String, Prism::CallNode]]
+    def self.constructors: (String) -> Array[[ String, String, Prism::CallNode ]]
 
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).

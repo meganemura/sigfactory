@@ -1,1 +1,0 @@
-- Draft checks keep nil and decimal integer arguments passed through Minitest helpers that return a single literal.

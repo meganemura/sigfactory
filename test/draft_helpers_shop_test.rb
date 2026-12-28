@@ -65,6 +65,47 @@ class DraftHelpersShopTest < Minitest::Test
     end
   end
 
+  def test_replaced_helpers_do_not_contradict_a_string_draft
+    Shop.require!(self)
+    probes = File.expand_path("probes/minitest-helpers", __dir__)
+    source = ->(name) { File.read(File.join(probes, "#{name}.rb")) }
+    examples = [
+      ["parcel_meter", "extended_setup", "external_install"],
+      ["parcel_meter", "app_extension"],
+      ["indirect_install", "app_extension"],
+      ["parcel_meter", "dynamic_lookup"],
+      *%w[singleton_setup inherited_setup registered_setup].map { ["parcel_meter", "shared_meter", _1] }
+    ]
+    examples.each do |service, *tests|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        Dir.chdir(dir) do
+          File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+          File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+          FileUtils.mkdir_p(%w[app/services sig/hand])
+          File.write("app/services/parcel_meter.rb", source.call(service))
+          code = tests.map(&source).join("\n")
+          code = code.sub("install(tap {})", "dispatch(tap {})") if service == "indirect_install"
+          File.write("test/meter_test.rb", code)
+          _, _, err = Shop.sigfactory(dir, "rbs")
+          assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+          check = lambda do |type|
+            File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (#{type}) -> String\nend\n")
+            out = StringIO.new
+            errors = StringIO.new
+            refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+            out.string.lines.grep(/test\/meter_test\.rb:/)
+          end
+          # Existing warnings on the definitions are independent of the
+          # draft. The draft must add no finding on a helper's use.
+          baseline = check.call("untyped")
+          assert_empty baseline.grep(/Cannot pass|ArgumentTypeMismatch/), tests.join(", ")
+          assert_equal baseline, check.call(tests.include?("dynamic_lookup") ? "String?" : "String"), tests.join(", ")
+        end
+      end
+    end
+  end
+
   def test_a_test_helper_can_expose_a_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|
@@ -81,7 +122,6 @@ class DraftHelpersShopTest < Minitest::Test
             test "labels" do
               meter.label("ok")
               meter.label(nil)
-              meter.label(missing)
             end
             def reading = ParcelMeter.new
             attr_reader :reading
@@ -89,7 +129,6 @@ class DraftHelpersShopTest < Minitest::Test
               @reading = "paid"
               reading.upcase
             end
-            def missing = nil
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
@@ -104,9 +143,8 @@ class DraftHelpersShopTest < Minitest::Test
         generated = File.binread("sig/sigfactory/parcel_meter_test.rbs")
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 2, findings.size, findings.join
+        assert_equal 1, findings.size, findings.join
         assert_match(/parcel_meter_test\.rb:6:/, findings.first)
-        assert_match(/parcel_meter_test\.rb:7:/, findings.last)
         # A config edit must override the saved check_tests switch.
         config = File.read("config/sigfactory.rb")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
@@ -135,91 +173,6 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal generated, File.binread("sig/sigfactory/parcel_meter_test.rbs")
         File.write("test/shared.rb", "# A second definition\nclass ParcelMeterTest; def meter = Object.new; end\n")
         assert_empty check.call("String")
-      end
-    end
-  end
-
-  def test_a_test_helper_can_expose_a_literal_integer
-    Shop.require!(self)
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      Dir.chdir(dir) do
-        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
-        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
-        FileUtils.mkdir_p(%w[app/services sig/hand])
-        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def self.label(value) = value.to_s\nend\n")
-        File.write("test/parcel_meter_test.rb", <<~RUBY)
-          require "test_helper"
-          class ParcelMeterTest < ActiveSupport::TestCase
-            def count = 12
-            test "labels" do
-              ParcelMeter.label(count)
-            end
-          end
-        RUBY
-        _, _, err = Shop.sigfactory(dir, "rbs")
-        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-        check = lambda do |type|
-          File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (#{type}) -> String\nend\n")
-          out = StringIO.new
-          errors = StringIO.new
-          refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
-          assert_empty out.string.lines.grep(/app_extension_test\.rb:/) if type == "String"
-          out.string.lines.grep(/parcel_meter_test\.rb/)
-        end
-        assert_empty check.call("12")
-        findings = check.call("String")
-        assert_equal 1, findings.size, findings.join
-        assert_match(/parcel_meter_test\.rb:5:/, findings.first)
-        probes = File.expand_path("probes/minitest-helpers", __dir__)
-        original = File.read("test/parcel_meter_test.rb")
-        %w[singleton_setup inherited_setup registered_setup].each do |name|
-          FileUtils.cp(File.join(probes, "parcel_meter.rb"), "app/services/parcel_meter.rb") if name == "registered_setup"
-          probe = File.expand_path("probes/minitest-helpers/#{name}.rb", __dir__)
-          File.write("test/parcel_meter_test.rb", original + File.read(probe))
-          FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
-          _, _, err = Shop.sigfactory(dir, "rbs")
-          assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-          # The checker can already warn about the singleton definitions.
-          baseline = check.call("untyped")
-          assert_empty baseline.grep(/parcel_meter_test\.rb:5:/)
-          assert_equal baseline, check.call("String")
-        end
-        File.write("test/parcel_meter_test.rb", original)
-        extension = File.read(File.join(probes, "app_extension.rb"))
-        %w[parcel_meter indirect_install].each do |source|
-          FileUtils.cp(File.join(probes, "#{source}.rb"), "app/services/parcel_meter.rb")
-          code = source == "indirect_install" ? extension.sub("install(tap {})", "dispatch(tap {})") : extension
-          File.write("test/app_extension_test.rb", code)
-          FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
-          _, _, err = Shop.sigfactory(dir, "rbs")
-          assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-          check.call("String")
-        end
-      end
-    end
-  end
-
-  def test_setup_can_extend_the_test_instance_before_a_literal_helper_call
-    Shop.require!(self)
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      Dir.chdir(dir) do
-        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
-        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
-        FileUtils.mkdir_p(%w[app/services sig/hand])
-        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def self.label(value) = value.to_s\nend\n")
-        probe = File.expand_path("probes/minitest-helpers/extended_setup.rb", __dir__)
-        FileUtils.cp(probe, "test/extended_meter_test.rb")
-        installer = File.expand_path("probes/minitest-helpers/external_install.rb", __dir__)
-        File.write("test/extended_meter_test.rb", File.read(installer), mode: "a")
-        _, _, err = Shop.sigfactory(dir, "rbs")
-        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-        File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (String) -> String\nend\n")
-        out = StringIO.new
-        errors = StringIO.new
-        refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
-        assert_empty out.string.lines.grep(/extended_meter_test\.rb:/)
       end
     end
   end

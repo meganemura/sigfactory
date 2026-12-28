@@ -64,63 +64,9 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
   end
 
-  def test_application_code_can_install_helpers_on_an_indirect_receiver
-    root = File.expand_path("probes/minitest-helpers", __dir__)
-    assert Sigfactory::SetUp.installs_methods?(File.read(File.join(root, "parcel_meter.rb")))
-    assert Sigfactory::SetUp.installs_methods?(File.read(File.join(root, "indirect_install.rb")))
-    assert Sigfactory::SetUp.installs_methods?("def install(t) = t.singleton_class.include(Labels)")
-    assert Sigfactory::SetUp.installs_methods?('target.send("ex" + "tend", Labels)')
-    assert_empty Sigfactory::SetUp.helper_values(File.read(File.join(root, "app_extension.rb")))
-    assert Sigfactory::SetUp.changes_lookup?(File.read(File.join(root, "registered_setup.rb")))
-    assert Sigfactory::SetUp.installs_methods?("def install(t); def t.count = 12; end")
-    refute Sigfactory::SetUp.installs_methods?("module Labels; extend ActiveSupport::Concern; end")
-  end
-
-  def test_shared_callbacks_and_singleton_definitions_can_replace_a_helper
-    refute Sigfactory::SetUp.changes_lookup?(in_class("setup { regular }"))
-    assert Sigfactory::SetUp.changes_lookup?("class ActiveSupport::TestCase; setup { install }; end")
-    assert Sigfactory::SetUp.changes_lookup?("module Helpers; def setup; def self.count = 'ok'; end; end")
-    assert Sigfactory::SetUp.changes_lookup?("class << self; def count = 'ok'; end")
-  end
-
-  def test_only_decimal_integer_literals_can_be_copied_to_a_signature
-    read = ->(expr) { Sigfactory::SetUp.helper_values(in_class("def count = #{expr}\n")) }
-    %w[0 12 -3].each { |expr| assert_equal [expr], read.call(expr).map { _1.last.slice } }
-    %w[012 0x10 1_000 1+2].each { |expr| assert_empty read.call(expr) }
-    assert_empty Sigfactory::SetUp.helper_values(in_class("def count(value) = 12\n"))
-    assert_empty Sigfactory::SetUp.helper_values(in_class("def self.count = 12\n"))
-  end
-
-  def test_literal_helpers_need_the_instance_to_stay_in_the_test
-    probe = File.read(File.expand_path("probes/minitest-helpers/app_extension.rb", __dir__)).split("class PassedMeterTest").first
-    assert_empty Sigfactory::SetUp.helper_values(probe)
-    assert_empty Sigfactory::SetUp.helper_values(probe.sub("install(self)", "install(binding.receiver)"))
-    assert_empty Sigfactory::SetUp.helper_values(probe.sub("install(self)", "install(method(:count).receiver)"))
-    assert Sigfactory::SetUp.helper_values(probe.sub("ParcelMeter.install(self)", "")).any? { _1.first == "AppExtensionTest" }
-  end
-
-  def test_literal_helpers_need_a_plain_class_body
-    probe = File.read(File.expand_path("probes/minitest-helpers/external_install.rb", __dir__))
-    assert_empty Sigfactory::SetUp.helper_values(probe)
-    assert_empty Sigfactory::SetUp.helper_values(in_class("def count = 12; install"))
-    assert_empty Sigfactory::SetUp.helper_values(in_class("def count = 12; install { self }"))
-    assert_empty Sigfactory::SetUp.helper_values(in_class("def count = 12; def setup = install"))
-    assert_equal 2, Sigfactory::SetUp.helper_values(probe.sub("  LabelInstaller.install(self)", "")).size
-  end
-
-  def test_only_a_single_nil_in_an_unreplaced_argumentless_helper
-    read = ->(source) { Sigfactory::SetUp.helper_values(in_class(source + "\n")) }
-    assert_equal [["OrderTest", "missing"]], read.call("def missing = nil").map { |owner, name, _| [owner, name] }
-    ["include WithLabels; def missing = nil", "def missing(value) = nil", "def missing = value || nil", "def missing; work; nil; end",
-     "def missing = nil; def missing = 'paid'", "def missing = nil; alias missing other",
-     "def missing = nil; test('status') { stub(:missing, 'paid') }"].each do |source|
-      assert_empty read.call(source), source
-    end
-  end
-
   def test_constructor_helpers_exclude_replacements_and_early_exits
     helper = "def meter = Parcel::Meter.new"
-    rows = Sigfactory::SetUp.helper_values(in_class(helper + "\n"))
+    rows = Sigfactory::SetUp.constructors(in_class(helper + "\n"))
     assert_equal [["OrderTest", "meter"]], rows.map { |owner, name, _| [owner, name] }
     ["def meter = Parcel.new { break 1 }", "def meter = Parcel.new if true",
      "def meter; return 1 if flag; Parcel.new; end", "def meter = Parcel&.new",
@@ -130,9 +76,9 @@ class SetUpTest < Minitest::Test
      helper + "; alias meter other", helper + "; define_method(:meter) { nil }",
      helper + "; def meter = nil", helper + "; test('x') { stub(:meter, nil) }",
      helper + "; test('x') { Parcel::Meter.stubs(:new) }"].each do |source|
-      assert_empty Sigfactory::SetUp.helper_values(in_class(source + "\n")), source
+      assert_empty Sigfactory::SetUp.constructors(in_class(source + "\n")), source
     end
-    assert_equal 1, Sigfactory::SetUp.helper_values(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
+    assert_equal 1, Sigfactory::SetUp.constructors(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
     text = "class Parcel::OrderTest < ActiveSupport::TestCase; end"
     assert Sigfactory::SetUp.single_helper_owner?([text, in_class("")], "Parcel::OrderTest")
     refute Sigfactory::SetUp.single_helper_owner?([text, text], "Parcel::OrderTest")

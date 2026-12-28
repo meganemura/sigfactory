@@ -1014,8 +1014,8 @@ module Sigfactory
     # project receives the refined signatures, including any draft edits.
     #: (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
     def constructor_helpers(facts, workspace, texts)
-      files = texts.select { |path, text| path.start_with?("test/") && text.include?("def") }
-      candidates = files.transform_values { SetUp.helper_values(_1) }.reject { |_, rows| rows.empty? }
+      files = texts.select { |path, text| path.start_with?("test/") && text.include?(".new") }
+      candidates = files.transform_values { SetUp.constructors(_1) }.reject { |_, rows| rows.empty? }
       specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") && (text.include?("create") || text.include?(".new")) }
                    .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
       literals = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") }
@@ -1024,15 +1024,6 @@ module Sigfactory
 
       sources = workspace.other_texts([])
       all = sources.merge(texts)
-      # Any test can register a callback on the base class. An extension
-      # through send or a bound method also changes instance lookup.
-      shared_lookup = all.any? do |path, text|
-        if path.start_with?("test/")
-          SetUp.changes_lookup?(text)
-        elsif path.end_with?(".rb")
-          SetUp.installs_methods?(text)
-        end
-      end
       changes = {} #: Hash[String, String]
       unless specs.empty? && literals.empty?
         overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
@@ -1071,36 +1062,29 @@ module Sigfactory
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
           memoized_helper = file.fetch("path").start_with?("spec/")
           next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
-          if call.is_a?(Prism::NilNode) || call.is_a?(Prism::IntegerNode)
-            next if shared_lookup
-            next unless SetUp.single_helper_owner?(sources.values, owner)
-            next if SetUp.helper_stubbed?(sources.values, name, owner, rspec:, constructor: false)
-            type = call.slice
+          sites = calls.select do |row|
+            row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
+              row.dig("start", "column") == call.location.start_character_column && row.dig("end", "line") == call.location.end_line &&
+              row.dig("end", "column") == call.location.end_character_column
+          end
+          site = sites.first
+          type = site&.fetch("return_type", nil)
+          next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
+          if call.name == :create
+            # Steep gives self without its enclosing class. The exact
+            # helper declaration and memoized block above identify it.
+            next unless site["receiver_type"] == "self"
+            next if site.key?("self_type") && site["self_type"] != "::#{owner}"
+            next unless site["method_decls"] == ["::FactoryBot::Syntax::Methods#create"]
+            next unless type.match?(/\A(?:::[A-Z]\w*)+\z/) && facts.model(type.delete_prefix("::"))
           else
-            sites = calls.select do |row|
-              row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
-                row.dig("start", "column") == call.location.start_character_column && row.dig("end", "line") == call.location.end_line &&
-                row.dig("end", "column") == call.location.end_character_column
-            end
-            site = sites.first
-            type = site&.fetch("return_type", nil)
-            next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
-            if call.name == :create
-              # Steep gives self without its enclosing class. The exact
-              # helper declaration and memoized block above identify it.
-              next unless site["receiver_type"] == "self"
-              next if site.key?("self_type") && site["self_type"] != "::#{owner}"
-              next unless site["method_decls"] == ["::FactoryBot::Syntax::Methods#create"]
-              next unless type.match?(/\A(?:::[A-Z]\w*)+\z/) && facts.model(type.delete_prefix("::"))
-            else
-              target = call.receiver&.slice or next
-              next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
-              next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
-              next unless site["receiver_type"] == "singleton(::#{target})"
-              next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
-              next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
-              next unless SetUp.ordinary_new?(facts, target)
-            end
+            target = call.receiver&.slice or next
+            next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
+            next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
+            next unless site["receiver_type"] == "singleton(::#{target})"
+            next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
+            next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
+            next unless SetUp.ordinary_new?(facts, target)
           end
 
           path = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))

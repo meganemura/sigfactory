@@ -144,65 +144,14 @@ module Sigfactory
       count == 1
     end
 
-    # A setup on the shared base runs on each concrete instance. A
-    # singleton definition there wins over the helper in the subclass,
-    # whether installed directly or through a module or a bound method.
-    #: (String) -> bool
-    def self.changes_lookup?(text)
-      return true if text.match?(/\b(?:extend|prepend|extend_object|singleton_class|define_method|define_singleton_method|class_eval|module_eval|instance_eval|eval)\b/)
-      return true if text.match?(/\b(?:include|send|__send__|public_send|method|public_method)\b/) && text.match?(/\b(?:TestCase|setup|before_setup|after_setup)\b/)
-      return false unless text.match?(/\b(?:def|class|TestCase)\b/)
-
-      tree = Trees.of(text)
-      !tree.success? || Trees.nodes(tree.value).any? do |node|
-        case node
-        when Prism::SingletonClassNode then true
-        when Prism::CallNode
-          %i[setup set_callback].include?(node.name) && !node.receiver.nil?
-        when Prism::DefNode then !node.receiver.nil?
-        when Prism::ClassNode
-          node.constant_path.slice.split("::").last == "TestCase" &&
-            node.slice.match?(/\b(?:setup|before_setup|after_setup|initialize|run|set_callback)\b/)
-        else false
-        end
-      end
-    end
-
-    # The object can reach application code indirectly, e.g. through
-    # tap. Look for operations on the receiving side as well. An extend
-    # in a module declaration changes the module itself.
-    #: (String) -> bool
-    def self.installs_methods?(text)
-      return true if text.match?(/\b(?:define_method|define_singleton_method|extend_object|instance_exec|instance_eval|ObjectSpace|TestCase|send|public_send|__send__)\b/)
-      return false unless text.match?(/\b(?:def|extend|singleton_class)\b/)
-
-      tree = Trees.of(text)
-      !tree.success? || Trees.nodes(tree.value).any? do |node|
-        case node
-        when Prism::DefNode
-          receiver = node.receiver
-          (receiver && !receiver.is_a?(Prism::SelfNode)) || node.slice.match?(/\bextend\b/)
-        when Prism::CallNode
-          if node.name == :singleton_class
-            !node.receiver.is_a?(Prism::ConstantReadNode) && !node.receiver.is_a?(Prism::ConstantPathNode)
-          else
-            node.name == :extend && !node.receiver.nil?
-          end
-        when Prism::SymbolNode, Prism::StringNode
-          node.unescaped == "extend" && !node.slice.end_with?(":")
-        else false
-        end
-      end
-    end
-
-    # Keep exact nil and decimal integer literals, and the result of a
-    # checked constructor. Never guess a class from the helper name.
-    #: (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
-    def self.helper_values(text)
+    # A helper with one constructor expression can use the result already
+    # checked at that call. Never guess a class from the helper's name.
+    #: (String) -> Array[[String, String, Prism::CallNode]]
+    def self.constructors(text)
       tree = Trees.of(text)
       return [] unless tree.success?
 
-      found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+      found = [] #: Array[[String, String, Prism::CallNode]]
       tree.value.statements.body.each do |klass|
         next unless klass.is_a?(Prism::ClassNode) && klass.superclass&.slice == "ActiveSupport::TestCase"
         owner = klass.constant_path.slice
@@ -226,33 +175,6 @@ module Sigfactory
         definitions = Assigned::Code.defined_names(klass).tally
         next if definitions.key?(Assigned::Code::UNKNOWN)
 
-        # A class-body call can pass the class to an installer or run a
-        # macro that replaces a method. Only trust plain declarations.
-        # An implicit send such as itself or tap can pass the test
-        # instance to arbitrary application code. Limit such sends to
-        # declarations above and methods defined on the test itself.
-        escapes = Trees.nodes(klass).any? do |part|
-          next true if part.is_a?(Prism::SelfNode)
-          next false unless part.is_a?(Prism::CallNode) && !part.receiver
-
-          !%i[test attr_reader].include?(part.name) && !definitions.key?(part.name)
-        end
-        plain = !escapes && body.body.all? do |entry|
-          case entry
-          when Prism::DefNode
-            !entry.receiver && !%i[initialize setup before_setup after_setup run].include?(entry.name)
-          when Prism::CallNode
-            next false if entry.receiver || entry.safe_navigation?
-
-            args = entry.arguments&.arguments
-            if entry.name == :test
-              args && args.one? && args.first.is_a?(Prism::StringNode) && entry.block.is_a?(Prism::BlockNode)
-            else
-              entry.name == :attr_reader && !entry.block && args && args.all? { _1.is_a?(Prism::SymbolNode) }
-            end
-          else false
-          end
-        end
         body.body.each do |method|
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
@@ -261,18 +183,8 @@ module Sigfactory
           next unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
           call = statements.body.first
-          next unless plain || call.is_a?(Prism::CallNode)
-          case call
-          when Prism::NilNode
-            next if method.parameters
-          when Prism::IntegerNode
-            next if method.parameters || !call.slice.match?(/\A-?(?:0|[1-9]\d*)\z/)
-          when Prism::CallNode
-            next unless call.name == :new && !call.block && !call.safe_navigation?
-            next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
-          else
-            next
-          end
+          next unless call.is_a?(Prism::CallNode) && call.name == :new && !call.block && !call.safe_navigation?
+          next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
           next if Trees.nodes(method).any? { _1.is_a?(Prism::ReturnNode) || _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::YieldNode) }
           next if Trees.nodes(klass).any? do |part|
             next false unless part.is_a?(Prism::CallNode) && %i[stub stubs expects receive].include?(part.name)
