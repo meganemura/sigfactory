@@ -95,6 +95,8 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
+  Search tests for each drafted method name, including definitions on individual objects such as
+  `def @cart.items` in Shop. Trace calls on that object while the replacement is active.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
   A clean draft check misses an indirect loss. After regeneration read `sigfactory untyped` for the cause.
 - A test is a caller. If a test passes nil or a bad value to see the code raise, or stubs or redefines the

@@ -99,4 +99,24 @@ class TypingLossTest < Minitest::Test
       assert_equal [2, 2], rows.map { _1.fetch(:restoring_line).fetch(:line) }
     end
   end
+
+  def test_scoped_draft_uses_saved_files_outside_the_selected_path
+    Dir.mktmpdir do |root|
+      %w[one one_more].each { FileUtils.mkdir_p(File.join(root, "sig", _1)) }
+      File.write(File.join(root, "sig/one/a.rbs"), "class Item\n  def self.price: () -> untyped\nend\n")
+      File.write(File.join(root, "sig/one/b.rbs"), "class Item\n  @amount: untyped\nend\n")
+      File.write(File.join(root, "sig/one_more/c.rbs"), "invalid draft")
+      before = BEFORE.merge("one_more/c.rbs" => "class Other\nend\n")
+      lost = lambda do |scope|
+        draft = TypingLoss.scoped_draft(root, before, scope)
+        assert_equal before["one_more/c.rbs"], draft["one_more/c.rbs"]
+        TypingLoss.report(FILES, before, draft)[:newly_untyped].map { _1[:subject] }.sort
+      end
+      assert_equal ["Item.price"], lost.call("sig/one/a.rbs")
+      assert_equal ["Item @amount", "Item.price"], lost.call("./sig/one/")
+      %w[sig/missing sig/sigfactory ../one].each do |path|
+        assert_raises(ArgumentError) { lost.call(path) }
+      end
+    end
+  end
 end

@@ -18,6 +18,40 @@ class SpecsTest < Minitest::Test
     ["def context = 1", "class Page\n  attr_reader :context\n  delegate :feature, to: :page\nend", "let(:context) { 1 }", "define_method(:around) { 1 }"].each { |text| refute apart.(text), text }
   end
 
+  def test_only_the_literal_factory_call_can_supply_the_whole_let
+    %w[let let!].each do |word|
+      call = Sigfactory::Specs.factory_lets("#{word}(:buyer) { create(:customer) }")
+      assert_equal "create(:customer)", call.fetch(1).slice
+    end
+    assert_equal "create(:customer, name: label)", Sigfactory::Specs.factory_lets("let(:buyer) { create(:customer, name: label) }").fetch(1).slice
+    %w[quiet named].each do |trait|
+      text = "create(:customer, :#{trait}, name: label)"
+      assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
+    end
+    %w[false true nil 1.day.ago owner.name [owner,other] []].each do |value|
+      text = "create(:customer, value: #{value})"
+      assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
+    end
+    ["(Policy::AGE + 1).days.ago", "Time.current", "create(:account)", "Tag.where([a, b])"].each do |value|
+      text = "create(:customer, value: #{value})"
+      assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
+    end
+    ["create(:customer, name:)", "create(:customer, tags: Tag.where(id: [first, second]))"].each do |text|
+      assert_equal text, Sigfactory::Specs.factory_lets("let(:buyer) { #{text} }").fetch(1).slice
+    end
+    assert_empty Sigfactory::Specs.factory_lets("name = nil; let(:buyer) { create(:customer, name:) }")
+    ["create(:customer, tags: Tag.where(**query))", "create(:customer, tags: Tag.where(id: (next nil)))",
+     "create(:customer, value: (name; next nil))", "create(:customer, value: read((next nil)))",
+     "create(:customer, value: read(&handler))", "create(:customer, value: read(*args))",
+     "create(:customer, value: [*others])", "create(:customer, value: (next nil).name)",
+     "create(:customer, value: owner.tap { next nil })", "create(:customer, **values)", "create(:customer, name: (next nil))",
+     "other.create(:customer)", "create(kind)", "create(:customer, trait)", "create(:customer) { break nil }",
+     "create(:customer); nil", "next create(:customer)", "create(:customer) if ready"].each do |body|
+      assert_empty Sigfactory::Specs.factory_lets("let(:buyer) { #{body} }"), body
+    end
+    assert_empty Sigfactory::Specs.factory_lets("let(:buyer) { |example| create(:customer) }")
+  end
+
   def test_a_let_or_a_step_of_it_that_a_text_writes_again
     again = lambda do |text|
       classes = Sigfactory::Outline.of(text).select { _1.kind == "class" }.to_set { _1.name.delete_prefix("::") }

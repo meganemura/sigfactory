@@ -85,9 +85,11 @@ facts はキャッシュです。
 いずれもコードを変更するたびに変わりやすく、git に含めるとブランチ間で頻繁に衝突するためです。
 
 以前の sigfactory で facts をコミットしていたアプリは、一度だけ次を実行して git から除外します。
+最後のコミットの後に sigfactory が facts を書き換えていることがあるため、`git rm` には `-f` が要ります。
+消した facts は `sigfactory rbs` が作り直します。
 
 ```sh
-git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+git rm -r -f --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
 bundle exec sigfactory rbs
 git add .sigfactory/.gitignore
 ```

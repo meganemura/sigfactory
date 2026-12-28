@@ -1634,6 +1634,57 @@ end
     end
   end
 
+  def test_a_literal_factory_in_a_memoized_helper
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_tests = true\nSigfactory.infer_types = false" }
+      Probe.write(dir, "test/factories/customers.rb", TRAITS)
+      Probe.write(dir, "config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+      Probe.write(dir, "spec/rails_helper.rb", <<~RUBY)
+        require "rspec/rails"
+        RSpec.configure do |config|
+          config.include FactoryBot::Syntax::Methods
+        end
+      RUBY
+      Probe.write(dir, "spec/contacts_spec.rb", <<~RUBY)
+        require "rails_helper"
+        RSpec.describe Customer do
+          let(:buyer) { create(:customer) }
+          it "reads a record" do
+            buyer.name
+            buyer.nme
+          end
+          let(:named) { create(:customer, name: "Alice") }
+          it("checks attributes") { named.nme }
+          let(:quiet) { create(:customer, :quiet) }
+          it("checks a trait") { quiet.nme }
+          let(:combined) { create(:customer, :both) }
+          it("leaves an unresolved trait alone") { combined.nme }
+          let(:another) { create(:customer, name: buyer.name, preferences: [false]) }
+          it("checks a chained attribute") { another.nme }
+          let(:recent) { create(:customer, created_at: (1 + 2).days.ago) }
+          it("checks an expression") { recent.nme }
+          let(:email) { "another@example.com" }
+          let(:contact) { create(:customer, email:) }
+          it("checks a shorthand attribute") { contact.nme }
+          context "with a different buyer" do
+            let(:buyer) { "guest" }
+            it("reads a label") { buyer.upcase }
+          end
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "spec/contacts_spec.rb")
+      assert_match(/contacts_spec\.rb:6:.*Customer.*nme/, out, err)
+      assert_match(/contacts_spec\.rb:9:.*Customer.*nme/, out, err)
+      assert_match(/contacts_spec\.rb:11:.*Customer.*nme/, out, err)
+      assert_match(/contacts_spec\.rb:15:.*Customer.*nme/, out, err)
+      assert_match(/contacts_spec\.rb:17:.*Customer.*nme/, out, err)
+      assert_match(/contacts_spec\.rb:20:.*Customer.*nme/, out, err)
+      refute_match(/contacts_spec\.rb:(5|13|23):/, out, err)
+    end
+  end
+
   def test_factory_collections_use_the_strategy_on_the_receiver
     Shop.require!(self)
     Dir.mktmpdir do |dir|

@@ -100,4 +100,5 @@
 .course { margin:30px 16px 6px; font-size:20px; scroll-margin-top:90px; }
 @media (max-width:520px) {
   .courses { display:grid; grid-template-columns:1fr 1fr; }
+  .courses a:first-child { grid-column:1 / -1; }
 }

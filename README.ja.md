@@ -264,7 +264,7 @@ Rake ファイルは Rake が実行するときと同じく、Rake の DSL を�
 `Steepfile` は Steep と同じように読み込みます。
 sigfactory は検査対象ファイルで定義されているクラスとモジュールごとに `untyped` のスケルトンを生成します。
 スケルトンにはメソッドと定数が含まれ、メンバーをシンボルリテラルで定義した `Struct.new` や `Data.define` のクラスにはリーダーメソッドと `new` も生成します。
-sigfactory 独自の型推論はまだ行いません。
+`config/sigfactory.rb` で `Sigfactory.infer_types = true` を設定すると、メソッドの戻り値とインスタンス変数の型もコードから推論します。
 `define_method`、ブロック内の `def`、`method_missing` などソースコードだけでは確定できないものは `sigfactory untyped` に一覧表示します。
 `config/sigfactory.rb` は記述されたスイッチのみを読み取り、各スイッチは `true` または `false` を受け取ります。
 
@@ -313,7 +313,7 @@ end
 固定先の `rbs` に型定義が含まれない標準ライブラリが `Steepfile` に書かれている場合、sigfactory はその名前を読み飛ばし、その旨を表示します。
 Steep を直接実行するとそこで止まるため、直接使う場合は `library` 行からその名前だけを外し、ほかの名前は残してください。
 sigfactory は bundle 内の `require "scarp"` からのみ scarp を探すため、bundle 外にインストールした `scarp` バイナリは使いません。
-別の `rbs` バージョン（4.3.0 など）を維持する必要があるアプリでは、`scarp` gem を入れずに Steep で検査してください。
+別の `rbs` バージョン（4.4.1 など）を維持する必要があるアプリでは、`scarp` gem を入れずに Steep で検査してください。
 
 ## しくみ
 

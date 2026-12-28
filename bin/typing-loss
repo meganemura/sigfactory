@@ -107,7 +107,36 @@ module TypingLoss
     end
   end
 
-  def run(saved, draft: false)
+  # Freeze every other contributor's files at the saved version.
+  def scoped_draft(root, before, scope)
+    sig = File.join(root, "sig")
+    path = File.expand_path(scope, root)
+    relative = path.delete_prefix("#{sig}/")
+    selected = Sigfactory::Declarations.app_files(root).select do |file|
+      file == "sig/#{relative}" || file.start_with?("sig/#{relative}/")
+    end
+    if !path.start_with?("#{sig}/") || selected.empty?
+      raise ArgumentError, "Expected a handwritten RBS file or folder under sig/: #{scope}"
+    end
+
+    Dir.mktmpdir("typing-scope") do |dir|
+      before.each do |name, text|
+        next if name == relative || name.start_with?("#{relative}/")
+
+        target = File.join(dir, "sig", name)
+        FileUtils.mkdir_p(File.dirname(target))
+        File.write(target, text)
+      end
+      selected.each do |name|
+        target = File.join(dir, name)
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(File.join(root, name), target)
+      end
+      draft_signatures(dir)
+    end
+  end
+
+  def run(saved, draft: false, scope: nil)
     root = Dir.pwd
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
@@ -117,7 +146,16 @@ module TypingLoss
     raise ArgumentError, "No Ruby sources in scope" if files.empty?
 
     files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
-    result = report(files, read(saved), draft ? draft_signatures(root) : read("sig"))
+    before = read(saved)
+    after = if scope
+              scoped_draft(root, before, scope)
+            elsif draft
+              draft_signatures(root)
+            else
+              read("sig")
+            end
+    result = report(files, before, after)
+    result[:scope] = scope if scope
     if draft
       result[:draft] = true
       result[:limits] = "Draft only. Stale generated types can hide indirect losses. " + result[:limits]
@@ -129,8 +167,10 @@ end
 if $PROGRAM_NAME == __FILE__
   draft = ARGV.first == "--draft"
   ARGV.shift if draft
-  abort "usage: bin/typing-loss [--draft] SAVED_SIG_DIRECTORY" unless ARGV.one?
-  result = TypingLoss.run(ARGV.first, draft: draft)
+  unless ARGV.one? || (draft && ARGV.size == 2)
+    abort "usage: bin/typing-loss SAVED_SIG_DIRECTORY | --draft SAVED_SIG_DIRECTORY [sig/FILE_OR_FOLDER]"
+  end
+  result = TypingLoss.run(ARGV.first, draft: draft, scope: ARGV[1])
   puts JSON.pretty_generate(result)
   exit 1 unless result[:newly_untyped].empty?
 end

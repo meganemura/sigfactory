@@ -10,9 +10,21 @@
 #
 #   bin/changelog check            checks every entry and prints the notes
 #   bin/changelog release VERSION  moves the entries into `## [VERSION]`
+#
+# A release with hundreds of entries is too long to read, and too long for a
+# GitHub Release. Where changelog/next.md holds a summary for the release,
+# `## [VERSION]` gets that summary, and the entries go to changelog/VERSION.md.
 module Changelog
   ROOT = File.expand_path("..", __dir__)
   UNRELEASED = "## [Unreleased]"
+  SUMMARY = "changelog/next.md"
+  REPOSITORY = "https://github.com/meganemura/sigfactory"
+
+  # GitHub refuses a Release whose notes pass 125,000 characters, and Linux
+  # refuses an environment variable past 128 KiB, which is how release.yml
+  # carries the notes. The gem is out by then, so the limit is checked here and
+  # at the start of release.yml.
+  NOTES_LIMIT = 120_000
 
   Entry = Data.define(:name, :text)
 
@@ -47,17 +59,37 @@ module Changelog
 
   # The changelog with the notes under `## [version] - date`, and an empty
   # `## [Unreleased]` above it for the changes after the release.
-  def release(changelog, entries, version, date)
+  #
+  # With a summary, the section holds it and a link to the whole list. The link
+  # is absolute and names the tag, since the GitHub Release shows the same text
+  # and a relative link breaks there.
+  def release(changelog, entries, version, date, summary: nil)
     raise ArgumentError, "CHANGELOG.md has no #{UNRELEASED}" unless changelog.include?("\n#{UNRELEASED}\n")
     raise ArgumentError, "CHANGELOG.md already has [#{version}]" if changelog.include?("\n## [#{version}]")
 
     body = notes(changelog, entries)
     raise ArgumentError, "nothing to release" if body.strip.empty?
 
+    if summary
+      raise ArgumentError, "#{SUMMARY} is empty" if summary.strip.empty?
+      raise ArgumentError, "#{SUMMARY} has a \"## \" heading, which would end the section" if summary.match?(/^## /)
+
+      body = "#{summary.strip}\n\n### Every change\n\n[The full list](#{REPOSITORY}/blob/v#{version}/changelog/#{version}.md) has each change on its own.\n"
+    end
+    if body.bytesize > NOTES_LIMIT
+      raise ArgumentError, "the notes have #{body.bytesize} bytes, and a GitHub Release takes #{NOTES_LIMIT}. Write a summary in #{SUMMARY}"
+    end
+
     head, rest = changelog.split("\n#{UNRELEASED}\n", 2)
     after = rest.index(/^## /)
     tail = after ? rest[after..] : ""
     "#{head}\n#{UNRELEASED}\n\n## [#{version}] - #{date}\n\n#{body}#{"\n" unless tail.empty?}#{tail}"
+  end
+
+  # The file with every change of a release that has a summary. The entries are
+  # written for CHANGELOG.md, one folder above it.
+  def full_list(changelog, entries, version)
+    "# Every change in #{version}\n\n#{notes(changelog, entries).gsub("](docs/", "](../docs/")}"
   end
 
   def unreleased_body(changelog)
@@ -93,9 +125,15 @@ module Changelog
     in ["check"]
       print notes(changelog, found)
     in ["release", version]
-      File.write(changelog_path, release(changelog, found, version, Time.now.utc.strftime("%Y-%m-%d")))
+      summary_path = File.join(root, SUMMARY)
+      summary = File.read(summary_path) if File.exist?(summary_path)
+      File.write(changelog_path, release(changelog, found, version, Time.now.utc.strftime("%Y-%m-%d"), summary: summary))
+      if summary
+        File.write(File.join(root, "changelog/#{version}.md"), full_list(changelog, found, version))
+        File.delete(summary_path)
+      end
       found.each { File.delete(File.join(root, "changelog/unreleased", _1.name)) }
-      puts "Wrote ## [#{version}] with #{found.size} entries. Commit CHANGELOG.md and the removed files."
+      puts "Wrote ## [#{version}] with #{found.size} entries. Commit CHANGELOG.md, changelog/, and the removed files."
     else
       warn "usage: bin/changelog check | bin/changelog release VERSION"
       return 2

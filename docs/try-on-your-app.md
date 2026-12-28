@@ -4,7 +4,7 @@ Paste the prompt below at the root of your Rails repository. You can stop
 early and keep the private results. The [typing skill](../.agents/skills/sigfactory-type-app/SKILL.md)
 and [issue form](../.github/ISSUE_TEMPLATE/tried-on-my-app.md) come from the same checkout.
 
-Use Ruby 3.4 or newer. Before isolation, cache the locked gems for your platform
+Use Ruby 4.0 or newer. Before isolation, cache the locked gems for your platform
 and the checkout’s Steep 2.2.x dependencies outside the app. Fetch trusted
 archives and verify checksums without running the app. Point BUNDLE_CACHE_PATH
 at that cache and set BUNDLE_NO_PRUNE=true so Bundler keeps the checker gems.

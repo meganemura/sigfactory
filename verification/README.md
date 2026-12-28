@@ -30,6 +30,7 @@ Shared code here calls `lib/` through the entries that [metrics/lib_entries.rb](
 | [semantics/](semantics) | Core Ruby semantics, total Prism translation with havoc, and soundness experiments |
 | [library_places/](library_places/README.md) | What Ruby's own methods ask of a value, from calls of them. It writes `lib/sigfactory/ruby_places.json` |
 | [grape/](grape) | The types of a Grape endpoint's params and the names of a Grape entity, held to real requests. CI runs both |
+| [business_shop/](business_shop/README.md) | Coverage, false positives and known bugs in a PostgreSQL Shop with Grape endpoints |
 | [graphql/](graphql) | The arguments of a GraphQL mutation and an input object, held to real queries. CI runs it |
 | [interface_parameters/](interface_parameters/README.md) | The paper, the trial, and the Lean model behind a parameter typed by an interface of what its body calls |
 | [interface_stored/](interface_stored/README.md) | The paper behind the same for a parameter that an instance variable keeps |

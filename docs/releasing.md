@@ -8,7 +8,8 @@ Nobody pushes a `v*` tag or runs `gem push` by hand.
 
 1. Write one commit that sets `VERSION` in `lib/sigfactory/version.rb` to the new version and runs `bin/changelog release <version>`.
    The script moves the entries of `changelog/unreleased/` and what `CHANGELOG.md` holds under `## [Unreleased]` into a new `## [<version>]` section, and deletes the entry files.
-   Commit `CHANGELOG.md` and the deleted files together.
+   When `changelog/next.md` holds a summary, the section gets the summary, and the entries go to `changelog/<version>.md`. Read the summary against the entries first, since entries may have come after it.
+   Commit `CHANGELOG.md`, `changelog/`, and the deleted files together.
 2. Push the commit to `main`.
 3. The push to `main` starts the Release workflow.
    The `check` job reads the version and stops with nothing to do when the tag `v<version>` exists.
