@@ -1361,6 +1361,93 @@ module CheckHand
     types.merge(Sigfactory::Signatures.module_selves(facts, declared, outlines, workspace.contracts))
   end
 
+  def generated_types(draft_sig, owners)
+    generated = {}
+    draft_sig.each do |path, text|
+      next unless path.start_with?("sigfactory/")
+
+      declarations(path, text) do |key, _, member|
+        next unless member && owners.include?(key.first)
+        kind = key[1]
+        type = if kind == :ivar
+                 member.type
+               elsif member.overloads.one?
+                 member.overloads.first.method_type.type.return_type
+               end
+        next unless type && type.to_s != "void" && !Sigfactory::OpenType.untyped?(type)
+
+        generated[key] = type
+      end
+    end
+    generated
+  end
+
+  def written_numbers(signatures)
+    declarations = Sigfactory::Declarations.new
+    signatures.each_value { declarations.add(RBS::Parser.parse_signature(_1).last, app: true) }
+    declarations.written_numbers
+  end
+
+  # The duration rule matches a reader by name, even in a symbol. A
+  # newly declared numeric pair can therefore affect an unrelated def.
+  def number_risks(sources, hand, original, draft_sig, calls, results, assignments, facts)
+    writes = calls.select do |call|
+      call.name.match?(Sigfactory::DurationSums::WRITER) && call.reached.empty? && call.arguments.any? { |_, type| type == "untyped" }
+    end
+    return [] if writes.empty?
+
+    names = written_numbers(hand)
+    return [] if names.empty?
+
+    names -= written_numbers(original.reject { |path, _| path.start_with?("sigfactory/") })
+    writes.select! { names.include?(_1.name.delete_suffix("=")) }
+    return [] if writes.empty?
+    return [] unless facts&.stand_ins&.any? { Sigfactory::ClassTests::READ.include?(_1) } ||
+                     sources.values.any? { _1.scrub.match?(Sigfactory::ClassTests::TIMED) }
+
+    library = ->(_) { false }
+    numbers = Sigfactory::DurationSums.given(writes, {}, library:, numbers: names) & names
+    return [] if numbers.empty?
+
+    typed = generated_types(draft_sig, results.to_set(&:owner))
+    stores = assignments.group_by(&:path)
+    columns = facts ? Sigfactory::DurationSums.columns(facts) : Set.new
+    by_path = calls.group_by(&:path)
+    risks = {}
+    results.group_by(&:path).each do |path, rows|
+      text = sources[path] or next
+      numbers.each do |name|
+        next unless text.include?(name)
+
+        write = writes.find { _1.name == "#{name}=" } or next
+        reads = by_path.fetch(path, []).select { _1.name == name && _1.arguments.empty? && _1.keywords.empty? }
+        found = Sigfactory::DurationSums.scan(text, reads, Set.new, timed: false, library:, given: Set[name], columns:)
+        next if found.lines.empty?
+
+        reason = "The duration check matches `#{name}` by name. " \
+                 "Check the untyped value passed to `#{name}=` at #{write.path}:#{write.line} before regenerating."
+        stores.fetch(path, []).each do |store|
+          # Initialization can retain a type through a separate construction path.
+          next if store.within == "initialize"
+          next unless store.owner && !store.singleton && found.lines.include?(store.line)
+
+          type = typed[[store.owner, :ivar, store.name.to_sym]] or next
+          key = "#{store.owner.delete_prefix("::")} #{store.name}"
+          risks[key] ||= "At risk: #{key} (#{type}) at #{path}:#{store.line}. #{reason}"
+        end
+        rows.each do |row|
+          next unless row.owner && found.defs.key?(row.line)
+
+          key = "#{row.owner.delete_prefix("::")}#{row.singleton ? "." : "#"}#{row.name}"
+          type = typed[[row.owner, row.singleton ? :singleton : :instance, row.name.to_sym]] or next
+
+          risks[key] ||= "At risk: #{key} (#{type}) at #{path}:#{row.line}. #{reason}"
+        end
+      end
+    end
+    risks.values
+  end
+
   # Follow one step from a generated result or variable at risk. A
   # discarded read or a call on another object does not qualify.
   def returned_reads(sources, results, seeds)
@@ -1437,23 +1524,7 @@ module CheckHand
       end
     end
     owners = risks.keys.map(&:first).to_set
-    generated = {}
-    draft_sig.each do |path, text|
-      next unless path.start_with?("sigfactory/")
-
-      declarations(path, text) do |key, _, member|
-        next unless member && owners.include?(key.first)
-        kind = key[1]
-        type = if kind == :ivar
-                 member.type
-               elsif member.overloads.one?
-                 member.overloads.first.method_type.type.return_type
-               end
-        next unless type && type.to_s != "void" && !Sigfactory::OpenType.untyped?(type)
-
-        generated[key] = type
-      end
-    end
+    generated = generated_types(draft_sig, owners)
     seeds = risks.slice(*generated.keys)
     return [] if seeds.empty?
 
@@ -1731,6 +1802,9 @@ module CheckHand
           err.puts "Collection risks are estimates. Only one step through simple return expressions is followed."
         end
         risks.concat(collections)
+        numeric = number_risks(sources, hand, original, draft_sig, calls, results, assignments, snapshot)
+        err.puts "Numeric risks cover unresolved writes with untyped arguments and skip constructor assignments." unless numeric.empty?
+        risks.concat(numeric)
       end
       risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
