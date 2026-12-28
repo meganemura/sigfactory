@@ -15,6 +15,7 @@ Shared code here calls `lib/` through the entries that [metrics/lib_entries.rb](
 
 | Directory | What its contracts describe |
 | --- | --- |
+| [architecture/](architecture) | The isolated ArchSpec bundle and negative controls for the library boundaries |
 | [contracts/](contracts/README.md) | One folder a contract, found by the pipeline: `gems/<gem name>/<contract>/` and `shapes/<rule>/`. `ruby verification/contracts/list.rb --index` lists them from their heads |
 | [dependencies/](dependencies) | How locked gem code is fetched, verified, booted, observed, and counted |
 | [returns/](returns) | What a method body returns: readers, projections, literals, branches, constructors, delegates |

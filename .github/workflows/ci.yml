@@ -632,13 +632,28 @@ jobs:
           bundle install
       - run: bundle exec bin/business-shop
 
+  architecture:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/verification/architecture/Gemfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "3.4.10"
+          bundler-cache: true
+      - run: bundle exec ruby verification/architecture/check.rb
+
   # A skipped check counts as success. Never give a draft the required
   # name, even when it runs after ready_for_review on the same commit.
   # Every ready run reports CI passed, including on failed dependencies.
   passed:
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Awaiting review readiness' || 'CI passed' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, test, collection, types, scarp, probes, verified, business-shop]
+    needs: [changes, test, collection, types, scarp, probes, verified, business-shop, architecture]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

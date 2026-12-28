@@ -59,7 +59,7 @@ module Lane
     \.agents/skills/sigfactory-verdict/ | \.claude/skills\z |
     \.github/(?:workflows/(?:ci|release|reverted|reviews|verification)\.yml\z|actions/) |
     bin/(?:business-shop|changelog|lane|probe|queue|review-pending|test)\z |
-    verification/(?:check\.sh\z|(?:business_shop|grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|targets/declaration_coverage\.rb\z|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
+    verification/(?:check\.sh\z|(?:architecture|business_shop|grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|targets/declaration_coverage\.rb\z|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
     test/probes/(?:.*/)?\.probeignore\z |
     test/(?!probes/|fixture/|(?:.*/)?[^/]+_test\.rb\z)
   )}x
