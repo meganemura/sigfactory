@@ -60,12 +60,12 @@ module Sigfactory
     # : (Hash[String, String], Array[[String, String, String]], Hash[[String, String], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
     def self.edits: (Hash[String, String], Array[[ String, String, String ]], Hash[[ String, String ], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
 
-    # The reads in the defs that the notes of Guarded name by their first
-    # lines. One that may hold false is left as it is.
+    # The reads in the defs that the notes of Guarded name by their starting
+    # offsets. One that may hold false is left as it is.
     # @rbs text: String
-    # @rbs notes: Array[Guarded::Note]
-    # : (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
-    def self.guarded: (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
+    # @rbs notes: Array[Guarded::Roomless]
+    # : (String, Array[Guarded::Roomless]) -> Array[FilteredLists::place]
+    def self.guarded: (String, Array[Guarded::Roomless]) -> Array[FilteredLists::place]
 
     # @rbs node: Prism::Node
     # @rbs name: String

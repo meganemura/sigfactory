@@ -62,6 +62,14 @@ module Sigfactory
       :type #: String
     )
 
+    # A def with no room for a note. Several can start on the same line.
+    Roomless = Data.define(
+      :path, #: String
+      :offset, #: Integer
+      :name, #: String
+      :type #: String
+    )
+
     # The calls on a variable that nil answers too, so a read that makes
     # one needs no guard.
     TESTS = %i[nil? blank? present? presence ! is_a? instance_of? kind_of? respond_to?].to_set.freeze #: Set[Symbol]
@@ -114,8 +122,8 @@ module Sigfactory
     # @rbs hosts: Set[String]? -- the last names of the controllers and of every class above them (ForeignDefs), nil where one is not known
     # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
     # @rbs loaded: Hash[String, Hash[String, String]]? -- takes, by the path of a template, the variables that hold a record that a query loaded wherever it renders, though another page of the controller gets a new one, each with its class
-    # @rbs roomless: Array[Note]? -- takes the note, on the line of the def, for each def that holds a value and has no room to say so, as one of one line
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?, ?roomless: Array[Note]?, ?loaded: Hash[String, Hash[String, String]]?) -> Array[Note]
+    # @rbs roomless: Array[Roomless]? -- takes the note, at the start of the def, for each def that holds a value and has no room to say so, as one of one line
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?, ?roomless: Array[Roomless]?, ?loaded: Hash[String, Hash[String, String]]?) -> Array[Note]
     def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {}, hosts: nil, framed: nil, roomless: nil, loaded: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
@@ -158,7 +166,7 @@ module Sigfactory
         choices.filter_map do |found, chosen|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new)
           if place.nil?
-            roomless << Note.new(path: found.path, line: found.node.location.start_line, owner: owner, name: name, type: chosen) if roomless && held && !Results.arms(chosen).include?("nil")
+            roomless << Roomless.new(path: found.path, offset: found.node.location.start_offset, name: name, type: chosen) if roomless && held && !Results.arms(chosen).include?("nil")
             next
           end
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
@@ -1507,7 +1515,15 @@ module Sigfactory
       def action?(klass, name, found)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
         ways = @controllers.flat_map do |controller|
-          controller.actions.select { controller.defined[_1] == place }.map { guards?(controller, _1) }
+          controller.actions.select do |action|
+            next false unless controller.defined[action] == place
+
+            # A second def on this line has its own callbacks. When the
+            # text shows no separate def, keep the possible alias.
+            other = @code.find(controller.name, action.to_sym)&.last
+            @typing || !other || other.path != found.path || other.node.location.start_line != place.line ||
+              other.node.location.start_offset == found.node.location.start_offset
+          end.map { guards?(controller, _1) }
         end #: Array[bool]
         return if ways.empty?
 

@@ -120,7 +120,7 @@ module Sigfactory
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @loaded: Hash[String, Hash[String, String]]?
-    # @rbs @roomless: Array[Guarded::Note]?
+    # @rbs @roomless: Array[Guarded::Roomless]?
     # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
     # @rbs @own_texts: Hash[String, String]?
     # @rbs @publics: [[Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]], Array[Parameters::Method]]?

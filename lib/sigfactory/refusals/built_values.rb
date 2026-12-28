@@ -88,20 +88,20 @@ module Sigfactory
       found.transform_values(&:uniq)
     end
 
-    # The reads in the defs that the notes of Guarded name by their first
-    # lines. One that may hold false is left as it is.
+    # The reads in the defs that the notes of Guarded name by their starting
+    # offsets. One that may hold false is left as it is.
     # @rbs text: String
-    # @rbs notes: Array[Guarded::Note]
-    #: (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
+    # @rbs notes: Array[Guarded::Roomless]
+    #: (String, Array[Guarded::Roomless]) -> Array[FilteredLists::place]
     def self.guarded(text, notes)
-      by_line = notes.reject { _1.type.match?(/\b(?:bool|false)\b/) }.group_by(&:line)
+      by_offset = notes.reject { _1.type.match?(/\b(?:bool|false)\b/) }.group_by(&:offset)
       found = [] #: Array[FilteredLists::place]
       waiting = [Trees.parse(text).value] #: Array[Prism::Node]
       while (one = waiting.shift)
         waiting.concat(one.compact_child_nodes)
         next unless one.is_a?(Prism::DefNode)
 
-        by_line.fetch(one.location.start_line, []).map(&:name).uniq.each do |name|
+        by_offset.fetch(one.location.start_offset, []).map(&:name).uniq.each do |name|
           reads(one, name).each { |place| found << FilteredLists.over(place, "(#{name}||::Kernel.raise)") }
         end
       end

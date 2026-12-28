@@ -205,10 +205,25 @@ class GuardedTest < Minitest::Test
       defined: %w[show edit index weigh find_parcel refuse_heavy].to_h { [_1, at.(_1)] })
     roomless = []
     Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], VARIABLES.take(1), written: Set[["parcels.rb", at.("find_parcel").line + 1, "@parcel"]], roomless:)
-    assert_equal [at.("show").line], roomless.map(&:line)
+    assert_equal [text.b.index("def show")], roomless.map(&:offset)
     edits = Sigfactory::BuiltValues.guarded(text, roomless)
     assert_equal text.sub("def show = render(json: @parcel.label)", "def show = render(json: (@parcel||::Kernel.raise).label)"),
                  Sigfactory::LiteralShapes.new(text, [], Sigfactory::FilteredReaders::NO_QUERIES, Set.new, edits).written
+  end
+
+  def test_two_actions_on_one_line_only_guard_the_selected_def
+    %w[show index].permutation.each do |actions|
+      defs = actions.map { |name| "def #{name} = render(json: @parcel.label)" }.join("; ")
+      text = CHAINED.sub(/def show = nil.*def index = nil/m, defs)
+      line = text.lines.index { _1.include?(defs) } + 1
+      controller = PARCELS_CONTROLLER.with(actions: actions, defined: actions.to_h { [_1, Sigfactory::Facts::Place.new(path: "parcels.rb", line:)] })
+      written = Set[["parcels.rb", text.lines.index { _1.include?("Parcel.first!") } + 1, "@parcel"]]
+      roomless = []
+      Sigfactory::Guarded.notes({ "parcels.rb" => text }, [controller], VARIABLES.take(1), written:, roomless:)
+      edits = Sigfactory::BuiltValues.guarded(text, roomless)
+      assert_equal text.sub("def show = render(json: @parcel.label)", "def show = render(json: (@parcel||::Kernel.raise).label)"),
+                   Sigfactory::LiteralShapes.new(text, [], Sigfactory::FilteredReaders::NO_QUERIES, Set.new, edits).written
+    end
   end
 
   CHAINED = <<~RUBY

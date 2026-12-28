@@ -50,7 +50,7 @@ module Sigfactory
 
     @loaded: Hash[String, Hash[String, String]]?
 
-    @roomless: Array[Guarded::Note]?
+    @roomless: Array[Guarded::Roomless]?
 
     @own_reads: Hash[String, Array[FilteredLists::place]]?
 
