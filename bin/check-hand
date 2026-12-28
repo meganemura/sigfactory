@@ -1700,6 +1700,49 @@ module CheckHand
     end
   end
 
+  # A constructor parameter can get its interface solely from what the
+  # object's public methods do with a stored value. A handwritten method
+  # can remove that evidence even when initialize itself is unchanged.
+  def constructor_risks(root, facts, claims, original, draft_sig)
+    path = File.join(root, Sigfactory::Workspace::RESULTS)
+    return [] unless facts && File.file?(path)
+
+    saved = JSON.parse(Sigfactory::Inputs.text(path))
+    return [] unless saved.is_a?(Hash) && saved["parameters"].is_a?(Array)
+
+    saved["parameters"].filter_map do |row|
+      next unless row.is_a?(Hash) && row["kept"] && row["method"] == "initialize"
+      type = row["interface"]
+      next unless type.to_s.start_with?("::Sigfactory::_Needs_")
+
+      owner = row["owner"].to_s.delete_prefix("::")
+      space = facts.namespace(owner) or next
+      public_methods = space.defined_methods.reject { _1.singleton || _1.visibility != "public" || _1.name == "initialize" }
+      next unless public_methods.one?
+
+      name = public_methods.first.name
+      claim = claims.find { _1.owner == owner && !_1.singleton && _1.kind == "result" && _1.name == name }
+      next unless claim
+
+      file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
+      before = original[file] or next
+      after = draft_sig[file] or next
+      next unless draft_names(file => before).include?(["::#{owner}", :instance, name.to_sym])
+
+      parameter = row["parameter"]
+      next unless Sigfactory::HandLines.claims(file => after).any? do |arg|
+        arg.owner == owner && !arg.singleton && arg.name == "initialize" &&
+          arg.parameter == parameter && arg.kind == "argument" && arg.type == type
+      end
+
+      "At risk: #{owner}#initialize parameter #{parameter} (#{type}). " \
+        "#{claim.path}:#{claim.line} declares #{owner}##{name}, the only public instance method supporting this inference. " \
+        "Try removing that declaration and compare after regeneration."
+    end
+  rescue JSON::ParserError
+    []
+  end
+
   # A saved return type can still appear in the inventory after its
   # supporting body stops producing a type. Compare only unchanged defs
   # outside the handwritten declarations and report the observed change.
@@ -2036,6 +2079,8 @@ module CheckHand
         numeric = number_risks(sources, hand, original, draft_sig, calls, results, assignments, snapshot)
         err.puts "Numeric risks cover unresolved writes with untyped arguments and skip constructor assignments." unless numeric.empty?
         risks.concat(numeric)
+        risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
+        err.puts "Constructor estimates need matching .sigfactory/results.json and cover only a single public instance method."
       end
       risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|

@@ -1,0 +1,1 @@
+- Warn when a handwritten public method can remove the evidence for an inferred constructor parameter.

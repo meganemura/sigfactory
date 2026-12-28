@@ -52,6 +52,41 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_constructor_interface_depends_on_the_only_public_instance_method
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, ".sigfactory"))
+      path = File.join(root, Sigfactory::Workspace::RESULTS)
+      row = { owner: "::Parcel", method: "initialize", parameter: "label", kept: true,
+              interface: "::Sigfactory::_Needs_text" }
+      File.write(path, JSON.generate(parameters: [row]))
+      method = Data.define(:name, :visibility, :singleton)
+      public_read = method.new("print", "public", false)
+      methods = [public_read, public_read.with(singleton: true), method.new("helper", "private", false)]
+      space = Data.define(:defined_methods).new(methods)
+      facts = Object.new
+      facts.define_singleton_method(:namespace) { |name| space if name == "Parcel" }
+      key = "sigfactory/parcel.rbs"
+      ctor = "def initialize: (::Sigfactory::_Needs_text label) -> void"
+      before = { key => "class Parcel\n  #{ctor}\n  def print: () -> untyped\nend\n" }
+      after = { key => "class Parcel\n  #{ctor}\nend\n" }
+      check = lambda do |name, draft = after|
+        claims = Sigfactory::HandLines.claims("sig/hand.rbs" => "class Parcel\n  def #{name}: () -> String\nend\n")
+        CheckHand.constructor_risks(root, facts, claims, before, draft)
+      end
+      assert_empty check.call("self.print")
+      assert_empty check.call("helper")
+      assert_empty check.call("print", {})
+      warning = check.call("print").fetch(0)
+      assert_includes warning, "Parcel#initialize parameter label (::Sigfactory::_Needs_text)"
+      assert_includes warning, "sig/hand.rbs:2"
+      methods << public_read.with(name: "another")
+      assert_empty check.call("print")
+      methods.pop
+      File.write(path, JSON.generate(parameters: [row.merge(kept: false)]))
+      assert_empty check.call("print")
+    end
+  end
+
   def test_a_handwritten_collection_can_cost_an_inferred_reader
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
