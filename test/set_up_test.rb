@@ -64,6 +64,14 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
   end
 
+  def test_application_code_can_install_helpers_on_an_indirect_receiver
+    root = File.expand_path("probes/minitest-helpers", __dir__)
+    assert Sigfactory::SetUp.installs_methods?(File.read(File.join(root, "parcel_meter.rb")))
+    assert Sigfactory::SetUp.changes_lookup?(File.read(File.join(root, "registered_setup.rb")))
+    assert Sigfactory::SetUp.installs_methods?("def install(t); def t.count = 12; end")
+    refute Sigfactory::SetUp.installs_methods?("module Labels; extend ActiveSupport::Concern; end")
+  end
+
   def test_shared_callbacks_and_singleton_definitions_can_replace_a_helper
     refute Sigfactory::SetUp.changes_lookup?(in_class("setup { regular }"))
     assert Sigfactory::SetUp.changes_lookup?("class ActiveSupport::TestCase; setup { install }; end")
@@ -80,11 +88,11 @@ class SetUpTest < Minitest::Test
   end
 
   def test_literal_helpers_need_the_instance_to_stay_in_the_test
-    probe = File.read(File.expand_path("probes/minitest-helpers/app_extension.rb", __dir__))
+    probe = File.read(File.expand_path("probes/minitest-helpers/app_extension.rb", __dir__)).split("class PassedMeterTest").first
     assert_empty Sigfactory::SetUp.helper_values(probe)
     assert_empty Sigfactory::SetUp.helper_values(probe.sub("install(self)", "install(binding.receiver)"))
     assert_empty Sigfactory::SetUp.helper_values(probe.sub("install(self)", "install(method(:count).receiver)"))
-    assert_equal 2, Sigfactory::SetUp.helper_values(probe.sub("ParcelMeter.install(self)", "")).size
+    assert Sigfactory::SetUp.helper_values(probe.sub("ParcelMeter.install(self)", "")).any? { _1.first == "AppExtensionTest" }
   end
 
   def test_literal_helpers_need_a_plain_class_body

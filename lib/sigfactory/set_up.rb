@@ -157,10 +157,35 @@ module Sigfactory
       !tree.success? || Trees.nodes(tree.value).any? do |node|
         case node
         when Prism::SingletonClassNode then true
+        when Prism::CallNode
+          %i[setup set_callback].include?(node.name) && !node.receiver.nil?
         when Prism::DefNode then !node.receiver.nil?
         when Prism::ClassNode
           node.constant_path.slice.split("::").last == "TestCase" &&
             node.slice.match?(/\b(?:setup|before_setup|after_setup|initialize|run|set_callback)\b/)
+        else false
+        end
+      end
+    end
+
+    # The object can reach application code indirectly, e.g. through
+    # tap. Look for operations on the receiving side as well. An extend
+    # in a module declaration changes the module itself.
+    #: (String) -> bool
+    def self.installs_methods?(text)
+      return true if text.match?(/\b(?:define_method|define_singleton_method|extend_object|instance_exec|instance_eval|ObjectSpace|TestCase)\b/)
+      return false unless text.match?(/\b(?:def|extend)\b/)
+
+      tree = Trees.of(text)
+      !tree.success? || Trees.nodes(tree.value).any? do |node|
+        case node
+        when Prism::DefNode
+          receiver = node.receiver
+          (receiver && !receiver.is_a?(Prism::SelfNode)) || node.slice.match?(/\bextend\b/)
+        when Prism::CallNode
+          node.name == :extend && !node.receiver.nil?
+        when Prism::SymbolNode, Prism::StringNode
+          node.unescaped == "extend" && !node.slice.end_with?(":")
         else false
         end
       end

@@ -70,6 +70,12 @@ module Sigfactory
     # : (String) -> bool
     def self.changes_lookup?: (String) -> bool
 
+    # The object can reach application code indirectly, e.g. through
+    # tap. Look for operations on the receiving side as well. An extend
+    # in a module declaration changes the module itself.
+    # : (String) -> bool
+    def self.installs_methods?: (String) -> bool
+
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
     # : (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]

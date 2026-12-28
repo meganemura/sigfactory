@@ -172,15 +172,9 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 1, findings.size, findings.join
         assert_match(/parcel_meter_test\.rb:5:/, findings.first)
         probes = File.expand_path("probes/minitest-helpers", __dir__)
-        FileUtils.cp(File.join(probes, "parcel_meter.rb"), "app/services/parcel_meter.rb")
-        FileUtils.cp(File.join(probes, "app_extension.rb"), "test/app_extension_test.rb")
-        FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
-        _, _, err = Shop.sigfactory(dir, "rbs")
-        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-        check.call("String")
-        FileUtils.mv("test/app_extension_test.rb", "previous-test.txt")
         original = File.read("test/parcel_meter_test.rb")
-        %w[singleton_setup inherited_setup].each do |name|
+        %w[singleton_setup inherited_setup registered_setup].each do |name|
+          FileUtils.cp(File.join(probes, "parcel_meter.rb"), "app/services/parcel_meter.rb") if name == "registered_setup"
           probe = File.expand_path("probes/minitest-helpers/#{name}.rb", __dir__)
           File.write("test/parcel_meter_test.rb", original + File.read(probe))
           FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
@@ -191,6 +185,12 @@ class DraftHelpersShopTest < Minitest::Test
           assert_empty baseline.grep(/parcel_meter_test\.rb:5:/)
           assert_equal baseline, check.call("String")
         end
+        File.write("test/parcel_meter_test.rb", original)
+        FileUtils.cp(File.join(probes, "app_extension.rb"), "test/app_extension_test.rb")
+        FileUtils.mv("sig/hand/parcel_meter.rbs", "previous-draft.txt")
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+        check.call("String")
       end
     end
   end

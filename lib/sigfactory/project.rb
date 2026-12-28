@@ -1027,7 +1027,11 @@ module Sigfactory
       # Any test can register a callback on the base class. An extension
       # through send or a bound method also changes instance lookup.
       shared_lookup = all.any? do |path, text|
-        path.start_with?("test/") && SetUp.changes_lookup?(text)
+        if path.start_with?("test/")
+          SetUp.changes_lookup?(text)
+        elsif path.end_with?(".rb")
+          SetUp.installs_methods?(text)
+        end
       end
       changes = {} #: Hash[String, String]
       unless specs.empty? && literals.empty?
