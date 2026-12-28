@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# What the check says of a controller as Rails' scaffold writes it, with its
+# pages: a callback finds the record for some actions, and `new` makes one.
+# Each line that ends in `# raises` or `<%# raises %>` fails when it runs.
+class ScaffoldCheckTest < Minitest::Test
+  CONTROLLER = <<~RUBY
+    class NotesController < ActionController::Base
+      before_action :set_order, only: %i[show update destroy]
+      before_action(only: :show) { fresh_when(@order) }
+
+      def show = nil
+
+      def new
+        @order = Order.new
+      end
+
+      def create
+        @order = Order.new(order_params)
+        @order.save ? redirect_to("/") : render(:new)
+      end
+
+      def update = @order.update(order_params) ? head(:ok) : head(:bad_request)
+
+      def destroy
+        @order.destroy!
+        @order.destroyy! # raises
+      end
+
+      def index = render(json: @order.note) # raises
+
+      private
+
+      def set_order
+        @order = Order.find(params[:id])
+      end
+
+      def order_params = params.require(:order).permit(:note, tags: [], options: {})
+    end
+  RUBY
+
+  SHOW = <<~ERB
+    <%= @order.created_at.iso8601 %>
+    <%= @order.created_att %><%# raises %>
+  ERB
+
+  NEW = <<~ERB
+    <%= @order.note %>
+    <%= @order.created_at.iso8601 %><%# raises %>
+  ERB
+
+  def test_what_the_callback_found_is_there_in_each_action_and_page_it_runs_for
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
+      FileUtils.mkdir_p([File.join(dir, "app/controllers"), File.join(dir, "app/views/notes")])
+      # A service of the shop writes an @order that no text shows the class of.
+      FileUtils.rm_rf(File.join(dir, "app/services"))
+      File.write(File.join(dir, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :orders, only: :show\n  resources :notes, except: :edit\nend\n")
+      File.write(File.join(dir, "app/controllers/notes_controller.rb"), CONTROLLER)
+      File.write(File.join(dir, "app/views/notes/show.html.erb"), SHOW)
+      File.write(File.join(dir, "app/views/notes/new.html.erb"), NEW)
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      { "app/controllers/notes_controller.rb" => CONTROLLER, "app/views/notes/show.html.erb" => SHOW, "app/views/notes/new.html.erb" => NEW }.each do |path, text|
+        raising = text.lines.each_with_index.filter_map { |line, index| index + 1 if line.include?("# raises") }
+        assert_equal raising, out.lines.filter_map { Integer($1) if _1 =~ /\A#{path}:(\d+):/ }.uniq, path + out + err
+      end
+    end
+  end
+end

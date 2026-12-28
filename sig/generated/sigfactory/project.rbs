@@ -206,7 +206,7 @@ module Sigfactory
   # sits on. Steep's type check service is not a public API, so this file is
   # the one place that touches it. ScarpProject answers the same from scarp.
   class Project
-    @known: ^(String) -> bool
+    @overloads: DeclaredOverloads?
 
     @self_of: ^(String) -> String?
 
@@ -242,7 +242,7 @@ module Sigfactory
 
     @written_out: Hash[String, String]
 
-    @overloads: DeclaredOverloads?
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -278,7 +278,7 @@ module Sigfactory
 
     @beside: Set[String]
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
+    @known: ^(String) -> bool
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
@@ -291,6 +291,8 @@ module Sigfactory
     @pages: Array[Templates::Read]
 
     @view_locals: Hash[String, Array[String]]
+
+    @view_loaded: Hash[String, Hash[String, String]]
 
     @view_held: Hash[String, Array[String]]
 
@@ -595,11 +597,13 @@ module Sigfactory
     # class, which no code writes while a page renders. The templates then
     # read each through a local (Templates.with_locals). Gives whether that
     # changed what the checker reads. The notes name, for the path of a
-    # template, the ones that hold a value wherever it renders (Guarded).
+    # template, the ones that hold a value wherever it renders (Guarded), and
+    # loaded the ones that hold a record of a class that a query loaded.
     # @rbs names: Hash[String, Array[String]]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
-    # : (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]]) -> bool
-    def view_locals: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [ String, String ]]]) -> bool
+    # @rbs loaded: Hash[String, Hash[String, String]]
+    # : (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [String, String]]], ?Hash[String, Hash[String, String]]) -> bool
+    def view_locals: (Hash[String, Array[String]], ?Hash[String, Hash[Integer, [ String, String ]]], ?Hash[String, Hash[String, String]]) -> bool
 
     # Has the checker read the top level of each Rake file with self as
     # RakeFiles::MAIN, whose signature includes the modules Rake extends

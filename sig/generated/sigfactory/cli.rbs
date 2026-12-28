@@ -44,6 +44,10 @@ module Sigfactory
 
     @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
 
+    @loaded: Hash[String, Hash[String, String]]?
+
+    @roomless: Array[Guarded::Note]?
+
     @own_reads: Hash[String, Array[FilteredLists::place]]?
 
     @own_texts: Hash[String, String]?
@@ -949,8 +953,9 @@ module Sigfactory
     def without_rake_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # The diagnostics without the calls of a condition that a controller
-    # hands to a macro, which runs it on the controller and not on the class
-    # (ConditionSelf). The checker reads those files again so.
+    # hands to a macro, which runs it on the controller and not on the class,
+    # and of a method that a concern defines on its classes (ConditionSelf).
+    # The checker reads those files again so.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]

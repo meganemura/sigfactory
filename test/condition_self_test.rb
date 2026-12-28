@@ -28,6 +28,28 @@ class ConditionSelfTest < Minitest::Test
     assert_nil condition("rescue_from KeyError, with: proc { |error| «head»(error) }\n").first.written
   end
 
+  def test_a_method_that_a_concern_defines_runs_on_a_class_that_holds_it
+    row = ->(text, name) do
+      line = text.lines.index { _1.include?(name) }
+      Sigfactory::Diagnostic.new(path: "a.rb", line: line + 1, column: text.lines[line].index(name), severity: "error", id: "Ruby::NoMethod",
+                                 message: "Type `self` does not have method `#{name}`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    end
+    written = ->(text, name) { Sigfactory::ConditionSelf.new(text, [row.(text, name)], extended: { "Tagged::ClassMethods" => "::Page" }).written }
+    text = "module Tagged\n  class_methods do\n    def tag(name)\n      define_method(name) { |one| tags[one] }\n    end\n  end\nend\n"
+    assert_equal text.sub("| tags[one] }", "|::Page.new.instance_exec{ tags[one] }}"), written.(text, "tags")
+    plain = text.sub("|one| ", "").sub("[one]", "")
+    assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}"), written.(plain, "tags")
+    assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
+    assert_nil written.(plain.sub("class_methods do", "included do"), "tags")
+    assert_nil written.(plain.sub("Tagged", "Other"), "tags")
+    assert_nil written.(plain.sub("define_method(name)", "later(name)"), "tags")
+  end
+
+  def test_a_mailer_runs_the_lambdas_of_its_defaults
+    assert_equal "default from: -> {::Pages.new.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
+    assert_equal "default from: ->(mail) {::Pages.new.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n").first.written
+  end
+
   # The value of another key, a lambda with a parameter, a call outside the
   # lambda, and a method of the controller itself run elsewhere or on nobody
   # knows what.
@@ -68,7 +90,20 @@ class ConditionSelfTest < Minitest::Test
           def shown? = true
         end
       RUBY
+      File.write(File.join(dir, "app/mailers/notes_mailer.rb"), <<~RUBY)
+        class NotesMailer < ActionMailer::Base
+          default from: -> { sender }, to: "to@example.com"
+          default reply_to: -> { sendr }
+
+          def note = mail
+
+          private
+
+          def sender = "from@example.com"
+        end
+      RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[3], out.lines.filter_map { _1[/notes_mailer\.rb:(\d+):/, 1] }, out + err
       assert_equal %w[7 9 11 13], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }, out + err
     end
   end

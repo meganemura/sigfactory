@@ -25,6 +25,10 @@ module Sigfactory
   # nil of the same call shows only then, as the block of `@items.each(&)`,
   # `given?` says that this one asks for nothing (CLI#without_ruled_nils).
   #
+  # `guarded` does the same for a def with no room that Guarded shows to start
+  # with a value, as `def show = render(json: @order.note)` behind a callback
+  # that finds the order.
+  #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, and a text or a diagnostic in, the places of the text and what to
   # write there, or whether the refused nil is one of these, out.
@@ -55,6 +59,13 @@ module Sigfactory
     # @rbs noted: Hash[[String, String], Array[Integer]]
     # : (Hash[String, String], Array[[String, String, String]], Hash[[String, String], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
     def self.edits: (Hash[String, String], Array[[ String, String, String ]], Hash[[ String, String ], Array[Integer]]) -> Hash[String, Array[FilteredLists::place]]
+
+    # The reads in the defs that the notes of Guarded name by their first
+    # lines. One that may hold false is left as it is.
+    # @rbs text: String
+    # @rbs notes: Array[Guarded::Note]
+    # : (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
+    def self.guarded: (String, Array[Guarded::Note]) -> Array[FilteredLists::place]
 
     # @rbs node: Prism::Node
     # @rbs name: String

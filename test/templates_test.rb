@@ -249,6 +249,11 @@ class TemplatesTest < Minitest::Test
     held = Sigfactory::Templates.with_locals(read, %w[@order @other], %w[@order])
     assert_includes held.text, "order_ = @order || ::Kernel.raise; "
     assert_equal told.named, held.named
+    # Another page of the view gets a new order, and this one a loaded one.
+    loaded = Sigfactory::Templates.with_locals(read, [], [], { "@order" => "::Order" })
+    assert_includes loaded.text, "template(); order_ = ::Order.first!; x = 1; if order_; "
+    writing = read.with(text: read.text.sub("x = 1", "@order = 1"))
+    assert_same writing, Sigfactory::Templates.with_locals(writing, [], [], { "@order" => "::Order" })
   end
 
   def test_no_local_stands_in_where_the_template_could_tell

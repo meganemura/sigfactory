@@ -139,14 +139,18 @@ module Sigfactory
     # variable while the view renders, which the caller knows. The local is
     # as long as the variable, so every column stays. The held ones hold a
     # value wherever the page renders (ViewVariables::Decision#pages), so no
-    # local of theirs is nil.
+    # local of theirs is nil. The loaded ones hold a record of the class given
+    # there that a query loaded, though another page of the view gets a new one,
+    # so their locals take what such a query gives.
     # @rbs read: Read
     # @rbs names: Array[String]
     # @rbs held: Array[String]
-    #: (Read, Array[String], ?Array[String]) -> Read
-    def self.with_locals(read, names, held = [])
+    # @rbs loaded: Hash[String, String]?
+    #: (Read, Array[String], ?Array[String], ?Hash[String, String]?) -> Read
+    def self.with_locals(read, names, held = [], loaded = nil)
       code = read.text.byteslice(read.start..) || ""
-      found = names.filter_map { |name| (local = local_of(code, name)) && [local, name] }.to_h #: Hash[String, String]
+      loaded = (loaded || {}).reject { |name,| code.match?(/#{name}\b\s*(?:[-+*|&]{0,2}=(?![=~])|,)/) }
+      found = (names | loaded.keys).filter_map { |name| (local = local_of(code, name)) && [local, name] }.to_h #: Hash[String, String]
       return read if found.empty?
 
       locals = found.invert
@@ -157,7 +161,7 @@ module Sigfactory
         local = locals[node.name.to_s] or next
         text[node.location.start_offset, node.location.length] = local.b
       end
-      text.insert(read.start, found.map { |local, name| "#{local} = #{name}#{" || ::Kernel.raise" if held.include?(name)}; " }.join.b)
+      text.insert(read.start, found.map { |local, name| "#{local} = #{loaded.key?(name) ? "#{loaded.fetch(name)}.first!" : name}#{" || ::Kernel.raise" if held.include?(name) && !loaded.key?(name)}; " }.join.b)
       read.with(text: text.force_encoding(read.text.encoding), named: found)
     end
 

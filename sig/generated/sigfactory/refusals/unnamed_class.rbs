@@ -22,6 +22,9 @@ module Sigfactory
   # The block of a scope is one more: Active Record makes a module of it, which
   # the scope's relation extends itself with.
   #
+  # So is the block of a controller's or a mailer's `helper`: Rails makes a
+  # module of it for the views, so a def there answers what a view answers.
+  #
   # What the text itself gives the class or the value is known here: its defs,
   # its members, its readers and writers. For a class above it with a name,
   # `written` gives the text with a note that says so on each def, and the
@@ -41,11 +44,18 @@ module Sigfactory
 
     RELATION: String
 
+    # The view class that Signatures writes for a controller, and the one that
+    # stands in where it writes none.
+    VIEWS: String
+
+    VIEW: String
+
     ATTRIBUTES: Hash[Symbol, Array[String]]
 
     # A block of one, with what its text gives an instance and the class
     # itself. above is the class it inherits from, nil where that is not
-    # known, and open says that it is an expression.
+    # known, and open says that it is an expression. mixed says that the block
+    # is a module's, and only its defs run on an object of above.
     class Made < Data
       attr_reader block(): Prism::BlockNode
 
@@ -53,16 +63,18 @@ module Sigfactory
 
       attr_reader open(): bool
 
+      attr_reader mixed(): bool
+
       attr_reader instance(): Array[String]
 
       attr_reader own(): Array[String]
 
-      def self.new: (Prism::BlockNode block, String? above, bool open, Array[String] instance, Array[String] own) -> instance
-                  | (block: Prism::BlockNode, above: String?, open: bool, instance: Array[String], own: Array[String]) -> instance
+      def self.new: (Prism::BlockNode block, String? above, bool open, bool mixed, Array[String] instance, Array[String] own) -> instance
+                  | (block: Prism::BlockNode, above: String?, open: bool, mixed: bool, instance: Array[String], own: Array[String]) -> instance
 
-      def self.members: () -> [ :block, :above, :open, :instance, :own ]
+      def self.members: () -> [ :block, :above, :open, :mixed, :instance, :own ]
 
-      def members: () -> [ :block, :above, :open, :instance, :own ]
+      def members: () -> [ :block, :above, :open, :mixed, :instance, :own ]
     end
 
     # Whether the text may hold such a block or def at all.

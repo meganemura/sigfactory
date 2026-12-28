@@ -113,8 +113,10 @@ module Sigfactory
     # @rbs sets: Hash[[Integer, Array[String]], Array[String]] -- the variables that a call of instance_variable_set by a computed name writes (ClassNamed), by its offset and the lines of its text
     # @rbs hosts: Set[String]? -- the last names of the controllers and of every class above them (ForeignDefs), nil where one is not known
     # @rbs framed: (^() -> FrameWrites::Place?)? -- where code may write the locals of a frame by their names, asked only when a guard stands on a local
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {}, hosts: nil, framed: nil)
+    # @rbs loaded: Hash[String, Hash[String, String]]? -- takes, by the path of a template, the variables that hold a record that a query loaded wherever it renders, though another page of the controller gets a new one, each with its class
+    # @rbs roomless: Array[Note]? -- takes the note, on the line of the def, for each def that holds a value and has no room to say so, as one of one line
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]], ?typing: bool, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?published: bool, ?ways_known: (^(String, Symbol, String) -> bool)?, ?pages: (^(String, String) -> Hash[String, Array[ViewVariables::Page]?])?, ?above: ^(String, String) -> bool, ?raising: ^(String) -> bool, ?sets: Hash[[Integer, Array[String]], Array[String]], ?hosts: Set[String]?, ?framed: (^() -> FrameWrites::Place?)?, ?roomless: Array[Note]?, ?loaded: Hash[String, Hash[String, String]]?) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new, typing: false, replaceable: Set.new, made: ->(_, _) { false }, published: false, ways_known: nil, pages: nil, above: ->(_, _) { true }, raising: ->(_) { false }, sets: {}, hosts: nil, framed: nil, roomless: nil, loaded: nil)
       code = Assigned::Code.new(files, replaced:)
       outside = OutsideWrites.new(code, files, others, controllers.to_set(&:name), written, published:) if typing
       kin = KinDefs.new([*files.values, *Assigned.run(others).values]) if typing
@@ -133,6 +135,7 @@ module Sigfactory
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       after = [*files.values, *others.values].any? { _1.match?(AFTER) }
       asked = pages ? Rendered.new(variables, pages) : nil
+      nameless = typing ? nil : nameless([*files.values, *others.values])
       notes = variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
@@ -146,16 +149,22 @@ module Sigfactory
 
         ways = family.all? { named.include?(_1) } ? running : unwalked
         ways |= unread(code, kin, owner) if kin
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:, sets:, by_name:)
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:, sets:, by_name:, nameless:)
         asked&.ask(name, family) { |page| walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) }
+        asked&.load(name, family) { |page| walk.page_type(page, groups.fetch([owner, name], [])) if walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) } if loaded
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
         choices.filter_map do |found, chosen|
-          place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
+          place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new)
+          if place.nil?
+            roomless << Note.new(path: found.path, line: found.node.location.start_line, owner: owner, name: name, type: chosen) if roomless && held && !Results.arms(chosen).include?("nil")
+            next
+          end
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
         end
       end
+      loaded&.replace(asked.loaded) if asked
       notes + (asked&.notes || [])
     end
 
@@ -190,10 +199,18 @@ module Sigfactory
 
       # @rbs @asked: Array[Asked]
       # @rbs @said: Hash[[String, ViewVariables::Page], bool]
+      # @rbs @new: Array[Asked]
+      # @rbs @types: Hash[[String, ViewVariables::Page], Array[String?]]
 
       #: (Array[[String, String, String]], ^(String, String) -> Hash[String, Array[ViewVariables::Page]?]) -> void
       def initialize(variables, pages)
         @said = {}
+        @types = {}
+        @new = variables.sort.flat_map do |view, name, type|
+          next [] unless view.match?(ViewVariables::OWNERS) && type.include?("::_Unsaved")
+
+          pages.call(view, name).filter_map { |path, places| Asked.new(path:, view:, name:, type:, places:) if places }
+        end
         @asked = variables.sort.flat_map do |view, name, type|
           # The template tests the value itself, which a false would not pass.
           next [] unless view.match?(ViewVariables::OWNERS) && !Results.arms(type).intersect?(%w[bool false untyped])
@@ -214,6 +231,27 @@ module Sigfactory
           key = [name, page] #: [String, ViewVariables::Page]
           @said[key] = @said.fetch(key, true) && yield(page)
         end
+      end
+
+      # Asks the same for the type of the value at each place, of the variables
+      # that some page gets a new record in.
+      #: (String, Array[String]) { (ViewVariables::Page) -> String? } -> void
+      def load(name, family)
+        @new.select { _1.name == name }.flat_map(&:places).uniq.each do |page|
+          (@types[[name, page]] ||= []) << yield(page) if family.include?(page.controller)
+        end
+      end
+
+      # The variables that hold a loaded record at every place that renders a
+      # template, by its path, each with the class.
+      #: () -> Hash[String, Hash[String, String]]
+      def loaded
+        rows = @new.filter_map do |one|
+          types = one.places.flat_map { @types.fetch([one.name, _1], [nil]) }.uniq
+          type = types.first
+          [one.path, one.name, type] if types.size == 1 && type && type.match?(/\A::[\w:]+\z/) && one.type.include?("#{type} & #{type}::_Unsaved")
+        end #: Array[[String, String, String]]
+        rows.group_by(&:first).transform_values { |found| found.to_h { |_, name, type| [name, type] } }
       end
 
       #: () -> Array[Note]
@@ -490,6 +528,58 @@ module Sigfactory
       end
     end
     private_class_method :in_blocks
+
+    # What the blocks that the texts give a callback macro write and call on
+    # the controller, nil for what the text does not show. A callback that is
+    # no symbol is one of these, or a library's own block, as the one of
+    # `rate_limit`, which knows no variable of the app.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol?]
+    def self.nameless(texts)
+      found = Set.new #: Set[Symbol?]
+      pending = texts.select { _1.match?(/_action\b|\bset_callback\b/) }.map { Trees.parse(_1).value } #: Array[Prism::Node]
+      while (node = pending.pop)
+        pending.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || node.name == :set_callback) && !node.name.start_with?("skip_")
+
+        [*node.arguments&.arguments, node.block].compact.each do |given|
+          case given
+          when Prism::SymbolNode, Prism::StringNode, Prism::KeywordHashNode then next
+          when Prism::BlockNode, Prism::LambdaNode then in_callback(given, found)
+          else found << nil
+          end
+        end
+      end
+      found
+    end
+    private_class_method :nameless
+
+    # Rails may hand the block the controller, so a call on a local counts as
+    # one on self.
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
+    # @rbs found: Set[Symbol?]
+    #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?]) -> void
+    def self.in_callback(block, found)
+      pending = [block.body].compact #: Array[Prism::Node]
+      while (node = pending.pop)
+        pending.concat(node.compact_child_nodes)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          found << node.name
+        when Prism::CallNode
+          held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
+          found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
+          found << nil if node.block.is_a?(Prism::BlockArgumentNode) && !node.block.expression.is_a?(Prism::SymbolNode)
+          next unless node.receiver.nil? || held.include?(node.receiver.class)
+
+          by_name = BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
+          found << (by_name ? literal_name(node.arguments&.arguments&.first) : node.name)
+        when Prism::CallTargetNode, Prism::IndexTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::SuperNode, Prism::ForwardingSuperNode
+          found << nil
+        end
+      end
+    end
+    private_class_method :in_callback
 
     # Whether the class is one that no controller descends from: it names a
     # class above it, and neither is one of theirs by its last name.
@@ -899,6 +989,7 @@ module Sigfactory
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @after: bool
       # @rbs @strays: Strays?
+      # @rbs @nameless: Set[Symbol?]?
       # @rbs @sets: Hash[[Integer, Array[String]], Array[String]]
       # @rbs @cleared: Hash[String, bool]?
       # @rbs @controllers: Array[Facts::Controller]
@@ -927,9 +1018,10 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer]) -> void
-      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] })
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?) -> void
+      def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] }, nameless: nil)
         @by_name = by_name
+        @nameless = nameless
         @strays = strays
         @sets = sets
         @ways_known = ways_known
@@ -1072,6 +1164,23 @@ module Sigfactory
         node.compact_child_nodes.any? { mentions_read?(_1) }
       end
 
+      # The type of the variable where the action renders the page, nil where
+      # one write does not settle it.
+      #: (ViewVariables::Page, Array[Results::Assignment]) -> String?
+      def page_type(page, writes)
+        body = page.found.node.body
+        parts = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+        return if body && parts.empty?
+
+        index = parts.rindex { _1.is_a?(Prism::InstanceVariableWriteNode) && _1.name == @name }
+        rest = index ? parts.drop(index + 1) : parts
+        return if rest.any? { clears?(page.owner, _1) }
+        return action_type(page.action, page.found, writes) unless index
+
+        write = parts.fetch(index)
+        written_type(page.found, write, writes) if page.calls.all? { _1.location.start_offset > write.location.end_offset }
+      end
+
       #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type(found, statement, writes)
         matching = writes.select do |write|
@@ -1107,7 +1216,10 @@ module Sigfactory
         host.callbacks.reverse_each do |callback|
           next unless callback.runs?(action)
 
-          method = callback.method or return nil
+          method = callback.method
+          next if method.nil? && harmless?(host)
+          return nil if method.nil?
+
           key = method.to_sym
           next unless writes?(host.name, key)
           return nil if callback.conditional
@@ -1445,8 +1557,13 @@ module Sigfactory
         # A block's callback has no name, so it guards nothing.
         guarding = running.select { |callback| (method = callback.method) && answered?(controller, method) && ends_guarded?(controller.name, method.to_sym) }
         last = running.rindex { !_1.conditional && guarding.include?(_1) } or return false
-        running.drop(last + 1).all? { |callback| guarding.include?(callback) || ((method = callback.method) && answered?(controller, method) && !writes?(controller.name, method.to_sym)) }
+        running.drop(last + 1).all? { |callback| guarding.include?(callback) || (callback.method.nil? && harmless?(controller)) || ((method = callback.method) && answered?(controller, method) && !writes?(controller.name, method.to_sym)) }
       end
+
+      # Whether no callback without a name can write the variable. No type
+      # stands on this: the app's facts do not say which text a block is.
+      #: (Facts::Controller) -> bool
+      def harmless?(controller) = @nameless&.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) } || false
 
       # Whether the def that the classes' texts give the callback's name is the
       # one that the booted app runs: a module put in front of the class may
