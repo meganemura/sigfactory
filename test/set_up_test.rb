@@ -69,6 +69,24 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
   end
 
+  def test_only_decimal_integer_literals_can_be_copied_to_a_signature
+    read = ->(expr) { Sigfactory::SetUp.helper_values(in_class("def count = #{expr}\n")) }
+    %w[0 12 -3].each { |expr| assert_equal [expr], read.call(expr).map { _1.last.slice } }
+    %w[012 0x10 1_000 1+2].each { |expr| assert_empty read.call(expr) }
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def count(value) = 12\n"))
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def self.count = 12\n"))
+  end
+
+  def test_only_a_single_nil_in_an_unreplaced_argumentless_helper
+    read = ->(source) { Sigfactory::SetUp.helper_values(in_class(source + "\n")) }
+    assert_equal [["OrderTest", "missing"]], read.call("def missing = nil").map { |owner, name, _| [owner, name] }
+    ["def missing(value) = nil", "def missing = value || nil", "def missing; work; nil; end",
+     "def missing = nil; def missing = 'paid'", "def missing = nil; alias missing other",
+     "def missing = nil; test('status') { stub(:missing, 'paid') }"].each do |source|
+      assert_empty read.call(source), source
+    end
+  end
+
   def test_constructor_helpers_exclude_replacements_and_early_exits
     helper = "def meter = Parcel::Meter.new"
     rows = Sigfactory::SetUp.helper_values(in_class(helper + "\n"))

@@ -142,14 +142,14 @@ module Sigfactory
       count == 1
     end
 
-    # A helper with one constructor expression can use the result already
-    # checked at that call. Never guess a class from the helper's name.
-    #: (String) -> Array[[String, String, Prism::CallNode]]
+    # Keep exact nil and decimal integer literals, and the result of a
+    # checked constructor. Never guess a class from the helper name.
+    #: (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
     def self.helper_values(text)
       tree = Trees.of(text)
       return [] unless tree.success?
 
-      found = [] #: Array[[String, String, Prism::CallNode]]
+      found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
       tree.value.statements.body.each do |klass|
         next unless klass.is_a?(Prism::ClassNode) && klass.superclass&.slice == "ActiveSupport::TestCase"
         owner = klass.constant_path.slice
@@ -181,8 +181,17 @@ module Sigfactory
           next unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
 
           call = statements.body.first
-          next unless call.is_a?(Prism::CallNode) && call.name == :new && !call.block && !call.safe_navigation?
-          next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+          case call
+          when Prism::NilNode
+            next if method.parameters
+          when Prism::IntegerNode
+            next if method.parameters || !call.slice.match?(/\A-?(?:0|[1-9]\d*)\z/)
+          when Prism::CallNode
+            next unless call.name == :new && !call.block && !call.safe_navigation?
+            next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+          else
+            next
+          end
           next if Trees.nodes(method).any? { _1.is_a?(Prism::ReturnNode) || _1.is_a?(Prism::BlockNode) || _1.is_a?(Prism::YieldNode) }
           next if Trees.nodes(klass).any? do |part|
             next false unless part.is_a?(Prism::CallNode) && %i[stub stubs expects receive].include?(part.name)
