@@ -1,0 +1,192 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Says how a pull request goes into main: light, on green CI alone, or
+# judged, which also needs an independent CLEAR of its exact head commit.
+# The changed files decide it, so nobody has to state a risk or can forget
+# to.
+#
+#   bin/lane NUMBER                  the lane of a pull request, the verdict on its
+#                                    head, and whether main is red
+#   bin/lane --diff BASE HEAD        the lane of a local change, with no request
+#   bin/lane clear SHA --note TEXT   record a verdict on a pushed commit
+#   bin/lane hold SHA --note TEXT
+#
+# A change is light only when every file of it is on a list of files that
+# cannot reach a type sigfactory writes, the evidence that a type stands on,
+# or a check that would find a wrong one. A file on no list is judged. A
+# change to lib/ is judged also where the probes and the Shop show no
+# changed type: a rule for a shape that neither holds changes types and
+# shows nothing there. The Reviews workflow compares the types after the
+# merge all the same, so a light change that moved one gets a review issue.
+#
+# A verdict is a comment on the commit, not on the pull request: it cannot
+# outlive the commit it is about, and it can be given before a pull request
+# exists. Anybody may comment on a public repository, so only one by an
+# account with a role in it counts. The newest one decides.
+#
+# Run it from a checkout of main, since a pull request can change this file.
+#
+# Exit codes: 0 light or CLEAR, 2 a verdict is missing or says HOLD, 1
+# anything else.
+#
+# It asks GitHub through the gh command, for the repository
+# GITHUB_REPOSITORY names or meganemura/sigfactory. It is a tool of this
+# repository and ships in no gem.
+
+require "json"
+require "open3"
+require "optparse"
+
+module Lane
+  # What the types come from. The gems of the lock hold the checker.
+  TYPES = %r{\A(?:(?:lib|exe)/|Gemfile(?:\.lock)?\z|[^/]+\.gemspec\z|test/fixture/.*/?sig/)}
+  # What a person or Lean checked, and a shipped type stands on.
+  EVIDENCE = %r{\Averification/(?:contracts|dependencies|lean|pipeline|metrics/premises\.lock)/}
+  # What decides which checks run and what counts as passed. Under test/,
+  # that is each file that is no test, no probe, and no fixture.
+  GATES = %r{\A(?:
+    \.github/(?:workflows/(?:ci|reviews|release)\.yml\z|actions/) |
+    bin/(?:lane|probe|queue|review-pending|test)\z |
+    test/probes/(?:.*/)?\.probeignore\z |
+    test/(?!probes/|fixture/|(?:.*/)?[^/]+_test\.rb\z)
+  )}x
+  PROBE = %r{\Atest/probes/.*\.rb\z}
+  LIGHT = %r{\A(?:(?:docs|changelog|verification|bin|test|sig|sig-deps|\.agents|\.claude|\.github)/|[^/]+\.md\z|Steepfile\z)}
+
+  ROLES = %w[OWNER MEMBER COLLABORATOR].freeze
+  VERDICT = /\A(CLEAR|HOLD)\b/
+  SHA = /\A[0-9a-f]{40}\z/
+
+  Changed = Struct.new(:path, :deleted, keyword_init: true)
+
+  module_function
+
+  # Why a change needs a verdict, as a path and a reason each; empty for a
+  # light one. An empty change is no light one: a diff that could not be
+  # read may look like that.
+  def reasons(files)
+    return [["(no file)", "the change could not be read"]] if files.empty?
+
+    files.filter_map do |file|
+      reason = reason(file)
+      [file.path, reason] if reason
+    end
+  end
+
+  def reason(file)
+    case file.path
+    when TYPES then "can change a written type"
+    when EVIDENCE then "is evidence that a written type stands on"
+    when GATES then "decides what is checked"
+    when PROBE then "takes lines out of a known counterexample" if file.deleted.positive?
+    when LIGHT then nil
+    else "is on no list of bin/lane"
+    end
+  end
+
+  def types?(files) = files.empty? || files.any? { TYPES.match?(_1.path) }
+
+  # A rename is both of its paths, so a file cannot leave lib/ unseen.
+  def local(range)
+    out, err, status = Open3.capture3("git", "diff", "--numstat", "--no-renames", "-z", range)
+    raise "git diff #{range}: #{err.strip}" unless status.success?
+
+    # git writes "-" for a binary file, whose lines nobody can count.
+    out.split("\0").map do |row|
+      _added, deleted, path = row.split("\t", 3)
+      Changed.new(path: path, deleted: deleted == "-" ? 1 : deleted.to_i)
+    end
+  end
+
+  def of_pull(repo, number)
+    rows = pages("repos/#{repo}/pulls/#{number}/files")
+    # GitHub lists no more than 3,000 files of a pull request.
+    raise "##{number} changes too many files to list" if rows.size >= 3000
+
+    rows.flat_map do |row|
+      [Changed.new(path: row["filename"], deleted: row["deletions"]),
+       (Changed.new(path: row["previous_filename"], deleted: 1) if row["previous_filename"])].compact
+    end
+  end
+
+  # "CLEAR", "HOLD", or nil: what the newest verdict on this commit says.
+  def verdict(repo, sha)
+    said = pages("repos/#{repo}/commits/#{sha}/comments").select { ROLES.include?(_1["author_association"]) }
+    said.filter_map { |c| [c["created_at"], c["id"], c["body"][VERDICT, 1]] if c["body"].to_s.match?(VERDICT) }.max&.last
+  end
+
+  def judge(repo, sha, word, note)
+    raise ArgumentError, "a verdict names the full SHA of one commit" unless sha.match?(SHA)
+
+    body = [word, note].compact.join("\n\n")
+    gh("-X", "POST", "repos/#{repo}/commits/#{sha}/comments", "-f", "body=#{body}")
+  end
+
+  # The newest finished CI run of a push to main, and where main went red.
+  # A push that a newer one replaced ends as cancelled and says nothing.
+  # Returns nil on a green main, else the last green commit (nil when none
+  # is in reach) and the first red run after it.
+  def red_main(repo)
+    runs = gh("repos/#{repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100")
+           .fetch("workflow_runs").reject { %w[cancelled skipped].include?(_1["conclusion"]) }.sort_by { -_1["run_number"] }
+    red = runs.take_while { _1["conclusion"] != "success" }
+    return if red.empty?
+
+    [runs[red.size]&.fetch("head_sha"), red.last]
+  end
+
+  def gh(*args)
+    out, err, status = Open3.capture3("gh", "api", *args)
+    raise "gh api #{args.reject { _1.start_with?("body=") }.join(" ")}: #{err.strip}" unless status.success?
+
+    JSON.parse(out)
+  end
+
+  def pages(path)
+    rows = []
+    (1..).each do |page|
+      batch = gh("#{path}?per_page=100&page=#{page}")
+      rows.concat(batch)
+      return rows if batch.size < 100
+    end
+  end
+
+  def show(why)
+    return "light: green CI is enough" if why.empty?
+
+    ["judged: needs CLEAR on the exact head", *why.first(20).map { |path, reason| "  #{path} #{reason}" },
+     ("  and #{why.size - 20} more" if why.size > 20)].compact.join("\n")
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = {}
+  parser = OptionParser.new do |o|
+    o.banner = "usage: bin/lane NUMBER | --diff BASE HEAD | clear SHA [--note TEXT] | hold SHA [--note TEXT]"
+    o.on("--diff", "read the local change from BASE to HEAD") { options[:diff] = true }
+    o.on("--note TEXT", "with clear or hold: what was tried") { options[:note] = _1 }
+  end
+  parser.parse!
+  repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
+
+  if options[:diff]
+    abort parser.banner unless ARGV.size == 2
+    puts Lane.show(Lane.reasons(Lane.local(ARGV.join("..."))))
+  elsif %w[clear hold].include?(ARGV.first)
+    word, sha = ARGV
+    puts Lane.judge(repo, sha.to_s, word.upcase, options[:note]).fetch("html_url")
+  elsif ARGV.size == 1 && ARGV.first.match?(/\A\d+\z/)
+    head = Lane.gh("repos/#{repo}/pulls/#{ARGV.first}").dig("head", "sha")
+    why = Lane.reasons(Lane.of_pull(repo, ARGV.first))
+    verdict = Lane.verdict(repo, head)
+    puts Lane.show(why), "head #{head}: #{verdict || "no verdict"}"
+    if (green, run = Lane.red_main(repo))
+      puts "main is red since #{run["head_sha"]}: #{run["html_url"]}",
+           "  revert the cause, one of: git log --first-parent --oneline #{green || "GREEN"}..#{run["head_sha"]}"
+    end
+    exit 2 if verdict == "HOLD" || (why.any? && verdict != "CLEAR")
+  else
+    abort parser.banner
+  end
+end

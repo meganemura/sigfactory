@@ -30,14 +30,19 @@
 # a plain `done`. A hold lasts a day. The comments name no agent: the name
 # given with --as is kept as a digest, so each agent knows its own holds.
 #
-# The Reviews workflow runs `review open` on each
-# push to main: a change that gives or changes a type (in test/probes, the
-# fixture's signatures, or the shipped contracts) is high risk and gets a
-# soundness and a run-time issue, one that only takes types away is medium
-# and gets a soundness issue, and one that changes no type gets none. A new
-# switch in lib/ counts as medium, and the risk the pull request states
-# (declared_risk) raises it, since a rule behind a switch that is off types
-# nothing the probes see.
+# The Reviews workflow runs `review open` on main, over every merge since the
+# commit its last run read: a change that gives or changes a type (in
+# test/probes, the fixture's signatures, or the shipped contracts) is high
+# risk and gets a soundness and a run-time issue, one that only takes types
+# away is medium and gets a soundness issue, and one that changes no type
+# gets none. A new switch in lib/ counts as medium, and the risk the pull
+# request states (declared_risk) raises it, since a rule behind a switch that
+# is off types nothing the probes see.
+#
+# The probes compare the two ends of that range, so what they show counts for
+# each merge that can have done it (bin/lane). A merge whose exact head has a
+# CLEAR (bin/lane clear SHA) had its soundness review and gets no second one,
+# unless the probes found a new wrong type or did not finish.
 #
 # An item enters an issue queue when someone opens an issue with its label,
 # one issue per piece of work; `add` opens one unless an issue of that title
@@ -76,6 +81,8 @@ require "time"
 require "erb"
 require "set"
 require "digest"
+
+load File.expand_path("lane", __dir__) unless defined?(Lane)
 
 module WorkQueue
   # What each named queue holds: the open issues with one of these labels.
@@ -427,22 +434,60 @@ end
     (read.(head) - read.(base)).sort
   end
 
-  # The merged pull requests a push brings, from the commits of its range;
-  # a commit pushed with no pull request stands for itself.
-  def merged_in(repo, base, head)
-    commits = gh("repos/#{repo}/compare/#{base}...#{head}").fetch("commits")
-    pulls = commits.flat_map { |c| gh("repos/#{repo}/commits/#{c["sha"]}/pulls").select { _1["merged_at"] } }.uniq { _1["number"] }
-    pulls.empty? ? [{ "sha" => head, "title" => commits.last&.dig("commit", "message").to_s.lines.first.to_s.strip }] : pulls
+  # The merges of a range of main, oldest first: each with the pull request
+  # that brought it, or the commit itself where none did. A pull request that
+  # holds others counts once, since its diff holds theirs.
+  def merges(repo, base, head)
+    git("rev-list", "--first-parent", "--reverse", "#{base}..#{head}").split.map do |sha|
+      pull = gh("repos/#{repo}/commits/#{sha}/pulls").find { _1["merged_at"] && _1["merge_commit_sha"] == sha }
+      { "commit" => sha, "change" => pull || { "sha" => sha, "title" => git("log", "-1", "--format=%s", sha).strip } }
+    end
+  end
+
+  def git(*args)
+    out, err, status = Open3.capture3("git", *args)
+    raise "git #{args.join(" ")}: #{err.strip}" unless status.success?
+
+    out
+  end
+
+  SIGNATURES = ["test/fixture/shop/sig/sigfactory", "lib/sigfactory/contracts"].freeze
+
+  # A row that no verdict on one change can speak for: a value that no
+  # longer fits its type, or a comparison that did not finish.
+  def broken?(row)
+    now, base = row.dig("now", "verdict"), row.dig("base", "verdict")
+    row["missing"] || (%w[HOLE error].include?(now) && base != now)
+  end
+
+  # What each merge of a range did to the types, and so which reviews it
+  # still needs. The probe rows compare the ends of the range alone, so they
+  # count for every merge that can have moved a type, and for all of them
+  # where none can. The signatures and the switches are in the diff of each
+  # merge; a line that a later merge of the range took back counts no more.
+  def range_risks(merges, base, head, rows)
+    whole = git("diff", base, head, "--", *SIGNATURES).lines.to_set
+    can = merges.map { Lane.types?(Lane.local("#{_1["commit"]}^1..#{_1["commit"]}")) }
+    can.map! { true } if can.none?
+    merges.zip(can).map do |merge, reaches|
+      parent, commit = "#{merge["commit"]}^1", merge["commit"]
+      diff = git("diff", parent, commit, "--", *SIGNATURES).lines
+      kept = diff.select { _1.start_with?("+++", "---") || whole.include?(_1) }.join
+      kind, gained, lost = risk(probe_changes: reaches ? rows : [], signature_diff: kept)
+      merge.merge("kind" => kind, "gained" => gained, "lost" => lost, "switches" => new_switches(parent, commit),
+                  "broken" => reaches && rows.any? { broken?(_1) })
+    end
   end
 
   # Opens the review issues a risk asks for, one per change and kind. Each
   # issue's first line refers to the pull request (or the commit), so
   # bin/review-pending finds its merge commit, and a release waits while it
-  # is open. An issue that is already there is left as it is.
-  def open_reviews(repo, change, kind, gained: [], lost: [], why: nil)
+  # is open. An issue that is already there is left as it is. A change that
+  # was judged before its merge gets no soundness review after it.
+  def open_reviews(repo, change, kind, gained: [], lost: [], why: nil, judged: false)
     ref = change["number"] ? "##{change["number"]}" : change["sha"]
     shown = ->(lines) { lines.first(20).map { "- `#{_1.gsub("`", "'")}`" }.join("\n") + (lines.size > 20 ? "\n- and #{lines.size - 20} more" : "") }
-    REVIEWS.fetch(kind).map do |queue_name|
+    (REVIEWS.fetch(kind) - (judged ? ["soundness"] : [])).map do |queue_name|
       what = queue_name == "runtime" ? "Run-time" : "Soundness"
       because = why || "what it did to the written types makes it #{kind} risk"
       body = +"Refs #{ref}\n\n#{ref} merged, and #{because}, so its #{what.downcase} review comes after the merge. A release waits while this issue is open.\n"
@@ -569,16 +614,14 @@ if $PROGRAM_NAME == __FILE__
       abort "open belongs to the review queue" unless name == "review"
       if options[:head]
         base = options[:base] or abort "open --head needs --base"
-        changes = options[:changes].flat_map do |path|
-          File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "now" => { "verdict" => "ok" } }]
+        rows = options[:changes].flat_map do |path|
+          File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "missing" => true, "now" => { "verdict" => "ok" } }]
         end
-        diff, status = Open3.capture2("git", "diff", base, options[:head], "--", "test/fixture/shop/sig/sigfactory", "lib/sigfactory/contracts")
-        abort "git diff #{base} #{options[:head]} failed" unless status.success?
-        typed, gained, lost = WorkQueue.risk(probe_changes: changes, signature_diff: diff)
-        switches = WorkQueue.new_switches(base, options[:head])
-        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{typed || "no"} risk from the types (#{gained.size} gained or changed, #{lost.size} taken away); new switches: #{switches.empty? ? "none" : switches.join(", ")}"
+        merges = WorkQueue.merges(repo, base, options[:head])
+        puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{merges.size} merges, #{rows.size} probe rows changed"
 
-        WorkQueue.merged_in(repo, base, options[:head]).each do |change|
+        WorkQueue.range_risks(merges, base, options[:head], rows).each do |merge|
+          change, typed, switches = merge.values_at("change", "kind", "switches")
           stated = change["number"] ? WorkQueue.declared_risk(change) : nil
           kind = WorkQueue.higher(WorkQueue.higher(typed, switches.empty? ? nil : "medium"), stated)
           ref = change["number"] ? "##{change["number"]}" : change["sha"]
@@ -586,11 +629,15 @@ if $PROGRAM_NAME == __FILE__
             puts "#{ref}: no review (types unchanged, no new switch, stated risk #{stated || "none"})"
             next
           end
+          verdict = Lane.verdict(repo, change["number"] ? change.dig("head", "sha") : change["sha"])
+          judged = verdict == "CLEAR" && !merge["broken"]
           reasons = []
-          reasons << "what it did to the written types makes it #{typed} risk" if typed
+          reasons << "what it, or another merge of its range, did to the written types makes it #{typed} risk" if typed
           reasons << "it adds #{switches.map { "`#{_1}`" }.join(", ")}, which types new shapes when on, so its soundness is reviewed at least" unless switches.empty?
           reasons << "it states #{stated} risk" if stated && stated != "low"
-          WorkQueue.open_reviews(repo, change, kind, gained: gained, lost: lost, why: reasons.join(", and ")).each do |queue_name, issue, fresh|
+          reasons << "the probes of its range found a new wrong type or did not finish" if merge["broken"]
+          puts "#{ref}: #{kind} risk, #{judged ? "CLEAR before its merge, so no soundness review" : verdict ? "#{verdict} before its merge" : "no verdict before its merge"}"
+          WorkQueue.open_reviews(repo, change, kind, gained: merge["gained"], lost: merge["lost"], why: reasons.join(", and "), judged: judged).each do |queue_name, issue, fresh|
             puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of #{ref}"
           end
         end
