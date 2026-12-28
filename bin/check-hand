@@ -1230,7 +1230,10 @@ module CheckHand
     helpers = {}
     literals = files.filter_map do |path|
       text = Sigfactory::Inputs.text(File.join(root, path))
-      helpers[path] = text if check_tests && path.start_with?("test/") && text.include?(".new")
+      if check_tests && ((path.start_with?("test/") && text.include?(".new")) ||
+                         (path.start_with?("spec/") && text.include?("create") && text.include?("let")))
+        helpers[path] = text
+      end
       written = Sigfactory::Project.literal_calls(text)
       unless types.empty?
         notes = Sigfactory::ModuleSelf.notes(text, types)
