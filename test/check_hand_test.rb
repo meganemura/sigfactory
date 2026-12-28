@@ -217,6 +217,144 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_stub_examples_stay_inside_unconditional_groups_without_metadata
+    tree = Prism.parse(<<~RUBY)
+      RSpec.describe Parcel do
+        context "a customer" do
+          describe "an order" do
+            it("uses a label") { label }
+          end
+        end
+        context "skipped", skip: true do
+          it("never runs") { label }
+        end
+        before do
+          it("in a hook") { label }
+        end
+        if enabled?
+          it("conditional") { label }
+        end
+      end
+    RUBY
+    assert tree.success?
+    examples = CheckHand.stub_examples(tree.value.statements.body.first)
+    assert_equal ['it("uses a label") { label }'], examples.map(&:slice)
+  end
+
+  def test_only_the_immediate_stub_of_a_draft_result_needs_review
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(key = 'x') = key\n  def self.other = 'open'\n  def note = 'sent'\nend\n")
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "uses nil" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+            it "uses a boolean" do
+              allow(ParcelProbe).to receive(:label).and_return(false)
+              ParcelProbe.label
+            end
+            it "passes the matching argument" do
+              allow(ParcelProbe).to receive(:label).with("box").and_return(nil)
+              ParcelProbe.label("box")
+            end
+            it "passes another argument" do
+              allow(ParcelProbe).to receive(:label).with("box").and_return(nil)
+              ParcelProbe.label("letter")
+            end
+            it "passes a literal to an unrestricted stub" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label("letter")
+            end
+            it "calls another method to build the argument" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label("letter".upcase)
+            end
+            it "uses a replacement on a local object" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:note).and_return(nil)
+              parcel.note
+            end
+            it "reads a different object" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:note).and_return(nil)
+              ParcelProbe.new.note
+            end
+            it "asserts on the immediate result" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              expect(ParcelProbe.label).to eq(nil)
+            end
+            context "without a label" do
+              it "uses the stub" do
+                allow(ParcelProbe).to receive(:label).and_return(nil)
+                ParcelProbe.label
+              end
+              it "calls another method" do
+                allow(ParcelProbe).to receive(:label).and_return(nil)
+                ParcelProbe.other
+              end
+            end
+            it "does not run the expectation block here" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              expect { ParcelProbe.label }
+            end
+            it "uses a string" do
+              allow(ParcelProbe).to receive(:label).and_return("ok")
+              ParcelProbe.label
+            end
+            it "replaces another method" do
+              allow(ParcelProbe).to receive(:other).and_return(nil)
+              ParcelProbe.label
+            end
+            it "does not use the replacement" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+            end
+            it "changes the replacement" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              allow(ParcelProbe).to receive(:label).and_return("ok")
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (?String) -> #{type}\n  def note: () -> #{type}\nend\n")
+          out = StringIO.new
+          CheckHand.run(dir, out, StringIO.new)
+          out.string.lines.grep(/parcel_probe_spec\.rb/)
+        end
+        findings = check.call("String")
+        assert_equal 7, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*String/, findings.first)
+        assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String/, findings[1])
+        assert_match(/parcel_probe_spec\.rb:12: Review ::ParcelProbe\.label.*nil/, findings[2])
+        assert_match(/parcel_probe_spec\.rb:20: Review ::ParcelProbe\.label.*nil/, findings[3])
+        assert_match(/parcel_probe_spec\.rb:29: Review ::ParcelProbe#note.*nil/, findings[4])
+        assert_match(/parcel_probe_spec\.rb:38: Review ::ParcelProbe\.label.*nil/, findings[5])
+        assert_match(/parcel_probe_spec\.rb:43: Review ::ParcelProbe\.label.*nil/, findings[6])
+        optional = check.call("String?")
+        assert_equal 1, optional.size, optional.join
+        assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String\?/, optional.first)
+        assert_empty check.call("String | bool | nil")
+        assert_empty check.call("untyped")
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
+        assert_equal findings, check.call("String")
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
+        assert_empty check.call("String")
+      end
+    end
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))

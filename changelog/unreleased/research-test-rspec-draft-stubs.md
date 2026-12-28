@@ -1,0 +1,1 @@
+- With `check_tests` enabled, `bin/check-hand` asks for review when a literal RSpec stub contradicts the draft result of a class or instance method called immediately afterward.

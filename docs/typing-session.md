@@ -209,6 +209,20 @@ running them. Their calls can raise review questions but cannot support
 a promise or change the app's diagnostic count. Inspect excluded callers
 manually, including any tests the checker could not add.
 
+With `check_tests` enabled, look for `Review` lines about RSpec stubs.
+For example, a spec may stub a method that a draft says returns `String`.
+
+```ruby
+allow(ParcelSource).to receive(:label).and_return(nil)
+expect(ParcelSource.label).to be_nil
+```
+
+The draft checker can flag the stub when it identifies the RSpec methods
+and the immediate call in the same example. Check whether the application
+can return nil and whether the replacement is intentional. A stub alone
+cannot establish the return type. Inspect hooks, computed replacements
+and intervening calls separately.
+
 For a handwritten instance variable, check test calls to
 `instance_variable_set` that use the same literal symbol or string.
 The draft check lists possible matches in the test sources it reads.
