@@ -387,6 +387,20 @@ class SignaturesTest < Minitest::Test
     RBS
   end
 
+  def test_a_shared_api_concern_runs_on_each_api_class
+    concern = Shop.facts.namespace("Labelled").with(name: "Defaults", self_type: "Grape::API", defined_methods: [])
+    hosts = %w[BooksApi MapsApi].map do |name|
+      Shop.facts.namespace("ShippingQuote").with(name: name, superclass: "Grape::API", includes: ["Defaults"], prepends: [])
+    end
+    app = Shop.app_signatures.merge("sig/grape.rbs" => "module Grape\n  class API\n  end\nend\n")
+    write = lambda do |classes|
+      facts = Shop.facts.with(namespaces: Shop.facts.namespaces + [concern, *classes])
+      written_with(app, facts: facts).fetch("defaults.rbs")
+    end
+    assert_includes write.call(hosts.reverse), "[self: singleton(::BooksApi) | singleton(::MapsApi)]"
+    assert_includes write.call(hosts.take(1)), "[self: singleton(::BooksApi)]"
+  end
+
   def test_a_concern_runs_its_included_block_on_the_class_that_includes_it
     assert_equal <<~RBS, written.fetch("labelled.rbs")
       #{Sigfactory::Signatures::HEADER.chomp}
