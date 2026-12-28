@@ -38,7 +38,7 @@ module Sigfactory
       result = Trees.parse(text)
       return NextValues::NONE unless result.success?
 
-      values = calls.select { KEYED.include?(_1.name.to_sym) }.group_by { [_1.line, _1.name] }
+      values = calls.select { KEYED.include?(_1.name.to_sym) || _1.name == "assign_attributes" }.group_by { [_1.line, _1.name] }
       unsafe = Set.new #: Set[Prism::Node]
       scopes = [result.value] #: Array[Prism::Node]
       scopes.each do |scope|
@@ -74,6 +74,14 @@ module Sigfactory
               next if rows && rows.all? { %w[nil ::Date ::DateTime ::Time ::ActiveSupport::TimeWithZone ::String].include?(_1.arguments[1]&.last.to_s) }
 
               (keyed[key.unescaped] ||= Set.new) << reference(node.receiver, taps)
+            elsif node.name == :assign_attributes && !unknown?(node)
+              values[[node.location.start_line, node.name.to_s]]&.each do |call|
+                call.keywords.each do |field, given|
+                  next if %w[nil ::Date ::DateTime ::Time ::ActiveSupport::TimeWithZone ::String].include?(given)
+
+                  (keyed[field] ||= Set.new) << reference(node.receiver, taps)
+                end
+              end
             elsif FILLS.include?(node.name) && unknown?(node)
               names << reference(node.receiver, taps)
             elsif MAKES.include?(node.name) && unknown?(node)

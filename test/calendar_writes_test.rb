@@ -33,6 +33,18 @@ class CalendarWritesTest < Minitest::Test
     assert_includes found.find { _1.line == 6 }.message, "Order#placed_at"
   end
 
+  def test_an_unsaved_forwarder_can_accept_a_keyword_the_model_rejects
+    text = "order.assign_attributes(placed_at: 123)"
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "assign_attributes", kind: "typed", receiver: "lvar",
+      receiver_type: "(::Order & ::Order::_Unsaved)", reached: ["::Order::_Unsaved#assign_attributes"],
+      arguments: [], keywords: { "placed_at" => "::Integer" }, spread: nil, gives: nil)
+    check = ->(row) { Sigfactory::CalendarWrites.of({ "a.rb" => text }, [row], Shop.facts) }
+    assert_equal 1, check.call(call).size
+    assert_empty check.call(call.with(kind: "error"))
+    assert_empty check.call(call.with(reached: ["::Other#assign_attributes"]))
+    assert_empty check.call(call.with(keywords: { "placed_at" => "::Time" }))
+  end
+
   def test_valid_casts_other_columns_and_unrelated_receivers
     assert_empty diagnostics(<<~RUBY)
       order[:placed_at] = Time.now

@@ -6,6 +6,8 @@ module Sigfactory
   module CalendarWrites
     WRITERS: Array[String]
 
+    INCOMPATIBLE: Array[String]
+
     TYPES: Array[String]
 
     # @rbs files: Hash[String, String]
@@ -19,5 +21,14 @@ module Sigfactory
     # @rbs columns: Hash[String, Hash[String, String]]
     # : (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
     def self.check: (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+
+    # @rbs call: Parameters::Call
+    # @rbs value: Prism::Node
+    # @rbs owner: String
+    # @rbs key: String
+    # @rbs expected: String
+    # @rbs action: String
+    # : (Parameters::Call, Prism::Node, String, String, String, String) -> Diagnostic
+    def self.diagnostic: (Parameters::Call, Prism::Node, String, String, String, String) -> Diagnostic
   end
 end

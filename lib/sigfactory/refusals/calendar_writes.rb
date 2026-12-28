@@ -10,6 +10,7 @@ module Sigfactory
   # Check the input at the call, leaving all other records' readers alone.
   module CalendarWrites
     WRITERS = %w[[]= write_attribute _write_attribute update_attribute update_attribute! update_column].freeze #: Array[String]
+    INCOMPATIBLE = %w[::Integer ::Float ::Symbol bool].freeze #: Array[String]
     TYPES = %w[ActiveRecord::Type::Date ActiveModel::Type::Date ActiveRecord::Type::DateTime ActiveModel::Type::DateTime
                ActiveRecord::AttributeMethods::TimeZoneConversion::TimeZoneConverter].freeze #: Array[String]
 
@@ -32,7 +33,10 @@ module Sigfactory
         next false unless call.kind == "typed"
 
         if WRITERS.include?(call.name)
-          call.arguments.size == 2 && %w[::Integer ::Float ::Symbol bool ::Object].include?(call.arguments.last&.last.to_s)
+          given = call.arguments.last&.last.to_s
+          call.arguments.size == 2 && (INCOMPATIBLE.include?(given) || given == "::Object")
+        elsif call.name == "assign_attributes"
+          call.keywords.any? { |_, type| INCOMPATIBLE.include?(type) }
         else
           %w[select reselect].include?(call.name) && call.arguments.first&.first == "str"
         end
@@ -71,6 +75,25 @@ module Sigfactory
         action = "projects a number into"
       else
         owner = type[/\A::([\w:]+)\z/, 1] || type[/\A\(::([\w:]+) & ::\1::_Unsaved\)\z/, 1] or return
+        if call.name == "assign_attributes"
+          # A forwarding method on the unsaved interface can accept an
+          # untyped hash even when the model checks every keyword.
+          return unless call.reached == ["::#{owner}::_Unsaved#assign_attributes"]
+
+          hash = args.first
+          return unless hash.is_a?(Prism::KeywordHashNode)
+
+          hash.elements.each do |pair|
+            next unless pair.is_a?(Prism::AssocNode) && (label = pair.key).is_a?(Prism::SymbolNode)
+
+            field = label.unescaped
+            given = call.keywords[field]
+            next unless INCOMPATIBLE.include?(given.to_s) && (expected = columns.dig(owner, field))
+
+            return diagnostic(call, pair.value, owner, field, expected, "writes #{given} to")
+          end
+          return
+        end
         return unless call.reached.size == 1 && (call.reached.first.to_s.start_with?("::ActiveRecord::") ||
           (call.name == "update_column" && ["::#{owner}#update_column", "::#{owner}::_Record#update_column"].include?(call.reached.first.to_s)))
 
@@ -84,6 +107,17 @@ module Sigfactory
         action = "writes #{given} to"
       end
       expected = columns.dig(owner, key) or return
+      diagnostic(call, value, owner, key, expected, action)
+    end
+
+    # @rbs call: Parameters::Call
+    # @rbs value: Prism::Node
+    # @rbs owner: String
+    # @rbs key: String
+    # @rbs expected: String
+    # @rbs action: String
+    #: (Parameters::Call, Prism::Node, String, String, String, String) -> Diagnostic
+    def self.diagnostic(call, value, owner, key, expected, action)
       loc = value.location
       Diagnostic.new(path: call.path, line: loc.start_line, column: loc.start_column, severity: "error",
                      id: "Sigfactory::CalendarWrite", message: "#{call.name} #{action} #{owner}##{key}. Rails can return that value instead of #{expected}.",
