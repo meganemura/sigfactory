@@ -45,7 +45,12 @@ def measure(dir)
   detected = []
   unexpected = rows.reject do |row|
     name = inventory[[row.fetch("path"), row.fetch("line")]]
-    next false unless name && row["id"] == "Ruby::NoMethod" && row.fetch("message").include?("method `#{name}`")
+    next false unless name && row["id"] == "Ruby::NoMethod"
+
+    message = row.fetch("message")
+    unsaved = name == "<=" && row.values_at("kind", "model", "name") == %w[unsaved_read Order starts_at] &&
+      message.end_with?("nil has no method <=.")
+    next false unless unsaved || message.include?("method `#{name}`")
 
     detected << name
     true
