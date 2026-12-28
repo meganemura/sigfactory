@@ -156,8 +156,18 @@ recorded commit. The checkout must contain those commits.
 ```sh
 bundle exec ruby verification/signatures/rails_inline_origins.rb
 bundle exec ruby verification/signatures/rails_inline_origins.rb "$RAILS"
+bundle exec ruby verification/signatures/rails_inline_origins.rb "$RAILS" "$TARGET"
 bundle exec ruby verification/signatures/rails_inline_origins_test.rb
 ```
+
+Pass a target Rails revision to compare each source method with the
+definition at the same path and owner. The `comparison` object reports
+the target commit, body comparison and annotation comparison separately.
+An unchanged comment can accompany a changed body. A target method with
+no comment is `unannotated`. A missing definition is `absent`. For a
+unique match the report includes its line and types. Matching bodies
+also get the local call and constant checks described below. These checks
+do not establish the runtime receiver, alias or return type.
 
 Each entry in `RailsInlineOrigins::ORIGINS` names the source method, the
 full Rails commit, the shipped member and which part was adopted. Add
