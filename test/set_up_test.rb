@@ -34,6 +34,10 @@ class SetUpTest < Minitest::Test
                  "app/views/code.html.erb" => "<% def self.status = 17 %>",
                  "spec/status_spec.rb" => "template.result(proc {}.binding)" }
     assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
+    together["spec/status_spec.rb"] = "it { render; parcel }"
+    together["app/views/code.html.erb"] = "<% def Parcel.new = 17 %>"
+    assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
+    assert_equal together.values.reverse, Sigfactory::SetUp.helper_sources(together.to_a.reverse.to_h)
     stubbed = lambda do |text|
       sources = Sigfactory::SetUp.helper_sources("app/views/show.html.erb" => text)
       Sigfactory::SetUp.helper_stubbed?(sources, "status", "Group", rspec: true)

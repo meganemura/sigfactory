@@ -64,11 +64,14 @@ module Sigfactory
       return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding)\b/) }
 
       texts.map do |path, text|
-        next text unless path.start_with?("app/views/") && path.end_with?(".html.erb")
+        next text unless path.start_with?("app/views/") || path.end_with?(".erb")
+        return texts.values unless path.start_with?("app/views/") && path.end_with?(".html.erb")
 
         prose = text.gsub(/<%=[ \t]*'[^'\\%<\r\n]*'[ \t]*%>/, "")
         # A caller may strip or dedent a percent line before rendering.
-        prose.include?("%") ? text : ""
+        return texts.values if prose.include?("%")
+
+        ""
       end
     end
 
