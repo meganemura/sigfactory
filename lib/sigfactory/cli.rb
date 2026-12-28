@@ -3355,7 +3355,8 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
+      writes = written(project, facts, declared)
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: writes, calls: @workspace.module_calls(project.checked_files))
       held_back = Workspace.held_by(decisions.variables)
       safer = held_back.empty? ? {} : @workspace.safer_loads(project.checked_files) #: Hash[String, String]
       unless safer.empty?
@@ -3381,6 +3382,22 @@ module Sigfactory
 
         @out.puts "#{held ? holds(held) : "#{owner} #{entry.subject}"}: #{entry.reason}"
         @out.puts "  fix: #{entry.fix}" if entry.fix
+        if held && (line = entry.reason[/\A(.+:\d+) may give it another body after the boot/, 1])
+          readers = facts.models.flat_map { |model| model.attributes.map { |attribute| [model.name, attribute.name] } }.to_set
+          blocked = held.filter_map do |held_owner, item|
+            name = item.subject.delete_prefix("method ")
+            [held_owner, name] if readers.include?([held_owner, name])
+          end.uniq #: Array[[String, String]]
+          unless blocked.empty?
+            remaining = @workspace.without_late_line(writes, line)
+            files = Signatures.of(facts, declared, sources, @workspace.contracts, decisions, written: remaining, calls: @workspace.module_calls(project.checked_files))
+            count = blocked.count do |model, name|
+              text = files.fetch(Signatures.path_of(model), "")
+              text.split("\nend", 2).first.to_s.match?(/^  (?:%a\{pure\} )?def #{Regexp.escape(name)}: \(\) -> (?!.*\buntyped\b)/)
+            end
+            @out.puts "  #{line} alone blocks #{count} of these #{blocked.size} column readers"
+          end
+        end
         causes[cause] = [] if held
       end
       alone.each { @out.puts "#{_1.owner} #{_1.subject} has an interface alone, #{_1.interface}, since its class is not known: #{_1.reason}" }

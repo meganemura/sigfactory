@@ -1,0 +1,1 @@
+- `sigfactory untyped` reports how many model column readers a single line holds back after accounting for other definitions.

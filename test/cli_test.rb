@@ -10,6 +10,28 @@ class CLITest < Minitest::Test
     Dir.mktmpdir { yield Shop.copy(_1) }
   end
 
+  def test_untyped_counts_only_column_readers_one_line_can_restore
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      path = File.join(dir, "app/models/inspection.rb")
+      read = "order.instance_variable_get(:@attributes)"
+      [1, 2].each do |times|
+        File.write(path, "class Inspection\n  def inspect_order(order)\n#{(read + "\n") * times}  end\nend\n")
+        status, out, err = Shop.sigfactory(dir, "untyped")
+        assert_equal 0, status, err
+        row = out.match(%r{app/models/inspection.rb:3 alone blocks (\d+) of these (\d+) column readers})
+        refute_nil row
+        restored, readers = row.captures.map(&:to_i)
+        assert_operator readers, :>, restored
+        if times == 1
+          assert_operator restored, :>, 0
+        else
+          assert_equal 0, restored
+        end
+      end
+    end
+  end
+
   def test_roots_count_each_call_in_the_receiver_chain_once
     # A new file under app/ makes the facts stale, so untyped boots the
     # copy. A copy with no database boots to no models, and that boot

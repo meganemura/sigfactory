@@ -261,6 +261,7 @@ module Sigfactory
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
     # @rbs @made: Array[Redefined::Definition]
+    # @rbs @shared_late: Set[String]
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
     # @rbs @known_names: [Facts, Array[String], bool, GivenNames::Known]?
     # @rbs @foreign: [Hash[String, String], String?]?
@@ -273,6 +274,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
+      @shared_late = Set.new
       @body_signatures = {}
       @contracts = contracts
       @unheld = nil
@@ -1921,6 +1923,7 @@ module Sigfactory
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
+      @shared_late.clear
       # These settle the types that sigfactory ships, also where a round asks.
       found = Redefined.from_bodies(on: false) { knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts, declared) } }
       @written_variables = [facts, texts, found]
@@ -2716,7 +2719,7 @@ module Sigfactory
 
           # Every reader that Rails makes calls _read_attribute.
           names = ClosedWorld.gives?(definition, "_read_attribute") ? [//] : definition.names || [//]
-          names.each { |name| found[Signatures.late_key(owner, name)] ||= "#{definition.path}:#{definition.line}" }
+          names.each { |name| record_late(found, Signatures.late_key(owner, name), "#{definition.path}:#{definition.line}") }
         end
       end
       # The boot ran the file that a model's class comes from, whoever
@@ -2725,7 +2728,23 @@ module Sigfactory
       # The boot ran each normalizes, and code may change what it calls later.
       replaced = Normalizers.replaced(texts, definitions)
       late = late_changes(texts, facts, chains).reject { held.(_1, files) && !replaced.include?([_1.path, _1.offset]) }
-      found.merge!(changed_models(late, facts)) { |_, place, _| place }
+      changed_models(late, facts).each { |key, place| record_late(found, key, place) }
+      found
+    end
+
+    # Two definitions can give exactly the same pattern. Keep the first
+    # location for the explanation, but remember that removing it cannot help.
+    #: (Hash[String, String], String, String) -> void
+    def record_late(found, key, place)
+      @shared_late << key if (found[key] ||= place) != place
+    end
+
+    # Keep overlapping patterns, other lines and all unrelated refusals.
+    #: (Hash[String, String], String) -> Hash[String, String]
+    def without_late_line(writes, line)
+      writes.reject do |key, place|
+        place == line && key.start_with?(Signatures::LATE, Signatures::CHANGED) && !@shared_late.include?(key)
+      end
     end
 
     # Whether the boot ran a definition of the texts for sure, asked of the
@@ -3329,8 +3348,8 @@ module Sigfactory
         names = change.names&.grep(String)
         pattern = names ? /\A(?:#{Regexp.union(names.flat_map { methods.fetch(_1) }).source})\z/ : //
         (change.owners || facts.models.map(&:name)).each do |model|
-          Signatures.made_classes(model).each { |owner| found[Signatures.late_key(owner, pattern)] ||= place }
-          (names || methods.keys).each { |name| found[Signatures.changed_key(model, name)] ||= place }
+          Signatures.made_classes(model).each { |owner| record_late(found, Signatures.late_key(owner, pattern), place) }
+          (names || methods.keys).each { |name| record_late(found, Signatures.changed_key(model, name), place) }
         end
       end
       found

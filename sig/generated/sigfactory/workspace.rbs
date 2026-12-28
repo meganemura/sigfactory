@@ -70,8 +70,6 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
-    @other_texts: Hash[String, String]?
-
     @code_texts: [ Hash[String, String], Set[String] ]?
 
     @evaluations: Hash[String, Array[String]]
@@ -97,11 +95,15 @@ module Sigfactory
 
     @made: Array[Redefined::Definition]
 
+    @shared_late: Set[String]
+
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
     @known_names: [ Facts, Array[String], bool, GivenNames::Known ]?
 
     @foreign: [ Hash[String, String], String? ]?
+
+    @other_texts: Hash[String, String]?
 
     @closed_world_unread: Hash[String, String]?
 
@@ -1029,6 +1031,15 @@ module Sigfactory
     # @rbs questions: Array[Contracts::Answered]
     # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
     def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String], Array[Contracts::Answered]) -> Hash[String, String]
+
+    # Two definitions can give exactly the same pattern. Keep the first
+    # location for the explanation, but remember that removing it cannot help.
+    # : (Hash[String, String], String, String) -> void
+    def record_late: (Hash[String, String], String, String) -> void
+
+    # Keep overlapping patterns, other lines and all unrelated refusals.
+    # : (Hash[String, String], String) -> Hash[String, String]
+    def without_late_line: (Hash[String, String], String) -> Hash[String, String]
 
     # Whether the boot ran a definition of the texts for sure, asked of the
     # files that it ran unless the call names others.
