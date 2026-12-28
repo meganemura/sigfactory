@@ -55,11 +55,14 @@ class SetUpTest < Minitest::Test
     assert_equal [["OrderTest", "meter"]], rows.map { |owner, name, _| [owner, name] }
     ["def meter = Parcel.new { break 1 }", "def meter = Parcel.new if true",
      "def meter; return 1 if flag; Parcel.new; end", "def meter = Parcel&.new",
+     helper + "; attr_reader :meter", helper + "; attr_accessor :other, 'meter'",
+     helper + "; attr :meter", helper + "; attr_reader computed_name",
      helper + "; alias meter other", helper + "; define_method(:meter) { nil }",
      helper + "; def meter = nil", helper + "; test('x') { stub(:meter, nil) }",
      helper + "; test('x') { Parcel::Meter.stubs(:new) }"].each do |source|
       assert_empty Sigfactory::SetUp.constructors(in_class(source + "\n")), source
     end
+    assert_equal 1, Sigfactory::SetUp.constructors(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
     text = "class Parcel::OrderTest < ActiveSupport::TestCase; end"
     assert Sigfactory::SetUp.single_helper_owner?([text, in_class("")], "Parcel::OrderTest")
     refute Sigfactory::SetUp.single_helper_owner?([text, text], "Parcel::OrderTest")
@@ -104,6 +107,17 @@ class SetUpTest < Minitest::Test
           test "an extended class" do
             extended_customer.nme
           end
+          def reading = ParcelMeter.new
+          attr_reader :reading
+          def setting = ParcelMeter.new
+          attr_accessor :setting
+          test "attribute methods replace the constructors" do
+            @reading = "text"
+            copy = reading
+            copy.upcase
+            self.setting = "text"
+            setting.upcase
+          end
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/parcel_meter_test.rb")
@@ -111,7 +125,7 @@ class SetUpTest < Minitest::Test
       refute_match(/parcel_meter_test\.rb:(10|12):/, out, err)
       assert_match(/parcel_meter_test\.rb:17:.*DraftContact.*_Unsaved.*nme/, out, err)
       signature = File.read(File.join(dir, "sig/sigfactory/parcel_meter_test.rbs"))
-      refute_match(/parcel_meter_test\.rb:21:/, out, err)
+      refute_match(/parcel_meter_test\.rb:(21|30|32):/, out, err)
       assert_match(/def unsaved_contact: .* -> untyped$/, signature)
     end
   end

@@ -152,6 +152,11 @@ module Sigfactory
         body = klass.body
         next unless body.is_a?(Prism::StatementsNode)
 
+        # An attribute reader can replace a def without another def
+        # appearing in the class. A computed name could replace any helper.
+        definitions = Assigned::Code.defined_names(klass).tally
+        next if definitions.key?(Assigned::Code::UNKNOWN)
+
         body.body.each do |method|
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
@@ -170,7 +175,7 @@ module Sigfactory
             !label.is_a?(Prism::SymbolNode) || [method.name.to_s, "new", "allocate"].include?(label.unescaped)
           end
 
-          next unless Trees.nodes(klass).count { _1.is_a?(Prism::DefNode) && _1.name == method.name } == 1
+          next unless definitions[method.name] == 1
 
           found << [owner, method.name.to_s, call]
         end
