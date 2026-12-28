@@ -77,6 +77,20 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
   end
 
+  def test_an_integration_test_only_supplies_literal_helpers
+    text = in_class("def state = 'paid'\ndef order = Order.new\n").sub("ActiveSupport::TestCase", "ActionDispatch::IntegrationTest")
+    assert_equal ["state"], Sigfactory::SetUp.helper_values(text).map { _1[1] }
+    assert_empty Sigfactory::SetUp.helper_values(text.sub("ActionDispatch::IntegrationTest", "ApplicationSystemTestCase"))
+    assert_empty Sigfactory::SetUp.helper_values(text.sub("def state", "attr_reader :state\ndef state"))
+  end
+
+  def test_only_plain_quoted_helper_strings_are_copied
+    read = ->(expr) { Sigfactory::SetUp.helper_values(in_class("def state = #{expr}\n")) }
+    [%q{'paid'}, %q{'paid!'}, %q{"not paid?"}, %q{""}].each { |expr| assert_equal [expr], read.call(expr).map { _1.last.slice } }
+    [%q{"#{other}"}, %q{"a\nb"}, "%q[paid]", "'paid'.dup"].each { |expr| assert_empty read.call(expr), expr }
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def state(value) = 'paid'\n"))
+  end
+
   def test_only_decimal_integer_literals_can_be_copied_to_a_signature
     read = ->(expr) { Sigfactory::SetUp.helper_values(in_class("def count = #{expr}\n")) }
     %w[0 12 -3].each { |expr| assert_equal [expr], read.call(expr).map { _1.last.slice } }

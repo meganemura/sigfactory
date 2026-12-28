@@ -172,18 +172,18 @@ module Sigfactory
       found
     end
 
-    # Keep exact nil and decimal integer literals, and the result of a
+    # Keep nil, decimal integers, plain strings and the result of a
     # checked constructor. Never guess a class from the helper name.
-    #: (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+    #: (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode]]
     def self.helper_values(text, setup: ->(_, _) { false })
       tree = Trees.of(text)
       return [] unless tree.success?
 
-      found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+      found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode | Prism::StringNode]]
       tree.value.statements.body.each do |klass|
         next unless klass.is_a?(Prism::ClassNode)
         parent = klass.superclass&.slice
-        next unless parent == "ActiveSupport::TestCase" || parent == "ActiveJob::TestCase"
+        next unless parent == "ActiveSupport::TestCase" || parent == "ActiveJob::TestCase" || parent == "ActionDispatch::IntegrationTest"
         owner = klass.constant_path.slice
         next unless owner.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*Test\z/)
         next if Trees.nodes(klass).any? do |part|
@@ -229,10 +229,10 @@ module Sigfactory
           receivers.tally.each { |name, count| reads[name] = reads.fetch(name, 0) + count - 1 }
         end
         body.body.each do |method|
-          if method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
+          if parent != "ActionDispatch::IntegrationTest" && method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
             singleton_targets(method, text, initial, reads).each { |name, call| found << [owner, name, call] }
           end
-          next unless parent == "ActiveSupport::TestCase"
+          next if parent == "ActiveJob::TestCase"
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
 
@@ -243,9 +243,13 @@ module Sigfactory
           case call
           when Prism::NilNode
             next if method.parameters
+          when Prism::StringNode
+            # Only a fresh literal with no escapes or interpolation.
+            next if method.parameters || !call.slice.match?(/\A(["'])[a-zA-Z0-9 .!?_-]*\1\z/)
           when Prism::IntegerNode
             next if method.parameters || !call.slice.match?(/\A-?(?:0|[1-9]\d*)\z/)
           when Prism::CallNode
+            next if parent == "ActionDispatch::IntegrationTest"
             next unless call.name == :new && !call.block && !call.safe_navigation?
             next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
           else

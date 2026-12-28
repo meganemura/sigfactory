@@ -1,0 +1,1 @@
+- Draft checks retain simple string literals returned by helpers in Active Support and Rails integration tests.

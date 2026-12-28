@@ -1080,10 +1080,10 @@ module Sigfactory
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
           memoized_helper = file.fetch("path").start_with?("spec/")
           next unless name.start_with?("@") || calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
-          if call.is_a?(Prism::NilNode) || call.is_a?(Prism::IntegerNode)
+          if call.is_a?(Prism::NilNode) || call.is_a?(Prism::IntegerNode) || call.is_a?(Prism::StringNode)
             next unless SetUp.single_helper_owner?(sources.values, owner)
             next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec:, constructor: false)
-            type = call.slice
+            type = call.is_a?(Prism::StringNode) ? call.unescaped.dump : call.slice
           else
             sites = calls.select do |row|
               row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
@@ -1121,7 +1121,8 @@ module Sigfactory
             changes[path] = original.sub(/^class ::#{Regexp.escape(owner)} < ::(?:ActiveSupport|ActiveJob)::TestCase$/) { |line| "#{line}\n  #{name}: #{type}" }
             next
           end
-          next unless memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n")
+          next unless memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n") ||
+                      (!call.is_a?(Prism::CallNode) && original.include?("class ::#{owner} < ::ActionDispatch::IntegrationTest\n"))
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?
 
