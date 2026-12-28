@@ -28,7 +28,7 @@ def rhs (result : Expr) : LetValue .pure → CoreM Json
   | .proj t n v _ => pure (.arr #["proj", toJson t.toString, toJson n, varId v])
   | .const n _ args _ => pure (.arr #["call", toJson n.toString, .arr (args.map arg)])
   | .fvar v args => do
-    if result.isForall then throwError "unsupported function-valued local application"
+    if result.isForall || result.getAppFn.isFVar then throwError "unsupported function-valued local application"
     pure (.arr #["apply", varId v, .arr (args.map arg)])
   | _ => throwError "unsupported literal or instruction"
 

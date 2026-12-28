@@ -31,3 +31,8 @@ nested parentheses, a begin expression, addition and interpolation.
 
 Shop.first stores a function returning the second type parameter.
 The standalone test checks the result and its nested RBS type variable.
+
+Shop.keep applies a callback with a polymorphic result. Shop.saved
+instantiates it at a function type, so the local application must be
+rejected before erasure. The architecture check also exercises splats,
+unary plus and minus, and freeze against the compiler import list.

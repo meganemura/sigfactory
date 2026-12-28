@@ -50,6 +50,10 @@ module LoadBoundaries
     tree.value.breadth_first_search do |node|
       next false unless node.is_a?(Prism::CallNode) && %i[require require_relative load].include?(node.name)
       name = literal(node.arguments&.arguments&.first)
+      if from.start_with?("lean_to_ruby/")
+        allowed = { require: %w[json open3 tmpdir inventory], require_relative: %w[graph signatures generate] }
+        next !allowed.fetch(node.name, []).include?(name)
+      end
       next false unless name
 
       base = node.name == :require_relative ? File.dirname(path) : "."
@@ -83,6 +87,8 @@ module LoadBoundaries
     examples = ['require "sig" "factory"', "require #{File.join(root, 'lib/sigfactory.rb').dump}"]
     examples.concat ['require((("sigfactory/version")))', 'require ("sig" + "factory")',
                      'require "sig#{"factory"}"', 'require(begin "sigfactory" end)']
+    examples.concat [%q{require(*["sigfactory/version"])}, %q{require(+"sigfactory")},
+                     %q{require(-"sigfactory")}, %q{require("sigfactory".freeze)}]
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')
     puts "Detected all #{controls.size + examples.size} forbidden literal loads."

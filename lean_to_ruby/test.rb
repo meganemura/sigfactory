@@ -12,7 +12,12 @@ raise "shadowed signature" unless graph.signatures("Inventory").include?("-> ::A
 Dir.mktmpdir do |dir|
   path = File.join(dir, "inventory.rb")
   File.write(path, ruby)
-  require path
+  $LOAD_PATH.unshift(dir)
+  begin
+    require "inventory"
+  ensure
+    $LOAD_PATH.delete(dir)
+  end
 end
 
 answers = LeanToRuby.run("lean", "--run", source).lines(chomp: true)
@@ -86,3 +91,10 @@ raise signature unless signature.include?("option[^(::Integer) -> T1]")
 scope = Module.new
 scope.module_eval(generic.generate("Generic"))
 raise "wrong generic result" unless scope::Generic.first(nil, nil, 7, "red").value.call(0) == "red"
+
+begin
+  LeanToRuby.extract(File.join(__dir__, "Example.lean"), %w[Shop.keep Shop.saved])
+  raise "polymorphic partial application accepted"
+rescue LeanToRuby::Unsupported => error
+  raise unless error.message.include?("unsupported function-valued local application")
+end
