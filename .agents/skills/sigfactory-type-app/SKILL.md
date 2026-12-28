@@ -85,6 +85,10 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 
 ## Traps
 
+- When adapting a generated signature, omit the overload containing `::Sigfactory::for_the_body_alone`.
+  It lets the checker read the body. Its alias can disappear on regeneration. Check the body with
+  the remaining signature and leave the declaration open if it fails.
+
 - [Candidate](replacements.md) · Drafts missed replacements. Before trusting `.new`, trace test doubles,
   overrides and reflective writes to the reader. If a substitute reaches it, cover both or leave it open.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
