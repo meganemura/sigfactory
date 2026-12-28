@@ -1011,31 +1011,51 @@ module Sigfactory
     def constructor_helpers(facts, workspace, texts)
       files = texts.select { |path, text| path.start_with?("test/") && text.include?(".new") }
       candidates = files.transform_values { SetUp.constructors(_1) }.reject { |_, rows| rows.empty? }
-      specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("create") && text.include?("let") }
+      specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") && (text.include?("create") || text.include?(".new")) }
                    .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
-      return if specs.empty? && candidates.empty?
+      literals = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") }
+                      .transform_values { Specs.literal_lets(_1) }.reject { |_, lines| lines.empty? }
+      return if specs.empty? && candidates.empty? && literals.empty?
 
       sources = workspace.other_texts([])
       all = sources.merge(texts)
-      unless specs.empty? || Workspace.group_override(all, Redefined.definitions(all), "create")
+      changes = {} #: Hash[String, String]
+      unless specs.empty? && literals.empty?
+        overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
         memoized = workspace.memoized(all, facts)
         counts = memoized.map { |_, group, name, _, _| [group, name] }.tally
         memoized.each do |path, group, name, line, refused|
           next if refused || counts.fetch([group, name]) != 1 || !name.match?(/\A[a-z_]\w*\z/)
 
+          if (literal = literals.dig(path, line))
+            owner = group.delete_prefix("::")
+            next if SetUp.helper_stubbed?(sources.values, name, owner, rspec: true, constructor: false)
+
+            signature = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
+            original = changes[signature] || yield(signature)
+            next unless original && original.include?("class ::#{owner} < ")
+
+            pattern = /^(  def #{Regexp.escape(name)}: \(\)(?: \?\{ \(\?\) -> untyped \})? -> )untyped$/
+            next unless original.scan(pattern).one?
+
+            changes[signature] = original.sub(pattern) { "#{Regexp.last_match(1)}#{literal}" }
+            next
+          end
           call = specs.dig(path, line) or next
+          next if call.name == :create && overridden
           (candidates[path] ||= []) << [group.delete_prefix("::"), name, call]
         end
       end
-      return if candidates.empty?
-
-      changes = {} #: Hash[String, String]
+      if candidates.empty?
+        test_results(changes) unless changes.empty?
+        return
+      end
 
       rspec = facts.test_libraries.nil? || !!facts.test_libraries&.any? { _1.feature.include?("rspec") }
       call_files(candidates.keys).each do |file|
         calls = file["calls"] or next
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
-          factory = call.name == :create
+          memoized_helper = file.fetch("path").start_with?("spec/")
           next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
           sites = calls.select do |row|
             row["method_name"] == call.name.to_s && row.dig("start", "line") == call.location.start_line &&
@@ -1045,7 +1065,7 @@ module Sigfactory
           site = sites.first
           type = site&.fetch("return_type", nil)
           next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
-          if factory
+          if call.name == :create
             # Steep gives self without its enclosing class. The exact
             # helper declaration and memoized block above identify it.
             next unless site["receiver_type"] == "self"
@@ -1054,7 +1074,7 @@ module Sigfactory
             next unless type.match?(/\A(?:::[A-Z]\w*)+\z/) && facts.model(type.delete_prefix("::"))
           else
             target = call.receiver&.slice or next
-            next unless SetUp.single_helper_owner?(sources.values, owner)
+            next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
             next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
             next unless site["receiver_type"] == "singleton(::#{target})"
             next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
@@ -1064,7 +1084,7 @@ module Sigfactory
 
           path = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
           original = changes[path] || yield(path)
-          next unless original && original.include?("class ::#{owner} < ") && (factory || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n"))
+          next unless original && original.include?("class ::#{owner} < ") && (memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n"))
 
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?

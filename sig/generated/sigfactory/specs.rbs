@@ -14,7 +14,12 @@ module Sigfactory
   # another group, has no class, and nor have the groups in it: they stay
   # as the checker reads them now.
   module Specs
-    # A let with one direct FactoryBot call has the result of that
+    # Only nil or a plain symbol spelled the same in RBS. A branch, a rescue
+    # or a helper call can change the result of a memoized block.
+    # : (String) -> Hash[Integer, String]
+    def self.literal_lets: (String) -> Hash[Integer, String]
+
+    # A let with one direct construction has the result of that
     # expression only while RSpec forwards the block to that helper.
     # : (String) -> Hash[Integer, Prism::CallNode]
     def self.factory_lets: (String) -> Hash[Integer, Prism::CallNode]

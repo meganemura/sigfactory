@@ -18,6 +18,31 @@ class SpecsTest < Minitest::Test
     ["def context = 1", "class Page\n  attr_reader :context\n  delegate :feature, to: :page\nend", "let(:context) { 1 }", "define_method(:around) { 1 }"].each { |text| refute apart.(text), text }
   end
 
+  def test_only_nil_and_plain_symbols_can_supply_the_entire_memoized_result
+    text = <<~RUBY
+      let(:absent) { nil }
+      let!(:also_absent) { nil }
+      let(:computed) { fallback || nil }
+      let(:two) { prepare; nil }
+      let(:with_example) { |example| nil }
+      other.let(:foreign) { nil }
+      let(:status) { :paid }
+      let(:unusual) { :"has spaces" }
+      let(:dynamic) { :"state_\#{id}" }
+    RUBY
+    assert_equal({ 1 => "nil", 2 => "nil", 7 => ":paid" }, Sigfactory::Specs.literal_lets(text))
+    assert_empty Sigfactory::Specs.literal_lets("let(:broken) { nil")
+  end
+
+  def test_only_a_direct_constructor_can_supply_the_memoized_record
+    text = "let(:meter) { Shipping::Meter.new }"
+    assert_equal "Shipping::Meter.new", Sigfactory::Specs.factory_lets(text).fetch(1).slice
+    ["Meter&.new", "Meter.new(1)", "Meter.new { break nil }", "meter.new", "Meter.new; nil",
+     "next Meter.new", "Meter.new if ready", "Meter.new.tap { change }"].each do |body|
+      assert_empty Sigfactory::Specs.factory_lets("let(:meter) { #{body} }"), body
+    end
+  end
+
   def test_only_the_literal_factory_call_can_supply_the_whole_let
     %w[let let!].each do |word|
       call = Sigfactory::Specs.factory_lets("#{word}(:buyer) { create(:customer) }")
