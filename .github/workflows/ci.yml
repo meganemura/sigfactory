@@ -74,6 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tests: ${{ steps.paths.outputs.tests }}
+      checked: ${{ steps.preflight.outcome == 'success' }}
       probes: ${{ steps.paths.outputs.probes }}
       notes: ${{ steps.paths.outputs.notes }}
       smoke: ${{ steps.paths.outputs.smoke }}
@@ -207,6 +208,9 @@ jobs:
             fi
           fi
           if [ "$tests" = false ]; then collection=false; fi
+          if [ "$EVENT" = pull_request ] && [ "$tests" = true ]; then
+            echo "preflight=true" >> "$GITHUB_OUTPUT"
+          fi
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "collection=$collection" >> "$GITHUB_OUTPUT"
           echo "probes=$probes" >> "$GITHUB_OUTPUT"
@@ -222,10 +226,10 @@ jobs:
           echo "::notice title=Merge::$(head -n 1 <<< "$lane")"
           { echo "### Merge"; echo; sed 's/^/    /' <<< "$lane"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
-        if: steps.paths.outputs.entries == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
+        if: steps.paths.outputs.entries == 'true' || steps.paths.outputs.preflight == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true'
         with:
           ruby-version: "4.1"
-          bundler-cache: ${{ steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true' }}
+          bundler-cache: ${{ steps.paths.outputs.preflight == 'true' || steps.paths.outputs.tools == 'true' || steps.paths.outputs.layout == 'true' }}
       # Fail before the matrices start, even on a Markdown-only PR. The
       # release order would cost one git log per entry and cannot affect validity.
       - name: Check unreleased entries
@@ -237,6 +241,18 @@ jobs:
             Changelog.problems(Changelog::Entry.new(name: File.basename(path), text: File.read(path)))
           end
           abort bad.join("\n") unless bad.empty?
+      # Validate the generated files and run Scarp on the same checkout
+      # before asking for the test and probe runners. A stale signature
+      # used to fail in seconds while the other jobs ran for minutes.
+      - name: Check signatures before starting the matrices
+        id: preflight
+        if: steps.paths.outputs.preflight == 'true' && !inputs.steep
+        run: |
+          bundle exec rbs-inline --output=sig/generated lib
+          git add --intent-to-add sig
+          git diff --exit-code sig
+          bundle exec rbs -r sigfactory validate
+          bundle exec scarp check --severity-level=hint
       - run: bash verification/check.sh --fast
         if: steps.paths.outputs.layout == 'true'
       # A change to one report can break its callers. Use a fresh Ruby
@@ -342,7 +358,7 @@ jobs:
   # against them.
   types:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && needs.changes.outputs.checked != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -371,7 +387,7 @@ jobs:
 
   scarp:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && needs.changes.outputs.checked != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
