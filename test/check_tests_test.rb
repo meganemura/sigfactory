@@ -27,6 +27,59 @@ class CheckTestsTest < Minitest::Test
     end
   RUBY
 
+  def test_forwarded_block_in_a_test_helper
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      # The shop normally delegates missing methods. Leave that out of
+      # this copy so the source can prove the box has no implicit to_ary.
+      %w[line_item comment].each do |model|
+        path = File.join(dir, "app/models/#{model}.rb")
+        File.write(path, File.readlines(path).reject { _1.include?("delegate_missing_to") }.join)
+      end
+      File.write(File.join(dir, "app/services/parcel_box.rb"), <<~RUBY)
+        class ParcelBox
+          def self.open
+            box = new
+            yield box
+          end
+
+          def label = "fragile"
+          def read(key) = key
+        end
+      RUBY
+      File.write(File.join(dir, "test/models/probe_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class ProbeTest < ActiveSupport::TestCase
+          test "the box" do
+            with_box { |box| box.missing_label }
+            with_box { |box| box.read }
+            ParcelBox.open { |box| box.missing_label }
+            ParcelBox.open { |box| box.read }
+          end
+
+          private
+
+          def with_box
+            Tempfile.create(["box", ".txt"]) do |file|
+              file.write("contents")
+              ParcelBox.open { yield it }
+            end
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\nSigfactory.infer_types = true\n", mode: "a")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_includes out, "missing_label", out + err
+      assert_equal %w[5 6 7 8], out.scan(%r{^test/models/probe_test\.rb:(\d+):}).flatten.sort, out + err
+      sig = File.read(File.join(dir, "sig/sigfactory/parcel_box.rbs"))
+      assert_match(/def self\.open: .*\{ \(::ParcelBox\)/, sig)
+      probe = Dir[File.join(dir, "sig/sigfactory/**/probe_test.rbs")].map { File.read(_1) }.join
+      assert_match(/def with_box: .*\{ \(::ParcelBox\)/, probe)
+    end
+  end
+
   def test_the_switch_checks_the_tests_in_the_target_that_checks_app
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

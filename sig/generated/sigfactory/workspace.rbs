@@ -2940,8 +2940,8 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
     # @rbs read: Hash[String, [Array[BlockTypes::Found], String]] -- as BlockTypes reads each text that yields
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], test_arrays: Set[[String, Integer]]?) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]], test_arrays: Set[[ String, Integer ]]?) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # Where the signatures have the functions of Kernel's.
     KERNEL: Array[String]
@@ -2958,8 +2958,8 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
     # @rbs read: Hash[String, [Array[BlockTypes::Found], String]]
-    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]]) -> Array[Results::Block]
-    def handed_blocks: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]]) -> Array[Results::Block]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]], Hash[String, [Array[BlockTypes::Found], String]], ?Hash[[String, String], Array[String]]?, ?Set[[String, Integer]]?) -> Array[Results::Block]
+    def handed_blocks: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]], Hash[String, [ Array[BlockTypes::Found], String ]], ?Hash[[ String, String ], Array[String]]?, ?Set[[ String, Integer ]]?) -> Array[Results::Block]
 
     # Whether Ruby hands an object of a class to a block of two parameters
     # as it is: it takes one apart that answers `to_ary`.

@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "sigfactory/block_types"
+require "sigfactory/parameters"
 require "json"
 require "tmpdir"
 require "fileutils"
@@ -11,6 +12,98 @@ class BlockTypesTest < Minitest::Test
   B = Sigfactory::BlockTypes
 
   def found(body, parameters = "") = B.read("class Cart\n  def each#{parameters}\n#{body}\n  end\nend\n").first
+
+  def forwarded(body)
+    text = "def wrap; #{body}; end"
+    rule = B.read(text).first.first
+    B.forwarded(text, rule)&.name if rule
+  end
+
+  def test_forwarding_the_only_value_of_a_block
+    assert_equal :open, forwarded("Store.open { yield it }")
+    assert_equal :open, forwarded("temp { |path| ::Shop::Store.open(path) { yield it } }")
+    ["Store.open { yield other }", "Store.open { yield it.name }", "Store.open { yield it, it }",
+     "Store.open { yield it }; yield 1", "Store.open { yield it }; super",
+     "Store.open { setup; yield it }", "Store.open { |item| yield item }",
+     "store.open { yield it }", "make::Store.open { yield it }", "Store&.open { yield it }",
+     "Store.open { each { yield it } }", "Store.open { yield it }; send(:other)"].each do |body|
+      assert_nil forwarded(body), body
+    end
+  end
+
+  def test_forwarding_needs_one_resolved_call
+    text = "def wrap; Store.open { yield it }; end"
+    site = B.forwarded(text, B.read(text).first.fetch(0))
+    call = Sigfactory::Parameters::Call.new(path: "test/sample.rb", line: 1, name: "open", kind: "typed",
+      receiver: "const", receiver_type: "singleton(::Store)", reached: ["::Store.open"], arguments: [],
+      keywords: {}, spread: nil)
+    target = ->(*calls) { B.forwarded_target(site, "test/sample.rb", calls) }
+    assert_equal "::Store.open", target.call(call)
+    assert_nil target.call
+    assert_nil target.call(call, call)
+    assert_nil target.call(call.with(kind: "error"))
+    assert_nil target.call(call.with(receiver_type: "singleton(::Other::Store)"))
+    assert_nil target.call(call.with(reached: ["::Store.open", "::Other.open"]))
+    assert_nil target.call(call.with(reached: ["::Base.open"]))
+    assert_nil target.call(call.with(path: "test/elsewhere.rb"))
+    assert_nil target.call(call.with(line: 2))
+
+    direct = lambda do |body, *entries|
+      B.wrapped_call?(body, ["::Store.open"], 1, body.index("missing"), source: ["test/sample.rb", entries])
+    end
+    valid = "Store.open { |item| item.missing }"
+    assert direct.call(valid, call)
+    refute direct.call("assert_raises(NoMethodError) { Store.open { |item| item.missing } }", call)
+    refute direct.call(valid, call, call)
+    refute direct.call(valid, call.with(kind: "error"))
+    refute direct.call(valid, call.with(reached: ["::Other.open"]))
+    refute direct.call("Other.open { |item| item.missing }", call)
+    refute direct.call("Store.open { |item| other.missing }", call)
+    refute direct.call("Store.open { |item| item = other; item.missing }", call)
+  end
+
+  def test_a_wrapper_passes_one_known_class
+    source = Sigfactory::Results::Block.new(owner: "::Store", name: "open", singleton: true, types: ["::Shop::Box"])
+    given = ->(*blocks) { B.forwarded_class("::Store.open", blocks) }
+    assert_equal "::Shop::Box", given.call(source)
+    assert_nil given.call
+    assert_nil given.call(source, source)
+    assert_nil given.call(source.with(singleton: false))
+    assert_nil given.call(source.with(owner: "::Other"))
+    [[], ["self"], ["untyped"], ["::Box | nil"], ["::Box", "::Box"]].each do |types|
+      assert_nil given.call(source.with(types: types))
+    end
+  end
+
+  def test_only_a_call_on_the_wrapped_parameter_explains_a_new_error
+    match = lambda do |text, at|
+      B.wrapped_call?(text, ["with_box"], 1, text.index(at))
+    end
+    assert match.call("with_box { |box| box.label }", "label")
+    assert match.call("with_box { |box| assert_equal 1, box.size }", "box.size")
+    assert match.call("with_box { |box| assert_raises(Shop::Invalid) { box.read(1) } }", "read")
+    refute match.call("assert_raises(NoMethodError) { with_box { |box| box.label } }", "label")
+    refute match.call("begin; with_box { |box| box.read }; rescue ArgumentError; end", "read")
+    refute match.call("with_box { |box| box.read } rescue nil", "read")
+    refute match.call("def test_read; with_box { |box| box.read }; rescue; end", "read")
+    assert match.call("assert_raises(NoMethodError) { other }; with_box { |box| box.label }", "label")
+    refute match.call("with_box { |box| assert_raises { box.read } }", "read")
+    refute match.call("with_box { |box| assert_raise(::NoMethodError) { box.label } }", "label")
+    refute match.call("with_box { |box| assert_raises(Error, ArgumentError) { box.read } }", "read")
+    refute match.call("with_box { |box| assert_raises(expected) { box.read } }", "read")
+    refute match.call("with_box { |box| box.read rescue nil }", "read")
+    refute match.call("with_box { |box| begin; box.read; rescue ArgumentError; end }", "read")
+    refute match.call("with_box { |box| other.label }", "label")
+    refute match.call("with_box { |box| box.size; other.label }", "label")
+    refute match.call("other { |box| box.label }", "label")
+    refute match.call("with_box { |box| box = other; box.label }", "label")
+    refute match.call("with_box { |box| binding.local_variable_set(:box, other); box.label }", "label")
+    refute match.call("with_box { |box| eval('box = other'); box.label }", "label")
+    refute match.call("with_box { |box| send(:eval, 'box = other'); box.label }", "label")
+    refute match.call("with_box { |box| each { |box| box.label } }", "label")
+    refute match.call("with_box { |box| box.label }; other.label", "other")
+    refute match.call("with_box { |box, second| box.label }", "label")
+  end
 
   def test_a_def_that_only_yields_plain_values
     { "yield" => [0], "yield 1" => [1], "yield self, 1" => [2], "yield 1\nyield 2" => [1, 1], "list.map { yield _1 }" => [1], "return enum_for(:each) unless block_given?\nyield 1" => [1], "-> { yield 1 }.call" => [1] }

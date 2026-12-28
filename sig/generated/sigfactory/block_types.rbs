@@ -61,6 +61,33 @@ module Sigfactory
     # : (String) -> [Array[Found], String]
     def self.read: (String) -> [ Array[Found], String ]
 
+    # A wrapper that passes the one argument of a block straight on.
+    # The caller still has to prove which method runs the block, and
+    # that its signature supplies exactly one value on every yield.
+    # : (String, Found) -> Prism::CallNode?
+    def self.forwarded: (String, Found) -> Prism::CallNode?
+
+    # A typed call on one named class. Reaching a different constant,
+    # two sends on that line, or a method with no declaration decides
+    # nothing about the argument handed to the wrapper's block.
+    # : (Prism::CallNode, String, Array[Parameters::Call]) -> String?
+    def self.forwarded_target: (Prism::CallNode, String, Array[Parameters::Call]) -> String?
+
+    # Use the block of the source method only once it stands on its
+    # own. A wrapper cannot establish its own type through a cycle.
+    # : (String, Array[Results::Block]) -> String?
+    def self.forwarded_class: (String, Array[Results::Block]) -> String?
+
+    # A new refusal must point at the send to the parameter itself,
+    # not just somewhere on the same line or in a block of the same name.
+    # : (String, Array[String], Integer, Integer, ?source: [String, Array[Parameters::Call]]?) -> bool
+    def self.wrapped_call?: (String, Array[String], Integer, Integer, ?source: [ String, Array[Parameters::Call] ]?) -> bool
+
+    # A test may be checking the failure itself. An omitted or computed
+    # exception list does not tell us which failures it expects.
+    # : (Prism::CallNode) -> bool
+    def self.expected_failure?: (Prism::CallNode) -> bool
+
     # The blocks and lambdas around each yield of the def (Found).
     # @rbs node: Prism::DefNode
     # : (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]
