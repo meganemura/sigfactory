@@ -1,0 +1,1 @@
+- A test class with the same last name in another namespace can keep its own literal helpers when the other class only declares unrelated tests.

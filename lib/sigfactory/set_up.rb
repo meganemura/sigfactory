@@ -120,8 +120,8 @@ module Sigfactory
     # A top-level test can have the same last name as a test nested
     # under a constant. A reference elsewhere, including one in a
     # module body, could reopen the test or make a subclass.
-    #: (Array[String], String) -> bool
-    def self.single_helper_owner?(texts, owner)
+    #: (Array[String], String, ?helper: String?) -> bool
+    def self.single_helper_owner?(texts, owner, helper: nil)
       name = owner.split("::").last.to_s
       pattern = /\b#{Regexp.escape(name)}\b/
       count = 0
@@ -137,12 +137,34 @@ module Sigfactory
             count += 1
             next true
           end
-          owner != name && node.constant_path.slice == name
+          next true if owner != name && node.constant_path.slice == name
+
+          helper && other_test_class?(node, owner, helper)
         end
         return false unless definitions == text.scan(pattern).size
       end
       count == 1
     end
+
+    # A second qualified class can share a test's last name. Only
+    # disregard a class that declares tests without touching the helper.
+    #: (Prism::ClassNode, String, String) -> bool
+    def self.other_test_class?(node, owner, helper)
+      path = node.constant_path.slice
+      return false unless owner.include?("::") && path.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)+\z/)
+      return false unless path.end_with?("::#{owner.split('::').last}") && path != owner
+      return false unless node.superclass&.slice == "ActionDispatch::IntegrationTest" || node.superclass&.slice == "ActiveSupport::TestCase"
+      return false if node.slice.match?(/\b#{Regexp.escape(helper)}\b/)
+      return false unless Assigned::Code.defined_names(node).empty?
+
+      body = node.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      body.body.all? do |entry|
+        entry.is_a?(Prism::CallNode) && !entry.receiver && %i[test setup].include?(entry.name) && entry.block.is_a?(Prism::BlockNode)
+      end
+    end
+    private_class_method :other_test_class?
 
     # The final delegate accepts forwarded arguments. Its signature cannot
     # describe the earlier zero-argument definition that the checker visits.

@@ -66,8 +66,13 @@ module Sigfactory
     # A top-level test can have the same last name as a test nested
     # under a constant. A reference elsewhere, including one in a
     # module body, could reopen the test or make a subclass.
-    # : (Array[String], String) -> bool
-    def self.single_helper_owner?: (Array[String], String) -> bool
+    # : (Array[String], String, ?helper: String?) -> bool
+    def self.single_helper_owner?: (Array[String], String, ?helper: String?) -> bool
+
+    # A second qualified class can share a test's last name. Only
+    # disregard a class that declares tests without touching the helper.
+    # : (Prism::ClassNode, String, String) -> bool
+    def self.other_test_class?: (Prism::ClassNode, String, String) -> bool
 
     # The final delegate accepts forwarded arguments. Its signature cannot
     # describe the earlier zero-argument definition that the checker visits.

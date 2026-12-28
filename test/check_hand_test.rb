@@ -156,10 +156,10 @@ class CheckHandTest < Minitest::Test
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
         FileUtils.mkdir_p(%w[app/services sig/hand])
-        File.write("app/services/parcel_input.rb", "class ParcelInput\n  def self.accept(value) = value.to_s\nend\n")
+        File.write("app/services/parcel_input.rb", "class ParcelInput\n  module Admin; end\n  def self.accept(value) = value.to_s\nend\n")
         File.write("test/parcel_input_test.rb", <<~RUBY)
           require "test_helper"
-          class ParcelInputTest < ActionDispatch::IntegrationTest
+          class ParcelInput::ParcelInputTest < ActionDispatch::IntegrationTest
             def settings = { label: { name: "paid" } }
             def names = ["paid", "sent"]
             test "settings" do
@@ -168,13 +168,20 @@ class CheckHandTest < Minitest::Test
             end
           end
         RUBY
+        File.write("test/admin_input_test.rb", <<~RUBY)
+          require "test_helper"
+          class ParcelInput::Admin::ParcelInputTest < ActionDispatch::IntegrationTest
+            test("admin") { assert true }
+          end
+        RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_input.rbs"), err
-        generated = File.binread("sig/sigfactory/parcel_input_test.rbs")
+        generated = File.binread("sig/sigfactory/parcel_input/parcel_input_test.rbs")
         check = lambda do |type|
           File.write("sig/hand/parcel_input.rbs", "class ParcelInput\n  def self.accept: (#{type}) -> String\nend\n")
           out = StringIO.new
-          CheckHand.run(dir, out, StringIO.new)
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), errors.string
           out.string.lines.grep(/parcel_input_test\.rb/)
         end
         assert_empty check.call("{ label: { name: String } } | [String, String]")
@@ -183,7 +190,7 @@ class CheckHandTest < Minitest::Test
         assert_equal 2, findings.size, findings.join
         assert_match(/parcel_input_test\.rb:6:/, findings.first)
         assert_match(/parcel_input_test\.rb:7:/, findings.last)
-        assert_equal generated, File.binread("sig/sigfactory/parcel_input_test.rbs")
+        assert_equal generated, File.binread("sig/sigfactory/parcel_input/parcel_input_test.rbs")
       end
     end
   end

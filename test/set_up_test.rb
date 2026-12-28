@@ -230,6 +230,26 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.single_helper_owner?([text, "class Mine < Parcel::OrderTest; end"], "Parcel::OrderTest")
   end
 
+  def test_qualified_test_classes_can_share_a_last_name_without_sharing_helpers
+    owner = "Parcel::OrderTest"
+    first = "class Parcel::OrderTest < ActionDispatch::IntegrationTest; def options = { key: 1 }; end"
+    second = <<~RUBY
+      class Parcel::Admin::OrderTest < ActionDispatch::IntegrationTest
+        setup { sign_in }
+        test("show") { get order_path }
+      end
+    RUBY
+    unique = ->(text) { Sigfactory::SetUp.single_helper_owner?([first, text], owner, helper: "options") }
+    assert unique.call(second)
+    refute unique.call(second.sub("Admin::", ""))
+    refute unique.call(second.sub("order_path", "options"))
+    refute unique.call(second.sub("setup { sign_in }", "attr_reader :options"))
+    refute unique.call(second.sub("setup { sign_in }", "include AdminHelpers"))
+    refute unique.call(second.sub("sign_in", "define_singleton_method(key) { nil }"))
+    refute unique.call(second.sub("ActionDispatch::IntegrationTest", "Parcel::OrderTest"))
+    refute unique.call(second.sub("Parcel::Admin::OrderTest", "::Parcel::OrderTest"))
+  end
+
   def test_a_helper_returning_one_constructor_call
     Shop.require!(self)
     Dir.mktmpdir do |dir|
