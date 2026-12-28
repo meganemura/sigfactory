@@ -170,7 +170,9 @@ class WorkspaceTest < Minitest::Test
     log = "logger.extend(Module.new)"
     assert_empty extensions.(log)
     assert_empty extensions.("#{log}.extend(Module.new)")
-    ["extend(patch)", "extend(Module.new { def head(*) = :changed })", "send(:extend, patch)", "__send__(:extend, patch)"].each do |inner|
+    assert_empty extensions.("controller.send(:itself).extend(Module.new)")
+    assert_empty extensions.("Rails.public_send(ENV.fetch('LOG_NAME')).extend(Module.new)")
+    ["extend(patch)", "extend(Module.new { def head(*) = :changed })", "send(:extend, patch)", "__send__(:extend, patch)", "public_send(:send, :extend, patch)", "try(:extend, patch)", "try!(:extend, patch)"].each do |inner|
       refute_empty extensions.("controller.#{inner}.extend(Module.new)"), inner
       refute_empty extensions.("controller.#{inner}.itself.extend(Module.new)"), inner
     end

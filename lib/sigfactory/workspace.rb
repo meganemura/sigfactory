@@ -2305,7 +2305,7 @@ module Sigfactory
           Trees.nodes(node).none? do |part|
             next false unless part.is_a?(Prism::CallNode) && part.location.start_offset == change.offset
 
-            ClosedWorld::SENDS.include?(part.name) || (part.name == :extend && !EndpointParams.empty_extension?(part))
+            Redefined.sent(part).first == :extend && !EndpointParams.empty_extension?(part)
           end
         end
       end
