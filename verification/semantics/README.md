@@ -33,7 +33,7 @@ times, with no named assumptions, with library and Rails assumptions, and
 with checker site types also available. Each pass reports its own denominator,
 the assumptions recorded for matching rows, rejection reasons and wall time.
 The whole run includes all six calls and is unsuitable as a timing control.
-An empty gate, an unavailable checker and a refusal are different outcomes.
+A gate with no typed decisions reports zero once and skips the checker.
 This experiment does not establish the correctness of any rejected type or
 the coverage of the final signatures. The separate `--shop` experiment above
 counts files containing havoc and never compares a type with Lean.

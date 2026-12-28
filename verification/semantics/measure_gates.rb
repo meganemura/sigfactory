@@ -11,6 +11,10 @@ module MeasureGates
 
   def gate(rows, texts, **options)
     OBSERVED << name
+    if rows.none? { |row| row.type && row.type != "untyped" }
+      warn JSON.generate(gate: name, total: 0, skipped: "no typed decisions")
+      return rows
+    end
     named = %w[H_lib_ivar_frame H_lib_block_self H_rails_generated]
     [[], named, named + ["H_checker_site"]].each do |hypotheses|
       start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
