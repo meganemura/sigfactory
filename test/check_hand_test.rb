@@ -6,6 +6,52 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__) unless defined?(CheckHand)
 
 class CheckHandTest < Minitest::Test
+  def test_new_numeric_reader_and_writer_can_affect_a_symbol_in_a_generated_method
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/clock.rb", <<~RUBY)
+          class RailsClock
+            def apply(target, value)
+              target.delay = value
+            end
+            def key = :delay
+            def initialize = @initial = :delay
+            def other = :seconds
+            def discard
+              @key = :delay
+            end
+          end
+        RUBY
+        File.write("sig/sigfactory/clock.rbs", <<~RBS)
+          class RailsClock
+            def apply: (untyped, untyped) -> void
+            def key: () -> Symbol
+            def other: () -> Symbol
+            def discard: () -> void
+            @initial: Symbol
+            @key: Symbol
+          end
+        RBS
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/timer.rbs", "class Timer\n  attr_accessor delay: Integer\nend\n")
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_includes out.string, "At risk: RailsClock#key"
+        assert_includes out.string, "passed to `delay=` at app/clock.rb:3"
+        refute_includes out.string, "At risk: RailsClock#other"
+        refute_includes out.string, "At risk: RailsClock#discard"
+        assert_includes out.string, "At risk: RailsClock @key (Symbol)"
+        refute_includes out.string, "At risk: RailsClock @initial"
+        FileUtils.cp_r("sig/hand/.", "before/hand")
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new, saved: "before")
+        refute_includes out.string, "At risk:"
+      end
+    end
+  end
+
   def test_a_handwritten_collection_can_cost_an_inferred_reader
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

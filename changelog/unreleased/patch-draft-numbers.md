@@ -1,0 +1,1 @@
+- Flag generated returns and instance variables that a draft numeric reader and writer may invalidate through the duration check.
