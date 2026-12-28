@@ -313,6 +313,26 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_an_unresolved_later_send_does_not_hide_a_confirmed_stub_result
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n" }
+    claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+    row = ->(name) { [{ "kind" => "typed", "method_decls" => [name] }] }
+    sites = {
+      [1, 0, "allow"] => row.call("::RSpec::Mocks::ExampleMethods#allow"),
+      [1, 17, "receive"] => row.call("::RSpec::Mocks::ExampleMethods#receive"),
+      [2, 0, "label"] => row.call("::Parcel.label"),
+      [4, 0, "label"] => row.call("::Parcel.label")
+    }
+    review = lambda do |results|
+      source = "allow(Parcel).to receive(:label).and_return(#{results})\nParcel.label\nParcel.label\nParcel.label"
+      setup, read, *following = Prism.parse(source).value.statements.body
+      CheckHand.stub_review("spec/parcel_spec.rb", setup, read, claims, sites, nil, following)
+    end
+    assert_match(/returns nil before the call on line 2/, review.call('nil, "ok", "ok"'))
+    assert_nil review.call('"ok", nil, "ok"')
+    assert_nil review.call('"ok", "ok", nil')
+  end
+
   def test_the_factory_result_and_the_stub_read_must_agree
     create, read = Prism.parse("create(:account)\nshopper.badge").value.statements.body
     factory = { "kind" => "typed", "method_decls" => ["::FactoryBot::Syntax::Methods#create"], "return_type" => "::Customer" }

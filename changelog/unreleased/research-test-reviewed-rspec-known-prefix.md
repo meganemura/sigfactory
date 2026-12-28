@@ -1,0 +1,1 @@
+- Keep an RSpec stub warning for a confirmed call even when a later call has no known declaration.
