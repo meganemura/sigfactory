@@ -483,6 +483,13 @@ class CheckHandTest < Minitest::Test
       claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
       CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
     end
+    saved = source.sub("Parcel.stubs", "value = nil\n    Parcel.stubs").sub("returns(nil)", "returns(value)")
+    shifted = calls.map.with_index { |row, i| i.zero? ? row : row.merge("start" => row["start"].merge("line" => i + 3)) }
+    assert_match(/parcel_test\.rb:4: Review ::Parcel.label.*nil/, review.call(saved, shifted).fetch(0))
+    assert_empty review.call(saved, shifted, "String?")
+    assert_empty review.call(saved.sub("value = nil", 'value = "paid"'), shifted)
+    assert_empty review.call(saved.sub("returns(value)", "returns(other)"), shifted)
+    assert_empty review.call(saved.sub("value = nil", "value = fetch"), shifted)
     messages = review.call(source, calls)
     assert_equal 1, messages.size
     assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"
