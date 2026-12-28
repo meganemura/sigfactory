@@ -46,8 +46,9 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
-    # Prose such as "receive email" is not a mock. Keep the Ruby in
-    # ERB tags, and leave an unfinished template to the conservative check.
+    # Prose such as "receive email" cannot replace a helper. Ignore only
+    # HTML views with no code except simple single-quoted output. Any
+    # other tag can run arbitrary Ruby, including an indirect replacement.
     # : (Hash[String, String]) -> Array[String]
     def self.helper_sources: (Hash[String, String]) -> Array[String]
 

@@ -6,7 +6,6 @@ require "set"
 require_relative "assigned"
 require_relative "diagnosis"
 require_relative "reader_tests"
-require_relative "route_reach"
 require_relative "trees"
 
 module Sigfactory
@@ -55,19 +54,17 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
-    # Prose such as "receive email" is not a mock. Keep the Ruby in
-    # ERB tags, and leave an unfinished template to the conservative check.
+    # Prose such as "receive email" cannot replace a helper. Ignore only
+    # HTML views with no code except simple single-quoted output. Any
+    # other tag can run arbitrary Ruby, including an indirect replacement.
     #: (Hash[String, String]) -> Array[String]
     def self.helper_sources(texts)
       texts.map do |path, text|
-        next text unless path.end_with?(".erb") && text.match?(/\b(?:stub|stubs|expects|receive|receive_messages|receive_message_chain|should_receive|stub_const|define_singleton_method)\b/)
-        # Escaped delimiters can hide a second, executable opening tag.
-        # ERB with percent trim mode also runs Ruby on lines starting with %.
-        next text if text.match?(/^%/)
-        next text if text.include?("<%%") || text.include?("%%>")
-        next text if text.gsub(RouteReach::ERB_TAG, "").include?("<%")
+        next text unless path.start_with?("app/views/") && path.end_with?(".html.erb")
+        next text if text.match?(/^%/) # ERB percent trim mode
 
-        RouteReach.erb_code(text)
+        prose = text.gsub(/<%=[ \t]*'[^'\\%<\r\n]*'[ \t]*%>/, "")
+        prose.include?("<%") ? text : ""
       end
     end
 
