@@ -27,3 +27,8 @@ It matches the method name as well as the line. A diagnostic elsewhere,
 a different error on the same line or a missing expected detection fails
 the job. When a new detection is confirmed, move its method name into
 `EXPECTED` in the command.
+
+The dispatch note looks up an order by reference. An inactive customer is
+hidden by the default scope, so the recipient can be absent. A blank note
+falls back to pickup instructions. The customer history orders references
+by start time and passes the requested count to the association's limit.
