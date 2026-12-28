@@ -25,3 +25,8 @@ A literal path naming a prohibited component counts as a source
 reference even when passed through an unfamiliar dispatch API or
 stored in a table. The check considers project-root and file-relative
 paths. This conservative rule may flag a path mentioned as data.
+
+Generated Ruby has a narrower call vocabulary than the hand-written
+library. The checker permits the emitter's primitives, record readers
+and calls to generated singleton methods. It flags aliases, reflection
+and unfamiliar calls for review, even when they might be harmless.

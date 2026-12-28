@@ -57,3 +57,7 @@ captured dispatch methods and grouped selectors.
 Also use the dispatch controls with json from the generated file,
 where no loads are allowed. Resolve path components before checking a
 reference to the generated file, including verification/./semantics.
+
+Exercise generated calls with single-operand splats, captured dispatch
+via symbol procs, nil blocks on folds, aliases and symbol name access.
+Keep the ordinary hash and explicit fold-block controls.

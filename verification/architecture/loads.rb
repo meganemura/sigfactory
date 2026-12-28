@@ -82,7 +82,7 @@ module LoadBoundaries
       parts = arg.parts.map { literal(_1) }
       parts.join if parts.all?
     when Prism::CallNode
-      if %i[freeze dup clone +@ -@ to_sym intern to_s].include?(arg.name) && !arg.arguments
+      if %i[freeze dup clone +@ -@ to_sym intern to_s name id2name].include?(arg.name) && !arg.arguments
         selector(arg.receiver)
       else
         literal(arg)
@@ -94,7 +94,7 @@ module LoadBoundaries
   def expand(args)
     args.flat_map do |node|
       value = unwrap(node.expression) if node.is_a?(Prism::SplatNode)
-      value.is_a?(Prism::ArrayNode) ? expand(value.elements) : [node]
+      value.is_a?(Prism::ArrayNode) ? expand(value.elements) : [value || node]
     end
   end
 
@@ -119,7 +119,7 @@ module LoadBoundaries
       return LOADERS.include?(target) || (generated && DISPATCH.include?(target))
     end
     if FOLD.include?(name)
-      return false if node.block && args.size == 1
+      return false if node.block.is_a?(Prism::BlockNode) && args.size == 1
       return (1..2).cover?(args.size) && LOADERS.include?(selector(args.last))
     end
     return LOADERS.include?(selector(args[1])) if name == "alias_method"
@@ -146,12 +146,46 @@ module LoadBoundaries
     end
   end
 
+  # The emitter has a closed set of primitives. No generated expression
+  # needs runtime method discovery, aliasing or a computed selector.
+  PRIMITIVES = %i[define == new + lambda string_eq call size raise first drop value reverse
+                  pair is_a? empty? ! fetch - zero? max div []].freeze
+
+  def outside_emitter?(node, definitions)
+    return true if node.is_a?(Prism::AliasMethodNode) || node.is_a?(Prism::AliasGlobalVariableNode)
+    if node.is_a?(Prism::BlockArgumentNode)
+      return selector(node.expression) != "to_s"
+    end
+    return false unless node.is_a?(Prism::CallNode)
+    return false if PRIMITIVES.include?(node.name) || node.name.to_s.start_with?("field_")
+    return false if node.receiver.is_a?(Prism::SelfNode) && definitions.include?(node.name)
+
+    # Keep inert collection operations distinct from loader references.
+    args = node.arguments&.arguments || []
+    if SEND.include?(node.name.to_s)
+      return !%w[fetch []].include?(selector(args.first))
+    end
+    if FOLD.include?(node.name.to_s)
+      return false if node.block.is_a?(Prism::BlockNode) && args.size <= 1
+      return selector(args.last) != "first"
+    end
+    node.name != :each
+  end
+
   def violation(path, source)
     tree = Prism.parse(source, filepath: path)
     raise "Cannot parse #{path}" unless tree.success?
 
     from = path.delete_suffix(".rb")
+    definitions = []
+    if from == GENERATED
+      tree.value.breadth_first_search do |node|
+        definitions << node.name if node.is_a?(Prism::DefNode) && node.receiver.is_a?(Prism::SelfNode)
+        false
+      end
+    end
     tree.value.breadth_first_search do |node|
+      next true if from == GENERATED && outside_emitter?(node, definitions)
       case node
       when Prism::StringNode, Prism::InterpolatedStringNode
         next protected_path?(from, literal(node))
@@ -229,6 +263,13 @@ module LoadBoundaries
              'send(begin :require end,P)', 'send(*([:require,P]))']
     library.concat forms.map { _1.sub("P", '"lean_to_ruby/graph"') }
     library << 'Kernel.enum_for(:require,"verification/./semantics/derived").to_a'
+    forms.concat ['send(*:require,P)', 'send(*"require",P)', ':send.to_proc.call(Kernel,:require,P)',
+                  ':public_send.to_proc[Kernel,:require,P]', '[[Kernel,:require,P]].each { |a| :__send__.to_proc.call(*a) }',
+                  '[Kernel,P].reduce(:require,&nil)', '[Kernel,P].inject(:require,&nil)',
+                  'alias dispatch send; dispatch(:require,P)', 'send(:require.name,P)', 'send(:require.id2name,P)']
+    ['{require: 7}.send(:fetch, :require)', '[1,2].inject(:require) { |a,b| b }'].each do |source|
+      abort "Ordinary collection operation" if violation("#{GENERATED}.rb", source)
+    end
     forms.each do |form|
       abort "Missed generated load" unless violation("#{GENERATED}.rb", form.sub("P", '"json"'))
     end
