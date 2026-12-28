@@ -12,7 +12,7 @@ module Sigfactory
   # and goes on with query methods, or one that starts from a name of such
   # a value: a local of the same def, an instance variable of the same
   # file, or a method or named scope, by name alone, whose body ends with
-  # one. A relation handed on as an argument, in a collection, or by a
+  # one. A relation handed on as an argument, in a collection outside a local merge!, or by a
   # computed name is not followed.
   #
   # The same walk follows what `select` gives into a merge! (merged).
@@ -34,11 +34,22 @@ module Sigfactory
     # it, and taking it as kept only takes a type away.
     KEEPS: Array[String]
 
+    PICKS: Array[Symbol]
+
+    # A merge into a proxy's cached scope affects the receiving association,
+    # which need not belong to the model on the argument side of merge!.
+    # Follow literal arrays and local aliases within this def only.
+    # : (Prism::Node?, Array[Prism::Node], Set[String], Set[String], ?bool, ?Set[Symbol]) -> bool
+    def self.picked?: (Prism::Node?, Array[Prism::Node], Set[String], Set[String], ?bool, ?Set[Symbol]) -> bool
+
+    # : (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
+    def self.targets: (Prism::Node?, Array[Prism::Node], Array[Facts::Model]) -> Array[String]
+
     # The first path that calls a class method on a grouped relation, or
     # merges one into a relation in place.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> String?
-    def self.found: (Hash[String, String]) -> String?
+    # : (Hash[String, String], ?Array[Facts::Model], ?Hash[String, String]) -> String?
+    def self.found: (Hash[String, String], ?Array[Facts::Model], ?Hash[String, String]) -> String?
 
     # The merge! calls that take a relation of other columns, each with its
     # path.
@@ -55,9 +66,9 @@ module Sigfactory
     # hold a relation that one of the starts gives.
     # @rbs trees: Hash[String, Prism::Node]
     # @rbs starts: Array[String]
-    # @rbs &: (String, Prism::CallNode, Set[String], Set[String]) -> void
-    # : (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String]) -> void } -> void
-    def self.each_call: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String]) -> void } -> void
+    # @rbs &: (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void
+    # : (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void } -> void
+    def self.each_call: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String], Array[Prism::Node]) -> void } -> void
 
     # The nodes of a def or a file, without those of the defs in it.
     # @rbs part: Prism::Node
