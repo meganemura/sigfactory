@@ -230,6 +230,16 @@ class SetUpTest < Minitest::Test
     refute Sigfactory::SetUp.single_helper_owner?([text, "class Mine < Parcel::OrderTest; end"], "Parcel::OrderTest")
   end
 
+  def test_only_a_single_created_record_can_supply_the_helper_class
+    read = ->(body) { Sigfactory::SetUp.helper_values(in_class("def buyer = #{body}\n")) }
+    assert_equal 1, read.call("Customer.create!(name: 'Aki')").size
+    assert_empty read.call("Customer.create!([{ name: 'Aki' }])")
+    assert_empty read.call("Customer.create!(*records)")
+    assert_empty read.call("Customer.create!(name: 'Aki') { break nil }")
+    assert_empty read.call("Customer&.create!(name: 'Aki')")
+    assert_empty read.call("group.customers.create!(name: 'Aki')")
+  end
+
   def test_qualified_test_classes_can_share_a_last_name_without_sharing_helpers
     owner = "Parcel::OrderTest"
     first = "class Parcel::OrderTest < ActionDispatch::IntegrationTest; def options = { key: 1 }; end"

@@ -306,8 +306,14 @@ module Sigfactory
           when Prism::IntegerNode
             next if method.parameters || !call.slice.match?(/\A-?(?:0|[1-9]\d*)\z/)
           when Prism::CallNode
-            next if parent == "ActionDispatch::IntegrationTest"
-            next unless call.name == :new && !call.block && !call.safe_navigation?
+            if call.name == :create!
+              next if method.parameters
+              args = call.arguments&.arguments
+              next unless args&.one? && args.first.is_a?(Prism::KeywordHashNode)
+            else
+              next if parent == "ActionDispatch::IntegrationTest" || call.name != :new
+            end
+            next if call.block || call.safe_navigation?
             next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
           else
             next

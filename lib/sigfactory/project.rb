@@ -1098,7 +1098,15 @@ module Sigfactory
             site = sites.first
             type = site&.fetch("return_type", nil)
             next unless sites.one? && site && site["kind"] == "typed" && type.is_a?(String)
-            if call.name == :create
+            if call.name == :create!
+              target = call.receiver&.slice or next
+              next unless facts.model(target) && site["receiver_type"] == "singleton(::#{target})"
+              next unless site["method_decls"] == ["::#{target}.create!"]
+              next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
+              next unless SetUp.single_helper_owner?(sources.values, owner)
+              next if SetUp.helper_stubbed?(helper_sources, name, target, rspec:)
+              next if SetUp.helper_stubbed?(helper_sources, "create!", target, rspec:, constructor: false)
+            elsif call.name == :create
               # Steep gives self without its enclosing class. The exact
               # helper declaration and memoized block above identify it.
               next unless site["receiver_type"] == "self"
@@ -1127,7 +1135,7 @@ module Sigfactory
             next
           end
           next unless memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n") ||
-                      (!call.is_a?(Prism::CallNode) && original.include?("class ::#{owner} < ::ActionDispatch::IntegrationTest\n"))
+                      ((!call.is_a?(Prism::CallNode) || call.name == :create!) && original.include?("class ::#{owner} < ::ActionDispatch::IntegrationTest\n"))
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?
 

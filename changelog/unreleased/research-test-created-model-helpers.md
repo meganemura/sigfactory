@@ -1,0 +1,1 @@
+- A Minitest helper that creates a single record can expose draft argument errors when the checker identifies the model and its create! method.

@@ -86,6 +86,44 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_created_model_helper_can_expose_a_draft_argument
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n")
+        FileUtils.mkdir_p("sig/hand")
+        File.write("app/models/customer.rb", "\nclass Customer\n  def badge(value) = value.to_s\nend\n", mode: "a")
+        File.write("test/badge_test.rb", <<~RUBY)
+          require "test_helper"
+          class BadgeTest < ActionDispatch::IntegrationTest
+            def buyer = Customer.create!(name: "Aki", email: "aki@example.com")
+            test "labels" do
+              buyer.badge("paid")
+              buyer.badge(nil)
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/customer.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/customer.rbs", "class Customer\n  def badge: (#{type}) -> String\nend\n")
+          out = StringIO.new
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), errors.string
+          out.string.lines.grep(/badge_test\.rb/)
+        end
+        assert_empty check.call("String?")
+        findings = check.call("String")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/badge_test\.rb:6:/, findings.first)
+        File.write("test/shared.rb", "Customer.stubs(:create!)\n")
+        assert_empty check.call("String")
+      end
+    end
+  end
+
   def test_a_test_helper_can_expose_a_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|
