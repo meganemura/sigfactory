@@ -511,24 +511,6 @@ class SpecsTest < Minitest::Test
     changes = ->(source) { Sigfactory::Outline.adds_lets(source, path: helper)&.delete_prefix("#{helper} ") }
     hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
     may = "at line 2, which may change what an example answers"
-    assert_nil changes.call("module Parcel; FRAME = proc {}.binding; end")
-    assert_nil changes.call("module Parcel; before { ERB.new(source).result(proc {}.binding) }; end")
-    assert_match(/holds the example/, changes.call("RSpec.describe Order do; it { template.result(proc {}.binding) }; end"))
-    assert_nil changes.call("class Parcel; def frame = proc {}.binding; end")
-    example = ->(body) { changes.call("RSpec.describe Order do\n  it { #{body} }\nend") }
-    assert_nil changes.call("RSpec.describe Order do; Parcel.before { template.result(proc {}.binding) }; end")
-    assert_nil example.call("Parcel.instance_eval { template.result(proc {}.binding) }")
-    assert_nil example.call("parcel.binding")
-    assert_nil example.call("proc {}.binding.local_variables")
-    assert_nil example.call("ERB.new(source).result(parcel.binding)")
-    assert_nil example.call("ERB.new(source).result(Parcel.proc {}.binding)")
-    assert_nil example.call("Parcel.proc {}.binding")
-    assert_nil example.call("callback = proc {}; callback = parcel; callback.binding")
-    assert_nil example.call("items.each { |item| callback = proc {} }; callback = parcel; callback.binding")
-    assert_nil example.call("parcel = Parcel.new; parcel.binding")
-    ["proc {}.binding", "-> {}.binding", "Proc.new {}.binding"].each do |capture|
-      assert_match(/holds the example as a value at line 2/, example.call("ERB.new(source).result(#{capture})"))
-    end
     {
       "extend Loud" => "calls extend on the example #{may}",
       "define_singleton_method(:x) { 1 }" => "calls define_singleton_method on the example #{may}",

@@ -8,7 +8,7 @@ SHOP = {
     "app/models/sample_parcel.rb" => <<~RUBY,
       class SampleParcel
         def self.proc = new
-        def binding = :ordinary
+        def binding = TOPLEVEL_BINDING
       end
     RUBY
     "spec/rails_helper.rb" => "require 'rspec/rails'\n",
@@ -18,12 +18,13 @@ SHOP = {
 
       RSpec.describe Order do
         let(:status) { :paid }
+        def proc = SampleParcel.new
         it do
-          SampleParcel.instance_eval { ERB.new("plain").result(proc {}.binding) }
           SampleParcel.proc {}.binding
           callback = proc {}
           callback = SampleParcel.new
           callback.binding
+          ERB.new("plain").result(proc {}.binding)
           status
         end
       end

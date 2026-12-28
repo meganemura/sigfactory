@@ -2851,36 +2851,14 @@ module Sigfactory
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> Integer?
     def self.example_escapes(tree)
-      pending = [[tree, nil, :outside]] #: Array[[Prism::Node, Prism::Node?, Symbol]]
+      pending = [[tree, nil]] #: Array[[Prism::Node, Prism::Node?]]
       until pending.empty?
-        node, parent, scope = pending.pop || raise
+        node, parent = pending.pop || raise
         line = node.location.start_line
         case node
-        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode
-          scope = :outside
-        when Prism::BlockNode
-          enclosing = scope
-          scope = :outside
-          if parent.is_a?(Prism::CallNode)
-            if Specs.group?(parent) && (parent.receiver || enclosing == :group)
-              scope = :group
-            elsif enclosing == :group && !parent.receiver && %i[it specify example].include?(parent.name)
-              scope = :example
-            end
-          end
         when Prism::SelfNode
           return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
         when Prism::CallNode
-          # A Proc can carry the example as the receiver of its binding.
-          if scope == :example && node.name == :result && node.receiver
-            argument = node.arguments&.arguments&.first
-            receiver = argument.is_a?(Prism::CallNode) && argument.name == :binding ? argument.receiver : nil
-            return line if receiver.is_a?(Prism::LambdaNode)
-            if receiver.is_a?(Prism::CallNode) && receiver.block.is_a?(Prism::BlockNode)
-              return line if !receiver.receiver && %i[proc lambda].include?(receiver.name)
-              return line if receiver.name == :new && %w[Proc ::Proc].include?(receiver.receiver&.slice.to_s)
-            end
-          end
           if node.receiver.nil? && SELF_GIVERS.include?(node.name)
             sends = %i[send public_send __send__].include?(node.name)
             first = node.arguments&.arguments&.first
@@ -2891,7 +2869,7 @@ module Sigfactory
         when Prism::ConstantReadNode
           return line if node.name == :ObjectSpace
         end
-        node.compact_child_nodes.each { pending << [_1, node, scope] }
+        node.compact_child_nodes.each { pending << [_1, node] }
       end
       nil
     end
