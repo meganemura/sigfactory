@@ -1473,6 +1473,22 @@ module CheckHand
     call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
   end
 
+  # Use the selected FactoryBot overload, never a class guessed from
+  # the factory name. The subsequent send must agree on the receiver.
+  def stub_factory_owner(call, read, sites)
+    args = call.arguments&.arguments
+    return unless !call.receiver && args&.one? && args.first.is_a?(Prism::SymbolNode)
+    return unless stub_declarations?(sites, [[call, "::FactoryBot::Syntax::Methods#create"]])
+
+    loc = call.location
+    owner = sites.fetch([loc.start_line, loc.start_character_column, "create"]).first["return_type"]
+    return unless owner&.match?(/\A(?:::[A-Z]\w*)+\z/)
+
+    loc = read.location
+    rows = sites[[loc.start_line, loc.start_character_column, read.name.to_s]]
+    owner.delete_prefix("::") if rows&.one? && rows.first["receiver_type"] == owner
+  end
+
   # Only the immediate send in the same example. A second stub, an
   # intervening call or a conditional could change what it returns.
   def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
@@ -1482,13 +1498,19 @@ module CheckHand
       return unless local.is_a?(Prism::LocalVariableWriteNode) && local.depth.zero?
       return unless target.is_a?(Prism::LocalVariableReadNode) && target.depth.zero? && target.name == local.name
       constructor = local.value
-      return unless constructor.is_a?(Prism::CallNode) && constructor.name == :new && !constructor.block && !constructor.safe_navigation?
-      constant = constructor.receiver
+      return unless constructor.is_a?(Prism::CallNode) && !constructor.block && !constructor.safe_navigation?
+      case constructor.name
+      when :new then constant = constructor.receiver
+      when :create then owner = stub_factory_owner(constructor, read, sites) or return
+      else return
+      end
     else
       constant = target
     end
-    return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
-    owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
+    unless owner
+      return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
+      owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
+    end
     key = "::#{owner}#{local ? "#" : "."}#{read.name}"
     if consumer
       receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::") or return

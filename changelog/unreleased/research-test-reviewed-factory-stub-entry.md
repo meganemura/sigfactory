@@ -1,0 +1,1 @@
+- Draft checks follow RSpec replacements on a local FactoryBot record when the selected create overload and the subsequent method call agree on its class.

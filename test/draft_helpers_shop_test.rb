@@ -133,6 +133,29 @@ class DraftHelpersShopTest < Minitest::Test
         findings = check.call("String")
         assert_equal 1, findings.size, findings.join
         assert_match(/customer_spec\.rb:6:/, findings.first)
+        File.write("spec/customer_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe Customer do
+            it "reads a replacement on a factory result" do
+              shopper = create(:customer)
+              allow(shopper).to receive(:badge).and_return(nil)
+              shopper.badge("paid")
+            end
+            it "reads the right value" do
+              shopper = create(:customer)
+              allow(shopper).to receive(:badge).and_return("paid")
+              shopper.badge("paid")
+            end
+            it "reads a different customer" do
+              shopper = create(:customer)
+              allow(shopper).to receive(:badge).and_return(nil)
+              Customer.new.badge("paid")
+            end
+          end
+        RUBY
+        replacements = check.call("String")
+        assert_equal 1, replacements.size, replacements.join
+        assert_match(/customer_spec\.rb:5: Review ::Customer#badge.*nil.*String/, replacements.first)
       end
     end
   end

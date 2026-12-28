@@ -313,6 +313,24 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_the_factory_result_and_the_stub_read_must_agree
+    create, read = Prism.parse("create(:account)\nshopper.badge").value.statements.body
+    factory = { "kind" => "typed", "method_decls" => ["::FactoryBot::Syntax::Methods#create"], "return_type" => "::Customer" }
+    receiver = { "receiver_type" => "::Customer" }
+    sites = { [1, 0, "create"] => [factory], [2, 0, "badge"] => [receiver] }
+    assert_equal "Customer", CheckHand.stub_factory_owner(create, read, sites)
+    assert_nil CheckHand.stub_factory_owner(create, read, {})
+    assert_nil CheckHand.stub_factory_owner(Prism.parse("create(name)").value.statements.body.first, read, sites)
+    receiver["receiver_type"] = "::Other"
+    assert_nil CheckHand.stub_factory_owner(create, read, sites)
+    receiver["receiver_type"] = "::Customer"
+    factory["return_type"] = "untyped"
+    assert_nil CheckHand.stub_factory_owner(create, read, sites)
+    factory["return_type"] = "::Customer"
+    factory["method_decls"] = ["::Other#create"]
+    assert_nil CheckHand.stub_factory_owner(create, read, sites)
+  end
+
   def test_a_stub_group_can_have_a_literal_type_but_no_skip_metadata
     eligible = lambda do |args|
       group = Prism.parse("RSpec.describe(#{args}) do; end").value.statements.body.first
