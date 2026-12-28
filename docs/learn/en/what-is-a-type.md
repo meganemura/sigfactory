@@ -8,7 +8,9 @@ We leave Rails for a moment and think with a few lines of Ruby. What is a type? 
 
 ## 1. 500500 yen
 
-**Sora**: I am writing code for the price of a pair of matching mugs.
+**Sora**: When I reviewed `last_order`, I assumed I’d get an order. Can we practice tracing values with something shorter?
+
+**Haru**: Let’s work out the price of two matching mugs.
 
 ```ruby
 # lib/register.rb

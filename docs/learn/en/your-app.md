@@ -8,7 +8,7 @@ Sora adds sigfactory to a Rails app, reads the first result, and runs it in CI.
 
 ## 1. Install
 
-**Sora**: Where do I start?
+**Sora**: When I review an agent’s changes to my app, I want to catch calls on values that might be `nil`. Where do I start?
 
 **Haru**: Add it to the development group of your `Gemfile`, and run two commands.
 

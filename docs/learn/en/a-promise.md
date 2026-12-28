@@ -30,7 +30,7 @@ end
 
 **Haru**: Try `JSON.parse('42')`. It gives the integer `42`. To get a string, the JSON needs quotes inside it, like `'"42"'`.
 
-**Sora**: I asked a coding agent to write the missing types from the shop's rule.
+**Sora**: In [chat 1 (the missing order)](the-typo.md), I reviewed the agent’s code and missed the case of a customer with no orders. This time I gave the agent our shop rule and asked it to write the types too.
 
 ```rbs
 # sig/gift_printer.rbs
@@ -40,7 +40,11 @@ class GiftPrinter
 end
 ```
 
-**Haru**: Those are promises. The agent wrote them. sigfactory did not derive them. The printer is private, so look first at the call inside the class.
+**Haru**: Let’s review those types too. sigfactory derived the type of the last order from a Rails association. Here we have a promise the agent wrote.
+
+**Sora**: Does writing `String` guarantee that the printer gets a string?
+
+**Haru**: Let’s check. The printer is private, so start with the call inside the class.
 
 ## 2. Find the weak spot
 

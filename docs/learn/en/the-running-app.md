@@ -63,7 +63,7 @@ def email: () -> ::String?
 
 **Haru**: `name` has `null: false`, so it cannot be empty. `email` does not have that.
 
-**Sora**: That is why it warned me about `email.upcase` in [chat 1 (the missing order)](the-typo.md).
+**Sora**: That explains `email.upcase` in [chat 1 (the missing order)](the-typo.md). Reviewing just that line wouldn’t tell me whether an email address is required.
 
 **Haru**: +👍
 

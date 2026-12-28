@@ -3,23 +3,23 @@ title: "Start · Chat 1: What if there is no last order?"
 ---
 
 ::: summary In this chat
-Show the total of a customer’s last order. Can we tell whether the code works for a new customer before running it?
+A coding agent wrote the code and Sora reviewed it. Why does opening a new customer’s page cause an error?
 :::
 
-## 1. Same code, different customers
+## 1. What I missed in review
 
-**Sora**: In the Shop app, I want to show how much a customer spent on their last order.
+**Sora**: I asked a coding agent to show the total of a customer’s last order in the Shop app. It gave me these two lines.
 
 ```ruby
 customer = Customer.first!
 customer.last_order.total
 ```
 
-**Haru**: `first!` fetches the first customer. What if that customer exists but hasn’t bought anything yet?
+**Sora**: I reviewed it. Fetch the first customer with `first!`, get their last order and read its total. It even worked when I tried it with a regular customer.
 
-**Sora**: Is the total zero?
+**Sora**: Then I tried a fresh database where the first customer had no orders. The page crashed.
 
-**Haru**: How would that differ from a free order? Let’s try a customer with no orders.
+**Haru**: Can I see the error?
 
 ```
 NoMethodError: undefined method 'total' for nil
@@ -31,7 +31,7 @@ NoMethodError: undefined method 'total' for nil
 
 ## 2. Catch it before it runs
 
-**Sora**: I could have missed that if I’d only tried regular customers.
+**Sora**: When I reviewed the code, I only pictured someone with an order. Can I catch this before I open the page?
 
 **Haru**: Let’s try `sigfactory check`. Here’s what I put in `app/services/receipt.rb`.
 
