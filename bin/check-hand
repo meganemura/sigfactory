@@ -1815,6 +1815,59 @@ module CheckHand
     end
   end
 
+  # The next inference run can withdraw a flag-dependent interface
+  # when a newly typed call no longer fits. Keep the call visible, but
+  # distinguish that case from a mismatch with a handwritten overload.
+  def flag_reviews(fresh, draft_sig, calls)
+    candidates = {}
+    fresh.each do |row, _|
+      match = row.message.match(/\ACannot find compatible overloading of method `([^`]+)` of type `(::[\w:]+)`/)
+      next unless match
+
+      candidates[row] = [match[2], :instance, match[1].to_sym]
+    end
+    return {} if candidates.empty?
+
+    flags = {}
+    draft_sig.each do |path, text|
+      next unless path.start_with?("sigfactory/")
+
+      declarations(path, text) do |key, _, member|
+        next unless candidates.value?(key) && member && member.overloads.size == 2
+
+        narrow, full = member.overloads.map { _1.method_type.type }
+        next unless [narrow, full].all? { _1.is_a?(RBS::Types::Function) && _1.required_positionals.one? }
+        next unless narrow.required_positionals.first.type.to_s == "untyped"
+        next unless full.required_positionals.first.type.to_s.start_with?("::Sigfactory::_Needs_")
+
+        next unless narrow.required_keywords.one? && full.required_keywords.empty?
+        next unless narrow.optional_keywords.values.all? { _1.type.to_s == "untyped" }
+
+        narrow.required_keywords.each do |name, param|
+          next unless param.type.to_s == "false | nil" && full.optional_keywords[name]&.type.to_s == "bool"
+
+          next unless full.optional_keywords.except(name) == narrow.optional_keywords
+
+          flags[key] = name.to_s
+        end
+      end
+    end
+    reviews = {}
+    candidates.each do |row, key|
+      flag = flags[key] or next
+      here = calls.select { _1.path == row.path && _1.line == row.line && _1.name == key.last.to_s }
+      next unless here.one? && here.first.keywords[flag] == "bool"
+
+      call = here.first
+      next unless call.arguments.one? && !call.spread && Sigfactory::Results.arms(call.arguments.first.last).include?("nil")
+
+      reviews[row] = "#{row.path}:#{row.line}:#{row.column}: Review #{key.first}##{key.last}. " \
+                     "This call does not fit the saved overloads for `#{flag}`. " \
+                     "They may change on regeneration. Check whether the first argument can be nil when `#{flag}` is true."
+    end
+    reviews
+  end
+
   def run(root, out, err, saved: nil)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -1880,13 +1933,18 @@ module CheckHand
           counts[row] -= 1
           true
         end
+        calls = project.calls(files)
+        provisional = flag_reviews(fresh, draft_sig, calls)
+        provisional.each_value { out.puts _1 }
+        err.puts "Saved overload mismatches to review after regeneration: #{provisional.size}." unless provisional.empty?
+        fresh.reject! { |row, _| provisional.key?(row) }
         fresh.each { |diagnostic, _| out.puts diagnostic }
         err.puts "#{fresh.size} new diagnostics against saved signatures. Evidence and reviews below include existing issues."
       else
         diagnostics.each { |diagnostic, _| out.puts diagnostic }
         elsewhere.each { |diagnostic, _| out.puts diagnostic }
       end
-      calls = project.calls(files)
+      calls ||= project.calls(files)
       results = project.results(files)
       risks = saved ? lost_bodies(bodies, results, draft, original) : []
       if saved
@@ -1924,7 +1982,7 @@ module CheckHand
       writes.concat(reader_nils(root, snapshot.models, claims)) if snapshot
       writes.each { out.puts _1 }
       return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
-      return 3 unless risks.empty?
+      return 3 unless risks.empty? && (!saved || provisional.empty?)
       return 3 if saved && (!losses.empty? || !unsettled.empty?)
       return 3 unless dependencies.empty? && writes.empty?
 
