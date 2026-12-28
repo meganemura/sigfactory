@@ -50,6 +50,11 @@ class SetUpTest < Minitest::Test
     indirect = { "app/views/show.html.erb" => "<p>Did you receive it?</p>",
                  "app/models/parcel.rb" => "def change_status = send(:define_singleton_method, :status) { 17 }" }
     assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
+    ["def change = extend Enumerable", "def change = extend ::Enumerable",
+     "singleton_class.method(:attr_reader).call(:status)", "class Object; def change = 17; end"].each do |code|
+      indirect["app/models/parcel.rb"] = code
+      assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
+    end
     indirect["app/models/parcel.rb"] = "Parcel.class_eval { def label = 1 }"
     assert_equal "", Sigfactory::SetUp.helper_sources(indirect).first
     indirect["app/models/parcel.rb"] = "alias_method :open?, :ready?"

@@ -1031,7 +1031,9 @@ module Sigfactory
 
           if (literal = literals.dig(path, line))
             owner = group.delete_prefix("::")
-            next if definitions && (definitions.include?(name.to_sym) || definitions.include?(Assigned::Code::UNKNOWN))
+            if definitions && (definitions.include?(name.to_sym) || definitions.include?(Assigned::Code::UNKNOWN))
+              next if SetUp.helper_stubbed?(sources.values, name, owner, rspec: true, constructor: false)
+            end
             next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec: true, constructor: false)
 
             signature = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))

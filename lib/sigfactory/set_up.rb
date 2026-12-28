@@ -61,20 +61,26 @@ module Sigfactory
     def self.helper_sources(texts)
       # ERB can be evaluated on a different receiver outside the view.
       # Keep all sources together when a caller selects the binding.
-      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding)\b/) }
+      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel)\b/) }
       # A replacement sent indirectly in application code may run before
       # a let is read. The direct mock matcher cannot resolve these calls.
       return texts.values if texts.any? do |_, text|
         text.match?(/\b(?:send|__send__|public_send|define_method|define_singleton_method|eval|class_exec|module_eval|module_exec|instance_eval|instance_exec)\b/)
       end
 
-      texts.each_value do |text|
-        next unless text.match?(/\b(?:class_eval|alias_method)\b/)
+      texts.each do |path, text|
+        next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|extend|include|prepend)\b/)
 
         tree = Trees.of(text)
         return texts.values unless tree.success?
         Trees.nodes(tree.value).each do |node|
+          if node.is_a?(Prism::DefNode) && node.slice.match?(/\b(?:extend|include|prepend)\b/)
+            return texts.values
+          end
           next unless node.is_a?(Prism::CallNode)
+          return texts.values if node.name == :extend && path.start_with?("spec/", "test/")
+          return texts.values if %i[method public_method singleton_method].include?(node.name)
+
           if node.name == :alias_method
             target = node.arguments&.arguments&.first
             return texts.values unless target.is_a?(Prism::SymbolNode) && target.unescaped.end_with?("?", "!", "=")

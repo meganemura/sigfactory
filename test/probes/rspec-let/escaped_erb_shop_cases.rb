@@ -11,6 +11,15 @@ SHOP = {
     "app/views/orders/constructor.html.erb" => "<% def Parcel.new = 17 %>",
     "app/models/parcel.rb" => "class Parcel\n  def self.override = send(:define_singleton_method, :new) { 17 }\nend\n",
     "app/models/state_override.rb" => "module StateOverride\n  def status = 17\nend\n",
+    "app/models/indirect_override.rb" => <<~RUBY,
+      module IndirectOverride
+        def change_status
+          singleton_class.method(:attr_reader).call(:status)
+          @status = 17
+        end
+        def change_count = extend Enumerable
+      end
+    RUBY
     "app/views/orders/loaded.html.erb" => "def Parcel.new = 17\n",
     "app/views/orders/percent.html.erb" => "  % define_singleton_method(:amount) { 17 }\n",
     "spec/rails_helper.rb" => "require 'rspec/rails'\n",
