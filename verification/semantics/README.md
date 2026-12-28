@@ -86,3 +86,22 @@ no confirmation. These observations never modify a decision.
 The Lean oracle and the gem share the translator and plan builder in
 `lib/sigfactory/core/`. Comparing their answers tests extraction and plan
 decoding. It leaves the shared translation and reach tables as assumptions.
+
+### Measuring the derived checker
+
+Run `verification/semantics/measure_derived.rb` in the tool bundle from
+a disposable project copy, as for `measure_gates.rb`. Give it one mode.
+
+- `matrix` measures decisions with no named hypotheses, with the three
+  library and Rails hypotheses, and with checker site types also available.
+  The legacy gate hooks only supply the same inputs to each pass. The
+  output separates an answer from a match and records the dependencies
+  of the answers. The elapsed comparison time covers both rules together.
+- `on` runs the default comparison. `off` skips it in the same build.
+  These measure the incremental cost after loading the gem. They share the
+  same CLI, including loading the generated module. For a whole-command
+  comparison against an earlier version, time both processes externally.
+
+Use identical fresh copies and alternate which mode runs first. Compare
+their final signature trees. Do not use the matrix run for timing or
+include runs with missing decisions or checker errors in a success claim.

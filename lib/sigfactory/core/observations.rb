@@ -20,21 +20,21 @@ module Sigfactory
       :sites #: Array[String]
     )
 
-    #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) -> Array[Row]
-    def self.collect(variables, methods, texts)
+    #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String], ?hypotheses: Array[String], ?rails_generated: Array[String], ?sites: Hash[String, [String, String]]) -> Array[Row]
+    def self.collect(variables, methods, texts, hypotheses: [], rails_generated: [], sites: {})
       targets = { "ivar" => typed(variables), "result" => typed(methods) }
       return [] if targets.values.all?(&:empty?)
 
-      translator = Semantics::Translator.new
+      translator = Semantics::Translator.new(hypotheses:, rails_generated:, site_types: sites)
       program = translator.translate_files(texts.keys.sort.map { texts.fetch(_1) })
       builder = Semantics::PlanBuilder.new
       targets.flat_map do |rule, items|
         next [] if items.empty?
 
         plan = if rule == "ivar"
-                 builder.build_plan(program)
+                 builder.build_plan(program, hypotheses:)
                else
-                 builder.build_result_plan(program, translator: translator)
+                 builder.build_result_plan(program, hypotheses:, translator:)
                end
         compare(rule, items, plan)
       end
