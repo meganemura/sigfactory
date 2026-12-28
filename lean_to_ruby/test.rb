@@ -1,10 +1,14 @@
 # frozen_string_literal: true
 
 require_relative "graph"
+require_relative "signatures"
 
 source = File.join(__dir__, "Example.lean")
-decls = LeanToRuby.extract(source, %w[Shop.remaining Shop.perBox Shop.label Shop.Not Shop.left])
-ruby = LeanToRuby::Graph.new("Shop", [], decls).generate("Inventory")
+decls = LeanToRuby.extract(source, %w[Shop.remaining Shop.perBox Shop.label Shop.Not Shop.left Shop.basket Shop.count])
+layouts = [["Shop.Array", [["Shop.Array.mk", ["n"], [["Nat"]]]]]]
+graph = LeanToRuby::Graph.new("Shop", layouts, decls)
+ruby = graph.generate("Inventory")
+raise "shadowed signature" unless graph.signatures("Inventory").include?("-> ::Array[::Integer]")
 Dir.mktmpdir do |dir|
   path = File.join(dir, "inventory.rb")
   File.write(path, ruby)
@@ -12,6 +16,7 @@ Dir.mktmpdir do |dir|
 end
 
 answers = LeanToRuby.run("lean", "--run", source).lines(chomp: true)
+raise "shadowed empty list" unless Inventory.basket == [] && Inventory.basket.inspect == answers.pop
 raise "keyword call" unless Inventory.left(7) == Integer(answers.pop)
 labels = answers.pop(2)
 raise "missing samples" unless answers.length == 16
@@ -26,7 +31,7 @@ begin
   LeanToRuby::Graph.new("Shop", [], [["bad", [], ["unsupported"]]]).generate("Broken")
   raise "unsupported instruction accepted"
 rescue LeanToRuby::Unsupported
-  puts "35 matches and one expected rejection"
+  puts "36 matches and one expected rejection"
 end
 
 # Two missing arguments used to shadow the supplied arg_1.

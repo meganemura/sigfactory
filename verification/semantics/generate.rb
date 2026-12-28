@@ -31,7 +31,7 @@ Dir.mktmpdir do |dir|
   raise "Incomplete export" unless layouts.size == 6 && decls.any? { _1.first == "Sigfactory.CoreRuby.Chain.dispatch" }
   graph = LeanToRuby::Graph.new("Sigfactory.CoreRuby", layouts, decls)
   ruby = graph.generate("DerivedCore")
-  aliases = %w[ClassId MethodName IvarName].to_h { |name| ["Sigfactory.CoreRuby.#{name}", "String"] }
+  aliases = %w[ClassId MethodName IvarName].to_h { |name| ["Sigfactory.CoreRuby.#{name}", "::String"] }
   rbs = graph.signatures("DerivedCore", aliases: aliases)
   raise "Expected a Ruby output path" unless output.end_with?(".rb")
   File.write(output.delete_suffix(".rb") + ".rbs", rbs)

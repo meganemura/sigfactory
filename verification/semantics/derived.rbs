@@ -1,244 +1,244 @@
 module DerivedCore
-  class Some[out A] < Data
+  class Some[out A] < ::Data
     attr_reader value: A
     def self.new: [T] (T) -> Some[T]
   end
-  class None < Data
+  class None < ::Data
     def self.new: () -> None
   end
   type option[A] = Some[A] | None
   type program = Program
-  class Program < Data
-    attr_reader classes: Array[class_def]
-    attr_reader top_level: Array[expr]
-    def self.new: (Array[class_def], Array[expr]) -> Program
+  class Program < ::Data
+    attr_reader classes: ::Array[class_def]
+    attr_reader top_level: ::Array[expr]
+    def self.new: (::Array[class_def], ::Array[expr]) -> Program
   end
   type class_def = ClassDef
-  class ClassDef < Data
-    attr_reader name: String
-    attr_reader superclass: option[String]
-    attr_reader methods: Array[method_def]
-    def self.new: (String, option[String], Array[method_def]) -> ClassDef
+  class ClassDef < ::Data
+    attr_reader name: ::String
+    attr_reader superclass: option[::String]
+    attr_reader methods: ::Array[method_def]
+    def self.new: (::String, option[::String], ::Array[method_def]) -> ClassDef
   end
   type method_def = MethodDef
-  class MethodDef < Data
-    attr_reader name: String
+  class MethodDef < ::Data
+    attr_reader name: ::String
     attr_reader body: expr
-    def self.new: (String, expr) -> MethodDef
+    def self.new: (::String, expr) -> MethodDef
   end
   type ty = TyInt | TyStr | TyNil | TyBool | TySym | TyNamed | TyUntyped
-  class TyInt < Data
+  class TyInt < ::Data
     def self.new: () -> TyInt
   end
-  class TyStr < Data
+  class TyStr < ::Data
     def self.new: () -> TyStr
   end
-  class TyNil < Data
+  class TyNil < ::Data
     def self.new: () -> TyNil
   end
-  class TyBool < Data
+  class TyBool < ::Data
     def self.new: () -> TyBool
   end
-  class TySym < Data
+  class TySym < ::Data
     def self.new: () -> TySym
   end
-  class TyNamed < Data
-    attr_reader c: String
-    def self.new: (String) -> TyNamed
+  class TyNamed < ::Data
+    attr_reader c: ::String
+    def self.new: (::String) -> TyNamed
   end
-  class TyUntyped < Data
+  class TyUntyped < ::Data
     def self.new: () -> TyUntyped
   end
   type expr = ExprLit | ExprIvarRead | ExprIvarWrite | ExprSeq | ExprBranch | ExprLoop | ExprCall | ExprMixin | ExprSingletonDef | ExprSingletonCall | ExprConstAlias | ExprAliasMethod | ExprExt | ExprGiven | ExprHavocAt | ExprHavoc
-  class ExprLit < Data
+  class ExprLit < ::Data
     attr_reader t: ty
     def self.new: (ty) -> ExprLit
   end
-  class ExprIvarRead < Data
-    attr_reader name: String
-    def self.new: (String) -> ExprIvarRead
+  class ExprIvarRead < ::Data
+    attr_reader name: ::String
+    def self.new: (::String) -> ExprIvarRead
   end
-  class ExprIvarWrite < Data
-    attr_reader name: String
+  class ExprIvarWrite < ::Data
+    attr_reader name: ::String
     attr_reader rhs: expr
-    def self.new: (String, expr) -> ExprIvarWrite
+    def self.new: (::String, expr) -> ExprIvarWrite
   end
-  class ExprSeq < Data
+  class ExprSeq < ::Data
     attr_reader first: expr
     attr_reader second: expr
     def self.new: (expr, expr) -> ExprSeq
   end
-  class ExprBranch < Data
+  class ExprBranch < ::Data
     attr_reader cond: expr
     attr_reader then_branch: expr
     attr_reader else_branch: expr
     def self.new: (expr, expr, expr) -> ExprBranch
   end
-  class ExprLoop < Data
+  class ExprLoop < ::Data
     attr_reader cond: expr
     attr_reader body: expr
     def self.new: (expr, expr) -> ExprLoop
   end
-  class ExprCall < Data
+  class ExprCall < ::Data
     attr_reader recv: option[expr]
-    attr_reader name: String
-    attr_reader args: Array[expr]
+    attr_reader name: ::String
+    attr_reader args: ::Array[expr]
     attr_reader blk: option[expr]
-    def self.new: (option[expr], String, Array[expr], option[expr]) -> ExprCall
+    def self.new: (option[expr], ::String, ::Array[expr], option[expr]) -> ExprCall
   end
-  class ExprMixin < Data
-    attr_reader host: String
-    attr_reader mod: String
-    def self.new: (String, String) -> ExprMixin
+  class ExprMixin < ::Data
+    attr_reader host: ::String
+    attr_reader mod: ::String
+    def self.new: (::String, ::String) -> ExprMixin
   end
-  class ExprSingletonDef < Data
-    attr_reader target: String
-    attr_reader name: String
+  class ExprSingletonDef < ::Data
+    attr_reader target: ::String
+    attr_reader name: ::String
     attr_reader body: expr
-    def self.new: (String, String, expr) -> ExprSingletonDef
+    def self.new: (::String, ::String, expr) -> ExprSingletonDef
   end
-  class ExprSingletonCall < Data
-    attr_reader target: String
-    attr_reader name: String
-    attr_reader args: Array[expr]
-    def self.new: (String, String, Array[expr]) -> ExprSingletonCall
+  class ExprSingletonCall < ::Data
+    attr_reader target: ::String
+    attr_reader name: ::String
+    attr_reader args: ::Array[expr]
+    def self.new: (::String, ::String, ::Array[expr]) -> ExprSingletonCall
   end
-  class ExprConstAlias < Data
-    attr_reader name: String
-    attr_reader target: String
-    def self.new: (String, String) -> ExprConstAlias
+  class ExprConstAlias < ::Data
+    attr_reader name: ::String
+    attr_reader target: ::String
+    def self.new: (::String, ::String) -> ExprConstAlias
   end
-  class ExprAliasMethod < Data
-    attr_reader target: String
-    attr_reader new_name: String
-    attr_reader old_name: String
-    def self.new: (String, String, String) -> ExprAliasMethod
+  class ExprAliasMethod < ::Data
+    attr_reader target: ::String
+    attr_reader new_name: ::String
+    attr_reader old_name: ::String
+    def self.new: (::String, ::String, ::String) -> ExprAliasMethod
   end
-  class ExprExt < Data
-    attr_reader hyps: Array[String]
+  class ExprExt < ::Data
+    attr_reader hyps: ::Array[::String]
     attr_reader recv: option[expr]
-    attr_reader args: Array[expr]
+    attr_reader args: ::Array[expr]
     attr_reader blk: option[expr]
-    def self.new: (Array[String], option[expr], Array[expr], option[expr]) -> ExprExt
+    def self.new: (::Array[::String], option[expr], ::Array[expr], option[expr]) -> ExprExt
   end
-  class ExprGiven < Data
-    attr_reader site: String
+  class ExprGiven < ::Data
+    attr_reader site: ::String
     attr_reader ty: ty
     attr_reader inner: expr
-    def self.new: (String, ty, expr) -> ExprGiven
+    def self.new: (::String, ty, expr) -> ExprGiven
   end
-  class ExprHavocAt < Data
-    attr_reader host: String
-    attr_reader reason: String
-    def self.new: (String, String) -> ExprHavocAt
+  class ExprHavocAt < ::Data
+    attr_reader host: ::String
+    attr_reader reason: ::String
+    def self.new: (::String, ::String) -> ExprHavocAt
   end
-  class ExprHavoc < Data
-    attr_reader reason: String
-    def self.new: (String) -> ExprHavoc
+  class ExprHavoc < ::Data
+    attr_reader reason: ::String
+    def self.new: (::String) -> ExprHavoc
   end
   type chain_rbs = ChainRbsInteger | ChainRbsString | ChainRbsNil | ChainRbsBool | ChainRbsSymbol | ChainRbsUntyped | ChainRbsInst | ChainRbsUnion
-  class ChainRbsInteger < Data
+  class ChainRbsInteger < ::Data
     def self.new: () -> ChainRbsInteger
   end
-  class ChainRbsString < Data
+  class ChainRbsString < ::Data
     def self.new: () -> ChainRbsString
   end
-  class ChainRbsNil < Data
+  class ChainRbsNil < ::Data
     def self.new: () -> ChainRbsNil
   end
-  class ChainRbsBool < Data
+  class ChainRbsBool < ::Data
     def self.new: () -> ChainRbsBool
   end
-  class ChainRbsSymbol < Data
+  class ChainRbsSymbol < ::Data
     def self.new: () -> ChainRbsSymbol
   end
-  class ChainRbsUntyped < Data
+  class ChainRbsUntyped < ::Data
     def self.new: () -> ChainRbsUntyped
   end
-  class ChainRbsInst < Data
-    attr_reader c: String
-    def self.new: (String) -> ChainRbsInst
+  class ChainRbsInst < ::Data
+    attr_reader c: ::String
+    def self.new: (::String) -> ChainRbsInst
   end
-  class ChainRbsUnion < Data
+  class ChainRbsUnion < ::Data
     attr_reader a: chain_rbs
     attr_reader b: chain_rbs
     def self.new: (chain_rbs, chain_rbs) -> ChainRbsUnion
   end
   def self.pair: [A, B] (A, B) -> [A, B]
-  def self.string_eq: (String, String) -> bool
-  def self.program_used_hyps: (program) -> Array[String]
-  def self.list_flat_map_tr_go_at_program_used_hyps_spec_1: (Array[class_def], Array[String]) -> Array[String]
-  def self.list_flat_map_tr_go_at_program_used_hyps_spec_0: (Array[method_def], Array[String]) -> Array[String]
-  def self.expr_used_hyps: (expr) -> Array[String]
-  def self.expr_opt_used_hyps: (option[expr]) -> Array[String]
-  def self.expr_list_used_hyps: (Array[expr]) -> Array[String]
-  def self.list_foldl_at_array_append_list_spec_0: [T0] (nil, Array[T0], Array[T0]) -> Array[T0]
-  def self.list_flat_map_tr_go_at_program_used_hyps_spec_2: (Array[expr], Array[String]) -> Array[String]
-  def self.program_used_sites: (program) -> Array[String]
-  def self.list_flat_map_tr_go_at_program_used_sites_spec_1: (Array[class_def], Array[String]) -> Array[String]
-  def self.list_flat_map_tr_go_at_program_used_sites_spec_0: (Array[method_def], Array[String]) -> Array[String]
-  def self.expr_used_sites: (expr) -> Array[String]
-  def self.expr_opt_used_sites: (option[expr]) -> Array[String]
-  def self.expr_list_used_sites: (Array[expr]) -> Array[String]
-  def self.list_flat_map_tr_go_at_program_used_sites_spec_2: (Array[expr], Array[String]) -> Array[String]
-  def self.chain_dispatch: (String, Array[String], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[String]
+  def self.string_eq: (::String, ::String) -> bool
+  def self.program_used_hyps: (program) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_hyps_spec_1: (::Array[class_def], ::Array[::String]) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_hyps_spec_0: (::Array[method_def], ::Array[::String]) -> ::Array[::String]
+  def self.expr_used_hyps: (expr) -> ::Array[::String]
+  def self.expr_opt_used_hyps: (option[expr]) -> ::Array[::String]
+  def self.expr_list_used_hyps: (::Array[expr]) -> ::Array[::String]
+  def self.list_foldl_at_array_append_list_spec_0: [T0] (nil, ::Array[T0], ::Array[T0]) -> ::Array[T0]
+  def self.list_flat_map_tr_go_at_program_used_hyps_spec_2: (::Array[expr], ::Array[::String]) -> ::Array[::String]
+  def self.program_used_sites: (program) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_sites_spec_1: (::Array[class_def], ::Array[::String]) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_sites_spec_0: (::Array[method_def], ::Array[::String]) -> ::Array[::String]
+  def self.expr_used_sites: (expr) -> ::Array[::String]
+  def self.expr_opt_used_sites: (option[expr]) -> ::Array[::String]
+  def self.expr_list_used_sites: (::Array[expr]) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_sites_spec_2: (::Array[expr], ::Array[::String]) -> ::Array[::String]
+  def self.chain_dispatch: (::String, ::Array[::String], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, ::String) -> option[::String]
   def self.sigfactory_core_ruby_check_literal_expr_ty: (expr) -> option[ty]
-  def self.chain_derive_ivar: (Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[chain_rbs]
-  def self.infer_ivar_type: (Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[Array[ty]]
+  def self.chain_derive_ivar: (::Array[::String], ^(expr) -> option[ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, ::String) -> option[chain_rbs]
+  def self.infer_ivar_type: (::Array[::String], ^(expr) -> option[ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, ::String) -> option[::Array[ty]]
   def self.program_has_havoc: (program) -> bool
-  def self.list_any_at_program_has_havoc_spec_1: (Array[class_def]) -> bool
-  def self.list_any_at_program_has_havoc_spec_0: (Array[method_def]) -> bool
+  def self.list_any_at_program_has_havoc_spec_1: (::Array[class_def]) -> bool
+  def self.list_any_at_program_has_havoc_spec_0: (::Array[method_def]) -> bool
   def self.expr_has_havoc: (expr) -> bool
   def self.expr_opt_has_havoc: (option[expr]) -> bool
-  def self.expr_list_has_havoc: (Array[expr]) -> bool
-  def self.list_any_at_program_has_havoc_spec_2: (Array[expr]) -> bool
-  def self.program_hyps_in: (Array[String], program) -> bool
-  def self.list_all_at_program_hyps_in_spec_1: (Array[String], Array[class_def]) -> bool
-  def self.list_all_at_program_hyps_in_spec_0: (Array[String], Array[method_def]) -> bool
-  def self.expr_hyps_in: (Array[String], expr) -> bool
-  def self.list_elem_at_expr_hyps_in_spec_0: (String, Array[String]) -> bool
-  def self.list_all_at_expr_hyps_in_spec_1: (Array[String], Array[String]) -> bool
-  def self.expr_opt_hyps_in: (Array[String], option[expr]) -> bool
-  def self.expr_list_hyps_in: (Array[String], Array[expr]) -> bool
-  def self.list_all_at_program_hyps_in_spec_2: (Array[String], Array[expr]) -> bool
-  def self.program_reach_closed: (^(String, String) -> bool, ^(String, String) -> bool, String, program) -> bool
-  def self.list_all_at_program_reach_closed_spec_1: (^(String, String) -> bool, ^(String, String) -> bool, String, bool, Array[class_def]) -> bool
-  def self.list_all_at_program_reach_closed_spec_0: (^(String, String) -> bool, ^(String, String) -> bool, String, Array[method_def]) -> bool
-  def self.expr_mixins_closed: (^(String, String) -> bool, ^(String, String) -> bool, String, expr) -> bool
-  def self.expr_opt_mixins_closed: (^(String, String) -> bool, ^(String, String) -> bool, String, option[expr]) -> bool
-  def self.expr_list_mixins_closed: (^(String, String) -> bool, ^(String, String) -> bool, String, Array[expr]) -> bool
-  def self.list_all_at_program_reach_closed_spec_2: (^(String, String) -> bool, ^(String, String) -> bool, String, Array[expr]) -> bool
+  def self.expr_list_has_havoc: (::Array[expr]) -> bool
+  def self.list_any_at_program_has_havoc_spec_2: (::Array[expr]) -> bool
+  def self.program_hyps_in: (::Array[::String], program) -> bool
+  def self.list_all_at_program_hyps_in_spec_1: (::Array[::String], ::Array[class_def]) -> bool
+  def self.list_all_at_program_hyps_in_spec_0: (::Array[::String], ::Array[method_def]) -> bool
+  def self.expr_hyps_in: (::Array[::String], expr) -> bool
+  def self.list_elem_at_expr_hyps_in_spec_0: (::String, ::Array[::String]) -> bool
+  def self.list_all_at_expr_hyps_in_spec_1: (::Array[::String], ::Array[::String]) -> bool
+  def self.expr_opt_hyps_in: (::Array[::String], option[expr]) -> bool
+  def self.expr_list_hyps_in: (::Array[::String], ::Array[expr]) -> bool
+  def self.list_all_at_program_hyps_in_spec_2: (::Array[::String], ::Array[expr]) -> bool
+  def self.program_reach_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, program) -> bool
+  def self.list_all_at_program_reach_closed_spec_1: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, bool, ::Array[class_def]) -> bool
+  def self.list_all_at_program_reach_closed_spec_0: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[method_def]) -> bool
+  def self.expr_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, expr) -> bool
+  def self.expr_opt_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, option[expr]) -> bool
+  def self.expr_list_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[expr]) -> bool
+  def self.list_all_at_program_reach_closed_spec_2: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[expr]) -> bool
   def self.expr_ty_with_given: (^(expr) -> option[ty], expr) -> option[ty]
   def self.inst_decidable_eq_ty: (ty, ty) -> bool
   def self.inst_decidable_eq_ty_dec_eq: (ty, ty) -> bool
-  def self.program_writes_reachable: (^(String, String) -> bool, String, String, program) -> Array[expr]
-  def self.list_filter_tr_loop_at_program_writes_reachable_spec_1: (^(String, String) -> bool, String, Array[class_def], Array[class_def]) -> Array[class_def]
-  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_2: (String, Array[class_def], Array[expr]) -> Array[expr]
-  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_0: (String, Array[method_def], Array[expr]) -> Array[expr]
-  def self.expr_writes_to: (String, expr) -> Array[expr]
-  def self.expr_opt_writes_to: (String, option[expr]) -> Array[expr]
-  def self.expr_list_writes_to: (String, Array[expr]) -> Array[expr]
-  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_3: (String, Array[expr], Array[expr]) -> Array[expr]
-  def self.map_option: [T0, T1] (nil, nil, ^(T0) -> option[T1], Array[T0]) -> option[Array[T1]]
-  def self.chain_of_union: (Array[ty]) -> chain_rbs
+  def self.program_writes_reachable: (^(::String, ::String) -> bool, ::String, ::String, program) -> ::Array[expr]
+  def self.list_filter_tr_loop_at_program_writes_reachable_spec_1: (^(::String, ::String) -> bool, ::String, ::Array[class_def], ::Array[class_def]) -> ::Array[class_def]
+  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_2: (::String, ::Array[class_def], ::Array[expr]) -> ::Array[expr]
+  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_0: (::String, ::Array[method_def], ::Array[expr]) -> ::Array[expr]
+  def self.expr_writes_to: (::String, expr) -> ::Array[expr]
+  def self.expr_opt_writes_to: (::String, option[expr]) -> ::Array[expr]
+  def self.expr_list_writes_to: (::String, ::Array[expr]) -> ::Array[expr]
+  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_3: (::String, ::Array[expr], ::Array[expr]) -> ::Array[expr]
+  def self.map_option: [T0, T1] (nil, nil, ^(T0) -> option[T1], ::Array[T0]) -> option[::Array[T1]]
+  def self.chain_of_union: (::Array[ty]) -> chain_rbs
   def self.chain_of_ty: (ty) -> chain_rbs
-  def self.chain_emit: (option[chain_rbs]) -> option[String]
+  def self.chain_emit: (option[chain_rbs]) -> option[::String]
   def self.chain_rbs_resolved: (chain_rbs) -> bool
-  def self.chain_rbs_render: (chain_rbs) -> String
-  def self.chain_derive_result: (Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[chain_rbs]
-  def self.infer_result_type: (Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[Array[ty]]
-  def self.infer_result_type_fuel: (Integer, Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[Array[ty]]
-  def self.program_aliases_outside: (^(String, String) -> bool, String, program) -> bool
-  def self.list_all_at_program_aliases_outside_spec_1: (^(String, String) -> bool, String, Array[class_def]) -> bool
-  def self.list_all_at_program_aliases_outside_spec_0: (^(String, String) -> bool, String, Array[method_def]) -> bool
-  def self.expr_aliases_outside: (^(String, String) -> bool, String, expr) -> bool
-  def self.expr_opt_aliases_outside: (^(String, String) -> bool, String, option[expr]) -> bool
-  def self.expr_list_aliases_outside: (^(String, String) -> bool, String, Array[expr]) -> bool
-  def self.list_all_at_program_aliases_outside_spec_2: (^(String, String) -> bool, String, Array[expr]) -> bool
-  def self.program_unique_method_body: (^(String, String) -> bool, String, String, program) -> option[expr]
-  def self.program_reachable_defs: (^(String, String) -> bool, String, String, program) -> Array[[String, expr]]
-  def self.list_flat_map_tr_go_at_program_reachable_defs_spec_2: (String, Array[class_def], Array[[String, expr]]) -> Array[[String, expr]]
-  def self.list_filter_tr_loop_at_program_reachable_defs_spec_0: (String, Array[method_def], Array[method_def]) -> Array[method_def]
-  def self.list_map_tr_loop_at_program_reachable_defs_spec_1: (class_def, Array[method_def], Array[[String, expr]]) -> Array[[String, expr]]
-  def self.infer_expr_result_ty: (Integer, Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, expr) -> option[Array[ty]]
+  def self.chain_rbs_render: (chain_rbs) -> ::String
+  def self.chain_derive_result: (::Array[::String], ^(expr) -> option[ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, ::String) -> option[chain_rbs]
+  def self.infer_result_type: (::Array[::String], ^(expr) -> option[ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, ::String) -> option[::Array[ty]]
+  def self.infer_result_type_fuel: (::Integer, ::Array[::String], ^(expr) -> option[ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, ::String) -> option[::Array[ty]]
+  def self.program_aliases_outside: (^(::String, ::String) -> bool, ::String, program) -> bool
+  def self.list_all_at_program_aliases_outside_spec_1: (^(::String, ::String) -> bool, ::String, ::Array[class_def]) -> bool
+  def self.list_all_at_program_aliases_outside_spec_0: (^(::String, ::String) -> bool, ::String, ::Array[method_def]) -> bool
+  def self.expr_aliases_outside: (^(::String, ::String) -> bool, ::String, expr) -> bool
+  def self.expr_opt_aliases_outside: (^(::String, ::String) -> bool, ::String, option[expr]) -> bool
+  def self.expr_list_aliases_outside: (^(::String, ::String) -> bool, ::String, ::Array[expr]) -> bool
+  def self.list_all_at_program_aliases_outside_spec_2: (^(::String, ::String) -> bool, ::String, ::Array[expr]) -> bool
+  def self.program_unique_method_body: (^(::String, ::String) -> bool, ::String, ::String, program) -> option[expr]
+  def self.program_reachable_defs: (^(::String, ::String) -> bool, ::String, ::String, program) -> ::Array[[::String, expr]]
+  def self.list_flat_map_tr_go_at_program_reachable_defs_spec_2: (::String, ::Array[class_def], ::Array[[::String, expr]]) -> ::Array[[::String, expr]]
+  def self.list_filter_tr_loop_at_program_reachable_defs_spec_0: (::String, ::Array[method_def], ::Array[method_def]) -> ::Array[method_def]
+  def self.list_map_tr_loop_at_program_reachable_defs_spec_1: (class_def, ::Array[method_def], ::Array[[::String, expr]]) -> ::Array[[::String, expr]]
+  def self.infer_expr_result_ty: (::Integer, ::Array[::String], ^(expr) -> option[ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, program, ::String, expr) -> option[::Array[ty]]
 end

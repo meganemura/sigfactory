@@ -7,6 +7,11 @@ def label (available : Bool) : String := if available then "available" else "sol
 def Not (n : Nat) : Nat := n - 1
 def left (n : Nat) : Nat := Not n
 
+structure Array where
+  n : Nat
+def basket : List Nat := []
+def count (a : Array) : Nat := a.n
+
 end Shop
 
 def main : IO Unit := do
@@ -16,3 +21,4 @@ def main : IO Unit := do
   IO.println (Shop.label false)
   IO.println (Shop.label true)
   IO.println (Shop.left 7)
+  IO.println Shop.basket

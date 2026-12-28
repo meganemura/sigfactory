@@ -2,42 +2,42 @@
 # Generated from Lean. Do not edit.
 
 module DerivedCore
-  Some = Data.define(:value)
-  None = Data.define()
-  Program = Data.define(:classes, :top_level)
-  ClassDef = Data.define(:name, :superclass, :methods)
-  MethodDef = Data.define(:name, :body)
-  TyInt = Data.define()
-  TyStr = Data.define()
-  TyNil = Data.define()
-  TyBool = Data.define()
-  TySym = Data.define()
-  TyNamed = Data.define(:c)
-  TyUntyped = Data.define()
-  ExprLit = Data.define(:t)
-  ExprIvarRead = Data.define(:name)
-  ExprIvarWrite = Data.define(:name, :rhs)
-  ExprSeq = Data.define(:first, :second)
-  ExprBranch = Data.define(:cond, :then_branch, :else_branch)
-  ExprLoop = Data.define(:cond, :body)
-  ExprCall = Data.define(:recv, :name, :args, :blk)
-  ExprMixin = Data.define(:host, :mod)
-  ExprSingletonDef = Data.define(:target, :name, :body)
-  ExprSingletonCall = Data.define(:target, :name, :args)
-  ExprConstAlias = Data.define(:name, :target)
-  ExprAliasMethod = Data.define(:target, :new_name, :old_name)
-  ExprExt = Data.define(:hyps, :recv, :args, :blk)
-  ExprGiven = Data.define(:site, :ty, :inner)
-  ExprHavocAt = Data.define(:host, :reason)
-  ExprHavoc = Data.define(:reason)
-  ChainRbsInteger = Data.define()
-  ChainRbsString = Data.define()
-  ChainRbsNil = Data.define()
-  ChainRbsBool = Data.define()
-  ChainRbsSymbol = Data.define()
-  ChainRbsUntyped = Data.define()
-  ChainRbsInst = Data.define(:c)
-  ChainRbsUnion = Data.define(:a, :b)
+  Some = ::Data.define(:value)
+  None = ::Data.define()
+  Program = ::Data.define(:classes, :top_level)
+  ClassDef = ::Data.define(:name, :superclass, :methods)
+  MethodDef = ::Data.define(:name, :body)
+  TyInt = ::Data.define()
+  TyStr = ::Data.define()
+  TyNil = ::Data.define()
+  TyBool = ::Data.define()
+  TySym = ::Data.define()
+  TyNamed = ::Data.define(:c)
+  TyUntyped = ::Data.define()
+  ExprLit = ::Data.define(:t)
+  ExprIvarRead = ::Data.define(:name)
+  ExprIvarWrite = ::Data.define(:name, :rhs)
+  ExprSeq = ::Data.define(:first, :second)
+  ExprBranch = ::Data.define(:cond, :then_branch, :else_branch)
+  ExprLoop = ::Data.define(:cond, :body)
+  ExprCall = ::Data.define(:recv, :name, :args, :blk)
+  ExprMixin = ::Data.define(:host, :mod)
+  ExprSingletonDef = ::Data.define(:target, :name, :body)
+  ExprSingletonCall = ::Data.define(:target, :name, :args)
+  ExprConstAlias = ::Data.define(:name, :target)
+  ExprAliasMethod = ::Data.define(:target, :new_name, :old_name)
+  ExprExt = ::Data.define(:hyps, :recv, :args, :blk)
+  ExprGiven = ::Data.define(:site, :ty, :inner)
+  ExprHavocAt = ::Data.define(:host, :reason)
+  ExprHavoc = ::Data.define(:reason)
+  ChainRbsInteger = ::Data.define()
+  ChainRbsString = ::Data.define()
+  ChainRbsNil = ::Data.define()
+  ChainRbsBool = ::Data.define()
+  ChainRbsSymbol = ::Data.define()
+  ChainRbsUntyped = ::Data.define()
+  ChainRbsInst = ::Data.define(:c)
+  ChainRbsUnion = ::Data.define(:a, :b)
   def self.pair(first, second)
     [first, second]
   end
@@ -48,7 +48,7 @@ module DerivedCore
   def self.program_used_hyps(p_1)
     v_2 = p_1.classes
     v_3 = 0
-    v_4 = Array.new
+    v_4 = ::Array.new
     v_5 = self.list_flat_map_tr_go_at_program_used_hyps_spec_1(v_2, v_4)
     v_6 = p_1.top_level
     v_7 = self.list_flat_map_tr_go_at_program_used_hyps_spec_2(v_6, v_4)
@@ -58,30 +58,30 @@ module DerivedCore
 
   def self.list_flat_map_tr_go_at_program_used_hyps_spec_1(a_1, a_2)
     case a_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = a_2
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = head_4.methods
       v_7 = 0
-      v_8 = Array.new
+      v_8 = ::Array.new
       v_9 = self.list_flat_map_tr_go_at_program_used_hyps_spec_0(v_6, v_8)
       v_10 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_9)
       v_11 = self.list_flat_map_tr_go_at_program_used_hyps_spec_1(tail_5, v_10)
       v_11
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_used_hyps_spec_0(a_1, a_2)
     case a_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = a_2
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = head_4.body
@@ -90,7 +90,7 @@ module DerivedCore
       v_9 = self.list_flat_map_tr_go_at_program_used_hyps_spec_0(tail_5, v_8)
       v_9
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -169,7 +169,7 @@ module DerivedCore
       v_55 = [v_53] + v_54
       v_55
     else
-      v_56 = Array.new
+      v_56 = ::Array.new
       v_56
     end
   end
@@ -177,23 +177,23 @@ module DerivedCore
   def self.expr_opt_used_hyps(x_1)
     case x_1
     when None
-      v_2 = Array.new
+      v_2 = ::Array.new
       v_2
     when Some
       val_3 = x_1.value
       v_4 = self.expr_used_hyps(val_3)
       v_4
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_used_hyps(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
-      v_2 = Array.new
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_2 = ::Array.new
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = self.expr_used_hyps(head_3)
@@ -201,31 +201,31 @@ module DerivedCore
       v_7 = v_5 + v_6
       v_7
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_foldl_at_array_append_list_spec_0(v_1, x_2, x_3)
     case x_3
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       x_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_3.first
       tail_5 = x_3.drop(1)
       v_6 = x_2 + [head_4]
       v_7 = self.list_foldl_at_array_append_list_spec_0(v_1, v_6, tail_5)
       v_7
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_used_hyps_spec_2(a_1, a_2)
     case a_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = a_2
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = self.expr_used_hyps(head_4)
@@ -233,14 +233,14 @@ module DerivedCore
       v_8 = self.list_flat_map_tr_go_at_program_used_hyps_spec_2(tail_5, v_7)
       v_8
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.program_used_sites(p_1)
     v_2 = p_1.classes
     v_3 = 0
-    v_4 = Array.new
+    v_4 = ::Array.new
     v_5 = self.list_flat_map_tr_go_at_program_used_sites_spec_1(v_2, v_4)
     v_6 = p_1.top_level
     v_7 = self.list_flat_map_tr_go_at_program_used_sites_spec_2(v_6, v_4)
@@ -250,30 +250,30 @@ module DerivedCore
 
   def self.list_flat_map_tr_go_at_program_used_sites_spec_1(a_1, a_2)
     case a_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = a_2
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = head_4.methods
       v_7 = 0
-      v_8 = Array.new
+      v_8 = ::Array.new
       v_9 = self.list_flat_map_tr_go_at_program_used_sites_spec_0(v_6, v_8)
       v_10 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_9)
       v_11 = self.list_flat_map_tr_go_at_program_used_sites_spec_1(tail_5, v_10)
       v_11
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_used_sites_spec_0(a_1, a_2)
     case a_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = a_2
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = head_4.body
@@ -282,7 +282,7 @@ module DerivedCore
       v_9 = self.list_flat_map_tr_go_at_program_used_sites_spec_0(tail_5, v_8)
       v_9
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -359,7 +359,7 @@ module DerivedCore
       v_53 = [site_49] + v_52
       v_53
     else
-      v_54 = Array.new
+      v_54 = ::Array.new
       v_54
     end
   end
@@ -367,23 +367,23 @@ module DerivedCore
   def self.expr_opt_used_sites(x_1)
     case x_1
     when None
-      v_2 = Array.new
+      v_2 = ::Array.new
       v_2
     when Some
       val_3 = x_1.value
       v_4 = self.expr_used_sites(val_3)
       v_4
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_used_sites(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
-      v_2 = Array.new
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_2 = ::Array.new
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = self.expr_used_sites(head_3)
@@ -391,16 +391,16 @@ module DerivedCore
       v_7 = v_5 + v_6
       v_7
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_used_sites_spec_2(a_1, a_2)
     case a_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = a_2
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = self.expr_used_sites(head_4)
@@ -408,7 +408,7 @@ module DerivedCore
       v_8 = self.list_flat_map_tr_go_at_program_used_sites_spec_2(tail_5, v_7)
       v_8
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -431,7 +431,7 @@ module DerivedCore
         v_17 = self.chain_emit(v_16)
         v_17
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when true
       v_18 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
@@ -439,7 +439,7 @@ module DerivedCore
       v_20 = self.chain_emit(v_19)
       v_20
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -461,7 +461,7 @@ module DerivedCore
           v_8 = None.new
           v_8
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
         v_9 = Some.new(t_2)
@@ -490,7 +490,7 @@ module DerivedCore
       v_12 = Some.new(v_11)
       v_12
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -528,25 +528,25 @@ module DerivedCore
               v_22 = Some.new(v_21)
               v_22
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         when true
           v_23 = None.new
           v_23
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when true
       v_24 = None.new
       v_24
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -561,16 +561,16 @@ module DerivedCore
     when true
       v_3
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_any_at_program_has_havoc_spec_1(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_2 = false
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = head_3.methods
@@ -582,19 +582,19 @@ module DerivedCore
       when true
         v_6
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_any_at_program_has_havoc_spec_0(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_2 = false
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = head_3.body
@@ -606,10 +606,10 @@ module DerivedCore
       when true
         v_6
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -623,7 +623,7 @@ module DerivedCore
       when true
         v_5
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     end
     case x_1
@@ -651,12 +651,12 @@ module DerivedCore
         when true
           v_16
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       when true
         v_15
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
       cond_18 = x_1.cond
@@ -678,12 +678,12 @@ module DerivedCore
         when true
           v_25
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       when true
         v_24
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
       target_27 = x_1.target
@@ -713,12 +713,12 @@ module DerivedCore
         when true
           v_40
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       when true
         v_39
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
       site_42 = x_1.site
@@ -746,16 +746,16 @@ module DerivedCore
       v_4 = self.expr_has_havoc(val_3)
       v_4
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_has_havoc(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_2 = false
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = self.expr_has_havoc(head_3)
@@ -766,19 +766,19 @@ module DerivedCore
       when true
         v_5
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_any_at_program_has_havoc_spec_2(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_2 = false
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = self.expr_has_havoc(head_3)
@@ -789,10 +789,10 @@ module DerivedCore
       when true
         v_5
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -807,16 +807,16 @@ module DerivedCore
       v_6 = self.list_all_at_program_hyps_in_spec_2(v_1, v_5)
       v_6
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_hyps_in_spec_1(v_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = true
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = head_4.methods
@@ -828,19 +828,19 @@ module DerivedCore
         v_8 = self.list_all_at_program_hyps_in_spec_1(v_1, tail_5)
         v_8
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_hyps_in_spec_0(v_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = true
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = head_4.body
@@ -852,10 +852,10 @@ module DerivedCore
         v_8 = self.list_all_at_program_hyps_in_spec_0(v_1, tail_5)
         v_8
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -869,7 +869,7 @@ module DerivedCore
         v_7 = self.expr_hyps_in(v_1, e2_5)
         v_7
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     end
     case x_2
@@ -899,10 +899,10 @@ module DerivedCore
           v_18 = self.expr_hyps_in(v_1, else_branch_15)
           v_18
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
       cond_19 = x_2.cond
@@ -926,10 +926,10 @@ module DerivedCore
           v_27 = self.expr_opt_hyps_in(v_1, blk_24)
           v_27
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
       target_28 = x_2.target
@@ -966,13 +966,13 @@ module DerivedCore
             v_43 = self.expr_opt_hyps_in(v_1, blk_39)
             v_43
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
       site_44 = x_2.site
@@ -987,7 +987,7 @@ module DerivedCore
         v_49 = self.expr_hyps_in(v_1, inner_46)
         v_49
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
       v_50 = true
@@ -997,10 +997,10 @@ module DerivedCore
 
   def self.list_elem_at_expr_hyps_in_spec_0(a_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = false
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = string_eq(a_1, head_4)
@@ -1012,19 +1012,19 @@ module DerivedCore
       when true
         v_7
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_expr_hyps_in_spec_1(v_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = true
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = self.list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
@@ -1035,10 +1035,10 @@ module DerivedCore
         v_7 = self.list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
         v_7
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1052,16 +1052,16 @@ module DerivedCore
       v_5 = self.expr_hyps_in(v_1, val_4)
       v_5
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_hyps_in(v_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = true
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = self.expr_hyps_in(v_1, head_4)
@@ -1072,19 +1072,19 @@ module DerivedCore
         v_7 = self.expr_list_hyps_in(v_1, tail_5)
         v_7
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_hyps_in_spec_2(v_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_3 = true
       v_3
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = self.expr_hyps_in(v_1, head_4)
@@ -1095,10 +1095,10 @@ module DerivedCore
         v_7 = self.list_all_at_program_hyps_in_spec_2(v_1, tail_5)
         v_7
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1145,37 +1145,37 @@ module DerivedCore
                   v_18 = self.list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, v_17)
                   v_18
                 else
-                  raise ArgumentError, "invalid constructor"
+                  ::Kernel.raise ::ArgumentError, "invalid constructor"
                 end
               else
-                raise ArgumentError, "invalid constructor"
+                ::Kernel.raise ::ArgumentError, "invalid constructor"
               end
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         when true
           v_19 = false
           v_19
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_4, x_5)
     case x_5
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_6 = true
       v_6
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_7 = x_5.first
       tail_8 = x_5.drop(1)
       block_9 = lambda do ||
@@ -1188,7 +1188,7 @@ module DerivedCore
           v_12 = self.list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_4, tail_8)
           v_12
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       end
       block_13 = lambda do |v_14|
@@ -1212,10 +1212,10 @@ module DerivedCore
               when true
                 block_9.call()
               else
-                raise ArgumentError, "invalid constructor"
+                ::Kernel.raise ::ArgumentError, "invalid constructor"
               end
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           end
           block_21 = lambda do ||
@@ -1226,7 +1226,7 @@ module DerivedCore
             when true
               block_17.call()
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           end
           v_23 = head_7.name
@@ -1239,15 +1239,15 @@ module DerivedCore
             when true
               block_17.call()
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           when true
             block_21.call()
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       end
       block_25 = lambda do ||
@@ -1259,7 +1259,7 @@ module DerivedCore
         when true
           block_13.call(v_27)
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       end
       v_28 = head_7.name
@@ -1272,24 +1272,24 @@ module DerivedCore
         when true
           block_13.call(v_4)
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       when true
         block_25.call()
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, x_4)
     case x_4
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_5 = true
       v_5
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
       v_8 = head_6.body
@@ -1301,10 +1301,10 @@ module DerivedCore
         v_10 = self.list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, tail_7)
         v_10
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1318,7 +1318,7 @@ module DerivedCore
         v_9 = self.expr_mixins_closed(reach_1, sub_2, c_3, e2_7)
         v_9
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     end
     case x_4
@@ -1348,10 +1348,10 @@ module DerivedCore
           v_20 = self.expr_mixins_closed(reach_1, sub_2, c_3, else_branch_17)
           v_20
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
       cond_21 = x_4.cond
@@ -1375,10 +1375,10 @@ module DerivedCore
           v_29 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, blk_26)
           v_29
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprMixin
       host_30 = x_4.host
@@ -1393,7 +1393,7 @@ module DerivedCore
           v_35 = sub_2.call(c_3, host_30)
           v_35
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       end
       v_36 = reach_1.call(c_3, host_30)
@@ -1408,10 +1408,10 @@ module DerivedCore
         when true
           block_32.call()
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
       target_38 = x_4.target
@@ -1444,15 +1444,15 @@ module DerivedCore
             when true
               v_52
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           when true
             v_51
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       end
       v_53 = reach_1.call(c_3, name_46)
@@ -1468,13 +1468,13 @@ module DerivedCore
           v_57 = v_54
           block_48.call(v_57)
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       when true
         v_58 = v_53
         block_48.call(v_58)
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprExt
       hyps_59 = x_4.hyps
@@ -1494,10 +1494,10 @@ module DerivedCore
           v_65 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, blk_62)
           v_65
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
       site_66 = x_4.site
@@ -1517,7 +1517,7 @@ module DerivedCore
         v_74 = false
         v_74
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
       v_75 = true
@@ -1535,16 +1535,16 @@ module DerivedCore
       v_7 = self.expr_mixins_closed(reach_1, sub_2, c_3, val_6)
       v_7
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_mixins_closed(reach_1, sub_2, c_3, x_4)
     case x_4
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_5 = true
       v_5
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
       v_8 = self.expr_mixins_closed(reach_1, sub_2, c_3, head_6)
@@ -1555,19 +1555,19 @@ module DerivedCore
         v_9 = self.expr_list_mixins_closed(reach_1, sub_2, c_3, tail_7)
         v_9
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, x_4)
     case x_4
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_5 = true
       v_5
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
       v_8 = self.expr_mixins_closed(reach_1, sub_2, c_3, head_6)
@@ -1578,10 +1578,10 @@ module DerivedCore
         v_9 = self.list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, tail_7)
         v_9
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1602,7 +1602,7 @@ module DerivedCore
         v_10 = None.new
         v_10
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
       v_11 = expr_ty_1.call(x_2)
@@ -1649,7 +1649,7 @@ module DerivedCore
         v_17 = v_16
         v_17
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when TyStr
       case x_2
@@ -1721,16 +1721,16 @@ module DerivedCore
         v_44
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.program_writes_reachable(reach_1, c_2, x_3, p_4)
     v_5 = p_4.classes
-    v_6 = Array.new
+    v_6 = ::Array.new
     v_7 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
     v_8 = 0
-    v_9 = Array.new
+    v_9 = ::Array.new
     v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_3, v_7, v_9)
     v_11 = p_4.top_level
     v_12 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_3, v_11, v_9)
@@ -1740,10 +1740,10 @@ module DerivedCore
 
   def self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, a_3, a_4)
     case a_3
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_5 = a_4.reverse
       v_5
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = a_3.first
       tail_7 = a_3.drop(1)
       v_8 = head_6.name
@@ -1757,39 +1757,39 @@ module DerivedCore
         v_12 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, tail_7, v_11)
         v_12
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_1, a_2, a_3)
     case a_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = a_3
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = head_5.methods
       v_8 = 0
-      v_9 = Array.new
+      v_9 = ::Array.new
       v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, v_7, v_9)
       v_11 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_10)
       v_12 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_1, tail_6, v_11)
       v_12
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, a_2, a_3)
     case a_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = a_3
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = head_5.body
@@ -1798,7 +1798,7 @@ module DerivedCore
       v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, tail_6, v_9)
       v_10
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -1823,7 +1823,7 @@ module DerivedCore
         v_14 = [rhs_10] + rest_11
         v_14
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSeq
       first_15 = x_2.first
@@ -1878,7 +1878,7 @@ module DerivedCore
       v_52 = self.expr_writes_to(x_1, inner_51)
       v_52
     else
-      v_53 = Array.new
+      v_53 = ::Array.new
       v_53
     end
   end
@@ -1886,22 +1886,22 @@ module DerivedCore
   def self.expr_opt_writes_to(x_1, x_2)
     case x_2
     when None
-      v_3 = Array.new
+      v_3 = ::Array.new
       v_3
     when Some
       val_4 = x_2.value
       v_5 = self.expr_writes_to(x_1, val_4)
       v_5
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_writes_to(x_1, x_2)
     case x_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       x_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_2.first
       tail_4 = x_2.drop(1)
       v_5 = self.expr_writes_to(x_1, head_3)
@@ -1909,16 +1909,16 @@ module DerivedCore
       v_7 = v_5 + v_6
       v_7
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_1, a_2, a_3)
     case a_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = a_3
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = self.expr_writes_to(x_1, head_5)
@@ -1926,17 +1926,17 @@ module DerivedCore
       v_9 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_1, tail_6, v_8)
       v_9
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.map_option(v_1, v_2, f_3, x_4)
     case x_4
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
-      v_5 = Array.new
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_5 = ::Array.new
       v_6 = Some.new(v_5)
       v_6
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_7 = x_4.first
       tail_8 = x_4.drop(1)
       v_9 = f_3.call(head_7)
@@ -1959,20 +1959,20 @@ module DerivedCore
         v_16
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.chain_of_union(x_1)
     case x_1
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_2 = ChainRbsUntyped.new()
       v_2
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       case tail_4
-      when ->(xs) { xs.is_a?(Array) && xs.empty? }
+      when ->(xs) { xs.is_a?(::Array) && xs.empty? }
         v_5 = self.chain_of_ty(head_3)
         v_5
       else
@@ -1982,7 +1982,7 @@ module DerivedCore
         v_8
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2011,7 +2011,7 @@ module DerivedCore
       v_9 = ChainRbsUntyped.new()
       v_9
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2032,10 +2032,10 @@ module DerivedCore
         v_7 = Some.new(v_6)
         v_7
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2059,7 +2059,7 @@ module DerivedCore
         v_8 = self.chain_rbs_resolved(b_6)
         v_8
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
       v_9 = true
@@ -2102,7 +2102,7 @@ module DerivedCore
       v_17 = v_15 + v_16
       v_17
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2118,7 +2118,7 @@ module DerivedCore
       v_12 = Some.new(v_11)
       v_12
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2168,28 +2168,28 @@ module DerivedCore
                 v_22 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, val_21)
                 v_22
               else
-                raise ArgumentError, "invalid constructor"
+                ::Kernel.raise ::ArgumentError, "invalid constructor"
               end
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           when true
             v_23 = None.new
             v_23
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when true
       v_24 = None.new
       v_24
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2204,16 +2204,16 @@ module DerivedCore
       v_7 = self.list_all_at_program_aliases_outside_spec_2(reach_1, c_2, v_6)
       v_7
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_aliases_outside_spec_1(reach_1, c_2, x_3)
     case x_3
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = true
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
       v_7 = head_5.methods
@@ -2225,19 +2225,19 @@ module DerivedCore
         v_9 = self.list_all_at_program_aliases_outside_spec_1(reach_1, c_2, tail_6)
         v_9
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_aliases_outside_spec_0(reach_1, c_2, x_3)
     case x_3
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = true
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
       v_7 = head_5.body
@@ -2249,10 +2249,10 @@ module DerivedCore
         v_9 = self.list_all_at_program_aliases_outside_spec_0(reach_1, c_2, tail_6)
         v_9
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2266,7 +2266,7 @@ module DerivedCore
         v_8 = self.expr_aliases_outside(reach_1, c_2, e2_6)
         v_8
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     end
     case x_3
@@ -2296,10 +2296,10 @@ module DerivedCore
           v_19 = self.expr_aliases_outside(reach_1, c_2, else_branch_16)
           v_19
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
       cond_20 = x_3.cond
@@ -2323,10 +2323,10 @@ module DerivedCore
           v_28 = self.expr_opt_aliases_outside(reach_1, c_2, blk_25)
           v_28
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
       target_29 = x_3.target
@@ -2353,7 +2353,7 @@ module DerivedCore
         v_42 = false
         v_42
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprExt
       hyps_43 = x_3.hyps
@@ -2373,10 +2373,10 @@ module DerivedCore
           v_49 = self.expr_opt_aliases_outside(reach_1, c_2, blk_46)
           v_49
         else
-          raise ArgumentError, "invalid constructor"
+          ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
       site_50 = x_3.site
@@ -2400,16 +2400,16 @@ module DerivedCore
       v_6 = self.expr_aliases_outside(reach_1, c_2, val_5)
       v_6
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.expr_list_aliases_outside(reach_1, c_2, x_3)
     case x_3
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = true
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
       v_7 = self.expr_aliases_outside(reach_1, c_2, head_5)
@@ -2420,19 +2420,19 @@ module DerivedCore
         v_8 = self.expr_list_aliases_outside(reach_1, c_2, tail_6)
         v_8
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_all_at_program_aliases_outside_spec_2(reach_1, c_2, x_3)
     case x_3
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = true
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
       v_7 = self.expr_aliases_outside(reach_1, c_2, head_5)
@@ -2443,25 +2443,25 @@ module DerivedCore
         v_8 = self.list_all_at_program_aliases_outside_spec_2(reach_1, c_2, tail_6)
         v_8
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.program_unique_method_body(reach_1, c_2, m_3, p_4)
     v_5 = self.program_reachable_defs(reach_1, c_2, m_3, p_4)
     case v_5
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = v_5.first
       tail_7 = v_5.drop(1)
       case head_6
-      when Array
+      when ::Array
         fst_8 = head_6.fetch(0)
         snd_9 = head_6.fetch(1)
         case tail_7
-        when ->(xs) { xs.is_a?(Array) && xs.empty? }
+        when ->(xs) { xs.is_a?(::Array) && xs.empty? }
           v_10 = string_eq(fst_8, c_2)
           v_11 = v_10
           case v_11
@@ -2472,14 +2472,14 @@ module DerivedCore
             v_13 = Some.new(snd_9)
             v_13
           else
-            raise ArgumentError, "invalid constructor"
+            ::Kernel.raise ::ArgumentError, "invalid constructor"
           end
         else
           v_14 = None.new
           v_14
         end
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
       v_15 = None.new
@@ -2489,41 +2489,41 @@ module DerivedCore
 
   def self.program_reachable_defs(reach_1, c_2, m_3, p_4)
     v_5 = p_4.classes
-    v_6 = Array.new
+    v_6 = ::Array.new
     v_7 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
     v_8 = 0
-    v_9 = Array.new
+    v_9 = ::Array.new
     v_10 = self.list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_3, v_7, v_9)
     v_10
   end
 
   def self.list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_1, a_2, a_3)
     case a_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = a_3
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = head_5.methods
-      v_8 = Array.new
+      v_8 = ::Array.new
       v_9 = self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, v_7, v_8)
-      v_10 = Array.new
+      v_10 = ::Array.new
       v_11 = self.list_map_tr_loop_at_program_reachable_defs_spec_1(head_5, v_9, v_10)
       v_12 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_11)
       v_13 = self.list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_1, tail_6, v_12)
       v_13
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, a_2, a_3)
     case a_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = a_3.reverse
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = head_5.name
@@ -2538,19 +2538,19 @@ module DerivedCore
         v_12 = self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, tail_6, v_11)
         v_12
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
   def self.list_map_tr_loop_at_program_reachable_defs_spec_1(cls_1, a_2, a_3)
     case a_2
-    when ->(xs) { xs.is_a?(Array) && xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
       v_4 = a_3.reverse
       v_4
-    when ->(xs) { xs.is_a?(Array) && !xs.empty? }
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = cls_1.name
@@ -2560,7 +2560,7 @@ module DerivedCore
       v_11 = self.list_map_tr_loop_at_program_reachable_defs_spec_1(cls_1, tail_6, v_10)
       v_11
     else
-      raise ArgumentError, "invalid constructor"
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 
@@ -2575,12 +2575,12 @@ module DerivedCore
         v_11
       when Some
         val_12 = v_10.value
-        v_13 = Array.new
+        v_13 = ::Array.new
         v_14 = [val_12] + v_13
         v_15 = Some.new(v_14)
         v_15
       else
-        raise ArgumentError, "invalid constructor"
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprIvarRead
       name_16 = x_8.name
@@ -2622,7 +2622,7 @@ module DerivedCore
       case recv_32
       when None
         case args_34
-        when ->(xs) { xs.is_a?(Array) && xs.empty? }
+        when ->(xs) { xs.is_a?(::Array) && xs.empty? }
           case blk_35
           when None
             case fuel_1
@@ -2634,7 +2634,7 @@ module DerivedCore
               v_38 = self.infer_result_type_fuel(n_37, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_33)
               v_38
             else
-              raise ArgumentError, "invalid constructor"
+              ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           else
             v_39 = None.new

@@ -5,15 +5,15 @@ module LeanToRuby
     def signatures(namespace, aliases: {})
       @aliases = aliases.dup
       @layouts.each_key { |name| @aliases[name] = snake(name.delete_prefix(@scope).tr(".", "_")) }
-      lines = ["module #{namespace}", "  class Some[out A] < Data", "    attr_reader value: A",
-               "    def self.new: [T] (T) -> Some[T]", "  end", "  class None < Data",
+      lines = ["module #{namespace}", "  class Some[out A] < ::Data", "    attr_reader value: A",
+               "    def self.new: [T] (T) -> Some[T]", "  end", "  class None < ::Data",
                "    def self.new: () -> None", "  end", "  type option[A] = Some[A] | None"]
       @layouts.each do |name, ctors|
         names = ctors.map { @constructors.fetch(_1.first).first }
         lines << "  type #{@aliases.fetch(name)} = #{names.join(" | ")}"
         ctors.each do |ctor, _, types|
           constant, fields, = @constructors.fetch(ctor)
-          lines << "  class #{constant} < Data"
+          lines << "  class #{constant} < ::Data"
           args = types.map { rbs(_1) }
           fields.zip(args).each { |field, t| lines << "    attr_reader #{field}: #{t}" }
           lines << "    def self.new: (#{args.join(", ")}) -> #{constant}"
@@ -21,7 +21,7 @@ module LeanToRuby
         end
       end
       lines << "  def self.pair: [A, B] (A, B) -> [A, B]"
-      lines << "  def self.string_eq: (String, String) -> bool"
+      lines << "  def self.string_eq: (::String, ::String) -> bool"
       @decls.each do |name, (params, _, result)|
         @params = params
         @generics = {}
@@ -43,11 +43,11 @@ module LeanToRuby
 
     def rbs(type)
       case type
-      in ["String"] then "String"
-      in ["Nat"] then "Integer"
+      in ["String"] then "::String"
+      in ["Nat"] then "::Integer"
       in ["Bool"] | ["Decidable", ["lcErased"]] then "bool"
       in ["Option", t] then "option[#{rbs(t)}]"
-      in [("List" | "Array"), t] then "Array[#{rbs(t)}]"
+      in [("List" | "Array"), t] then "::Array[#{rbs(t)}]"
       in ["Prod", a, b] then "[#{rbs(a)}, #{rbs(b)}]"
       in ["parameter", id] then @generics.fetch(id)
       in ["bound", i] then @generics.fetch(@params.fetch(-i - 1).first)

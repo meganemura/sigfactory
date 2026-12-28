@@ -30,11 +30,11 @@ module LeanToRuby
       raise Unsupported, namespace unless /\A[A-Z]\w*\z/.match?(namespace)
       @lines = ["# frozen_string_literal: true", "# Generated from Lean. Do not edit.", "", "module #{namespace}"]
       @depth = 1
-      line "Some = Data.define(:value)"
-      line "None = Data.define()"
+      line "Some = ::Data.define(:value)"
+      line "None = ::Data.define()"
       @constructors.each_value do |name, fields, _|
         unique!(fields)
-        line "#{name} = Data.define(#{fields.map { ":" + _1 }.join(", ")})"
+        line "#{name} = ::Data.define(#{fields.map { ":" + _1 }.join(", ")})"
       end
       line "def self.pair(first, second)"
       indent { line "[first, second]" }
@@ -136,7 +136,7 @@ module LeanToRuby
         end
       end
       line "else"
-      indent { fallback ? code(fallback) : line('raise ArgumentError, "invalid constructor"') }
+      indent { fallback ? code(fallback) : line('::Kernel.raise ::ArgumentError, "invalid constructor"') }
       line "end"
     end
 
@@ -146,11 +146,11 @@ module LeanToRuby
       when ["Bool", "Bool.false"] then ["false", []]
       when ["Option", "Option.none"] then ["None", []]
       when ["Option", "Option.some"] then ["Some", ["#{v}.value"]]
-      when ["List", "List.nil"] then ["->(xs) { xs.is_a?(Array) && xs.empty? }", []]
-      when ["List", "List.cons"] then ["->(xs) { xs.is_a?(Array) && !xs.empty? }", ["#{v}.first", "#{v}.drop(1)"]]
+      when ["List", "List.nil"] then ["->(xs) { xs.is_a?(::Array) && xs.empty? }", []]
+      when ["List", "List.cons"] then ["->(xs) { xs.is_a?(::Array) && !xs.empty? }", ["#{v}.first", "#{v}.drop(1)"]]
       when ["Nat", "Nat.zero"] then ["0", []]
       when ["Nat", "Nat.succ"] then ["(1..)", ["#{v} - 1"]]
-      when ["Prod", "Prod.mk"] then ["Array", ["#{v}.fetch(0)", "#{v}.fetch(1)"]]
+      when ["Prod", "Prod.mk"] then ["::Array", ["#{v}.fetch(0)", "#{v}.fetch(1)"]]
       else
         name, fields, owner = @constructors.fetch(ctor) { raise Unsupported, ctor }
         raise Unsupported, type unless type == owner
@@ -202,7 +202,7 @@ module LeanToRuby
       in ["Bool.false"] then "false"
       in ["Option.none", "nil"] then "None.new"
       in ["Option.some", "nil", v] then "Some.new(#{v})"
-      in ["List.nil", "nil"] | ["Array.mkEmpty", "nil", _] then "Array.new"
+      in ["List.nil", "nil"] | ["Array.mkEmpty", "nil", _] then "::Array.new"
       in ["List.cons", "nil", a, b] then "[#{a}] + #{b}"
       in ["List.lengthTR", "nil", a] then "#{a}.size"
       in ["List.reverse", "nil", a] then "#{a}.reverse"
