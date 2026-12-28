@@ -435,7 +435,7 @@ module Sigfactory
         when Prism::IntegerNode
           Lit.new(ty: :int)
         when Prism::FloatNode
-          Lit.new(ty: :float)
+          Lit.new(ty: :Float)
         when Prism::StringNode, Prism::InterpolatedStringNode
           Lit.new(ty: :str)
         when Prism::SymbolNode
@@ -453,7 +453,7 @@ module Sigfactory
         when Prism::RangeNode
           Seq.new(exprs: [translate_node(node.left, nesting), translate_node(node.right, nesting), Lit.new(ty: :range)])
         when Prism::RegularExpressionNode
-          Lit.new(ty: :regexp)
+          Lit.new(ty: :Regexp)
         when Prism::LocalVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::SelfNode
           Lit.new(ty: :unknown)
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode,
@@ -545,7 +545,7 @@ module Sigfactory
         when Prism::DefinedNode
           translate_node(node.value, nesting)
         when Prism::InterpolatedRegularExpressionNode
-          Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :regexp)])
+          Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :Regexp)])
         when Prism::InterpolatedSymbolNode
           Seq.new(exprs: node.parts.map { |p| translate_node(p, nesting) } + [Lit.new(ty: :sym)])
         when Prism::SingletonClassNode

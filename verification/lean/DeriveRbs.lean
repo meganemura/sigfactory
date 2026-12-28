@@ -118,11 +118,11 @@ inductive Spells : Rbs → String → Prop where
 theorem render_spells (r : Rbs) : Spells r r.render := by
   induction r <;> simp only [Rbs.render] <;> constructor <;> assumption
 
-/-- The plan wire format overloads named types with literal tags and
-arbitrary site strings. Until name resolution is checked, neither those
-strings nor an untyped member can count as an emitted answer. -/
+/-- Only canonical names for non-generic literal classes are resolved.
+Other strings may be arbitrary site text or internal tags. -/
 def Rbs.resolved : Rbs → Bool
-  | .inst _ | .untyped => false
+  | .inst c => c == "Float" || c == "Regexp"
+  | .untyped => false
   | .union a b => a.resolved && b.resolved
   | _ => true
 
@@ -131,6 +131,8 @@ def emit : Option Rbs → Option String
   | some r => if r.resolved then some r.render else none
 
 example : emit (some (.union .nil (.inst "::Integer"))) = none := by decide
+example : emit (some (.inst "Float")) = some "::Float" := by decide
+example : emit (some (.inst "Regexp")) = some "::Regexp" := by decide
 example : emit (some (.inst "regexp")) = none := by decide
 example : emit (some (.union .integer .untyped)) = none := by decide
 

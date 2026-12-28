@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "rbs"
 require "json"
 require "open3"
 require "tempfile"
@@ -20,6 +21,21 @@ module CompareDerived
     program = translator.translate(source)
     checker = Sigfactory::Semantics::IvarChecker.new
     [checker.build_plan(program), checker.build_result_plan(program, translator: translator)]
+  end
+
+  def literal_class_plans
+    [["/a/", "Regexp"], ["1.5", "Float"]].flat_map do |value, name|
+      source = "class Cart; def price; #{value}; end; def add; @x = #{value}; end; end"
+      plans = plans_for(source)
+      answers = plans.map { Sigfactory::PlanReader.run(_1) }
+      expected = [["nil | ::#{name}"], ["::#{name}", nil]]
+      raise "unexpected literal class answers" unless answers == expected
+      answers.flatten.compact.each do |text|
+        type = RBS::Parser.parse_type(text, require_eof: true)
+        raise "literal class failed to round trip" unless type && type.to_s == text
+      end
+      plans
+    end
   end
 
   def line_plans
@@ -111,5 +127,6 @@ if $PROGRAM_NAME == __FILE__
   shop = Dir.glob("#{CompareDerived::ROOT}/test/fixture/shop/app/**/*.rb").sort.map { File.read(_1) }.join("\n")
   CompareDerived.compare("Shop", CompareDerived.plans_for(shop))
   CompareDerived.compare("Line premises", CompareDerived.line_plans)
+  CompareDerived.compare("Literal classes", CompareDerived.literal_class_plans)
   CompareDerived.compare("Hegel", CompareDerived.random_plans)
 end

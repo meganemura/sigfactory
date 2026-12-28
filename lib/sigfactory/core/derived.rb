@@ -2043,27 +2043,39 @@ module SigfactoryDerivedCore
     case x_1
     when ChainRbsInst
       c_2 = x_1.field_c
-      v_3 = false
-      v_3
-    when ChainRbsUntyped
-      v_4 = false
-      v_4
-    when ChainRbsUnion
-      a_5 = x_1.field_a
-      b_6 = x_1.field_b
-      v_7 = self.chain_rbs_resolved(a_5)
-      case v_7
+      v_3 = "Float"
+      v_4 = string_eq(c_2, v_3)
+      v_5 = v_4
+      case v_5
       when false
-        v_7
-      when true
-        v_8 = self.chain_rbs_resolved(b_6)
+        v_6 = "Regexp"
+        v_7 = string_eq(c_2, v_6)
+        v_8 = v_7
         v_8
+      when true
+        v_5
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    when ChainRbsUntyped
+      v_9 = false
+      v_9
+    when ChainRbsUnion
+      a_10 = x_1.field_a
+      b_11 = x_1.field_b
+      v_12 = self.chain_rbs_resolved(a_10)
+      case v_12
+      when false
+        v_12
+      when true
+        v_13 = self.chain_rbs_resolved(b_11)
+        v_13
       else
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     else
-      v_9 = true
-      v_9
+      v_14 = true
+      v_14
     end
   end
 
