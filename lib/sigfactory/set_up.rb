@@ -142,6 +142,34 @@ module Sigfactory
       count == 1
     end
 
+    # The final delegate accepts forwarded arguments. Its signature cannot
+    # describe the earlier zero-argument definition that the checker visits.
+    #: (String) -> Array[[String, String]]
+    def self.replaced_helpers(text)
+      return [] unless text.include?("delegate")
+      tree = Trees.of(text)
+      return [] unless tree.success?
+
+      delegated = Outline.delegations(text).map { |owner, name, *| [owner, name] }
+      found = [] #: Array[[String, String]]
+      tree.value.statements.body.each do |klass|
+        next unless klass.is_a?(Prism::ClassNode) && klass.superclass&.slice == "ActiveSupport::TestCase"
+        owner = klass.constant_path.slice
+        next unless owner.match?(/\A[A-Z]\w*Test\z/)
+        body = klass.body
+        next unless body.is_a?(Prism::StatementsNode)
+
+        body.body.each do |method|
+          next unless method.is_a?(Prism::DefNode) && !method.receiver && !method.parameters
+          name = method.name.to_s
+          next unless name.match?(/\A[a-z_]\w*\z/) && delegated.include?(["::#{owner}", name])
+
+          found << [owner, name]
+        end
+      end
+      found
+    end
+
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
     #: (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]

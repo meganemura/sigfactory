@@ -1024,12 +1024,25 @@ module Sigfactory
                    .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
       literals = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") }
                       .transform_values { Specs.literal_lets(_1) }.reject { |_, lines| lines.empty? }
-      return if specs.empty? && candidates.empty? && literals.empty?
+      replaced = files.values.flat_map { SetUp.replaced_helpers(_1) }
+      return if specs.empty? && candidates.empty? && literals.empty? && replaced.empty?
 
       sources = workspace.other_texts([])
       all = sources.merge(texts)
       helper_sources = SetUp.helper_sources(sources)
       changes = {} #: Hash[String, String]
+      replaced.each do |owner, name|
+        next unless SetUp.single_helper_owner?(helper_sources, owner)
+
+        signature = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
+        original = changes[signature] || yield(signature)
+        next unless original && original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n")
+
+        line = "  def #{name}: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped\n"
+        next unless original.lines.count(line) == 1
+
+        changes[signature] = original.sub(line, "  def #{name}: (?) -> untyped\n")
+      end
       unless specs.empty? && literals.empty?
         overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
         memoized = workspace.memoized(all, facts)

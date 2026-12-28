@@ -1,0 +1,1 @@
+- Checking a Minitest helper replaced by a delegate no longer requires the earlier definition to accept forwarded arguments.

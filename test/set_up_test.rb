@@ -87,6 +87,19 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_only_a_delegate_replacing_a_zero_argument_helper_needs_both_shapes
+    read = ->(body) { Sigfactory::SetUp.replaced_helpers(in_class(body + "\n")) }
+    helper = "def strip = Object.new"
+    forward = "delegate :strip, to: :source"
+    assert_equal [["OrderTest", "strip"]], read.call("#{helper}; #{forward}")
+    assert_empty read.call("#{forward}; #{helper}")
+    assert_empty read.call("#{helper}; #{forward}, prefix: true")
+    assert_empty read.call("def strip(...) = Object.new; #{forward}")
+    assert_empty read.call("def self.strip = Object.new; #{forward}")
+    assert_empty read.call("#{helper}; delegate :other, to: :source")
+    assert_empty Sigfactory::SetUp.replaced_helpers("class OrderTest; #{helper}; #{forward}; end")
+  end
+
   def test_a_setup_value_can_reach_the_first_singleton_definition
     body = <<~RUBY
       def setup
@@ -197,7 +210,7 @@ class SetUpTest < Minitest::Test
           end
         end
         class ReplacementTest < ActiveSupport::TestCase
-          def strip(...) = ParcelMeter.new
+          def strip = ParcelMeter.new
           def source = "text"
           delegate :strip, to: :source
           def caption = ParcelMeter.new

@@ -69,6 +69,11 @@ module Sigfactory
     # : (Array[String], String) -> bool
     def self.single_helper_owner?: (Array[String], String) -> bool
 
+    # The final delegate accepts forwarded arguments. Its signature cannot
+    # describe the earlier zero-argument definition that the checker visits.
+    # : (String) -> Array[[String, String]]
+    def self.replaced_helpers: (String) -> Array[[ String, String ]]
+
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
     # : (String, ?setup: ^(String, bool) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
