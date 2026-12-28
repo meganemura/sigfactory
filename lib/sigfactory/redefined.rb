@@ -2178,18 +2178,7 @@ end
     # @rbs mine: Definition
     # @rbs other: Definition
     #: (Definition, Definition) -> bool
-    def self.same?(mine, other)
-      return false unless other.singleton.nil? || mine.singleton == other.singleton
-
-      names = other.names
-      if names
-        name = mine.names&.first
-        return false unless name.is_a?(String)
-        return false unless names.any? { |each| each.is_a?(Regexp) ? each.match?(name) : each == name }
-      end
-      owners = other.owners or return true
-      (mine.owners || []).any? { owners.include?(_1) }
-    end
+    def self.same?(mine, other) = ClosedWorld.hits?(other, mine.names&.first, mine)
 
     # An earlier definition in the same file that runs as the file loads
     # is replaced by the def, so the def stays the one Ruby keeps.

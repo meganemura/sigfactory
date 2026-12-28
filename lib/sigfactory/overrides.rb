@@ -314,7 +314,7 @@ module Sigfactory
     #: (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool, ?of_class: bool) -> String?
     def unlisted(name, owners, listed, ran, of_class: false)
       found = [*@named[name], *@open].find do |each|
-        next unless each.names.nil? || ClosedWorld.gives?(each, name)
+        next unless ClosedWorld.hits?(each, name)
         next if each.names.nil? && (ran.(each) || (each.label.match?(PREPENDED) && !anywhere(name, unnamed: false)))
 
         sides = each.singleton.nil? ? [false, true] : [each.singleton] #: Array[bool]
@@ -395,7 +395,7 @@ module Sigfactory
         # name, so a value may be it, and gives its methods to either side.
         made = values && !each.settled && each.label != "prepend"
         next unless made || each.singleton.nil? || each.singleton == singleton
-        next unless each.names.nil? || ClosedWorld.gives?(each, name)
+        next unless ClosedWorld.hits?(each, name)
         next if mine && each.names && each.label.match?(mine)
 
         made || (each.owners || []).any? { |owner| !listed.(owner) && below.(owner) }

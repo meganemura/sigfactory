@@ -596,7 +596,7 @@ module Sigfactory
     #: (String) -> bool
     def given?(name)
       @given.fetch(name) do
-        @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } || (spelled && @listed && (one.names.nil? || ClosedWorld.gives?(one, name))) }
+        @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } || (spelled && @listed && ClosedWorld.hits?(one, name)) }
       end
     end
 
