@@ -115,6 +115,14 @@ class CheckHandTest < Minitest::Test
         assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
         assert_match(/receipt_mailer.rb:4:.*nil/i, out.string)
         assert_equal ["receipt.rbs"], Dir.children("sig/sigfactory")
+
+        File.write("app/mailers/receipt_mailer.rb", "class ReceiptMailer\n  def receipt(label)\n    @label = label\n  end\nend\n")
+        draft = "class ReceiptMailer\n  def receipt: (::Array[::String]?) -> void\nend\n"
+        File.write("sig/hand/receipt.rbs", draft)
+        err = StringIO.new
+        assert_equal 3, CheckHand.run(root, StringIO.new, err, saved: "before"), err.string
+        assert_includes err.string, "Not projected: ::ReceiptMailer @label"
+        assert_equal draft, File.read("sig/hand/receipt.rbs")
       end
     end
   end

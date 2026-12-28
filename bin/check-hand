@@ -1277,7 +1277,7 @@ module CheckHand
   # If a draft gives a previously untyped write a type, a mailer's
   # templates can start reporting calls even when no signature of the
   # view was edited. Follow the same write and render decisions once.
-  def mailer_writes(root, dir, files, assignments, previous, facts)
+  def mailer_writes(root, dir, files, assignments, previous, facts, unsettled)
     old = previous.group_by { [_1.owner, _1.name] }
     changed = assignments.filter_map do |write|
       key = [write.owner, write.name]
@@ -1308,6 +1308,18 @@ module CheckHand
 
     Dir.glob("sig/**/*.rbs", base: dir).each do |path|
       declarations(path, Sigfactory::Inputs.text(File.join(dir, path)), draft: true) { |key, _| additions.delete(key) }
+    end
+    return false if additions.empty?
+
+    # A later round can discard element types when a collection escapes.
+    # No collection flow was proved here. Keep the actual draft intact
+    # and leave those additional variables for the final check.
+    collections = Sigfactory::Widened.new
+    additions.delete_if do |(owner, _, name), type|
+      next false unless type.match?(/::(?:Array|Hash|Set)\[/) && !collections.wide?(type)
+
+      unsettled << [owner.delete_prefix(Sigfactory::Templates::VIEWS), name]
+      true
     end
     return false if additions.empty?
 
@@ -1449,7 +1461,12 @@ module CheckHand
       if saved
         prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
         return 2 unless prior
-        locals = mailer_writes(root, dir, files, assignments, earlier, snapshot)
+        unsettled = Set.new
+        locals = mailer_writes(root, dir, files, assignments, earlier, snapshot, unsettled)
+        unsettled.each do |owner, name|
+          err.puts "Not projected: #{owner} #{name}. Collection element types may change during inference. " \
+                   "Check its readers and templates after regeneration."
+        end
         if locals
           checked = check_project(root, dir, hand, stores, err, snapshot, locals:)
           return 2 unless checked
@@ -1511,7 +1528,7 @@ module CheckHand
       writes.each { out.puts _1 }
       return 1 unless saved ? fresh.empty? : diagnostics.empty? && elsewhere.empty?
       return 3 unless risks.empty?
-      return 3 if saved && !losses.empty?
+      return 3 if saved && (!losses.empty? || !unsettled.empty?)
       return 3 unless dependencies.empty? && writes.empty?
 
       incomplete.zero? && reviews.empty? ? 0 : 3
