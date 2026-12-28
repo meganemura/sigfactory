@@ -340,6 +340,13 @@ module Sigfactory
     # : (Array[String], json: bool) -> Integer
     def unchecked: (Array[String], json: bool) -> Integer
 
+    # Compare fresh decisions while keeping the signatures on disk intact.
+    # : (json: bool) -> Integer
+    def derived_report: (json: bool) -> Integer
+
+    # : (Array[CoreObservations::Row], json: bool) -> void
+    def print_derived: (Array[CoreObservations::Row], json: bool) -> void
+
     # What a check let pass on something it took for granted and cannot
     # show. First what the contracts sigfactory ships take for granted,
     # each with a method whose type the app gets from one, such as that a
