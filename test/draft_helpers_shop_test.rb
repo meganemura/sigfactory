@@ -65,6 +65,47 @@ class DraftHelpersShopTest < Minitest::Test
     end
   end
 
+  def test_replaced_helpers_do_not_contradict_a_string_draft
+    Shop.require!(self)
+    probes = File.expand_path("probes/minitest-helpers", __dir__)
+    source = ->(name) { File.read(File.join(probes, "#{name}.rb")) }
+    examples = [
+      ["parcel_meter", "extended_setup", "external_install"],
+      ["parcel_meter", "app_extension"],
+      ["indirect_install", "app_extension"],
+      ["parcel_meter", "dynamic_lookup"],
+      *%w[singleton_setup inherited_setup registered_setup].map { ["parcel_meter", "shared_meter", _1] }
+    ]
+    examples.each do |service, *tests|
+      Dir.mktmpdir do |dir|
+        Shop.copy(dir, database: true)
+        Dir.chdir(dir) do
+          File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+          File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+          FileUtils.mkdir_p(%w[app/services sig/hand])
+          File.write("app/services/parcel_meter.rb", source.call(service))
+          code = tests.map(&source).join("\n")
+          code = code.sub("install(tap {})", "dispatch(tap {})") if service == "indirect_install"
+          File.write("test/meter_test.rb", code)
+          _, _, err = Shop.sigfactory(dir, "rbs")
+          assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+          check = lambda do |type|
+            File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def self.label: (#{type}) -> String\nend\n")
+            out = StringIO.new
+            errors = StringIO.new
+            refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+            out.string.lines.grep(/test\/meter_test\.rb:/)
+          end
+          # Existing warnings on the definitions are independent of the
+          # draft. The draft must add no finding on a helper's use.
+          baseline = check.call("untyped")
+          assert_empty baseline.grep(/Cannot pass|ArgumentTypeMismatch/), tests.join(", ")
+          assert_equal baseline, check.call(tests.include?("dynamic_lookup") ? "String?" : "String"), tests.join(", ")
+        end
+      end
+    end
+  end
+
   def test_a_test_helper_can_expose_a_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|
