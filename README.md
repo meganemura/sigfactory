@@ -207,7 +207,7 @@ A computed type stays unknown.
 
 ### A gem with no Rails app
 
-In a folder with exactly one `*.gemspec` and no `bin/rails`, `init`, `rbs`, `check`, and `untyped` read the project from its text and run none of its code. The Steepfile is read as Steep reads it. sigfactory writes an `untyped` skeleton of each class and module the checked files define: its methods, its constants, and, for a `Struct.new` or `Data.define` class with literal members, its readers and `new`. It gives no type of its own yet. `sigfactory untyped` lists what the text does not settle, such as a `define_method`, a `def` in a block, or a `method_missing`. `config/sigfactory.rb` is read for its switches as written, and each takes `true` or `false`.
+In a folder with exactly one `*.gemspec` and no `bin/rails`, `init`, `rbs`, `check`, and `untyped` read the project from its text and run none of its code. The Steepfile is read as Steep reads it. sigfactory writes an `untyped` skeleton of each class and module the checked files define: its methods, its constants, and, for a `Struct.new` or `Data.define` class with literal members, its readers and `new`. With `Sigfactory.infer_types = true` in `config/sigfactory.rb`, it also types method results and instance variables from the code. `sigfactory untyped` lists what the text does not settle, such as a `define_method`, a `def` in a block, or a `method_missing`. `config/sigfactory.rb` is read for its switches as written, and each takes `true` or `false`.
 
 ## Commands
 
@@ -244,7 +244,7 @@ end
 
 On any other platform, or without the gem, sigfactory uses Steep. `SIGFACTORY_CHECKER=steep` forces Steep, and `SIGFACTORY_CHECKER=scarp` stops if scarp cannot run. Where the two differ, Steep is authoritative.
 
-The `scarp` gem pins one `rbs` version (4.3.0 today), so adding it to the Gemfile can change the app's `rbs` version in `Gemfile.lock`. When `rbs` changes, the next command refreshes `.sigfactory/facts.json` automatically (or run `sigfactory facts`). If `Steepfile` names a standard library that the pinned `rbs` ships no signatures for, sigfactory leaves it out and prints a note; plain Steep stops there, so to run it, remove only those names from the `library` line and keep the others. sigfactory finds scarp only through `require "scarp"` in the bundle, not a `scarp` binary installed outside it, so an app that must stay on another `rbs` version (such as 4.3.0) omits the `scarp` gem and checks with Steep.
+The `scarp` gem pins one `rbs` version (4.3.0 today), so adding it to the Gemfile can change the app's `rbs` version in `Gemfile.lock`. When `rbs` changes, the next command refreshes `.sigfactory/facts.json` automatically (or run `sigfactory facts`). If `Steepfile` names a standard library that the pinned `rbs` ships no signatures for, sigfactory leaves it out and prints a note; plain Steep stops there, so to run it, remove only those names from the `library` line and keep the others. sigfactory finds scarp only through `require "scarp"` in the bundle, not a `scarp` binary installed outside it, so an app that must stay on another `rbs` version (such as 4.4.1) omits the `scarp` gem and checks with Steep.
 
 ## How it works
 
