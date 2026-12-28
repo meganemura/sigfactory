@@ -1349,7 +1349,10 @@ module CheckHand
     return [] unless tree.success?
     tree.value.statements.body.flat_map do |group|
       next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
-      next [] unless group.arguments&.arguments&.one? && !group.safe_navigation?
+      group_args = group.arguments&.arguments
+      next [] unless group_args&.one? && !group.safe_navigation?
+      # The sole argument can itself be metadata such as skip: true.
+      next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
 
       stub_examples(group).filter_map do |example|
         next unless example.block.is_a?(Prism::BlockNode)

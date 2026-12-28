@@ -273,6 +273,34 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return("ok")
               ParcelProbe.label
             end
+            it "has skipped metadata", skip: true do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+            context "not run", skip: true do
+              it "is skipped" do
+                allow(ParcelProbe).to receive(:label).and_return(nil)
+                ParcelProbe.label
+              end
+            end
+            it "reads only conditionally" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label if false
+            end
+            it "wraps the read in a block" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              proc { ParcelProbe.label }
+            end
+            it "constructs another receiver" do
+              allow(ParcelProbe.new).to receive(:note).and_return(nil)
+              ParcelProbe.new.note
+            end
+          end
+          RSpec.describe skip: true do
+            it "has only group metadata" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
