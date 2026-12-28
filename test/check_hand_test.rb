@@ -29,6 +29,63 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_memoized_factory_can_expose_a_draft_argument
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n")
+        FileUtils.mkdir_p(%w[spec test/factories sig/hand])
+        File.write("app/models/customer.rb", "\nclass Customer\n  def badge(value) = value.to_s\nend\n", mode: "a")
+        File.write("test/factories/customers.rb", <<~RUBY)
+          FactoryBot.define do
+            factory :customer do
+              name { "Aki" }
+              email { "aki@example.com" }
+            end
+          end
+        RUBY
+        File.write("config/initializers/factories.rb", "Rails.application.config.after_initialize { FactoryBot.find_definitions }\n")
+        File.write("spec/rails_helper.rb", <<~RUBY)
+          require "rspec/rails"
+          RSpec.configure { |config| config.include FactoryBot::Syntax::Methods }
+        RUBY
+        File.write("spec/customer_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe Customer do
+            let(:buyer) { create(:customer) }
+            it "formats a badge" do
+              buyer.badge("paid")
+              buyer.badge(nil)
+            end
+            let(:replacement) { create(:customer) }
+            let(:replacement) { "paid" }
+            it "uses the latest definition" do
+              replacement.upcase
+            end
+            let(:title) { "paid" }; let(:another) { create(:customer) }
+            it "keeps two helpers on one line separate" do
+              title.upcase
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/customer.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/customer.rbs", "class Customer\n  def badge: (#{type}) -> String\nend\n")
+          out = StringIO.new
+          CheckHand.run(dir, out, StringIO.new)
+          out.string.lines.grep(/customer_spec\.rb/)
+        end
+        assert_empty check.call("String?")
+        findings = check.call("String")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/customer_spec\.rb:6:/, findings.first)
+      end
+    end
+  end
+
   def test_a_test_helper_can_expose_a_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|
