@@ -13,11 +13,14 @@ The baseline and one regeneration take most of the time, so run nothing else tha
 
 | By minute | Done |
 | --- | --- |
-| 0 | [Background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) started. Skip the suite and `assumed` for now. |
-| 0 to the baseline's end | Read source and write notes, not RBS: shared methods first, callers to producers. |
+| 0 | Start [background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) with `rbs --preview`. Skip the suite and `assumed` for now. |
+| 0 to the baseline's end | Read shared methods and trace callers to producers. If the log announces a preview directory, use `typing-list --preview DIR` to focus source review. Write notes only. |
 | baseline + 5 | Save a copy of `sig/sigfactory`. Write one batch for untyped slots only, from `typing-list`; run `check-hand` and `typing-loss --draft`. |
 | 30 minus one regeneration and 3 | Reread each draft's source for nil, `&.`, operators, test stubs and `db/` or script callers. Start the one regeneration. |
 | 30 | Remove what `after.check` or `typing-loss` rejects and report. |
+
+The preview is provisional. Never load it in a checker or cite it as evidence. Wait for success and
+run `typing-list` without `--preview` before writing signatures or counting positions.
 
 A declaration replaces the method's whole signature, so drafts written before `typing-list` redeclare typed
 places. On a slow app a baseline and a regeneration take 20 of the 30 minutes: there is room for one batch,

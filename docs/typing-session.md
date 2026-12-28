@@ -59,9 +59,25 @@ work=$(mktemp -d)
 generation=$!
 ```
 
-Save notes in `$work` while generation runs. When ready, collect the exit
-status in the original shell. If it fails, inspect `baseline.log` and stop
-before copying any signatures.
+Save notes in `$work` while generation runs.
+
+To focus source review during the final checks, you can start that same
+generation with [`rbs --preview`](commands/README.md#drafting-during-final-checks).
+When the log announces a provisional directory, use that exact path as
+`$preview` in another shell with the same environment.
+
+```sh
+bundle exec ruby "$tools/typing-list" --preview "$preview" > "$work/candidates.json"
+```
+
+Read the candidate bodies, callers and readers in the private workspace.
+The list can miss open positions and include ones the final run will type.
+Keep the running project unchanged. Never use provisional signatures as
+evidence or load them in a checker. Discard the candidates if generation
+fails. After success, build the regular inventory below before writing RBS.
+
+Collect the exit status in the original shell. If it fails, inspect
+`baseline.log` and stop before copying any signatures.
 
 ```sh
 wait "$generation"
