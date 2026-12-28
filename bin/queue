@@ -512,32 +512,48 @@ end
     end
   end
 
-  # The newest merges of `head` that take a change back: the subject of the
-  # commit, or the title GitHub puts under "Merge pull request", starts with
+  # Each merge of `head`, the newest first: its commit, the number of its pull
+  # request where the message says it, and its title, which GitHub puts under
+  # "Merge pull request".
+  def landed(head, *limit)
+    git("log", "--first-parent", *limit, "-z", "--format=%H%n%B", head).split("\0").filter_map do |entry|
+      sha, subject, *rest = entry.lines(chomp: true)
+      merged = subject.to_s[/\AMerge pull request #(\d+)/, 1]
+      title = merged ? rest.find { !_1.strip.empty? } : subject
+      number = merged || title.to_s[/ \(#(\d+)\)\z/, 1]
+      { "commit" => sha, "number" => number && Integer(number), "title" => title.sub(/ \(#\d+\)\z/, "") } if title
+    end
+  end
+
+  # The newest merges of `head` that take a change back: the title starts with
   # Revert. One that takes a revert back brings the change in again.
   def reverts(head, last: 100)
-    git("log", "--first-parent", "-#{last}", "-z", "--format=%H%n%B", head).split("\0").filter_map do |entry|
-      sha, subject, *rest = entry.lines(chomp: true)
-      title = subject.to_s.start_with?("Merge pull request #") ? rest.find { !_1.strip.empty? } : subject
-      { "commit" => sha, "title" => title.sub(/ \(#\d+\)\z/, "") } if title&.match?(/\ARevert\b(?! "Revert\b)/)
-    end.reverse
+    landed(head, "-#{last}").select { _1["title"].match?(/\ARevert\b(?! "Revert\b)/) }.reverse
   end
 
   # The numbers of the pull requests that a revert takes back. Its text says
   # so in one of the forms GitHub, git, and people write, and a revert that
-  # only quotes the title is held against the merges before it.
+  # only quotes the title is held against the merges before it. An issue that
+  # names the wrong change hides the one that is gone, so a number counts only
+  # where it is a merge before the revert, and a title or a commit that fits
+  # several names none: the issue then asks for the change to be found.
   def reverted_numbers(repo, revert, text)
-    found = text.scan(%r{\breverts?:?\s+(?:"Merge pull request )?(?:[\w.-]+/[\w.-]+)?#(\d+)}i).flatten.map { Integer(_1) }
-    text.scan(/\breverts commit (\h{7,40})/i).flatten.each do |sha|
-      found.concat(gh("repos/#{repo}/commits/#{sha}/pulls").select { _1["merged_at"] }.map { _1["number"] })
+    before = landed("#{revert["commit"]}^1")
+    found = text.scan(%r{\breverts?:?\s+(?:"Merge pull request )?([\w.-]+/[\w.-]+)?#(\d+)}i)
+                .filter_map { |named, number| Integer(number) if named.nil? || named.casecmp?(repo) }
+    # A commit that main does not hold is of another repository, and GitHub fails on it.
+    commits = git("rev-list", "#{revert["commit"]}^1").split
+    text.scan(/\breverts commit (\h{7,40})/i).flatten.select { |sha| commits.any? { _1.start_with?(sha.downcase) } }.each do |sha|
+      merged = gh("repos/#{repo}/commits/#{sha}/pulls").select { _1["merged_at"] }
+      found << merged.first["number"] if merged.size == 1
     end
+    found &= before.filter_map { _1["number"] }
     quoted = revert["title"][/\ARevert "(.+)"\z/, 1]
     if found.empty? && quoted
-      log = git("log", "--first-parent", "-500", "-z", "--format=%B", "#{revert["commit"]}^1").split("\0")
-      found.concat(log.select { |message| message.lines(chomp: true).any? { _1.sub(/ \(#\d+\)\z/, "") == quoted } }
-                      .first(1).filter_map { _1[/\AMerge pull request #(\d+)/, 1] || _1.lines.first[/\(#(\d+)\)$/, 1] }.map { Integer(_1) })
+      same = before.select { _1["title"] == quoted }
+      found = [same.first["number"]].compact if same.size == 1
     end
-    found.uniq
+    found
   end
 
   CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#(\d+)\b/i

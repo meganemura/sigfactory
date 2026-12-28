@@ -446,19 +446,39 @@ class QueueToolTest < Minitest::Test
   end
 
   def test_what_a_revert_took_back_is_found_in_each_form_people_write
-    with_messages("Merge pull request #4 from o/a\n\nType x", "Type y (#7)", "Last") do
+    with_messages("Merge pull request #4 from o/a\n\nType x", "Type y (#7)", "Type z (#8)", "Type w (#9)", "Last") do
       numbers = ->(title, text) { WorkQueue.reverted_numbers("o/r", { "title" => title, "commit" => "HEAD" }, text) }
-      with_pulls({ "number" => 9, "merged_at" => "t", "merge_commit_sha" => "abcdef1234567890" }) do
+      merge = `git rev-parse HEAD~1`.strip
+      with_pulls({ "number" => 9, "merged_at" => "t", "merge_commit_sha" => merge }) do
         assert_equal [4], numbers.(%(Revert "Type x"), "")
         assert_equal [7], numbers.(%(Revert "Type y"), "")
         assert_equal [8], numbers.("Revert it", "Reverts o/r#8")
         assert_equal [8], numbers.("Revert it", %(Revert "Merge pull request #8 from o/c"))
-        assert_equal [9], numbers.("Revert it", "This reverts commit abcdef1234567890.")
+        assert_equal [9], numbers.("Revert it", "This reverts commit #{merge}.")
+        assert_equal [9], numbers.("Revert it", "This reverts commit #{merge[0, 10]}.")
         assert_empty numbers.("Revert it", "Main was red, see #3.")
       end
     end
   end
 
+  def test_a_revert_that_may_mean_several_changes_names_none
+    with_messages("Same (#7)", "Type z (#8)", "Merge pull request #9 from o/a\n\nSame", "Once (#10)", "Last") do
+      numbers = ->(title, text) { WorkQueue.reverted_numbers("o/r", { "title" => title, "commit" => "HEAD" }, text) }
+      merge = `git rev-parse HEAD~1`.strip
+      two = [8, 10].map { { "number" => _1, "merged_at" => "t", "merge_commit_sha" => merge } }
+      with_pulls(*two) do
+        assert_empty numbers.(%(Revert "Same"), "")
+        assert_equal [7], numbers.(%(Revert "Same"), "Reverts #7")
+        assert_equal [10], numbers.(%(Revert "Once"), "")
+        assert_empty numbers.("Revert it", "Reverts other/repo#8")
+        assert_equal [8], numbers.("Revert it", "Reverts O/R#8")
+        assert_equal [10], numbers.(%(Revert "Once"), "Reverts other/repo#8")
+        assert_empty numbers.("Revert it", "This reverts commit #{merge}.")
+        assert_empty numbers.("Revert it", "This reverts commit #{"ab" * 20}.")
+        assert_empty numbers.("Revert it", "Reverts #3, which is an issue.")
+      end
+    end
+  end
   def test_a_revert_that_names_nothing_still_gets_its_issue
     with_messages("Revert the lock of scarp") do
       revert = WorkQueue.reverts("HEAD").first
