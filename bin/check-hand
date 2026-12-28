@@ -1283,9 +1283,155 @@ module CheckHand
     nil
   end
 
-  # Apply the same edits whether the Steepfile includes tests already
-  # or the check_tests switch adds them to the temporary project.
-  def prepare_sources(root, dir, project, files, check_tests, types: {})
+  # A union rules out the literal only when every arm does. Leave aliases,
+  # interfaces and unknown classes to the checker.
+  def excludes_stub?(type, actual)
+    case type
+    when RBS::Types::Union
+      type.types.all? { excludes_stub?(_1, actual) }
+    when RBS::Types::Optional
+      actual != "nil" && excludes_stub?(type.type, actual)
+    when RBS::Types::Bases::Nil
+      actual != "nil"
+    when RBS::Types::Bases::Bool
+      actual != "bool"
+    when RBS::Types::ClassInstance
+      name = type.name.to_s.delete_prefix("::")
+      %w[String Integer Symbol Float Array].include?(name) && actual != name
+    else
+      false
+    end
+  end
+
+  def stub_literal?(node)
+    case node
+    when Prism::StringNode then !node.slice.start_with?("<<")
+    when Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+    else false
+    end
+  end
+
+  # The argument of expect runs before the matcher. A block passed to
+  # expect may run later, or not at all.
+  def expected_value(node)
+    return node unless node.is_a?(Prism::CallNode) && %i[to not_to to_not].include?(node.name)
+    call = node.receiver
+    return node unless call.is_a?(Prism::CallNode) && call.name == :expect && !call.receiver && !call.block
+
+    args = call.arguments&.arguments
+    args&.one? ? args.first : node
+  end
+
+  # Only the immediate send in the same example. A second stub, an
+  # intervening call or a conditional could change what it returns.
+  def stub_review(path, setup, read, claims, sites, local = nil)
+    return unless read.is_a?(Prism::CallNode) && !read.block && !read.safe_navigation?
+    target = read.receiver
+    if local
+      return unless local.is_a?(Prism::LocalVariableWriteNode) && local.depth.zero?
+      return unless target.is_a?(Prism::LocalVariableReadNode) && target.depth.zero? && target.name == local.name
+      constructor = local.value
+      return unless constructor.is_a?(Prism::CallNode) && constructor.name == :new && !constructor.block && !constructor.safe_navigation?
+      constant = constructor.receiver
+    else
+      constant = target
+    end
+    return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
+    owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
+    key = "::#{owner}#{local ? "#" : "."}#{read.name}"
+    claim = claims[key] or return
+    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.block && !setup.safe_navigation?
+    allow = setup.receiver
+    return unless allow.is_a?(Prism::CallNode) && allow.name == :allow && !allow.receiver && !allow.block &&
+                  allow.arguments&.arguments&.map(&:slice) == [target.slice]
+    args = setup.arguments&.arguments
+    return unless args&.one?
+    action = args.first
+    return unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.block && !action.safe_navigation?
+    values = action.arguments&.arguments
+    return unless values&.one?
+    actual = case values.first
+             when Prism::NilNode then "nil"
+             when Prism::TrueNode, Prism::FalseNode then "bool"
+             when Prism::StringNode then "String"
+             when Prism::IntegerNode then "Integer"
+             when Prism::SymbolNode then "Symbol"
+             when Prism::FloatNode then "Float"
+             end
+    return unless actual && excludes_stub?(RBS::Parser.parse_type(claim.type), actual)
+    # Evaluating an argument could install a different stub. Only accept
+    # simple literals, and require the same ones for a constrained stub.
+    given = read.arguments&.arguments || []
+    return unless given.all? { stub_literal?(_1) }
+    receive = action.receiver
+    if receive.is_a?(Prism::CallNode) && receive.name == :with
+      return if receive.block || receive.safe_navigation? || given.empty?
+      expected = receive.arguments&.arguments
+      return unless expected && expected.all? { stub_literal?(_1) } && expected.map(&:slice) == given.map(&:slice)
+
+      receive = receive.receiver
+    end
+    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
+    names = receive.arguments&.arguments
+    return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+    [allow, receive, read].each do |node|
+      loc = node.location
+      rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
+      return unless rows&.one?
+      row = rows.first
+      expected = node == read ? key : "::RSpec::Mocks::ExampleMethods##{node.name}"
+      return unless row["kind"] == "typed" && row["method_decls"] == [expected]
+    end
+    "#{path}:#{values.first.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+  end
+
+  # Follow only literal nested groups. An example declared in a hook or
+  # passed to a shared example can reach a different set of replacements.
+  def stub_examples(group)
+    block = group.block
+    return [] unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
+
+    block.body.body.grep(Prism::CallNode).flat_map do |node|
+      next [] if node.receiver
+      next [node] if node.name == :it
+      next [] unless %i[context describe].include?(node.name) && Sigfactory::Specs.opening(node)
+      args = node.arguments&.arguments
+      next [] unless args&.one? && args.first.is_a?(Prism::StringNode)
+
+      stub_examples(node)
+    end
+  end
+
+  def stub_reviews(path, text, calls, claims)
+    sites = calls.group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
+    tree = Sigfactory::Trees.of(text)
+    return [] unless tree.success?
+    tree.value.statements.body.flat_map do |group|
+      next [] unless group.is_a?(Prism::CallNode) && group.name == :describe && %w[RSpec ::RSpec].include?(group.receiver&.slice)
+      group_args = group.arguments&.arguments
+      next [] unless group_args&.one? && !group.safe_navigation?
+      # The sole argument can itself be metadata such as skip: true.
+      next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
+
+      stub_examples(group).filter_map do |example|
+        next unless example.block.is_a?(Prism::BlockNode)
+        args = example.arguments&.arguments
+        next unless args&.one? && args.first.is_a?(Prism::StringNode)
+        next if example.block.parameters
+
+        statements = example.block.body
+        next unless statements.is_a?(Prism::StatementsNode) && statements.body.size.between?(2, 3)
+        local = statements.body.first if statements.body.size == 3
+        setup, read = statements.body.last(2)
+        stub_review(path, setup, expected_value(read), claims, sites, local)
+      end
+    end
+  end
+
+  def draft_sources(root, dir, project, files, check_tests, claims, types: {})
+    results = claims.select { _1.kind == "result" }.group_by { "::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }
+                    .select { |_, rows| rows.one? }.transform_values(&:first)
+    stubs = {}
     helpers = {}
     literals = files.filter_map do |path|
       text = Sigfactory::Inputs.text(File.join(root, path))
@@ -1298,17 +1444,31 @@ module CheckHand
         notes = Sigfactory::ModuleSelf.notes(text, types)
         written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
       end
-      written = example_text(dir, path, written) if check_tests
+      if check_tests
+        noted = example_text(dir, path, written)
+        stubs[path] = text if noted != written && !results.empty? && text.include?("and_return")
+        written = noted
+      end
       [path, written] unless written == text
     end.to_h
     project.saying_anew(literals) unless literals.empty?
     draft_helpers(root, dir, project, helpers) unless helpers.empty?
+    [stubs, results]
+  end
+
+  def collect_stubs(project, stubs, results, reviews)
+    unless stubs.empty?
+      project.call_files(stubs.keys).each do |file|
+        path = file.fetch("path")
+        reviews.concat(stub_reviews(path, stubs.fetch(path), file["calls"] || [], results))
+      end
+    end
   end
 
   # The full check also reads db/, the tests and the scripts when the
   # app's switches say so. A draft can be wrong only there, so report
   # those files too, apart from the evidence collected from the app.
-  def switched_diagnostics(root, dir, loaded, switches)
+  def switched_diagnostics(root, dir, loaded, claims, reviews, switches)
     return [] unless switches.values_at(:check_tests, :check_db, :check_scripts).any?
 
     thaw(root, dir, Sigfactory::Project.open(root).scripts) if switches[:check_scripts]
@@ -1322,8 +1482,10 @@ module CheckHand
     added = (project.checked_files - before).select { Sigfactory::Project.ruby?(_1) }
     return [] if added.empty?
 
-    prepare_sources(root, dir, project, added, switches[:check_tests])
-    project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
+    stubs, results = draft_sources(root, dir, project, added, switches[:check_tests], claims)
+    diagnostics = project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
+    collect_stubs(project, stubs, results, reviews)
+    diagnostics
   end
 
   # The search for scripts starts at the root and does not enter a linked
@@ -1559,7 +1721,7 @@ module CheckHand
     Sigfactory::ViewVariables.nilable(rows.select { additions.key?([_1.owner, :ivar, _1.name.to_sym]) })
   end
 
-  def check_project(root, dir, hand, stores, err, snapshot, locals: {})
+  def check_project(root, dir, hand, stores, err, snapshot, locals: {}, claims: [], reviews: [])
     project = Sigfactory::Project.open(dir)
     # A short Steepfile can omit standard libraries the app loaded.
     # Read the last boot's list as check does, without booting again.
@@ -1586,7 +1748,7 @@ module CheckHand
     end
     types = module_receivers(root, dir, project, files, workspace, snapshot)
     switches = switches(root)
-    prepare_sources(root, dir, project, files, switches[:check_tests], types:)
+    stubs, stub_results = draft_sources(root, dir, project, files, switches[:check_tests], claims, types:)
     # Both checkers can report an incompatible assignment only as a hint.
     # Ask for those rows before counting writes as evidence for a draft.
     diagnostics = if stores.empty?
@@ -1603,7 +1765,8 @@ module CheckHand
       sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
       stores.include?(sites[[row.line, row.column]])
     end
-    elsewhere = switched_diagnostics(root, dir, loaded, switches)
+    collect_stubs(project, stubs, stub_results, reviews)
+    elsewhere = switched_diagnostics(root, dir, loaded, claims, reviews, switches)
     [project, files, loaded, assignments, diagnostics, elsewhere]
   end
 
@@ -1678,7 +1841,8 @@ module CheckHand
       mirror(root, dir, hand, draft, writers:, links:)
       claims = Sigfactory::HandLines.claims(hand)
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
-      checked = check_project(root, dir, hand, stores, err, snapshot)
+      reviews = []
+      checked = check_project(root, dir, hand, stores, err, snapshot, claims:, reviews:)
       return 2 unless checked
 
       project, files, loaded, assignments, diagnostics, elsewhere = checked
@@ -1745,7 +1909,7 @@ module CheckHand
       seen = lines.to_set { [_1.path, _1.line, _1.column, _1.subject] }
       unseen = claims.reject { seen.include?([_1.path, _1.line, _1.column, _1.subject]) }
       unseen.each { |claim| out.puts "#{claim.path}:#{claim.line}: no evidence collected for #{claim.subject} (#{claim.type})" }
-      reviews = review_safe_booleans(root, claims, results)
+      reviews.concat(review_safe_booleans(root, claims, results))
       reviews.concat(review_writers(writers, claims, writer_receivers(root, files, links))) unless writers.empty?
       reviews += review_picks(root, project, draft, calls, results, diagnostics)
       reviews += test_callers(root, project, draft, err)
