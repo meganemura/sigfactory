@@ -40,6 +40,12 @@ module Sigfactory
     # The calls that give a method object, a proc, or nil for any name.
     OBJECTS: Array[Symbol]
 
+    # What may run the code in it again, or later than it stands.
+    AGAIN: Array[Class]
+
+    # What opens a scope of locals.
+    SCOPES: Array[Class]
+
     @trees: Array[[ String, Prism::Node ]]
 
     @runs: ^(String) -> bool
@@ -63,6 +69,10 @@ module Sigfactory
     @supers: Set[Symbol]
 
     @open: Set[Symbol]
+
+    @members: DataMembers?
+
+    @scopes: Hash[Prism::Node, Hash[Prism::Node, Prism::Node]]
 
     @found: Array[[ String, Prism::Node, Prism::Node, Prism::Node? ]]
 
@@ -109,9 +119,20 @@ module Sigfactory
     # : (Symbol, Set[untyped]) -> bool
     def set?: (Symbol, Set[untyped]) -> bool
 
-    # Whether each binding of a local in its def, or in its text, is settled.
-    # : (Symbol, Prism::Node, Set[untyped]) -> bool
-    def local?: (Symbol, Prism::Node, Set[untyped]) -> bool
+    # Whether each binding of a local in its def, or in its text, is settled,
+    # but for a write behind the read that nothing runs ahead of it.
+    # : (Symbol, Prism::Node, Set[untyped], Prism::Node) -> bool
+    def local?: (Symbol, Prism::Node, Set[untyped], Prism::Node) -> bool
+
+    # Whether nothing in the scope of a local runs a read again, or later than
+    # it stands: no loop, block, lambda, or begin with a retry holds it.
+    # : (Prism::Node, Prism::Node) -> bool
+    def once?: (Prism::Node, Prism::Node) -> bool
+
+    # The node that opens the scope of each local that a node of the tree
+    # reads, writes, or takes, by the node.
+    # : (Prism::Node) -> Hash[Prism::Node, Prism::Node]
+    def scopes: (Prism::Node) -> Hash[Prism::Node, Prism::Node]
 
     # Whether every call of a def by its name passes a settled value for a
     # parameter. A def that a text names, calls with super, or defines as an
@@ -128,6 +149,14 @@ module Sigfactory
     # place, or a reader of the object's own that `attr_reader` made.
     # : (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
     def given?: (Prism::CallNode, Prism::Node, Set[untyped]) -> bool
+
+    # Whether each value that a member of the name may hold in an object of a
+    # Data is settled.
+    # : (Symbol, Set[untyped]) -> bool
+    def member?: (Symbol, Set[untyped]) -> bool
+
+    # : () -> DataMembers
+    def members: () -> DataMembers
 
     # The lambdas that a local may hold, where each binding of it is one that
     # no `next` or `return` leaves early with another value, or nil.

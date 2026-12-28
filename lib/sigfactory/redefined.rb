@@ -5,6 +5,7 @@ require_relative "literal"
 require "prism"
 require_relative "names/app_paths"
 require_relative "names/block_symbols"
+require_relative "names/library_modules"
 require_relative "closed_world"
 require_relative "names/folds"
 require_relative "names/held_constants"
@@ -164,12 +165,20 @@ module Sigfactory
 
     # Whether the block of a call runs on the class around it, or in a test,
     # whose class is below no other one.
+    # Loose holds the names that the texts define, where they run a block that
+    # they are passed on another object.
     # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> bool
-    def self.keeps_self?(call)
-      return true if TESTS.include?(call.name) || Parameters::ITERATORS.include?(call.name.name)
+    # @rbs loose: Set[String]?
+    #: (Prism::CallNode, ?loose: Set[String]?) -> bool
+    def self.keeps_self?(call, loose: nil)
+      # A method of the texts may have the name of an iterator, as `step`.
+      return true if (TESTS.include?(call.name) || Parameters::ITERATORS.include?(call.name.name)) && !loose&.include?(call.name.name)
 
       return true if call.name == :new && %w[Module Class Struct].include?(call.receiver&.slice&.delete_prefix("::"))
+
+      # Where the texts run a block that they are passed on another object,
+      # any method may be the one that takes this block there.
+      return false if loose
 
       # A macro of the class, as `scope :placed, -> { all } do`, holds no
       # other class than the one it is called on.
@@ -501,8 +510,11 @@ module Sigfactory
     end
 
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
-    def self.analyze(texts)
+    # @rbs loose: Set[String]? -- as keeps_self? takes it
+    #: (Hash[String, String], ?loose: Set[String]?) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
+    def self.analyze(texts, loose: nil)
+      # The checker alone runs the Steepfile, unless a text names it.
+      texts = texts.except("Steepfile") if @from_bodies && texts.none? { |path, text| path != "Steepfile" && text.include?("Steepfile") }
       trees = [] #: Array[[String, Prism::Node]]
       texts.each do |path, text|
         result = Trees.of(text)
@@ -527,6 +539,7 @@ module Sigfactory
       unnamed = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) }, traced: texts.each_value.any? { _1.match?(TRACES) })
+      hierarchy.loose = loose
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
       own = defined_names(trees.map(&:last))
@@ -547,6 +560,12 @@ module Sigfactory
         # Aliases of aliases that four walks did not settle may be any.
         aliases = walks == 4 ? { WILD => WILD } : seen
       end
+      if @from_bodies && found.any? { handed_on?(_1) }
+        return analyze(texts, loose: found.flat_map { _1.names || [] }.grep(String).to_set) unless loose
+
+        library = LibraryModules.handed?(trees.map(&:last))
+        found = found.reject { handed_on?(_1) && !(library && _1.label == EXTENDED) }
+      end
       # A gem's executable by literal names is settled only where nothing
       # may give Gem another bin_path.
       # The names of each prepend say whether that one may.
@@ -557,6 +576,16 @@ module Sigfactory
         named = prepended(found, prepends, hierarchy)
       end
       [named, aliases, wild]
+    end
+
+    # Whether a definition stands for a block or a module that the code is
+    # handed. Each block and each module of the texts counts by itself, a
+    # block as one that may run on any object, and what the texts do not
+    # hold is code from outside (ClosedWorld::OUTSIDE).
+    # @rbs definition: Definition
+    #: (Definition) -> bool
+    def self.handed_on?(definition)
+      definition.names.nil? && (definition.label == EXTENDED || definition.label.end_with?("a block it is passed"))
     end
 
     # A tracer runs between any two lines and has the Binding of the frame it
@@ -2243,6 +2272,10 @@ end
     # definer whose self a subclass may be reaches the subclasses, and a
     # class whose instances may be modules is told apart.
     class Hierarchy
+      # The names that the texts define, where a block that a method is given
+      # may run on any object (Redefined.keeps_self?), else nil.
+      attr_accessor :loose #: Set[String]?
+
       # Calls that mix a module into a class or a module.
       MIXERS = ClosedWorld::MIXERS
       # The mixers that change only singleton classes.
@@ -3258,7 +3291,7 @@ end
           end
           # Any other method may run its block on a class it is given or
           # makes, as `builder(Box) { def total = 0 }` may.
-          if block.is_a?(Prism::BlockNode) && !Redefined.keeps_self?(node)
+          if block.is_a?(Prism::BlockNode) && !Redefined.keeps_self?(node, loose: @hierarchy.loose)
             node.compact_child_nodes.each do |child|
               visit(child, child.equal?(block) ? scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module") : scope)
             end
@@ -3268,7 +3301,9 @@ end
           body, runs_on_class = @body, @runs_on_class
           @body = false
           @runs_on_class = @class_blocks.key?(node)
-          node.compact_child_nodes.each { visit(_1, scope.with(settled: false)) }
+          # A lambda may be handed on as a block too.
+          within = @hierarchy.loose && node.is_a?(Prism::LambdaNode) ? scope.with(nesting: scope.nesting + [Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module") : scope.with(settled: false)
+          node.compact_child_nodes.each { visit(_1, within) }
           @body, @runs_on_class = body, runs_on_class
           return
         end

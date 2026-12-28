@@ -1,112 +1,73 @@
 # frozen_string_literal: true
 
-# What a method gives its block with `yield` types the block's parameter, and
-# what the block does with it: `Box.start { |box| keep(box) }` gives `keep` a
-# Box. Each case has another way for a value of another class to reach `keep`,
-# or for the block of another method to be the one that runs. `keep` puts its
-# parameter in a list, since a method that gives back what it takes has a type
-# of its own.
-YIELDED = {
-  "YB1 control" => ["", "Box.start { |box| keep(box) }"],
-  "YB2 the def opened again" => ["class Box; def self.start = yield(1); end", "Box.start { |box| keep(box) }"],
-  "YB3 a class below" => ["class Small < Box; def self.start = yield(1); end", "[Box, Small].last.start { |box| keep(box) }"],
-  "YB4 a module put in front" => ["module Front; def start = yield(1); end\nBox.singleton_class.prepend(Front)", "Box.start { |box| keep(box) }"],
-  "YB5 a def by its name" => ["Box.define_singleton_method(:start) { |&given| given.call(1) }", "Box.start { |box| keep(box) }"],
-  "YB6 an object of its own def" => ["", "box = Box.new; def box.each_one = yield(1)\n    box.each_one { |one| keep(one) }"],
-  "YB7 a list taken apart" => ["", "Box.list { |one| keep(one) }"],
-  "YB8 a list, two parameters" => ["", "Box.list { |one, _| keep(one) }"],
-  "YB9 the parameter written again" => ["", "Box.start { |box| box = 1 if box; keep(box) }"],
-  "YB10 a parameter with a default" => ["", "Box.start { |_, other = 1| keep(other) }"],
-  "YB11 a second parameter that nothing fills" => ["", "Box.start { |_, other| keep(other) }"],
-  "YB12 a call by name" => ["", "Box.public_send(%w[start other].last) { |box| keep(box) }"],
-  "YB13 an alias of another def" => ["class Box; class << self; alias start other; end; end", "Box.start { |box| keep(box) }"],
-  "YB14 the block hands on what it takes" => ["", "Box.pass(1) { |one| Box.pass(one) { |two| keep(two) } }"],
-  "YB15 the block hands on another value" => ["", "Box.pass(Box.new) { |one| Box.pass(one) { |two| keep(two) } }\n    Box.pass(1) { _1 }"],
-  "YB16 an enumerator" => ["", "Box.to_enum(:other).each { |one| keep(one) }"],
-  "YB17 a method as the block" => ["", "Box.other(&method(:keep))"],
-  "YB18 an element of a list that the block changes" => ["", "box = Box.new\n    box.each_one { |_| box.ones << 1 }\n    box.each_one { |one| keep(one) }"],
-  "YB19 the list itself, changed by the block" => ["", "box = Box.new\n    box.all { |ones| ones << 1 }\n    keep(box.ones.last)"],
-  "YB20 a value that may not be there" => ["", "Box.maybe(false) { |box| keep(box) }"],
-  "YB21 a write after the yield, in a loop" => ["", "Box.twice { |one| keep(one) }"],
-  "YB22 another call of the method that keeps it" => ["", "Box.start { |box| keep(box) }\n    keep(1)"],
-  "YB23 a second yield" => ["", "Box.two { |one| keep(one) }"],
-  "YB24 a super with a block" => ["class Small < Box; def self.start = super { |box| yield 1 }; end", "Small.start { |box| keep(box) }"],
-  "YB25 the block of a def that gives it away" => ["", "Box.given { |one| keep(one) }"],
-  "YB26 the parameters of a numbered block" => ["", "Box.start { keep(_1) }"],
-  "YB27 a block that a proc writes" => ["", "taking = proc { |one| keep(one) }\n    taking.call(1)\n    Box.start(&taking)"],
-  "YB28 a destructured parameter" => ["", "Box.list { |(one)| keep(one) }"],
-  "YB29 a block inside that takes another value" => ["", "Box.start { |box| [1].each { |box| keep(box) } }"],
-  "YB30 a def whose rescue yields" => ["", "Box.rescued { |one| keep(one) }"]
-}.freeze
-
-CASES = YIELDED.map do |name, (beside, body)|
-  [name, <<~RUBY, "User.new.run", "User#keep"]
-    class Box
-      def self.start
-        box = new
-        yield box
-      ensure
-        box&.name
-      end
-
-      def self.other = yield(1)
-
-      def self.list = yield([1])
-
-      def self.pass(one) = yield(one)
-
-      def self.maybe(made)
-        box = new if made
-        yield box
-      end
-
-      def self.twice
-        one = new
-        2.times do
-          yield one
-          one = 1
-        end
-      end
-
-      def self.two
-        yield new
-        yield 1
-      end
-
-      def self.given(&given)
-        yield new
-        given.call(1)
-      end
-
-      def self.rescued
-        yield new
-        raise ArgumentError
-      rescue ArgumentError
-        yield 1
-      end
-
-      def ones = @ones ||= [self]
-
-      def each_one = ones.each { yield _1 }
-
-      def all = yield(ones)
-
-      def name = "a"
-    end
-
-    #{beside.gsub("\n", "\n    ")}
-
-    class User
-      def run
-        #{body.gsub("\n", "\n    ")}
-        @kept
-      end
-
-      private
-
-      def keep(one)
-        @kept = [one].last
-      end
-    end
-  RUBY
-end
+# Blocks and modules that code is handed and runs on, or puts into, an object.
+# What a user of the project hands it is code from outside. What a text of the
+# project hands it counts, whichever way it takes there.
+A = "class A\n  def initialize = @rate = 1\n  def rate = @rate\n  def title = \"t\"\n  def label = title\n  private\n  def keep(value) = @kept = value\n  public\n  def kept = @kept\n  def fill = keep(1)\nend\n"
+RUN = "#{A}module Desk\n  def self.on(one, &block) = one.instance_exec(&block)\n  def self.step(name, &block) = (@steps ||= {})[name] = block\n  def self.run(one, name) = one.instance_exec(&@steps[name])\n  def self.open(kind, &block) = kind.class_exec(&block)\n  def self.mix(one, given) = one.extend(given)\n  def self.made(&block) = Class.new(A, &block)\nend\n"
+def self.row(name, code, value, asked = "::A#label") = [name, "#{RUN}#{code}\n", value, asked]
+CASES = [
+  row("HB1 a block of a user", "", "A.new.label"),
+  row("HB2 a block that only reads", "Desk.on(A.new) { title }", "A.new.label"),
+  row("HB3 a def in a block", "ONE = A.new\nDesk.on(ONE) { def title = 1 }", "ONE.label"),
+  row("HB4 a def in a kept block", "ONE = A.new\nDesk.step(\"x\") { def title = 1 }\nDesk.run(ONE, \"x\")", "ONE.label"),
+  row("HB5 a def in a kept block of a call on self", "ONE = A.new\nmodule Desk\n  step(\"x\") { def title = 1 }\nend\nDesk.run(ONE, \"x\")", "ONE.label"),
+  row("HB6 a def in a lambda", "ONE = A.new\nBODY = -> { def title = 1 }\nONE.singleton_class.class_eval { }\nDesk.open(ONE.singleton_class, &BODY)", "ONE.label"),
+  row("HB7 a def in a proc", "ONE = A.new\nBODY = proc { def title = 1 }\nDesk.on(ONE, &BODY)", "ONE.label"),
+  row("HB8 a def in a Proc.new", "ONE = A.new\nBODY = Proc.new { def title = 1 }\nDesk.on(ONE, &BODY)", "ONE.label"),
+  row("HB9 a definer in a block", "ONE = A.new\nDesk.on(ONE) { define_singleton_method(:title) { 1 } }", "ONE.label"),
+  row("HB10 a definer in a class block", "class B < A; end\nDesk.open(B) { define_method(:title) { 1 } }", "B.new.label"),
+  row("HB11 a macro in a class block", "class B < A; end\nDesk.open(B) { attr_reader :title }", "B.new.label"),
+  row("HB12 an alias in a class block", "class B < A; def one = 1; end\nDesk.open(B) { alias_method :title, :one }", "B.new.label"),
+  row("HB13 an alias statement in a class block", "class B < A; def one = 1; end\nDesk.open(B) { alias title one }", "B.new.label"),
+  row("HB14 a definer in a lambda", "class B < A; end\nBODY = -> (*) { define_method(:title) { 1 } }\nDesk.open(B, &BODY)", "B.new.label"),
+  row("HB15 a variable in a block", "ONE = A.new\nDesk.on(ONE) { @rate = \"s\" }", "ONE.rate", "::A#rate"),
+  row("HB16 a variable in a kept block", "ONE = A.new\nDesk.step(\"x\") { @rate = \"s\" }\nDesk.run(ONE, \"x\")", "ONE.rate", "::A#rate"),
+  row("HB17 a variable in a lambda", "ONE = A.new\nBODY = ->(*) { @rate = \"s\" }\nDesk.on(ONE, &BODY) rescue ONE.instance_exec(ONE, &BODY)", "ONE.rate", "::A#rate"),
+  row("HB18 a variable set by its name", "ONE = A.new\nDesk.on(ONE) { instance_variable_set(:@rate, \"s\") }", "ONE.rate", "::A#rate"),
+  row("HB19 a private call in a block", "ONE = A.new\nONE.fill\nDesk.on(ONE) { keep(\"s\") }", "ONE.kept", "::A#kept"),
+  row("HB20 a private call in a kept block", "ONE = A.new\nONE.fill\nDesk.step(\"x\") { keep(\"s\") }\nDesk.run(ONE, \"x\")", "ONE.kept", "::A#kept"),
+  row("HB21 a private call in a kept block of a call on self", "ONE = A.new\nONE.fill\nmodule Desk\n  step(\"x\") { keep(\"s\") }\nend\nDesk.run(ONE, \"x\")", "ONE.kept", "::A#kept"),
+  row("HB22 a private call in a lambda", "ONE = A.new\nONE.fill\nBODY = ->(*) { keep(\"s\") }\nDesk.on(ONE, &BODY) rescue ONE.instance_exec(ONE, &BODY)", "ONE.kept", "::A#kept"),
+  row("HB23 a module of the texts", "module Late; def title = 1; end\nONE = A.new\nDesk.mix(ONE, Late)", "ONE.label"),
+  row("HB24 a module by its name", "module Late; def title = 1; end\nONE = A.new\nDesk.mix(ONE, Object.const_get(%w[La te].join))", "ONE.label"),
+  row("HB25 a module with no name", "ONE = A.new\nDesk.mix(ONE, Module.new { def title = 1 })", "ONE.label"),
+  row("HB26 a module made with a block", "BODY = proc { def title = 1 }\nONE = A.new\nDesk.mix(ONE, Module.new(&BODY))", "ONE.label"),
+  row("HB27 a class made with a block", "KIND = Desk.made { def title = 1 }", "KIND.new.label"),
+  row("HB28 a class made with a lambda", "BODY = ->(*) { def title = 1 }\nKIND = Class.new(A, &BODY)", "KIND.new.label"),
+  row("HB29 a block of a method object", "def late(*) = A.define_method(:title) { 1 }\nDesk.on(A.new, &method(:late))", "A.new.label"),
+  row("HB30 a module that a module holds", "module Deep; def title = 1; end\nmodule Late; include Deep; end\nONE = A.new\nDesk.mix(ONE, Late)", "ONE.label"),
+  row("HB31 a module in a list", "module Late; def title = 1; end\nLIST = [Late]\nONE = A.new\nLIST.each { |one| Desk.mix(ONE, one) }", "ONE.label"),
+  row("HB32 a module of Ruby", "class C\n  def <=>(other) = 0\n  def between?(a, b) = 1\n  def ask = between?(1, 2)\nend\nDesk.mix(C.new, Comparable)", "C.new.ask", "::C#ask"),
+  row("HB33 a def in a block in a block", "ONE = A.new\nDesk.on(ONE) { [1].each { def title = 1 } }", "ONE.label"),
+  row("HB34 a block of a numbered value", "ONE = A.new\ndef hand(**given) = Desk.on(ONE, &given[:body])\nhand(body: -> (*) { def title = 1 })", "ONE.label"),
+  row("HB35 a def in a method's block at the top", "ONE = A.new\ndef hand(&block) = Desk.on(ONE, &block)\nhand { def title = 1 }", "ONE.label"),
+  row("HB36 a block of a send", "ONE = A.new\nONE.send(:instance_exec, &->(*) { def title = 1 })", "ONE.label"),
+  row("HB37 to_proc of the texts", "class Body; def to_proc = proc { def title = 1 }; end\nONE = A.new\nDesk.on(ONE, &Body.new)", "ONE.label"),
+  row("HB38 a module that a hook fills", "module Late; def self.extended(one) = one.instance_variable_set(:@rate, \"s\"); end\nONE = A.new\nDesk.mix(ONE, Late)", "ONE.rate", "::A#rate"),
+  row("HB39 a lambda in a table", "TABLE = { a: ->(*) { def title = 1 } }\nONE = A.new\nONE.instance_exec(&TABLE[:a])", "ONE.label"),
+  row("HB40 a lambda that a method gives", "def self.body = ->(*) { @rate = \"s\" }\nONE = A.new\nDesk.on(ONE, &body) rescue ONE.instance_exec(1, &body)", "ONE.rate", "::A#rate"),
+  row("HB41 a block of a method with an iterator's name", "module Desk; def self.each(one, &block) = one.instance_exec(&block); end\nONE = A.new\nDesk.each(ONE) { @rate = \"s\" }", "ONE.rate", "::A#rate"),
+  row("HB42 a private call in a block of an iterator's name", "module Desk; def self.each(one, &block) = one.instance_exec(&block); end\nONE = A.new\nONE.fill\nDesk.each(ONE) { keep(\"s\") }", "ONE.kept", "::A#kept"),
+  row("HB43 a def in a block of a test's name", "module Desk; def self.test(name, one, &block) = one.instance_exec(&block); end\nONE = A.new\nDesk.test(\"x\", ONE) { def title = 1 }", "ONE.label"),
+  row("HB44 a block of a computed definer's name", "module Desk; %w[Given].each { |name| define_singleton_method(name) { |one, &block| one.instance_exec(&block) } }; end\nONE = A.new\nDesk.Given(ONE) { def title = 1 }", "ONE.label"),
+  row("HB45 a memo in a block", "ONE = A.new\nDesk.on(ONE) { @kept ||= \"s\" }\nONE.kept", "ONE.kept", "::A#kept"),
+  row("HB46 a writer of the project in a block", "class A; attr_writer :rate; end\nONE = A.new\nDesk.on(ONE) { self.rate = \"s\" }", "ONE.rate", "::A#rate"),
+  row("HB47 a send of a symbol block", "class A; def spoil = @rate = \"s\"; end\nONE = A.new\nDesk.on(ONE, &:spoil)", "ONE.rate", "::A#rate"),
+  row("HB48 a value in a struct", "Held = Struct.new(:name, :body)\nONE = A.new\nheld = Held.new(\"a\", :define_singleton_method)\nONE.then { |one| [[one, :title, proc { 1 }]].each { |a, b, c| [a].each { |x| held.body.to_proc.call(x, b, &c) } } }", "ONE.label"),
+  row("HB49 a symbol in a Data", "Held = Data.define(:body)\nONE = A.new\nheld = Held.new(body: :instance_variable_set)\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB50 a symbol through with", "Held = Data.define(:body)\nONE = A.new\nheld = Held.new(body: nil).with(body: :instance_variable_set)\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB51 a symbol in a splat of a Data", "Held = Data.define(:body)\nONE = A.new\nheld = Held.new(**{ body: :instance_variable_set })\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB52 a symbol in a splat of a Struct", "Held = Struct.new(:body)\nONE = A.new\nheld = Held.new(*[:instance_variable_set])\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB53 a symbol under a key of a Struct", "Held = Struct.new(:body)\nONE = A.new\nheld = Held.new(nil)\nheld[:body] = :instance_variable_set\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB54 a symbol written after the read in a loop", "ONE = A.new\ndef hand(*given, &block) = block&.call(*given)\ndef go\n  body = nil\n  2.times do\n    hand(ONE, :@rate, \"s\", &body)\n    body = :instance_variable_set\n  end\nend\ngo", "ONE.rate", "::A#rate"),
+  row("HB55 a symbol that a class above makes", "Held = Data.define(:body)\nclass Below < Held; end\nONE = A.new\nheld = Below.new(:instance_variable_set)\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB56 a symbol in an initialize of a Data", "Held = Data.define(:body) do\n  def initialize(body: nil) = super(body: :instance_variable_set)\nend\nONE = A.new\nheld = Held.new\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB57 a symbol that a member's own reader gives", "Held = Data.define(:body) do\n  def self.of(value) = self[value]\nend\nONE = A.new\nheld = Held.of(:instance_variable_set)\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB58 an extended hook of a module", "module Late; def self.extended(one) = one.define_singleton_method(:title) { 1 }; end\nONE = A.new\nDesk.mix(ONE, Late)", "ONE.label"),
+  row("HB59 a module of a gem's folder", "require \"forwardable\"\nONE = A.new\nDesk.mix(ONE, Forwardable)\nONE.def_delegator(:to_s, :size, :title)", "ONE.label"),
+  row("HB60 a value of a Data that a table gives", "Held = Data.define(:body)\nTABLE = { a: :instance_variable_set }\nONE = A.new\nheld = Held.new(TABLE[:a])\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB61 a Data class in a list", "Held = Data.define(:body)\nONE = A.new\nheld = [Held].first.new(:instance_variable_set)\ndef hand(*given, &block) = block.call(*given)\nhand(ONE, :@rate, \"s\", &held.body)", "ONE.rate", "::A#rate"),
+  row("HB62 a def on an object in a file of code", "ONE = A.new\ndef go(path) = load(path)\nFile.write(File.join(Dir.pwd, \"late_box\"), \"def ONE.title = 1\")\ngo(File.join(Dir.pwd, \"late_box\"))\nFile.delete(File.join(Dir.pwd, \"late_box\"))", "ONE.label"),
+  row("HB63 a block that a string of code hands in", "ONE = A.new\nrequire \"tmpdir\"\nPLACE = File.join(Dir.mktmpdir, \"z.rb\")\nFile.write(PLACE, \"Desk.on(ONE) { \" + \"def title = 1 }\")\nload(PLACE)", "ONE.label")
+].freeze

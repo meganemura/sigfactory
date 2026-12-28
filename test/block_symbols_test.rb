@@ -18,6 +18,23 @@ class BlockSymbolsTest < Minitest::Test
     assert_equal 0, places("def a(&) = go(&)")
   end
 
+  # A block has a local of its own, and a write behind the read says nothing
+  # of it where the code runs once.
+  def test_a_local_is_what_its_scope_holds
+    assert_equal 0, places("a { |x| y = proc { 1 }; go(&y) }\nb { y = :define_method }")
+    assert_equal 0, places("def a\n  y = nil\n  go(&y)\n  y = :define_method\nend")
+    assert_equal 1, places("def a\n  y = nil\n  2.times { go(&y); y = :define_method }\nend")
+    assert_equal 1, places("y = nil\nb { y = :define_method }\ngo(&y)")
+  end
+
+  def test_a_member_of_a_data_is_what_its_objects_are_made_with
+    made = "Hook = Data.define(:body)\n"
+    assert_equal 0, places("#{made}Hook.new(proc { 1 })\ngo(&hook.body)")
+    assert_equal 1, places("#{made}Hook.new(:define_method)\ngo(&hook.body)")
+    assert_equal 1, places("#{made}Hook.new(*list)\ngo(&hook.body)")
+    assert_equal 1, places("go(&hook.body)")
+  end
+
   def test_a_parameter_is_what_its_calls_pass
     body = "def a(x, by = nil) = go(&by)\n"
 

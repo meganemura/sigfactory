@@ -31,6 +31,14 @@ class OutsideCodeTest < Minitest::Test
     assert_includes places(LOAD, "bin/make" => 'CODE = "class Box; def x = 2; end"').keys, ["lib/box.rb", 2], "in another text"
   end
 
+  # A string of code that calls a method of a table gives the table no other.
+  def test_a_table_stands_beside_code_that_only_calls_its_method
+    send = "class Way\n  def go(on, how) = on.send({ a: :one }[how])\nend\n"
+    read = ->(code) { Sigfactory::Redefined.from_bodies { Sigfactory::TableSends.of({ "lib/way.rb" => "#{send}#{LOAD}CODE = #{code.dump}\n" }) } }
+    assert_equal ["lib/way.rb"], read.("class Late; def go = ENV[one].fetch(1); end").keys
+    ["class Hash; def [](*) = :two; end", "class Late; fill(:[], 1); end", "class Late; fill %w[fetch]; end"].each { |code| assert_empty read.(code), code }
+  end
+
   # The string may lie in parts that are no Ruby by themselves.
   def test_a_part_of_a_string_of_code_counts
     [
