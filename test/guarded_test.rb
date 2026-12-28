@@ -10,6 +10,25 @@ require "sigfactory/refusals/literal_shapes"
 # that a before_action guards, the callback itself after its guard, a
 # private method called only after a guard, and the cases that keep nil.
 class GuardedTest < Minitest::Test
+  def test_every_page_must_load_the_same_record_in_a_shared_view
+    code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def show = 1\n  def other = 2\nend\n" })
+    pages = %i[show other].map do |action|
+      found = code.find("::Pages", action).last
+      Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action:, found:, calls: [], ends: true)
+    end
+    variables = [["::Sigfactory::Views::Pages", "@order", "::Order | (::Order & ::Order::_Unsaved)"]]
+    pages.permutation.each do |order|
+      loaded = lambda do |other|
+        rendered = Sigfactory::Guarded::Rendered.new(variables, ->(_, _) { { "shared.erb" => order } })
+        rendered.load("@order", ["::Pages"]) { |page| page.action == :show ? "::Order" : other }
+        rendered.loaded
+      end
+      assert_empty loaded.call(nil)
+      assert_empty loaded.call("::Cart")
+      assert_equal({ "shared.erb" => { "@order" => "::Order" } }, loaded.call("::Order"))
+    end
+  end
+
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
       before_action :find_parcel, only: [:show, :edit]
