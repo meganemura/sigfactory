@@ -88,6 +88,78 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_only_a_generated_group_gets_a_note_in_the_draft
+    Dir.mktmpdir do |root|
+      path = "spec/parcel_spec.rb"
+      text = "RSpec.describe Parcel do |group|\n  context 'nested' do\n  end\nend\n"
+      assert_equal text, CheckHand.example_text(root, path, text)
+      owner = Sigfactory::Specs.name(path, 1)
+      file = File.join(root, "sig/sigfactory", Sigfactory::Signatures.path_of(owner))
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "class ::Other < ::Object\nend\n")
+      assert_equal text, CheckHand.example_text(root, path, text)
+      File.write(file, "class ::#{owner} < ::Object\nend\n")
+      expected = text.sub("|group|", "|group| # @implements ::#{owner}")
+      assert_equal expected, CheckHand.example_text(root, path, text)
+    end
+  end
+
+  def test_only_the_argument_passed_by_a_spec_contradicts_a_draft
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(value) = value.to_s\nend\n")
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "uses a string" do
+              ParcelProbe.label("ok")
+            end
+            it "also accepts nil" do
+              ParcelProbe.label(nil)
+            end
+            context "with a method" do
+              let(:replaced) { nil }
+              def replaced = "paid"
+              it("uses the method") { ParcelProbe.label(replaced) }
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        existing = nil
+        check = lambda do |type, listed: false|
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (#{type}) -> String\nend\n")
+          out = StringIO.new
+          status = CheckHand.run(dir, out, StringIO.new)
+          refute_equal 2, status, out.string
+          other = out.string.lines.grep(/\[(?:error|warning)\]/).reject { _1.start_with?("spec/parcel_probe_spec.rb:") }.sort
+          existing ||= other
+          assert_equal existing, other
+          # Explicit sources can also appear in the evidence report for a
+          # hand declaration. Compare all diagnostics and reviews separately.
+          evidence, findings = out.string.lines.grep(/parcel_probe_spec\.rb/).partition do |line|
+            line.start_with?("sig/hand/parcel_probe.rbs:") && line.include?("the value has no type at spec/parcel_probe_spec.rb:12")
+          end
+          assert_equal(listed ? 1 : 0, evidence.size, evidence.join)
+          findings
+        end
+        assert_empty check.call("String?")
+        findings = check.call("String")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:7:/, findings.first)
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
+        assert_equal findings, check.call("String", listed: true)
+        assert_empty check.call("String?", listed: true)
+      end
+    end
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))
