@@ -3,6 +3,7 @@
 
 require "digest/sha2"
 require "prism"
+require_relative "trees"
 
 module Sigfactory
   # The example groups of an RSpec file, read from its text. RSpec makes a
@@ -18,6 +19,58 @@ module Sigfactory
   # another group, has no class, and nor have the groups in it: they stay
   # as the checker reads them now.
   module Specs
+    # A let with one direct FactoryBot call has the result of that
+    # expression only while RSpec forwards the block to that helper.
+    #: (String) -> Hash[Integer, Prism::CallNode]
+    def self.factory_lets(text)
+      tree = Trees.of(text)
+      return {} unless tree.success?
+
+      found = {} #: Hash[Integer, Prism::CallNode]
+      Trees.nodes(tree.value).each do |node|
+        next unless node.is_a?(Prism::CallNode) && %i[let let!].include?(node.name) && !node.receiver
+        block = node.block
+        next unless block.is_a?(Prism::BlockNode) && !block.parameters
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one?
+        call = body.body.first
+        next unless call.is_a?(Prism::CallNode) && call.name == :create && !call.receiver && !call.block
+        args = call.arguments&.arguments
+        next unless args && args.first.is_a?(Prism::SymbolNode)
+        # Only the factory overload selected for these literal traits
+        # can establish that the result is still a saved record.
+        rest = args.drop_while { _1.is_a?(Prism::SymbolNode) }
+        unless rest.empty?
+          attributes = rest.first
+          next unless rest.one? && attributes.is_a?(Prism::KeywordHashNode)
+          next unless factory_attribute?(attributes)
+        end
+
+        found[node.location.start_line] = call
+      end
+      found
+    end
+
+    # Only follow expressions that cannot leave the memoized block
+    # before create runs. The checked factory overload supplies the
+    # result even when an attribute's own type is unknown.
+    #: (Prism::Node) -> bool
+    def self.factory_attribute?(node)
+      Trees.nodes(node).all? do |part|
+        case part
+        when Prism::CallNode then !part.block
+        when Prism::StatementsNode then part.body.one?
+        when Prism::AssocNode then part.key.is_a?(Prism::SymbolNode)
+        when Prism::ImplicitNode then part.value.is_a?(Prism::CallNode)
+        when Prism::KeywordHashNode, Prism::ArgumentsNode, Prism::ParenthesesNode, Prism::ArrayNode,
+             Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode,
+             Prism::IntegerNode, Prism::SymbolNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+        else false
+        end
+      end
+    end
+    private_class_method :factory_attribute?
+
     # The module the classes of the groups are written in.
     NAMESPACE = "Sigfactory::Specs" #: String
 

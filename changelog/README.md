@@ -13,4 +13,7 @@ A file of its own changes no line that another pull request changes.
 
 `bin/changelog check` checks every file and prints the notes the next release would get.
 The release commit runs `bin/changelog release VERSION`, which moves the entries into `## [VERSION]` of `CHANGELOG.md`, newest first, and deletes the files.
+When a release has more entries than a person reads, write a summary for its users in `changelog/next.md`, with `### ` headings.
+`## [VERSION]` and the GitHub Release then hold the summary, and `bin/changelog release` moves every entry to `changelog/VERSION.md`, which the summary links.
+It refuses notes that are too long for a GitHub Release.
 `docs/releasing.md` has the steps.

@@ -80,6 +80,12 @@ jobs:
             echo "CHANGELOG.md has no section for ${TAG#v}" >&2
             exit 1
           fi
+          # GitHub refuses longer notes, and the last job would then fail with
+          # the gem already published.
+          if [ "$(wc -c < notes.md)" -gt 120000 ]; then
+            echo "The notes for ${TAG#v} are too long for a GitHub Release. Write changelog/next.md and run bin/changelog release again" >&2
+            exit 1
+          fi
           delimiter="notes_$(openssl rand -hex 16)"
           { echo "notes<<$delimiter"; cat notes.md; echo "$delimiter"; } >> "$GITHUB_OUTPUT"
 

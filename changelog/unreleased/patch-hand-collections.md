@@ -1,0 +1,1 @@
+- Warn when a new handwritten collection reader puts generated types at risk through a possible mutation.

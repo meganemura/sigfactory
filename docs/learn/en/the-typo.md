@@ -113,6 +113,7 @@ has_one :last_order, -> { order(placed_at: :desc) }, class_name: "Order"
 | [Chat 15 (checking agent-written types)](a-promise.md) | How to check a type an agent writes |
 | [RBS Basics](rbs-first.md) | Write your first signature |
 | [Lean Basics](lean-first.md) | From calculations to proofs |
+| [RBS × Lean](reuse-a-theorem.md) | Reuse a theorem about a festival badge |
 | [sigfactory cases](prove-a-contract.md) | Prove a Rails contract |
 
 **Haru**: If you know RBS, or want to try it now, you can jump to [chat 4 (setup)](your-app.md).

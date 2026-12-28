@@ -30,10 +30,10 @@ Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--js
 
 The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. They change with most changes of the code, so in git two branches would often conflict there.
 
-An app that committed its facts with an older sigfactory takes them out of git once:
+An app that committed its facts with an older sigfactory takes them out of git once. sigfactory may have changed them since the last commit, so `git rm` needs `-f`; `sigfactory rbs` makes them again:
 
 ```sh
-git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+git rm -r -f --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
 bundle exec sigfactory rbs
 git add .sigfactory/.gitignore
 ```
