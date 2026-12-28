@@ -18,6 +18,27 @@ class PlainProjectTest < Minitest::Test
     end
   RUBY
 
+  def test_a_plain_gem_constructor_can_take_an_input_from_an_outside_caller
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p([File.join(root, "config"), File.join(root, "lib")])
+      File.write(File.join(root, "crate.gemspec"), GEMSPEC)
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      File.write(File.join(root, "lib/crate.rb"), <<~RUBY)
+        class Crate
+          def initialize(value) = @value = value
+          attr_reader :value
+
+          def self.sample = new(1)
+        end
+      RUBY
+      status, out, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, "#{out}#{err}"
+      rbs = File.read(File.join(root, "sig/sigfactory/crate.rbs"))
+      assert_match(/def initialize: \((?:top|untyped) value\)/, rbs)
+      assert_match(/def value: .* -> untyped$/, rbs)
+    end
+  end
+
   CRATE = <<~RUBY
     require "json"
     require_relative "crate/parcel"

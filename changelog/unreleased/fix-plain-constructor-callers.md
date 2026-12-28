@@ -1,0 +1,1 @@
+- Leave constructor parameters open in plain gems because calls to `new` can come from consumers outside the project.
