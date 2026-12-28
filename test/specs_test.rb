@@ -515,16 +515,19 @@ class SpecsTest < Minitest::Test
     assert_nil changes.call("module Parcel; before { ERB.new(source).result(proc {}.binding) }; end")
     assert_match(/holds the example/, changes.call("RSpec.describe Order do; it { template.result(proc {}.binding) }; end"))
     assert_nil changes.call("class Parcel; def frame = proc {}.binding; end")
-    assert_nil hook.call("parcel.binding")
-    assert_nil hook.call("proc {}.binding.local_variables")
-    assert_nil hook.call("ERB.new(source).result(parcel.binding)")
-    assert_nil hook.call("ERB.new(source).result(Parcel.proc {}.binding)")
-    assert_nil hook.call("Parcel.proc {}.binding")
-    assert_nil hook.call("callback = proc {}; callback = parcel; callback.binding")
-    assert_nil hook.call("items.each { |item| callback = proc {} }; callback = parcel; callback.binding")
-    assert_nil hook.call("parcel = Parcel.new; parcel.binding")
+    example = ->(body) { changes.call("RSpec.describe Order do\n  it { #{body} }\nend") }
+    assert_nil changes.call("RSpec.describe Order do; Parcel.before { template.result(proc {}.binding) }; end")
+    assert_nil example.call("Parcel.instance_eval { template.result(proc {}.binding) }")
+    assert_nil example.call("parcel.binding")
+    assert_nil example.call("proc {}.binding.local_variables")
+    assert_nil example.call("ERB.new(source).result(parcel.binding)")
+    assert_nil example.call("ERB.new(source).result(Parcel.proc {}.binding)")
+    assert_nil example.call("Parcel.proc {}.binding")
+    assert_nil example.call("callback = proc {}; callback = parcel; callback.binding")
+    assert_nil example.call("items.each { |item| callback = proc {} }; callback = parcel; callback.binding")
+    assert_nil example.call("parcel = Parcel.new; parcel.binding")
     ["proc {}.binding", "-> {}.binding", "Proc.new {}.binding"].each do |capture|
-      assert_match(/holds the example as a value at line 2/, hook.call("ERB.new(source).result(#{capture})"))
+      assert_match(/holds the example as a value at line 2/, example.call("ERB.new(source).result(#{capture})"))
     end
     {
       "extend Loud" => "calls extend on the example #{may}",

@@ -2859,10 +2859,12 @@ module Sigfactory
         when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode
           scope = :outside
         when Prism::BlockNode
+          enclosing = scope
+          scope = :outside
           if parent.is_a?(Prism::CallNode)
-            if Specs.group?(parent) || (parent.name == :configure && parent.receiver&.slice == "RSpec")
+            if Specs.group?(parent) && (parent.receiver || enclosing == :group)
               scope = :group
-            elsif scope == :group && %i[it specify example before after around let let! subject subject!].include?(parent.name)
+            elsif enclosing == :group && !parent.receiver && %i[it specify example].include?(parent.name)
               scope = :example
             end
           end

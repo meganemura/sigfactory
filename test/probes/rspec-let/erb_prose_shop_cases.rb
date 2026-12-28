@@ -19,6 +19,7 @@ SHOP = {
       RSpec.describe Order do
         let(:status) { :paid }
         it do
+          SampleParcel.instance_eval { ERB.new("plain").result(proc {}.binding) }
           SampleParcel.proc {}.binding
           callback = proc {}
           callback = SampleParcel.new
