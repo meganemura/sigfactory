@@ -1,0 +1,1 @@
+- Draft checks compare literal stub results with literal types and review the result and receiving parameter independently.
