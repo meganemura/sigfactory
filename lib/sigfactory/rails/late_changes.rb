@@ -155,6 +155,7 @@ module Sigfactory
     # @rbs holding: Hash[String, Array[String]]
     #: (Hash[String, String], names: Set[String], columns: Array[String], models: Hash[String, Array[String]], ?holding: Hash[String, Array[String]]) -> void
     def initialize(texts, names:, columns:, models:, holding: {})
+      @local_targets = Set.new #: Set[Prism::Node]
       @holding = holding
       @names = names
       @columns = columns
@@ -171,6 +172,8 @@ module Sigfactory
       @own = Set.new #: Set[Symbol]
       @made = {} #: Hash[Symbol, Array[String]]
       read_methods
+      # A constant assigned a model may reopen it under a different name.
+      @given_classes = ClosedWorld.constants_given(texts.values, @written.to_a).to_set #: Set[String]
     end
 
     # Each such call, as a definition of the columns, associations, and
@@ -366,7 +369,7 @@ module Sigfactory
       when Prism::SymbolNode, Prism::StringNode
         name = Redefined.literal_name(node)
         projected(node) if name && PROJECTS.include?(name) && !@own.include?(name)
-        kept(node, name.to_s, nil)
+        kept(node, name.to_s, nil) unless @local_targets.include?(node)
         put(node, name, nil, nil, frame) if name
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode,
            Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
@@ -397,8 +400,31 @@ module Sigfactory
     def enter(node, frame)
       name = [*frame.nesting.last, node.constant_path.slice.delete_prefix("::")].join("::")
       on = node.is_a?(Prism::ClassNode) ? @models[name] || NO_CLASS : NO_CLASS
+      if node.is_a?(Prism::ClassNode) && frame.nesting.empty? && node.constant_path.is_a?(Prism::ConstantReadNode) && on.empty? &&
+          node.superclass.nil? && !%w[Object BasicObject].include?(name) && !@given_classes.include?(name) && !@own.include?(:delegate)
+        node.body.body.each { local_delegate(_1) } if node.body.is_a?(Prism::StatementsNode)
+      end
       concern = node.is_a?(Prism::ModuleNode) && node.name == :ClassMethods
       node.body&.then { visit(_1, Frame.new(on:, of: NO_CLASS, concern:, nesting: [*frame.nesting, name], kind: node.is_a?(Prism::ClassNode) ? :class : :module, tables: [], given: [], shifted: false)) }
+    end
+
+    # Active Support reads the target on an instance of the declaring class.
+    # Only a direct declaration has that receiver. A block may run on a model,
+    # and a module may subsequently be included in one.
+    #: (Prism::Node) -> void
+    def local_delegate(node)
+      return unless node.is_a?(Prism::CallNode) && node.name == :delegate && node.receiver.nil? && node.block.nil?
+
+      args = node.arguments&.arguments or return
+      options = args.last
+      return unless options.is_a?(Prism::KeywordHashNode) && options.elements.one?
+      return unless args.size > 1 && args.take(args.size - 1).all? { _1.is_a?(Prism::SymbolNode) }
+
+      pair = options.elements.first
+      return unless pair.is_a?(Prism::AssocNode) && Redefined.literal_name(pair.key) == :to
+
+      target = pair.value
+      @local_targets << target if target.is_a?(Prism::SymbolNode) && target.unescaped == COLUMN_STATE
     end
 
     # Self in a method is an object of the class around it, the class itself

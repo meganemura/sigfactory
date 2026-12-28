@@ -261,6 +261,12 @@ module Sigfactory
     # : (Prism::ClassNode | Prism::ModuleNode, Frame) -> void
     def enter: (Prism::ClassNode | Prism::ModuleNode, Frame) -> void
 
+    # Active Support reads the target on an instance of the declaring class.
+    # Only a direct declaration has that receiver. A block may run on a model,
+    # and a module may subsequently be included in one.
+    # : (Prism::Node) -> void
+    def local_delegate: (Prism::Node) -> void
+
     # Self in a method is an object of the class around it, the class itself
     # where the def names it or stands in its singleton class, and any
     # object in a module's.

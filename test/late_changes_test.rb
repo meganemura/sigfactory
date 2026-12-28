@@ -19,6 +19,21 @@ class LateChangesTest < Minitest::Test
     rows.select { _1.path == "app/services/late.rb" }.map { [_1.owners, _1.names] }
   end
 
+  def test_delegate_reads_the_instance_of_the_declaring_class
+    call = "delegate :present?, to: :@attributes"
+    plain = "class ShipmentReply; #{call}; end"
+    assert_empty found(plain)
+    refute_empty found(plain, "app/custom.rb" => "def self.delegate(*args); end")
+    ["Reply = Order; class Reply; #{call}; end", "class Object; #{call}; end",
+     "class Order; #{call}; end", "class Reply < Order; #{call}; end",
+     "module Info; #{call}; end", "class Reply; Order.#{call}; end",
+     "class Reply; Order.class_eval { #{call} }; end",
+     "class Reply; delegate :present?, to: :@attributes, **options; end",
+     "class Reply; #{call}; Order.new.instance_variable_get(:@attributes); end"].each do |text|
+      assert_includes found(text), [ANY, %w[placed_at total]], text
+    end
+  end
+
   # A file that is loaded later may write a class below a model, which the
   # booted app does not hold: a variable of the model holds its objects too.
   def test_a_class_below_a_model_reaches_the_model
