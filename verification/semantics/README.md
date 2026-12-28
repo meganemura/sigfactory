@@ -105,3 +105,15 @@ a disposable project copy, as for `measure_gates.rb`. Give it one mode.
 Use identical fresh copies and alternate which mode runs first. Compare
 their final signature trees. Do not use the matrix run for timing or
 include runs with missing decisions or checker errors in a success claim.
+
+### Unreadable lines in the comparison matrix
+
+Run `bundle exec ruby verification/semantics/unreadable_test.rb` for the
+counting controls. In matrix mode `measure_derived.rb` separately translates
+the same ordered, joined input with no named hypotheses and with the three
+library and Rails hypotheses. Neither pass supplies checker site types.
+A site is a distinct translator marker, including host-specific markers.
+A line is a distinct starting line in that joined input. Multiple markers
+can share one line. Counts by kind can overlap across kinds. Parse failure
+invalidates a measurement. Totals describe the translator's input, which
+can differ from the files on disk. No new premise is enabled by the count.

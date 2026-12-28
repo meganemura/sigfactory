@@ -3,6 +3,7 @@
 # Run on separate, identical project copies. The matrix reuses one inference
 # result for all settings and is never a timing control.
 require_relative "../../lib/sigfactory"
+require_relative "unreadable"
 
 module MeasureDerived
   extend self
@@ -40,6 +41,7 @@ module MeasureDerived
 
   def run(mode)
     events = []
+    unreadable = []
     hook = Module.new do
       define_method(:collect) do |variables, methods, texts|
         if mode == "off"
@@ -62,6 +64,8 @@ module MeasureDerived
       end
       Sigfactory::CoreResults.singleton_class.define_method(:gate) do |methods, texts, rails_generated:, site_types:, **_options|
         named = %w[H_lib_ivar_frame H_lib_block_self H_rails_generated]
+        unreadable << Unreadable.count(texts)
+        unreadable << Unreadable.count(texts, hypotheses: named, rails_generated:)
         [named, named + ["H_checker_site"]].each do |gamma|
           started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           sites = gamma.include?("H_checker_site") ? MeasureDerived.sites_for(texts, site_types) : {}
@@ -79,7 +83,7 @@ module MeasureDerived
     duration = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
     abort "rbs failed" unless status.zero?
     abort "Unexpected comparison count" unless events.size == { "off" => 1, "on" => 2, "matrix" => 6 }.fetch(mode)
-    warn JSON.generate(mode:, rbs_seconds: duration, events:)
+    warn JSON.generate(mode:, rbs_seconds: duration, unreadable:, events:)
   end
 end
 
