@@ -70,6 +70,8 @@ module Sigfactory
         prose = text.gsub(/<%=[ \t]*'[^'\\%<\r\n]*'[ \t]*%>/, "")
         # A caller may strip or dedent a percent line before rendering.
         return texts.values if prose.include?("%")
+        # Kernel.load can read a view as Ruby regardless of its suffix.
+        return texts.values if Trees.of(text).success?
 
         ""
       end
