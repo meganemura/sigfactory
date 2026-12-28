@@ -1076,7 +1076,7 @@ module Sigfactory
           else
             target = call.receiver&.slice or next
             next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
-            next if SetUp.helper_stubbed?(helper_sources, name, target, rspec:)
+            next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
             next unless site["receiver_type"] == "singleton(::#{target})"
             next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
             next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"

@@ -38,6 +38,17 @@ class SetUpTest < Minitest::Test
     together["app/views/code.html.erb"] = "<% def Parcel.new = 17 %>"
     assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
     assert_equal together.values.reverse, Sigfactory::SetUp.helper_sources(together.to_a.reverse.to_h)
+    indirect = { "app/views/show.html.erb" => "<p>Did you receive it?</p>",
+                 "app/models/parcel.rb" => "def change_status = send(:define_singleton_method, :status) { 17 }" }
+    assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
+    indirect["app/models/parcel.rb"] = "Parcel.class_eval { def label = 1 }"
+    assert_equal "", Sigfactory::SetUp.helper_sources(indirect).first
+    indirect["app/models/parcel.rb"] = "alias_method :open?, :ready?"
+    assert_equal "", Sigfactory::SetUp.helper_sources(indirect).first
+    indirect["app/models/parcel.rb"] = "alias_method :status, :state"
+    assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
+    indirect["app/models/parcel.rb"] = "Parcel.class_eval(code)"
+    assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
     together["app/views/code.html.erb"] = "def Parcel.new = 17"
     together["spec/status_spec.rb"] = "load path"
     assert_equal together.values, Sigfactory::SetUp.helper_sources(together)

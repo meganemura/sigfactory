@@ -62,6 +62,30 @@ module Sigfactory
       # ERB can be evaluated on a different receiver outside the view.
       # Keep all sources together when a caller selects the binding.
       return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding)\b/) }
+      # A replacement sent indirectly in application code may run before
+      # a let is read. The direct mock matcher cannot resolve these calls.
+      return texts.values if texts.any? do |_, text|
+        text.match?(/\b(?:send|__send__|public_send|define_method|define_singleton_method|eval|class_exec|module_eval|module_exec|instance_eval|instance_exec)\b/)
+      end
+
+      texts.each_value do |text|
+        next unless text.match?(/\b(?:class_eval|alias_method)\b/)
+
+        tree = Trees.of(text)
+        return texts.values unless tree.success?
+        Trees.nodes(tree.value).each do |node|
+          next unless node.is_a?(Prism::CallNode)
+          if node.name == :alias_method
+            target = node.arguments&.arguments&.first
+            return texts.values unless target.is_a?(Prism::SymbolNode) && target.unescaped.end_with?("?", "!", "=")
+          end
+          next unless node.name == :class_eval
+          block = node.block
+          return texts.values if node.arguments || !block.is_a?(Prism::BlockNode) || block.parameters
+          body = block.body
+          return texts.values unless body.is_a?(Prism::StatementsNode) && body.body.all? { _1.is_a?(Prism::DefNode) && !_1.receiver }
+        end
+      end
 
       texts.map do |path, text|
         next text unless path.start_with?("app/views/") || path.end_with?(".erb")
