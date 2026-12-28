@@ -123,7 +123,14 @@ jobs:
               # reach them. bin/probe loads test_helper.rb and what that file
               # requires, so under test/ the test files alone are known.
               probes_unread='^(docs|verification|changelog|\.agents)/|^[^/]+\.md$|^\.github/ISSUE_TEMPLATE/[^/]+\.md\z|^\.github/workflows/(?!ci\.yml$)|^test/(?!probes/|fixture/).*_test\.rb$'
-              if ! grep -zqvP "$probes_unread" "$paths"; then
+              # These commands consume the library or inspect the diff.
+              # Neither bin/probe nor the generator loads them. Keep the
+              # caller tests (including Shop), and keep probes on any
+              # change to their inputs, even in the same pull request.
+              probes_unread+='|^bin/(?:business-shop|check-hand|lane|typing-list|typing-loss)\z'
+              if grep -zqvP "$probes_unread" "$paths"; then
+                :
+              elif [ "$?" = 1 ]; then
                 probes=false
               fi
               # A push to main that changes verification/ or docs/ alone starts no
