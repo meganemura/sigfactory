@@ -185,6 +185,39 @@ module Sigfactory
       groups.values.sort_by { |lines| [-lines.size, lines.first] }
     end
 
+    # One place in the code can break many written types, and a person
+    # changes a place once. So the listing has one entry for each place,
+    # the one that most types depend on first. A row with no place goes
+    # by its reason instead.
+    #: (Array[Leak]) -> Array[Array[Integer]]
+    def self.places(rows)
+      places = {} #: Hash[String, Array[Integer]]
+      rows.each_with_index do |row, index|
+        # No place reads as a reason does, so the two share the keys.
+        key = row.at || row.what.gsub(PLACE, "the reported location")
+        (places[key] ||= []) << index + 1
+      end
+      places.values.sort_by { |lines| [-types(rows, lines), -lines.size, lines.first] }
+    end
+
+    #: (Array[Leak], Array[Integer]) -> Integer
+    def self.types(rows, lines)
+      lines.map { rows.fetch(_1 - 1).then { |row| [row.path, row.line, row.subject] } }.uniq.size
+    end
+
+    # The entry of one place from places. The example is the first row of
+    # the reason that the most rows there share.
+    #: (Array[Leak], Array[Integer]) -> String
+    def self.describe_place(rows, lines)
+      reasons = lines.group_by { rows.fetch(_1 - 1).then { |row| [row.kind, row.what.gsub(PLACE, "the reported location")] } }.values
+      row = rows.fetch(reasons.max_by(&:size)&.first.to_i - 1)
+      count = types(rows, lines)
+      named = count == 1 ? "1 written type" : "#{count} written types"
+      head = row.at ? "#{row.at}: #{named} may break here" : "No place shown: #{named} may break"
+      head += " for #{reasons.size} reasons" if reasons.size > 1
+      "#{head}, for example #{example(row, at: nil)} [--leaks --json lines #{ranges(lines)}]".gsub(/[\r\n]+/, " ")
+    end
+
     # A check to make in the application, never evidence that it passed.
     #: (String) -> String?
     def self.inspection(reason)
@@ -219,6 +252,15 @@ module Sigfactory
     #: (Array[Leak], Array[Integer], ?location: String?) -> String
     def self.describe(rows, lines, location: nil)
       row = rows.fetch(lines.fetch(0) - 1)
+      example = example(row, location:, at: row.at)
+      places = lines.filter_map { rows.fetch(_1 - 1).at }.uniq.size
+      across = places > 1 ? " at #{places} places" : ""
+      reference = "[--leaks --json lines #{ranges(lines)}]"
+      (lines.one? ? "#{example} #{reference}" : "#{lines.size} leaks#{across}, for example #{example} #{reference}").gsub(/[\r\n]+/, " ")
+    end
+
+    #: (Leak, ?location: String?, at: String?) -> String
+    def self.example(row, at:, location: nil)
       reason = row.what == HIDDEN ? "further reasons behind this refusal were not checked" : row.what
       hint = inspection(reason) if row.kind == "rule"
       if row.kind == "unread" && row.subject.start_with?("*")
@@ -238,12 +280,9 @@ module Sigfactory
       end
       location ||= "#{row.path}:#{row.line}"
       label = row.kind == "unread" ? "not verified" : "possible leak"
-      example = "#{location}: #{label} (#{row.kind}) for #{row.subject} (written `#{row.type}`): #{reason}#{" (#{row.at})" if row.at}"
+      example = "#{location}: #{label} (#{row.kind}) for #{row.subject} (written `#{row.type}`): #{reason}#{" (#{at})" if at}"
       example += "#{example.end_with?(".") ? "" : "."} #{hint}" if hint
-      places = lines.filter_map { rows.fetch(_1 - 1).at }.uniq.size
-      across = places > 1 ? " at #{places} places" : ""
-      reference = "[--leaks --json lines #{ranges(lines)}]"
-      (lines.one? ? "#{example} #{reference}" : "#{lines.size} leaks#{across}, for example #{example} #{reference}").gsub(/[\r\n]+/, " ")
+      example
     end
 
     # These are one-based line numbers in the ungrouped JSON stream.
@@ -532,9 +571,10 @@ module Sigfactory
     # @rbs signatures: Hash[String, String]
     # @rbs judged: Judged
     # @rbs files: ^() -> Array[String]
+    # @rbs wanted: Array[String]
     # @rbs &text: (String) -> String?
-    #: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
-    def self.of(signatures, judged, early, files: -> { [] }, &text)
+    #: (Hash[String, String], Judged, Early, ?files: ^() -> Array[String], ?wanted: Array[String]) { (String) -> String? } -> [Array[HandLines::Claim], Array[Leak], Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]
+    def self.of(signatures, judged, early, files: -> { [] }, wanted: [], &text)
       sources = HandLines.sources(signatures)
       claims = HandLines.claims(sources, true)
       possible = possible_writers(claims, files, &text)
@@ -549,7 +589,11 @@ module Sigfactory
       unmatched = judged.seen[1].select { _1.reached.empty? }.group_by { _1.name == "new" ? "initialize" : _1.name }
       entries = [] #: Array[[HandLines::Claim, String]]
       first_arguments = nil #: Hash[[String, String, bool], Array[HandLines::Claim]]?
-      leaks = claims.flat_map do |claim|
+      # Only the claims of the wanted files are judged, since that takes most
+      # of the time where a project has many. Each is still judged against
+      # all of them.
+      asked = wanted.empty? ? claims : claims.select { wanted.include?(_1.path) }
+      leaks = asked.flat_map do |claim|
         if claim.kind == "argument" && claim.number == 0 && judged.writers.include?(["::#{claim.owner}", claim.name, claim.singleton])
           next [] if free_writer_input?(claim, HandLines.source(claim.path, sources.fetch(claim.path)))
         end

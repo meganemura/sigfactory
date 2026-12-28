@@ -2062,3 +2062,54 @@ class LeaksGroupsTest < Minitest::Test
     assert_empty Sigfactory::Leaks.groups([])
   end
 end
+
+class LeaksPlacesTest < Minitest::Test
+  # One line of Ruby breaks the parameters of two methods; another line
+  # breaks one, and one row names no place.
+  ROWS = [
+    ["order.rbs", 2, "argument", "lib/cart.rb:9", "the value passed at lib/cart.rb:9 is untyped"],
+    ["order.rbs", 3, "argument", "lib/shop.rb:4", "`ask` passes `untyped`"],
+    ["order.rbs", 4, "argument", "lib/shop.rb:4", "`ask` passes `untyped`"],
+    ["order.rbs", 3, "unread", "lib/shop.rb:4", "no rule follows this call"],
+    ["order.rbs", 5, "unread", nil, "no rule follows the callers of this parameter"]
+  ].map { |path, line, kind, at, what| Sigfactory::Leaks::Leak.new(path, line, "String", "item of Order#add#{line}", kind, at, what) }
+
+  def test_one_entry_for_each_place_with_the_most_types_first
+    places = Sigfactory::Leaks.places(ROWS)
+    assert_equal [[2, 3, 4], [1], [5]], places
+    text = Sigfactory::Leaks.describe_place(ROWS, places.first)
+    assert text.start_with?("lib/shop.rb:4: 2 written types may break here for 2 reasons, for example order.rbs:3: "), text
+    assert_includes text, "`ask` passes `untyped`"
+    assert text.end_with?("[--leaks --json lines 2-4]"), text
+    assert_equal 1, text.scan("lib/shop.rb:4").size
+    assert Sigfactory::Leaks.describe_place(ROWS, places.last).start_with?("No place shown: 1 written type may break, for example ")
+  end
+
+  def test_a_signature_file_judges_its_own_types_the_same
+    Dir.mktmpdir do |dir|
+      files = {
+        "shop.gemspec" => 'Gem::Specification.new { |s| s.name = "shop"; s.version = "1"; s.summary = "Shop"; s.authors = ["Shop"]; s.files = [] }',
+        "lib/order.rb" => "class Order\n  def add(item) = item\n  def fill = add(unknown)\nend\n",
+        "sig/hand/order.rbs" => "class Order\n  def add: (String item) -> String\nend\n",
+        "sig/hand/cart.rbs" => "class Cart\n  def total: () -> Integer\nend\n",
+        "Steepfile" => LeaksTest::STEEPFILE,
+        "config/sigfactory.rb" => LeaksTest::INFERRING
+      }
+      files.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      status, all, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json")
+      assert_equal 0, status, err
+      assert_includes err, "sigfactory assumed --leaks: sig/sigfactory/ changes while this runs"
+      status, one, err = Shop.sigfactory(dir, "assumed", "--leaks", "--json", "sig/hand/cart.rbs")
+      assert_equal 0, status, err
+      expected = all.lines.select { JSON.parse(_1).fetch("path") == "sig/hand/cart.rbs" }
+      refute_empty expected
+      assert_equal expected, one.lines
+      status, out, err = Shop.sigfactory(dir, "assumed", "--leaks")
+      assert_equal 0, status, err
+      assert_match(/^lib\/order\.rb:3: 1 written type may break here/, out)
+    end
+  end
+end
