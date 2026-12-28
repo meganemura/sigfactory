@@ -2,15 +2,16 @@
 # frozen_string_literal: true
 
 # Says how a pull request goes into main: light, on green CI alone, or
-# judged, which also needs an independent CLEAR of its exact head commit.
+# judged, which also needs a CLEAR of its exact head commit by an agent that
+# did not write the change.
 # The changed files decide it, so nobody has to state a risk or can forget
 # to.
 #
 #   bin/lane NUMBER                  the lane of a pull request, the verdict on its
 #                                    head, and whether main is red
 #   bin/lane --diff BASE HEAD        the lane of a local change, with no request
-#   bin/lane clear SHA --note TEXT   record a verdict on a pushed commit
-#   bin/lane hold SHA --note TEXT
+#   bin/lane clear SHA --report FILE record a verdict on a pushed commit, with
+#   bin/lane hold SHA --report FILE  what was run for it
 #
 # A change is light only when every file of it is on a list of files that
 # cannot reach a type sigfactory writes, the evidence that a type stands on,
@@ -24,6 +25,11 @@
 # outlive the commit it is about, and it can be given before a pull request
 # exists. Anybody may comment on a public repository, so only one by an
 # account with a role in it counts. The newest one decides.
+#
+# The agent that gives the verdict may run under the same account as the
+# maker, so nothing here can tell the two apart. A CLEAR therefore counts
+# only with its report: the two revisions and the cases that ran, which
+# whoever merges can read and run again.
 #
 # Run it from a checkout of main, since a pull request can change this file.
 #
@@ -47,7 +53,10 @@ module Lane
   # that is each file that is no test, no probe, and no fixture. Under
   # verification/, it is what CI starts and all that this loads: a test follows
   # the workflows and names a file that is missing here.
+  # The skill of the verdict is among them, since no person reads a judged
+  # change after it.
   GATES = %r{\A(?:
+    \.agents/skills/sigfactory-verdict/ | \.claude/skills\z |
     \.github/(?:workflows/(?:ci|release|reverted|reviews|verification)\.yml\z|actions/) |
     bin/(?:business-shop|changelog|lane|probe|queue|review-pending|test)\z |
     verification/(?:check\.sh\z|(?:business_shop|grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|targets/declaration_coverage\.rb\z|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
@@ -60,6 +69,9 @@ module Lane
   ROLES = %w[OWNER MEMBER COLLABORATOR].freeze
   VERDICT = /\A(CLEAR|HOLD)\b/
   SHA = /\A[0-9a-f]{40}\z/
+  # The longest comment that GitHub takes, in characters. Held in bytes here,
+  # since one argument of a command may not be much longer than that.
+  LONGEST = 65_536
 
   Changed = Struct.new(:path, :deleted, keyword_init: true)
 
@@ -114,15 +126,49 @@ module Lane
   end
 
   # "CLEAR", "HOLD", or nil: what the newest verdict on this commit says.
-  def verdict(repo, sha)
+  def verdict(repo, sha) = newest(repo, sha)&.fetch("body")&.[](VERDICT, 1)
+
+  # The comment that holds the newest verdict on this commit. A CLEAR that
+  # nobody can run again is none: it takes no HOLD away, and a full one
+  # before it still stands. Everything that asks for a verdict asks here.
+  def newest(repo, sha)
     said = pages("repos/#{repo}/commits/#{sha}/comments").select { ROLES.include?(_1["author_association"]) }
-    said.filter_map { |c| [c["created_at"], c["id"], c["body"][VERDICT, 1]] if c["body"].to_s.match?(VERDICT) }.max&.last
+    said.select { counts?(_1["body"].to_s, sha) }.max_by { [_1["created_at"], _1["id"]] }
   end
 
-  def judge(repo, sha, word, note)
+  def counts?(body, sha) = body[VERDICT, 1] == "HOLD" || (body.match?(VERDICT) && lacks(body, sha).nil?)
+
+  # What a report of this commit lacks, nil when whoever merges can run it
+  # again: the two revisions, and a fenced block that holds something.
+  def lacks(report, sha)
+    return "a line \"Head: #{sha}\"" unless report.match?(/^Head: #{sha}\s*$/)
+    return "a line \"Base: \" with the full SHA it was compared with" unless report[/^Base: ([0-9a-f]{40})\s*$/, 1]&.!=(sha)
+
+    "the cases that ran, in a fenced block" unless fenced?(report)
+  end
+
+  # Whether some fenced block, as Markdown reads one, holds a line of text.
+  def fenced?(text)
+    fence = nil
+    text.each_line do |line|
+      mark = line[/\A {0,3}(`{3,}|~{3,})/, 1]
+      if fence.nil? then fence = mark
+      elsif mark&.start_with?(fence) then fence = nil
+      elsif line.match?(/\S/) then return true
+      end
+    end
+    false
+  end
+
+  def judge(repo, sha, word, report)
     raise ArgumentError, "a verdict names the full SHA of one commit" unless sha.match?(SHA)
 
-    body = [word, note].compact.join("\n\n")
+    lack = lacks(report, sha)
+    raise ArgumentError, "the report lacks #{lack}" if lack
+
+    body = "#{word}\n\n#{report.strip}\n"
+    raise ArgumentError, "the report is longer than a comment may be: keep the cases, cut the output" if body.bytesize > LONGEST
+
     gh("-X", "POST", "repos/#{repo}/commits/#{sha}/comments", "-f", "body=#{body}")
   end
 
@@ -166,9 +212,9 @@ end
 if $PROGRAM_NAME == __FILE__
   options = {}
   parser = OptionParser.new do |o|
-    o.banner = "usage: bin/lane NUMBER | --diff BASE HEAD | clear SHA [--note TEXT] | hold SHA [--note TEXT]"
+    o.banner = "usage: bin/lane NUMBER | --diff BASE HEAD | clear SHA --report FILE | hold SHA --report FILE"
     o.on("--diff", "read the local change from BASE to HEAD") { options[:diff] = true }
-    o.on("--note TEXT", "with clear or hold: what was tried") { options[:note] = _1 }
+    o.on("--report FILE", "with clear or hold: the revisions and the cases that ran") { options[:report] = _1 }
   end
   parser.parse!
   repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
@@ -178,12 +224,14 @@ if $PROGRAM_NAME == __FILE__
     puts Lane.show(Lane.reasons(Lane.local(ARGV.join("..."))))
   elsif %w[clear hold].include?(ARGV.first)
     word, sha = ARGV
-    puts Lane.judge(repo, sha.to_s, word.upcase, options[:note]).fetch("html_url")
+    abort parser.banner unless options[:report]
+    puts Lane.judge(repo, sha.to_s, word.upcase, File.read(options[:report], encoding: "UTF-8")).fetch("html_url")
   elsif ARGV.size == 1 && ARGV.first.match?(/\A\d+\z/)
     head = Lane.gh("repos/#{repo}/pulls/#{ARGV.first}").dig("head", "sha")
     why = Lane.reasons(Lane.of_pull(repo, ARGV.first))
-    verdict = Lane.verdict(repo, head)
-    puts Lane.show(why), "head #{head}: #{verdict || "no verdict"}"
+    said = Lane.newest(repo, head)
+    verdict = said && said["body"][Lane::VERDICT, 1]
+    puts Lane.show(why), "head #{head}: #{said ? "#{verdict} #{said["html_url"]}" : "no verdict with a report"}"
     if (green, run = Lane.red_main(repo))
       puts "main is red since #{run["head_sha"]}: #{run["html_url"]}",
            "  revert the cause, one of: git log --first-parent --oneline #{green || "GREEN"}..#{run["head_sha"]}"
