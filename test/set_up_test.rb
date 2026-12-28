@@ -30,17 +30,21 @@ class SetUpTest < Minitest::Test
   end
 
   def test_only_an_immediate_helper_argument_can_ignore_prose
-    assert Sigfactory::SetUp.plain_examples?("it { Parcel.label(status) }", "status")
-    refute Sigfactory::SetUp.plain_examples?("it { change { group } }; it { Parcel.label(status) }", "status")
-    refute Sigfactory::SetUp.plain_examples?("def initialize(...); super; change; end; it { Parcel.label(status) }", "status")
-    refute Sigfactory::SetUp.plain_examples?("before { change }; it { Parcel.label(status) }", "status")
+    plain = ->(body) { Sigfactory::SetUp.plain_examples?("RSpec.describe Parcel do; let(:status) { :paid }; #{body}; end", "status") }
+    read = "it { Parcel.label(status) }"
+    assert plain.call(read)
+    refute plain.call("def initialize(...); super; change; end; #{read}")
+    refute plain.call("it { change { group } }; #{read}")
+    %w[dup clone itself unknown].each do |argument|
+      refute plain.call("it { Parcel.install(#{argument}) }; #{read}")
+      refute plain.call("context('other') { let(:#{argument}) { nil } }; it { Parcel.install(#{argument}) }; #{read}")
+    end
     %w[background before around prepare_custom].each do |hook|
-      spec = "RSpec.describe Parcel do; #{hook} { change }; it { Parcel.label(status) }; end"
-      refute Sigfactory::SetUp.plain_examples?(spec, "status")
+      refute plain.call("#{hook} { change }; #{read}")
     end
     ["change; Parcel.label(status)", "Parcel.label(change, status)", "other.label(status)",
      "Parcel.label(status); status", "Parcel.label(status()) { change }"].each do |body|
-      refute Sigfactory::SetUp.plain_examples?("it { #{body} }", "status")
+      refute plain.call("it { #{body} }")
     end
     ["->(x) { x.extend Enumerable }", "->(x) { x.singleton_class.include Enumerable }"].each do |source|
       files = { "app/views/info.html.erb" => "<p>receive</p>", "app/models/parcel.rb" => source }

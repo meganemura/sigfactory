@@ -123,9 +123,10 @@ module Sigfactory
 
       seen = false
       literals = Specs.literal_lets(text)
-      pending = tree.value.statements.body.dup
+      pending = [] #: Array[[Prism::Node, Array[String]]]
+      tree.value.statements.body.each { pending << [_1, []] }
       until pending.empty?
-        call = pending.pop
+        call, local = pending.pop || break
         return false unless call.is_a?(Prism::CallNode)
         args = call.arguments&.arguments || []
         if call.name == :require && !call.receiver && !call.block
@@ -140,7 +141,15 @@ module Sigfactory
           return false unless args.one? && (args.first.is_a?(Prism::ConstantReadNode) || args.first.is_a?(Prism::StringNode))
           body = block.body
           return false unless body.is_a?(Prism::StatementsNode)
-          pending.concat(body.body)
+          # An earlier example could pass dup or clone to application
+          # code and thereby give away the group. Every argument must
+          # be a literal let of this exact group, never a bare method.
+          helpers = body.body.filter_map do |statement|
+            next unless statement.is_a?(Prism::CallNode) && statement.name == :let
+            key = statement.arguments&.arguments&.first
+            key.unescaped if key.is_a?(Prism::SymbolNode)
+          end
+          body.body.each { pending << [_1, helpers] }
         elsif !call.receiver && call.name == :it
           return false unless args.empty? || (args.one? && args.first.is_a?(Prism::StringNode))
           body = block.body
@@ -151,9 +160,12 @@ module Sigfactory
           return false unless values&.one?
           read = values.first
           return false unless read.is_a?(Prism::CallNode) && !read.receiver && !read.arguments && !read.block
+          return false unless local.include?(read.name.to_s)
           seen = true if read.name.to_s == name
         elsif !call.receiver && call.name == :let
-          return false unless literals.key?(call.location.start_line)
+          return false unless literals.key?(call.location.start_line) && block.body.is_a?(Prism::StatementsNode)
+          value = block.body.body
+          return false unless value.one? && (value.first.is_a?(Prism::NilNode) || value.first.is_a?(Prism::SymbolNode))
           return false unless args.one? && args.first.is_a?(Prism::SymbolNode)
         else
           return false
