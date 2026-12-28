@@ -1186,6 +1186,17 @@ module CheckHand
     found
   end
 
+  def module_receivers(root, dir, project, files, workspace, facts)
+    return {} unless facts
+
+    declared = Sigfactory::Declarations.read(dir, project.libraries(Sigfactory::CLI::SIGNATURE))
+    outlines = workspace.outlines(facts, project.checked_files)
+    texts = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    mixed = texts.values.flat_map { Sigfactory::Outline.mixed_at_top(_1, %w[include extend prepend]) }
+    types = Sigfactory::Signatures.mixed_selves(facts, declared, outlines, workspace.contracts, mixed)
+    types.merge(Sigfactory::Signatures.module_selves(facts, declared, outlines, workspace.contracts))
+  end
+
   def check_project(root, dir, hand, stores, err)
     project = Sigfactory::Project.open(dir)
     # A short Steepfile can omit standard libraries the app loaded.
@@ -1203,11 +1214,22 @@ module CheckHand
       return nil
     end
     project.exact_joins(true)
-    # The temporary project links source directories. Make literal
+    workspace = Sigfactory::Workspace.new(root)
+    snapshot = workspace.facts
+    if snapshot&.check_templates
+      pages = Sigfactory::Templates.read(snapshot, workspace.contracts) + Sigfactory::Templates.routes(snapshot)
+      available = pages.select { File.file?(File.join(root, _1.path)) }
+      err.puts "Skipped #{pages.size - available.size} missing template or route files." unless pages.size == available.size
+      project.templating(available)
+    end
+    types = module_receivers(root, dir, project, files, workspace, snapshot)
+    # The temporary project links source directories. Make receiver and literal
     # edits visible even to checkers whose globs skip these links.
     literals = files.filter_map do |path|
       text = Sigfactory::Inputs.text(File.join(root, path))
       written = Sigfactory::Project.literal_calls(text)
+      notes = Sigfactory::ModuleSelf.notes(text, types)
+      written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
       [path, written] unless written == text
     end.to_h
     project.saying_anew(literals) unless literals.empty?

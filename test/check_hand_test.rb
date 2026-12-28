@@ -6,6 +6,78 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_saved_template_calls_are_checked_against_the_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app/views sig/sigfactory sig/hand .sigfactory])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/parcel.rb", "class Parcel; def self.wrap(value) = nil; end\n")
+        path = "app/views/parcel.html.erb"
+        File.write(path, "<%= Parcel.wrap(1) %>\n")
+        %w[facts.json facts].each { FileUtils.cp_r(File.join(Shop.dir, ".sigfactory", _1), ".sigfactory") }
+        facts = JSON.parse(File.read(".sigfactory/facts.json"))
+        facts["check_templates"] = true
+        facts["templates"] = [{ default_render: [], path: path, handler: "erb", format: "html", owner: nil, owners: [],
+                                rendered_by: [], locals: nil, undeclared_locals: [], streamed: nil, unrendered: nil,
+                                code: "Parcel.wrap(1)\n", unread: nil }]
+        File.write(".sigfactory/facts.json", JSON.generate(facts))
+        File.write("sig/sigfactory/parcel.rbs", <<~RBS)
+          module Sigfactory
+            class AnyView
+            end
+          end
+          class Parcel
+            def self.wrap: (Integer) -> void
+          end
+        RBS
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/parcel.rbs", "class Parcel\n  def self.wrap: (String) -> void\nend\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "#{path}:1:"
+      end
+    end
+  end
+
+  def test_an_included_module_checks_arguments_against_its_host
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        Dir.mkdir(".sigfactory")
+        %w[facts.json facts].each { FileUtils.cp_r(File.join(Shop.dir, ".sigfactory", _1), ".sigfactory") }
+        source = <<~RUBY
+          module Packing
+            def pack
+              wrap(label)
+            end
+          end
+          class ParcelBox
+            def label = nil
+          end
+          ParcelBox.include(Packing)
+        RUBY
+        File.write("app/parcel.rb", source)
+        File.write("sig/sigfactory/parcel.rbs", <<~RBS)
+          module Packing
+            def pack: () -> void
+            def wrap: (String?) -> void
+          end
+          class ParcelBox
+            include Packing
+            def label: () -> String?
+          end
+        RBS
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/packing.rbs", "module Packing\n  def wrap: (String) -> void\nend\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_match(/app\/parcel.rb:3:.*nil/, out.string)
+        assert_equal source, File.read("app/parcel.rb")
+      end
+    end
+  end
+
   def test_saved_signatures_exclude_existing_diagnostics_and_keep_new_ones
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
