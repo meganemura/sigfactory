@@ -22,7 +22,7 @@ module LeanToRuby
         short = name.gsub(@scope, "").sub(/\A_private\..*?\.\d+\./, "").gsub("._at_.", "_at_")
         [name, snake(short.tr(".", "_"))]
       end
-      unique!(@names.values + %w[pair string_eq])
+      unique!(@names.values + %w[pair string_eq lambda])
       unique!(@constructors.values.map(&:first) + %w[Some None])
     end
 
@@ -183,7 +183,7 @@ module LeanToRuby
             extra << name unless @env.value?(name)
             index += 1
           end
-          call = "#{@names.fetch(fn)}(#{(values + extra).join(", ")})"
+          call = "self.#{@names.fetch(fn)}(#{(values + extra).join(", ")})"
           missing.zero? ? call : "->(#{extra.join(", ")}) { #{call} }"
         elsif @constructors.key?(fn)
           name, fields, = @constructors.fetch(fn)

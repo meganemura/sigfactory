@@ -49,9 +49,9 @@ module DerivedCore
     v_2 = p_1.classes
     v_3 = 0
     v_4 = Array.new
-    v_5 = list_flat_map_tr_go_at_program_used_hyps_spec_1(v_2, v_4)
+    v_5 = self.list_flat_map_tr_go_at_program_used_hyps_spec_1(v_2, v_4)
     v_6 = p_1.top_level
-    v_7 = list_flat_map_tr_go_at_program_used_hyps_spec_2(v_6, v_4)
+    v_7 = self.list_flat_map_tr_go_at_program_used_hyps_spec_2(v_6, v_4)
     v_8 = v_5 + v_7
     v_8
   end
@@ -67,9 +67,9 @@ module DerivedCore
       v_6 = head_4.methods
       v_7 = 0
       v_8 = Array.new
-      v_9 = list_flat_map_tr_go_at_program_used_hyps_spec_0(v_6, v_8)
-      v_10 = list_foldl_at_array_append_list_spec_0(nil, a_2, v_9)
-      v_11 = list_flat_map_tr_go_at_program_used_hyps_spec_1(tail_5, v_10)
+      v_9 = self.list_flat_map_tr_go_at_program_used_hyps_spec_0(v_6, v_8)
+      v_10 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_9)
+      v_11 = self.list_flat_map_tr_go_at_program_used_hyps_spec_1(tail_5, v_10)
       v_11
     else
       raise ArgumentError, "invalid constructor"
@@ -85,9 +85,9 @@ module DerivedCore
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = head_4.body
-      v_7 = expr_used_hyps(v_6)
-      v_8 = list_foldl_at_array_append_list_spec_0(nil, a_2, v_7)
-      v_9 = list_flat_map_tr_go_at_program_used_hyps_spec_0(tail_5, v_8)
+      v_7 = self.expr_used_hyps(v_6)
+      v_8 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_7)
+      v_9 = self.list_flat_map_tr_go_at_program_used_hyps_spec_0(tail_5, v_8)
       v_9
     else
       raise ArgumentError, "invalid constructor"
@@ -96,8 +96,8 @@ module DerivedCore
 
   def self.expr_used_hyps(x_1)
     block_2 = lambda do |e1_3, e2_4|
-      v_5 = expr_used_hyps(e1_3)
-      v_6 = expr_used_hyps(e2_4)
+      v_5 = self.expr_used_hyps(e1_3)
+      v_6 = self.expr_used_hyps(e2_4)
       v_7 = v_5 + v_6
       v_7
     end
@@ -105,7 +105,7 @@ module DerivedCore
     when ExprIvarWrite
       name_8 = x_1.name
       rhs_9 = x_1.rhs
-      v_10 = expr_used_hyps(rhs_9)
+      v_10 = self.expr_used_hyps(rhs_9)
       v_10
     when ExprSeq
       first_11 = x_1.first
@@ -115,10 +115,10 @@ module DerivedCore
       cond_13 = x_1.cond
       then_branch_14 = x_1.then_branch
       else_branch_15 = x_1.else_branch
-      v_16 = expr_used_hyps(cond_13)
-      v_17 = expr_used_hyps(then_branch_14)
+      v_16 = self.expr_used_hyps(cond_13)
+      v_17 = self.expr_used_hyps(then_branch_14)
       v_18 = v_16 + v_17
-      v_19 = expr_used_hyps(else_branch_15)
+      v_19 = self.expr_used_hyps(else_branch_15)
       v_20 = v_18 + v_19
       v_20
     when ExprLoop
@@ -130,34 +130,34 @@ module DerivedCore
       name_24 = x_1.name
       args_25 = x_1.args
       blk_26 = x_1.blk
-      v_27 = expr_opt_used_hyps(recv_23)
-      v_28 = expr_list_used_hyps(args_25)
+      v_27 = self.expr_opt_used_hyps(recv_23)
+      v_28 = self.expr_list_used_hyps(args_25)
       v_29 = v_27 + v_28
-      v_30 = expr_opt_used_hyps(blk_26)
+      v_30 = self.expr_opt_used_hyps(blk_26)
       v_31 = v_29 + v_30
       v_31
     when ExprSingletonDef
       target_32 = x_1.target
       name_33 = x_1.name
       body_34 = x_1.body
-      v_35 = expr_used_hyps(body_34)
+      v_35 = self.expr_used_hyps(body_34)
       v_35
     when ExprSingletonCall
       target_36 = x_1.target
       name_37 = x_1.name
       args_38 = x_1.args
-      v_39 = expr_list_used_hyps(args_38)
+      v_39 = self.expr_list_used_hyps(args_38)
       v_39
     when ExprExt
       hyps_40 = x_1.hyps
       recv_41 = x_1.recv
       args_42 = x_1.args
       blk_43 = x_1.blk
-      v_44 = expr_opt_used_hyps(recv_41)
+      v_44 = self.expr_opt_used_hyps(recv_41)
       v_45 = hyps_40 + v_44
-      v_46 = expr_list_used_hyps(args_42)
+      v_46 = self.expr_list_used_hyps(args_42)
       v_47 = v_45 + v_46
-      v_48 = expr_opt_used_hyps(blk_43)
+      v_48 = self.expr_opt_used_hyps(blk_43)
       v_49 = v_47 + v_48
       v_49
     when ExprGiven
@@ -165,7 +165,7 @@ module DerivedCore
       ty_51 = x_1.ty
       inner_52 = x_1.inner
       v_53 = "H_checker_site"
-      v_54 = expr_used_hyps(inner_52)
+      v_54 = self.expr_used_hyps(inner_52)
       v_55 = [v_53] + v_54
       v_55
     else
@@ -181,7 +181,7 @@ module DerivedCore
       v_2
     when Some
       val_3 = x_1.value
-      v_4 = expr_used_hyps(val_3)
+      v_4 = self.expr_used_hyps(val_3)
       v_4
     else
       raise ArgumentError, "invalid constructor"
@@ -196,8 +196,8 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
-      v_5 = expr_used_hyps(head_3)
-      v_6 = expr_list_used_hyps(tail_4)
+      v_5 = self.expr_used_hyps(head_3)
+      v_6 = self.expr_list_used_hyps(tail_4)
       v_7 = v_5 + v_6
       v_7
     else
@@ -213,7 +213,7 @@ module DerivedCore
       head_4 = x_3.first
       tail_5 = x_3.drop(1)
       v_6 = x_2 + [head_4]
-      v_7 = list_foldl_at_array_append_list_spec_0(v_1, v_6, tail_5)
+      v_7 = self.list_foldl_at_array_append_list_spec_0(v_1, v_6, tail_5)
       v_7
     else
       raise ArgumentError, "invalid constructor"
@@ -228,9 +228,9 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
-      v_6 = expr_used_hyps(head_4)
-      v_7 = list_foldl_at_array_append_list_spec_0(nil, a_2, v_6)
-      v_8 = list_flat_map_tr_go_at_program_used_hyps_spec_2(tail_5, v_7)
+      v_6 = self.expr_used_hyps(head_4)
+      v_7 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_6)
+      v_8 = self.list_flat_map_tr_go_at_program_used_hyps_spec_2(tail_5, v_7)
       v_8
     else
       raise ArgumentError, "invalid constructor"
@@ -241,9 +241,9 @@ module DerivedCore
     v_2 = p_1.classes
     v_3 = 0
     v_4 = Array.new
-    v_5 = list_flat_map_tr_go_at_program_used_sites_spec_1(v_2, v_4)
+    v_5 = self.list_flat_map_tr_go_at_program_used_sites_spec_1(v_2, v_4)
     v_6 = p_1.top_level
-    v_7 = list_flat_map_tr_go_at_program_used_sites_spec_2(v_6, v_4)
+    v_7 = self.list_flat_map_tr_go_at_program_used_sites_spec_2(v_6, v_4)
     v_8 = v_5 + v_7
     v_8
   end
@@ -259,9 +259,9 @@ module DerivedCore
       v_6 = head_4.methods
       v_7 = 0
       v_8 = Array.new
-      v_9 = list_flat_map_tr_go_at_program_used_sites_spec_0(v_6, v_8)
-      v_10 = list_foldl_at_array_append_list_spec_0(nil, a_2, v_9)
-      v_11 = list_flat_map_tr_go_at_program_used_sites_spec_1(tail_5, v_10)
+      v_9 = self.list_flat_map_tr_go_at_program_used_sites_spec_0(v_6, v_8)
+      v_10 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_9)
+      v_11 = self.list_flat_map_tr_go_at_program_used_sites_spec_1(tail_5, v_10)
       v_11
     else
       raise ArgumentError, "invalid constructor"
@@ -277,9 +277,9 @@ module DerivedCore
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
       v_6 = head_4.body
-      v_7 = expr_used_sites(v_6)
-      v_8 = list_foldl_at_array_append_list_spec_0(nil, a_2, v_7)
-      v_9 = list_flat_map_tr_go_at_program_used_sites_spec_0(tail_5, v_8)
+      v_7 = self.expr_used_sites(v_6)
+      v_8 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_7)
+      v_9 = self.list_flat_map_tr_go_at_program_used_sites_spec_0(tail_5, v_8)
       v_9
     else
       raise ArgumentError, "invalid constructor"
@@ -288,8 +288,8 @@ module DerivedCore
 
   def self.expr_used_sites(x_1)
     block_2 = lambda do |e1_3, e2_4|
-      v_5 = expr_used_sites(e1_3)
-      v_6 = expr_used_sites(e2_4)
+      v_5 = self.expr_used_sites(e1_3)
+      v_6 = self.expr_used_sites(e2_4)
       v_7 = v_5 + v_6
       v_7
     end
@@ -297,7 +297,7 @@ module DerivedCore
     when ExprIvarWrite
       name_8 = x_1.name
       rhs_9 = x_1.rhs
-      v_10 = expr_used_sites(rhs_9)
+      v_10 = self.expr_used_sites(rhs_9)
       v_10
     when ExprSeq
       first_11 = x_1.first
@@ -307,10 +307,10 @@ module DerivedCore
       cond_13 = x_1.cond
       then_branch_14 = x_1.then_branch
       else_branch_15 = x_1.else_branch
-      v_16 = expr_used_sites(cond_13)
-      v_17 = expr_used_sites(then_branch_14)
+      v_16 = self.expr_used_sites(cond_13)
+      v_17 = self.expr_used_sites(then_branch_14)
       v_18 = v_16 + v_17
-      v_19 = expr_used_sites(else_branch_15)
+      v_19 = self.expr_used_sites(else_branch_15)
       v_20 = v_18 + v_19
       v_20
     when ExprLoop
@@ -322,40 +322,40 @@ module DerivedCore
       name_24 = x_1.name
       args_25 = x_1.args
       blk_26 = x_1.blk
-      v_27 = expr_opt_used_sites(recv_23)
-      v_28 = expr_list_used_sites(args_25)
+      v_27 = self.expr_opt_used_sites(recv_23)
+      v_28 = self.expr_list_used_sites(args_25)
       v_29 = v_27 + v_28
-      v_30 = expr_opt_used_sites(blk_26)
+      v_30 = self.expr_opt_used_sites(blk_26)
       v_31 = v_29 + v_30
       v_31
     when ExprSingletonDef
       target_32 = x_1.target
       name_33 = x_1.name
       body_34 = x_1.body
-      v_35 = expr_used_sites(body_34)
+      v_35 = self.expr_used_sites(body_34)
       v_35
     when ExprSingletonCall
       target_36 = x_1.target
       name_37 = x_1.name
       args_38 = x_1.args
-      v_39 = expr_list_used_sites(args_38)
+      v_39 = self.expr_list_used_sites(args_38)
       v_39
     when ExprExt
       hyps_40 = x_1.hyps
       recv_41 = x_1.recv
       args_42 = x_1.args
       blk_43 = x_1.blk
-      v_44 = expr_opt_used_sites(recv_41)
-      v_45 = expr_list_used_sites(args_42)
+      v_44 = self.expr_opt_used_sites(recv_41)
+      v_45 = self.expr_list_used_sites(args_42)
       v_46 = v_44 + v_45
-      v_47 = expr_opt_used_sites(blk_43)
+      v_47 = self.expr_opt_used_sites(blk_43)
       v_48 = v_46 + v_47
       v_48
     when ExprGiven
       site_49 = x_1.site
       ty_50 = x_1.ty
       inner_51 = x_1.inner
-      v_52 = expr_used_sites(inner_51)
+      v_52 = self.expr_used_sites(inner_51)
       v_53 = [site_49] + v_52
       v_53
     else
@@ -371,7 +371,7 @@ module DerivedCore
       v_2
     when Some
       val_3 = x_1.value
-      v_4 = expr_used_sites(val_3)
+      v_4 = self.expr_used_sites(val_3)
       v_4
     else
       raise ArgumentError, "invalid constructor"
@@ -386,8 +386,8 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
-      v_5 = expr_used_sites(head_3)
-      v_6 = expr_list_used_sites(tail_4)
+      v_5 = self.expr_used_sites(head_3)
+      v_6 = self.expr_list_used_sites(tail_4)
       v_7 = v_5 + v_6
       v_7
     else
@@ -403,9 +403,9 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
-      v_6 = expr_used_sites(head_4)
-      v_7 = list_foldl_at_array_append_list_spec_0(nil, a_2, v_6)
-      v_8 = list_flat_map_tr_go_at_program_used_sites_spec_2(tail_5, v_7)
+      v_6 = self.expr_used_sites(head_4)
+      v_7 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_6)
+      v_8 = self.list_flat_map_tr_go_at_program_used_sites_spec_2(tail_5, v_7)
       v_8
     else
       raise ArgumentError, "invalid constructor"
@@ -426,17 +426,17 @@ module DerivedCore
         v_14 = None.new
         v_14
       when true
-        v_15 = ->(arg_0) { sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-        v_16 = chain_derive_result(gamma_2, v_15, reach_3, sub_4, p_5, owner_6, item_7)
-        v_17 = chain_emit(v_16)
+        v_15 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
+        v_16 = self.chain_derive_result(gamma_2, v_15, reach_3, sub_4, p_5, owner_6, item_7)
+        v_17 = self.chain_emit(v_16)
         v_17
       else
         raise ArgumentError, "invalid constructor"
       end
     when true
-      v_18 = ->(arg_0) { sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
-      v_19 = chain_derive_ivar(gamma_2, v_18, reach_3, sub_4, p_5, owner_6, item_7)
-      v_20 = chain_emit(v_19)
+      v_18 = ->(arg_0) { self.sigfactory_core_ruby_check_literal_expr_ty(arg_0) }
+      v_19 = self.chain_derive_ivar(gamma_2, v_18, reach_3, sub_4, p_5, owner_6, item_7)
+      v_20 = self.chain_emit(v_19)
       v_20
     else
       raise ArgumentError, "invalid constructor"
@@ -470,7 +470,7 @@ module DerivedCore
     when ExprSeq
       first_10 = x_1.first
       second_11 = x_1.second
-      v_12 = sigfactory_core_ruby_check_literal_expr_ty(second_11)
+      v_12 = self.sigfactory_core_ruby_check_literal_expr_ty(second_11)
       v_12
     else
       v_13 = None.new
@@ -479,14 +479,14 @@ module DerivedCore
   end
 
   def self.chain_derive_ivar(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
-    v_8 = infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
+    v_8 = self.infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
     case v_8
     when None
       v_9 = None.new
       v_9
     when Some
       val_10 = v_8.value
-      v_11 = chain_of_union(val_10)
+      v_11 = self.chain_of_union(val_10)
       v_12 = Some.new(v_11)
       v_12
     else
@@ -495,10 +495,10 @@ module DerivedCore
   end
 
   def self.infer_ivar_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, x_7)
-    v_8 = program_has_havoc(p_5)
+    v_8 = self.program_has_havoc(p_5)
     case v_8
     when false
-      v_9 = program_hyps_in(v_1, p_5)
+      v_9 = self.program_hyps_in(v_1, p_5)
       case v_9
       when false
         v_10 = None.new
@@ -509,15 +509,15 @@ module DerivedCore
         v_13 = v_12
         case v_13
         when false
-          v_14 = program_reach_closed(reach_3, sub_4, c_6, p_5)
+          v_14 = self.program_reach_closed(reach_3, sub_4, c_6, p_5)
           case v_14
           when false
             v_15 = None.new
             v_15
           when true
-            v_16 = ->(arg_0) { expr_ty_with_given(expr_ty_2, arg_0) }
-            v_17 = program_writes_reachable(reach_3, c_6, x_7, p_5)
-            v_18 = map_option(nil, nil, v_16, v_17)
+            v_16 = ->(arg_0) { self.expr_ty_with_given(expr_ty_2, arg_0) }
+            v_17 = self.program_writes_reachable(reach_3, c_6, x_7, p_5)
+            v_18 = self.map_option(nil, nil, v_16, v_17)
             case v_18
             when None
               v_18
@@ -552,11 +552,11 @@ module DerivedCore
 
   def self.program_has_havoc(p_1)
     v_2 = p_1.classes
-    v_3 = list_any_at_program_has_havoc_spec_1(v_2)
+    v_3 = self.list_any_at_program_has_havoc_spec_1(v_2)
     case v_3
     when false
       v_4 = p_1.top_level
-      v_5 = list_any_at_program_has_havoc_spec_2(v_4)
+      v_5 = self.list_any_at_program_has_havoc_spec_2(v_4)
       v_5
     when true
       v_3
@@ -574,10 +574,10 @@ module DerivedCore
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = head_3.methods
-      v_6 = list_any_at_program_has_havoc_spec_0(v_5)
+      v_6 = self.list_any_at_program_has_havoc_spec_0(v_5)
       case v_6
       when false
-        v_7 = list_any_at_program_has_havoc_spec_1(tail_4)
+        v_7 = self.list_any_at_program_has_havoc_spec_1(tail_4)
         v_7
       when true
         v_6
@@ -598,10 +598,10 @@ module DerivedCore
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
       v_5 = head_3.body
-      v_6 = expr_has_havoc(v_5)
+      v_6 = self.expr_has_havoc(v_5)
       case v_6
       when false
-        v_7 = list_any_at_program_has_havoc_spec_0(tail_4)
+        v_7 = self.list_any_at_program_has_havoc_spec_0(tail_4)
         v_7
       when true
         v_6
@@ -615,10 +615,10 @@ module DerivedCore
 
   def self.expr_has_havoc(x_1)
     block_2 = lambda do |e1_3, e2_4|
-      v_5 = expr_has_havoc(e1_3)
+      v_5 = self.expr_has_havoc(e1_3)
       case v_5
       when false
-        v_6 = expr_has_havoc(e2_4)
+        v_6 = self.expr_has_havoc(e2_4)
         v_6
       when true
         v_5
@@ -630,7 +630,7 @@ module DerivedCore
     when ExprIvarWrite
       name_7 = x_1.name
       rhs_8 = x_1.rhs
-      v_9 = expr_has_havoc(rhs_8)
+      v_9 = self.expr_has_havoc(rhs_8)
       v_9
     when ExprSeq
       first_10 = x_1.first
@@ -640,13 +640,13 @@ module DerivedCore
       cond_12 = x_1.cond
       then_branch_13 = x_1.then_branch
       else_branch_14 = x_1.else_branch
-      v_15 = expr_has_havoc(cond_12)
+      v_15 = self.expr_has_havoc(cond_12)
       case v_15
       when false
-        v_16 = expr_has_havoc(then_branch_13)
+        v_16 = self.expr_has_havoc(then_branch_13)
         case v_16
         when false
-          v_17 = expr_has_havoc(else_branch_14)
+          v_17 = self.expr_has_havoc(else_branch_14)
           v_17
         when true
           v_16
@@ -667,13 +667,13 @@ module DerivedCore
       name_21 = x_1.name
       args_22 = x_1.args
       blk_23 = x_1.blk
-      v_24 = expr_opt_has_havoc(recv_20)
+      v_24 = self.expr_opt_has_havoc(recv_20)
       case v_24
       when false
-        v_25 = expr_list_has_havoc(args_22)
+        v_25 = self.expr_list_has_havoc(args_22)
         case v_25
         when false
-          v_26 = expr_opt_has_havoc(blk_23)
+          v_26 = self.expr_opt_has_havoc(blk_23)
           v_26
         when true
           v_25
@@ -689,26 +689,26 @@ module DerivedCore
       target_27 = x_1.target
       name_28 = x_1.name
       body_29 = x_1.body
-      v_30 = expr_has_havoc(body_29)
+      v_30 = self.expr_has_havoc(body_29)
       v_30
     when ExprSingletonCall
       target_31 = x_1.target
       name_32 = x_1.name
       args_33 = x_1.args
-      v_34 = expr_list_has_havoc(args_33)
+      v_34 = self.expr_list_has_havoc(args_33)
       v_34
     when ExprExt
       hyps_35 = x_1.hyps
       recv_36 = x_1.recv
       args_37 = x_1.args
       blk_38 = x_1.blk
-      v_39 = expr_opt_has_havoc(recv_36)
+      v_39 = self.expr_opt_has_havoc(recv_36)
       case v_39
       when false
-        v_40 = expr_list_has_havoc(args_37)
+        v_40 = self.expr_list_has_havoc(args_37)
         case v_40
         when false
-          v_41 = expr_opt_has_havoc(blk_38)
+          v_41 = self.expr_opt_has_havoc(blk_38)
           v_41
         when true
           v_40
@@ -724,7 +724,7 @@ module DerivedCore
       site_42 = x_1.site
       ty_43 = x_1.ty
       inner_44 = x_1.inner
-      v_45 = expr_has_havoc(inner_44)
+      v_45 = self.expr_has_havoc(inner_44)
       v_45
     when ExprHavoc
       reason_46 = x_1.reason
@@ -743,7 +743,7 @@ module DerivedCore
       v_2
     when Some
       val_3 = x_1.value
-      v_4 = expr_has_havoc(val_3)
+      v_4 = self.expr_has_havoc(val_3)
       v_4
     else
       raise ArgumentError, "invalid constructor"
@@ -758,10 +758,10 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
-      v_5 = expr_has_havoc(head_3)
+      v_5 = self.expr_has_havoc(head_3)
       case v_5
       when false
-        v_6 = expr_list_has_havoc(tail_4)
+        v_6 = self.expr_list_has_havoc(tail_4)
         v_6
       when true
         v_5
@@ -781,10 +781,10 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
-      v_5 = expr_has_havoc(head_3)
+      v_5 = self.expr_has_havoc(head_3)
       case v_5
       when false
-        v_6 = list_any_at_program_has_havoc_spec_2(tail_4)
+        v_6 = self.list_any_at_program_has_havoc_spec_2(tail_4)
         v_6
       when true
         v_5
@@ -798,13 +798,13 @@ module DerivedCore
 
   def self.program_hyps_in(v_1, p_2)
     v_3 = p_2.classes
-    v_4 = list_all_at_program_hyps_in_spec_1(v_1, v_3)
+    v_4 = self.list_all_at_program_hyps_in_spec_1(v_1, v_3)
     case v_4
     when false
       v_4
     when true
       v_5 = p_2.top_level
-      v_6 = list_all_at_program_hyps_in_spec_2(v_1, v_5)
+      v_6 = self.list_all_at_program_hyps_in_spec_2(v_1, v_5)
       v_6
     else
       raise ArgumentError, "invalid constructor"
@@ -820,12 +820,12 @@ module DerivedCore
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = head_4.methods
-      v_7 = list_all_at_program_hyps_in_spec_0(v_1, v_6)
+      v_7 = self.list_all_at_program_hyps_in_spec_0(v_1, v_6)
       case v_7
       when false
         v_7
       when true
-        v_8 = list_all_at_program_hyps_in_spec_1(v_1, tail_5)
+        v_8 = self.list_all_at_program_hyps_in_spec_1(v_1, tail_5)
         v_8
       else
         raise ArgumentError, "invalid constructor"
@@ -844,12 +844,12 @@ module DerivedCore
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
       v_6 = head_4.body
-      v_7 = expr_hyps_in(v_1, v_6)
+      v_7 = self.expr_hyps_in(v_1, v_6)
       case v_7
       when false
         v_7
       when true
-        v_8 = list_all_at_program_hyps_in_spec_0(v_1, tail_5)
+        v_8 = self.list_all_at_program_hyps_in_spec_0(v_1, tail_5)
         v_8
       else
         raise ArgumentError, "invalid constructor"
@@ -861,12 +861,12 @@ module DerivedCore
 
   def self.expr_hyps_in(v_1, x_2)
     block_3 = lambda do |e1_4, e2_5|
-      v_6 = expr_hyps_in(v_1, e1_4)
+      v_6 = self.expr_hyps_in(v_1, e1_4)
       case v_6
       when false
         v_6
       when true
-        v_7 = expr_hyps_in(v_1, e2_5)
+        v_7 = self.expr_hyps_in(v_1, e2_5)
         v_7
       else
         raise ArgumentError, "invalid constructor"
@@ -876,7 +876,7 @@ module DerivedCore
     when ExprIvarWrite
       name_8 = x_2.name
       rhs_9 = x_2.rhs
-      v_10 = expr_hyps_in(v_1, rhs_9)
+      v_10 = self.expr_hyps_in(v_1, rhs_9)
       v_10
     when ExprSeq
       first_11 = x_2.first
@@ -886,17 +886,17 @@ module DerivedCore
       cond_13 = x_2.cond
       then_branch_14 = x_2.then_branch
       else_branch_15 = x_2.else_branch
-      v_16 = expr_hyps_in(v_1, cond_13)
+      v_16 = self.expr_hyps_in(v_1, cond_13)
       case v_16
       when false
         v_16
       when true
-        v_17 = expr_hyps_in(v_1, then_branch_14)
+        v_17 = self.expr_hyps_in(v_1, then_branch_14)
         case v_17
         when false
           v_17
         when true
-          v_18 = expr_hyps_in(v_1, else_branch_15)
+          v_18 = self.expr_hyps_in(v_1, else_branch_15)
           v_18
         else
           raise ArgumentError, "invalid constructor"
@@ -913,17 +913,17 @@ module DerivedCore
       name_22 = x_2.name
       args_23 = x_2.args
       blk_24 = x_2.blk
-      v_25 = expr_opt_hyps_in(v_1, recv_21)
+      v_25 = self.expr_opt_hyps_in(v_1, recv_21)
       case v_25
       when false
         v_25
       when true
-        v_26 = expr_list_hyps_in(v_1, args_23)
+        v_26 = self.expr_list_hyps_in(v_1, args_23)
         case v_26
         when false
           v_26
         when true
-          v_27 = expr_opt_hyps_in(v_1, blk_24)
+          v_27 = self.expr_opt_hyps_in(v_1, blk_24)
           v_27
         else
           raise ArgumentError, "invalid constructor"
@@ -935,35 +935,35 @@ module DerivedCore
       target_28 = x_2.target
       name_29 = x_2.name
       body_30 = x_2.body
-      v_31 = expr_hyps_in(v_1, body_30)
+      v_31 = self.expr_hyps_in(v_1, body_30)
       v_31
     when ExprSingletonCall
       target_32 = x_2.target
       name_33 = x_2.name
       args_34 = x_2.args
-      v_35 = expr_list_hyps_in(v_1, args_34)
+      v_35 = self.expr_list_hyps_in(v_1, args_34)
       v_35
     when ExprExt
       hyps_36 = x_2.hyps
       recv_37 = x_2.recv
       args_38 = x_2.args
       blk_39 = x_2.blk
-      v_40 = list_all_at_expr_hyps_in_spec_1(v_1, hyps_36)
+      v_40 = self.list_all_at_expr_hyps_in_spec_1(v_1, hyps_36)
       case v_40
       when false
         v_40
       when true
-        v_41 = expr_opt_hyps_in(v_1, recv_37)
+        v_41 = self.expr_opt_hyps_in(v_1, recv_37)
         case v_41
         when false
           v_41
         when true
-          v_42 = expr_list_hyps_in(v_1, args_38)
+          v_42 = self.expr_list_hyps_in(v_1, args_38)
           case v_42
           when false
             v_42
           when true
-            v_43 = expr_opt_hyps_in(v_1, blk_39)
+            v_43 = self.expr_opt_hyps_in(v_1, blk_39)
             v_43
           else
             raise ArgumentError, "invalid constructor"
@@ -979,12 +979,12 @@ module DerivedCore
       ty_45 = x_2.ty
       inner_46 = x_2.inner
       v_47 = "H_checker_site"
-      v_48 = list_elem_at_expr_hyps_in_spec_0(v_47, v_1)
+      v_48 = self.list_elem_at_expr_hyps_in_spec_0(v_47, v_1)
       case v_48
       when false
         v_48
       when true
-        v_49 = expr_hyps_in(v_1, inner_46)
+        v_49 = self.expr_hyps_in(v_1, inner_46)
         v_49
       else
         raise ArgumentError, "invalid constructor"
@@ -1007,7 +1007,7 @@ module DerivedCore
       v_7 = v_6
       case v_7
       when false
-        v_8 = list_elem_at_expr_hyps_in_spec_0(a_1, tail_5)
+        v_8 = self.list_elem_at_expr_hyps_in_spec_0(a_1, tail_5)
         v_8
       when true
         v_7
@@ -1027,12 +1027,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
-      v_6 = list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
+      v_6 = self.list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
       case v_6
       when false
         v_6
       when true
-        v_7 = list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
+        v_7 = self.list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
         v_7
       else
         raise ArgumentError, "invalid constructor"
@@ -1049,7 +1049,7 @@ module DerivedCore
       v_3
     when Some
       val_4 = x_2.value
-      v_5 = expr_hyps_in(v_1, val_4)
+      v_5 = self.expr_hyps_in(v_1, val_4)
       v_5
     else
       raise ArgumentError, "invalid constructor"
@@ -1064,12 +1064,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
-      v_6 = expr_hyps_in(v_1, head_4)
+      v_6 = self.expr_hyps_in(v_1, head_4)
       case v_6
       when false
         v_6
       when true
-        v_7 = expr_list_hyps_in(v_1, tail_5)
+        v_7 = self.expr_list_hyps_in(v_1, tail_5)
         v_7
       else
         raise ArgumentError, "invalid constructor"
@@ -1087,12 +1087,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
-      v_6 = expr_hyps_in(v_1, head_4)
+      v_6 = self.expr_hyps_in(v_1, head_4)
       case v_6
       when false
         v_6
       when true
-        v_7 = list_all_at_program_hyps_in_spec_2(v_1, tail_5)
+        v_7 = self.list_all_at_program_hyps_in_spec_2(v_1, tail_5)
         v_7
       else
         raise ArgumentError, "invalid constructor"
@@ -1136,13 +1136,13 @@ module DerivedCore
                 v_14
               when true
                 v_15 = p_4.classes
-                v_16 = list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_14, v_15)
+                v_16 = self.list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_14, v_15)
                 case v_16
                 when false
                   v_16
                 when true
                   v_17 = p_4.top_level
-                  v_18 = list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, v_17)
+                  v_18 = self.list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, v_17)
                   v_18
                 else
                   raise ArgumentError, "invalid constructor"
@@ -1180,12 +1180,12 @@ module DerivedCore
       tail_8 = x_5.drop(1)
       block_9 = lambda do ||
         v_10 = head_7.methods
-        v_11 = list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, v_10)
+        v_11 = self.list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, v_10)
         case v_11
         when false
           v_11
         when true
-          v_12 = list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_4, tail_8)
+          v_12 = self.list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_4, tail_8)
           v_12
         else
           raise ArgumentError, "invalid constructor"
@@ -1293,12 +1293,12 @@ module DerivedCore
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
       v_8 = head_6.body
-      v_9 = expr_mixins_closed(reach_1, sub_2, c_3, v_8)
+      v_9 = self.expr_mixins_closed(reach_1, sub_2, c_3, v_8)
       case v_9
       when false
         v_9
       when true
-        v_10 = list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, tail_7)
+        v_10 = self.list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, tail_7)
         v_10
       else
         raise ArgumentError, "invalid constructor"
@@ -1310,12 +1310,12 @@ module DerivedCore
 
   def self.expr_mixins_closed(reach_1, sub_2, c_3, x_4)
     block_5 = lambda do |e1_6, e2_7|
-      v_8 = expr_mixins_closed(reach_1, sub_2, c_3, e1_6)
+      v_8 = self.expr_mixins_closed(reach_1, sub_2, c_3, e1_6)
       case v_8
       when false
         v_8
       when true
-        v_9 = expr_mixins_closed(reach_1, sub_2, c_3, e2_7)
+        v_9 = self.expr_mixins_closed(reach_1, sub_2, c_3, e2_7)
         v_9
       else
         raise ArgumentError, "invalid constructor"
@@ -1325,7 +1325,7 @@ module DerivedCore
     when ExprIvarWrite
       name_10 = x_4.name
       rhs_11 = x_4.rhs
-      v_12 = expr_mixins_closed(reach_1, sub_2, c_3, rhs_11)
+      v_12 = self.expr_mixins_closed(reach_1, sub_2, c_3, rhs_11)
       v_12
     when ExprSeq
       first_13 = x_4.first
@@ -1335,17 +1335,17 @@ module DerivedCore
       cond_15 = x_4.cond
       then_branch_16 = x_4.then_branch
       else_branch_17 = x_4.else_branch
-      v_18 = expr_mixins_closed(reach_1, sub_2, c_3, cond_15)
+      v_18 = self.expr_mixins_closed(reach_1, sub_2, c_3, cond_15)
       case v_18
       when false
         v_18
       when true
-        v_19 = expr_mixins_closed(reach_1, sub_2, c_3, then_branch_16)
+        v_19 = self.expr_mixins_closed(reach_1, sub_2, c_3, then_branch_16)
         case v_19
         when false
           v_19
         when true
-          v_20 = expr_mixins_closed(reach_1, sub_2, c_3, else_branch_17)
+          v_20 = self.expr_mixins_closed(reach_1, sub_2, c_3, else_branch_17)
           v_20
         else
           raise ArgumentError, "invalid constructor"
@@ -1362,17 +1362,17 @@ module DerivedCore
       name_24 = x_4.name
       args_25 = x_4.args
       blk_26 = x_4.blk
-      v_27 = expr_opt_mixins_closed(reach_1, sub_2, c_3, recv_23)
+      v_27 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, recv_23)
       case v_27
       when false
         v_27
       when true
-        v_28 = expr_list_mixins_closed(reach_1, sub_2, c_3, args_25)
+        v_28 = self.expr_list_mixins_closed(reach_1, sub_2, c_3, args_25)
         case v_28
         when false
           v_28
         when true
-          v_29 = expr_opt_mixins_closed(reach_1, sub_2, c_3, blk_26)
+          v_29 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, blk_26)
           v_29
         else
           raise ArgumentError, "invalid constructor"
@@ -1417,13 +1417,13 @@ module DerivedCore
       target_38 = x_4.target
       name_39 = x_4.name
       body_40 = x_4.body
-      v_41 = expr_mixins_closed(reach_1, sub_2, c_3, body_40)
+      v_41 = self.expr_mixins_closed(reach_1, sub_2, c_3, body_40)
       v_41
     when ExprSingletonCall
       target_42 = x_4.target
       name_43 = x_4.name
       args_44 = x_4.args
-      v_45 = expr_list_mixins_closed(reach_1, sub_2, c_3, args_44)
+      v_45 = self.expr_list_mixins_closed(reach_1, sub_2, c_3, args_44)
       v_45
     when ExprConstAlias
       name_46 = x_4.name
@@ -1481,17 +1481,17 @@ module DerivedCore
       recv_60 = x_4.recv
       args_61 = x_4.args
       blk_62 = x_4.blk
-      v_63 = expr_opt_mixins_closed(reach_1, sub_2, c_3, recv_60)
+      v_63 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, recv_60)
       case v_63
       when false
         v_63
       when true
-        v_64 = expr_list_mixins_closed(reach_1, sub_2, c_3, args_61)
+        v_64 = self.expr_list_mixins_closed(reach_1, sub_2, c_3, args_61)
         case v_64
         when false
           v_64
         when true
-          v_65 = expr_opt_mixins_closed(reach_1, sub_2, c_3, blk_62)
+          v_65 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, blk_62)
           v_65
         else
           raise ArgumentError, "invalid constructor"
@@ -1503,7 +1503,7 @@ module DerivedCore
       site_66 = x_4.site
       ty_67 = x_4.ty
       inner_68 = x_4.inner
-      v_69 = expr_mixins_closed(reach_1, sub_2, c_3, inner_68)
+      v_69 = self.expr_mixins_closed(reach_1, sub_2, c_3, inner_68)
       v_69
     when ExprHavocAt
       host_70 = x_4.host
@@ -1532,7 +1532,7 @@ module DerivedCore
       v_5
     when Some
       val_6 = x_4.value
-      v_7 = expr_mixins_closed(reach_1, sub_2, c_3, val_6)
+      v_7 = self.expr_mixins_closed(reach_1, sub_2, c_3, val_6)
       v_7
     else
       raise ArgumentError, "invalid constructor"
@@ -1547,12 +1547,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
-      v_8 = expr_mixins_closed(reach_1, sub_2, c_3, head_6)
+      v_8 = self.expr_mixins_closed(reach_1, sub_2, c_3, head_6)
       case v_8
       when false
         v_8
       when true
-        v_9 = expr_list_mixins_closed(reach_1, sub_2, c_3, tail_7)
+        v_9 = self.expr_list_mixins_closed(reach_1, sub_2, c_3, tail_7)
         v_9
       else
         raise ArgumentError, "invalid constructor"
@@ -1570,12 +1570,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
-      v_8 = expr_mixins_closed(reach_1, sub_2, c_3, head_6)
+      v_8 = self.expr_mixins_closed(reach_1, sub_2, c_3, head_6)
       case v_8
       when false
         v_8
       when true
-        v_9 = list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, tail_7)
+        v_9 = self.list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, tail_7)
         v_9
       else
         raise ArgumentError, "invalid constructor"
@@ -1592,7 +1592,7 @@ module DerivedCore
       ty_4 = x_2.ty
       inner_5 = x_2.inner
       v_6 = TyUntyped.new()
-      v_7 = inst_decidable_eq_ty(ty_4, v_6)
+      v_7 = self.inst_decidable_eq_ty(ty_4, v_6)
       v_8 = v_7
       case v_8
       when false
@@ -1611,7 +1611,7 @@ module DerivedCore
   end
 
   def self.inst_decidable_eq_ty(x_1, x_2)
-    v_3 = inst_decidable_eq_ty_dec_eq(x_1, x_2)
+    v_3 = self.inst_decidable_eq_ty_dec_eq(x_1, x_2)
     v_3
   end
 
@@ -1728,12 +1728,12 @@ module DerivedCore
   def self.program_writes_reachable(reach_1, c_2, x_3, p_4)
     v_5 = p_4.classes
     v_6 = Array.new
-    v_7 = list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
+    v_7 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
     v_8 = 0
     v_9 = Array.new
-    v_10 = list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_3, v_7, v_9)
+    v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_3, v_7, v_9)
     v_11 = p_4.top_level
-    v_12 = list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_3, v_11, v_9)
+    v_12 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_3, v_11, v_9)
     v_13 = v_10 + v_12
     v_13
   end
@@ -1750,11 +1750,11 @@ module DerivedCore
       v_9 = reach_1.call(c_2, v_8)
       case v_9
       when false
-        v_10 = list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, tail_7, a_4)
+        v_10 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, tail_7, a_4)
         v_10
       when true
         v_11 = [head_6] + a_4
-        v_12 = list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, tail_7, v_11)
+        v_12 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, tail_7, v_11)
         v_12
       else
         raise ArgumentError, "invalid constructor"
@@ -1775,9 +1775,9 @@ module DerivedCore
       v_7 = head_5.methods
       v_8 = 0
       v_9 = Array.new
-      v_10 = list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, v_7, v_9)
-      v_11 = list_foldl_at_array_append_list_spec_0(nil, a_3, v_10)
-      v_12 = list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_1, tail_6, v_11)
+      v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, v_7, v_9)
+      v_11 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_10)
+      v_12 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_1, tail_6, v_11)
       v_12
     else
       raise ArgumentError, "invalid constructor"
@@ -1793,9 +1793,9 @@ module DerivedCore
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
       v_7 = head_5.body
-      v_8 = expr_writes_to(x_1, v_7)
-      v_9 = list_foldl_at_array_append_list_spec_0(nil, a_3, v_8)
-      v_10 = list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, tail_6, v_9)
+      v_8 = self.expr_writes_to(x_1, v_7)
+      v_9 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_8)
+      v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, tail_6, v_9)
       v_10
     else
       raise ArgumentError, "invalid constructor"
@@ -1804,8 +1804,8 @@ module DerivedCore
 
   def self.expr_writes_to(x_1, x_2)
     block_3 = lambda do |e1_4, e2_5|
-      v_6 = expr_writes_to(x_1, e1_4)
-      v_7 = expr_writes_to(x_1, e2_5)
+      v_6 = self.expr_writes_to(x_1, e1_4)
+      v_7 = self.expr_writes_to(x_1, e2_5)
       v_8 = v_6 + v_7
       v_8
     end
@@ -1813,7 +1813,7 @@ module DerivedCore
     when ExprIvarWrite
       name_9 = x_2.name
       rhs_10 = x_2.rhs
-      rest_11 = expr_writes_to(x_1, rhs_10)
+      rest_11 = self.expr_writes_to(x_1, rhs_10)
       v_12 = string_eq(name_9, x_1)
       v_13 = v_12
       case v_13
@@ -1833,10 +1833,10 @@ module DerivedCore
       cond_17 = x_2.cond
       then_branch_18 = x_2.then_branch
       else_branch_19 = x_2.else_branch
-      v_20 = expr_writes_to(x_1, cond_17)
-      v_21 = expr_writes_to(x_1, then_branch_18)
+      v_20 = self.expr_writes_to(x_1, cond_17)
+      v_21 = self.expr_writes_to(x_1, then_branch_18)
       v_22 = v_20 + v_21
-      v_23 = expr_writes_to(x_1, else_branch_19)
+      v_23 = self.expr_writes_to(x_1, else_branch_19)
       v_24 = v_22 + v_23
       v_24
     when ExprLoop
@@ -1848,34 +1848,34 @@ module DerivedCore
       name_28 = x_2.name
       args_29 = x_2.args
       blk_30 = x_2.blk
-      v_31 = expr_opt_writes_to(x_1, recv_27)
-      v_32 = expr_list_writes_to(x_1, args_29)
+      v_31 = self.expr_opt_writes_to(x_1, recv_27)
+      v_32 = self.expr_list_writes_to(x_1, args_29)
       v_33 = v_31 + v_32
-      v_34 = expr_opt_writes_to(x_1, blk_30)
+      v_34 = self.expr_opt_writes_to(x_1, blk_30)
       v_35 = v_33 + v_34
       v_35
     when ExprSingletonCall
       target_36 = x_2.target
       name_37 = x_2.name
       args_38 = x_2.args
-      v_39 = expr_list_writes_to(x_1, args_38)
+      v_39 = self.expr_list_writes_to(x_1, args_38)
       v_39
     when ExprExt
       hyps_40 = x_2.hyps
       recv_41 = x_2.recv
       args_42 = x_2.args
       blk_43 = x_2.blk
-      v_44 = expr_opt_writes_to(x_1, recv_41)
-      v_45 = expr_list_writes_to(x_1, args_42)
+      v_44 = self.expr_opt_writes_to(x_1, recv_41)
+      v_45 = self.expr_list_writes_to(x_1, args_42)
       v_46 = v_44 + v_45
-      v_47 = expr_opt_writes_to(x_1, blk_43)
+      v_47 = self.expr_opt_writes_to(x_1, blk_43)
       v_48 = v_46 + v_47
       v_48
     when ExprGiven
       site_49 = x_2.site
       ty_50 = x_2.ty
       inner_51 = x_2.inner
-      v_52 = expr_writes_to(x_1, inner_51)
+      v_52 = self.expr_writes_to(x_1, inner_51)
       v_52
     else
       v_53 = Array.new
@@ -1890,7 +1890,7 @@ module DerivedCore
       v_3
     when Some
       val_4 = x_2.value
-      v_5 = expr_writes_to(x_1, val_4)
+      v_5 = self.expr_writes_to(x_1, val_4)
       v_5
     else
       raise ArgumentError, "invalid constructor"
@@ -1904,8 +1904,8 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_3 = x_2.first
       tail_4 = x_2.drop(1)
-      v_5 = expr_writes_to(x_1, head_3)
-      v_6 = expr_list_writes_to(x_1, tail_4)
+      v_5 = self.expr_writes_to(x_1, head_3)
+      v_6 = self.expr_list_writes_to(x_1, tail_4)
       v_7 = v_5 + v_6
       v_7
     else
@@ -1921,9 +1921,9 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
-      v_7 = expr_writes_to(x_1, head_5)
-      v_8 = list_foldl_at_array_append_list_spec_0(nil, a_3, v_7)
-      v_9 = list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_1, tail_6, v_8)
+      v_7 = self.expr_writes_to(x_1, head_5)
+      v_8 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_7)
+      v_9 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_1, tail_6, v_8)
       v_9
     else
       raise ArgumentError, "invalid constructor"
@@ -1943,7 +1943,7 @@ module DerivedCore
       case v_9
       when Some
         val_10 = v_9.value
-        v_11 = map_option(nil, nil, f_3, tail_8)
+        v_11 = self.map_option(nil, nil, f_3, tail_8)
         case v_11
         when Some
           val_12 = v_11.value
@@ -1973,11 +1973,11 @@ module DerivedCore
       tail_4 = x_1.drop(1)
       case tail_4
       when ->(xs) { xs.is_a?(Array) && xs.empty? }
-        v_5 = chain_of_ty(head_3)
+        v_5 = self.chain_of_ty(head_3)
         v_5
       else
-        v_6 = chain_of_ty(head_3)
-        v_7 = chain_of_union(tail_4)
+        v_6 = self.chain_of_ty(head_3)
+        v_7 = self.chain_of_union(tail_4)
         v_8 = ChainRbsUnion.new(v_6, v_7)
         v_8
       end
@@ -2022,13 +2022,13 @@ module DerivedCore
       v_2
     when Some
       val_3 = x_1.value
-      v_4 = chain_rbs_resolved(val_3)
+      v_4 = self.chain_rbs_resolved(val_3)
       case v_4
       when false
         v_5 = None.new
         v_5
       when true
-        v_6 = chain_rbs_render(val_3)
+        v_6 = self.chain_rbs_render(val_3)
         v_7 = Some.new(v_6)
         v_7
       else
@@ -2051,12 +2051,12 @@ module DerivedCore
     when ChainRbsUnion
       a_5 = x_1.a
       b_6 = x_1.b
-      v_7 = chain_rbs_resolved(a_5)
+      v_7 = self.chain_rbs_resolved(a_5)
       case v_7
       when false
         v_7
       when true
-        v_8 = chain_rbs_resolved(b_6)
+        v_8 = self.chain_rbs_resolved(b_6)
         v_8
       else
         raise ArgumentError, "invalid constructor"
@@ -2095,10 +2095,10 @@ module DerivedCore
     when ChainRbsUnion
       a_11 = x_1.a
       b_12 = x_1.b
-      v_13 = chain_rbs_render(a_11)
+      v_13 = self.chain_rbs_render(a_11)
       v_14 = " | "
       v_15 = v_13 + v_14
-      v_16 = chain_rbs_render(b_12)
+      v_16 = self.chain_rbs_render(b_12)
       v_17 = v_15 + v_16
       v_17
     else
@@ -2107,14 +2107,14 @@ module DerivedCore
   end
 
   def self.chain_derive_result(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, m_7)
-    v_8 = infer_result_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, m_7)
+    v_8 = self.infer_result_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, m_7)
     case v_8
     when None
       v_9 = None.new
       v_9
     when Some
       val_10 = v_8.value
-      v_11 = chain_of_union(val_10)
+      v_11 = self.chain_of_union(val_10)
       v_12 = Some.new(v_11)
       v_12
     else
@@ -2127,21 +2127,21 @@ module DerivedCore
     v_9 = v_8.size
     v_10 = 1
     v_11 = v_9 + v_10
-    v_12 = infer_result_type_fuel(v_11, v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, m_7)
+    v_12 = self.infer_result_type_fuel(v_11, v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, m_7)
     v_12
   end
 
   def self.infer_result_type_fuel(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, m_8)
-    v_9 = program_has_havoc(p_6)
+    v_9 = self.program_has_havoc(p_6)
     case v_9
     when false
-      v_10 = program_hyps_in(v_2, p_6)
+      v_10 = self.program_hyps_in(v_2, p_6)
       case v_10
       when false
         v_11 = None.new
         v_11
       when true
-        v_12 = program_aliases_outside(reach_4, c_7, p_6)
+        v_12 = self.program_aliases_outside(reach_4, c_7, p_6)
         case v_12
         when false
           v_13 = None.new
@@ -2152,20 +2152,20 @@ module DerivedCore
           v_16 = v_15
           case v_16
           when false
-            v_17 = program_reach_closed(reach_4, sub_5, c_7, p_6)
+            v_17 = self.program_reach_closed(reach_4, sub_5, c_7, p_6)
             case v_17
             when false
               v_18 = None.new
               v_18
             when true
-              v_19 = program_unique_method_body(reach_4, c_7, m_8, p_6)
+              v_19 = self.program_unique_method_body(reach_4, c_7, m_8, p_6)
               case v_19
               when None
                 v_20 = None.new
                 v_20
               when Some
                 val_21 = v_19.value
-                v_22 = infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, val_21)
+                v_22 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, val_21)
                 v_22
               else
                 raise ArgumentError, "invalid constructor"
@@ -2195,13 +2195,13 @@ module DerivedCore
 
   def self.program_aliases_outside(reach_1, c_2, p_3)
     v_4 = p_3.classes
-    v_5 = list_all_at_program_aliases_outside_spec_1(reach_1, c_2, v_4)
+    v_5 = self.list_all_at_program_aliases_outside_spec_1(reach_1, c_2, v_4)
     case v_5
     when false
       v_5
     when true
       v_6 = p_3.top_level
-      v_7 = list_all_at_program_aliases_outside_spec_2(reach_1, c_2, v_6)
+      v_7 = self.list_all_at_program_aliases_outside_spec_2(reach_1, c_2, v_6)
       v_7
     else
       raise ArgumentError, "invalid constructor"
@@ -2217,12 +2217,12 @@ module DerivedCore
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
       v_7 = head_5.methods
-      v_8 = list_all_at_program_aliases_outside_spec_0(reach_1, c_2, v_7)
+      v_8 = self.list_all_at_program_aliases_outside_spec_0(reach_1, c_2, v_7)
       case v_8
       when false
         v_8
       when true
-        v_9 = list_all_at_program_aliases_outside_spec_1(reach_1, c_2, tail_6)
+        v_9 = self.list_all_at_program_aliases_outside_spec_1(reach_1, c_2, tail_6)
         v_9
       else
         raise ArgumentError, "invalid constructor"
@@ -2241,12 +2241,12 @@ module DerivedCore
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
       v_7 = head_5.body
-      v_8 = expr_aliases_outside(reach_1, c_2, v_7)
+      v_8 = self.expr_aliases_outside(reach_1, c_2, v_7)
       case v_8
       when false
         v_8
       when true
-        v_9 = list_all_at_program_aliases_outside_spec_0(reach_1, c_2, tail_6)
+        v_9 = self.list_all_at_program_aliases_outside_spec_0(reach_1, c_2, tail_6)
         v_9
       else
         raise ArgumentError, "invalid constructor"
@@ -2258,12 +2258,12 @@ module DerivedCore
 
   def self.expr_aliases_outside(reach_1, c_2, x_3)
     block_4 = lambda do |e1_5, e2_6|
-      v_7 = expr_aliases_outside(reach_1, c_2, e1_5)
+      v_7 = self.expr_aliases_outside(reach_1, c_2, e1_5)
       case v_7
       when false
         v_7
       when true
-        v_8 = expr_aliases_outside(reach_1, c_2, e2_6)
+        v_8 = self.expr_aliases_outside(reach_1, c_2, e2_6)
         v_8
       else
         raise ArgumentError, "invalid constructor"
@@ -2273,7 +2273,7 @@ module DerivedCore
     when ExprIvarWrite
       name_9 = x_3.name
       rhs_10 = x_3.rhs
-      v_11 = expr_aliases_outside(reach_1, c_2, rhs_10)
+      v_11 = self.expr_aliases_outside(reach_1, c_2, rhs_10)
       v_11
     when ExprSeq
       first_12 = x_3.first
@@ -2283,17 +2283,17 @@ module DerivedCore
       cond_14 = x_3.cond
       then_branch_15 = x_3.then_branch
       else_branch_16 = x_3.else_branch
-      v_17 = expr_aliases_outside(reach_1, c_2, cond_14)
+      v_17 = self.expr_aliases_outside(reach_1, c_2, cond_14)
       case v_17
       when false
         v_17
       when true
-        v_18 = expr_aliases_outside(reach_1, c_2, then_branch_15)
+        v_18 = self.expr_aliases_outside(reach_1, c_2, then_branch_15)
         case v_18
         when false
           v_18
         when true
-          v_19 = expr_aliases_outside(reach_1, c_2, else_branch_16)
+          v_19 = self.expr_aliases_outside(reach_1, c_2, else_branch_16)
           v_19
         else
           raise ArgumentError, "invalid constructor"
@@ -2310,17 +2310,17 @@ module DerivedCore
       name_23 = x_3.name
       args_24 = x_3.args
       blk_25 = x_3.blk
-      v_26 = expr_opt_aliases_outside(reach_1, c_2, recv_22)
+      v_26 = self.expr_opt_aliases_outside(reach_1, c_2, recv_22)
       case v_26
       when false
         v_26
       when true
-        v_27 = expr_list_aliases_outside(reach_1, c_2, args_24)
+        v_27 = self.expr_list_aliases_outside(reach_1, c_2, args_24)
         case v_27
         when false
           v_27
         when true
-          v_28 = expr_opt_aliases_outside(reach_1, c_2, blk_25)
+          v_28 = self.expr_opt_aliases_outside(reach_1, c_2, blk_25)
           v_28
         else
           raise ArgumentError, "invalid constructor"
@@ -2332,13 +2332,13 @@ module DerivedCore
       target_29 = x_3.target
       name_30 = x_3.name
       body_31 = x_3.body
-      v_32 = expr_aliases_outside(reach_1, c_2, body_31)
+      v_32 = self.expr_aliases_outside(reach_1, c_2, body_31)
       v_32
     when ExprSingletonCall
       target_33 = x_3.target
       name_34 = x_3.name
       args_35 = x_3.args
-      v_36 = expr_list_aliases_outside(reach_1, c_2, args_35)
+      v_36 = self.expr_list_aliases_outside(reach_1, c_2, args_35)
       v_36
     when ExprAliasMethod
       target_37 = x_3.target
@@ -2360,17 +2360,17 @@ module DerivedCore
       recv_44 = x_3.recv
       args_45 = x_3.args
       blk_46 = x_3.blk
-      v_47 = expr_opt_aliases_outside(reach_1, c_2, recv_44)
+      v_47 = self.expr_opt_aliases_outside(reach_1, c_2, recv_44)
       case v_47
       when false
         v_47
       when true
-        v_48 = expr_list_aliases_outside(reach_1, c_2, args_45)
+        v_48 = self.expr_list_aliases_outside(reach_1, c_2, args_45)
         case v_48
         when false
           v_48
         when true
-          v_49 = expr_opt_aliases_outside(reach_1, c_2, blk_46)
+          v_49 = self.expr_opt_aliases_outside(reach_1, c_2, blk_46)
           v_49
         else
           raise ArgumentError, "invalid constructor"
@@ -2382,7 +2382,7 @@ module DerivedCore
       site_50 = x_3.site
       ty_51 = x_3.ty
       inner_52 = x_3.inner
-      v_53 = expr_aliases_outside(reach_1, c_2, inner_52)
+      v_53 = self.expr_aliases_outside(reach_1, c_2, inner_52)
       v_53
     else
       v_54 = true
@@ -2397,7 +2397,7 @@ module DerivedCore
       v_4
     when Some
       val_5 = x_3.value
-      v_6 = expr_aliases_outside(reach_1, c_2, val_5)
+      v_6 = self.expr_aliases_outside(reach_1, c_2, val_5)
       v_6
     else
       raise ArgumentError, "invalid constructor"
@@ -2412,12 +2412,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
-      v_7 = expr_aliases_outside(reach_1, c_2, head_5)
+      v_7 = self.expr_aliases_outside(reach_1, c_2, head_5)
       case v_7
       when false
         v_7
       when true
-        v_8 = expr_list_aliases_outside(reach_1, c_2, tail_6)
+        v_8 = self.expr_list_aliases_outside(reach_1, c_2, tail_6)
         v_8
       else
         raise ArgumentError, "invalid constructor"
@@ -2435,12 +2435,12 @@ module DerivedCore
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
-      v_7 = expr_aliases_outside(reach_1, c_2, head_5)
+      v_7 = self.expr_aliases_outside(reach_1, c_2, head_5)
       case v_7
       when false
         v_7
       when true
-        v_8 = list_all_at_program_aliases_outside_spec_2(reach_1, c_2, tail_6)
+        v_8 = self.list_all_at_program_aliases_outside_spec_2(reach_1, c_2, tail_6)
         v_8
       else
         raise ArgumentError, "invalid constructor"
@@ -2451,7 +2451,7 @@ module DerivedCore
   end
 
   def self.program_unique_method_body(reach_1, c_2, m_3, p_4)
-    v_5 = program_reachable_defs(reach_1, c_2, m_3, p_4)
+    v_5 = self.program_reachable_defs(reach_1, c_2, m_3, p_4)
     case v_5
     when ->(xs) { xs.is_a?(Array) && !xs.empty? }
       head_6 = v_5.first
@@ -2490,10 +2490,10 @@ module DerivedCore
   def self.program_reachable_defs(reach_1, c_2, m_3, p_4)
     v_5 = p_4.classes
     v_6 = Array.new
-    v_7 = list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
+    v_7 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
     v_8 = 0
     v_9 = Array.new
-    v_10 = list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_3, v_7, v_9)
+    v_10 = self.list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_3, v_7, v_9)
     v_10
   end
 
@@ -2507,11 +2507,11 @@ module DerivedCore
       tail_6 = a_2.drop(1)
       v_7 = head_5.methods
       v_8 = Array.new
-      v_9 = list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, v_7, v_8)
+      v_9 = self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, v_7, v_8)
       v_10 = Array.new
-      v_11 = list_map_tr_loop_at_program_reachable_defs_spec_1(head_5, v_9, v_10)
-      v_12 = list_foldl_at_array_append_list_spec_0(nil, a_3, v_11)
-      v_13 = list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_1, tail_6, v_12)
+      v_11 = self.list_map_tr_loop_at_program_reachable_defs_spec_1(head_5, v_9, v_10)
+      v_12 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_11)
+      v_13 = self.list_flat_map_tr_go_at_program_reachable_defs_spec_2(m_1, tail_6, v_12)
       v_13
     else
       raise ArgumentError, "invalid constructor"
@@ -2531,11 +2531,11 @@ module DerivedCore
       v_9 = v_8
       case v_9
       when false
-        v_10 = list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, tail_6, a_3)
+        v_10 = self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, tail_6, a_3)
         v_10
       when true
         v_11 = [head_5] + a_3
-        v_12 = list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, tail_6, v_11)
+        v_12 = self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, tail_6, v_11)
         v_12
       else
         raise ArgumentError, "invalid constructor"
@@ -2557,7 +2557,7 @@ module DerivedCore
       v_8 = head_5.body
       v_9 = pair(v_7, v_8)
       v_10 = [v_9] + a_3
-      v_11 = list_map_tr_loop_at_program_reachable_defs_spec_1(cls_1, tail_6, v_10)
+      v_11 = self.list_map_tr_loop_at_program_reachable_defs_spec_1(cls_1, tail_6, v_10)
       v_11
     else
       raise ArgumentError, "invalid constructor"
@@ -2584,22 +2584,22 @@ module DerivedCore
       end
     when ExprIvarRead
       name_16 = x_8.name
-      v_17 = infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_16)
+      v_17 = self.infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_16)
       v_17
     when ExprSeq
       first_18 = x_8.first
       second_19 = x_8.second
-      v_20 = infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_19)
+      v_20 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_19)
       v_20
     when ExprBranch
       cond_21 = x_8.cond
       then_branch_22 = x_8.then_branch
       else_branch_23 = x_8.else_branch
-      v_24 = infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_22)
+      v_24 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_22)
       case v_24
       when Some
         val_25 = v_24.value
-        v_26 = infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, else_branch_23)
+        v_26 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, else_branch_23)
         case v_26
         when Some
           val_27 = v_26.value
@@ -2631,7 +2631,7 @@ module DerivedCore
               v_36
             when (1..)
               n_37 = fuel_1 - 1
-              v_38 = infer_result_type_fuel(n_37, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_33)
+              v_38 = self.infer_result_type_fuel(n_37, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_33)
               v_38
             else
               raise ArgumentError, "invalid constructor"

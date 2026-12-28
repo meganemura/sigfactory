@@ -3,7 +3,7 @@
 require_relative "graph"
 
 source = File.join(__dir__, "Example.lean")
-decls = LeanToRuby.extract(source, %w[Shop.remaining Shop.perBox Shop.label])
+decls = LeanToRuby.extract(source, %w[Shop.remaining Shop.perBox Shop.label Shop.Not Shop.left])
 ruby = LeanToRuby::Graph.new("Shop", [], decls).generate("Inventory")
 Dir.mktmpdir do |dir|
   path = File.join(dir, "inventory.rb")
@@ -12,6 +12,7 @@ Dir.mktmpdir do |dir|
 end
 
 answers = LeanToRuby.run("lean", "--run", source).lines(chomp: true)
+raise "keyword call" unless Inventory.left(7) == Integer(answers.pop)
 labels = answers.pop(2)
 raise "missing samples" unless answers.length == 16
 answers.each do |line|
@@ -25,7 +26,7 @@ begin
   LeanToRuby::Graph.new("Shop", [], [["bad", [], ["unsupported"]]]).generate("Broken")
   raise "unsupported instruction accepted"
 rescue LeanToRuby::Unsupported
-  puts "34 matches and one expected rejection"
+  puts "35 matches and one expected rejection"
 end
 
 # Two missing arguments used to shadow the supplied arg_1.
@@ -37,3 +38,13 @@ source = LeanToRuby::Graph.new("Shop", [], partial).generate("Capture")
 scope = Module.new
 scope.module_eval(source)
 raise "partial application captured a local" unless scope::Capture.bind(9).call(1, 2) == 9
+
+%w[Not Return Yield Next Super Defined].each do |name|
+  decls = [
+    ["Shop.#{name}", [[1, "x"]], ["return", 1]],
+    ["Shop.label", [[2, "n"]], ["let", 3, "v", ["call", "Shop.#{name}", [2]], ["return", 3]]]
+  ]
+  scope = Module.new
+  scope.module_eval(LeanToRuby::Graph.new("Shop", [], decls).generate("Keyword"))
+  raise "misparsed #{name}" unless scope::Keyword.label(7) == 7
+end

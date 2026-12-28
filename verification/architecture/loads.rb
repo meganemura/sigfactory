@@ -20,6 +20,17 @@ module LoadBoundaries
     from.match?(shapes) && target.match?(%r{\Alib/sigfactory(?:/|\z)}) && !target.match?(shapes)
   end
 
+  ROOT = File.expand_path("../..", __dir__)
+
+  def literal(node)
+    case node
+    when Prism::StringNode then node.unescaped
+    when Prism::InterpolatedStringNode
+      parts = node.parts.map { literal(_1) }
+      parts.join if parts.all?
+    end
+  end
+
   def violation(path, source)
     tree = Prism.parse(source, filepath: path)
     raise "Cannot parse #{path}" unless tree.success?
@@ -27,12 +38,12 @@ module LoadBoundaries
     from = path.delete_suffix(".rb")
     tree.value.breadth_first_search do |node|
       next false unless node.is_a?(Prism::CallNode) && %i[require require_relative load].include?(node.name)
-      value = node.arguments&.arguments&.first
-      next false unless value.is_a?(Prism::StringNode)
+      name = literal(node.arguments&.arguments&.first)
+      next false unless name
 
-      name = value.unescaped.delete_suffix(".rb")
       base = node.name == :require_relative ? File.dirname(path) : "."
-      target = File.expand_path(name, "/#{base}").delete_prefix("/")
+      absolute = File.absolute_path(name, File.join(ROOT, base))
+      target = absolute.delete_prefix("#{ROOT}/").delete_suffix(".rb")
       target = "lib/#{target}" if target.match?(%r{\Asigfactory(?:/|\z)})
       forbidden?(from, target)
     end
@@ -57,6 +68,10 @@ module LoadBoundaries
     controls.each do |path, source|
       abort "Missed forbidden load in #{path}" unless violation(path, source)
     end
-    puts "Detected all #{controls.size} forbidden literal loads."
+    compiler = "lean_to_ruby/test.rb"
+    examples = ['require "sig" "factory"', "require #{File.join(root, 'lib/sigfactory.rb').dump}"]
+    examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
+    abort "Unrelated library" if violation(compiler, 'require "json"')
+    puts "Detected all #{controls.size + examples.size} forbidden literal loads."
   end
 end

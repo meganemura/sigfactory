@@ -1,0 +1,11 @@
+# Extraction tool probes
+
+Run `ruby test.rb` from `lean_to_ruby`. The example calls a Lean function
+named `Not` with 7. Lean prints 6. A bare Ruby call of `not(7)` produced
+false. The test compares the compiled result and checks other keyword
+spellings on small compiler inputs, including Return and Yield.
+
+Run the isolated architecture check for the two load witnesses. The
+compiler must reject both an adjacent pair of string literals spelling
+the library name and an absolute literal path to the library entry.
+These are checks on the tools themselves, independent of inferred types.

@@ -4,6 +4,9 @@ def remaining (stock sold : Nat) : Nat := stock - sold
 def perBox (stock boxes : Nat) : Nat := stock / boxes
 def label (available : Bool) : String := if available then "available" else "sold out"
 
+def Not (n : Nat) : Nat := n - 1
+def left (n : Nat) : Nat := Not n
+
 end Shop
 
 def main : IO Unit := do
@@ -12,3 +15,4 @@ def main : IO Unit := do
       IO.println s!"{stock} {amount} {Shop.remaining stock amount} {Shop.perBox stock amount}"
   IO.println (Shop.label false)
   IO.println (Shop.label true)
+  IO.println (Shop.left 7)
