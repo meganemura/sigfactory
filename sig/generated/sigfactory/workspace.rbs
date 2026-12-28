@@ -297,6 +297,12 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
+    # Keep the files as written. A caller may also read one as a template,
+    # in which case its Ruby counts as a separate unchecked file.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def file_pages: (Hash[String, String]) -> Hash[String, String]
+
     # The app's files that never run beside its code (ToolFiles).
     # : () -> Set[String]
     def tool_files: () -> Set[String]

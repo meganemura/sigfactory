@@ -15,6 +15,15 @@ class InlineTemplatesTest < Minitest::Test
     ["ERB\n", "erb_template(text)\n", "<<~ERB\n  <%= a %>\nERB\n", "template \"a\"\n"].each { |text| assert_empty texts(text), text }
   end
 
+  def test_only_a_call_to_erb_with_a_file_read_turns_on_file_compilation
+    ["ERB.new(File.binread(path))", "::ERB.new(::File.read(path))"].each do |call|
+      assert Sigfactory::InlineTemplates.reads_files?({ "lib/a.rb" => call })
+    end
+    refute Sigfactory::InlineTemplates.reads_files?({ "lib/a.rb" => 'ERB.new("File.read(path)")' })
+    assert_nil Sigfactory::InlineTemplates.compiled("Text only.\n")
+    assert_includes Sigfactory::InlineTemplates.compiled("<%= Box.make %>").to_s, "Box.make"
+  end
+
   def test_a_file_read_as_erb_can_call_the_constructor_outside_the_load_path
     Dir.mktmpdir do |dir|
       write = ->(path, text) { File.write(File.join(dir, path).tap { FileUtils.mkdir_p(File.dirname(_1)) }, text) }
@@ -25,6 +34,7 @@ class InlineTemplatesTest < Minitest::Test
         class Box
           ALL = {}
           def initialize(x)
+            @items = [1]
             @x = x
             ALL[x] = self
           end
@@ -36,12 +46,17 @@ class InlineTemplatesTest < Minitest::Test
       RUBY
       # Only the template changes between runs. A comment makes no call.
       check = lambda do |page|
-        write.("templates/a.erb", page)
+        write.("templates/a.txt", page)
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, out + err
         File.read(File.join(dir, "sig/sigfactory/box.rbs"))
       end
-      assert_includes check.('<%# Box.new("s") %>'), "initialize: (::Integer x)"
+      plain = check.('<%# Box.new("s") %>')
+      assert_includes plain, "initialize: (::Integer x)"
+      assert_includes plain, "@items: ::Array[::Integer]"
+      changed = check.('<% Box.all.first.instance_variable_get(:@items).unshift("s") %>')
+      refute_includes changed, "@items: ::Array[::Integer]"
+      assert_includes changed, "@items: ::Array[untyped]"
       ['Box.method(:new).call("s")', 'Box.send(:new, "s")', 'Box.public_send(:new, "s")', 'Box.new("s")'].each do |call|
         rbs = check.("<% #{call} %>")
         assert_includes rbs, "initialize: (untyped x)", call

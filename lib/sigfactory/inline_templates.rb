@@ -29,35 +29,32 @@ module Sigfactory
     HINT = /\b(?:erb|haml|slim|jbuilder|builder)_template\b/ #: Regexp
     NAME = /\A(erb|haml|slim|jbuilder|builder)_template\z/ #: Regexp
 
-    # A file read by ERB can be outside the folders that a gem loads.
-    # Give its compiled Ruby to the same readers as a loaded Ruby file.
-    # Keep the raw file too, for the readers of its original text.
+    # A computed file name need not end in .erb or lie on the load path.
     # @rbs texts: Hash[String, String]
-    # @rbs pages: Hash[String, String]
-    #: (Hash[String, String], Hash[String, String]) -> Hash[String, String]
-    def self.files(texts, pages)
-      return {} unless texts.any? do |path, text|
+    #: (Hash[String, String]) -> bool
+    def self.reads_files?(texts)
+      texts.any? do |path, text|
         next false unless path.end_with?(".rb") && text.valid_encoding? && text.include?("ERB")
 
         Trees.nodes(Trees.parse(text).value).any? do |node|
           next false unless node.is_a?(Prism::CallNode) && node.name == :new && node.receiver&.slice&.delete_prefix("::") == "ERB"
 
           first = node.arguments&.arguments&.first
-          first.is_a?(Prism::CallNode) && first.name == :read && first.receiver&.slice&.delete_prefix("::") == "File"
+          first.is_a?(Prism::CallNode) && %i[read binread].include?(first.name) && first.receiver&.slice&.delete_prefix("::") == "File"
         end
       end
+    end
 
-      found = {} #: Hash[String, String]
-      pages.each do |path, text|
-        next unless text.valid_encoding?
+    # Let ERB decide what runs. If it emits the entire input as one
+    # literal there is no embedded Ruby to read.
+    #: (String) -> String?
+    def self.compiled(text)
+      return unless text.valid_encoding? && !text.empty? && !text.include?("\0")
 
-        key = "ERB/#{path}.rb"
-        key += ".rb" while texts.key?(key) || found.key?(key)
-        found[key] = ERB.new(text).src
-      rescue ArgumentError, EncodingError
-        next
-      end
-      found
+      code = ERB.new(text).src
+      code unless code.b.include?(text.b.dump)
+    rescue ArgumentError, EncodingError
+      nil
     end
 
     # The template of each such call, by a path that names the file, the

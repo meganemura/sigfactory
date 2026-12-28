@@ -625,7 +625,7 @@ module Sigfactory
       texts = @other_texts ||= begin
         texts, apart = code_texts
         found = texts.except(*apart.to_a)
-        pages = InlineTemplates.files(found, code_files[1])
+        pages = file_pages(found)
         @file_pages = pages.keys.to_set
         found = found.merge(InlineTemplates.texts(found), pages)
         renamed = Renamed.new(found, @evaluations)
@@ -636,6 +636,28 @@ module Sigfactory
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # Keep the files as written. A caller may also read one as a template,
+    # in which case its Ruby counts as a separate unchecked file.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def file_pages(texts)
+      pages = {} #: Hash[String, String]
+      return pages unless InlineTemplates.reads_files?(texts)
+
+      stores = local_gems
+      each_file(@root) do |path, real|
+        next if WRITTEN.include?(path.split("/").first) || real.start_with?(*stores) || real.match?(INSTALLED_GEMS)
+
+        code = InlineTemplates.compiled(File.read(File.join(@root, path), encoding: "UTF-8"))
+        next unless code
+
+        key = "ERB/#{real}.rb"
+        key += ".rb" while texts.key?(key) || pages.key?(key)
+        pages[key] = code
+      end
+      pages
     end
 
     # The app's files that never run beside its code (ToolFiles).
@@ -6483,7 +6505,7 @@ module Sigfactory
       end
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
-      exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
+      exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(every_text.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
       # Ruby's generated reader has no def line for replaceable_defs to
       # mark. Its variable says nothing about a later implementation.

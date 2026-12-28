@@ -1,1 +1,2 @@
-- Count calls from ERB files read by `ERB.new(File.read(path))` when inferring constructor arguments and the instance variables they set, even outside a gem’s load path.
+- Count calls from ERB files read by `ERB.new(File.read(path))` and `ERB.new(File.binread(path))` when inferring constructor arguments and the instance variables they set, even outside a gem’s load path.
+- Leave collection elements open when a loaded file can read the collection by reflection and change its contents.
