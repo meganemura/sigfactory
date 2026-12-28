@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require "stringio"
+require "tmpdir"
 require_relative "../lib/sigfactory"
 
 class DerivedReportTest < Minitest::Test
@@ -31,6 +32,22 @@ class DerivedReportTest < Minitest::Test
     @cli.send(:print_derived, rows, json: false)
     assert_includes @output.string, "result: 1/1"
     assert_includes @output.string, "Cart price: same (no named hypotheses)"
+  end
+
+  def test_fresh_report_runs_the_generated_checker_and_restores_signatures
+    Dir.mktmpdir do |root|
+      %w[lib config sig].each { Dir.mkdir(File.join(root, _1)) }
+      File.write(File.join(root, "shop.gemspec"), "Gem::Specification.new { |s| s.name = 'shop' }")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      File.write(File.join(root, "Steepfile"), "target :lib do\n  signature 'sig'\n  check 'lib'\nend\n")
+      File.write(File.join(root, "lib/shop.rb"), "class Cart; def price; 7; end; end\n")
+      cli = Sigfactory::CLI.new(root: root, stdout: @output, stderr: @error)
+      assert_equal 0, cli.run(%w[assumed --derived --json]), @error.string
+      result = @output.string.lines.map { JSON.parse(_1) }.find { _1["rule"] == "result" }
+      assert_equal [1, 1], result.fetch_values("same", "total")
+      assert_equal "::Integer", result.dig("decisions", 0, "derived")
+      assert_empty Dir.glob(File.join(root, "sig/**/*.rbs"))
+    end
   end
 
   def test_other_modes_cannot_be_combined
