@@ -8,7 +8,9 @@ We leave Rails for a moment and think with a few lines of Ruby. What is a type? 
 
 ## 1. 500500 yen
 
-**Sora**: I am writing code for the price of a pair of matching mugs.
+**Sora**: When I reviewed `last_order`, I assumed I’d get an order. Can we practice tracing values with something shorter?
+
+**Haru**: Let’s work out the price of two matching mugs.
 
 ```ruby
 # lib/register.rb
@@ -84,7 +86,7 @@ Ruby does not look at it when your code runs. People and tools read it.
 
 ## 4. Compare the two
 
-**Haru**: The type checker from [chat 1 (a typo in a query)](the-typo.md) compares the code with the RBS. We use one called **Steep**.
+**Haru**: The type checker from [chat 1 (the missing order)](the-typo.md) compares the code with the RBS. We use one called **Steep**.
 
 ```
 $ steep check

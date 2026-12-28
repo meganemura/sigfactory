@@ -49,7 +49,6 @@
 = verification/contracts/shared
 = i
 = pt
-= Order has no column staus. Did you mean <strong>status</strong>?
 
 Generate
 生成
@@ -96,14 +95,14 @@ Ruby 4.0 以上と、動いている開発用データベースを使います�
 Terminal
 ターミナル
 
-From a Rails enum to a caught typo
-Rails の enum から、打ち間違いが見つかるまで
+From a Rails association to a method check
+Rails の関連からメソッドの呼び出しを調べる
 
-In the sample shop, Order declares three possible states. The generated reader also allows nil, and <code>%a{pure}</code> says that a call changes nothing, so a nil check holds for the next call. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.
-サンプルの Shop アプリでは、Order が 3 つの状態を宣言しています。生成されたメソッドの型は nil もありうると書き、<code>%a{pure}</code> は「呼んでも何も変わらない」という印なので、一度 nil でないと確かめれば次の呼び出しでもそのまま使えます。クエリのカラム名をわざと打ち間違えて、<code>bundle exec sigfactory check</code> を実行してみてください。
+In Shop, <code>Customer</code> has at most one last order. The <code>?</code> in the generated signature means the result can be an order or <code>nil</code>.
+Shop アプリでは、<code>Customer</code> の最後の注文は多くても 1 件です。生成した型の <code>?</code> は、注文か <code>nil</code> が返るという意味です。
 
-Ruby · Order
-Ruby · Order
+Ruby · Customer
+Ruby · Customer
 
 Generated RBS
 生成された RBS
@@ -1017,14 +1016,11 @@ No complete reviewed count
 Latest generation samples
 型生成の直近の計測
 
-sigfactory reads your Rails app and writes type signatures (RBS). Use them to check queries before they run.
-sigfactory は Rails アプリを読み、型の宣言（RBS）を書きます。その宣言を使って、クエリを実行する前に間違いを探せます。
+Can you call this method on that value? sigfactory writes type signatures (RBS) from your Rails app and checks calls before you run the code.
+その値に、このメソッドを呼べる？ sigfactory は Rails アプリから型定義（RBS）を書き、実行前に呼び出しを検査します。
 
 Start without handwritten types. Review each warning. The checker can miss mistakes and flag valid code. Test checks are off by default.
 手書きの型がなくても始められます。見落としや正しいコードへの指摘もあるので、一つずつ確かめてください。テストのチェックは初期設定ではオフです。
-
-<a1>Try the typo in the sample shop →</a>
-<a1>サンプルの Shop アプリで打ち間違いを試す →</a>
 
 Latest reviewed test measurement for all four apps · {1!} UTC · <a1><code>{2!}</code></a>. Test and template checks were on. Inference was off.
 4 つのアプリのテストでレビューが済んだ最新の計測 · {1} UTC · <a1><code>{2}</code></a>。テストとテンプレートのチェックはオン、型推論はオフです。
@@ -1035,11 +1031,14 @@ Install
 Coverage
 計測結果
 
-The Shop app has a <code class="correct">status</code> column. The checker catches the missing <code>t</code> in <code>staus</code>.
-Shop アプリのカラム名は <code class="correct">status</code> です。<code>staus</code> と書くと、チェッカーが打ち間違いを知らせます。
+In Shop, <code>last_order</code> returns <code>nil</code> for a customer with no orders. <code>sigfactory check</code> uses Steep to flag the call to <code>total</code> on a possible <code>nil</code>.
+Shop アプリで注文がないと、<code>last_order</code> は「値がない」を表す <code>nil</code> を返します。<code>sigfactory check</code> は Steep を使い、<code>nil</code> に <code>total</code> を呼ぶおそれを指摘します。
 
-<a1>See the error in Shop →</a> <a2>Install in your Rails app ↓</a>
-<a1>Shop アプリのエラー例を見る →</a> <a2>自分の Rails アプリに入れる ↓</a>
+With <code>&amp;.</code>, no order means no amount (<code>nil</code>).
+<code>&amp;.</code> を使うと、注文がないときは金額も <code>nil</code> になります。
+
+<a1>Follow the call in Shop →</a> <a2>Install in your Rails app ↓</a>
+<a1>Shop アプリで検査の流れを見る →</a> <a2>自分の Rails アプリに入れる ↓</a>
 
 Use Ruby 4.0+ and Steep 2.2. Add the gem to your Gemfile, then run the commands from the app root. The first check boots Rails.
 Ruby 4.0 以上と Steep 2.2 を使います。Gemfile に gem を追加し、アプリのルートで次のコマンドを実行します。最初のチェックで Rails が起動します。
@@ -1047,8 +1046,8 @@ Ruby 4.0 以上と Steep 2.2 を使います。Gemfile に gem を追加し、�
 <a1>Full setup guide</a>
 <a1>セットアップの詳しい手順</a>
 
-See the signature generated for Order in Shop
-Shop アプリの Order から生成した型を見る
+Why can the last order be missing?
+最後の注文がないのはどんなとき？
 
 <a1>Explore Shop</a>
 <a1>Shop アプリのコードを見る</a>
@@ -1109,3 +1108,6 @@ Allow time for full regeneration on large apps. The official measurements do not
 
 <a1>Follow the agent guide</a>
 <a1>エージェントと型を付ける手順を読む（英語）</a>
+
+Here is the finding for this call from <code>bundle exec sigfactory check</code>. Calls on an <code>untyped</code> value are not checked.
+<code>bundle exec sigfactory check</code> の出力から、この呼び出しへの指摘を抜き出しました。<code>untyped</code> の値に対する呼び出しは検査されません。

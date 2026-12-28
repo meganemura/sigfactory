@@ -278,19 +278,20 @@ module Dashboard
         </div>
         <p>Start without handwritten types. Review each warning. The checker can miss mistakes and flag valid code. Test checks are off by default.</p>
         <a href="#{REPOSITORY}#quick-start">Full setup guide</a>
-        <details class="topic"><summary>See the signature generated for Order in Shop</summary>
-        <h3>From a Rails enum to a caught typo</h3>
-        <p>In the sample shop, Order declares three possible states. The generated reader also allows nil, and <code>%a{pure}</code> says that a call changes nothing, so a nil check holds for the next call. Try a misspelled column in a query and run <code>bundle exec sigfactory check</code>.</p>
+        <details class="topic"><summary>Why can the last order be missing?</summary>
+        <h3>From a Rails association to a method check</h3>
+        <p>In Shop, <code>Customer</code> has at most one last order. The <code>?</code> in the generated signature means the result can be an order or <code>nil</code>.</p>
         <div class="snippets">
-          <article><h3>Ruby · Order</h3><pre>enum :status, {
-        pending: "pending",
-        paid: "paid",
-        shipped: "shipped"
-      }, default: "pending"</pre></article>
-          <article><h3>Generated RBS</h3><pre>%a{pure} def status: () -&gt; ("pending" | "paid" | "shipped")?</pre>
-          <h3>Type check</h3><pre>Order.where(customer: @customer, <mark>staus</mark>: %w[paid shipped])</pre>
-          Order has no column staus. Did you mean <strong>status</strong>?</article>
+          <article><h3>Ruby · Customer</h3><pre>has_one :last_order,
+        -&gt; { order(placed_at: :desc) },
+        class_name: "Order"</pre></article>
+          <article><h3>Generated RBS</h3><pre>%a{pure} def last_order: () -&gt; ::Order?</pre>
+          <h3>Type check</h3><pre>customer = Customer.first!
+      customer.last_order<mark>.total</mark></pre></article>
         </div>
+        <p>Here is the finding for this call from <code>bundle exec sigfactory check</code>. Calls on an <code>untyped</code> value are not checked.</p>
+        <pre>app/services/receipt.rb:4:24: [error]
+      Type `(::Order | nil)` does not have method `total`</pre>
         <p>Where evidence runs out, signatures keep <code>untyped</code>. Reaching 100% is a long-term research goal.</p>
         <a href="#{REPOSITORY}/tree/main/test/fixture/shop">Explore Shop</a>
         </details>
