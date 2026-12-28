@@ -2015,18 +2015,55 @@ module DerivedCore
     end
   end
 
-  def self.chain_emit(derived_1)
-    case derived_1
+  def self.chain_emit(x_1)
+    case x_1
     when None
       v_2 = None.new
       v_2
     when Some
-      val_3 = derived_1.value
-      v_4 = chain_rbs_render(val_3)
-      v_5 = Some.new(v_4)
-      v_5
+      val_3 = x_1.value
+      v_4 = chain_rbs_resolved(val_3)
+      case v_4
+      when false
+        v_5 = None.new
+        v_5
+      when true
+        v_6 = chain_rbs_render(val_3)
+        v_7 = Some.new(v_6)
+        v_7
+      else
+        raise ArgumentError, "invalid constructor"
+      end
     else
       raise ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.chain_rbs_resolved(x_1)
+    case x_1
+    when ChainRbsInst
+      c_2 = x_1.c
+      v_3 = false
+      v_3
+    when ChainRbsUntyped
+      v_4 = false
+      v_4
+    when ChainRbsUnion
+      a_5 = x_1.a
+      b_6 = x_1.b
+      v_7 = chain_rbs_resolved(a_5)
+      case v_7
+      when false
+        v_7
+      when true
+        v_8 = chain_rbs_resolved(b_6)
+        v_8
+      else
+        raise ArgumentError, "invalid constructor"
+      end
+    else
+      v_9 = true
+      v_9
     end
   end
 

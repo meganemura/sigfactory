@@ -223,6 +223,7 @@ module DerivedCore
   def self.chain_of_union: (Array[ty]) -> chain_rbs
   def self.chain_of_ty: (ty) -> chain_rbs
   def self.chain_emit: (option[chain_rbs]) -> option[String]
+  def self.chain_rbs_resolved: (chain_rbs) -> bool
   def self.chain_rbs_render: (chain_rbs) -> String
   def self.chain_derive_result: (Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[chain_rbs]
   def self.infer_result_type: (Array[String], ^(expr) -> option[ty], ^(String, String) -> bool, ^(String, String) -> bool, program, String, String) -> option[Array[ty]]

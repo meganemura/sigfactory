@@ -12,8 +12,8 @@ class RenderShopTest < Minitest::Test
     expected = [
       "nil | ::Integer",
       "::Integer",
-      "::Integer | ::String | nil | bool | ::Symbol | ::Shop::Cart",
-      "untyped"
+      "::Integer | ::String | nil | bool | ::Symbol",
+      "::Shop::Cart | untyped"
     ]
     parse = ->(text) { RBS::Parser.parse_type(text, require_eof: true) }
     refute_includes output, "sorryAx"

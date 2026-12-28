@@ -118,14 +118,29 @@ inductive Spells : Rbs → String → Prop where
 theorem render_spells (r : Rbs) : Spells r r.render := by
   induction r <;> simp only [Rbs.render] <;> constructor <;> assumption
 
-def emit (derived : Option Rbs) : Option String := derived.map Rbs.render
+/-- The plan wire format overloads named types with literal tags and
+arbitrary site strings. Until name resolution is checked, neither those
+strings nor an untyped member can count as an emitted answer. -/
+def Rbs.resolved : Rbs → Bool
+  | .inst _ | .untyped => false
+  | .union a b => a.resolved && b.resolved
+  | _ => true
+
+def emit : Option Rbs → Option String
+  | none => none
+  | some r => if r.resolved then some r.render else none
+
+example : emit (some (.union .nil (.inst "::Integer"))) = none := by decide
+example : emit (some (.inst "regexp")) = none := by decide
+example : emit (some (.union .integer .untyped)) = none := by decide
 
 theorem emit_spec {derived text} (h : emit derived = some text) :
     ∃ r, derived = some r ∧ Spells r text := by
   cases derived with
   | none => contradiction
   | some r =>
-    simp only [emit, Option.map_some, Option.some.injEq] at h
+    simp [emit] at h
+    obtain ⟨_, h⟩ := h
     exact ⟨r, rfl, h ▸ render_spells r⟩
 
 theorem writeIvar_sound {lib Γ exprTy reach sub p c x text}
