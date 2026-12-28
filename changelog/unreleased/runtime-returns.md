@@ -1,1 +1,0 @@
-- Keep mailer deliveries distinct from messages, avoid copying instance writer results to CurrentAttributes class writers, and omit view routes from controller class helper proxies.

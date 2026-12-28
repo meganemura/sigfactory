@@ -40,7 +40,7 @@ module Contracts
     gives "%{controller}#helpers", VIEW, by: INSTANCE, expands: "controller_helpers", answered_by: "ActionController::Helpers", closed: true,
       calls: ["ActionView::Rendering#view_context", "ActionView::Rendering#view_context_class", "ActionView::Rendering::ClassMethods#view_context_class",
               "ActionView::Rendering::ClassMethods#build_view_context_class"]
-    gives "%{controller}::<<self#helpers", "#{VIEW}::HelperProxy", by: ["ActionController::Helpers::ClassMethods#helpers"], expands: "controller_helpers",
+    gives "%{controller}::<<self#helpers", VIEW, by: ["ActionController::Helpers::ClassMethods#helpers"], expands: "controller_helpers",
       answered_by: "ActionController::Helpers::ClassMethods", closed: true
 
     # What the conformance must see: which class each `helpers` gave below,
