@@ -6,11 +6,11 @@ module Sigfactory::PlanReader
   # : [A < Object, B] (A?) { (A) -> B } -> SigfactoryDerivedCore::option[B]
   def self.option: [A < Object, B] (A?) { (A) -> B } -> SigfactoryDerivedCore::option[B]
 
-  # : (String) -> SigfactoryDerivedCore::ty
-  def self.ty: (String) -> SigfactoryDerivedCore::ty
+  # : (String) -> SigfactoryDerivedCore::layout_ty
+  def self.ty: (String) -> SigfactoryDerivedCore::layout_ty
 
-  # : (Hash[String, untyped]) -> SigfactoryDerivedCore::expr
-  def self.expr: (Hash[String, untyped]) -> SigfactoryDerivedCore::expr
+  # : (Hash[String, untyped]) -> SigfactoryDerivedCore::layout_expr
+  def self.expr: (Hash[String, untyped]) -> SigfactoryDerivedCore::layout_expr
 
   # : (Hash[String, Array[String]]) -> ^(String, String) -> bool
   def self.reach: (Hash[String, Array[String]]) -> ^(String, String) -> bool

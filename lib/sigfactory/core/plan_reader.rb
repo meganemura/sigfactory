@@ -13,7 +13,7 @@ module Sigfactory::PlanReader
     value.nil? ? SigfactoryDerivedCore::None.new : SigfactoryDerivedCore::Some.new(yield(value))
   end
 
-  #: (String) -> SigfactoryDerivedCore::ty
+  #: (String) -> SigfactoryDerivedCore::layout_ty
   def self.ty(name)
     case name
     when "int" then SigfactoryDerivedCore::TyInt.new
@@ -25,7 +25,7 @@ module Sigfactory::PlanReader
     end
   end
 
-  #: (Hash[String, untyped]) -> SigfactoryDerivedCore::expr
+  #: (Hash[String, untyped]) -> SigfactoryDerivedCore::layout_expr
   def self.expr(node)
     case node.fetch("tag")
     when "lit" then SigfactoryDerivedCore::ExprLit.new(ty(node.fetch("ty")))
