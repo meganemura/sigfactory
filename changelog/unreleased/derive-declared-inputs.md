@@ -1,0 +1,1 @@
+- Type direct reads such as `declared(params)[:id]` for flat Grape 4.1.0 routes that preserve the declared keys and their values.

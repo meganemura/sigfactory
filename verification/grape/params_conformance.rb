@@ -115,6 +115,38 @@ class DefaultApi < Grape::API
   post("default") { SEEN << params.dup; {} }
 end
 
+class DeclaredApi < Grape::API
+  format :json
+  params do
+    requires :id, type: Integer, allow_blank: false
+    optional :note, type: String
+  end
+  post "copy" do
+    SEEN << [declared(params)[:id], declared(params)["note"]]
+    {}
+  end
+
+  params do
+    requires :id, type: Integer
+    optional :name, type: String, as: :id
+  end
+  post("rename") { SEEN << declared(params)[:id]; {} }
+
+  params do
+    requires :id, type: Integer
+    optional :group, type: Hash do
+      optional :id, type: String
+    end
+  end
+  post("nested") { SEEN << declared(params)[:group][:id]; {} }
+
+  params { requires :id, type: Integer }
+  post("write") { params[:id] = "late"; SEEN << declared(params)[:id]; {} }
+
+  params { optional :note, type: String }
+  post("omit") { SEEN << declared(params, include_missing: false).key?(:note); {} }
+end
+
 VALUES = [nil, "", " ", "1", "2", "x", "true", "false", "2020-01-01", "2020-01-01T00:00:00Z", 0, 1, 2, 1.5, true, false, [], ["1"], {},
           { "i" => "1" }, "1.5", "\u0000", "\u00e9", 2**70, [nil], "a/b"].freeze
 
@@ -124,6 +156,19 @@ def of?(type, value) = type == "bool" ? [true, false].include?(value) : value.is
 
 inputs = Sigfactory::Endpoints.inputs(__dir__).to_h { |input| [input.fetch(:line), input] }
 line = ->(api, path) { api.endpoints.flat_map { |each| each.options[:app] ? each.options[:app].endpoints : [each] }.find { |each| each.routes.any? { _1.path.include?(path) } }.source.source_location.last }
+
+if Gem.loaded_specs.fetch("grape").version.to_s == "4.1.0"
+  request = Rack::MockRequest.new(DeclaredApi)
+  { "/copy" => [5, nil], "/rename" => "five", "/nested" => "inner", "/write" => "late", "/omit" => false }.each do |path, expected|
+    input = inputs.fetch(line.call(DeclaredApi, path))
+    typed = input.fetch(:declared) && input.fetch(:params).any? { _1.fetch(:type) }
+    raise "unexpected declared type at #{path}: #{input}" unless typed == (path == "/copy")
+
+    SEEN.clear
+    request.post(path, "CONTENT_TYPE" => "application/json", :input => JSON.generate(id: "5", name: "five", group: { id: "inner" }))
+    raise "declared at #{path}: #{SEEN.inspect}" unless SEEN == [expected]
+  end
+end
 
 random = Random.new(7)
 client = Rack::MockRequest.new(MountingApi)

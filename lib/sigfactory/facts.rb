@@ -886,6 +886,7 @@ end
       :path, #: String
       :line, #: Integer
       :reason, #: String?
+      :declared, #: bool
       :params #: Array[EndpointParam]
     )
 
@@ -1669,7 +1670,8 @@ end
           params = input.each("params") do |param|
             EndpointParam.new(name: param.fetch("name", String), type: param.optional("type", String), nil: param.boolean("nil"), reason: param.optional("reason", String))
           end
-          EndpointInput.new(path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
+          declared = input.fetch_keys.include?("declared") && input.boolean("declared")
+          EndpointInput.new(declared: declared, path: input.fetch("path", String), line: input.fetch("line", Integer), reason: input.optional("reason", String), params: params)
         end
         entities = each("entities") do |entity|
           reads = entity.each("reads") do |read|

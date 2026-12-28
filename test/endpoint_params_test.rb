@@ -13,6 +13,16 @@ class EndpointParamsTest < Minitest::Test
     Sigfactory::EndpointParams.new("get \":id\" do\n#{body}\nend\n").writes(1).keys
   end
 
+  def test_declared_must_read_params_and_give_its_copy_straight_to_a_lookup
+    reads = ->(body) { Sigfactory::EndpointParams.new("get do\n#{body}\nend").declared_reads?(1) }
+    assert reads.("declared(params)[:id]; declared(params)['note']")
+    [
+      "params[:id]", "declared(other)[:id]", "declared(order.params)[:id]", "declared(params, include_missing: false)[:id]",
+      "copy = declared(params); copy[:id] = 'bad'; copy[:id]", "declared(params)[:id]; declared({})[:id]",
+      "declared(params)[:id] = 'bad'", "declared(params)[:id]; declared(params).clear"
+    ].each { |body| refute reads.(body), body }
+  end
+
   def test_reads_write_nothing
     [
       "params[:id] + 1", "params.fetch(:id)", "params.key?(:id)", "params.slice(:id).to_h", "params.dup[:id] = 1",

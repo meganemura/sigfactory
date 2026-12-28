@@ -126,7 +126,7 @@ class WorkspaceTest < Minitest::Test
   # unset; a label outside ASCII must still compare equal on the second run.
   # A service that is handed a Grape endpoint may lie in any folder.
   def test_any_text_of_the_app_may_write_the_params_of_an_endpoint
-    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
+    input = Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
     endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: ["app/api/orders_api.rb"], scopes: [], inputs: [input], entities: [], answering: [])
     facts = Shop.facts.with(endpoints:)
     changed = ->(path, text) { Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { path => text }, {}, {}, facts) }
@@ -141,7 +141,7 @@ class WorkspaceTest < Minitest::Test
   end
 
   def test_only_a_fresh_empty_module_leaves_endpoint_params_alone
-    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders.rb", line: 2, reason: nil, params: [])
+    input = Sigfactory::Facts::EndpointInput.new(declared: false, path: "app/api/orders.rb", line: 2, reason: nil, params: [])
     endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [input], entities: [], answering: [])
     facts = Shop.facts.with(endpoints:)
     changed = lambda do |code, extra = ""|

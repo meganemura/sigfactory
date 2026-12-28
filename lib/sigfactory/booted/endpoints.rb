@@ -122,7 +122,8 @@ module Sigfactory
         reasons = each.filter_map { _1[:reason] } #: Array[String?]
         reasons = ["its block is not written at the route"] unless reading(File.join(root, path)).route?(line)
         reason = reasons.first
-        { path: path, line: line, reason: reason, params: reason ? [] : agreed(each.map { _1.fetch(:params) }) }
+        declared = !reason && reading(File.join(root, path)).declared_reads?(line) && each.all? { _1[:declared] }
+        { path: path, line: line, reason: reason, declared: declared, params: reason ? [] : agreed(each.map { _1.fetch(:params) }) }
       end
     end
 
@@ -158,7 +159,29 @@ module Sigfactory
         type, why = nil, "it is part of the path, and code that runs before the check may write it" if type && path.include?(name) && !segments.include?(name)
         { name: name, type: type, nil: type ? !(segments.include?(name) || present?(own)) : true, reason: why }
       end
-      { reason: nil, params: params }
+      { reason: nil, params: params, declared: declared?(endpoint, params) }
+    end
+
+    # Grape 4.1.0 copies declared leaves into another indifferent hash.
+    # A rename can overwrite a different leaf. Nested declarations and
+    # contract maps rebuild values, and a path key can be absent altogether.
+    # @rbs endpoint: untyped
+    # @rbs params: Array[Hash[Symbol, untyped]]
+    #: (untyped, Array[Hash[Symbol, untyped]]) -> bool
+    def self.declared?(endpoint, params)
+      grape = Gem.loaded_specs["grape"]
+      return false unless grape.is_a?(Gem::Specification) && grape.version.to_s == "4.1.0"
+
+      method = endpoint.class.instance_method(:declared)
+      return false unless method.source_location&.first == File.join(grape.full_gem_path, "lib/grape/dsl/declared.rb")
+
+      setting = endpoint.inheritable_setting
+      return false unless setting.route_renamed_params.empty? && setting.contract_key_maps.empty?
+
+      keys = setting.route_declared_params.map(&:key)
+      keys.all? { _1.is_a?(Symbol) || _1.is_a?(String) } && params.all? { !_1[:type] || keys.map(&:to_s).include?(_1.fetch(:name)) }
+    rescue NameError
+      false
     end
 
     # Why the endpoint's params are not the ones Grape itself gives, if so.
