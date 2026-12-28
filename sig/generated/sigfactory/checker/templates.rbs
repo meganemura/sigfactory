@@ -110,7 +110,8 @@ module Sigfactory
     # value wherever the page renders (ViewVariables::Decision#pages), so no
     # local of theirs is nil. The loaded ones hold a record of the class given
     # there that a query loaded, though another page of the view gets a new one,
-    # so their locals take what such a query gives.
+    # so give the checker their class directly. The app can redefine any
+    # query method, even first!, to return a different type.
     # @rbs read: Read
     # @rbs names: Array[String]
     # @rbs held: Array[String]
@@ -198,5 +199,9 @@ module Sigfactory
     # @rbs line: Integer
     # : (Read, Integer) -> [Integer, Integer]
     def self.place: (Read, Integer) -> [ Integer, Integer ]
+
+    # Only the notes for loaded records add lines before the template.
+    # : (Read) -> Integer
+    def self.extra_lines: (Read) -> Integer
   end
 end
