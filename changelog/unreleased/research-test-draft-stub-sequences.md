@@ -1,0 +1,1 @@
+- Draft checks follow consecutive matching RSpec calls through literal return sequences and review expected messages in example and specify blocks.
