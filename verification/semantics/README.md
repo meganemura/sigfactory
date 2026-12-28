@@ -14,3 +14,26 @@ A small first-order core language for Ruby with explicit `havoc` (`../lean/CoreR
   `bundle exec ruby verification/semantics/experiment.rb --shop`
 - Evaluate external counterexample case files (`CASES = [[id, expr, extra?], ...]`):
   `bundle exec ruby verification/semantics/experiment.rb --cases /path/to/cases.rb`
+
+## Measure the external gates without changing inference
+
+Use an approved disposable copy with networking disabled and no secrets.
+Prepare its bundle and enable `Sigfactory.infer_types = true` in its
+configuration. Start from a fresh copy so a cached generation cannot skip the
+gates. From the copy's root, with `root` set to this checkout:
+
+```sh
+export SIGFACTORY_ALLOW_BOOT=1
+BUNDLE_GEMFILE="$root/Gemfile" bundle exec ruby "$root/verification/semantics/measure_gates.rb"
+```
+
+The JSON lines on standard error count the typed decisions at each gate.
+They include singleton methods. Each gate sees the original decisions three
+times, with no named assumptions, with library and Rails assumptions, and
+with checker site types also available. Each pass reports its own denominator,
+the assumptions recorded for matching rows, rejection reasons and wall time.
+The whole run includes all six calls and is unsuitable as a timing control.
+An empty gate, an unavailable checker and a refusal are different outcomes.
+This experiment does not establish the correctness of any rejected type or
+the coverage of the final signatures. The separate `--shop` experiment above
+counts files containing havoc and never compares a type with Lean.
