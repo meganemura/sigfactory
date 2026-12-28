@@ -366,21 +366,52 @@ class QueueToolTest < Minitest::Test
     end
   end
 
+  # The rows of a trace, each by its key, with the two answers given.
+  def traced(row, base, now) = { WorkQueue.row_key(row) => row.merge("base" => base, "now" => now) }
+
   def test_a_traced_row_counts_for_the_merges_that_moved_it
-    moved = probe_row("untyped", "ok", now_type: "::Integer")
-    other = probe_row("ok", "HOLE", now_type: "::Integer").merge("label" => "another")
-    key = WorkQueue.row_key(moved)
-    with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "lib/a.rb" => "3" }) do |shas|
-      kinds = ->(rows, traces) { range_risks(shas, rows, traces).map { _1["kind"] } }
-      first, second = shas.drop(1)
-      assert_equal ["high", nil], kinds.([moved], { first => [key], second => [] })
-      assert_equal %w[high high], kinds.([moved], { first => [key] }), "a merge with no trace"
-      assert_equal %w[high high], kinds.([moved], { first => [], second => [] }), "a row that no trace holds"
-      found = range_risks(shas, [moved, other], { first => [key], second => [WorkQueue.row_key(other)] })
-      assert_equal [false, true], found.map { _1["broken"] }
+    row = probe_row("untyped", "ok", now_type: "::Integer")
+    was, is = row.values_at("base", "now")
+    other = { "verdict" => "ok", "type" => "::String" }
+    broken = { "verdict" => "error", "type" => nil }
+    moves, before, after = traced(row, was, is), traced(row, was, was), traced(row, is, is)
+    with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "lib/a.rb" => "3" }, { "lib/a.rb" => "4" }) do |shas|
+      kinds = ->(*traces) { range_risks(shas, [row], shas.drop(1).zip(traces).to_h.compact).map { _1["kind"] } }
+      assert_equal [nil, "high", nil], kinds.(before, moves, after)
+      assert_equal [nil, "high", "high"], kinds.(before, moves, nil), "a merge with no trace"
+      assert_equal [nil, "high", "high"], kinds.(before, moves, {}), "a trace without the row"
+      assert_equal %w[high high high], kinds.(before, before, after), "a row that no merge moved"
+      # The merge in the middle did it, while the first one's fault hid it.
+      [broken, other].each do |cover|
+        assert_equal %w[high high high], kinds.(traced(row, was, cover), traced(row, cover, cover), traced(row, cover, is))
+      end
+      # Both ends broken alike say nothing of what lies between them.
+      stopped = probe_row("untyped", "error")
+      found = range_risks(shas, [stopped], shas.drop(1).zip([traced(stopped, was, broken), traced(stopped, broken, broken), traced(stopped, was, was)]).to_h)
+      assert_equal [true, true, false], found.map { _1["broken"] }
       # A shard that left no file is no row of a case, so no trace clears it.
       missing = WorkQueue.moved_rows(["/nowhere/changes-3.json"])
-      assert_equal [true, true], range_risks(shas, missing, { first => [key], second => [] }).map { _1["broken"] }
+      assert_equal [true] * 3, range_risks(shas, missing, shas.drop(1).to_h { [_1, moves] }).map { _1["broken"] }
+    end
+  end
+
+  # The case runs on code that never knew the head's bin/probe.
+  def test_a_merge_from_before_a_change_of_the_harness_is_not_traced
+    with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "bin/probe" => "2", "lib/a.rb" => "3" }, { "lib/a.rb" => "4" },
+                 { "lib/a.rb" => "5", SHOP_SIGNATURE => "class Order\nend\n" }) do |shas|
+      assert_equal [false, false, true, true], shas.drop(1).map { WorkQueue.same_harness?(_1, shas.last) }
+    end
+  end
+
+  def test_a_trace_that_was_cut_off_is_no_answer
+    Dir.mktmpdir do |dir|
+      row = probe_row("untyped", "ok", now_type: "::Integer")
+      File.write(File.join(dir, "aaa.json"), JSON.generate("changed" => [row], "asked" => [row]))
+      File.write(File.join(dir, "bbb.json"), '{"rows": 16, "chan')
+      File.write(File.join(dir, "ccc.json"), JSON.generate("changed" => []))
+      traces = nil
+      assert_match(/bbb\.json does not read\n.*ccc\.json does not read|ccc\.json does not read\n.*bbb\.json does not read/, capture_io { traces = WorkQueue.traces(dir) }.last)
+      assert_equal({ "aaa" => { WorkQueue.row_key(row) => row } }, traces)
     end
   end
 
@@ -390,13 +421,13 @@ class QueueToolTest < Minitest::Test
     WorkQueue.define_singleton_method(:trace_one) do |commit, files, checkers, into|
       ran << [commit, files, checkers]
       # The one of the last merge stops before it writes.
-      File.write(File.join(into, "#{commit}.json"), JSON.generate("changed" => [{ "file" => "a_cases.rb", "label" => "x", "target" => "A#x", "checker" => "scarp" }])) if ran.size == 1
+      File.write(File.join(into, "#{commit}.json"), JSON.generate("asked" => [{ "file" => "a_cases.rb", "label" => "x", "target" => "A#x", "checker" => "scarp" }])) if ran.size == 1
     end
     with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "docs/a.md" => "1" }, { "lib/a.rb" => "3" }) do |shas|
       row = { "file" => "a_cases.rb", "label" => "x", "target" => "A#x", "checker" => "scarp" }
-      capture_io { WorkQueue.trace(WorkQueue.commits(shas.first, shas.last), [row, row, { "file" => "gone", "missing" => true }], "traces") }
+      capture_io { WorkQueue.trace(WorkQueue.commits(shas.first, shas.last), [row, row, { "file" => "gone", "missing" => true }], shas.last, "traces") }
       assert_equal [shas[1], shas[3]].map { [_1, ["a_cases.rb"], ["scarp"]] }, ran
-      assert_equal({ shas[1] => [WorkQueue.row_key(row)] }, WorkQueue.traces("traces"))
+      assert_equal({ shas[1] => { WorkQueue.row_key(row) => row } }, WorkQueue.traces("traces"))
     end
   ensure
     WorkQueue.define_singleton_method(:trace_one, original)
