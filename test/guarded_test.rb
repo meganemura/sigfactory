@@ -16,8 +16,8 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
-    ["redirect_to('/') if blocked?; return", "return head(items.map { return }.first)", "return if blank?", "items.each { return if blank? }", "@item = find { return }"].each { assert returns.(_1), _1 }
-    ["if blocked?; redirect_to('/'); return; end", "head(:ok) and return", "return (redirect_to '/')", "lambda { return }.call", "return head(:ok)", "return redirect_to('/')", "-> { return }", "def other = 1"].each { refute returns.(_1), _1 }
+    ["return unless performed?", "redirect_to('/') if blocked?; return", "return head(items.map { return }.first)", "return if blank?", "items.each { return if blank? }", "@item = find { return }"].each { assert returns.(_1), _1 }
+    ["return if performed?", "return send('head', :ok)", "unless ready?; head :ok; else; head :gone; end; return", "if blocked?; redirect_to('/'); return; end", "head(:ok) and return", "return (redirect_to '/')", "lambda { return }.call", "return head(:ok)", "return redirect_to('/')", "-> { return }", "def other = 1"].each { refute returns.(_1), _1 }
   end
 
   def test_the_type_at_an_early_exit_must_agree_with_the_last_write

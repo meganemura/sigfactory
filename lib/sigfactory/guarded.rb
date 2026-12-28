@@ -1207,6 +1207,11 @@ module Sigfactory
           predicate = node.predicate
           return true if returns_to_page?(predicate)
           return false if response?(predicate)
+          if predicate.is_a?(Prism::CallNode) && predicate.name == :performed? && predicate.receiver.nil? &&
+             !predicate.arguments && !predicate.block && !@code.may_define?(:performed?)
+            remaining = node.is_a?(Prism::IfNode) ? node.subsequent : node.statements
+            return remaining ? returns_to_page?(remaining) : false
+          end
 
           yes, no = node.is_a?(Prism::IfNode) ? [node.statements, node.subsequent] : [node.else_clause, node.statements]
           (yes && !predicate.is_a?(Prism::FalseNode) && returns_to_page?(yes)) ||
@@ -1240,19 +1245,19 @@ module Sigfactory
             return true if ends?(node.name, true)
             if ClosedWorld::SENDS.include?(node.name) && !@code.may_define?(node.name)
               first = node.arguments&.arguments&.first
-              return first.is_a?(Prism::SymbolNode) && ends?(first.unescaped.to_sym, true)
+              return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
             end
           end
           if node.name == :call && receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :method &&
              !@code.may_define?(:method) && !@code.may_define?(:call)
             first = receiver.arguments&.arguments&.first
-            return first.is_a?(Prism::SymbolNode) && ends?(first.unescaped.to_sym, true)
+            return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
           end
           false
         when Prism::LocalVariableWriteNode then response?(node.value)
-        when Prism::IfNode
+        when Prism::IfNode, Prism::UnlessNode
           yes = node.statements
-          no = node.subsequent
+          no = node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause
           yes && no && response?(yes) && response?(no) || false
         when Prism::ElseNode then (body = node.statements) ? response?(body) : false
         when Prism::ParenthesesNode then (body = node.body) ? response?(body) : false
