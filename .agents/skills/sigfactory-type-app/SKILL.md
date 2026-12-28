@@ -94,9 +94,9 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
 - An instance variable that a view or partial reads in an action that never wrote it is nil there.
 - Write `private def` for a method the app defines as private or protected. A plain `def` is refused as a
   false signature, `check-hand` does not say so, and RBS has no `protected`.
-- A nilable instance variable type makes a new diagnostic of every method call on it that has no nil test,
-  in controllers, mailers and views, and `check-hand` may not show them. Before the regeneration, search for
-  its readers and leave it open unless each one tests for nil.
+- A nilable parameter can make an instance variable nilable after regeneration. Follow the parameter
+  through assignments to readers in the method, other actions and templates. For either a parameter
+  or a variable, leave the type open if any reader calls a method on the value without guarding nil.
 - Before removing a declaration that matches one generated type, check its other positions.
   [Save the current signatures](../../../docs/typing-session.md#leaks) and run `typing-loss` after regeneration.
 - Leak analysis can run inference again. Include it in the [run record](../../../docs/typing-session.md#run-record).
