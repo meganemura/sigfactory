@@ -1510,8 +1510,23 @@ module CheckHand
     changed.select! { |owner, _| mailers.include?(owner) }
     return false if changed.empty?
 
-    rows = Sigfactory::Results.variables(assignments)
+    # An existing declaration also owns the value seen by the view.
+    # Do not infer a second type for its template from the assignment.
+    declared = Set.new
+    Dir.glob("sig/**/*.rbs", base: dir).each do |path|
+      declarations(path, Sigfactory::Inputs.text(File.join(dir, path)), draft: true) do |(owner, kind, name), _|
+        declared << [owner, name.to_s] if kind == :ivar
+      end
+    end
+    changed.subtract(declared)
+    return false if changed.empty?
+
     texts = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    variables = Sigfactory::Assigned.variables(texts, facts.controllers, templates: facts.templates,
+                                               plain: facts.read_from == "text", models: facts.models.map(&:name),
+                                               library: workspace.library(facts, texts.keys))
+    settled = variables.select(&:settled?).map { [_1.owner, _1.name] }
+    rows = Sigfactory::Results.variables(assignments, declared: declared, settled: settled)
     views = workspace.view_variables(texts, facts)
     rows += views.variables(rows, assignments) if views
     additions = rows.filter_map do |row|
@@ -1521,9 +1536,7 @@ module CheckHand
     end.to_h
     return false if additions.empty?
 
-    Dir.glob("sig/**/*.rbs", base: dir).each do |path|
-      declarations(path, Sigfactory::Inputs.text(File.join(dir, path)), draft: true) { |key, _| additions.delete(key) }
-    end
+    declared.each { |owner, name| additions.delete([owner, :ivar, name.to_sym]) }
     return false if additions.empty?
 
     # A later round can discard element types when a collection escapes.
