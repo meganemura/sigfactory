@@ -1,0 +1,1 @@
+- `bin/check-hand` asks for review when an array result is declared for a lazy enumerator returned by Active Support's `compact_blank`, `excluding`, `without` or `pluck`.

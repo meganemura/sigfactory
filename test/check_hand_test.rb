@@ -905,6 +905,39 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_lazy_draft_results_are_not_arrays
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[lib sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :lib do\n  check 'lib'\n  signature 'sig'\nend\n")
+        FileUtils.cp(File.join(__dir__, "probes/lazy-collections/draft.rb"), "lib/catalog.rb")
+        FileUtils.cp(File.join(__dir__, "fixture/shop/sig/sigfactory/enumerable.rbs"), "sig/sigfactory")
+        File.write("sig/sigfactory/catalog.rbs", "class Catalog\nend\n")
+        File.write("sig/hand/catalog.rbs", <<~RBS)
+          class Catalog
+            def labels: (Array[String]) -> Array[String]
+            def self.filtered: () -> ::Array[Integer]?
+            def picked: () -> Array[Integer]
+            def remaining: () -> Array[Integer]
+            def materialized: () -> Array[Integer]
+            def eager: () -> Array[Integer]
+            def twice: () -> Array[Integer]
+            def added: () -> Array[Integer]
+            def discarded: () -> Array[Integer]
+            def stream: () -> Enumerator::Lazy[Integer, void]
+          end
+        RBS
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new), out.string
+        reviews = out.string.lines.grep(/Review .*Enumerator::Lazy/)
+        assert_equal 4, reviews.size, out.string
+        %w[Catalog#labels Catalog.filtered Catalog#picked Catalog#remaining].each do |subject|
+          assert reviews.one? { _1.include?(subject) }, out.string
+        end
+      end
+    end
+  end
+
   def test_a_safe_call_on_a_literal_cannot_add_nil_to_a_boolean_result
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
