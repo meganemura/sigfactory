@@ -15,6 +15,9 @@ class CheckHandTest < Minitest::Test
           class Bag
             def items = @items
             def count = items.size
+            def label = count.to_s
+            def ignored = (count; "ok")
+            def other(bag) = bag.count.to_s
             def pass(&block) = block.call(items)
           end
         RUBY
@@ -22,18 +25,25 @@ class CheckHandTest < Minitest::Test
           class Bag
             def items: () -> untyped
             def count: () -> Integer
+            def label: () -> String
+            def ignored: () -> String
+            def other: (Bag) -> String
             def pass: () { (Array[String]) -> void } -> void
           end
         RBS
         FileUtils.cp_r("sig", "before")
         File.write("sig/hand/bag.rbs", "class Bag\n  def items: () -> Array[String]\nend\n")
         out = StringIO.new
-        CheckHand.run(root, out, StringIO.new, saved: "before")
+        err = StringIO.new
+        CheckHand.run(root, out, err, saved: "before")
+        assert_includes err.string, "Only one step"
         assert_includes out.string, "At risk: Bag#count (Integer)"
-        assert_equal 1, out.string.scan("At risk:").size, out.string
+        assert_includes out.string, "At risk: Bag#label (String)"
+        assert_includes out.string, "depends on `count`"
+        assert_equal 2, out.string.scan("At risk:").size, out.string
         assert_includes out.string, "definition at app/bag.rb:3"
         assert_includes out.string, "collection returned by `items`"
-        refute_includes out.string, "app/bag.rb:4 may change"
+        refute_includes out.string, "app/bag.rb:7 may change"
         refute_includes out.string, "At risk: Bag#items"
       end
     end

@@ -1361,6 +1361,41 @@ module CheckHand
     types.merge(Sigfactory::Signatures.module_selves(facts, declared, outlines, workspace.contracts))
   end
 
+  # Follow one step from a generated result or variable at risk. A
+  # discarded read or a call on another object does not qualify.
+  def returned_reads(sources, results, seeds)
+    owners = seeds.keys.map(&:first).to_set
+    readers = {}
+    results.reject(&:singleton).select { owners.include?(_1.owner) }.group_by(&:path).each do |path, rows|
+      text = sources[path] or next
+      methods = rows.group_by { |row| [row.line, row.name] }
+      Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).grep(Prism::DefNode).each do |node|
+        matches = methods[[node.location.start_line, node.name.to_s]]
+        next unless matches&.one? && !node.receiver
+
+        owner = matches.first.owner
+        next unless node.body.is_a?(Prism::StatementsNode)
+
+        last = node.body.body.last
+        last = last.right if last.is_a?(Prism::OrNode)
+        if last.is_a?(Prism::CallNode) && !last.arguments && !last.block
+          last = last.receiver if last.receiver && !last.receiver.is_a?(Prism::SelfNode)
+        end
+        key = case last
+              when Prism::InstanceVariableReadNode then [owner, :ivar, last.name]
+              when Prism::CallNode
+                next if last.arguments || last.block || (last.receiver && !last.receiver.is_a?(Prism::SelfNode))
+                [owner, :instance, last.name]
+              end
+        next unless key && seeds.key?(key)
+
+        readers[[owner, :instance, node.name]] =
+          "The return at #{path}:#{last.location.start_line} depends on `#{last.location.slice}`, whose generated type is at risk"
+      end
+    end
+    readers
+  end
+
   # A newly signed reader of a mutable collection can invalidate a
   # previously inferred return or write. Compare the same rule used in
   # the rounds, keeping only places with a generated type in the draft.
@@ -1401,13 +1436,14 @@ module CheckHand
         risks[[owner, :instance, name.to_sym]] ||= why if why
       end
     end
-    found = {}
+    owners = risks.keys.map(&:first).to_set
+    generated = {}
     draft_sig.each do |path, text|
       next unless path.start_with?("sigfactory/")
 
       declarations(path, text) do |key, _, member|
-        why = risks[key] or next
-        owner, kind, name = key
+        next unless member && owners.include?(key.first)
+        kind = key[1]
         type = if kind == :ivar
                  member.type
                elsif member.overloads.one?
@@ -1415,12 +1451,20 @@ module CheckHand
                end
         next unless type && type.to_s != "void" && !Sigfactory::OpenType.untyped?(type)
 
-        separator = { ivar: " ", singleton: ".", instance: "#" }.fetch(kind)
-        subject = "#{owner.delete_prefix("::")}#{separator}#{name}"
-        found[subject] = "At risk: #{subject} (#{type}). #{why}. Check the collection writes before regenerating."
+        generated[key] = type
       end
     end
-    found.values
+    seeds = risks.slice(*generated.keys)
+    return [] if seeds.empty?
+
+    dependent = returned_reads(sources, results, seeds)
+    dependent.merge(seeds).filter_map do |key, why|
+      type = generated[key] or next
+      owner, kind, name = key
+      separator = { ivar: " ", singleton: ".", instance: "#" }.fetch(kind)
+      subject = "#{owner.delete_prefix("::")}#{separator}#{name}"
+      "At risk: #{subject} (#{type}). #{why}. Check the collection writes before regenerating."
+    end
   end
 
   # A saved return type can still appear in the inventory after its
@@ -1668,7 +1712,13 @@ module CheckHand
       calls = project.calls(files)
       results = project.results(files)
       risks = saved ? lost_bodies(bodies, results, draft, original) : []
-      risks.concat(collection_risks(root, sources, project, hand, original, draft_sig, assignments, calls, results)) if saved
+      if saved
+        collections = collection_risks(root, sources, project, hand, original, draft_sig, assignments, calls, results)
+        unless collections.empty?
+          err.puts "Collection risks are estimates. Only one step through simple return expressions is followed."
+        end
+        risks.concat(collections)
+      end
       risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
         Sigfactory::Inputs.text(File.join(root, path)) if files.include?(path)
