@@ -59,6 +59,28 @@ class SignaturesTest < Minitest::Test
     end
   end
 
+  # Compare the names in the actual checker annotations with the
+  # declarations read or written for the same application.
+  def test_the_shop_declares_the_receivers_named_in_checker_annotations
+    declared = Sigfactory::Declarations.read(Shop::DIR, [Shop.library])
+    readers = Sigfactory::Signatures.known(Shop.facts, declared, Shop.outlines, checking: true)
+    texts = Shop.checked.to_h do |path|
+      source = File.read(File.join(Shop::DIR, path))
+      [path, Sigfactory::Implements.annotate(source, *readers, path)]
+    end
+    written.each_value { |text| declared.add(RBS::Parser.parse_signature(text).last) }
+    names = texts.flat_map do |path, text|
+      text.lines.flat_map do |line|
+        note = line[/# @(?:implements |type self: )(.+)$/, 1]
+        next [] unless note
+
+        note.scan(/::[A-Z_]\w*(?:::[A-Z_]\w*)*/).map { |name| [path, name.delete_prefix("::")] }
+      end
+    end
+    refute_empty names
+    assert_empty names.reject { |_, name| declared.declared?(name) }
+  end
+
   # The endpoints of a Grape API, in RBS alone: a class for each set of
   # helpers, one that answers every helper for the blocks a note has no
   # place in, and one for each route whose params have types.
@@ -125,6 +147,28 @@ class SignaturesTest < Minitest::Test
     late = { "Grape::Endpoint#params id" => "extras/late.rb:2" }
     assert_includes written_with(app, facts: facts, written: late).fetch("_endpoints.rbs"), "def []: (:note | \"note\") -> ::String?\n"
     refute_includes written_with(app, facts: facts, written: { "Grape::Endpoint#params *" => "lib/late.rake:2" }).fetch("_endpoints.rbs"), "Params1"
+    # A route still needs its helpers after losing its last typed key.
+    # The next route must keep its own number and its own parameter.
+    first, second = endpoints.inputs
+    first = first.with(params: first.params.take(1))
+    second = second.with(reason: nil, params: [param.call("other", "::String", false)])
+    pair = facts.with(endpoints: endpoints.with(inputs: [first, second]))
+    Dir.mktmpdir do |dir|
+      app.each { Probe.write(dir, _1, _2) }
+      declared = Sigfactory::Declarations.read(dir, [Shop.library])
+      _, _, receiver = Sigfactory::Signatures.known(pair, declared, Shop.outlines, checking: true)
+      pair.endpoints.inputs.each.with_index(1) do |route, number|
+        assert_equal "::Sigfactory::Endpoints::Route#{number}", receiver.call("<endpoint:#{route.path}:#{route.line}>")
+      end
+    end
+    { "*" => [], "id" => [2], "other" => [1], "absent" => [1, 2] }.each do |key, typed|
+      text = written_with(app, facts: pair, written: { "Grape::Endpoint#params #{key}" => "script/log.rb:2" }).fetch("_endpoints.rbs")
+      [1, 2].each do |number|
+        parent = number == 1 ? "Sigfactory::Endpoints::Helpers1" : "Grape::Endpoint"
+        assert_includes text, "class ::Sigfactory::Endpoints::Route#{number} < ::#{parent}\n"
+        assert_equal typed.include?(number), text.include?("class ::Sigfactory::Endpoints::Params#{number} "), key
+      end
+    end
     reasons = written_with(app, facts: facts, untyped: true, written: late).map { |_, row| "#{row.subject}: #{row.reason}" }
     assert_includes reasons, "params[:id]: extras/late.rb:2 writes it"
     assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
