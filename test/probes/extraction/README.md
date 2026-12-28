@@ -21,3 +21,7 @@ Run verification/semantics/control_derived.rb with the project bundle
 to parse aliases for Bool, Option and other reserved names and reject
 two layouts with a common normalized name. The standalone test also
 rejects singletonMethodAdded before Ruby invokes it as a definition hook.
+
+Shop.save stores a partially applied binary function. The compiler
+must refuse this local application instead of invoking a binary Ruby
+lambda with one operand. It also refuses Ruby numbered parameter names.

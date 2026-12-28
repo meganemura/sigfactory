@@ -21,19 +21,21 @@ def arg : Arg .pure → Json
   | .erased => .null
   | .type .. => .null
 
-def rhs : LetValue .pure → CoreM Json
+def rhs (result : Expr) : LetValue .pure → CoreM Json
   | .lit (.nat n) => pure (.arr #["nat", toJson n])
   | .lit (.str s) => pure (.arr #["str", toJson s])
   | .erased => pure (.arr #["erased"])
   | .proj t n v _ => pure (.arr #["proj", toJson t.toString, toJson n, varId v])
   | .const n _ args _ => pure (.arr #["call", toJson n.toString, .arr (args.map arg)])
-  | .fvar v args => pure (.arr #["apply", varId v, .arr (args.map arg)])
+  | .fvar v args => do
+    if result.isForall then throwError "unsupported function-valued local application"
+    pure (.arr #["apply", varId v, .arr (args.map arg)])
   | _ => throwError "unsupported literal or instruction"
 
 partial def code : Code .pure → CoreM Json
   | .return v => return .arr #["return", varId v]
   | .let d k => return .arr #["let", varId d.fvarId, toJson d.binderName.toString,
-      ← rhs d.value, ← code k]
+      ← rhs d.type d.value, ← code k]
   | .fun d k _ => return .arr #["fun", varId d.fvarId, .arr (d.params.map param),
       ← code d.value, ← code k]
   | .jp d k => return .arr #["join", varId d.fvarId, .arr (d.params.map param),

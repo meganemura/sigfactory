@@ -12,6 +12,7 @@ structure Array where
 def basket : List Nat := []
 def count (a : Array) : Nat := a.Initialize
 
+def save (f : Nat → Nat → Nat) (n : Nat) : Option (Nat → Nat) := some (f n)
 end Shop
 
 def main : IO Unit := do

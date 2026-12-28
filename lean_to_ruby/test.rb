@@ -62,3 +62,19 @@ begin
 rescue LeanToRuby::Unsupported
   puts "rejected runtime hook"
 end
+
+begin
+  LeanToRuby.extract(File.join(__dir__, "Example.lean"), ["Shop.save"])
+  raise "partial local application accepted"
+rescue LeanToRuby::Unsupported => error
+  raise unless error.message.include?("unsupported function-valued local application")
+end
+
+(1..9).each do |index|
+  begin
+    LeanToRuby::Graph.new("Shop", [], [["Shop._#{index}", [], ["return", 1]]])
+    raise "numbered parameter accepted"
+  rescue LeanToRuby::Unsupported
+    next
+  end
+end
