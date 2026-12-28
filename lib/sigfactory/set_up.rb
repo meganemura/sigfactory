@@ -62,15 +62,24 @@ module Sigfactory
     def self.helper_sources(texts)
       # ERB can be evaluated on a different receiver outside the view.
       # Keep all sources together when a caller selects the binding.
-      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel|ObjectSpace|ExampleGroup|TracePoint|to_proc|current_example|example_group|each_object)\b/) }
+      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel|ObjectSpace|ExampleGroup|TracePoint|to_proc|current_example|example_groups?|each_object)\b/) }
       # A replacement sent indirectly in application code may run before
       # a let is read. The direct mock matcher cannot resolve these calls.
       return texts.values if texts.any? do |_, text|
         text.match?(/\b(?:send|__send__|public_send|define_method|define_singleton_method|eval|class_exec|module_eval|module_exec|instance_eval|instance_exec)\b/)
       end
 
+      # Example order can be randomized. Even an example in another
+      # file can change this group by reaching it through RSpec.world.
+      example_seen = false
       texts.each do |path, text|
-        return texts.values if path.start_with?("spec/") && !plain_examples?(text)
+        if path.start_with?("spec/")
+          return texts.values unless plain_examples?(text)
+          if text.match?(/\bit\b/)
+            return texts.values if example_seen
+            example_seen = true
+          end
+        end
         return texts.values if !path.start_with?("spec/") && text.match?(/\b(?:RSpec|let|shared_context|shared_examples)\b/)
         next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|instance_method|public_instance_method|extend|include|prepend)\b/)
 
@@ -121,7 +130,7 @@ module Sigfactory
       tree = Trees.of(text)
       return false unless tree.success?
 
-      seen = false
+      argument = nil #: String?
       literals = Specs.literal_lets(text)
       pending = [] #: Array[[Prism::Node, Array[String]]]
       tree.value.statements.body.each { pending << [_1, []] }
@@ -161,7 +170,8 @@ module Sigfactory
           read = values.first
           return false unless read.is_a?(Prism::CallNode) && !read.receiver && !read.arguments && !read.block
           return false unless local.include?(read.name.to_s)
-          seen = true if read.name.to_s == name
+          return false if argument
+          argument = read.name.to_s
         elsif !call.receiver && call.name == :let
           return false unless literals.key?(call.location.start_line) && block.body.is_a?(Prism::StatementsNode)
           value = block.body.body
@@ -171,7 +181,7 @@ module Sigfactory
           return false
         end
       end
-      name.nil? || seen
+      name.nil? || name == argument
     end
 
     # Code run outside the example can install a method on the example

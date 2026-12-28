@@ -33,6 +33,10 @@ class SetUpTest < Minitest::Test
     plain = ->(body) { Sigfactory::SetUp.plain_examples?("RSpec.describe Parcel do; let(:status) { :paid }; #{body}; end", "status") }
     read = "it { Parcel.label(status) }"
     assert plain.call(read)
+    refute plain.call("#{read}; #{read}")
+    spec = "RSpec.describe Parcel do; let(:status) { :paid }; #{read}; end"
+    files = { "app/views/a.html.erb" => "<p>receive</p>", "spec/a_spec.rb" => spec, "spec/b_spec.rb" => spec }
+    assert_equal files.values, Sigfactory::SetUp.helper_sources(files)
     refute plain.call("def initialize(...); super; change; end; #{read}")
     refute plain.call("it { change { group } }; #{read}")
     %w[dup clone itself unknown].each do |argument|
