@@ -15,3 +15,7 @@
 **Mina**: I’m Mina. I’m helping at a festival, and I’m new to types and proofs. Want to learn with me?
 
 **Haru**: Start with either course. In [RBS Basics](rbs-first.md) we’ll write types for ticket prices. In [Lean Basics](lean-first.md) we’ll go from a calculation to a proof in the browser.
+
+**Mina**: I wrote code to put “Paid” on festival badges. If the return type checks out, can someone who still owes us money get that label?
+
+**Haru**: Let’s find out in [RBS × Lean](reuse-a-theorem.md). We’ll reuse a theorem and see what it tells us about the badge.

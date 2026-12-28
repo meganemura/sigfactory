@@ -113,6 +113,7 @@ has_one :last_order, -> { order(placed_at: :desc) }, class_name: "Order"
 | [第15話（エージェントの型を確かめる）](a-promise.md) | エージェントが書いた型を確かめる |
 | [RBS 基礎編](rbs-first.md) | 型宣言を一つ書くところから |
 | [Lean 基礎編](lean-first.md) | 計算から証明まで |
+| [RBS × Lean](reuse-a-theorem.md) | 名札を例に定理を使い回す |
 | [sigfactory 実例集](prove-a-contract.md) | Rails の契約を証明する |
 
 **ハル**: RBS を知っている人や、早く使ってみたい人は、[第4話（アプリへの導入）](your-app.md) に飛んでもいい。
