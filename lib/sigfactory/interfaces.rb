@@ -1060,7 +1060,7 @@ module Sigfactory
     #: (Hash[String, String]) -> (^(String name, Array[String] lineage) -> bool)
     def self.loose(texts)
       given = Redefined.definitions(texts).reject { |each| each.singleton == true || (each.names.nil? && each.label.start_with?("prepend", "load of a computed path")) }
-      every = ->(each) { each.names.nil? || ClosedWorld.gives?(each, "method_missing") } #: ^(Redefined::Definition) -> bool
+      every = ->(each) { ClosedWorld.hits?(each, "method_missing") } #: ^(Redefined::Definition) -> bool
       open = given.select { _1.owners.nil? }
       mixed = mixed_names(texts)
       return ->(_, _) { true } if mixed.include?("method_missing") || open.any?(&every)

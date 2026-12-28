@@ -97,6 +97,17 @@ module Sigfactory
     # : (Redefined::Definition, String) -> bool
     def self.gives?: (Redefined::Definition, String) -> bool
 
+    # Does a possible definition reach a method this rule reads? Without
+    # a particular def to protect the read covers both sides of every owner.
+    # An unknown write dimension covers every value of that dimension.
+    # This checks definition replacement only. It says nothing about values
+    # passed to the method or other writes by the same expression.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String | Regexp | nil
+    # @rbs read: Redefined::Definition?
+    # : (Redefined::Definition, String | Regexp | nil, ?Redefined::Definition?) -> bool
+    def self.hits?: (Redefined::Definition, String | Regexp | nil, ?Redefined::Definition?) -> bool
+
     # Whether a definition may give the name in sight, for a library's type.
     # One whose name or code the text computes counts where its text spells
     # the name; one that mixes in a module, or runs a block, that the text

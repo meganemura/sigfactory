@@ -8,6 +8,19 @@ require "sigfactory/workspace"
 # ClosedWorld is the one entry the typing rules ask whether a method may be
 # replaced, so it loads on its own and gives the defs Redefined reads.
 class ClosedWorldTest < Minitest::Test
+  def test_definition_footprints_respect_the_side_owner_and_selector_read
+    where = ->(owners, side, names) { Sigfactory::Redefined::Definition.new("order.rb", 0, 1, owners, side, names, "def", true, true) }
+    read = where.(["Cart", "Order"], false, ["total"])
+    [where.(nil, nil, nil), where.(["Order"], false, [/\Atot/]), where.(["Cart"], nil, ["total"])].each do |write|
+      assert Sigfactory::Redefined.same?(read, write)
+    end
+    [where.(["Invoice"], false, nil), where.(nil, true, nil), where.(nil, nil, [/\Aitem/]), where.([], nil, nil)].each do |write|
+      refute Sigfactory::Redefined.same?(read, write)
+    end
+    assert Sigfactory::ClosedWorld.hits?(where.(["Invoice"], true, nil), "total")
+    refute Sigfactory::ClosedWorld.gives?(where.(nil, nil, nil), "total")
+  end
+
   def test_literal_parts_must_fit_a_mixer_or_an_indirect_call
     late = ->(call) { Sigfactory::ClosedWorld.late_mixins({ "test/a.rb" => "def hook(n, m) = A.#{call}" }) }
     ['public_send("#{n}_label=", m)', 'send(:"label_#{n}", m)'].each { assert_empty late.call(_1) }
