@@ -1,1 +1,0 @@
-- Test checks distinguish mock calls inside ERB tags from words such as “receive” in template text.

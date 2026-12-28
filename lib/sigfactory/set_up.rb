@@ -6,7 +6,6 @@ require "set"
 require_relative "assigned"
 require_relative "diagnosis"
 require_relative "reader_tests"
-require_relative "specs"
 require_relative "trees"
 
 module Sigfactory
@@ -55,151 +54,6 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
-    # Prose such as "receive email" cannot replace a helper. Ignore only
-    # HTML views with no code except simple single-quoted output. Any
-    # other tag can run arbitrary Ruby, including an indirect replacement.
-    #: (Hash[String, String]) -> Array[String]
-    def self.helper_sources(texts)
-      # ERB can be evaluated on a different receiver outside the view.
-      # Keep all sources together when a caller selects the binding.
-      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel|ObjectSpace|ExampleGroup|TracePoint|to_proc|current_example|example_groups?|each_object)\b/) }
-      # A replacement sent indirectly in application code may run before
-      # a let is read. The direct mock matcher cannot resolve these calls.
-      return texts.values if texts.any? do |_, text|
-        text.match?(/\b(?:send|__send__|public_send|define_method|define_singleton_method|eval|class_exec|module_eval|module_exec|instance_eval|instance_exec)\b/)
-      end
-
-      # Example order can be randomized. Even an example in another
-      # file can change this group by reaching it through RSpec.world.
-      example_seen = false
-      texts.each do |path, text|
-        if path.start_with?("spec/")
-          return texts.values unless plain_examples?(text)
-          if text.match?(/\bit\b/)
-            return texts.values if example_seen
-            example_seen = true
-          end
-        end
-        return texts.values if !path.start_with?("spec/") && text.match?(/\b(?:RSpec|let|shared_context|shared_examples)\b/)
-        next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|instance_method|public_instance_method|extend|include|prepend)\b/)
-
-        tree = Trees.of(text)
-        return texts.values unless tree.success?
-        Trees.nodes(tree.value).each do |node|
-          if (node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SingletonClassNode)) && node.slice.match?(/\b(?:extend|include|prepend)\b/)
-            return texts.values
-          end
-          next unless node.is_a?(Prism::CallNode)
-          if %i[extend prepend include].include?(node.name) && (target = node.receiver)
-            target = target.receiver if target.is_a?(Prism::CallNode) && target.name == :singleton_class
-            return texts.values unless target.is_a?(Prism::ConstantReadNode) || target.is_a?(Prism::ConstantPathNode)
-          end
-          return texts.values if node.name == :extend && path.start_with?("spec/", "test/")
-          return texts.values if %i[method public_method singleton_method instance_method public_instance_method].include?(node.name)
-
-          if node.name == :alias_method
-            target = node.arguments&.arguments&.first
-            return texts.values unless target.is_a?(Prism::SymbolNode) && target.unescaped.end_with?("?", "!", "=")
-          end
-          next unless node.name == :class_eval
-          block = node.block
-          return texts.values if node.arguments || !block.is_a?(Prism::BlockNode) || block.parameters
-          body = block.body
-          return texts.values unless body.is_a?(Prism::StatementsNode) && body.body.all? { _1.is_a?(Prism::DefNode) && !_1.receiver }
-        end
-      end
-
-      texts.map do |path, text|
-        next text unless path.start_with?("app/views/") || path.end_with?(".erb")
-        return texts.values unless path.start_with?("app/views/") && path.end_with?(".html.erb")
-
-        prose = text.gsub(/<%=[ \t]*'[^'\\%<\r\n]*'[ \t]*%>/, "")
-        # A caller may strip or dedent a percent line before rendering.
-        return texts.values if prose.include?("%")
-        # Kernel.load can read a view as Ruby regardless of its suffix.
-        return texts.values if Trees.of(text).success?
-
-        ""
-      end
-    end
-
-    # A hook can be registered under an application-specific name. Only
-    # descend through groups whose declarations cannot run such a hook.
-    #: (String, ?String?) -> bool
-    def self.plain_examples?(text, name = nil)
-      tree = Trees.of(text)
-      return false unless tree.success?
-
-      argument = nil #: String?
-      literals = Specs.literal_lets(text)
-      pending = [] #: Array[[Prism::Node, Array[String]]]
-      tree.value.statements.body.each { pending << [_1, []] }
-      until pending.empty?
-        call, local = pending.pop || break
-        return false unless call.is_a?(Prism::CallNode)
-        args = call.arguments&.arguments || []
-        if call.name == :require && !call.receiver && !call.block
-          file = args.first
-          return false unless args.one? && file.is_a?(Prism::StringNode) && %w[rails_helper spec_helper rspec/rails rspec/mocks].include?(file.unescaped)
-          next
-        end
-
-        block = call.block
-        return false unless block.is_a?(Prism::BlockNode) && !block.parameters
-        if Specs.group?(call)
-          return false unless args.one? && (args.first.is_a?(Prism::ConstantReadNode) || args.first.is_a?(Prism::StringNode))
-          body = block.body
-          return false unless body.is_a?(Prism::StatementsNode)
-          # An earlier example could pass dup or clone to application
-          # code and thereby give away the group. Every argument must
-          # be a literal let of this exact group, never a bare method.
-          helpers = body.body.filter_map do |statement|
-            next unless statement.is_a?(Prism::CallNode) && statement.name == :let
-            key = statement.arguments&.arguments&.first
-            key.unescaped if key.is_a?(Prism::SymbolNode)
-          end
-          body.body.each { pending << [_1, helpers] }
-        elsif !call.receiver && call.name == :it
-          return false unless args.empty? || (args.one? && args.first.is_a?(Prism::StringNode))
-          body = block.body
-          return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
-          send = body.body.first
-          return false unless send.is_a?(Prism::CallNode) && send.receiver.is_a?(Prism::ConstantReadNode) && !send.block
-          values = send.arguments&.arguments
-          return false unless values&.one?
-          read = values.first
-          return false unless read.is_a?(Prism::CallNode) && !read.receiver && !read.arguments && !read.block
-          return false unless local.include?(read.name.to_s)
-          return false if argument
-          argument = read.name.to_s
-        elsif !call.receiver && call.name == :let
-          return false unless literals.key?(call.location.start_line) && block.body.is_a?(Prism::StatementsNode)
-          value = block.body.body
-          return false unless value.one? && (value.first.is_a?(Prism::NilNode) || value.first.is_a?(Prism::SymbolNode))
-          return false unless args.one? && args.first.is_a?(Prism::SymbolNode)
-        else
-          return false
-        end
-      end
-      name.nil? || name == argument
-    end
-
-    # Code run outside the example can install a method on the example
-    # itself or on a module it extends. Check the name before removing
-    # the fallback that a non-Ruby template would otherwise provide.
-    #: (Hash[String, String]) -> Set[Symbol]
-    def self.helper_definitions(texts)
-      found = Set.new #: Set[Symbol]
-      texts.each do |path, text|
-        next unless path.end_with?(".rb", ".rake", ".ru")
-
-        tree = Trees.of(text)
-        return Set[Assigned::Code::UNKNOWN] unless tree.success?
-        found.merge(Assigned::Code.defined_names(tree.value))
-      end
-      found
-    end
-
     # A setup in a different file may replace the helper or its
     # constructor before the example runs. A dynamic stub can name
     # either. Treat receive as a matcher only with RSpec in use.
@@ -293,7 +147,7 @@ module Sigfactory
     # A helper with one constructor expression can use the result already
     # checked at that call. Never guess a class from the helper's name.
     #: (String) -> Array[[String, String, Prism::CallNode]]
-    def self.helper_values(text)
+    def self.constructors(text)
       tree = Trees.of(text)
       return [] unless tree.success?
 

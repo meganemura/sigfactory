@@ -29,96 +29,6 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("stub_const(Parcel, :Other, replacement)")
   end
 
-  def test_only_an_immediate_helper_argument_can_ignore_prose
-    plain = ->(body) { Sigfactory::SetUp.plain_examples?("RSpec.describe Parcel do; let(:status) { :paid }; #{body}; end", "status") }
-    read = "it { Parcel.label(status) }"
-    assert plain.call(read)
-    refute plain.call("#{read}; #{read}")
-    spec = "RSpec.describe Parcel do; let(:status) { :paid }; #{read}; end"
-    files = { "app/views/a.html.erb" => "<p>receive</p>", "spec/a_spec.rb" => spec, "spec/b_spec.rb" => spec }
-    assert_equal files.values, Sigfactory::SetUp.helper_sources(files)
-    refute plain.call("def initialize(...); super; change; end; #{read}")
-    refute plain.call("it { change { group } }; #{read}")
-    %w[dup clone itself unknown].each do |argument|
-      refute plain.call("it { Parcel.install(#{argument}) }; #{read}")
-      refute plain.call("context('other') { let(:#{argument}) { nil } }; it { Parcel.install(#{argument}) }; #{read}")
-    end
-    %w[background before around prepare_custom].each do |hook|
-      refute plain.call("#{hook} { change }; #{read}")
-    end
-    ["change; Parcel.label(status)", "Parcel.label(change, status)", "other.label(status)",
-     "Parcel.label(status); status", "Parcel.label(status()) { change }"].each do |body|
-      refute plain.call("it { #{body} }")
-    end
-    ["->(x) { x.extend Enumerable }", "->(x) { x.singleton_class.include Enumerable }"].each do |source|
-      files = { "app/views/info.html.erb" => "<p>receive</p>", "app/models/parcel.rb" => source }
-      assert_equal files.values, Sigfactory::SetUp.helper_sources(files)
-    end
-  end
-
-  def test_methods_installed_by_an_application_call_can_replace_a_let
-    ["def change = (def self.status = 17)", "module States; def status = 17; end",
-     "Object.class_eval { def status = 17 }", "attr_reader :status"].each do |source|
-      names = Sigfactory::SetUp.helper_definitions("app/models/parcel.rb" => source)
-      assert_includes names, :status
-      refute_includes names, :other
-    end
-  end
-
-  def test_erb_prose_does_not_replace_a_helper_but_a_tag_can
-    together = { "app/views/status.html.erb" => "Did you receive it?",
-                 "app/views/code.html.erb" => "<% def self.status = 17 %>",
-                 "spec/status_spec.rb" => "template.result(proc {}.binding)" }
-    assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
-    together["spec/status_spec.rb"] = "it { render; parcel }"
-    together["app/views/code.html.erb"] = "<% def Parcel.new = 17 %>"
-    assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
-    assert_equal together.values.reverse, Sigfactory::SetUp.helper_sources(together.to_a.reverse.to_h)
-    indirect = { "app/views/show.html.erb" => "<p>Did you receive it?</p>",
-                 "app/models/parcel.rb" => "def change_status = send(:define_singleton_method, :status) { 17 }" }
-    assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
-    ["ObjectSpace.each_object(Class) { |g| g.let(:status) { 17 } }",
-     "framework.current_example.example_group.let(:status) { 17 }", "class RSpec::Core::ExampleGroup; end", "def change = extend Enumerable", "def change = extend ::Enumerable",
-     "singleton_class.method(:attr_reader).call(:status)", "class Object; def change = 17; end"].each do |code|
-      indirect["app/models/parcel.rb"] = code
-      assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
-    end
-    indirect["app/models/parcel.rb"] = "Parcel.class_eval { def label = 1 }"
-    assert_equal "", Sigfactory::SetUp.helper_sources(indirect).first
-    indirect["app/models/parcel.rb"] = "alias_method :open?, :ready?"
-    assert_equal "", Sigfactory::SetUp.helper_sources(indirect).first
-    indirect["app/models/parcel.rb"] = "alias_method :status, :state"
-    assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
-    indirect["app/models/parcel.rb"] = "Parcel.class_eval(code)"
-    assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
-    together["app/views/code.html.erb"] = "def Parcel.new = 17"
-    together["spec/status_spec.rb"] = "load path"
-    assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
-    stubbed = lambda do |text|
-      sources = Sigfactory::SetUp.helper_sources("app/views/show.html.erb" => text)
-      Sigfactory::SetUp.helper_stubbed?(sources, "status", "Group", rspec: true)
-    end
-    refute stubbed.call("<p>Did you receive it?</p><%= 'yes' %>")
-    refute stubbed.call("<%= 'receive' %>")
-    assert stubbed.call("<% allow(self).to receive(:status) %>")
-    refute stubbed.call("<p>receive_messages</p><%= 'ok' %>")
-    assert stubbed.call("<% allow(self).to receive_messages(status: :paid) %>")
-    assert stubbed.call("<% allow(self).to receive_messages(other: :paid) %>")
-    assert stubbed.call("<% Parcel.send(:define_singleton_method, :new) { 17 } %>")
-    assert stubbed.call("<% Parcel.public_send(:define_singleton_method, :new) { 17 } %>")
-    assert stubbed.call("<% Parcel.method(:define_singleton_method).call(:new) { 17 } %>")
-    assert stubbed.call("stub<br><% def Parcel.new = 17 %>")
-    assert stubbed.call("stub<br><%= 'x'; Parcel.new %>")
-    assert stubbed.call(%q{stub<br><%= "#{Parcel.new}" %>})
-    assert stubbed.call("<%= receive(name) %>")
-    assert stubbed.call("<% receive(name)")
-    assert stubbed.call("Title\n% Parcel.define_singleton_method(:new) { 17 }\n")
-    assert stubbed.call("  % Parcel.define_singleton_method(:new) { 17 }")
-    ["<%% ", "<%%", "<%%\n", "<%% ignored %>"].each do |prefix|
-      assert stubbed.call(prefix + "<% define_singleton_method(:status) { 17 } %>")
-    end
-  end
-
   def test_a_literal_helper_has_no_constructor_to_replace
     stubbed = ->(text) { Sigfactory::SetUp.helper_stubbed?([text], "status", "Group", rspec: true, constructor: false) }
     refute stubbed.call("allow(Meter).to receive(:new)")
@@ -156,7 +66,7 @@ class SetUpTest < Minitest::Test
 
   def test_constructor_helpers_exclude_replacements_and_early_exits
     helper = "def meter = Parcel::Meter.new"
-    rows = Sigfactory::SetUp.helper_values(in_class(helper + "\n"))
+    rows = Sigfactory::SetUp.constructors(in_class(helper + "\n"))
     assert_equal [["OrderTest", "meter"]], rows.map { |owner, name, _| [owner, name] }
     ["def meter = Parcel.new { break 1 }", "def meter = Parcel.new if true",
      "def meter; return 1 if flag; Parcel.new; end", "def meter = Parcel&.new",
@@ -166,9 +76,9 @@ class SetUpTest < Minitest::Test
      helper + "; alias meter other", helper + "; define_method(:meter) { nil }",
      helper + "; def meter = nil", helper + "; test('x') { stub(:meter, nil) }",
      helper + "; test('x') { Parcel::Meter.stubs(:new) }"].each do |source|
-      assert_empty Sigfactory::SetUp.helper_values(in_class(source + "\n")), source
+      assert_empty Sigfactory::SetUp.constructors(in_class(source + "\n")), source
     end
-    assert_equal 1, Sigfactory::SetUp.helper_values(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
+    assert_equal 1, Sigfactory::SetUp.constructors(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
     text = "class Parcel::OrderTest < ActiveSupport::TestCase; end"
     assert Sigfactory::SetUp.single_helper_owner?([text, in_class("")], "Parcel::OrderTest")
     refute Sigfactory::SetUp.single_helper_owner?([text, text], "Parcel::OrderTest")
