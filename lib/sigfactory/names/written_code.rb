@@ -114,23 +114,6 @@ module Sigfactory
       found.uniq
     end
 
-    # A tag of a template that runs code: not a comment (`<%#`) and not the
-    # text `<%` (`<%%`).
-    TAG = /<%(?![%#])/ #: Regexp
-
-    # Whether a text holds such a tag. It asks for the tag alone, not for what
-    # its code does: code in tags is no Ruby as a whole, and a list of the
-    # words that may change a class misses some way to write one.
-    # @rbs text: String
-    #: (String) -> bool
-    def self.tagged?(text) = text.scrub.match?(TAG)
-
-    # Whether a string of the texts holds one.
-    # @rbs trees: Array[Prism::Node]
-    #: (Array[Prism::Node]) -> bool
-    def self.template?(trees)
-      trees.any? { |tree| literals(tree).any? { |node| strings(node).any? { tagged?(_1) } } }
-    end
     # The literals of a tree that hold a text: the outermost ones, since a line
     # of a heredoc is a node of its own, and the calls that join literals to
     # one text. A joined text that is no Ruby by itself is read by its parts.

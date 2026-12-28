@@ -463,7 +463,6 @@ module Sigfactory
     end
 
     # @rbs self.@from_bodies: bool?
-    # @rbs self.@templated: bool?
 
     # Runs the block for the types from bodies, which take code from outside
     # to change no type (ClosedWorld::OUTSIDE): a load of a path that no text
@@ -473,17 +472,14 @@ module Sigfactory
     # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
     # own, which ask what the scripts of the project do to a library too, so
     # the caller asks about those with `on: false`.
-    # templated says that a file of the project holds a tag of a template, so a
-    # template of a computed path may be that file, and stays a definition.
-    # @rbs [T] (?on: bool, ?templated: bool) { () -> T } -> T
-    def self.from_bodies(on: true, templated: false)
-      before = [@from_bodies, @templated]
+    # @rbs [T] (?on: bool) { () -> T } -> T
+    def self.from_bodies(on: true)
+      before = @from_bodies
       begin
         @from_bodies = on
-        @templated = templated
         yield
       ensure
-        @from_bodies, @templated = before
+        @from_bodies = before
       end
     end
 
@@ -500,7 +496,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
-      key = [texts, GivenNames.known, GivenNames.whole?, @from_bodies == true, @templated == true].hash #: Integer
+      key = [texts, GivenNames.known, GivenNames.whole?, @from_bodies == true].hash #: Integer
       kept = @read ||= {} #: Hash[Integer, [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
       read = kept.delete(key) || analyze(texts)
       # One text alone, as each template is asked for, is read faster than
@@ -915,17 +911,7 @@ module Sigfactory
                   # on whatever the list holds.
                   when :inject, :reduce then Folds.names(arguments, node.block).filter_map { Outline.spelled(_1) }.find { code.include?(_1.to_sym) }&.then { "#{name} by #{_1}" }
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
-                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module
-                    if template?(node.receiver, templates, path)
-                      # A template that is a file of a computed path, run at the top
-                      # level, is the load of that file, so it is read as one.
-                      if @from_bodies && !@templated && file_template?(node, name, arguments, own) && !WrittenCode.template?(trees.map(&:last))
-                        written[:names] = WrittenCode.names(trees.map(&:last)) unless written.key?(:names)
-                        names = written[:names]
-                        next if names&.empty?
-                      end
-                      names ? WRITTEN_LOAD : "#{name} of a template"
-                    end
+                  when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
                     if kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
                     elsif kernel?(node.receiver) && computed?(arguments.first) && !listed.include?(node) && !(gem_bin && gem_bin?(arguments.first)) &&
@@ -1035,44 +1021,6 @@ module Sigfactory
 
       made?(receiver) || receiver.is_a?(Prism::LocalVariableReadNode) && (templates[path] || []).include?(receiver.name)
     end
-
-    # Whether a call runs, at the top level, a template that is the text of a
-    # file whose path the text does not write (`ERB.new(File.read(path)).result`),
-    # which is what a load of that path does. With a binding of the caller's
-    # (`result(binding)`) it would write the caller's locals and variables,
-    # which no load does, so that is not one. own is what defined_names gives.
-    # @rbs node: Prism::CallNode
-    # @rbs name: Symbol
-    # @rbs arguments: Array[Prism::Node]
-    # @rbs own: ^(String) -> bool
-    #: (Prism::CallNode, Symbol, Array[Prism::Node], ^(String) -> bool) -> bool
-    def self.file_template?(node, name, arguments, own)
-      return false unless node.block.nil? && (name == :result_with_hash ? arguments.size == 1 : %i[result run].include?(name) && arguments.empty?)
-
-      made = node.receiver
-      return false unless made.is_a?(Prism::CallNode) && made.name == :new && made.receiver&.slice&.delete_prefix("::") == "ERB"
-
-      given = made.arguments&.arguments || [] #: Array[Prism::Node]
-      return false unless given.drop(1).all? { trimmed?(_1) }
-
-      read = given.first
-      return false unless read.is_a?(Prism::CallNode) && read.name == :read && read.receiver&.slice&.delete_prefix("::") == "File"
-
-      computed?(read.arguments&.arguments&.first) && !own.call("ERB") && !own.call("File")
-    end
-
-    # Whether what follows the text of a template leaves its lines text: with
-    # a `%` in trim_mode, a line that starts with it is code.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.trimmed?(node)
-      return false unless node.is_a?(Prism::KeywordHashNode)
-
-      node.elements.all? do |each|
-        each.is_a?(Prism::AssocNode) && (value = each.value).is_a?(Prism::StringNode) && !value.unescaped.include?("%")
-      end
-    end
-
 
     # Whether a node makes a template: `new` on a template class.
     # @rbs node: Prism::Node?

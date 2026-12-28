@@ -295,12 +295,6 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
-    # Whether a file of the app holds a tag of a template that runs code
-    # (WrittenCode.tagged?), a Ruby file's comment too. A template of a computed
-    # path may run it.
-    # : () -> bool
-    def templated?: () -> bool
-
     # The app's files that never run beside its code (ToolFiles).
     # : () -> Set[String]
     def tool_files: () -> Set[String]

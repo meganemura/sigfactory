@@ -352,8 +352,6 @@ module Sigfactory
 
     self.@from_bodies: bool?
 
-    self.@templated: bool?
-
     # Runs the block for the types from bodies, which take code from outside
     # to change no type (ClosedWorld::OUTSIDE): a load of a path that no text
     # settles is then no definition. The files of the project that it may run
@@ -362,10 +360,8 @@ module Sigfactory
     # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
     # own, which ask what the scripts of the project do to a library too, so
     # the caller asks about those with `on: false`.
-    # templated says that a file of the project holds a tag of a template, so a
-    # template of a computed path may be that file, and stays a definition.
-    # @rbs [T] (?on: bool, ?templated: bool) { () -> T } -> T
-    def self.from_bodies: [T] (?on: bool, ?templated: bool) { () -> T } -> T
+    # @rbs [T] (?on: bool) { () -> T } -> T
+    def self.from_bodies: [T] (?on: bool) { () -> T } -> T
 
     # How many places a reason names.
     SHOWN: Integer
@@ -591,24 +587,6 @@ module Sigfactory
     # @rbs path: String
     # : (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
     def self.template?: (Prism::Node?, Hash[String, Array[Symbol]]?, String) -> bool
-
-    # Whether a call runs, at the top level, a template that is the text of a
-    # file whose path the text does not write (`ERB.new(File.read(path)).result`),
-    # which is what a load of that path does. With a binding of the caller's
-    # (`result(binding)`) it would write the caller's locals and variables,
-    # which no load does, so that is not one. own is what defined_names gives.
-    # @rbs node: Prism::CallNode
-    # @rbs name: Symbol
-    # @rbs arguments: Array[Prism::Node]
-    # @rbs own: ^(String) -> bool
-    # : (Prism::CallNode, Symbol, Array[Prism::Node], ^(String) -> bool) -> bool
-    def self.file_template?: (Prism::CallNode, Symbol, Array[Prism::Node], ^(String) -> bool) -> bool
-
-    # Whether what follows the text of a template leaves its lines text: with
-    # a `%` in trim_mode, a line that starts with it is code.
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.trimmed?: (Prism::Node) -> bool
 
     # Whether a node makes a template: `new` on a template class.
     # @rbs node: Prism::Node?

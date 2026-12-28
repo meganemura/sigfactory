@@ -38,14 +38,7 @@ module Sigfactory
           [path, node.location.start_line] unless file && (texts.key?(file) || texts.key?("#{file}.rb"))
         end
       end #: Array[[String, Integer]]
-      templates = texts.select { |_, text| text.include?("ERB") }.flat_map do |path, text|
-        Trees.nodes(Trees.of(text).value).filter_map do |node|
-          next unless node.is_a?(Prism::CallNode)
-
-          [path, node.location.start_line] if Redefined.file_template?(node, node.name, node.arguments&.arguments || [], defined)
-        end
-      end #: Array[[String, Integer]]
-      (loads + requires + templates).uniq.sort
+      (loads + requires).uniq.sort
     end
 
     # The path that a require is given, nil where the text writes it whole.
