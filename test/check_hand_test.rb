@@ -52,6 +52,22 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_only_nonliteral_keywords_shared_by_every_chained_call_are_at_risk
+    site = Data.define(:path, :line, :keywords)
+    call = Data.define(:path, :line, :kind, :reached)
+    sites = [1, 2].map { site.new("use.rb", _1, { "label" => "String", "size" => "Integer" }) }
+    calls = sites.map { call.new(_1.path, _1.line, "typed", ["::Parcel#print"]) }
+    source = <<~RUBY
+      Parcel.new(label: first, size: width).print
+      Parcel.new(label: last, size: 2).print
+    RUBY
+    check = ->(text, rows) { CheckHand.shared_keywords(sites, { "use.rb" => text }, rows, "Parcel", "print") }
+    assert_equal ["label"], check.call(source, calls)
+    assert_empty check.call(source.sub(".print", ""), calls)
+    assert_empty check.call(source, calls.take(1))
+    assert_empty check.call(source.sub("first", '"fixed"'), calls)
+  end
+
   def test_constructor_keyword_stores_can_lose_their_generated_readers
     source = <<~RUBY
       class Parcel
@@ -78,6 +94,13 @@ class CheckHandTest < Minitest::Test
     risks = CheckHand.constructor_stores("Parcel", source, body, %w[label items], "sigfactory/parcel.rbs", signature)
     assert_equal ["Parcel @label (String)", "Parcel#initialize parameter label (String)", "Parcel#label (String)",
                   "Parcel @items (Array[String])", "Parcel#items (Array[String])"], risks
+    copied = source.sub("@label = label", "copy = label; @label = copy")
+    check = lambda do |text|
+      ctor = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).grep(Prism::DefNode).first
+      CheckHand.constructor_stores("Parcel", text, ctor, ["label"], "sigfactory/parcel.rbs", signature)
+    end
+    assert_equal risks.take(3), check.call(copied)
+    assert_empty check.call(copied.sub("@label =", 'copy = "changed"; @label ='))
     assert_empty CheckHand.constructor_stores("Parcel", source, body, [], "sigfactory/parcel.rbs", signature)
   end
 
