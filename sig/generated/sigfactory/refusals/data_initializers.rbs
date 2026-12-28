@@ -1,0 +1,18 @@
+# Generated from lib/sigfactory/refusals/data_initializers.rb with RBS::Inline
+
+module Sigfactory
+  # In a Data.define block, super in initialize calls the initializer
+  # generated for the members. The checker sees Data's empty initializer.
+  module DataInitializers
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    # : (Diagnostic, Facts) { (String) -> String? } -> bool
+    def self.taken?: (Diagnostic, Facts) { (String) -> String? } -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs fields: Array[String]
+    # @rbs diagnostic: Diagnostic
+    # : (Prism::Node, Array[String], Diagnostic) -> bool
+    def self.keywords?: (Prism::Node, Array[String], Diagnostic) -> bool
+  end
+end

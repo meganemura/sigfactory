@@ -7659,6 +7659,9 @@ module Sigfactory
           next if name == Outline::ROUTES
           next if selfless && (@writer.declared.self_type?(name) || @writer.self_typed?(name))
 
+          # A hand-written include may supply the module's type arguments.
+          next if @writer.declared.mixes?([@name], :include, name)
+
           known(name, "include")&.then { "include #{_1}" }
         end
         prepends = @namespace.prepends.filter_map { |name| known(name, "prepend")&.then { "prepend #{_1}" } }

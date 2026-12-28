@@ -452,6 +452,7 @@ module Sigfactory
     # type parameters, whether one names a superclass or a self type,
     # whether it is an alias, and its members.
     def initialize #: void
+      @optional_variables = [] #: Array[[String, String, String]]
       @entries = {} #: Hash[String, Hash[Symbol, untyped]]
       @library = Set.new #: Set[String]
       @held_interfaces = {}
@@ -463,6 +464,9 @@ module Sigfactory
       # its file has directives.
       @written = [] #: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
     end
+
+    # Explicit optional instance variables for checking guarded reads.
+    attr_reader :optional_variables #: Array[[String, String, String]]
 
     # Each class or module by name: its type parameters, whether a
     # declaration names its superclass or a self type, and its members.
@@ -812,6 +816,13 @@ module Sigfactory
         case member
         when RBS::AST::Members::Public then section = "public"
         when RBS::AST::Members::Private then section = "private"
+        when RBS::AST::Members::InstanceVariable
+          # Only an absolute name has the same meaning in the Ruby
+          # annotation and the signature, regardless of lexical scope.
+          type = member.type.to_s
+          if type.match?(/\A(?:::[A-Z]\w*)+\?\z/)
+            @optional_variables << ["::#{owner}", member.name.to_s, "#{type.delete_suffix("?")} | nil"]
+          end
         when RBS::AST::Members::MethodDefinition
           name = member.name.to_s
           shapes = member.overloads.filter_map { shape(_1.method_type) }

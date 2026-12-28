@@ -1,0 +1,2 @@
+- Preserve type arguments on explicit module includes and name scarp when it cannot check a file.
+- Respect guards on explicitly typed optional instance variables and accept matching Data initializer keywords in calls to super.
