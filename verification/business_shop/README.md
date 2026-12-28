@@ -32,3 +32,8 @@ The dispatch note looks up an order by reference. An inactive customer is
 hidden by the default scope, so the recipient can be absent. A blank note
 falls back to pickup instructions. The customer history orders references
 by start time and passes the requested count to the association's limit.
+
+An order can have several invoice lines. The item count sums stored
+quantities. The invoice lists saved lines in ascending ID order. Its subtotal
+is calculated in Ruby and can include unsaved changes to loaded lines.
+The total adds shipping once. All amounts are in whole cents.
