@@ -1,0 +1,1 @@
+- With `check_tests` enabled, `bin/check-hand` can detect an argument that only a Minitest caller passes through a helper returning a new object.

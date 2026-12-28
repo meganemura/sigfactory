@@ -6,6 +6,54 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_a_test_helper_can_expose_a_draft_argument
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n")
+        FileUtils.mkdir_p(%w[app/services sig/hand])
+        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def label(value) = value.to_s\nend\n")
+        File.write("test/parcel_meter_test.rb", <<~RUBY)
+          require "test_helper"
+          class ParcelMeterTest < ActiveSupport::TestCase
+            def meter = ParcelMeter.new
+            test "labels" do
+              meter.label("ok")
+              meter.label(nil)
+            end
+            def reading = ParcelMeter.new
+            attr_reader :reading
+            test "replaced helper" do
+              @reading = "paid"
+              reading.upcase
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def label: (#{type}) -> String\nend\n")
+          out = StringIO.new
+          CheckHand.run(dir, out, StringIO.new)
+          out.string.lines.grep(/parcel_meter_test\.rb/)
+        end
+        generated = File.binread("sig/sigfactory/parcel_meter_test.rbs")
+        assert_empty check.call("String?")
+        findings = check.call("String")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/parcel_meter_test\.rb:6:/, findings.first)
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'test'\nend\n")
+        assert_equal findings, check.call("String")
+        assert_empty check.call("String?")
+        assert_equal generated, File.binread("sig/sigfactory/parcel_meter_test.rbs")
+        File.write("test/shared.rb", "# A second definition\nclass ParcelMeterTest; def meter = Object.new; end\n")
+        assert_empty check.call("String")
+      end
+    end
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))
