@@ -52,7 +52,8 @@ about one run of the suite and names the declarations that a real value breaks, 
 Before timing, prepare gems, caches and the database in a disposable copy. Leave the original untouched.
 [Candidate](source-review.md) · A summary hid `&.`. While leak analysis runs, recheck
 operators, branches and callers in the original source. Start with new diagnostics.
-Keep repairs outside the frozen copy. Share only aggregate results.
+Keep repairs outside the frozen copy. Read source and callers directly in the authorized private workspace.
+Keep source, paths and declarations there. Share only totals and percentages outside it.
 Preserve behavior, dependencies and checks. Never infer a type from test values.
 
 ## Progress
