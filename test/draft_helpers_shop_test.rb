@@ -231,8 +231,10 @@ class DraftHelpersShopTest < Minitest::Test
           RSpec.describe ParcelProbe do
             let(:status) { :paid }
             it("labels the payment") { ParcelProbe.label(status) }
-            it "replaces an unrelated constructor" do
-              allow(ParcelProbe).to receive(:new).and_return(nil)
+            let(:package) { ParcelProbe.new }
+            it "replaces the constructor with a string" do
+              allow(ParcelProbe).to receive_messages(new: "paid")
+              package.upcase
             end
             context "when open" do
               let(:status) { :open }

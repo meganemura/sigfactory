@@ -34,6 +34,13 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("allow(Meter).to receive(:new)")
     refute stubbed.call("Meter.stubs(:allocate)")
     assert stubbed.call("allow(self).to receive(:status)")
+    assert stubbed.call("allow(self).to receive_messages(other: 1, status: :paid)")
+    assert stubbed.call('allow(self).to receive_messages({"status" => :paid})')
+    assert stubbed.call("allow(self).to receive_messages(**answers)")
+    assert stubbed.call("allow(self).to receive_messages(answers)")
+    assert stubbed.call('allow(self).to receive_message_chain("status.label")')
+    assert stubbed.call("self.should_receive(:status)")
+    refute stubbed.call("allow(self).to receive_messages(other: :status)")
     assert stubbed.call("allow(self).to receive(name)")
   end
 

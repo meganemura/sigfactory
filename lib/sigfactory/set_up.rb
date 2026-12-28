@@ -61,16 +61,31 @@ module Sigfactory
     def self.helper_stubbed?(texts, name, target, rspec:, constructor: true)
       held = constructor ? [name, "new", "allocate"] : [name]
       texts.any? do |text|
-        next false unless text.match?(/\b(?:stub|stubs|expects|stub_const|define_singleton_method)\b/) || (rspec && text.match?(/\breceive\b/))
+        matcher = rspec && text.match?(/\b(?:receive|receive_messages|receive_message_chain|should_receive)\b/)
+        next false unless matcher || text.match?(/\b(?:stub|stubs|expects|stub_const|define_singleton_method)\b/)
 
         tree = Trees.of(text)
         !tree.success? || Trees.nodes(tree.value).any? do |node|
           next false unless node.is_a?(Prism::CallNode)
-          next false unless %i[stub stubs expects receive stub_const define_singleton_method].include?(node.name)
-          next false if node.name == :receive && !rspec
+          message = rspec && %i[receive receive_messages receive_message_chain should_receive].include?(node.name)
+          next false unless message || %i[stub stubs expects stub_const define_singleton_method].include?(node.name)
 
           args = node.arguments&.arguments
           label = args&.first
+          if node.name == :receive_messages
+            next true unless label.is_a?(Prism::KeywordHashNode) || label.is_a?(Prism::HashNode)
+
+            next label.elements.any? do |pair|
+              next true unless pair.is_a?(Prism::AssocNode)
+              key = pair.key
+              next true unless key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)
+
+              held.include?(key.unescaped)
+            end
+          end
+          if node.name == :receive_message_chain && label.is_a?(Prism::StringNode)
+            next held.include?(label.unescaped.split(".").first.to_s)
+          end
           if node.name == :stub_const
             if label.is_a?(Prism::ConstantReadNode) || label.is_a?(Prism::ConstantPathNode)
               label = args&.at(1)
