@@ -259,6 +259,73 @@ class DraftHelpersShopTest < Minitest::Test
     end
   end
 
+  def test_a_stub_result_is_passed_to_a_keyword_draft_argument
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_source.rb", "class ParcelSource\n  def self.label = 'paid'\nend\n")
+        File.write("app/services/parcel_probe.rb", <<~RUBY)
+          class ParcelProbe
+            def self.render(value:, prefix: nil) = value.to_s
+          end
+        RUBY
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "passes the result by name" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.render(prefix: "order", value: ParcelSource.label)
+            end
+            it "passes the saved result by name" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              ParcelProbe.render(value: label)
+            end
+            it "allows a nil prefix" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.render(prefix: ParcelSource.label, value: "paid")
+            end
+            it "replaces the keyword with a splat" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.render(value: ParcelSource.label, **{value: "paid"})
+            end
+            it "passes a saved result with omitted keyword value" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              value = ParcelSource.label
+              ParcelProbe.render(value:)
+            end
+            it "allows the omitted prefix value to be nil" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              prefix = ParcelSource.label
+              ParcelProbe.render(value: "paid", prefix:)
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.render: (value: #{type}, ?prefix: String?) -> untyped\nend\n")
+          out = StringIO.new
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+          out.string.lines.grep(/parcel_probe_spec\.rb/)
+        end
+        findings = check.call("String")
+        assert_equal 3, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings.first)
+        assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings[1])
+        assert_match(/parcel_probe_spec\.rb:23: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings.last)
+        assert_empty check.call("String?")
+        assert_empty check.call("untyped")
+      end
+    end
+  end
+
   def test_a_stub_result_is_passed_to_a_positional_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|
