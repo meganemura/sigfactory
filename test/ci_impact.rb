@@ -54,7 +54,17 @@ module CIImpact
   PROBE_TESTS = %w[test/probe_tool_test.rb test/probe_mutate_test.rb test/probe_variants_tool_test.rb
                    test/queue_tool_test.rb].freeze
 
+  # A draft can change what the checker sees both in an application
+  # and in its tests. Always keep both Shop suites alongside the unit
+  # tests when the command reaches the test matrix.
+  HAND_TESTS = %w[test/check_hand_test.rb test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb].freeze
+
   def self.full_tests?(paths)
+    if paths.include?("bin/check-hand")
+      others = paths - HAND_TESTS - ["bin/check-hand"]
+      return true unless others.all? { _1.match?(%r{\A(?:changelog/unreleased/[^/]+|docs/.+)\.md\z}) }
+      return false if (HAND_TESTS + ["bin/check-hand"]).all? { File.file?(_1) }
+    end
     if paths.include?("bin/probe") && (paths - PROBE_TESTS - %w[bin/probe .github/workflows/reviews.yml]).empty?
       return false if (PROBE_TESTS + ["bin/probe"]).all? { File.file?(_1) }
     end
@@ -63,6 +73,7 @@ module CIImpact
 
   def self.tests(paths, files, times)
     direct = ChangedTests.among(paths, files)
+    direct |= HAND_TESTS if paths.include?("bin/check-hand")
     direct |= PROBE_TESTS if paths.include?("bin/probe")
     slow = times.filter_map { |name, seconds| name.split("#").first if seconds >= 5 }.uniq
     files.select do |file|

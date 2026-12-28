@@ -18,6 +18,18 @@ class CIImpactTest < Minitest::Test
     end
   end
 
+  def test_check_hand_keeps_both_shop_suites_and_the_standalone_tests
+    paths = %w[bin/check-hand test/draft_helpers_shop_test.rb changelog/unreleased/draft.md docs/typing-session.md]
+    refute CIImpact.full_tests?(paths)
+    tests = %w[test/check_hand_test.rb test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb]
+    files = tests + %w[test/definitions_test.rb test/shop_test.rb]
+    assert_equal tests + ["test/definitions_test.rb"], CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
+    %w[lib/sigfactory/project.rb bin/test test/test_helper.rb test/fixture/shop/Gemfile
+       test/probes/a/new_cases.rb Gemfile.lock test/definitions_test.rb].each do |path|
+      assert CIImpact.full_tests?(paths + [path]), path
+    end
+  end
+
   def test_shared_inputs_and_missing_evidence_keep_everything
     assert CIImpact.full?([])
     refute CIImpact.full?(CIImpact::TOOLING)
