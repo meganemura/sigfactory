@@ -14,6 +14,7 @@
 #   bin/queue QUEUE add --title TEXT --body-file FILE    open an issue in an issue queue
 #   bin/queue contract fill CAUSES.json... [--top 10] [--min 5] [--only a,b] [--open]
 #   bin/queue review open --base SHA --head SHA --changes FILE...   open the reviews a push asks for
+#   bin/queue review trace --base SHA --head SHA --changes FILE... --traces DIR   find the merge that moved each row, before review open --traces DIR
 #   bin/queue review open PR_NUMBER --risk high|medium              open them by hand
 #   bin/queue reverted open [--head SHA]            open one issue per change that main took back
 #
@@ -82,6 +83,7 @@
 # --footer, is added under each comment it writes. It is a tool of this
 # repository and ships in no gem.
 
+require "fileutils"
 require "json"
 require "open3"
 require "optparse"
@@ -446,9 +448,19 @@ end
   # that brought it, or the commit itself where none did. A pull request that
   # holds others counts once, since its diff holds theirs.
   def merges(repo, base, head)
-    git("rev-list", "--first-parent", "--reverse", "#{base}..#{head}").split.map do |sha|
+    commits(base, head).map do |commit|
+      sha = commit["commit"]
       pull = gh("repos/#{repo}/commits/#{sha}/pulls").find { _1["merged_at"] && _1["merge_commit_sha"] == sha }
       { "commit" => sha, "change" => pull || { "sha" => sha, "title" => git("log", "-1", "--format=%s", sha).strip } }
+    end
+  end
+
+  def commits(base, head) = git("rev-list", "--first-parent", "--reverse", "#{base}..#{head}").split.map { { "commit" => _1 } }
+
+  # The rows of bin/probe's files. A shard that left none broke, and says so.
+  def moved_rows(paths)
+    paths.flat_map do |path|
+      File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "missing" => true, "now" => { "verdict" => "ok" } }]
     end
   end
 
@@ -469,22 +481,94 @@ end
   end
 
   # What each merge of a range did to the types, and so which reviews it
-  # still needs. The probe rows compare the ends of the range alone, so they
-  # count for every merge that can have moved a type, and for all of them
-  # where none can. The signatures and the switches are in the diff of each
-  # merge; a line that a later merge of the range took back counts no more.
-  def range_risks(merges, base, head, rows)
+  # still needs. The probe rows compare the ends of the range alone, so each
+  # counts for every merge that can have moved a type, but for those that
+  # `trace` saw leave it as it was, where it saw another one move it. The signatures and the
+  # switches are in the diff of each merge; a line that a later merge of the
+  # range took back counts no more.
+  def range_risks(merges, base, head, rows, traces = {})
     whole = git("diff", base, head, "--", *SIGNATURES).lines.to_set
-    can = merges.map { Lane.types?(Lane.local("#{_1["commit"]}^1..#{_1["commit"]}")) }
-    can.map! { true } if can.none?
-    merges.zip(can).map do |merge, reaches|
+    movers = movers(merges)
+    merges.map do |merge|
       parent, commit = "#{merge["commit"]}^1", merge["commit"]
       diff = git("diff", parent, commit, "--", *SIGNATURES).lines
       kept = diff.select { _1.start_with?("+++", "---") || whole.include?(_1) }.join
-      kind, gained, lost = risk(probe_changes: reaches ? rows : [], signature_diff: kept)
+      trace = traces[commit]
+      own = movers.include?(merge) ? rows.reject { |row| trace && still?(trace[row_key(row)], row) && traces.each_value.any? { moved?(_1[row_key(row)]) } } : []
+      kind, gained, lost = risk(probe_changes: own, signature_diff: kept)
       merge.merge("kind" => kind, "gained" => gained, "lost" => lost, "switches" => new_switches(parent, commit),
-                  "broken" => reaches && rows.any? { broken?(_1) })
+                  "broken" => own.any? { broken?(_1) })
     end
+  end
+
+  # The merges that can have moved a type, and all of them where none can,
+  # since a row that moved all the same is a gap in what bin/lane knows.
+  def movers(merges)
+    can = merges.select { Lane.types?(Lane.local("#{_1["commit"]}^1..#{_1["commit"]}")) }
+    can.empty? ? merges : can
+  end
+
+  def row_key(row) = row.values_at("file", "label", "target", "checker")
+
+  # Whether a traced row shows that its merge left the row alone: the same
+  # answer on both sides, and one that an end of the range gave too. Another
+  # answer comes from a merge that covered this row for a while, as one that
+  # broke main and was reverted, and what a merge does behind it does not show.
+  def still?(traced, row)
+    return false if traced.nil? || moved?(traced) || traced.dig("now", "verdict") == "error"
+
+    row.values_at("base", "now").compact.any? { answer(_1) == answer(traced["now"]) }
+  end
+
+  def moved?(traced) = !traced.nil? && answer(traced["base"]) != answer(traced["now"])
+
+  def answer(side) = side.values_at("verdict", "type")
+
+  # What every side of a comparison takes from the checkout that runs it, and
+  # not from its own commit. A merge from before a change of one of them ran on
+  # what it never knew, so its trace says nothing. The Shop's own signatures
+  # are written again in each run.
+  HARNESS = ["bin/probe", "Gemfile.lock", "test/test_helper.rb", "test/shop_facts.rb", "test/fixture/shop", ":(exclude)test/fixture/shop/sig/sigfactory"].freeze
+
+  def same_harness?(commit, head) = ["#{commit}^1", commit].all? { git("diff", "--name-only", _1, head, "--", *HARNESS).empty? }
+
+  # Runs the case files of the moved rows on each merge that can have moved
+  # them, against the commit before it, and writes what bin/probe says to
+  # DIR/COMMIT.json. Without it one moved row opened two reviews for each of
+  # the ten merges beside the one that moved it. A run that does not end
+  # writes no file, and that merge keeps every row.
+  def trace(merges, rows, head, into)
+    files = rows.reject { _1["missing"] }.map { _1["file"] }.uniq
+    able = movers(merges)
+    return puts("nothing to trace: #{rows.size} rows moved, #{able.size} merges can have moved them") if files.empty? || able.size < 2
+
+    able, other = able.partition { same_harness?(_1["commit"], head) }
+    puts "not traced, since what runs the cases changed after them: #{other.map { _1["commit"][0, 8] }.join(" ")}" if other.any?
+    checkers = rows.filter_map { _1["checker"] }.uniq
+    FileUtils.mkdir_p(into)
+    # Every second merge first: they read each commit of the range once, and
+    # the merges between them find both of their sides kept.
+    able.partition.with_index { |_, index| index.even? }.each do |half|
+      waiting = Queue.new(half).close
+      Array.new(2) { Thread.new { while (merge = waiting.pop) do trace_one(merge["commit"], files, checkers, into) end } }.each(&:join)
+    end
+  end
+
+  def trace_one(commit, files, checkers, into)
+    path = File.join(into, "#{commit}.json")
+    # It exits with 1 on a new HOLE, which the row says too.
+    said, = Open3.capture2e("bundle", "exec", "bin/probe", "--checker", checkers.join(","), "-j", "2", "--ref", commit, "--base", git("rev-parse", "#{commit}^1").strip, "--changes", path, "--every-row", *files)
+    puts "== #{commit[0, 8]}#{" gave no answer" unless File.exist?(path)}\n#{said}"
+  end
+
+  # What `trace` wrote: for each merge, its rows by their key. A file that
+  # was cut off is no answer.
+  def traces(dir)
+    Dir[File.join(dir, "*.json")].filter_map do |path|
+      [File.basename(path, ".json"), JSON.parse(File.read(path)).fetch("asked").to_h { [row_key(_1), _1] }]
+    rescue JSON::ParserError, KeyError
+      warn "#{path} does not read"
+    end.to_h
   end
 
   # The risk a merge is reviewed at. A row that broke while its type stayed
@@ -626,6 +710,7 @@ if $PROGRAM_NAME == __FILE__
     o.on("--base SHA", "with review open: the commit before the push") { options[:base] = _1 }
     o.on("--head SHA", "with open: the pushed commit") { options[:head] = _1 }
     o.on("--changes FILE", "with review open: a bin/probe --changes file (repeatable)") { options[:changes] << _1 }
+    o.on("--traces DIR", "with review trace: where to write what each merge moved; with review open: the folder to read") { options[:traces] = _1 }
     o.on("--risk KIND", %w[high medium], "with review open PR_NUMBER: high or medium") { options[:risk] = _1 }
     o.on("--show", "with fill: print each issue's text") { options[:show] = true }
   end
@@ -698,6 +783,11 @@ if $PROGRAM_NAME == __FILE__
         issue, fresh = WorkQueue.add(repo, queue, title: title, body: body)
         puts "#{fresh ? "opened" : "already there (#{issue["state"]})"}: ##{issue["number"]} #{title} (#{want["untyped"]} slots)"
       end
+    when "trace"
+      abort "trace belongs to the review queue" unless name == "review"
+      base, head, into = options.values_at(:base, :head, :traces)
+      abort "review trace needs --base, --head and --traces" unless base && head && into
+      WorkQueue.trace(WorkQueue.commits(base, head), WorkQueue.moved_rows(options[:changes]), head, into)
     when "open"
       abort "open belongs to the review and reverted queues" unless %w[review reverted].include?(name)
       if name == "reverted"
@@ -709,13 +799,12 @@ if $PROGRAM_NAME == __FILE__
         end
       elsif options[:head]
         base = options[:base] or abort "open --head needs --base"
-        rows = options[:changes].flat_map do |path|
-          File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "missing" => true, "now" => { "verdict" => "ok" } }]
-        end
+        rows = WorkQueue.moved_rows(options[:changes])
         merges = WorkQueue.merges(repo, base, options[:head])
         puts "#{base[0, 8]}..#{options[:head][0, 8]}: #{merges.size} merges, #{rows.size} probe rows changed"
 
-        WorkQueue.range_risks(merges, base, options[:head], rows).each do |merge|
+        traces = options[:traces] ? WorkQueue.traces(options[:traces]) : {}
+        WorkQueue.range_risks(merges, base, options[:head], rows, traces).each do |merge|
           change, typed, switches = merge.values_at("change", "kind", "switches")
           stated = change["number"] ? WorkQueue.declared_risk(change) : nil
           kind = WorkQueue.asked(merge, stated)
