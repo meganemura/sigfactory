@@ -6,6 +6,25 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_only_open_keywords_in_the_unsaved_interface_follow_the_draft
+    hand = { "sig/edit.rbs" => <<~RBS }
+      class Bag
+        def fill: (name: String, ?count: Integer, ?kind: Symbol) -> self
+      end
+    RBS
+    generated = <<~RBS
+      # 袋
+      interface ::Bag::_Unsaved
+        def fill: (name: untyped, ?count: untyped, ?kind: String) -> untyped
+      end
+      interface ::Box::_Unsaved
+        def fill: (name: untyped) -> untyped
+      end
+    RBS
+    changed = CheckHand.unsaved_keywords(generated, CheckHand.draft_keywords(hand))
+    assert_equal generated.sub("name: untyped, ?count: untyped", "name: String, ?count: Integer"), changed
+  end
+
   def test_a_changed_generated_file_is_not_a_handwritten_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

@@ -110,7 +110,61 @@ module CheckHand
     names
   end
 
+  # A call on a new record can reach the generated _Unsaved interface
+  # before the class. Keep the interface's own result and block. Only
+  # fill open keyword slots with the same name and requiredness.
+  def draft_keywords(hand)
+    found = {}
+    hand.each do |path, text|
+      declarations(path, text) do |(owner, kind, name), _, member|
+        next unless kind == :instance && member.is_a?(RBS::AST::Members::MethodDefinition)
+        next unless member.overloads.one?
+
+        function = member.overloads.first.method_type.type
+        next unless function.is_a?(RBS::Types::Function)
+        next if function.required_keywords.empty? && function.optional_keywords.empty?
+
+        found[[owner, name]] = function
+      end
+    end
+    found
+  end
+
+  def unsaved_keywords(text, keywords)
+    return text if keywords.empty? || !text.include?("::_Unsaved")
+
+    edits = {}
+    RBS::Parser.parse_signature(text).last.grep(RBS::AST::Declarations::Interface).each do |node|
+      owner = node.name.to_s.delete_suffix("::_Unsaved")
+      next if owner == node.name.to_s
+
+      node.members.grep(RBS::AST::Members::MethodDefinition).each do |member|
+        draft = keywords[[owner, member.name]]
+        next unless draft && member.overloads.one?
+
+        current = member.overloads.first.method_type.type
+        next unless current.is_a?(RBS::Types::Function)
+
+        [[current.required_keywords, draft.required_keywords],
+         [current.optional_keywords, draft.optional_keywords]].each do |original, written|
+          original.each do |key, parameter|
+            type = written[key]&.type
+            next unless parameter.type.is_a?(RBS::Types::Bases::Any) && type
+            next if Sigfactory::OpenType.untyped?(type)
+
+            at = parameter.type.location
+            edits[at.start_pos...at.end_pos] = type.to_s
+          end
+        end
+      end
+    end
+    copy = text.dup
+    edits.sort_by { |range, _| -range.begin }.each { |range, type| copy[range] = type }
+    copy
+  end
+
   def mirror(root, dir, hand, names = draft_names(hand), writers: nil, links: nil)
+    keywords = draft_keywords(hand)
     (Dir.children(root) - %w[sig .git .sigfactory]).each do |name|
       File.symlink(File.join(root, name), File.join(dir, name))
     end
@@ -118,6 +172,7 @@ module CheckHand
       target = File.join(dir, path)
       FileUtils.mkdir_p(File.dirname(target))
       text = hand.fetch(path) { overlay(path, Sigfactory::Inputs.text(File.join(root, path)), names, writers:, links:) }
+      text = unsaved_keywords(text, keywords) if path.start_with?("sig/sigfactory/")
       File.write(target, text)
     end
   end
