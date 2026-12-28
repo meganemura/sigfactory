@@ -4,40 +4,40 @@
 module DerivedCore
   Some = ::Data.define(:value)
   None = ::Data.define()
-  Program = ::Data.define(:classes, :top_level)
-  ClassDef = ::Data.define(:name, :superclass, :methods)
-  MethodDef = ::Data.define(:name, :body)
+  Program = ::Data.define(:field_classes, :field_top_level)
+  ClassDef = ::Data.define(:field_name, :field_superclass, :field_methods)
+  MethodDef = ::Data.define(:field_name, :field_body)
   TyInt = ::Data.define()
   TyStr = ::Data.define()
   TyNil = ::Data.define()
   TyBool = ::Data.define()
   TySym = ::Data.define()
-  TyNamed = ::Data.define(:c)
+  TyNamed = ::Data.define(:field_c)
   TyUntyped = ::Data.define()
-  ExprLit = ::Data.define(:t)
-  ExprIvarRead = ::Data.define(:name)
-  ExprIvarWrite = ::Data.define(:name, :rhs)
-  ExprSeq = ::Data.define(:first, :second)
-  ExprBranch = ::Data.define(:cond, :then_branch, :else_branch)
-  ExprLoop = ::Data.define(:cond, :body)
-  ExprCall = ::Data.define(:recv, :name, :args, :blk)
-  ExprMixin = ::Data.define(:host, :mod)
-  ExprSingletonDef = ::Data.define(:target, :name, :body)
-  ExprSingletonCall = ::Data.define(:target, :name, :args)
-  ExprConstAlias = ::Data.define(:name, :target)
-  ExprAliasMethod = ::Data.define(:target, :new_name, :old_name)
-  ExprExt = ::Data.define(:hyps, :recv, :args, :blk)
-  ExprGiven = ::Data.define(:site, :ty, :inner)
-  ExprHavocAt = ::Data.define(:host, :reason)
-  ExprHavoc = ::Data.define(:reason)
+  ExprLit = ::Data.define(:field_t)
+  ExprIvarRead = ::Data.define(:field_name)
+  ExprIvarWrite = ::Data.define(:field_name, :field_rhs)
+  ExprSeq = ::Data.define(:field_first, :field_second)
+  ExprBranch = ::Data.define(:field_cond, :field_then_branch, :field_else_branch)
+  ExprLoop = ::Data.define(:field_cond, :field_body)
+  ExprCall = ::Data.define(:field_recv, :field_name, :field_args, :field_blk)
+  ExprMixin = ::Data.define(:field_host, :field_mod)
+  ExprSingletonDef = ::Data.define(:field_target, :field_name, :field_body)
+  ExprSingletonCall = ::Data.define(:field_target, :field_name, :field_args)
+  ExprConstAlias = ::Data.define(:field_name, :field_target)
+  ExprAliasMethod = ::Data.define(:field_target, :field_new_name, :field_old_name)
+  ExprExt = ::Data.define(:field_hyps, :field_recv, :field_args, :field_blk)
+  ExprGiven = ::Data.define(:field_site, :field_ty, :field_inner)
+  ExprHavocAt = ::Data.define(:field_host, :field_reason)
+  ExprHavoc = ::Data.define(:field_reason)
   ChainRbsInteger = ::Data.define()
   ChainRbsString = ::Data.define()
   ChainRbsNil = ::Data.define()
   ChainRbsBool = ::Data.define()
   ChainRbsSymbol = ::Data.define()
   ChainRbsUntyped = ::Data.define()
-  ChainRbsInst = ::Data.define(:c)
-  ChainRbsUnion = ::Data.define(:a, :b)
+  ChainRbsInst = ::Data.define(:field_c)
+  ChainRbsUnion = ::Data.define(:field_a, :field_b)
   def self.pair(first, second)
     [first, second]
   end
@@ -46,11 +46,11 @@ module DerivedCore
   end
 
   def self.program_used_hyps(p_1)
-    v_2 = p_1.classes
+    v_2 = p_1.field_classes
     v_3 = 0
     v_4 = ::Array.new
     v_5 = self.list_flat_map_tr_go_at_program_used_hyps_spec_1(v_2, v_4)
-    v_6 = p_1.top_level
+    v_6 = p_1.field_top_level
     v_7 = self.list_flat_map_tr_go_at_program_used_hyps_spec_2(v_6, v_4)
     v_8 = v_5 + v_7
     v_8
@@ -64,7 +64,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
-      v_6 = head_4.methods
+      v_6 = head_4.field_methods
       v_7 = 0
       v_8 = ::Array.new
       v_9 = self.list_flat_map_tr_go_at_program_used_hyps_spec_0(v_6, v_8)
@@ -84,7 +84,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
-      v_6 = head_4.body
+      v_6 = head_4.field_body
       v_7 = self.expr_used_hyps(v_6)
       v_8 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_7)
       v_9 = self.list_flat_map_tr_go_at_program_used_hyps_spec_0(tail_5, v_8)
@@ -103,18 +103,18 @@ module DerivedCore
     end
     case x_1
     when ExprIvarWrite
-      name_8 = x_1.name
-      rhs_9 = x_1.rhs
+      name_8 = x_1.field_name
+      rhs_9 = x_1.field_rhs
       v_10 = self.expr_used_hyps(rhs_9)
       v_10
     when ExprSeq
-      first_11 = x_1.first
-      second_12 = x_1.second
+      first_11 = x_1.field_first
+      second_12 = x_1.field_second
       block_2.call(first_11, second_12)
     when ExprBranch
-      cond_13 = x_1.cond
-      then_branch_14 = x_1.then_branch
-      else_branch_15 = x_1.else_branch
+      cond_13 = x_1.field_cond
+      then_branch_14 = x_1.field_then_branch
+      else_branch_15 = x_1.field_else_branch
       v_16 = self.expr_used_hyps(cond_13)
       v_17 = self.expr_used_hyps(then_branch_14)
       v_18 = v_16 + v_17
@@ -122,14 +122,14 @@ module DerivedCore
       v_20 = v_18 + v_19
       v_20
     when ExprLoop
-      cond_21 = x_1.cond
-      body_22 = x_1.body
+      cond_21 = x_1.field_cond
+      body_22 = x_1.field_body
       block_2.call(cond_21, body_22)
     when ExprCall
-      recv_23 = x_1.recv
-      name_24 = x_1.name
-      args_25 = x_1.args
-      blk_26 = x_1.blk
+      recv_23 = x_1.field_recv
+      name_24 = x_1.field_name
+      args_25 = x_1.field_args
+      blk_26 = x_1.field_blk
       v_27 = self.expr_opt_used_hyps(recv_23)
       v_28 = self.expr_list_used_hyps(args_25)
       v_29 = v_27 + v_28
@@ -137,22 +137,22 @@ module DerivedCore
       v_31 = v_29 + v_30
       v_31
     when ExprSingletonDef
-      target_32 = x_1.target
-      name_33 = x_1.name
-      body_34 = x_1.body
+      target_32 = x_1.field_target
+      name_33 = x_1.field_name
+      body_34 = x_1.field_body
       v_35 = self.expr_used_hyps(body_34)
       v_35
     when ExprSingletonCall
-      target_36 = x_1.target
-      name_37 = x_1.name
-      args_38 = x_1.args
+      target_36 = x_1.field_target
+      name_37 = x_1.field_name
+      args_38 = x_1.field_args
       v_39 = self.expr_list_used_hyps(args_38)
       v_39
     when ExprExt
-      hyps_40 = x_1.hyps
-      recv_41 = x_1.recv
-      args_42 = x_1.args
-      blk_43 = x_1.blk
+      hyps_40 = x_1.field_hyps
+      recv_41 = x_1.field_recv
+      args_42 = x_1.field_args
+      blk_43 = x_1.field_blk
       v_44 = self.expr_opt_used_hyps(recv_41)
       v_45 = hyps_40 + v_44
       v_46 = self.expr_list_used_hyps(args_42)
@@ -161,9 +161,9 @@ module DerivedCore
       v_49 = v_47 + v_48
       v_49
     when ExprGiven
-      site_50 = x_1.site
-      ty_51 = x_1.ty
-      inner_52 = x_1.inner
+      site_50 = x_1.field_site
+      ty_51 = x_1.field_ty
+      inner_52 = x_1.field_inner
       v_53 = "H_checker_site"
       v_54 = self.expr_used_hyps(inner_52)
       v_55 = [v_53] + v_54
@@ -238,11 +238,11 @@ module DerivedCore
   end
 
   def self.program_used_sites(p_1)
-    v_2 = p_1.classes
+    v_2 = p_1.field_classes
     v_3 = 0
     v_4 = ::Array.new
     v_5 = self.list_flat_map_tr_go_at_program_used_sites_spec_1(v_2, v_4)
-    v_6 = p_1.top_level
+    v_6 = p_1.field_top_level
     v_7 = self.list_flat_map_tr_go_at_program_used_sites_spec_2(v_6, v_4)
     v_8 = v_5 + v_7
     v_8
@@ -256,7 +256,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
-      v_6 = head_4.methods
+      v_6 = head_4.field_methods
       v_7 = 0
       v_8 = ::Array.new
       v_9 = self.list_flat_map_tr_go_at_program_used_sites_spec_0(v_6, v_8)
@@ -276,7 +276,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = a_1.first
       tail_5 = a_1.drop(1)
-      v_6 = head_4.body
+      v_6 = head_4.field_body
       v_7 = self.expr_used_sites(v_6)
       v_8 = self.list_foldl_at_array_append_list_spec_0(nil, a_2, v_7)
       v_9 = self.list_flat_map_tr_go_at_program_used_sites_spec_0(tail_5, v_8)
@@ -295,18 +295,18 @@ module DerivedCore
     end
     case x_1
     when ExprIvarWrite
-      name_8 = x_1.name
-      rhs_9 = x_1.rhs
+      name_8 = x_1.field_name
+      rhs_9 = x_1.field_rhs
       v_10 = self.expr_used_sites(rhs_9)
       v_10
     when ExprSeq
-      first_11 = x_1.first
-      second_12 = x_1.second
+      first_11 = x_1.field_first
+      second_12 = x_1.field_second
       block_2.call(first_11, second_12)
     when ExprBranch
-      cond_13 = x_1.cond
-      then_branch_14 = x_1.then_branch
-      else_branch_15 = x_1.else_branch
+      cond_13 = x_1.field_cond
+      then_branch_14 = x_1.field_then_branch
+      else_branch_15 = x_1.field_else_branch
       v_16 = self.expr_used_sites(cond_13)
       v_17 = self.expr_used_sites(then_branch_14)
       v_18 = v_16 + v_17
@@ -314,14 +314,14 @@ module DerivedCore
       v_20 = v_18 + v_19
       v_20
     when ExprLoop
-      cond_21 = x_1.cond
-      body_22 = x_1.body
+      cond_21 = x_1.field_cond
+      body_22 = x_1.field_body
       block_2.call(cond_21, body_22)
     when ExprCall
-      recv_23 = x_1.recv
-      name_24 = x_1.name
-      args_25 = x_1.args
-      blk_26 = x_1.blk
+      recv_23 = x_1.field_recv
+      name_24 = x_1.field_name
+      args_25 = x_1.field_args
+      blk_26 = x_1.field_blk
       v_27 = self.expr_opt_used_sites(recv_23)
       v_28 = self.expr_list_used_sites(args_25)
       v_29 = v_27 + v_28
@@ -329,22 +329,22 @@ module DerivedCore
       v_31 = v_29 + v_30
       v_31
     when ExprSingletonDef
-      target_32 = x_1.target
-      name_33 = x_1.name
-      body_34 = x_1.body
+      target_32 = x_1.field_target
+      name_33 = x_1.field_name
+      body_34 = x_1.field_body
       v_35 = self.expr_used_sites(body_34)
       v_35
     when ExprSingletonCall
-      target_36 = x_1.target
-      name_37 = x_1.name
-      args_38 = x_1.args
+      target_36 = x_1.field_target
+      name_37 = x_1.field_name
+      args_38 = x_1.field_args
       v_39 = self.expr_list_used_sites(args_38)
       v_39
     when ExprExt
-      hyps_40 = x_1.hyps
-      recv_41 = x_1.recv
-      args_42 = x_1.args
-      blk_43 = x_1.blk
+      hyps_40 = x_1.field_hyps
+      recv_41 = x_1.field_recv
+      args_42 = x_1.field_args
+      blk_43 = x_1.field_blk
       v_44 = self.expr_opt_used_sites(recv_41)
       v_45 = self.expr_list_used_sites(args_42)
       v_46 = v_44 + v_45
@@ -352,9 +352,9 @@ module DerivedCore
       v_48 = v_46 + v_47
       v_48
     when ExprGiven
-      site_49 = x_1.site
-      ty_50 = x_1.ty
-      inner_51 = x_1.inner
+      site_49 = x_1.field_site
+      ty_50 = x_1.field_ty
+      inner_51 = x_1.field_inner
       v_52 = self.expr_used_sites(inner_51)
       v_53 = [site_49] + v_52
       v_53
@@ -446,10 +446,10 @@ module DerivedCore
   def self.sigfactory_core_ruby_check_literal_expr_ty(x_1)
     case x_1
     when ExprLit
-      t_2 = x_1.t
+      t_2 = x_1.field_t
       case t_2
       when TyNamed
-        c_3 = t_2.c
+        c_3 = t_2.field_c
         v_4 = "unknown"
         v_5 = string_eq(c_3, v_4)
         v_6 = v_5
@@ -468,8 +468,8 @@ module DerivedCore
         v_9
       end
     when ExprSeq
-      first_10 = x_1.first
-      second_11 = x_1.second
+      first_10 = x_1.field_first
+      second_11 = x_1.field_second
       v_12 = self.sigfactory_core_ruby_check_literal_expr_ty(second_11)
       v_12
     else
@@ -551,11 +551,11 @@ module DerivedCore
   end
 
   def self.program_has_havoc(p_1)
-    v_2 = p_1.classes
+    v_2 = p_1.field_classes
     v_3 = self.list_any_at_program_has_havoc_spec_1(v_2)
     case v_3
     when false
-      v_4 = p_1.top_level
+      v_4 = p_1.field_top_level
       v_5 = self.list_any_at_program_has_havoc_spec_2(v_4)
       v_5
     when true
@@ -573,7 +573,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
-      v_5 = head_3.methods
+      v_5 = head_3.field_methods
       v_6 = self.list_any_at_program_has_havoc_spec_0(v_5)
       case v_6
       when false
@@ -597,7 +597,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_3 = x_1.first
       tail_4 = x_1.drop(1)
-      v_5 = head_3.body
+      v_5 = head_3.field_body
       v_6 = self.expr_has_havoc(v_5)
       case v_6
       when false
@@ -628,18 +628,18 @@ module DerivedCore
     end
     case x_1
     when ExprIvarWrite
-      name_7 = x_1.name
-      rhs_8 = x_1.rhs
+      name_7 = x_1.field_name
+      rhs_8 = x_1.field_rhs
       v_9 = self.expr_has_havoc(rhs_8)
       v_9
     when ExprSeq
-      first_10 = x_1.first
-      second_11 = x_1.second
+      first_10 = x_1.field_first
+      second_11 = x_1.field_second
       block_2.call(first_10, second_11)
     when ExprBranch
-      cond_12 = x_1.cond
-      then_branch_13 = x_1.then_branch
-      else_branch_14 = x_1.else_branch
+      cond_12 = x_1.field_cond
+      then_branch_13 = x_1.field_then_branch
+      else_branch_14 = x_1.field_else_branch
       v_15 = self.expr_has_havoc(cond_12)
       case v_15
       when false
@@ -659,14 +659,14 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
-      cond_18 = x_1.cond
-      body_19 = x_1.body
+      cond_18 = x_1.field_cond
+      body_19 = x_1.field_body
       block_2.call(cond_18, body_19)
     when ExprCall
-      recv_20 = x_1.recv
-      name_21 = x_1.name
-      args_22 = x_1.args
-      blk_23 = x_1.blk
+      recv_20 = x_1.field_recv
+      name_21 = x_1.field_name
+      args_22 = x_1.field_args
+      blk_23 = x_1.field_blk
       v_24 = self.expr_opt_has_havoc(recv_20)
       case v_24
       when false
@@ -686,22 +686,22 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
-      target_27 = x_1.target
-      name_28 = x_1.name
-      body_29 = x_1.body
+      target_27 = x_1.field_target
+      name_28 = x_1.field_name
+      body_29 = x_1.field_body
       v_30 = self.expr_has_havoc(body_29)
       v_30
     when ExprSingletonCall
-      target_31 = x_1.target
-      name_32 = x_1.name
-      args_33 = x_1.args
+      target_31 = x_1.field_target
+      name_32 = x_1.field_name
+      args_33 = x_1.field_args
       v_34 = self.expr_list_has_havoc(args_33)
       v_34
     when ExprExt
-      hyps_35 = x_1.hyps
-      recv_36 = x_1.recv
-      args_37 = x_1.args
-      blk_38 = x_1.blk
+      hyps_35 = x_1.field_hyps
+      recv_36 = x_1.field_recv
+      args_37 = x_1.field_args
+      blk_38 = x_1.field_blk
       v_39 = self.expr_opt_has_havoc(recv_36)
       case v_39
       when false
@@ -721,13 +721,13 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
-      site_42 = x_1.site
-      ty_43 = x_1.ty
-      inner_44 = x_1.inner
+      site_42 = x_1.field_site
+      ty_43 = x_1.field_ty
+      inner_44 = x_1.field_inner
       v_45 = self.expr_has_havoc(inner_44)
       v_45
     when ExprHavoc
-      reason_46 = x_1.reason
+      reason_46 = x_1.field_reason
       v_47 = true
       v_47
     else
@@ -797,13 +797,13 @@ module DerivedCore
   end
 
   def self.program_hyps_in(v_1, p_2)
-    v_3 = p_2.classes
+    v_3 = p_2.field_classes
     v_4 = self.list_all_at_program_hyps_in_spec_1(v_1, v_3)
     case v_4
     when false
       v_4
     when true
-      v_5 = p_2.top_level
+      v_5 = p_2.field_top_level
       v_6 = self.list_all_at_program_hyps_in_spec_2(v_1, v_5)
       v_6
     else
@@ -819,7 +819,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
-      v_6 = head_4.methods
+      v_6 = head_4.field_methods
       v_7 = self.list_all_at_program_hyps_in_spec_0(v_1, v_6)
       case v_7
       when false
@@ -843,7 +843,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_4 = x_2.first
       tail_5 = x_2.drop(1)
-      v_6 = head_4.body
+      v_6 = head_4.field_body
       v_7 = self.expr_hyps_in(v_1, v_6)
       case v_7
       when false
@@ -874,18 +874,18 @@ module DerivedCore
     end
     case x_2
     when ExprIvarWrite
-      name_8 = x_2.name
-      rhs_9 = x_2.rhs
+      name_8 = x_2.field_name
+      rhs_9 = x_2.field_rhs
       v_10 = self.expr_hyps_in(v_1, rhs_9)
       v_10
     when ExprSeq
-      first_11 = x_2.first
-      second_12 = x_2.second
+      first_11 = x_2.field_first
+      second_12 = x_2.field_second
       block_3.call(first_11, second_12)
     when ExprBranch
-      cond_13 = x_2.cond
-      then_branch_14 = x_2.then_branch
-      else_branch_15 = x_2.else_branch
+      cond_13 = x_2.field_cond
+      then_branch_14 = x_2.field_then_branch
+      else_branch_15 = x_2.field_else_branch
       v_16 = self.expr_hyps_in(v_1, cond_13)
       case v_16
       when false
@@ -905,14 +905,14 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
-      cond_19 = x_2.cond
-      body_20 = x_2.body
+      cond_19 = x_2.field_cond
+      body_20 = x_2.field_body
       block_3.call(cond_19, body_20)
     when ExprCall
-      recv_21 = x_2.recv
-      name_22 = x_2.name
-      args_23 = x_2.args
-      blk_24 = x_2.blk
+      recv_21 = x_2.field_recv
+      name_22 = x_2.field_name
+      args_23 = x_2.field_args
+      blk_24 = x_2.field_blk
       v_25 = self.expr_opt_hyps_in(v_1, recv_21)
       case v_25
       when false
@@ -932,22 +932,22 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
-      target_28 = x_2.target
-      name_29 = x_2.name
-      body_30 = x_2.body
+      target_28 = x_2.field_target
+      name_29 = x_2.field_name
+      body_30 = x_2.field_body
       v_31 = self.expr_hyps_in(v_1, body_30)
       v_31
     when ExprSingletonCall
-      target_32 = x_2.target
-      name_33 = x_2.name
-      args_34 = x_2.args
+      target_32 = x_2.field_target
+      name_33 = x_2.field_name
+      args_34 = x_2.field_args
       v_35 = self.expr_list_hyps_in(v_1, args_34)
       v_35
     when ExprExt
-      hyps_36 = x_2.hyps
-      recv_37 = x_2.recv
-      args_38 = x_2.args
-      blk_39 = x_2.blk
+      hyps_36 = x_2.field_hyps
+      recv_37 = x_2.field_recv
+      args_38 = x_2.field_args
+      blk_39 = x_2.field_blk
       v_40 = self.list_all_at_expr_hyps_in_spec_1(v_1, hyps_36)
       case v_40
       when false
@@ -975,9 +975,9 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
-      site_44 = x_2.site
-      ty_45 = x_2.ty
-      inner_46 = x_2.inner
+      site_44 = x_2.field_site
+      ty_45 = x_2.field_ty
+      inner_46 = x_2.field_inner
       v_47 = "H_checker_site"
       v_48 = self.list_elem_at_expr_hyps_in_spec_0(v_47, v_1)
       case v_48
@@ -1135,13 +1135,13 @@ module DerivedCore
               when false
                 v_14
               when true
-                v_15 = p_4.classes
+                v_15 = p_4.field_classes
                 v_16 = self.list_all_at_program_reach_closed_spec_1(reach_1, sub_2, c_3, v_14, v_15)
                 case v_16
                 when false
                   v_16
                 when true
-                  v_17 = p_4.top_level
+                  v_17 = p_4.field_top_level
                   v_18 = self.list_all_at_program_reach_closed_spec_2(reach_1, sub_2, c_3, v_17)
                   v_18
                 else
@@ -1179,7 +1179,7 @@ module DerivedCore
       head_7 = x_5.first
       tail_8 = x_5.drop(1)
       block_9 = lambda do ||
-        v_10 = head_7.methods
+        v_10 = head_7.field_methods
         v_11 = self.list_all_at_program_reach_closed_spec_0(reach_1, sub_2, c_3, v_10)
         case v_11
         when false
@@ -1192,7 +1192,7 @@ module DerivedCore
         end
       end
       block_13 = lambda do |v_14|
-        v_15 = head_7.superclass
+        v_15 = head_7.field_superclass
         case v_15
         when None
           block_9.call()
@@ -1204,7 +1204,7 @@ module DerivedCore
             when false
               block_9.call()
             when true
-              v_19 = head_7.name
+              v_19 = head_7.field_name
               v_20 = sub_2.call(c_3, v_19)
               case v_20
               when false
@@ -1229,7 +1229,7 @@ module DerivedCore
               ::Kernel.raise ::ArgumentError, "invalid constructor"
             end
           end
-          v_23 = head_7.name
+          v_23 = head_7.field_name
           v_24 = reach_1.call(c_3, v_23)
           case v_24
           when false
@@ -1251,7 +1251,7 @@ module DerivedCore
         end
       end
       block_25 = lambda do ||
-        v_26 = head_7.name
+        v_26 = head_7.field_name
         v_27 = reach_1.call(c_3, v_26)
         case v_27
         when false
@@ -1262,7 +1262,7 @@ module DerivedCore
           ::Kernel.raise ::ArgumentError, "invalid constructor"
         end
       end
-      v_28 = head_7.name
+      v_28 = head_7.field_name
       v_29 = sub_2.call(c_3, v_28)
       case v_29
       when false
@@ -1292,7 +1292,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = x_4.first
       tail_7 = x_4.drop(1)
-      v_8 = head_6.body
+      v_8 = head_6.field_body
       v_9 = self.expr_mixins_closed(reach_1, sub_2, c_3, v_8)
       case v_9
       when false
@@ -1323,18 +1323,18 @@ module DerivedCore
     end
     case x_4
     when ExprIvarWrite
-      name_10 = x_4.name
-      rhs_11 = x_4.rhs
+      name_10 = x_4.field_name
+      rhs_11 = x_4.field_rhs
       v_12 = self.expr_mixins_closed(reach_1, sub_2, c_3, rhs_11)
       v_12
     when ExprSeq
-      first_13 = x_4.first
-      second_14 = x_4.second
+      first_13 = x_4.field_first
+      second_14 = x_4.field_second
       block_5.call(first_13, second_14)
     when ExprBranch
-      cond_15 = x_4.cond
-      then_branch_16 = x_4.then_branch
-      else_branch_17 = x_4.else_branch
+      cond_15 = x_4.field_cond
+      then_branch_16 = x_4.field_then_branch
+      else_branch_17 = x_4.field_else_branch
       v_18 = self.expr_mixins_closed(reach_1, sub_2, c_3, cond_15)
       case v_18
       when false
@@ -1354,14 +1354,14 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
-      cond_21 = x_4.cond
-      body_22 = x_4.body
+      cond_21 = x_4.field_cond
+      body_22 = x_4.field_body
       block_5.call(cond_21, body_22)
     when ExprCall
-      recv_23 = x_4.recv
-      name_24 = x_4.name
-      args_25 = x_4.args
-      blk_26 = x_4.blk
+      recv_23 = x_4.field_recv
+      name_24 = x_4.field_name
+      args_25 = x_4.field_args
+      blk_26 = x_4.field_blk
       v_27 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, recv_23)
       case v_27
       when false
@@ -1381,8 +1381,8 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprMixin
-      host_30 = x_4.host
-      mod_31 = x_4.mod
+      host_30 = x_4.field_host
+      mod_31 = x_4.field_mod
       block_32 = lambda do ||
         v_33 = sub_2.call(c_3, mod_31)
         case v_33
@@ -1414,20 +1414,20 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
-      target_38 = x_4.target
-      name_39 = x_4.name
-      body_40 = x_4.body
+      target_38 = x_4.field_target
+      name_39 = x_4.field_name
+      body_40 = x_4.field_body
       v_41 = self.expr_mixins_closed(reach_1, sub_2, c_3, body_40)
       v_41
     when ExprSingletonCall
-      target_42 = x_4.target
-      name_43 = x_4.name
-      args_44 = x_4.args
+      target_42 = x_4.field_target
+      name_43 = x_4.field_name
+      args_44 = x_4.field_args
       v_45 = self.expr_list_mixins_closed(reach_1, sub_2, c_3, args_44)
       v_45
     when ExprConstAlias
-      name_46 = x_4.name
-      target_47 = x_4.target
+      name_46 = x_4.field_name
+      target_47 = x_4.field_target
       block_48 = lambda do |v_49|
         v_50 = v_49
         case v_50
@@ -1477,10 +1477,10 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprExt
-      hyps_59 = x_4.hyps
-      recv_60 = x_4.recv
-      args_61 = x_4.args
-      blk_62 = x_4.blk
+      hyps_59 = x_4.field_hyps
+      recv_60 = x_4.field_recv
+      args_61 = x_4.field_args
+      blk_62 = x_4.field_blk
       v_63 = self.expr_opt_mixins_closed(reach_1, sub_2, c_3, recv_60)
       case v_63
       when false
@@ -1500,14 +1500,14 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
-      site_66 = x_4.site
-      ty_67 = x_4.ty
-      inner_68 = x_4.inner
+      site_66 = x_4.field_site
+      ty_67 = x_4.field_ty
+      inner_68 = x_4.field_inner
       v_69 = self.expr_mixins_closed(reach_1, sub_2, c_3, inner_68)
       v_69
     when ExprHavocAt
-      host_70 = x_4.host
-      reason_71 = x_4.reason
+      host_70 = x_4.field_host
+      reason_71 = x_4.field_reason
       v_72 = reach_1.call(c_3, host_70)
       case v_72
       when false
@@ -1588,9 +1588,9 @@ module DerivedCore
   def self.expr_ty_with_given(expr_ty_1, x_2)
     case x_2
     when ExprGiven
-      site_3 = x_2.site
-      ty_4 = x_2.ty
-      inner_5 = x_2.inner
+      site_3 = x_2.field_site
+      ty_4 = x_2.field_ty
+      inner_5 = x_2.field_inner
       v_6 = TyUntyped.new()
       v_7 = self.inst_decidable_eq_ty(ty_4, v_6)
       v_8 = v_7
@@ -1640,7 +1640,7 @@ module DerivedCore
         v_12 = v_11
         v_12
       when TyNamed
-        c_13 = x_2.c
+        c_13 = x_2.field_c
         v_14 = false
         v_15 = v_14
         v_15
@@ -1696,10 +1696,10 @@ module DerivedCore
         v_33
       end
     when TyNamed
-      c_34 = x_1.c
+      c_34 = x_1.field_c
       case x_2
       when TyNamed
-        c_35 = x_2.c
+        c_35 = x_2.field_c
         v_36 = string_eq(c_34, c_35)
         v_37 = v_36
         v_38 = v_37
@@ -1726,13 +1726,13 @@ module DerivedCore
   end
 
   def self.program_writes_reachable(reach_1, c_2, x_3, p_4)
-    v_5 = p_4.classes
+    v_5 = p_4.field_classes
     v_6 = ::Array.new
     v_7 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
     v_8 = 0
     v_9 = ::Array.new
     v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_2(x_3, v_7, v_9)
-    v_11 = p_4.top_level
+    v_11 = p_4.field_top_level
     v_12 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_3(x_3, v_11, v_9)
     v_13 = v_10 + v_12
     v_13
@@ -1746,7 +1746,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_6 = a_3.first
       tail_7 = a_3.drop(1)
-      v_8 = head_6.name
+      v_8 = head_6.field_name
       v_9 = reach_1.call(c_2, v_8)
       case v_9
       when false
@@ -1772,7 +1772,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
-      v_7 = head_5.methods
+      v_7 = head_5.field_methods
       v_8 = 0
       v_9 = ::Array.new
       v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, v_7, v_9)
@@ -1792,7 +1792,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
-      v_7 = head_5.body
+      v_7 = head_5.field_body
       v_8 = self.expr_writes_to(x_1, v_7)
       v_9 = self.list_foldl_at_array_append_list_spec_0(nil, a_3, v_8)
       v_10 = self.list_flat_map_tr_go_at_program_writes_reachable_spec_0(x_1, tail_6, v_9)
@@ -1811,8 +1811,8 @@ module DerivedCore
     end
     case x_2
     when ExprIvarWrite
-      name_9 = x_2.name
-      rhs_10 = x_2.rhs
+      name_9 = x_2.field_name
+      rhs_10 = x_2.field_rhs
       rest_11 = self.expr_writes_to(x_1, rhs_10)
       v_12 = string_eq(name_9, x_1)
       v_13 = v_12
@@ -1826,13 +1826,13 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSeq
-      first_15 = x_2.first
-      second_16 = x_2.second
+      first_15 = x_2.field_first
+      second_16 = x_2.field_second
       block_3.call(first_15, second_16)
     when ExprBranch
-      cond_17 = x_2.cond
-      then_branch_18 = x_2.then_branch
-      else_branch_19 = x_2.else_branch
+      cond_17 = x_2.field_cond
+      then_branch_18 = x_2.field_then_branch
+      else_branch_19 = x_2.field_else_branch
       v_20 = self.expr_writes_to(x_1, cond_17)
       v_21 = self.expr_writes_to(x_1, then_branch_18)
       v_22 = v_20 + v_21
@@ -1840,14 +1840,14 @@ module DerivedCore
       v_24 = v_22 + v_23
       v_24
     when ExprLoop
-      cond_25 = x_2.cond
-      body_26 = x_2.body
+      cond_25 = x_2.field_cond
+      body_26 = x_2.field_body
       block_3.call(cond_25, body_26)
     when ExprCall
-      recv_27 = x_2.recv
-      name_28 = x_2.name
-      args_29 = x_2.args
-      blk_30 = x_2.blk
+      recv_27 = x_2.field_recv
+      name_28 = x_2.field_name
+      args_29 = x_2.field_args
+      blk_30 = x_2.field_blk
       v_31 = self.expr_opt_writes_to(x_1, recv_27)
       v_32 = self.expr_list_writes_to(x_1, args_29)
       v_33 = v_31 + v_32
@@ -1855,16 +1855,16 @@ module DerivedCore
       v_35 = v_33 + v_34
       v_35
     when ExprSingletonCall
-      target_36 = x_2.target
-      name_37 = x_2.name
-      args_38 = x_2.args
+      target_36 = x_2.field_target
+      name_37 = x_2.field_name
+      args_38 = x_2.field_args
       v_39 = self.expr_list_writes_to(x_1, args_38)
       v_39
     when ExprExt
-      hyps_40 = x_2.hyps
-      recv_41 = x_2.recv
-      args_42 = x_2.args
-      blk_43 = x_2.blk
+      hyps_40 = x_2.field_hyps
+      recv_41 = x_2.field_recv
+      args_42 = x_2.field_args
+      blk_43 = x_2.field_blk
       v_44 = self.expr_opt_writes_to(x_1, recv_41)
       v_45 = self.expr_list_writes_to(x_1, args_42)
       v_46 = v_44 + v_45
@@ -1872,9 +1872,9 @@ module DerivedCore
       v_48 = v_46 + v_47
       v_48
     when ExprGiven
-      site_49 = x_2.site
-      ty_50 = x_2.ty
-      inner_51 = x_2.inner
+      site_49 = x_2.field_site
+      ty_50 = x_2.field_ty
+      inner_51 = x_2.field_inner
       v_52 = self.expr_writes_to(x_1, inner_51)
       v_52
     else
@@ -2004,7 +2004,7 @@ module DerivedCore
       v_6 = ChainRbsSymbol.new()
       v_6
     when TyNamed
-      c_7 = x_1.c
+      c_7 = x_1.field_c
       v_8 = ChainRbsInst.new(c_7)
       v_8
     when TyUntyped
@@ -2042,15 +2042,15 @@ module DerivedCore
   def self.chain_rbs_resolved(x_1)
     case x_1
     when ChainRbsInst
-      c_2 = x_1.c
+      c_2 = x_1.field_c
       v_3 = false
       v_3
     when ChainRbsUntyped
       v_4 = false
       v_4
     when ChainRbsUnion
-      a_5 = x_1.a
-      b_6 = x_1.b
+      a_5 = x_1.field_a
+      b_6 = x_1.field_b
       v_7 = self.chain_rbs_resolved(a_5)
       case v_7
       when false
@@ -2088,13 +2088,13 @@ module DerivedCore
       v_7 = "untyped"
       v_7
     when ChainRbsInst
-      c_8 = x_1.c
+      c_8 = x_1.field_c
       v_9 = "::"
       v_10 = v_9 + c_8
       v_10
     when ChainRbsUnion
-      a_11 = x_1.a
-      b_12 = x_1.b
+      a_11 = x_1.field_a
+      b_12 = x_1.field_b
       v_13 = self.chain_rbs_render(a_11)
       v_14 = " | "
       v_15 = v_13 + v_14
@@ -2123,7 +2123,7 @@ module DerivedCore
   end
 
   def self.infer_result_type(v_1, expr_ty_2, reach_3, sub_4, p_5, c_6, m_7)
-    v_8 = p_5.classes
+    v_8 = p_5.field_classes
     v_9 = v_8.size
     v_10 = 1
     v_11 = v_9 + v_10
@@ -2194,13 +2194,13 @@ module DerivedCore
   end
 
   def self.program_aliases_outside(reach_1, c_2, p_3)
-    v_4 = p_3.classes
+    v_4 = p_3.field_classes
     v_5 = self.list_all_at_program_aliases_outside_spec_1(reach_1, c_2, v_4)
     case v_5
     when false
       v_5
     when true
-      v_6 = p_3.top_level
+      v_6 = p_3.field_top_level
       v_7 = self.list_all_at_program_aliases_outside_spec_2(reach_1, c_2, v_6)
       v_7
     else
@@ -2216,7 +2216,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
-      v_7 = head_5.methods
+      v_7 = head_5.field_methods
       v_8 = self.list_all_at_program_aliases_outside_spec_0(reach_1, c_2, v_7)
       case v_8
       when false
@@ -2240,7 +2240,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = x_3.first
       tail_6 = x_3.drop(1)
-      v_7 = head_5.body
+      v_7 = head_5.field_body
       v_8 = self.expr_aliases_outside(reach_1, c_2, v_7)
       case v_8
       when false
@@ -2271,18 +2271,18 @@ module DerivedCore
     end
     case x_3
     when ExprIvarWrite
-      name_9 = x_3.name
-      rhs_10 = x_3.rhs
+      name_9 = x_3.field_name
+      rhs_10 = x_3.field_rhs
       v_11 = self.expr_aliases_outside(reach_1, c_2, rhs_10)
       v_11
     when ExprSeq
-      first_12 = x_3.first
-      second_13 = x_3.second
+      first_12 = x_3.field_first
+      second_13 = x_3.field_second
       block_4.call(first_12, second_13)
     when ExprBranch
-      cond_14 = x_3.cond
-      then_branch_15 = x_3.then_branch
-      else_branch_16 = x_3.else_branch
+      cond_14 = x_3.field_cond
+      then_branch_15 = x_3.field_then_branch
+      else_branch_16 = x_3.field_else_branch
       v_17 = self.expr_aliases_outside(reach_1, c_2, cond_14)
       case v_17
       when false
@@ -2302,14 +2302,14 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprLoop
-      cond_20 = x_3.cond
-      body_21 = x_3.body
+      cond_20 = x_3.field_cond
+      body_21 = x_3.field_body
       block_4.call(cond_20, body_21)
     when ExprCall
-      recv_22 = x_3.recv
-      name_23 = x_3.name
-      args_24 = x_3.args
-      blk_25 = x_3.blk
+      recv_22 = x_3.field_recv
+      name_23 = x_3.field_name
+      args_24 = x_3.field_args
+      blk_25 = x_3.field_blk
       v_26 = self.expr_opt_aliases_outside(reach_1, c_2, recv_22)
       case v_26
       when false
@@ -2329,21 +2329,21 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprSingletonDef
-      target_29 = x_3.target
-      name_30 = x_3.name
-      body_31 = x_3.body
+      target_29 = x_3.field_target
+      name_30 = x_3.field_name
+      body_31 = x_3.field_body
       v_32 = self.expr_aliases_outside(reach_1, c_2, body_31)
       v_32
     when ExprSingletonCall
-      target_33 = x_3.target
-      name_34 = x_3.name
-      args_35 = x_3.args
+      target_33 = x_3.field_target
+      name_34 = x_3.field_name
+      args_35 = x_3.field_args
       v_36 = self.expr_list_aliases_outside(reach_1, c_2, args_35)
       v_36
     when ExprAliasMethod
-      target_37 = x_3.target
-      new_name_38 = x_3.new_name
-      old_name_39 = x_3.old_name
+      target_37 = x_3.field_target
+      new_name_38 = x_3.field_new_name
+      old_name_39 = x_3.field_old_name
       v_40 = reach_1.call(c_2, target_37)
       case v_40
       when false
@@ -2356,10 +2356,10 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprExt
-      hyps_43 = x_3.hyps
-      recv_44 = x_3.recv
-      args_45 = x_3.args
-      blk_46 = x_3.blk
+      hyps_43 = x_3.field_hyps
+      recv_44 = x_3.field_recv
+      args_45 = x_3.field_args
+      blk_46 = x_3.field_blk
       v_47 = self.expr_opt_aliases_outside(reach_1, c_2, recv_44)
       case v_47
       when false
@@ -2379,9 +2379,9 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprGiven
-      site_50 = x_3.site
-      ty_51 = x_3.ty
-      inner_52 = x_3.inner
+      site_50 = x_3.field_site
+      ty_51 = x_3.field_ty
+      inner_52 = x_3.field_inner
       v_53 = self.expr_aliases_outside(reach_1, c_2, inner_52)
       v_53
     else
@@ -2488,7 +2488,7 @@ module DerivedCore
   end
 
   def self.program_reachable_defs(reach_1, c_2, m_3, p_4)
-    v_5 = p_4.classes
+    v_5 = p_4.field_classes
     v_6 = ::Array.new
     v_7 = self.list_filter_tr_loop_at_program_writes_reachable_spec_1(reach_1, c_2, v_5, v_6)
     v_8 = 0
@@ -2505,7 +2505,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
-      v_7 = head_5.methods
+      v_7 = head_5.field_methods
       v_8 = ::Array.new
       v_9 = self.list_filter_tr_loop_at_program_reachable_defs_spec_0(m_1, v_7, v_8)
       v_10 = ::Array.new
@@ -2526,7 +2526,7 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
-      v_7 = head_5.name
+      v_7 = head_5.field_name
       v_8 = string_eq(v_7, m_1)
       v_9 = v_8
       case v_9
@@ -2553,8 +2553,8 @@ module DerivedCore
     when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
       head_5 = a_2.first
       tail_6 = a_2.drop(1)
-      v_7 = cls_1.name
-      v_8 = head_5.body
+      v_7 = cls_1.field_name
+      v_8 = head_5.field_body
       v_9 = pair(v_7, v_8)
       v_10 = [v_9] + a_3
       v_11 = self.list_map_tr_loop_at_program_reachable_defs_spec_1(cls_1, tail_6, v_10)
@@ -2567,7 +2567,7 @@ module DerivedCore
   def self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, x_8)
     case x_8
     when ExprLit
-      t_9 = x_8.t
+      t_9 = x_8.field_t
       v_10 = expr_ty_3.call(x_8)
       case v_10
       when None
@@ -2583,18 +2583,18 @@ module DerivedCore
         ::Kernel.raise ::ArgumentError, "invalid constructor"
       end
     when ExprIvarRead
-      name_16 = x_8.name
+      name_16 = x_8.field_name
       v_17 = self.infer_ivar_type(v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, name_16)
       v_17
     when ExprSeq
-      first_18 = x_8.first
-      second_19 = x_8.second
+      first_18 = x_8.field_first
+      second_19 = x_8.field_second
       v_20 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, second_19)
       v_20
     when ExprBranch
-      cond_21 = x_8.cond
-      then_branch_22 = x_8.then_branch
-      else_branch_23 = x_8.else_branch
+      cond_21 = x_8.field_cond
+      then_branch_22 = x_8.field_then_branch
+      else_branch_23 = x_8.field_else_branch
       v_24 = self.infer_expr_result_ty(fuel_1, v_2, expr_ty_3, reach_4, sub_5, p_6, c_7, then_branch_22)
       case v_24
       when Some
@@ -2615,10 +2615,10 @@ module DerivedCore
         v_31
       end
     when ExprCall
-      recv_32 = x_8.recv
-      name_33 = x_8.name
-      args_34 = x_8.args
-      blk_35 = x_8.blk
+      recv_32 = x_8.field_recv
+      name_33 = x_8.field_name
+      args_34 = x_8.field_args
+      blk_35 = x_8.field_blk
       case recv_32
       when None
         case args_34

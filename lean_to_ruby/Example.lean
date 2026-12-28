@@ -8,9 +8,9 @@ def Not (n : Nat) : Nat := n - 1
 def left (n : Nat) : Nat := Not n
 
 structure Array where
-  n : Nat
+  Initialize : Nat
 def basket : List Nat := []
-def count (a : Array) : Nat := a.n
+def count (a : Array) : Nat := a.Initialize
 
 end Shop
 
@@ -22,3 +22,4 @@ def main : IO Unit := do
   IO.println (Shop.label true)
   IO.println (Shop.left 7)
   IO.println Shop.basket
+  IO.println (Shop.count ⟨7⟩)

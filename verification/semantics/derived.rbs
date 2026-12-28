@@ -9,21 +9,21 @@ module DerivedCore
   type option[A] = Some[A] | None
   type program = Program
   class Program < ::Data
-    attr_reader classes: ::Array[class_def]
-    attr_reader top_level: ::Array[expr]
+    attr_reader field_classes: ::Array[class_def]
+    attr_reader field_top_level: ::Array[expr]
     def self.new: (::Array[class_def], ::Array[expr]) -> Program
   end
   type class_def = ClassDef
   class ClassDef < ::Data
-    attr_reader name: ::String
-    attr_reader superclass: option[::String]
-    attr_reader methods: ::Array[method_def]
+    attr_reader field_name: ::String
+    attr_reader field_superclass: option[::String]
+    attr_reader field_methods: ::Array[method_def]
     def self.new: (::String, option[::String], ::Array[method_def]) -> ClassDef
   end
   type method_def = MethodDef
   class MethodDef < ::Data
-    attr_reader name: ::String
-    attr_reader body: expr
+    attr_reader field_name: ::String
+    attr_reader field_body: expr
     def self.new: (::String, expr) -> MethodDef
   end
   type ty = TyInt | TyStr | TyNil | TyBool | TySym | TyNamed | TyUntyped
@@ -43,7 +43,7 @@ module DerivedCore
     def self.new: () -> TySym
   end
   class TyNamed < ::Data
-    attr_reader c: ::String
+    attr_reader field_c: ::String
     def self.new: (::String) -> TyNamed
   end
   class TyUntyped < ::Data
@@ -51,89 +51,89 @@ module DerivedCore
   end
   type expr = ExprLit | ExprIvarRead | ExprIvarWrite | ExprSeq | ExprBranch | ExprLoop | ExprCall | ExprMixin | ExprSingletonDef | ExprSingletonCall | ExprConstAlias | ExprAliasMethod | ExprExt | ExprGiven | ExprHavocAt | ExprHavoc
   class ExprLit < ::Data
-    attr_reader t: ty
+    attr_reader field_t: ty
     def self.new: (ty) -> ExprLit
   end
   class ExprIvarRead < ::Data
-    attr_reader name: ::String
+    attr_reader field_name: ::String
     def self.new: (::String) -> ExprIvarRead
   end
   class ExprIvarWrite < ::Data
-    attr_reader name: ::String
-    attr_reader rhs: expr
+    attr_reader field_name: ::String
+    attr_reader field_rhs: expr
     def self.new: (::String, expr) -> ExprIvarWrite
   end
   class ExprSeq < ::Data
-    attr_reader first: expr
-    attr_reader second: expr
+    attr_reader field_first: expr
+    attr_reader field_second: expr
     def self.new: (expr, expr) -> ExprSeq
   end
   class ExprBranch < ::Data
-    attr_reader cond: expr
-    attr_reader then_branch: expr
-    attr_reader else_branch: expr
+    attr_reader field_cond: expr
+    attr_reader field_then_branch: expr
+    attr_reader field_else_branch: expr
     def self.new: (expr, expr, expr) -> ExprBranch
   end
   class ExprLoop < ::Data
-    attr_reader cond: expr
-    attr_reader body: expr
+    attr_reader field_cond: expr
+    attr_reader field_body: expr
     def self.new: (expr, expr) -> ExprLoop
   end
   class ExprCall < ::Data
-    attr_reader recv: option[expr]
-    attr_reader name: ::String
-    attr_reader args: ::Array[expr]
-    attr_reader blk: option[expr]
+    attr_reader field_recv: option[expr]
+    attr_reader field_name: ::String
+    attr_reader field_args: ::Array[expr]
+    attr_reader field_blk: option[expr]
     def self.new: (option[expr], ::String, ::Array[expr], option[expr]) -> ExprCall
   end
   class ExprMixin < ::Data
-    attr_reader host: ::String
-    attr_reader mod: ::String
+    attr_reader field_host: ::String
+    attr_reader field_mod: ::String
     def self.new: (::String, ::String) -> ExprMixin
   end
   class ExprSingletonDef < ::Data
-    attr_reader target: ::String
-    attr_reader name: ::String
-    attr_reader body: expr
+    attr_reader field_target: ::String
+    attr_reader field_name: ::String
+    attr_reader field_body: expr
     def self.new: (::String, ::String, expr) -> ExprSingletonDef
   end
   class ExprSingletonCall < ::Data
-    attr_reader target: ::String
-    attr_reader name: ::String
-    attr_reader args: ::Array[expr]
+    attr_reader field_target: ::String
+    attr_reader field_name: ::String
+    attr_reader field_args: ::Array[expr]
     def self.new: (::String, ::String, ::Array[expr]) -> ExprSingletonCall
   end
   class ExprConstAlias < ::Data
-    attr_reader name: ::String
-    attr_reader target: ::String
+    attr_reader field_name: ::String
+    attr_reader field_target: ::String
     def self.new: (::String, ::String) -> ExprConstAlias
   end
   class ExprAliasMethod < ::Data
-    attr_reader target: ::String
-    attr_reader new_name: ::String
-    attr_reader old_name: ::String
+    attr_reader field_target: ::String
+    attr_reader field_new_name: ::String
+    attr_reader field_old_name: ::String
     def self.new: (::String, ::String, ::String) -> ExprAliasMethod
   end
   class ExprExt < ::Data
-    attr_reader hyps: ::Array[::String]
-    attr_reader recv: option[expr]
-    attr_reader args: ::Array[expr]
-    attr_reader blk: option[expr]
+    attr_reader field_hyps: ::Array[::String]
+    attr_reader field_recv: option[expr]
+    attr_reader field_args: ::Array[expr]
+    attr_reader field_blk: option[expr]
     def self.new: (::Array[::String], option[expr], ::Array[expr], option[expr]) -> ExprExt
   end
   class ExprGiven < ::Data
-    attr_reader site: ::String
-    attr_reader ty: ty
-    attr_reader inner: expr
+    attr_reader field_site: ::String
+    attr_reader field_ty: ty
+    attr_reader field_inner: expr
     def self.new: (::String, ty, expr) -> ExprGiven
   end
   class ExprHavocAt < ::Data
-    attr_reader host: ::String
-    attr_reader reason: ::String
+    attr_reader field_host: ::String
+    attr_reader field_reason: ::String
     def self.new: (::String, ::String) -> ExprHavocAt
   end
   class ExprHavoc < ::Data
-    attr_reader reason: ::String
+    attr_reader field_reason: ::String
     def self.new: (::String) -> ExprHavoc
   end
   type chain_rbs = ChainRbsInteger | ChainRbsString | ChainRbsNil | ChainRbsBool | ChainRbsSymbol | ChainRbsUntyped | ChainRbsInst | ChainRbsUnion
@@ -156,12 +156,12 @@ module DerivedCore
     def self.new: () -> ChainRbsUntyped
   end
   class ChainRbsInst < ::Data
-    attr_reader c: ::String
+    attr_reader field_c: ::String
     def self.new: (::String) -> ChainRbsInst
   end
   class ChainRbsUnion < ::Data
-    attr_reader a: chain_rbs
-    attr_reader b: chain_rbs
+    attr_reader field_a: chain_rbs
+    attr_reader field_b: chain_rbs
     def self.new: (chain_rbs, chain_rbs) -> ChainRbsUnion
   end
   def self.pair: [A, B] (A, B) -> [A, B]

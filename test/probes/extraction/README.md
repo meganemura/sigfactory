@@ -13,3 +13,6 @@ These are checks on the tools themselves, independent of inferred types.
 The same example defines Shop.Array and returns an empty List Nat.
 Both the Ruby value and its RBS signature must use the runtime Array
 even when the generated module has its own Array constructor.
+
+Its Initialize projection must also return 7. Without a separate field
+prefix the generated reader replaces the Data constructor.

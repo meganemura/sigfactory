@@ -14,7 +14,7 @@ module LeanToRuby
         variants.each do |name, fields|
           constant = name.delete_prefix(@scope).delete_suffix(".mk").split(".").map { _1.sub(/\A./, &:upcase) }.join
           raise Unsupported, constant unless /\A[A-Z]\w*\z/.match?(constant)
-          @constructors[name] = [constant, fields.map { snake(_1) }, type]
+          @constructors[name] = [constant, fields.map { "field_#{snake(_1)}" }, type]
         end
       end
       @decls = declarations.to_h { |n, ps, body, result| [n, [ps, body, result]] }
