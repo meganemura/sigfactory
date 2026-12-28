@@ -1,0 +1,1 @@
+- Warn when a competing method definition can cost a draft its inferred constructor keywords, stored values and readers.

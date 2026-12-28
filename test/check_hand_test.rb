@@ -52,6 +52,35 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_constructor_keyword_stores_can_lose_their_generated_readers
+    source = <<~RUBY
+      class Parcel
+        attr_reader :label, :items, :size
+        def initialize(label:, items:, size:)
+          @label = label
+          @items = items.sort
+          @size = size
+        end
+      end
+    RUBY
+    signature = <<~RBS
+      class Parcel
+        def initialize: (label: String, items: Array[String], size: Integer) -> void
+        @label: String
+        @items: Array[String]
+        @size: Integer
+        def label: () -> String
+        def items: () -> Array[String]
+        def size: () -> Integer
+      end
+    RBS
+    body = Sigfactory::Trees.nodes(Sigfactory::Trees.of(source).value).grep(Prism::DefNode).first
+    risks = CheckHand.constructor_stores("Parcel", source, body, %w[label items], "sigfactory/parcel.rbs", signature)
+    assert_equal ["Parcel @label (String)", "Parcel#initialize parameter label (String)", "Parcel#label (String)",
+                  "Parcel @items (Array[String])", "Parcel#items (Array[String])"], risks
+    assert_empty CheckHand.constructor_stores("Parcel", source, body, [], "sigfactory/parcel.rbs", signature)
+  end
+
   def test_constructor_interface_depends_on_the_only_public_instance_method
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, ".sigfactory"))

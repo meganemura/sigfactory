@@ -1700,6 +1700,106 @@ module CheckHand
     end
   end
 
+  # Once a method has a handwritten result, OverriddenCalls no longer
+  # skips it as a generated method. A competing definition can then
+  # invalidate nonliteral arguments on the same line, even in Foo.new(...).run.
+  def constructor_calls(root, dir, facts, claims, original, draft_sig, sources, calls, results)
+    return [] unless facts&.infer_types
+
+    created = calls.select { _1.name == "new" && _1.kind == "typed" }.group_by(&:reached)
+    answers = nil
+    claims.flat_map do |claim|
+      next [] unless claim.kind == "result" && !claim.singleton
+
+      owner = claim.owner
+      sites = created[["::#{owner}.new"]]
+      next [] unless sites&.one? && !sites.first.keywords.empty?
+
+      site = sites.first
+      text = sources.fetch(site.path)
+      chained = Sigfactory::Trees.nodes(Sigfactory::Trees.of(text).value).select do |node|
+        node.is_a?(Prism::CallNode) && node.name == claim.name.to_sym && node.location.start_line == site.line &&
+          node.receiver.is_a?(Prism::CallNode) && node.receiver.name == :new &&
+          node.receiver.receiver&.slice&.delete_prefix("::") == owner
+      end
+      next [] unless chained.one? && calls.any? do |call|
+        call.path == site.path && call.line == site.line && call.kind == "typed" && call.reached == ["::#{owner}##{claim.name}"]
+      end
+
+      file = "sigfactory/#{Sigfactory::Signatures.path_of(owner)}"
+      next [] unless original[file] && draft_sig[file] && draft_names(file => original[file]).include?(["::#{owner}", :instance, claim.name.to_sym])
+
+      answers ||= constructor_answers(root, dir, facts)
+      other = answers.call(owner, false, claim.name, Set[[owner, false]], false)
+      next [] unless other
+
+      definition = results.find { _1.owner == "::#{owner}" && !_1.singleton && _1.name == "initialize" }
+      next [] unless definition
+
+      source = sources.fetch(definition.path)
+      body = Sigfactory::Trees.nodes(Sigfactory::Trees.of(source).value).find do |node|
+        node.is_a?(Prism::DefNode) && node.name == :initialize && node.location.start_line == definition.line
+      end
+      next [] unless body&.body.is_a?(Prism::StatementsNode)
+
+      literals = Sigfactory::LiteralArguments.passed(chained.first.receiver).last
+      keys = site.keywords.keys - literals.keys
+      why = "#{claim.path}:#{claim.line} declares #{owner}##{claim.name}. The #{other} may answer the call at #{site.path}:#{site.line}. " \
+            "Try removing that declaration and compare after regeneration."
+      constructor_stores(owner, source, body, keys, file, draft_sig[file]).map { "At risk: #{_1}. #{why}" }
+    end.uniq
+  end
+
+  def constructor_answers(root, dir, facts)
+    workspace = Sigfactory::Workspace.new(root)
+    project = Sigfactory::Project.open(dir)
+    project.checking_tests(true, apart: facts.test_patches.any?)
+    files = project.checked_files.select { Sigfactory::Project.ruby?(_1) }
+    sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
+    other = Sigfactory::Assigned.run(workspace.left_out(files + facts.templates.map(&:path)))
+    texts = workspace.by_own_names(other.merge(sources))
+    outlines = workspace.outlines(facts, project.checked_files)
+    unread = other.except(*facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) })
+    overrides = Sigfactory::Overrides.new(texts, outlines, facts.namespaces.to_set(&:name), unread:, hooks: Sigfactory::Workspace::HOOKS)
+    declared = Sigfactory::Declarations.read(dir, project.libraries(Sigfactory::CLI::SIGNATURE))
+    writer = Sigfactory::Signatures::Writer.new(facts, declared, outlines, workspace.contracts, files: false)
+    boot = Sigfactory::ClosedWorld.boot(texts, workspace.hooks(facts), Sigfactory::Redefined.definitions(texts))
+    writer.answering_first(overrides, workspace.at_boot(texts, boot, workspace.ran(facts)))
+  end
+
+  # A send on the parameter may leave it with an interface. In that
+  # case report only the stored value and its generated readers.
+  def constructor_stores(owner, source, body, keys, file, signature)
+    generated = generated_types({ file => signature }, ["::#{owner}"])
+    args = Sigfactory::HandLines.claims(file => signature).select do |arg|
+      arg.owner == owner && !arg.singleton && arg.name == "initialize" && arg.kind == "argument" && keys.include?(arg.parameter)
+    end
+    readers = Sigfactory::Outline.attribute_readers(source)
+    nodes = Sigfactory::Trees.nodes(body)
+    statements = body.body.body
+    statements.grep(Prism::InstanceVariableWriteNode).flat_map do |write|
+      value = write.value
+      read = value.is_a?(Prism::CallNode) ? value.receiver : value
+      next [] unless read.is_a?(Prism::LocalVariableReadNode)
+
+      next [] unless nodes.count { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == read.name } == 1
+      next [] if nodes.any? { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == read.name }
+
+      arg = args.find { _1.parameter == read.name.to_s }
+      type = generated[["::#{owner}", :ivar, write.name]]
+      next [] unless arg && type && arg.type == type.to_s
+
+      risks = ["#{owner} #{write.name} (#{type})"]
+      risks << "#{owner}#initialize parameter #{arg.parameter} (#{type})" if read == value
+      readers.each do |klass, name, variable|
+        next unless klass == "::#{owner}" && variable == write.name.to_s && generated[[klass, :instance, name.to_sym]] == type
+
+        risks << "#{owner}##{name} (#{type})"
+      end
+      risks
+    end
+  end
+
   # A constructor parameter can get its interface solely from what the
   # object's public methods do with a stored value. A handwritten method
   # can remove that evidence even when initialize itself is unchanged.
@@ -2079,8 +2179,11 @@ module CheckHand
         numeric = number_risks(sources, hand, original, draft_sig, calls, results, assignments, snapshot)
         err.puts "Numeric risks cover unresolved writes with untyped arguments and skip constructor assignments." unless numeric.empty?
         risks.concat(numeric)
+        chained = constructor_calls(root, dir, snapshot, claims, original, draft_sig, sources, calls, results)
+        err.puts "Constructor call estimates cover a single observed new call and simple keyword stores. Other callers may preserve types." unless chained.empty?
+        risks.concat(chained)
         risks.concat(constructor_risks(root, snapshot, claims, original, draft_sig))
-        err.puts "Constructor estimates need matching .sigfactory/results.json and cover only a single public instance method."
+        err.puts "Constructor interface estimates need matching .sigfactory/results.json and cover only a single public instance method."
       end
       risks.each { out.puts _1 }
       lines = Sigfactory::HandLines.of(hand, results, assignments, calls) do |path|
