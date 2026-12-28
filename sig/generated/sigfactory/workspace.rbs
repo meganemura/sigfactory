@@ -70,6 +70,9 @@ module Sigfactory
     # def halts says nothing of the one that takes its place.
     attr_reader replaceable: Set[[ String, Integer ]]
 
+    # the pages, as the last rounds read them
+    @page_views: ViewVariables::Decision?
+
     @code_texts: [ Hash[String, String], Set[String] ]?
 
     @evaluations: Hash[String, Array[String]]
@@ -103,40 +106,39 @@ module Sigfactory
 
     @foreign: [ Hash[String, String], String? ]?
 
-    @other_texts: Hash[String, String]?
+    # what the last rounds read of the controllers
+    @written_first: WrittenFirst?
 
-    @closed_world_unread: Hash[String, String]?
+    @program: Reading::Program?
 
-    @hypotheses: Array[String]
-
-    @unread_premises: Set[Symbol]
-
-    @outside_code: bool
-
-    @asked_classes: bool
-
-    @literal_constants: bool
-
-    @library_names: bool
-
-    @closed_world: bool
-
-    @written_out: Hash[String, String]
-
-    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
+    @unheld: String?
 
     # as the rounds found them
     @class_named: Hash[[ String, Integer ], Hash[String, String]]
 
-    @unheld: String?
+    @raising_calls: [ Hash[String, String], Hash[String, String], NilCalls? ]?
 
-    @program: Reading::Program?
+    @written_out: Hash[String, String]
 
-    # what the last rounds read of the controllers
-    @written_first: WrittenFirst?
+    @closed_world: bool
 
-    # the pages, as the last rounds read them
-    @page_views: ViewVariables::Decision?
+    @library_names: bool
+
+    @literal_constants: bool
+
+    @asked_classes: bool
+
+    @outside_code: bool
+
+    @unread_premises: Set[Symbol]
+
+    @hypotheses: Array[String]
+
+    @closed_world_unread: Hash[String, String]?
+
+    @other_texts: Hash[String, String]?
+
+    @file_pages: Set[String]
 
     # The contracts given, with those that assume a premise the app says
     # does not hold (`Sigfactory.does_not_hold` in config/sigfactory.rb)
@@ -298,6 +300,12 @@ module Sigfactory
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # Keep the files as written. A caller may also read one as a template,
+    # in which case its Ruby counts as a separate unchecked file.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def file_pages: (Hash[String, String]) -> Hash[String, String]
 
     # The app's files that never run beside its code (ToolFiles).
     # : () -> Set[String]

@@ -249,6 +249,7 @@ module Sigfactory
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
+    # @rbs @file_pages: Set[String]
     # @rbs @code_texts: [Hash[String, String], Set[String]]?
     # @rbs @evaluations: Hash[String, Array[String]]
     # @rbs @renamed: Renamed?
@@ -274,6 +275,7 @@ module Sigfactory
     # @rbs contracts: Array[Contracts::Contract]
     def initialize(root, contracts: Contracts.shipped) #: void
       @root = File.expand_path(root)
+      @file_pages = Set.new
       @shared_late = Set.new
       @body_signatures = {}
       @contracts = contracts
@@ -627,7 +629,9 @@ module Sigfactory
       texts = @other_texts ||= begin
         texts, apart = code_texts
         found = texts.except(*apart.to_a)
-        found = found.merge(InlineTemplates.texts(found))
+        pages = file_pages(found)
+        @file_pages = pages.keys.to_set
+        found = found.merge(InlineTemplates.texts(found), pages)
         renamed = Renamed.new(found, @evaluations)
         @renamed = renamed
         found = renamed.plain(found)
@@ -636,6 +640,29 @@ module Sigfactory
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # Keep the files as written. A caller may also read one as a template,
+    # in which case its Ruby counts as a separate unchecked file.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def file_pages(texts)
+      pages = {} #: Hash[String, String]
+      return pages unless InlineTemplates.reads_files?(texts)
+
+      stores = local_gems
+      each_file(@root) do |path, real|
+        next if real.start_with?(*stores) || real.match?(INSTALLED_GEMS)
+        next if WRITTEN.include?(path.split("/").first) && !path.end_with?(".erb")
+
+        code = InlineTemplates.compiled(File.read(File.join(@root, path), encoding: "UTF-8"))
+        next unless code
+
+        key = "ERB/#{real}.rb"
+        key += ".rb" while texts.key?(key) || pages.key?(key)
+        pages[key] = code
+      end
+      pages
     end
 
     # The app's files that never run beside its code (ToolFiles).
@@ -830,7 +857,7 @@ module Sigfactory
       return texts unless plain?
 
       folders = read.filter_map { |path| path.split("/").first if path.include?("/") }.to_set
-      beside = texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
+      beside = texts.select { |path, _| @file_pages.include?(path) || (path.include?("/") && folders.include?(path.split("/").first)) }
       return beside if beside.size == texts.size
 
       sources = other_texts([]).slice(*read).values + beside.values
@@ -6487,7 +6514,7 @@ module Sigfactory
       end
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
-      exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
+      exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(every_text.values) } #: Hash[String, Set[String]]
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
       # Ruby's generated reader has no def line for replaceable_defs to
       # mark. Its variable says nothing about a later implementation.

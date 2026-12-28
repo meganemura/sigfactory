@@ -25,6 +25,16 @@ module Sigfactory
 
     NAME: Regexp
 
+    # A computed file name need not end in .erb or lie on the load path.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.reads_files?: (Hash[String, String]) -> bool
+
+    # Let ERB decide what runs. If it emits the entire input as one
+    # literal there is no embedded Ruby to read.
+    # : (String) -> String?
+    def self.compiled: (String) -> String?
+
     # The template of each such call, by a path that names the file, the
     # line, and the language.
     # @rbs texts: Hash[String, String]
