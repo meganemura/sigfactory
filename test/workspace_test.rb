@@ -160,6 +160,23 @@ class WorkspaceTest < Minitest::Test
     ].each { |extra| refute_empty changed.(empty, extra), extra }
   end
 
+  def test_an_empty_extension_does_not_override_a_library_method
+    workspace = Sigfactory::Workspace.new(Dir.tmpdir)
+    extensions = lambda do |text, other = ""|
+      texts = { "script/log.rb" => text, "lib/extra.rb" => other }
+      definitions = Sigfactory::Redefined.definitions(texts)
+      workspace.send(:overriding, texts, definitions).select { _1.label == Sigfactory::Redefined::EXTENDED }
+    end
+    log = "logger.extend(Module.new)"
+    assert_empty extensions.(log)
+    assert_equal 1, extensions.("#{log}; controller.extend(replacement)").size
+    assert_equal 1, extensions.("controller.extend(Module.new { def head(*) = :changed })").size
+    assert_equal 1, extensions.("controller.extend(Module.new(&body))").size
+    assert_equal 1, extensions.(log, "def Module.new = Replacement").size
+    assert_equal 1, extensions.(log, "Module = Factory").size
+    assert_equal 1, extensions.("def run; #{log}; end").size
+  end
+
   def test_a_label_outside_ascii_is_written_once
     Dir.mktmpdir do |dir|
       order = Shop.facts.model("Order") or flunk

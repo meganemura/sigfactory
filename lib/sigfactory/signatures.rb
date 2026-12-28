@@ -2983,6 +2983,18 @@ module Sigfactory
       #: (String) -> bool
       def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner) || controller_helpers?(owner)
 
+      # A controller can have route parameters without a view class.
+      # Its instance helpers needs the same view as its class method.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs source: String?
+      #: (String, bool, String?) -> bool
+      def answers_on?(owner, singleton, source)
+        return controller_helpers?(owner) if source == "ActionController::Helpers"
+
+        model_made?(owner, singleton) || (singleton ? controller_helpers?(owner) : expanded_owner?(owner) || inherits_in_core?(owner))
+      end
+
       # Whether the class is a controller whose `helpers` gives a view of
       # its own (Reflect::ControllerHelpers), one that sigfactory writes a
       # class for.
@@ -5751,7 +5763,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (singleton ? controller_helpers?(owner) : expanded_owner?(owner) || inherits_in_core?(owner))
+              next unless answers_on?(owner, singleton, member.answered_by)
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.

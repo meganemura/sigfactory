@@ -37,7 +37,7 @@ class SignaturesTest < Minitest::Test
       { "controller" => name, "templates" => "bot", "partials" => "bot" }
     end
     routes = rows.map { { "controller" => _1.fetch("controller"), "names" => ":id", "parameters" => "RouteParams" } }
-    facts = Shop.facts.with(expansions: (Shop.facts.expansions || {}).merge("controller_renders" => rows, "route_parameters" => routes))
+    facts = Shop.facts.with(expansions: (Shop.facts.expansions || {}).merge("controller_renders" => rows, "route_parameters" => routes, "controller_helpers" => [{ "controller" => "LocalController" }]))
     outlines = Sigfactory::Outline.of("class LocalController; end")
     writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, outlines)
     assert writer.controller_renders?("LocalController")
@@ -45,6 +45,8 @@ class SignaturesTest < Minitest::Test
     refute writer.controller_renders?("Order")
     assert writer.route_parameters?("LocalController")
     refute writer.route_parameters?("EngineController")
+    assert writer.answers_on?("LocalController", false, "ActionController::StrongParameters")
+    refute writer.answers_on?("LocalController", false, "ActionController::Helpers")
   end
 
   # What the signatures would be if the app's own files were these.

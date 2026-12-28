@@ -1994,7 +1994,7 @@ module Sigfactory
       # method there does later, no answer of the booted app holds.
       whole_modules = closed.empty? ? ->(*) { false } : modules_shown(whole, facts)
       late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(whole, in_sight:, &whole_modules).first || mixing] } #: Hash[bool, String?]
-      inventory = closed.empty? || late.values.all? ? [] : definitions #: Array[Redefined::Definition]
+      inventory = closed.empty? || late.values.all? ? [] : overriding(whole, definitions) #: Array[Redefined::Definition]
       # A prepend of a module that the texts do not show whole may give any
       # name, also where they show one of its last name.
       inventory = inventory.filter_map do |each|
@@ -2239,6 +2239,37 @@ module Sigfactory
       end
     end
 
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], Array[Redefined::Definition]) -> bool
+    def fresh_modules?(texts, definitions)
+      # A fresh module cannot supply an overriding method. Keep the barrier if
+      # the app can name a different Module or replace the constructor.
+      texts.values.any? { _1.include?("Module.new") } &&
+        texts.values.none? { _1.match?(/\bModule\b(?!\.new\b)|\bclass\s+(?:::)?Class\b|\bconst_set\b/) } &&
+        definitions.none? do |change|
+          change.names ? %w[new extend extend_object extended].any? { ClosedWorld.gives?(change, _1) } : change.label != Redefined::EXTENDED
+        end
+    end
+
+    # An extension with a fresh empty module cannot hide a method of
+    # the library. Match by offset since a second extend on the same
+    # line may install a method.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], Array[Redefined::Definition]) -> Array[Redefined::Definition]
+    def overriding(texts, definitions)
+      return definitions unless fresh_modules?(texts, definitions)
+
+      definitions.reject do |change|
+        next false unless change.label == Redefined::EXTENDED
+
+        Trees.of(texts.fetch(change.path)).value.statements.body.any? do |node|
+          node.location.start_offset == change.offset && EndpointParams.empty_extension?(node)
+        end
+      end
+    end
+
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
     # the first place. Any file of the app counts, wherever it lies: a
@@ -2254,13 +2285,7 @@ module Sigfactory
       endpoints = facts.endpoints
       return {} if endpoints.nil? || endpoints.inputs.empty?
 
-      # A fresh module cannot supply another params. Keep the barrier if
-      # the app can name a different Module or replace the constructor.
-      fresh = texts.values.any? { _1.include?("Module.new") } &&
-        texts.values.none? { _1.match?(/\bModule\b(?!\.new\b)|\bclass\s+(?:::)?Class\b|\bconst_set\b/) } &&
-        Redefined.definitions(texts).none? do |change|
-          change.names ? %w[new extend extend_object extended].any? { ClosedWorld.gives?(change, _1) } : change.label != "extend on an object"
-        end
+      fresh = fresh_modules?(texts, Redefined.definitions(texts))
       readings = texts.sort.to_h.transform_values { EndpointParams.new(_1) }
       defining = readings.each_value.flat_map(&:readers).to_set
       known = readings.each_value.flat_map(&:modules).to_set
@@ -7584,8 +7609,10 @@ module Sigfactory
       ruby, words = others.partition { |path, text| !path.end_with?(".erb", ".haml", ".slim", ".yml", ".yaml") && Trees.of(text).success? }
       pages, unread = facts.templates.partition { |page| page.code && Trees.parse(page.code.to_s).success? }
       raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? Inputs.text(file) : nil }
-      VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
-                               relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
+      bodies = texts.merge(ruby.to_h)
+      definitions = overriding(bodies, Redefined.definitions(bodies))
+      VoidResults.new(bodies, pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
+                               definitions:, relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
                                owned: ->(name) { writer.own_kind(name.delete_prefix("::")) }, mixed: ->(owner, above) { writer.written_on?(owner.delete_prefix("::"), above) },
                                code: words.map { |path, text| path.end_with?(".yml", ".yaml", ".json", ".md") ? text.scan(/<%.*?%>/m).join("\n") : text } + raw,
                                classes: facts.namespaces.map(&:name))
