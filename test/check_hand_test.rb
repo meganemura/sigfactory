@@ -340,6 +340,19 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_only_surviving_literal_hash_entries_can_contradict_a_stub
+    conflicts = lambda do |source, draft|
+      value = Prism.parse(source).value.statements.body.first
+      CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value)
+    end
+    refute conflicts.call('{0x10 => nil, 16 => "paid"}', "Hash[Integer, String]")
+    assert conflicts.call('{16 => "paid", 0x10 => nil}', "Hash[Integer, String]")
+    assert conflicts.call('{state: nil, "state" => "paid"}', "Hash[Symbol | String, String]")
+    refute conflicts.call('{}', "Hash[Symbol, Integer]")
+    refute conflicts.call('{state: nil}', "Hash[String, Integer] | Hash[Symbol, Integer?]")
+    refute CheckHand.stub_value(Prism.parse("{state: nil, **more}").value.statements.body.first)
+  end
+
   def test_stub_array_elements_must_conflict_with_every_alternative
     value = Prism.parse('[1, nil]').value.statements.body.first
     conflicts = lambda do |draft|
