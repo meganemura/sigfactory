@@ -1,0 +1,1 @@
+- Draft checks follow an RSpec replacement into an immediate call on the same instance when the first statement reads the replaced method unconditionally.

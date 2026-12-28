@@ -7,6 +7,69 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__) unless defined?(CheckHand)
 
 class DraftHelpersShopTest < Minitest::Test
+  def test_an_rspec_replacement_is_read_at_method_entry
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_probe.rb", <<~RUBY)
+          class ParcelProbe
+            def label = "paid"
+            def format_label
+              value = label
+              value.to_s
+            end
+            def optional_label
+              label if false
+            end
+          end
+        RUBY
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "reads the replacement before formatting it" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return(nil)
+              expect(parcel.format_label).to eq("")
+            end
+            it "may skip the call" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return(nil)
+              parcel.optional_label
+            end
+            it "reads another instance" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return(nil)
+              ParcelProbe.new.format_label
+            end
+            it "returns a matching value" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return("paid")
+              parcel.format_label
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def label: () -> #{type}\n  def format_label: () -> String\nend\n")
+          out = StringIO.new
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+          out.string.lines.grep(/parcel_probe_spec\.rb/)
+        end
+        assert_empty check.call("String?")
+        findings = check.call("String")
+        assert_equal 1, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe#label.*nil.*String/, findings.first)
+      end
+    end
+  end
+
   def test_a_memoized_factory_can_expose_a_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|

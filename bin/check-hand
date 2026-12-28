@@ -1499,8 +1499,6 @@ module CheckHand
       return unless position
 
       claim = claims[[destination, "argument", position]] or return
-    else
-      claim = claims[[key, "result", nil]] or return
     end
     return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation?
     entry = setup.receiver
@@ -1562,11 +1560,22 @@ module CheckHand
 
     name = names.first
     return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
-    return unless name.unescaped == read.name.to_s
+    # A wrapper can transform the replacement before returning it. Only
+    # check the replaced method's result, never the wrapper's caller.
+    read_key = key
+    indirect = name.unescaped != read.name.to_s
+    if indirect
+      return unless local && !consumer && !read.arguments && values.one? && block_given?
+
+      key = "::#{owner}##{name.unescaped}"
+    end
+    claim = claims[[key, "result", nil]] unless consumer
+    return unless claim
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
-    return unless stub_declarations?(sites, required + calls.map { |call| [call, key] })
+    return unless stub_declarations?(sites, required + calls.map { |call| [call, read_key] })
+    return if indirect && !yield("::#{owner}", read.name, name.unescaped)
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
       value = values.fetch(index)
@@ -1752,7 +1761,7 @@ module CheckHand
         # A result and the parameter it flows into can both need review.
         reviews = []
         reviews << stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
-        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [], &forward)
         reviews.compact
       end
     end
