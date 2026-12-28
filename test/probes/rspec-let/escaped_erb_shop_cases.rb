@@ -13,6 +13,7 @@ SHOP = {
     "app/models/state_override.rb" => "module StateOverride\n  def status = 17\nend\n",
     "app/models/indirect_override.rb" => <<~RUBY,
       module IndirectOverride
+        def self.replace(group) = group.let(:count) { 17 }
         def self.install(copy) = copy.class.let(:count) { 17 }
         CHANGE = ->(x) { x.extend Enumerable }
         MORE = proc { |x| class << x; include Enumerable; end }

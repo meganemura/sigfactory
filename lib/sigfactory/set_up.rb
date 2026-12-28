@@ -62,7 +62,7 @@ module Sigfactory
     def self.helper_sources(texts)
       # ERB can be evaluated on a different receiver outside the view.
       # Keep all sources together when a caller selects the binding.
-      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel|ExampleGroup|to_proc)\b/) }
+      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding|Object|BasicObject|Kernel|ObjectSpace|ExampleGroup|TracePoint|to_proc|current_example|example_group|each_object)\b/) }
       # A replacement sent indirectly in application code may run before
       # a let is read. The direct mock matcher cannot resolve these calls.
       return texts.values if texts.any? do |_, text|
@@ -71,7 +71,7 @@ module Sigfactory
 
       texts.each do |path, text|
         return texts.values if path.start_with?("spec/") && !plain_examples?(text)
-        return texts.values if !path.start_with?("spec/") && text.match?(/\bRSpec\b/)
+        return texts.values if !path.start_with?("spec/") && text.match?(/\b(?:RSpec|let|shared_context|shared_examples)\b/)
         next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|instance_method|public_instance_method|extend|include|prepend)\b/)
 
         tree = Trees.of(text)

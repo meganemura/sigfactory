@@ -73,7 +73,8 @@ class SetUpTest < Minitest::Test
     indirect = { "app/views/show.html.erb" => "<p>Did you receive it?</p>",
                  "app/models/parcel.rb" => "def change_status = send(:define_singleton_method, :status) { 17 }" }
     assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
-    ["class RSpec::Core::ExampleGroup; end", "def change = extend Enumerable", "def change = extend ::Enumerable",
+    ["ObjectSpace.each_object(Class) { |g| g.let(:status) { 17 } }",
+     "framework.current_example.example_group.let(:status) { 17 }", "class RSpec::Core::ExampleGroup; end", "def change = extend Enumerable", "def change = extend ::Enumerable",
      "singleton_class.method(:attr_reader).call(:status)", "class Object; def change = 17; end"].each do |code|
       indirect["app/models/parcel.rb"] = code
       assert_equal indirect.values, Sigfactory::SetUp.helper_sources(indirect)
