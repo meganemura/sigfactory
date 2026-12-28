@@ -191,6 +191,7 @@ Brings the facts and signatures up to date, then type checks the app with its `S
 When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the baseline and prints how many were hidden: `3 diagnostics (84 in the baseline)`.
 
 - A diagnostic sigfactory rewrote is always printed, but for a read before the record is saved (kind `unsaved_read`), which the baseline holds.
+- Unchecked code (below) is always printed too. So `check` can print diagnostics right after `baseline`, and says how many of them the baseline cannot hold: `2 diagnostics (84 in the baseline; 2 cannot go in it)`.
 - When a file has more occurrences of a diagnostic than the baseline holds, the last ones in the file are printed.
 - When the baseline holds a diagnostic that no longer occurs, or occurs fewer times, `check` prints how many and `run sigfactory baseline` on stderr, and does not fail.
 - With a `PATH` argument, it judges the baseline for those files only: a run that did not check a file cannot know whether its entries still occur.
@@ -198,7 +199,7 @@ When `.sigfactory/baseline.json` exists, `check` hides the diagnostics in the ba
 ### Additional checks
 
 - **Untyped calls (`Sigfactory::UntypedCall`).** With a baseline, each call whose receiver Steep types as `untyped` is reported as a warning: ``path:line:column: [warning] Steep cannot check the call to `METHOD`: its receiver is untyped``. Steep checks neither the method nor the arguments of such a call. The baseline records how many of these each file has per method, so new code cannot add one unnoticed, and a call that becomes typed makes the baseline stale. These are all the calls Steep cannot check (as `steep stats` counts them); `sigfactory unchecked` lists only the query calls among them, and why.
-- **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on.
+- **Unchecked code (`Sigfactory::NotChecked`, kind `not_checked`).** Code that Steep did not check is always reported as an error, regardless of `Steepfile` settings, and never goes into the baseline. Steep reports this as a hint or not at all, so a run could otherwise look clean where nothing was checked: a file that does not parse, a file Steep stopped on (one wrong `@type` annotation is enough), and a node Steep raised an error on. The message names the checker that ran, `scarp` or `Steep`.
 - **False application signatures (`Sigfactory::FalseSignature`).** Claims in the app's own signature files that the booted app denies are reported as errors at the place the signature writes them. See [Where the app's own signatures are wrong](../diagnostics/README.md#where-the-apps-own-signatures-are-wrong). They have no kind, so the baseline holds them like any other unrewritten diagnostic, and fixing a signature makes the baseline stale. Passing a signature file path selects its findings.
 
 ### What the last line says

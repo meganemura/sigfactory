@@ -3229,7 +3229,12 @@ module Sigfactory
     #: (Baseline::Result, shelf: bool) -> String
     def summary(result, shelf:)
       printed = count(result.printed.size, "diagnostic")
-      shelf ? "#{printed} (#{result.hidden} in the baseline)" : printed
+      return printed unless shelf
+
+      # Without the number, a run right after `baseline` looks as if the
+      # command had failed to record what it still prints.
+      kept_out = result.printed.count { !Baseline.holds?(_1) }
+      "#{printed} (#{result.hidden} in the baseline#{"; #{kept_out} cannot go in it" unless kept_out.zero?})"
     end
 
     # @rbs number: Integer

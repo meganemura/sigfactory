@@ -945,20 +945,29 @@ class CheckTest < Minitest::Test
     ], Probe.check(ruby, rbs: rbs, untyped: true).map(&:to_s).sort
   end
 
+  # sigfactory's skeleton can say only untyped for the element, and RBS would
+  # read that line in place of the argument the app wrote.
+  def test_a_generic_module_that_a_signature_mixes_in_keeps_its_argument
+    ruby = "class Basket\n  include Enumerable\n  def each\n    yield Order.new\n  end\n  def numbers = map { _1.nmae }\nend\n"
+    rbs = "class Basket\n  include Enumerable[::Order]\nend\n"
+    assert_equal ["Ruby::NoMethod"], Probe.check(ruby, rbs: rbs, outlined: true).map(&:id)
+  end
+
   # Steep reports code it did not check at a severity its defaults hide,
   # or not at all, so a run looks clean where nothing was checked.
   def test_code_steep_did_not_check_is_an_error_that_never_goes_on_the_shelf
     stopped = Probe.check("class Probe\n  define_method(:run) { super() }\nend\n", rbs: "class Probe\nend\n")
+    checker = Sigfactory::ScarpProject.available? ? "scarp" : "Steep"
     assert_equal [{
       path: "app/probe.rb", line: 2, column: 24, severity: "error", id: "Sigfactory::NotChecked",
-      message: "Steep stopped on this code, so it is not checked: UnexpectedError: (RuntimeError)", kind: "not_checked"
+      message: "#{checker} stopped on this code, so it is not checked: UnexpectedError: (RuntimeError)", kind: "not_checked"
     }], stopped.map(&:to_h)
     assert_equal [], Sigfactory::Baseline.of(stopped).entries
 
     annotated = "class Probe\n  def run\n    # @type var x: Strin[\n    x = 1\n  end\nend\n"
-    assert_equal ["app/probe.rb:1:0: [error] Steep stopped on this file, so none of it is checked"],
+    assert_equal ["app/probe.rb:1:0: [error] #{checker} stopped on this file, so none of it is checked"],
                  Probe.check(annotated, rbs: "class Probe\n  def run: () -> untyped\nend\n").map(&:to_s)
-    assert_equal ["app/probe.rb:2:9: [error] Steep cannot parse this file, so none of it is checked: SyntaxError: unexpected end-of-input, assuming it is closing the parent top level context"],
+    assert_equal ["app/probe.rb:2:9: [error] #{checker} cannot parse this file, so none of it is checked: SyntaxError: unexpected end-of-input, assuming it is closing the parent top level context"],
                  Probe.check("class Probe\n  def run\n", rbs: "class Probe\nend\n").map(&:to_s)
   end
   # A call on a union of models weighs only the arms of one column at a
