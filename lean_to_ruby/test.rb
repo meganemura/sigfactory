@@ -27,3 +27,13 @@ begin
 rescue LeanToRuby::Unsupported
   puts "34 matches and one expected rejection"
 end
+
+# Two missing arguments used to shadow the supplied arg_1.
+partial = [
+  ["Shop.first", [[1, "x"], [2, "y"], [3, "z"]], ["return", 1]],
+  ["Shop.bind", [[4, "arg"]], ["let", 5, "closure", ["call", "Shop.first", [4]], ["return", 5]]]
+]
+source = LeanToRuby::Graph.new("Shop", [], partial).generate("Capture")
+scope = Module.new
+scope.module_eval(source)
+raise "partial application captured a local" unless scope::Capture.bind(9).call(1, 2) == 9

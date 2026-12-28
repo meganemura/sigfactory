@@ -174,7 +174,15 @@ module LeanToRuby
         if @names.key?(fn)
           missing = @decls.fetch(fn).first.size - ids.size
           raise Unsupported, fn if missing.negative?
-          extra = Array.new(missing) { "arg_#{_1}" }
+          # A supplied operand may itself be a local named arg_1. Do not
+          # shadow it with a parameter of the partially applied function.
+          extra = []
+          index = 0
+          while extra.length < missing
+            name = "arg_#{index}"
+            extra << name unless @env.value?(name)
+            index += 1
+          end
           call = "#{@names.fetch(fn)}(#{(values + extra).join(", ")})"
           missing.zero? ? call : "->(#{extra.join(", ")}) { #{call} }"
         elsif @constructors.key?(fn)
