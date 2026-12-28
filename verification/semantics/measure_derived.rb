@@ -42,6 +42,7 @@ module MeasureDerived
   def run(mode)
     events = []
     unreadable = []
+    captured = []
     hook = Module.new do
       define_method(:collect) do |variables, methods, texts|
         if mode == "off"
@@ -51,30 +52,26 @@ module MeasureDerived
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         rows = super(variables, methods, texts)
         events.concat MeasureDerived.summarize(rows, [], Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+        if mode == "matrix"
+          rails_generated, site_types = captured.fetch(0)
+          named = %w[H_lib_ivar_frame H_lib_block_self H_rails_generated]
+          unreadable << Unreadable.count(texts)
+          unreadable << Unreadable.count(texts, hypotheses: named, rails_generated:)
+          [named, named + ["H_checker_site"]].each do |gamma|
+            started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            sites = gamma.include?("H_checker_site") ? MeasureDerived.sites_for(texts, site_types) : {}
+            conditional = super(variables, methods, texts, hypotheses: gamma, rails_generated:, sites:)
+            events.concat MeasureDerived.summarize(conditional, gamma, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
+          end
+        end
         rows
       end
     end
     Sigfactory::CoreObservations.singleton_class.prepend(hook)
     if mode == "matrix"
-      ENV["SIGFACTORY_CORE_IVAR"] = ENV["SIGFACTORY_CORE_RESULTS"] = "1"
-      captured = []
-      Sigfactory::CoreIvar.singleton_class.define_method(:gate) do |variables, _texts, **_options|
-        captured << variables
-        variables
-      end
-      Sigfactory::CoreResults.singleton_class.define_method(:gate) do |methods, texts, rails_generated:, site_types:, **_options|
-        named = %w[H_lib_ivar_frame H_lib_block_self H_rails_generated]
-        unreadable << Unreadable.count(texts)
-        unreadable << Unreadable.count(texts, hypotheses: named, rails_generated:)
-        [named, named + ["H_checker_site"]].each do |gamma|
-          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-          sites = gamma.include?("H_checker_site") ? MeasureDerived.sites_for(texts, site_types) : {}
-          # Call the original entry to avoid counting the matrix as another default pass.
-          rows = Sigfactory::CoreObservations.method(:collect).super_method.call(
-            captured.fetch(0), methods, texts, hypotheses: gamma, rails_generated:, sites:
-          )
-          events.concat MeasureDerived.summarize(rows, gamma, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started)
-        end
+      ENV["SIGFACTORY_CORE_RESULTS"] = "1"
+      Sigfactory::CoreResults.singleton_class.define_method(:gate) do |methods, _texts, rails_generated:, site_types:, **_options|
+        captured << [rails_generated, site_types]
         methods
       end
     end
