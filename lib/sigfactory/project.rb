@@ -1010,7 +1010,7 @@ module Sigfactory
     #: (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
     def constructor_helpers(facts, workspace, texts)
       files = texts.select { |path, text| path.start_with?("test/") && text.include?(".new") }
-      candidates = files.transform_values { SetUp.constructors(_1) }.reject { |_, rows| rows.empty? }
+      candidates = files.transform_values { SetUp.helper_values(_1) }.reject { |_, rows| rows.empty? }
       specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") && (text.include?("create") || text.include?(".new")) }
                    .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
       literals = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") }
@@ -1019,6 +1019,7 @@ module Sigfactory
 
       sources = workspace.other_texts([])
       all = sources.merge(texts)
+      helper_sources = SetUp.helper_sources(sources)
       changes = {} #: Hash[String, String]
       unless specs.empty? && literals.empty?
         overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
@@ -1029,7 +1030,7 @@ module Sigfactory
 
           if (literal = literals.dig(path, line))
             owner = group.delete_prefix("::")
-            next if SetUp.helper_stubbed?(sources.values, name, owner, rspec: true, constructor: false)
+            next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec: true, constructor: false)
 
             signature = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
             original = changes[signature] || yield(signature)
@@ -1075,7 +1076,7 @@ module Sigfactory
           else
             target = call.receiver&.slice or next
             next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
-            next if SetUp.helper_stubbed?(sources.values, name, target, rspec:)
+            next if SetUp.helper_stubbed?(helper_sources, name, target, rspec:)
             next unless site["receiver_type"] == "singleton(::#{target})"
             next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
             next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
