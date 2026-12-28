@@ -6,6 +6,7 @@ description: Independently decide CLEAR or HOLD for an exact PR revision, includ
 ## Outcome
 
 Deliver a decision for one full head SHA against one base. Record hypotheses, cases, controls, actual values, inferred results, configuration and untested areas. Return the minimal witness on HOLD and retest a replacement SHA.
+Record the decision with `ruby bin/lane clear SHA --note TEXT` or `hold SHA --note TEXT`, with the full SHA and invented names only: the comment is public. Merging and the follow-up reviews read it there, and a CLEAR replaces the soundness review after the merge, so it must cover what that review would.
 
 ## Evidence
 
@@ -17,7 +18,7 @@ Follow [application and disclosure rules](../../../AGENTS.md#visibility). Never 
 
 ## Start
 
-Read `test/probes/README.md`, `bin/probe` and `test/leaks_test.rb` for leak cases. Resolve the head with `gh pr view NUMBER --json headRefOid,baseRefOid`.
+Read `test/probes/README.md`, `bin/probe` and `test/leaks_test.rb` for leak cases. `ruby bin/lane NUMBER` gives the head and says whether it needs a verdict at all. Skip a light change.
 
 ## Traps
 

@@ -9,7 +9,11 @@ Give a ready or blocked decision for the current head and record the evidence. W
 
 ## Evidence
 
-Inspect the author, diff, ordering and latest verdicts for the full head from `gh pr view NUMBER --json headRefOid,mergeable,reviewDecision`. Require all independent clearances for that SHA, no later holds and a successful CI passed gate in `gh pr checks NUMBER`. Account for every job.
+Run `ruby bin/lane NUMBER` from a checkout of main. It names the lane, the verdict on the exact head and a red main.
+
+- Light: a successful CI passed gate for that head is enough. Land it at once and ask for no verdict.
+- Judged: also require its CLEAR with no later HOLD (exit 0). Inspect the author, the diff and the ordering, and account for every job.
+
 For batches, verify each cleared head with `git merge-base --is-ancestor HEAD_SHA BATCH_SHA` (exit zero). After landing, repeat against freshly fetched `origin/main` for the merge and each head. Compare coverage on fixed inputs where applicable.
 
 ## Constraints
@@ -30,43 +34,19 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 - A green run can use a stale base. Find the tested merge SHA in the checkout log. Compare its tree with the intended result and its first parent with current main. Resolve drift and verify the combined changes before landing.
 - Changes to shipped contracts can alter the exact assumption count even when they touch different files. With the Shop bundle installed, check the proposed merge with `SIGFACTORY_FIXTURE=required bundle exec ruby bin/test test/shop_test.rb -n /test_check_counts_the_reads/`. Confirm the test ran. If the count changes, compare the individual entries from `sigfactory assumed` on both revisions before updating the expectation. Keep the exact assertion.
 
-## Ordering simultaneous changes
+## After landing
 
-When several ordinary changes to the generator are ready together, prefer one
-whose probe archives Reviews can reuse on the resulting main. Keep urgent
-fixes first. Never wait for archives, rerun CI for a match or skip any check.
-
-Use Bash from a full checkout with a freshly fetched `origin/main`. Pass
-`probe_archives` the reviewed full head SHA and its successful CI run ID.
-It counts matching archive names without downloading or executing PR code.
-
-```bash
-probe_archives() (
-  set -euo pipefail
-  [[ $1 =~ ^[0-9a-f]{40}$ && $2 =~ ^[0-9]+$ ]] || exit 1
-  run="repos/meganemura/sigfactory/actions/runs/$2"
-  gh api "$run" | jq -e --arg head "$1" '
-    .event == "pull_request" and .path == ".github/workflows/ci.yml"
-    and .head_sha == $head and .repository.id != null
-    and .head_repository.id == .repository.id
-    and .conclusion == "success"' >/dev/null || exit 1
-  base=$(git rev-parse origin/main) || exit 1
-  tree=$(git merge-tree --write-tree "$base" "$1") || exit 1
-  # Match hashFiles for one file and the tree key in reviews.yml.
-  probe=$(git show "$tree:bin/probe" | openssl dgst -sha256 -binary | sha256sum | cut -d' ' -f1) || exit 1
-  inputs=$(git rev-parse "$tree:lib" "$tree:exe" "$tree:Gemfile.lock" | sha256sum | cut -c1-16) || exit 1
-  gh api --paginate "$run/artifacts?per_page=100" |
-    jq -es --arg prefix "probe-rows-$probe-$inputs-" --arg base "$base" '
-      select(length > 0) |
-      [.[].artifacts[] | select(.expired == false) | .name] as $names |
-      {base: $base, archives: ([range(20) | ($prefix + tostring) as $name |
-        select($names | index($name))] | length)}'
-)
-```
-
-A conflict, command failure or changed base leaves the comparison unknown.
-Twenty archives can still be partial. Only `bin/probe` checks each row,
-and Reviews runs the missing cases. Follow the usual order on a tie.
+- Look at the CI run of the push to main. Reviews runs once for all merges
+  since its last run, so its result can arrive for several at once.
+- When main is red, `bin/lane` names the last green commit and the first
+  red run. Find the cause among the merges between them and open its revert
+  at once. Do not wait for a repair, and do not stop other merges.
+- A clean `git revert -m 1` of one merge brings back code that was on main,
+  so it lands on green CI alone, though `bin/lane` calls it judged. A revert
+  with conflicts, or one with anything added, needs its verdict.
+- The change comes back as a new pull request with its own verdict. Ask it
+  for what makes that class of mistake impossible, or seen before the
+  merge, as a rule or a check. A repair of the one place is not enough.
 
 ## After a history rewrite
 
