@@ -248,6 +248,10 @@ module Sigfactory
     # : () -> String
     def environment: () -> String
 
+    # Whether the root is a Rails app, which sigfactory starts to read it.
+    # : () -> bool
+    def rails?: () -> bool
+
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
     # : () -> String?

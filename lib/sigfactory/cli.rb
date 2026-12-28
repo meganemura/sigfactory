@@ -21,6 +21,7 @@ require_relative "change"
 require_relative "leaks"
 require_relative "patched_signatures"
 require_relative "patch_leaks"
+require_relative "permission"
 require_relative "reached_calls"
 require_relative "refusals/handed_nils"
 require_relative "refusals/module_self"
@@ -81,6 +82,8 @@ module Sigfactory
   class CLI
     USAGE = <<~TEXT #: String
       usage: sigfactory init
+             sigfactory allow
+             sigfactory disallow
              sigfactory facts [--json]
              sigfactory rbs [--since REF | --preview]
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
@@ -94,6 +97,9 @@ module Sigfactory
              sigfactory checked [--frozen] DIR
     TEXT
 
+    COMMANDS = %w[init allow disallow facts rbs check baseline unchecked untyped assumed stats templates checked].freeze #: Array[String]
+
+    # @rbs @in: IO
     # @rbs @out: IO
     # @rbs @err: IO
     # @rbs @workspace: Workspace
@@ -128,8 +134,10 @@ module Sigfactory
     # @rbs stderr: IO
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
-    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped) #: void
+    # @rbs stdin: IO
+    def initialize(stdout: $stdout, stderr: $stderr, root: Dir.pwd, contracts: Contracts.shipped, stdin: $stdin) #: void
       @entry_checks = []
+      @in = stdin
       @out = stdout
       @err = stderr
       @workspace = Workspace.new(root, contracts: contracts)
@@ -170,6 +178,10 @@ module Sigfactory
       return usage if ref && options[:preview]
       return usage unless paths.empty? || %w[check unchecked assumed stats].include?(command) || (%w[templates checked].include?(command) && paths.size == 1)
 
+      return usage unless command && COMMANDS.include?(command)
+      return command == "allow" ? allow : disallow if %w[allow disallow].include?(command)
+      return 2 unless permitted?
+
       renamed
       case command
       when "init" then init
@@ -194,8 +206,7 @@ module Sigfactory
         options[:leaks] ? leaks(paths, json: options.fetch(:json)) : assumed(paths, json: options.fetch(:json))
       when "stats" then stats(paths, json: options.fetch(:json), frozen: options.fetch(:frozen), evidence: evidence)
       when "templates" then templates(paths.fetch(0), compiled: true)
-      when "checked" then templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
-      else usage
+      else templates(paths.fetch(0), compiled: false, frozen: options.fetch(:frozen))
       end
     rescue OptionParser::ParseError => e
       @err.puts "sigfactory: #{e.message}"
@@ -261,6 +272,80 @@ module Sigfactory
     attr_writer :round_checks #: ScarpProject::reports?
 
     private
+
+    # Whether this command may run the app's code, asked before any of it
+    # runs: a command that finds its facts up to date starts no app, but it
+    # still runs the Steepfile, which is Ruby. A plain project is not asked
+    # about, since sigfactory starts nothing there and reads it as text.
+    #: () -> bool
+    def permitted?
+      return true unless @workspace.rails?
+
+      permission = Permission.new(@workspace.root)
+      return true if permission.given?
+
+      @err.puts <<~TEXT
+        sigfactory is not allowed to run this app on this computer yet:
+
+          #{permission.root}
+
+        To read the models, sigfactory starts the app with bin/rails runner. What the app
+        runs when it starts then runs here with your rights: its initializers, its gems,
+        its Steepfile. Allow it only if you trust the code in this folder.
+
+      TEXT
+      unless @in.tty? && @err.tty?
+        @err.puts <<~TEXT
+          sigfactory has started nothing. To allow this folder, once:
+            bundle exec sigfactory allow
+          In CI or a container, set #{Permission::VARIABLE}=1 for the job.
+          If you are a coding agent, ask the person you work for first.
+        TEXT
+        return false
+      end
+
+      @err.print "sigfactory asks once for each folder and its git worktrees. Allow it? [y/N] "
+      unless @in.gets.to_s.strip.match?(/\Ay(es)?\z/i)
+        @err.puts "sigfactory has started nothing."
+        return false
+      end
+      keep(permission)
+    end
+
+    # @rbs permission: Permission
+    #: (Permission) -> bool
+    def keep(permission)
+      permission.give
+      @err.puts "sigfactory: allowed #{permission.place} and its git worktrees (sigfactory disallow takes it back)"
+      true
+    rescue Permission::Unkept => e
+      @err.puts "sigfactory: the permission cannot be kept (#{e.message}); set #{Permission::VARIABLE}=1 instead"
+      false
+    end
+
+    #: () -> Integer
+    def allow
+      if @workspace.rails?
+        keep(Permission.new(@workspace.root)) ? 0 : 1
+      elsif (reason = @workspace.unbootable)
+        @err.puts "sigfactory: #{reason}"
+        1
+      else
+        @err.puts "sigfactory: a gem needs no permission: sigfactory reads its code as text and starts nothing"
+        0
+      end
+    end
+
+    # Takes back the record of any folder, also one whose app is gone.
+    #: () -> Integer
+    def disallow
+      permission = Permission.new(@workspace.root)
+      @err.puts "sigfactory: #{permission.take_back ? "no longer allowed" : "was not allowed"}: #{permission.place}"
+      0
+    rescue Permission::Unkept => e
+      @err.puts "sigfactory: #{e.message}"
+      1
+    end
 
     # Says what to write where the config sets a switch by an old name. It
     # goes to stderr: the old name still works, and the output stays as is.

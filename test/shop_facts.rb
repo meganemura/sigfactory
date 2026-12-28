@@ -146,7 +146,7 @@ module ShopFacts
 
   # A switch of the caller's changes no facts that the tests share.
   def self.run(dir, command)
-    plain = ENV.keys.grep(/\ASIGFACTORY_/).to_h { [_1, nil] }
+    plain = ENV.keys.grep(/\ASIGFACTORY_/).to_h { [_1, nil] }.merge("SIGFACTORY_ALLOW_BOOT" => "1")
     output, status = Open3.capture2e(plain, RbConfig.ruby, "-I", File.join(sigfactory, "lib"), File.join(sigfactory, "exe/sigfactory"), command, chdir: dir)
     raise "sigfactory #{command} failed in the shop:\n#{output}" unless status.success?
   end

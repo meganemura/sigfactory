@@ -67,6 +67,10 @@ bundle install
 bundle exec sigfactory init
 ```
 
+アプリで最初に実行したコマンドは、すぐにはアプリを起動しません。
+アプリを起動すると、そのコードが手元のコンピュータで動くため、sigfactory は[起動してよいかをフォルダごとに一度だけ尋ねます](docs/commands/README.ja.md#sigfactory-allow-と-sigfactory-disallow)。
+コーディングエージェントには答える端末がないので、アプリを信頼できると判断したら `bundle exec sigfactory allow` を一度実行しておいてください。
+
 sigfactory は RBS コレクションなしでも動作します。
 Rails や他の gem のシグネチャは、起動したアプリから構造を読み取って生成し、型が分からない箇所を `untyped` にします。
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
@@ -77,7 +81,7 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 `sig/sigfactory/` のシグネチャは git にコミットします。
 これにより、エディタやコーディングエージェント、Steep 単体でもアプリを起動せずに型を参照でき、型の変化も差分で確認できます。
 
-CI では `RAILS_ENV=development bundle exec sigfactory check --frozen` を実行します。
+CI では `SIGFACTORY_ALLOW_BOOT=1 RAILS_ENV=development bundle exec sigfactory check --frozen` を実行します。
 アプリのテストと同じようにアプリを起動して facts を読み取り、シグネチャは書き換えません。
 実行時の `RAILS_ENV` は `sigfactory rbs` を実行するときと同じにします（指定しなければ `development` です）。
 `RAILS_ENV=test` ではルートや gem の構成が変わり、生成されるシグネチャも変わってしまうためです。
@@ -273,6 +277,7 @@ sigfactory は検査対象ファイルで定義されているクラスとモジ
 | コマンド | 説明 |
 | --- | --- |
 | `sigfactory init` | `Steepfile`、`config/sigfactory.rb`、facts、RBS、`.sigfactory/baseline.json` をまとめて準備する |
+| `sigfactory allow` | このフォルダのアプリの起動を許可する（一度だけ）。`sigfactory disallow` で取り消す |
 | `sigfactory rbs` | facts とアプリ自身の RBS から `sig/sigfactory/` を生成する（入力が変わったときだけアプリを起動）。自分で書いた RBS はこのディレクトリの外に置く。中にあると sigfactory は削除せず停止する |
 | `sigfactory check [PATH ...]` | facts と RBS を更新し、Steep で型検査する（`--json`、`--frozen`、`--no-baseline`） |
 | `sigfactory baseline` | 既存の診断と `untyped` 呼び出しを `.sigfactory/baseline.json` に記録する |

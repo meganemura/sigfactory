@@ -106,7 +106,7 @@ module ProbeTool
   CACHE = ENV["SIGFACTORY_PROBE_CACHE"] || File.join(Dir.home, ".cache/sigfactory/probe")
   # The switches the run takes from the environment change its rows as those
   # of --env do. The tool's own settings and the paths of a run do not.
-  SWITCHES = ENV.select { |name, _| name.start_with?("SIGFACTORY_") && !name.start_with?("SIGFACTORY_PROBE", "SIGFACTORY_TEST") }.sort
+  SWITCHES = ENV.select { |name, _| name.start_with?("SIGFACTORY_") && !name.start_with?("SIGFACTORY_PROBE", "SIGFACTORY_TEST", "SIGFACTORY_ALLOW_BOOT") }.sort
 
   # What a cached row stands on: the trees of the code that writes the
   # types and the lock that pins the checkers, so main moving by a test or

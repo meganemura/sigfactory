@@ -6,6 +6,10 @@ module Sigfactory
   class CLI
     USAGE: String
 
+    COMMANDS: Array[String]
+
+    @in: IO
+
     @out: IO
 
     @err: IO
@@ -63,7 +67,8 @@ module Sigfactory
     # @rbs stderr: IO
     # @rbs root: String
     # @rbs contracts: Array[Contracts::Contract]
-    def initialize: (?stdout: IO, ?stderr: IO, ?root: String, ?contracts: Array[Contracts::Contract]) -> void
+    # @rbs stdin: IO
+    def initialize: (?stdout: IO, ?stderr: IO, ?root: String, ?contracts: Array[Contracts::Contract], ?stdin: IO) -> void
 
     # @rbs argv: Array[String]
     # : (Array[String]) -> Integer
@@ -78,6 +83,24 @@ module Sigfactory
     attr_writer round_checks: ScarpProject::reports?
 
     private
+
+    # Whether this command may run the app's code, asked before any of it
+    # runs: a command that finds its facts up to date starts no app, but it
+    # still runs the Steepfile, which is Ruby. A plain project is not asked
+    # about, since sigfactory starts nothing there and reads it as text.
+    # : () -> bool
+    def permitted?: () -> bool
+
+    # @rbs permission: Permission
+    # : (Permission) -> bool
+    def keep: (Permission) -> bool
+
+    # : () -> Integer
+    def allow: () -> Integer
+
+    # Takes back the record of any folder, also one whose app is gone.
+    # : () -> Integer
+    def disallow: () -> Integer
 
     # Says what to write where the config sets a switch by an old name. It
     # goes to stderr: the old name still works, and the output stays as is.

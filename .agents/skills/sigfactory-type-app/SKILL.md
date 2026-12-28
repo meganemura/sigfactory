@@ -53,6 +53,8 @@ about one run of the suite and names the declarations that a real value breaks, 
 ## Constraints
 
 Before timing, prepare gems, caches and the database in a disposable copy. Leave the original untouched.
+In the disposable copy run `bundle exec sigfactory allow` once: each copy is a folder of its own. The person must have
+said that the app may run; never allow one that they did not name.
 [Candidate](source-review.md) · A summary hid `&.`. While leak analysis runs, recheck
 operators, branches and callers in the original source. Start with new diagnostics.
 Keep repairs outside the frozen copy. Read source and callers directly in the authorized private workspace.

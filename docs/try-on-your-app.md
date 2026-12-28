@@ -22,6 +22,7 @@ the tool and required checker changes in this copy. Record and freeze those vers
 Put $src/exe on PATH. Verify bundle info sigfactory --path resolves to $src.
 Use an existing RBS collection if configured. Load and verify the schema in the
 disposable test database before running bundle exec sigfactory init for a new setup.
+By pasting this I allow sigfactory to start the app in this copy: run bundle exec sigfactory allow there.
 If setup fails, report the blocker and elapsed time privately and clean up.
 
 Follow $src/.agents/skills/sigfactory-type-app/SKILL.md with its stage and ETA updates.

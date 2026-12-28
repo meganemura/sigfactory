@@ -39,6 +39,8 @@ constant types separately.
    sigfactory revision and checker.
    Boot in the test environment. Use a disposable offline
    environment with no secrets and prefetch the locked dependencies first.
+   Run `bundle exec sigfactory allow` once in the copy, or set
+   `SIGFACTORY_ALLOW_BOOT=1` in the container.
    Keep temporary gem caches and extra source checkouts outside the app.
    Bundler can copy a local dependency's source into the project, where
    sigfactory may read its Ruby files as part of the app.

@@ -73,5 +73,5 @@ bundle "_${bundler}_" install --quiet
 bundle "_${bundler}_" exec bin/rails db:create db:schema:load > /dev/null
 # init installs no collection, so one this run asked for is installed here.
 if [ -e rbs_collection.yaml ]; then bundle "_${bundler}_" exec rbs collection install; fi
-bundle "_${bundler}_" exec sigfactory init
+SIGFACTORY_ALLOW_BOOT=1 bundle "_${bundler}_" exec sigfactory init
 bundle "_${bundler}_" exec scarp stats --format=csv > "$out"
