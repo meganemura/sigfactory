@@ -1277,16 +1277,33 @@ module CheckHand
     else
       claim = claims[[key, "result", nil]] or return
     end
-    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.block && !setup.safe_navigation?
+    return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.safe_navigation?
     entry = setup.receiver
     return unless entry.is_a?(Prism::CallNode) && %i[allow expect].include?(entry.name) && !entry.receiver && !entry.block &&
                   entry.arguments&.arguments&.map(&:slice) == [target.slice]
     args = setup.arguments&.arguments
     return unless args&.one?
     action = args.first
-    return unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.block && !action.safe_navigation?
-    values = action.arguments&.arguments
-    return unless values && !values.empty?
+    return unless action.is_a?(Prism::CallNode) && !action.safe_navigation?
+    if action.name == :receive
+      # Braces bind to receive, while do/end binds to the outer to.
+      return if action.block && setup.block
+
+      block = action.block || setup.block
+      return unless block.is_a?(Prism::BlockNode) && !block.parameters && block.body.is_a?(Prism::StatementsNode)
+
+      values = block.body.body
+      return unless values.one? && stub_value(values.first)
+
+      receive = action
+    else
+      return unless action.name == :and_return && !action.block && !setup.block
+
+      values = action.arguments&.arguments
+      return unless values && !values.empty?
+
+      receive = action.receiver
+    end
     # A sequence advances only across consecutive identical sends.
     # Never report an unused later value or evaluate a dynamic argument.
     calls = [read]
@@ -1303,7 +1320,11 @@ module CheckHand
     # simple literals, and require the same ones for a constrained stub.
     given = read.arguments&.arguments || []
     return unless given.all? { stub_literal?(_1) }
-    receive = action.receiver
+    if receive.is_a?(Prism::CallNode) && receive.name == :once
+      return unless entry.name == :expect && values.one? && !receive.arguments && !receive.block && !receive.safe_navigation?
+
+      receive = receive.receiver
+    end
     if receive.is_a?(Prism::CallNode) && receive.name == :with
       return if receive.block || receive.safe_navigation? || given.empty?
       expected = receive.arguments&.arguments
@@ -1311,7 +1332,7 @@ module CheckHand
 
       receive = receive.receiver
     end
-    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
+    return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
     names = receive.arguments&.arguments
     return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
@@ -1380,7 +1401,6 @@ module CheckHand
         argument = stub_argument(value)
         if argument.is_a?(Prism::CallNode)
           # A computed receiver can change the stub before arguments run.
-          next unless value.receiver.is_a?(Prism::ConstantReadNode) || value.receiver.is_a?(Prism::ConstantPathNode)
           next unless Sigfactory::Specs.constant(value.receiver)
 
           next stub_review(path, setup, argument, claims, sites, local, [], value) ||
@@ -1408,7 +1428,7 @@ module CheckHand
       written = Sigfactory::Project.literal_calls(text)
       if check_tests
         noted = example_text(dir, path, written)
-        stubs[path] = text if noted != written && !results.empty? && text.include?("and_return")
+        stubs[path] = text if noted != written && !results.empty? && text.include?("receive")
         written = noted
       end
       [path, written] unless written == text
