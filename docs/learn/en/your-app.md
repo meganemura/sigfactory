@@ -36,7 +36,9 @@ gem "sigfactory",
   require: false
 ```
 
-**Haru**: `init` also starts your app once.
+**Sora**: `init` stopped and asks me `[y/N]`.
+
+**Haru**: `init` starts your app once, and starting an app runs its code on your computer. sigfactory does that only in a folder you have allowed. It’s your own app, so answer `y`. It won’t ask again in this folder.
 
 **Sora**: It starts my app? I thought it only reads code.
 
@@ -130,6 +132,10 @@ $ bundle exec sigfactory check
 **Sora**: What does `--frozen` change?
 
 **Haru**: It never changes the RBS. It asks the app, as `check` does, and compares the RBS that you committed with what the app gives now.
+
+**Sora**: Who answers `y` in CI?
+
+**Haru**: Nobody can, so you set `SIGFACTORY_ALLOW_BOOT=1` for that job. CI runs your app’s tests anyway.
 
 **Sora**: What if I forget to commit the new RBS?
 

@@ -1,0 +1,55 @@
+# Generated from lib/sigfactory/permission.rb with RBS::Inline
+
+module Sigfactory
+  # Whether the person at this computer has let sigfactory run the code of
+  # the app in one folder. Reading the models starts the app, and a clone of
+  # someone else's app must not start because a command was typed in it. The
+  # answer is a file in the person's data folder and never one in the app,
+  # since whoever wrote the app could then have given it. It holds for the
+  # folder and not for its code: an app changes with every commit, and a
+  # question that comes each time is answered without reading it. It knows
+  # nothing of Rails, Bundler, or the commands.
+  class Permission
+    # Allows the runs of one environment, such as a CI job, and records
+    # nothing. No file that sigfactory reads from the app can set it.
+    VARIABLE: String
+
+    # The answer cannot be kept.
+    class Unkept < StandardError
+    end
+
+    attr_reader root: String
+
+    @env: Hash[String, String?]
+
+    # @rbs root: String
+    # @rbs env: Hash[String, String?]
+    def initialize: (String root, ?env: Hash[String, String?]) -> void
+
+    # : () -> bool
+    def given?: () -> bool
+
+    # : () -> void
+    def give: () -> void
+
+    # Whether there was a record to take back.
+    # : () -> bool
+    def take_back: () -> bool
+
+    private
+
+    # The path itself, so that a person can read which folders are allowed.
+    # : () -> String
+    def text: () -> String
+
+    # nil where the data folder lies in the app, as with a container whose
+    # home is the app's folder: a record there may have come with the app.
+    # : () -> String?
+    def record: () -> String?
+
+    # The path with the links of the part that exists followed.
+    # @rbs path: String
+    # : (String) -> String
+    def real: (String) -> String
+  end
+end

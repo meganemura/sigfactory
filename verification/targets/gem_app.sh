@@ -24,7 +24,8 @@ scarp=$(sed -n 's/^    scarp (\([0-9.]*\))$/\1/p' "$root/Gemfile.lock" | head -1
 cp -a "$booted" "$app"
 cd "$app"
 unset BUNDLE_GEMFILE BUNDLE_LOCKFILE
-export RAILS_ENV=test
+# run.sh has booted this pinned app already, and a copy is a new folder.
+export RAILS_ENV=test SIGFACTORY_ALLOW_BOOT=1
 printf '\ngem "sigfactory", path: "%s"\ngem "scarp", "%s", require: false\n' "$root" "$scarp" >> Gemfile
 bundle install --quiet
 if [[ $target == codetriage ]]; then
@@ -41,4 +42,4 @@ fi
 # that loads the gem, which a Ruby outside the bundle cannot find.
 scarp_dir=$(bundle exec ruby -e 'require "scarp/executable"; print File.dirname(Scarp.executable)')
 rbs_dir=$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("rbs").full_gem_path')
-printf 'export PATH=%q:"$PATH"\nexport SCARP_RBS_DIR=%q\nexport RAILS_ENV=test\n' "$scarp_dir" "$rbs_dir" > "$app.env"
+printf 'export PATH=%q:"$PATH"\nexport SCARP_RBS_DIR=%q\nexport RAILS_ENV=test SIGFACTORY_ALLOW_BOOT=1\n' "$scarp_dir" "$rbs_dir" > "$app.env"

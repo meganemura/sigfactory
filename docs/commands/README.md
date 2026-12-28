@@ -22,6 +22,24 @@ Every 30 seconds, `init` prints the current stage and elapsed time to standard e
 
 It ends with the files to commit and the two commands that matter from there. It exits 1 when it could not write the baseline, and 0 otherwise.
 
+## `sigfactory allow` and `sigfactory disallow`
+
+To read the models, sigfactory starts the app, so everything the app runs when it starts runs on your computer with your rights. sigfactory does this only in a folder that you have allowed. The first command in a Rails app says so and stops before it runs anything of the app, the `Steepfile` included:
+
+- At a terminal it asks `[y/N]`, and goes on when you answer `y`.
+- Anywhere else, as under a coding agent, it exits 2. Run `bundle exec sigfactory allow` once in the app's root, after you have decided to trust the app.
+- In CI or a container, set `SIGFACTORY_ALLOW_BOOT=1` for the job. No other value allows anything, and neither does `CI=true`.
+
+sigfactory asks once for each folder, and not again when the code, the gems, or sigfactory itself changes. It asks again in another folder, such as a second clone, a git worktree, or the same app after you moved it. `sigfactory disallow` takes the permission back.
+
+The permission is a file in `$XDG_DATA_HOME/sigfactory/allowed/`, or `~/.local/share/sigfactory/allowed/`, that holds the path of the folder. sigfactory never reads one from inside the app, since an app could then bring its own.
+
+What the permission does not cover:
+
+- Bundler runs the app's `Gemfile` before sigfactory starts, and `bundle install` may run code of its gems. In a clone you do not trust, run neither.
+- A folder stays allowed when you check out another branch there. To read a stranger's branch, use a clone of its own.
+- A gem with no `bin/rails` needs no permission, since sigfactory reads its code as text. Steep still runs its `Steepfile`.
+
 ## `sigfactory facts [--json]`
 
 Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--json` it also prints the facts to stdout. When the app does not boot, it prints the app's own error and one line explaining the failure, and exits 1.
@@ -146,6 +164,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RAILS_ENV: test
+      SIGFACTORY_ALLOW_BOOT: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -232,7 +251,7 @@ A method of a model that Rails does not run before the row is written is checked
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
 - `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
-- `--frozen` is for CI. It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
+- `--frozen` is for CI. The job sets [`SIGFACTORY_ALLOW_BOOT=1`](#sigfactory-allow-and-sigfactory-disallow). It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`
 

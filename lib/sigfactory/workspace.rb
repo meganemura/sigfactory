@@ -555,11 +555,15 @@ module Sigfactory
     #: () -> String
     def environment = [ENV["RAILS_ENV"], ENV["RACK_ENV"]].compact.reject(&:empty?).first || "development"
 
+    # Whether the root is a Rails app, which sigfactory starts to read it.
+    #: () -> bool
+    def rails? = File.file?(File.join(@root, "bin/rails"))
+
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
     #: () -> String?
     def unbootable
-      return nil if File.file?(File.join(@root, "bin/rails")) || plain?
+      return nil if rails? || plain?
 
       gemspecs = Dir.glob("*.gemspec", base: @root)
       if gemspecs.size > 1
@@ -573,7 +577,7 @@ module Sigfactory
     # bin/rails. sigfactory reads its code as text and runs none of it,
     # neither the project's own nor its gems'.
     #: () -> bool
-    def plain? = !File.file?(File.join(@root, "bin/rails")) && Dir.glob("*.gemspec", base: @root).size == 1
+    def plain? = !rails? && Dir.glob("*.gemspec", base: @root).size == 1
 
     # What the booted app says of the libraries that run its code, which
     # Assigned judges a block and a load of YAML by.

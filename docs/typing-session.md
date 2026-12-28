@@ -18,6 +18,8 @@ is present, even if you supply a name and version. Check the restored
 names against the ones you reviewed.
 
 Start with a disposable offline copy that already [runs sigfactory](../README.md#quick-start).
+Each copy is a new folder, so run `bundle exec sigfactory allow` once in
+it, after the person who owns the app has agreed to run it there.
 Pin the app revision, Ruby, dependencies, checker and test seed. Prefetch
 dependencies and keep gems and caches outside the project. Never copy a
 dependency's source into the app. Use the test environment with no secrets.

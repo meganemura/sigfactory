@@ -15,6 +15,10 @@ require_relative "accept" if ENV["SIGFACTORY_ACCEPT"]
 # ways a test reaches it: as files, as a booted app, or through exe/sigfactory.
 # The shop has no RBS collection, as an app has after `sigfactory init`;
 # Shop::Collection is the same shop with one.
+#
+# The shop is this repository's own code, and every copy lies in a folder of
+# its own, so each would be asked about again.
+ENV[Sigfactory::Permission::VARIABLE] = "1"
 module Shop
   DIR = File.expand_path("fixture/shop", __dir__)
   EXE = File.expand_path("../exe/sigfactory", __dir__)

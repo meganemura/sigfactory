@@ -52,11 +52,13 @@ bundle install
 bundle exec sigfactory init
 ```
 
+The first command in an app starts nothing: starting an app runs its code on your computer, so sigfactory [asks you once for each folder](docs/commands/README.md#sigfactory-allow-and-sigfactory-disallow) whether it may. A coding agent has no terminal to answer in, so run `bundle exec sigfactory allow` for it once you trust the app.
+
 sigfactory needs no RBS collection: it generates signatures for Rails and other gems from the booted app, exact in shape and `untyped` where it has no type of its own. If your app already has an `rbs_collection.yaml`, sigfactory builds on top of it and writes only what it leaves out.
 
 `init` ends with the files to commit: `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`. In `.sigfactory/`, only the baseline is for git: the facts it reads from the app (`.sigfactory/facts.json` and `.sigfactory/facts/`) can take tens of megabytes, sigfactory makes them again when they are missing, and the `.sigfactory/.gitignore` it writes leaves them out. The signatures in `sig/sigfactory/` are for git, so an editor, a coding agent, and plain Steep read the types with no boot, and a diff shows how a type changed.
 
-In CI, run `RAILS_ENV=development bundle exec sigfactory check --frozen`. It boots the app to read the facts, as the app's tests do, and changes no signature. Boot it in the environment where you run `sigfactory rbs`, which is `development` unless you set another: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. It exits 2 when the committed signatures are not the ones the app gives now, so a change that needs new signatures fails until someone runs `sigfactory rbs` and commits what it writes. An app that committed its facts with an older sigfactory [takes them out of git once](docs/commands/README.md#facts-in-git).
+In CI, run `SIGFACTORY_ALLOW_BOOT=1 RAILS_ENV=development bundle exec sigfactory check --frozen`. It boots the app to read the facts, as the app's tests do, and changes no signature. Boot it in the environment where you run `sigfactory rbs`, which is `development` unless you set another: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. It exits 2 when the committed signatures are not the ones the app gives now, so a change that needs new signatures fails until someone runs `sigfactory rbs` and commits what it writes. An app that committed its facts with an older sigfactory [takes them out of git once](docs/commands/README.md#facts-in-git).
 
 To set up by hand instead, add a `Steepfile` that reads `sig`, then run `sigfactory rbs` and `sigfactory check`:
 
@@ -216,6 +218,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | Command | Description |
 | --- | --- |
 | `sigfactory init` | Set up `Steepfile`, `config/sigfactory.rb`, facts, RBS, and `.sigfactory/baseline.json` in one step |
+| `sigfactory allow` | Allow sigfactory to start the app in this folder, once. `sigfactory disallow` takes it back |
 | `sigfactory rbs` | Write `sig/sigfactory/` from facts and the app's own signature files (boots the app only when inputs changed). Keep your own files outside that folder: sigfactory stops when it finds one there, and never removes it |
 | `sigfactory check [PATH ...]` | Update facts and RBS, then type check with Steep (`--json`, `--frozen`, `--no-baseline`) |
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
