@@ -1274,12 +1274,17 @@ module CheckHand
       why = defs[[row.path, row.line]]
       next unless why && row.owner
 
-      risks[[row.owner, row.singleton ? :singleton : :instance, row.name.to_sym]] = why
+      # An unresolved dynamic send anywhere can be the first place
+      # SignedLists names. It does not establish a mutation there.
+      reader = why[/collection that (`[^`]+`) gives\z/, 1]
+      source = reader ? "the collection returned by #{reader}" : "a handwritten collection"
+      risks[[row.owner, row.singleton ? :singleton : :instance, row.name.to_sym]] =
+        "In the definition at #{row.path}:#{row.line}, the checker cannot rule out changes to #{source}"
     end
     assignments.each do |write|
       next unless write.owner && !write.singleton && sites.include?([write.path, write.line])
 
-      risks[[write.owner, :ivar, write.name.to_sym]] = "a write at #{write.path}:#{write.line} depends on the collection"
+      risks[[write.owner, :ivar, write.name.to_sym]] = "The write at #{write.path}:#{write.line} is in code where the checker cannot rule out collection changes"
     end
     sources.each_value do |source|
       Sigfactory::Outline.attribute_readers(source).each do |owner, name, variable|

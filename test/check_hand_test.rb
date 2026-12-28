@@ -31,6 +31,9 @@ class CheckHandTest < Minitest::Test
         CheckHand.run(root, out, StringIO.new, saved: "before")
         assert_includes out.string, "At risk: Bag#count (Integer)"
         assert_equal 1, out.string.scan("At risk:").size, out.string
+        assert_includes out.string, "definition at app/bag.rb:3"
+        assert_includes out.string, "collection returned by `items`"
+        refute_includes out.string, "app/bag.rb:4 may change"
         refute_includes out.string, "At risk: Bag#items"
       end
     end
