@@ -1,0 +1,1 @@
+- Draft checks recognize RSpec replacements named with a literal string, such as `receive("label")`.
