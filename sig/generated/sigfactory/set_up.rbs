@@ -71,8 +71,20 @@ module Sigfactory
 
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
-    # : (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
-    def self.helper_values: (String) -> Array[[ String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode ]]
+    # : (String, ?setup: ^(String) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+    def self.helper_values: (String, ?setup: ^(String) -> bool) -> Array[[ String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode ]]
+
+    # Between this setup and the first statement of a test, another
+    # callback could have changed the object. Only accept a single setup
+    # method beside ordinary test declarations, with no other class code.
+    # : (Prism::StatementsNode) -> Prism::InstanceVariableWriteNode?
+    def self.setup_write: (Prism::StatementsNode) -> Prism::InstanceVariableWriteNode?
+
+    # An instance variable used only to define a singleton method on a
+    # freshly constructed object. No intervening call or second use can
+    # make the temporary declaration apply to a different value.
+    # : (Prism::CallNode, String, Prism::InstanceVariableWriteNode?) -> Array[[String, Prism::CallNode]]
+    def self.singleton_targets: (Prism::CallNode, String, Prism::InstanceVariableWriteNode?) -> Array[[ String, Prism::CallNode ]]
 
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).

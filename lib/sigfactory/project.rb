@@ -1010,7 +1010,13 @@ module Sigfactory
     #: (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
     def constructor_helpers(facts, workspace, texts)
       files = texts.select { |path, text| path.start_with?("test/") && text.include?("def") }
-      candidates = files.transform_values { SetUp.helper_values(_1) }.reject { |_, rows| rows.empty? }
+      callbacks = nil #: bool?
+      setup = lambda do |name|
+        code = workspace.other_texts([])
+        callbacks = SetUp.fixture_callbacks?(code.values) if callbacks.nil?
+        callbacks == true && !SetUp.open_write?(code.values, name, Set.new)
+      end #: ^(String) -> bool
+      candidates = files.transform_values { SetUp.helper_values(_1, setup:) }.reject { |_, rows| rows.empty? }
       specs = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") && (text.include?("create") || text.include?(".new")) }
                    .transform_values { Specs.factory_lets(_1) }.reject { |_, rows| rows.empty? }
       literals = texts.select { |path, text| path.start_with?("spec/") && text.include?("let") }
@@ -1057,7 +1063,7 @@ module Sigfactory
         calls = file["calls"] or next
         candidates.fetch(file.fetch("path")).each do |owner, name, call|
           memoized_helper = file.fetch("path").start_with?("spec/")
-          next unless calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
+          next unless name.start_with?("@") || calls.any? { |row| row["receiver_type"] == "self" && row["method_decls"] == ["::#{owner}##{name}"] && row["return_type"] == "untyped" }
           if call.is_a?(Prism::NilNode) || call.is_a?(Prism::IntegerNode)
             next unless SetUp.single_helper_owner?(sources.values, owner)
             next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec:, constructor: false)
@@ -1093,6 +1099,11 @@ module Sigfactory
           original = changes[path] || yield(path)
           next unless original && original.include?("class ::#{owner} < ") && (memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n"))
 
+          if name.start_with?("@")
+            next if original.include?(name)
+            changes[path] = original.sub(/^class ::#{Regexp.escape(owner)} < ::ActiveSupport::TestCase$/) { |line| "#{line}\n  #{name}: #{type}" }
+            next
+          end
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?
 

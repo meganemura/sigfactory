@@ -1,0 +1,1 @@
+- Draft checks compare a singleton method with its declared result when a Minitest test replaces it immediately after constructing the object in the test or its setup method.

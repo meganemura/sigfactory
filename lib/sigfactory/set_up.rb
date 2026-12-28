@@ -144,8 +144,8 @@ module Sigfactory
 
     # Keep exact nil and decimal integer literals, and the result of a
     # checked constructor. Never guess a class from the helper name.
-    #: (String) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
-    def self.helper_values(text)
+    #: (String, ?setup: ^(String) -> bool) -> Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
+    def self.helper_values(text, setup: ->(_) { false })
       tree = Trees.of(text)
       return [] unless tree.success?
 
@@ -173,7 +173,12 @@ module Sigfactory
         definitions = Assigned::Code.defined_names(klass).tally
         next if definitions.key?(Assigned::Code::UNKNOWN)
 
+        initial = text.match?(/\bdef\s+@/) ? setup_write(body) : nil
+        initial = nil if initial && !setup.call(initial.name.to_s)
         body.body.each do |method|
+          if method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
+            singleton_targets(method, text, initial).each { |name, call| found << [owner, name, call] }
+          end
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
 
@@ -207,6 +212,58 @@ module Sigfactory
       end
       found
     end
+
+    # Between this setup and the first statement of a test, another
+    # callback could have changed the object. Only accept a single setup
+    # method beside ordinary test declarations, with no other class code.
+    #: (Prism::StatementsNode) -> Prism::InstanceVariableWriteNode?
+    def self.setup_write(body)
+      others = body.body.reject do |node|
+        next false unless node.is_a?(Prism::CallNode) && !node.receiver && node.name == :test
+
+        args = node.arguments&.arguments
+        node.block.is_a?(Prism::BlockNode) && args && args.one? && args.first.is_a?(Prism::StringNode)
+      end
+      method = others.first
+      return unless others.one? && method.is_a?(Prism::DefNode) && !method.receiver && method.name == :setup && !method.parameters
+
+      statements = method.body
+      return unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
+
+      write = statements.body.first
+      write if write.is_a?(Prism::InstanceVariableWriteNode)
+    end
+    private_class_method :setup_write
+
+    # An instance variable used only to define a singleton method on a
+    # freshly constructed object. No intervening call or second use can
+    # make the temporary declaration apply to a different value.
+    #: (Prism::CallNode, String, Prism::InstanceVariableWriteNode?) -> Array[[String, Prism::CallNode]]
+    def self.singleton_targets(test, text, initial)
+      block = test.block
+      return [] unless block.is_a?(Prism::BlockNode) && !block.parameters
+
+      body = block.body
+      return [] unless body.is_a?(Prism::StatementsNode)
+
+      found = [] #: Array[[String, Prism::CallNode]]
+      statements = initial ? [initial, *body.body] : body.body
+      statements.each_cons(2) do |write, method|
+        next unless write.is_a?(Prism::InstanceVariableWriteNode) && method.is_a?(Prism::DefNode)
+        receiver = method.receiver
+        next unless receiver.is_a?(Prism::InstanceVariableReadNode) && receiver.name == write.name
+        name = write.name.to_s
+        next unless name.match?(/\A@[a-z_]\w*\z/) && text.scan(name).size == 2
+
+        call = write.value
+        next unless call.is_a?(Prism::CallNode) && call.name == :new && !call.arguments && !call.block && !call.safe_navigation?
+        next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+        found << [name, call]
+      end
+      found
+    end
+    private_class_method :singleton_targets
 
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).

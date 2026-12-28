@@ -182,6 +182,54 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_singleton_method_on_a_fresh_test_object_checks_its_draft_result
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[app/services sig/hand])
+        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def label = 'paid'\nend\n")
+        File.write("test/parcel_meter_test.rb", <<~RUBY)
+          require "test_helper"
+          class ParcelMeterTest < ActiveSupport::TestCase
+            test "labels" do
+              parcel = ParcelMeter.new
+              def parcel.label = 12
+              @parcel = ParcelMeter.new
+              def @parcel.label = 12
+            end
+            def setup
+              @from_setup = ParcelMeter.new
+            end
+            test "overrides the result" do
+              def @from_setup.label = 12
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
+        generated = File.binread("sig/sigfactory/parcel_meter_test.rbs")
+        ["String | Integer", "String"].each do |type|
+          File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def label: () -> #{type}\nend\n")
+          out = StringIO.new
+          CheckHand.run(dir, out, StringIO.new)
+          findings = out.string.lines.grep(/test\/parcel_meter_test\.rb:/)
+          if type == "String"
+            assert_equal 3, findings.size, findings.join
+            assert_match(/parcel_meter_test\.rb:5:/, findings.first)
+            assert_match(/parcel_meter_test\.rb:7:/, findings[1])
+            assert_match(/parcel_meter_test\.rb:13:/, findings.last)
+          else
+            assert_empty findings
+          end
+        end
+        assert_equal generated, File.binread("sig/sigfactory/parcel_meter_test.rbs")
+      end
+    end
+  end
+
   def test_only_a_generated_group_gets_a_note_in_the_draft
     Dir.mktmpdir do |root|
       path = "spec/parcel_spec.rb"

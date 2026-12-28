@@ -87,6 +87,38 @@ class SetUpTest < Minitest::Test
     end
   end
 
+  def test_a_setup_value_can_reach_the_first_singleton_definition
+    body = <<~RUBY
+      def setup
+        @order = Order.new
+      end
+      test "status" do
+        def @order.status = 1
+      end
+    RUBY
+    read = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(name) { name == "@order" }) }
+    assert_equal ["@order"], read.call(body).map { _1[1] }
+    assert_empty Sigfactory::SetUp.helper_values(in_class(body))
+    [body.sub("Order.new", "Order.new if ready"), body.sub("def @", "reload; def @"),
+     body.sub("Order.new", "Order.new; reset"), body + "setup { reset }\n",
+     body + "def after_setup = reset\n", body + "test('other') { @order = nil }\n",
+     body + "def setup = nil\n", body.sub("def @order", "def @other")].each do |text|
+      assert_empty read.call(text), text
+    end
+  end
+
+  def test_only_a_fresh_singleton_receiver_keeps_the_constructor_result
+    read = ->(body) { Sigfactory::SetUp.helper_values(in_class("test 'result' do\n#{body}\nend\n")) }
+    pair = "@parcel = Parcel.new\ndef @parcel.label = 12"
+    assert_equal ["@parcel"], read.call(pair).map { _1[1] }
+    [pair.sub("Parcel.new", "Parcel.new(1)"), pair.sub("Parcel.new", "Parcel.new { break other }"),
+     pair.sub("def @parcel", "def @other"), pair.sub("def", "change; def"), pair + "\n@parcel = other",
+     pair + "\nread(@parcel)", pair.sub("Parcel.new", "Parcel&.new")].each do |body|
+      assert_empty read.call(body), body
+    end
+    assert_empty Sigfactory::SetUp.helper_values(in_class("test('a') { #{pair} }\ntest('b') { @parcel = other }\n"))
+  end
+
   def test_constructor_helpers_exclude_replacements_and_early_exits
     helper = "def meter = Parcel::Meter.new"
     rows = Sigfactory::SetUp.helper_values(in_class(helper + "\n"))
