@@ -144,7 +144,10 @@ module Sigfactory
         next if Trees.nodes(klass).any? do |part|
           case part
           when Prism::AliasMethodNode, Prism::UndefNode then true
-          when Prism::CallNode then %i[alias_method define_method define_singleton_method class_eval instance_eval prepend extend].include?(part.name)
+          when Prism::CallNode
+            next false if %i[attr attr_reader attr_writer attr_accessor].include?(part.name)
+
+            Redefined::NAMED_DEFINERS.include?(part.name) || %i[class_eval instance_eval prepend extend].include?(part.name)
           else false
           end
         end

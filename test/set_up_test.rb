@@ -56,6 +56,7 @@ class SetUpTest < Minitest::Test
     ["def meter = Parcel.new { break 1 }", "def meter = Parcel.new if true",
      "def meter; return 1 if flag; Parcel.new; end", "def meter = Parcel&.new",
      helper + "; attr_reader :meter", helper + "; attr_accessor :other, 'meter'",
+     helper + "; delegate :meter, to: :source", helper + "; class_attribute :meter",
      helper + "; attr :meter", helper + "; attr_reader computed_name",
      helper + "; alias meter other", helper + "; define_method(:meter) { nil }",
      helper + "; def meter = nil", helper + "; test('x') { stub(:meter, nil) }",
@@ -119,13 +120,24 @@ class SetUpTest < Minitest::Test
             setting.upcase
           end
         end
+        class ReplacementTest < ActiveSupport::TestCase
+          def strip(...) = ParcelMeter.new
+          def source = "text"
+          delegate :strip, to: :source
+          def caption = ParcelMeter.new
+          class_attribute :caption, default: "text"
+          test "Rails methods replace the constructors" do
+            strip.upcase
+            caption.upcase
+          end
+        end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/parcel_meter_test.rb")
       assert_match(/parcel_meter_test\.rb:11:.*ParcelMeter.*weigth/, out, err)
       refute_match(/parcel_meter_test\.rb:(10|12):/, out, err)
       assert_match(/parcel_meter_test\.rb:17:.*DraftContact.*_Unsaved.*nme/, out, err)
       signature = File.read(File.join(dir, "sig/sigfactory/parcel_meter_test.rbs"))
-      refute_match(/parcel_meter_test\.rb:(21|30|32):/, out, err)
+      refute_match(/parcel_meter_test\.rb:(21|30|32|36|42|43):/, out, err)
       assert_match(/def unsaved_contact: .* -> untyped$/, signature)
     end
   end
