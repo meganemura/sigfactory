@@ -13,6 +13,7 @@ SHOP = {
     "app/models/state_override.rb" => "module StateOverride\n  def status = 17\nend\n",
     "app/models/indirect_override.rb" => <<~RUBY,
       module IndirectOverride
+        CHANGE = ->(x) { x.extend Enumerable }
         def change_status
           singleton_class.method(:attr_reader).call(:status)
           @status = 17

@@ -29,6 +29,18 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("stub_const(Parcel, :Other, replacement)")
   end
 
+  def test_only_an_immediate_helper_argument_can_ignore_prose
+    assert Sigfactory::SetUp.immediate_let?("it { Parcel.label(status) }", "status")
+    ["change; Parcel.label(status)", "Parcel.label(change, status)", "other.label(status)",
+     "Parcel.label(status); status", "Parcel.label(status()) { change }"].each do |body|
+      refute Sigfactory::SetUp.immediate_let?("it { #{body} }", "status")
+    end
+    ["->(x) { x.extend Enumerable }", "->(x) { x.singleton_class.include Enumerable }"].each do |source|
+      files = { "app/views/info.html.erb" => "<p>receive</p>", "app/models/parcel.rb" => source }
+      assert_equal files.values, Sigfactory::SetUp.helper_sources(files)
+    end
+  end
+
   def test_methods_installed_by_an_application_call_can_replace_a_let
     ["def change = (def self.status = 17)", "module States; def status = 17; end",
      "Object.class_eval { def status = 17 }", "attr_reader :status"].each do |source|

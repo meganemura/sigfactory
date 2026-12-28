@@ -69,15 +69,22 @@ module Sigfactory
       end
 
       texts.each do |path, text|
+        if path.start_with?("spec/") && text.match?(/\b(?:before|around|prepend_before|append_before|include_context|let!|subject!)(?!\w)/)
+          return texts.values
+        end
         next unless text.match?(/\b(?:class_eval|alias_method|method|public_method|singleton_method|extend|include|prepend)\b/)
 
         tree = Trees.of(text)
         return texts.values unless tree.success?
         Trees.nodes(tree.value).each do |node|
-          if node.is_a?(Prism::DefNode) && node.slice.match?(/\b(?:extend|include|prepend)\b/)
+          if (node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)) && node.slice.match?(/\b(?:extend|include|prepend)\b/)
             return texts.values
           end
           next unless node.is_a?(Prism::CallNode)
+          if %i[extend prepend include].include?(node.name) && (target = node.receiver)
+            target = target.receiver if target.is_a?(Prism::CallNode) && target.name == :singleton_class
+            return texts.values unless target.is_a?(Prism::ConstantReadNode) || target.is_a?(Prism::ConstantPathNode)
+          end
           return texts.values if node.name == :extend && path.start_with?("spec/", "test/")
           return texts.values if %i[method public_method singleton_method].include?(node.name)
 
@@ -105,6 +112,36 @@ module Sigfactory
 
         ""
       end
+    end
+
+    # Removing the template fallback must not let a call run on the
+    # example before the helper. Accept only a single direct argument
+    # in a one-statement example, with no earlier receiver expression.
+    #: (String, String) -> bool
+    def self.immediate_let?(text, name)
+      tree = Trees.of(text)
+      return false unless tree.success?
+
+      calls = Trees.nodes(tree.value).filter_map { _1 if _1.is_a?(Prism::CallNode) }
+      reads = calls.select { _1.name.to_s == name }
+      return false if reads.empty?
+
+      direct = calls.filter_map do |example|
+        next unless example.name == :it && !example.receiver
+        block = example.block
+        next unless block.is_a?(Prism::BlockNode) && !block.parameters
+        body = block.body
+        next unless body.is_a?(Prism::StatementsNode) && body.body.one?
+        call = body.body.first
+        next unless call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::ConstantReadNode) && !call.block
+        args = call.arguments&.arguments
+        next unless args&.one?
+        read = args.first
+        next unless read.is_a?(Prism::CallNode) && !read.receiver && !read.arguments && !read.block
+
+        read
+      end
+      (reads - direct).empty?
     end
 
     # Code run outside the example can install a method on the example

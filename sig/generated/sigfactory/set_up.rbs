@@ -52,6 +52,12 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.helper_sources: (Hash[String, String]) -> Array[String]
 
+    # Removing the template fallback must not let a call run on the
+    # example before the helper. Accept only a single direct argument
+    # in a one-statement example, with no earlier receiver expression.
+    # : (String, String) -> bool
+    def self.immediate_let?: (String, String) -> bool
+
     # Code run outside the example can install a method on the example
     # itself or on a module it extends. Check the name before removing
     # the fallback that a non-Ruby template would otherwise provide.
