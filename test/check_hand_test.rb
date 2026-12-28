@@ -6,6 +6,36 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_a_handwritten_collection_can_cost_an_inferred_reader
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/bag.rb", <<~RUBY)
+          class Bag
+            def items = @items
+            def count = items.size
+            def pass(&block) = block.call(items)
+          end
+        RUBY
+        File.write("sig/sigfactory/bag.rbs", <<~RBS)
+          class Bag
+            def items: () -> untyped
+            def count: () -> Integer
+            def pass: () { (Array[String]) -> void } -> void
+          end
+        RBS
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/bag.rbs", "class Bag\n  def items: () -> Array[String]\nend\n")
+        out = StringIO.new
+        CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_includes out.string, "At risk: Bag#count (Integer)"
+        assert_equal 1, out.string.scan("At risk:").size, out.string
+        refute_includes out.string, "At risk: Bag#items"
+      end
+    end
+  end
+
   def test_moving_a_generated_file_to_the_draft_invalidates_the_snapshot
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
