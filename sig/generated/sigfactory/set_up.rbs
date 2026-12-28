@@ -52,6 +52,12 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.helper_sources: (Hash[String, String]) -> Array[String]
 
+    # Code run outside the example can install a method on the example
+    # itself or on a module it extends. Check the name before removing
+    # the fallback that a non-Ruby template would otherwise provide.
+    # : (Hash[String, String]) -> Set[Symbol]
+    def self.helper_definitions: (Hash[String, String]) -> Set[Symbol]
+
     # A setup in a different file may replace the helper or its
     # constructor before the example runs. A dynamic stub can name
     # either. Treat receive as a matcher only with RSpec in use.

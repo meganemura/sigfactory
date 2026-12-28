@@ -1020,6 +1020,7 @@ module Sigfactory
       sources = workspace.other_texts([])
       all = sources.merge(texts)
       helper_sources = SetUp.helper_sources(sources)
+      definitions = SetUp.helper_definitions(all) if helper_sources != sources.values
       changes = {} #: Hash[String, String]
       unless specs.empty? && literals.empty?
         overridden = Workspace.group_override(all, Redefined.definitions(all), "create")
@@ -1030,6 +1031,7 @@ module Sigfactory
 
           if (literal = literals.dig(path, line))
             owner = group.delete_prefix("::")
+            next if definitions && (definitions.include?(name.to_sym) || definitions.include?(Assigned::Code::UNKNOWN))
             next if SetUp.helper_stubbed?(helper_sources, name, owner, rspec: true, constructor: false)
 
             signature = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))

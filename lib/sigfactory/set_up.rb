@@ -101,6 +101,22 @@ module Sigfactory
       end
     end
 
+    # Code run outside the example can install a method on the example
+    # itself or on a module it extends. Check the name before removing
+    # the fallback that a non-Ruby template would otherwise provide.
+    #: (Hash[String, String]) -> Set[Symbol]
+    def self.helper_definitions(texts)
+      found = Set.new #: Set[Symbol]
+      texts.each do |path, text|
+        next unless path.end_with?(".rb", ".rake", ".ru")
+
+        tree = Trees.of(text)
+        return Set[Assigned::Code::UNKNOWN] unless tree.success?
+        found.merge(Assigned::Code.defined_names(tree.value))
+      end
+      found
+    end
+
     # A setup in a different file may replace the helper or its
     # constructor before the example runs. A dynamic stub can name
     # either. Treat receive as a matcher only with RSpec in use.

@@ -29,6 +29,15 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("stub_const(Parcel, :Other, replacement)")
   end
 
+  def test_methods_installed_by_an_application_call_can_replace_a_let
+    ["def change = (def self.status = 17)", "module States; def status = 17; end",
+     "Object.class_eval { def status = 17 }", "attr_reader :status"].each do |source|
+      names = Sigfactory::SetUp.helper_definitions("app/models/parcel.rb" => source)
+      assert_includes names, :status
+      refute_includes names, :other
+    end
+  end
+
   def test_erb_prose_does_not_replace_a_helper_but_a_tag_can
     together = { "app/views/status.html.erb" => "Did you receive it?",
                  "app/views/code.html.erb" => "<% def self.status = 17 %>",
