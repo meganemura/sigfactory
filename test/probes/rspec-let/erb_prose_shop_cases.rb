@@ -12,6 +12,7 @@ SHOP = {
       end
     RUBY
     "spec/rails_helper.rb" => "require 'rspec/rails'\n",
+    "spec/support/parcel_frame.rb" => "module ParcelFrame\n  FRAME = proc {}.binding\nend\n",
     "spec/models/probe_spec.rb" => <<~RUBY
       require "rails_helper"
 

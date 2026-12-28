@@ -2851,17 +2851,26 @@ module Sigfactory
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> Integer?
     def self.example_escapes(tree)
-      pending = [[tree, nil]] #: Array[[Prism::Node, Prism::Node?]]
+      pending = [[tree, nil, false]] #: Array[[Prism::Node, Prism::Node?, bool]]
       until pending.empty?
-        node, parent = pending.pop || raise
+        node, parent, example = pending.pop || raise
         line = node.location.start_line
         case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode
+          example = false
+        when Prism::BlockNode
+          if parent.is_a?(Prism::CallNode)
+            example = true if %i[it specify example before after around let let! subject subject!].include?(parent.name)
+            example = false if Specs.group?(parent)
+          end
         when Prism::SelfNode
           return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
         when Prism::CallNode
           # A Proc can carry the example as the receiver of its binding.
-          if node.name == :binding
-            receiver = node.receiver
+          if example && node.name == :result && (template = node.receiver).is_a?(Prism::CallNode) &&
+             template.name == :new && %w[ERB ::ERB].include?(template.receiver&.slice.to_s)
+            argument = node.arguments&.arguments&.first
+            receiver = argument.is_a?(Prism::CallNode) && argument.name == :binding ? argument.receiver : nil
             return line if receiver.is_a?(Prism::LambdaNode)
             if receiver.is_a?(Prism::CallNode) && receiver.block.is_a?(Prism::BlockNode)
               return line if !receiver.receiver && %i[proc lambda].include?(receiver.name)
@@ -2878,7 +2887,7 @@ module Sigfactory
         when Prism::ConstantReadNode
           return line if node.name == :ObjectSpace
         end
-        node.compact_child_nodes.each { pending << [_1, node] }
+        node.compact_child_nodes.each { pending << [_1, node, example] }
       end
       nil
     end
