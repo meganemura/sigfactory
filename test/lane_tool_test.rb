@@ -12,6 +12,7 @@ load File.expand_path("../bin/lane", __dir__)
 # a verdict, and a verdict must count for its own commit alone.
 class LaneToolTest < Minitest::Test
   SHA = "a" * 40
+  REPORT = "Head: #{SHA}\nBase: #{"b" * 40}\n\n```ruby\nCASES = [].freeze\n```\n"
 
   def changed(path, deleted = 0) = Lane::Changed.new(path: path, deleted: deleted)
 
@@ -32,7 +33,7 @@ class LaneToolTest < Minitest::Test
   def test_tools_docs_and_tests_are_light
     %w[bin/typing-list docs/goals.md docs/research/2026-12/28-x.md changelog/unreleased/x.md test/check_test.rb
        test/probes/topic/cases.rb verification/leaks/report.rb verification/metrics/dashboard.rb README.ja.md
-       .agents/skills/sigfactory-verdict/SKILL.md .github/workflows/metrics.yml sig/generated/sigfactory/cli.rbs].each do |path|
+       .agents/skills/sigfactory-integration/SKILL.md .github/workflows/metrics.yml sig/generated/sigfactory/cli.rbs].each do |path|
       assert light?(path), path
     end
   end
@@ -41,7 +42,7 @@ class LaneToolTest < Minitest::Test
     %w[lib/sigfactory/cli.rb lib/sigfactory/ruby_places.json exe/sigfactory Gemfile Gemfile.lock sigfactory.gemspec
        test/fixture/shop/sig/sigfactory/order.rbs verification/contracts/README.md verification/lean/LedgerCheck.lean
        verification/metrics/premises.lock/rails.json .github/workflows/ci.yml .github/actions/shop-bundle/action.yml
-       bin/lane bin/probe bin/queue bin/review-pending bin/test test/ci_impact.rb test/test_helper.rb test/support/rails.rbs
+       .agents/skills/sigfactory-verdict/SKILL.md bin/lane bin/probe bin/queue bin/review-pending bin/test test/ci_impact.rb test/test_helper.rb test/support/rails.rbs
        test/probes/.probeignore test/probes/topic/.probeignore Rakefile new/place.rb].each do |path|
       refute light?(path), path
     end
@@ -121,10 +122,25 @@ class LaneToolTest < Minitest::Test
 
   def test_a_verdict_names_a_full_sha
     with_answers("comments" => { "html_url" => "u" }) do |asked|
-      assert_raises(ArgumentError) { Lane.judge("o/r", "abc1234", "CLEAR", nil) }
-      Lane.judge("o/r", SHA, "CLEAR", "tried x")
-      assert_equal ["-X", "POST", "repos/o/r/commits/#{SHA}/comments", "-f", "body=CLEAR\n\ntried x"], asked.last
+      assert_raises(ArgumentError) { Lane.judge("o/r", "abc1234", "CLEAR", REPORT) }
+      Lane.judge("o/r", SHA, "CLEAR", REPORT)
+      assert_equal ["-X", "POST", "repos/o/r/commits/#{SHA}/comments", "-f", "body=CLEAR\n\n#{REPORT}"], asked.last
     end
+  end
+
+  # The maker and the agent that judges may share an account, so a verdict
+  # with nothing to run again would be the maker's word.
+  def test_a_report_names_both_revisions_and_holds_the_cases
+    assert_nil Lane.lacks(REPORT, SHA)
+    assert_nil Lane.lacks("CLEAR\n\n#{REPORT}", SHA)
+    {
+      "Head" => REPORT.sub(SHA, "c" * 40), "Base" => REPORT.sub("b" * 40, "main"), "Base: " => REPORT.sub("b" * 40, SHA),
+      "cases" => REPORT.sub(/^CASES.*\n/, ""), "the cases" => REPORT.delete("`")
+    }.each do |lack, report|
+      assert_includes Lane.lacks(report, SHA), lack
+      with_answers({}) { assert_raises(ArgumentError) { Lane.judge("o/r", SHA, "CLEAR", report) } }
+    end
+    with_answers({}) { assert_raises(ArgumentError) { Lane.judge("o/r", SHA, "CLEAR", REPORT + "x" * Lane::LONGEST) } }
   end
 
   def run_row(number, conclusion) = { "run_number" => number, "conclusion" => conclusion, "head_sha" => "s#{number}", "html_url" => "u#{number}" }
