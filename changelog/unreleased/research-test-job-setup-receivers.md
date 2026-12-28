@@ -1,0 +1,1 @@
+- Active Job tests retain the receiver type of an object from setup across examples that read or replace one of its methods.

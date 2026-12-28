@@ -205,10 +205,32 @@ module Sigfactory
         definitions = Assigned::Code.defined_names(klass).tally
         next if definitions.key?(Assigned::Code::UNKNOWN)
 
-        initial = text.match?(/\bdef\s+@/) ? setup_write(body, setup) : nil
+        initial = [] #: Array[Prism::InstanceVariableWriteNode]
+        initial = setup_writes(body, setup) if text.match?(/\bdef\s+@/)
+        reads = {} #: Hash[String, Integer]
+        if initial.any?
+          known = ->(klass_name, _) { klass_name == owner } #: ^(String, String) -> bool
+          reads = new(text, known).test_reads
+          # A definition on the same setup object in another example is
+          # another read. The definition under review is counted below.
+          receivers = body.body.flat_map do |test|
+            next [] unless test.is_a?(Prism::CallNode) && test.name == :test
+            block = test.block
+            next [] unless block.is_a?(Prism::BlockNode)
+            statements = block.body
+            next [] unless statements.is_a?(Prism::StatementsNode)
+
+            statements.body.filter_map do |node|
+              next unless node.is_a?(Prism::DefNode)
+              receiver = node.receiver
+              receiver.name.to_s if receiver.is_a?(Prism::InstanceVariableReadNode)
+            end
+          end
+          receivers.tally.each { |name, count| reads[name] = reads.fetch(name, 0) + count - 1 }
+        end
         body.body.each do |method|
           if method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
-            singleton_targets(method, text, initial).each { |name, call| found << [owner, name, call] }
+            singleton_targets(method, text, initial, reads).each { |name, call| found << [owner, name, call] }
           end
           next unless parent == "ActiveSupport::TestCase"
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
@@ -257,31 +279,57 @@ module Sigfactory
 
     # Between this setup and the first statement of a test, another
     # callback could have changed the object. Only accept a single setup
-    # callback beside ordinary test declarations, with no other class code.
-    #: (Prism::StatementsNode, ^(String, bool) -> bool) -> Prism::InstanceVariableWriteNode?
-    def self.setup_write(body, setup)
+    # callback beside test declarations and plain private helpers.
+    #: (Prism::StatementsNode, ^(String, bool) -> bool) -> Array[Prism::InstanceVariableWriteNode]
+    def self.setup_writes(body, setup)
+      private_helpers = false
       others = body.body.reject do |node|
+        if node.is_a?(Prism::CallNode) && !node.receiver && node.name == :private && !node.arguments && !node.block
+          private_helpers = true
+          next true
+        end
+        if private_helpers && node.is_a?(Prism::DefNode) && !node.receiver
+          next !node.name.to_s.match?(/setup|teardown|initialize|\Atest|\Arun|callback/)
+        end
         next false unless node.is_a?(Prism::CallNode) && !node.receiver && node.name == :test
 
         args = node.arguments&.arguments
         node.block.is_a?(Prism::BlockNode) && args && args.one? && args.first.is_a?(Prism::StringNode)
       end
       method = others.first
-      return unless others.one? && method
+      return [] unless others.one? && method
 
       statements = setup_body(method, blocks: true)
-      return unless statements.is_a?(Prism::StatementsNode) && statements.body.one?
+      return [] unless statements.is_a?(Prism::StatementsNode)
 
-      write = statements.body.first
-      write if write.is_a?(Prism::InstanceVariableWriteNode) && setup.call(write.name.to_s, method.is_a?(Prism::CallNode))
+      writes = [] #: Array[Prism::InstanceVariableWriteNode]
+      statements.body.each do |write|
+        return [] unless write.is_a?(Prism::InstanceVariableWriteNode)
+        # A preceding lookup can occupy a slot without giving any type.
+        # Only the .new calls below can supply a receiver.
+        value = write.value
+        return [] unless value.is_a?(Prism::CallNode) && !value.arguments && !value.block && !value.safe_navigation?
+        return [] unless value.receiver.is_a?(Prism::ConstantReadNode) || fresh_constructor?(value)
+        return [] if fresh_constructor?(value) && !setup.call(write.name.to_s, method.is_a?(Prism::CallNode))
+
+        writes << write
+      end
+      writes
     end
-    private_class_method :setup_write
+    private_class_method :setup_writes
 
-    # An instance variable used only to define a singleton method on a
-    # freshly constructed object. No intervening call or second use can
-    # make the temporary declaration apply to a different value.
-    #: (Prism::CallNode, String, Prism::InstanceVariableWriteNode?) -> Array[[String, Prism::CallNode]]
-    def self.singleton_targets(test, text, initial)
+    #: (Prism::Node) -> bool
+    def self.fresh_constructor?(call)
+      return false unless call.is_a?(Prism::CallNode) && call.name == :new && !call.arguments && !call.block && !call.safe_navigation?
+
+      !!call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+    end
+    private_class_method :fresh_constructor?
+
+    # A setup value may be read again by the same test instance. Other
+    # occurrences could change it or refer to a different receiver.
+    #: (Prism::CallNode, String, Array[Prism::InstanceVariableWriteNode], Hash[String, Integer]) -> Array[[String, Prism::CallNode]]
+    def self.singleton_targets(test, text, initial, reads)
       block = test.block
       return [] unless block.is_a?(Prism::BlockNode) && !block.parameters
 
@@ -289,17 +337,27 @@ module Sigfactory
       return [] unless body.is_a?(Prism::StatementsNode)
 
       found = [] #: Array[[String, Prism::CallNode]]
-      statements = initial ? [initial, *body.body] : body.body
-      statements.each_cons(2) do |write, method|
+      pairs = body.body.each_cons(2).to_a
+      # Match setup writes to the leading definitions in order. A call
+      # or a definition on a different object ends that sequence.
+      initial.each_with_index do |write, index|
+        method = body.body[index]
+        break unless method.is_a?(Prism::DefNode)
+        receiver = method.receiver
+        break unless receiver.is_a?(Prism::InstanceVariableReadNode) && receiver.name == write.name
+
+        pairs << [write, method]
+      end
+      pairs.each do |write, method|
         next unless write.is_a?(Prism::InstanceVariableWriteNode) && method.is_a?(Prism::DefNode)
         receiver = method.receiver
         next unless receiver.is_a?(Prism::InstanceVariableReadNode) && receiver.name == write.name
         name = write.name.to_s
-        next unless name.match?(/\A@[a-z_]\w*\z/) && text.scan(name).size == 2
+        extra = initial.include?(write) ? reads.fetch(name, 0) : 0
+        next unless name.match?(/\A@[a-z_]\w*\z/) && text.scan(name).size == 2 + extra
 
         call = write.value
-        next unless call.is_a?(Prism::CallNode) && call.name == :new && !call.arguments && !call.block && !call.safe_navigation?
-        next unless call.receiver&.slice&.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        next unless call.is_a?(Prism::CallNode) && fresh_constructor?(call)
 
         found << [name, call]
       end
@@ -433,6 +491,13 @@ module Sigfactory
       @runs = Set.new #: Set[Symbol]
       @tests = [] #: Array[Test]
       each_class(Trees.parse(text).value, []) { |name, body| @tests.concat(tests(name, body, known)) }
+    end
+
+    # Count only reads in test bodies whose self is known. A def on
+    # an instance variable is separate: reads stops at each def.
+    #: () -> Hash[String, Integer]
+    def test_reads
+      @tests.select { test_body(_1.node) }.flat_map(&:reads).map { _1.name.to_s }.tally
     end
 
     # The text the checker is to read, or nil where it holds no such read.

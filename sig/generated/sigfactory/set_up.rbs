@@ -84,15 +84,17 @@ module Sigfactory
 
     # Between this setup and the first statement of a test, another
     # callback could have changed the object. Only accept a single setup
-    # callback beside ordinary test declarations, with no other class code.
-    # : (Prism::StatementsNode, ^(String, bool) -> bool) -> Prism::InstanceVariableWriteNode?
-    def self.setup_write: (Prism::StatementsNode, ^(String, bool) -> bool) -> Prism::InstanceVariableWriteNode?
+    # callback beside test declarations and plain private helpers.
+    # : (Prism::StatementsNode, ^(String, bool) -> bool) -> Array[Prism::InstanceVariableWriteNode]
+    def self.setup_writes: (Prism::StatementsNode, ^(String, bool) -> bool) -> Array[Prism::InstanceVariableWriteNode]
 
-    # An instance variable used only to define a singleton method on a
-    # freshly constructed object. No intervening call or second use can
-    # make the temporary declaration apply to a different value.
-    # : (Prism::CallNode, String, Prism::InstanceVariableWriteNode?) -> Array[[String, Prism::CallNode]]
-    def self.singleton_targets: (Prism::CallNode, String, Prism::InstanceVariableWriteNode?) -> Array[[ String, Prism::CallNode ]]
+    # : (Prism::Node) -> bool
+    def self.fresh_constructor?: (Prism::Node) -> bool
+
+    # A setup value may be read again by the same test instance. Other
+    # occurrences could change it or refer to a different receiver.
+    # : (Prism::CallNode, String, Array[Prism::InstanceVariableWriteNode], Hash[String, Integer]) -> Array[[String, Prism::CallNode]]
+    def self.singleton_targets: (Prism::CallNode, String, Array[Prism::InstanceVariableWriteNode], Hash[String, Integer]) -> Array[[ String, Prism::CallNode ]]
 
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).
@@ -187,6 +189,11 @@ module Sigfactory
     # @rbs yields: bool -- what `yields?` says of the app's texts
     # : (String, ^(String, String) -> bool, ?blocks: bool, ?called: ^(String, String) -> bool, ?yields: bool) -> void
     def initialize: (String, ^(String, String) -> bool, ?blocks: bool, ?called: ^(String, String) -> bool, ?yields: bool) -> void
+
+    # Count only reads in test bodies whose self is known. A def on
+    # an instance variable is separate: reads stops at each def.
+    # : () -> Hash[String, Integer]
+    def test_reads: () -> Hash[String, Integer]
 
     # The text the checker is to read, or nil where it holds no such read.
     # : () -> String?

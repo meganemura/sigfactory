@@ -193,7 +193,7 @@ class CheckHandTest < Minitest::Test
         config = "config/application.rb"
         File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"active_job/railtie\""))
         File.write("app/jobs/parcel_job.rb", "class ParcelJob < ActiveJob::Base\n  def label = 'sent'\nend\n")
-        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def label = 'paid'\nend\n")
+        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def self.first = new\n  def label = 'paid'\nend\n")
         File.write("test/parcel_meter_test.rb", <<~RUBY)
           require "test_helper"
           class ParcelMeterTest < ActiveSupport::TestCase
@@ -220,11 +220,26 @@ class CheckHandTest < Minitest::Test
           end
           class ParcelJobTest < ActiveJob::TestCase
             def setup
+              @other_meter = ParcelMeter.first
               @job_meter = ParcelJob.new
             end
             test "overrides the job result" do
+              def @other_meter.label = "ok"
               def @job_meter.label = 12
+              @job_meter.label
             end
+            test "uses the original label" do
+              @job_meter.label
+            end
+            test "uses a valid replacement" do
+              def @other_meter.label = "valid"
+              def @job_meter.label = "sent"
+              @job_meter.label
+            end
+
+            private
+
+            def example_label = "valid"
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
@@ -242,7 +257,7 @@ class CheckHandTest < Minitest::Test
             assert_match(/parcel_meter_test\.rb:7:/, findings[1])
             assert_match(/parcel_meter_test\.rb:13:/, findings[2])
             assert_match(/parcel_meter_test\.rb:21:/, findings[3])
-            assert_match(/parcel_meter_test\.rb:29:/, findings.last)
+            assert_match(/parcel_meter_test\.rb:31:/, findings.last)
           else
             assert_empty findings
           end

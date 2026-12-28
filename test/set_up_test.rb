@@ -120,6 +120,11 @@ class SetUpTest < Minitest::Test
     read = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(name, block) { !block && name == "@order" }) }
     assert_equal ["@order"], read.call(body).map { _1[1] }
     assert_empty Sigfactory::SetUp.helper_values(in_class(body))
+    again = body + "test 'read' do\n  @order.status\nend\n"
+    assert_equal ["@order"], read.call(again).map { _1[1] }
+    assert_empty read.call(again.sub("@order.status\n", "@order = other\n"))
+    assert_empty read.call(again.sub("@order.status\n", "other.instance_eval { @order.status }\n"))
+    assert_empty read.call(again.sub("@order.status\n", "@order ||= other\n"))
     callback = body.sub("def setup", "setup do")
     assert_empty read.call(callback)
     job = in_class(body).sub("ActiveSupport", "ActiveJob")
@@ -136,6 +141,34 @@ class SetUpTest < Minitest::Test
      body + "def setup = nil\n", body.sub("def @order", "def @other")].each do |text|
       assert_empty read.call(text), text
     end
+  end
+
+  def test_setup_assignments_match_only_the_leading_singleton_definitions
+    body = <<~RUBY
+      def setup
+        @order = Order.new
+        @job = Job.new
+      end
+      test "status" do
+        def @order.status = 1
+        def @job.label = 2
+      end
+    RUBY
+    read = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(_, _) { true }).map { _1[1] } }
+    assert_equal %w[@order @job], read.call(body)
+    assert_equal ["@order"], read.call(body.sub("def @job", "reset; def @job"))
+    assert_empty read.call(body.sub("Order.new", "Order.new if ready"))
+    assert_empty read.call(body.sub("Order.new", "Order.new { break other }"))
+    assert_empty read.call(body.sub("def @order", "def @other"))
+    lookup = body.sub("Order.new", "Order.first")
+    assert_equal ["@job"], read.call(lookup)
+    job_only = Sigfactory::SetUp.helper_values(in_class(lookup), setup: ->(name, _) { name == "@job" })
+    assert_equal ["@job"], job_only.map { _1[1] }
+    assert_empty Sigfactory::SetUp.helper_values(in_class(lookup), setup: ->(name, _) { name == "@order" })
+    assert_equal ["@job"], read.call(lookup + "private\ndef label = 'ok'\n")
+    assert_empty read.call(lookup + "private\ndef after_setup = reset\n")
+    assert_empty read.call(lookup + "private\ndef setup = reset\n")
+    assert_empty read.call(lookup + "test 'again' do\n  @job = nil\nend\n")
   end
 
   def test_only_a_fresh_singleton_receiver_keeps_the_constructor_result
