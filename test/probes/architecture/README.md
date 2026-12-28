@@ -7,8 +7,8 @@ These exercise the CI tool itself. There is no inferred type to ask
 BUNDLE_GEMFILE="$PWD/verification/architecture/Gemfile" bundle exec ruby verification/architecture/check.rb
 ```
 
-The check plants references in a temporary copy. It removes the final
-newline before inserting them and ends one file with a comment. For
+The check plants references in a temporary copy. Each control uses
+a one-line replacement at an existing path after a clean scan. For
 example, with the original append, a valid final line of `module Shop; end`
 became `module Shop; endSteep::Project`. A syntax diagnostic on that line
 was mistaken for detection of the forbidden reference. With a final line
@@ -16,3 +16,9 @@ of `# Shop`, the comment swallowed the reference instead.
 
 Both cases must produce a diagnostic for the expected rule and constant
 on a fresh line. A syntax error or an unrelated finding must fail the job.
+
+Another valid file consists of the line `__END__`. Appended text becomes
+data ignored by the parser. Replacing the copy makes all three endings
+irrelevant. To repeat this probe, in a disposable checkout overwrite
+`lib/sigfactory/booted/forms.rb` with each of `module Shop; end`, `# Shop`
+and `__END__` using `printf %s`, then rerun the command above.

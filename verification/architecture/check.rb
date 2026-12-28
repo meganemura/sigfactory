@@ -21,12 +21,12 @@ Dir.mktmpdir("architecture") do |dir|
   }
   expected = controls.map do |path, reference|
     file = File.join(dir, path)
-    # Exercise both a missing final LF and a trailing comment in the copy.
-    source = File.binread(file).chomp
-    source << "\n# Shop" if reference == "Steep::Project"
-    File.binwrite(file, "#{source}\n#{reference}\n")
+    # The clean scan above checked the original contents. Use these exact
+    # paths, but do not append to comments, data sections or magic headers.
+    abort "Missing control source #{path}" unless File.file?(file)
+    File.binwrite(file, "#{reference}\n")
     rule = path.include?("/booted/") ? "constants.forbid" : "dependencies.forbid"
-    [path, source.count("\n") + 2, rule, reference]
+    [path, 1, rule, reference]
   end
   output, status = Open3.capture2(*command, "--format", "json", chdir: dir)
   actual = JSON.parse(output).fetch("violations").map do |row|
