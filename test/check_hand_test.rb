@@ -6,6 +6,36 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_template_guard_only_narrows_the_read_inside_the_branch
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app/views sig/sigfactory .sigfactory])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/parcel.rb", "class Parcel; end\n")
+        path = "app/views/parcel.html.erb"
+        code = "if @label\n  @label.upcase\nend\n@label.upcase\n"
+        File.write(path, code)
+        File.write("sig/sigfactory/parcel.rbs", <<~RBS)
+          module Sigfactory
+            class AnyView
+              @label: String?
+            end
+          end
+          class Parcel
+          end
+        RBS
+        page = Sigfactory::Facts::Template.new(default_render: [], path:, handler: "erb", format: "html", owner: nil, owners: [],
+                                               rendered_by: [], locals: nil, undeclared_locals: [], streamed: nil, unrendered: nil,
+                                               code:, unread: nil)
+        facts = Shop.facts.with(check_templates: true, templates: [page], routes: [])
+        locals = { Sigfactory::Templates::ANY => ["@label"] }
+        checked = CheckHand.check_project(root, root, {}, Set.new, StringIO.new, facts, locals:)
+        rows = checked[4].map(&:first).select { _1.path == path }
+        assert_equal [4], rows.map(&:line), rows.map(&:to_s).join("\n")
+      end
+    end
+  end
+
   def test_lost_return_evidence_beyond_the_handwritten_method
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

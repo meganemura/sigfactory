@@ -1314,10 +1314,12 @@ module CheckHand
     body = additions.map { |(owner, _, name), type| "class #{owner}\n  #{name}: #{type}\nend\n" }
     folder = Dir.mktmpdir("preview", File.join(dir, "sig/sigfactory"))
     File.write(File.join(folder, "mailers.rbs"), body.join)
-    true
+    # Only the view decisions know which variables stay unchanged while
+    # rendering. Read them through locals as the full check does.
+    Sigfactory::ViewVariables.nilable(rows.select { additions.key?([_1.owner, :ivar, _1.name.to_sym]) })
   end
 
-  def check_project(root, dir, hand, stores, err, snapshot)
+  def check_project(root, dir, hand, stores, err, snapshot, locals: {})
     project = Sigfactory::Project.open(dir)
     # A short Steepfile can omit standard libraries the app loaded.
     # Read the last boot's list as check does, without booting again.
@@ -1340,6 +1342,7 @@ module CheckHand
       available = pages.select { File.file?(File.join(root, _1.path)) }
       err.puts "Skipped #{pages.size - available.size} missing template or route files." unless pages.size == available.size
       project.templating(available)
+      project.view_locals(locals) unless locals.empty?
     end
     types = module_receivers(root, dir, project, files, workspace, snapshot)
     # The temporary project links source directories. Make receiver and literal
@@ -1446,8 +1449,9 @@ module CheckHand
       if saved
         prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
         return 2 unless prior
-        if mailer_writes(root, dir, files, assignments, earlier, snapshot)
-          checked = check_project(root, dir, hand, stores, err, snapshot)
+        locals = mailer_writes(root, dir, files, assignments, earlier, snapshot)
+        if locals
+          checked = check_project(root, dir, hand, stores, err, snapshot, locals:)
           return 2 unless checked
 
           project, files, loaded, assignments, diagnostics, elsewhere = checked
