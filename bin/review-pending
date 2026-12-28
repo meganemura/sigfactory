@@ -9,10 +9,19 @@
 # first line. The issue stays open until the review is done, and no release
 # may ship while one is open.
 #
+# One run of the workflow reads every merge since the commit the last run
+# read, so a merge can wait for it with no issue open yet. --check counts
+# such a merge as unreviewed too.
+#
 #   bin/review-pending                 every open review, with the age of its merge,
 #                                      and per queue how many are open and the
 #                                      oldest, so a stalled queue shows
-#   bin/review-pending --check         the same, and exit 1 when any remain
+#   bin/review-pending --check         the same, and exit 1 when any remain, or when
+#                                      Reviews has not read all of HEAD's history that
+#                                      can change a type, but for the merge at HEAD,
+#                                      which is the release itself
+#   bin/review-pending --read-through  the newest commit up to which Reviews has read
+#                                      main; exit 1 when no run says
 #   bin/review-pending --json [--all]  the same as JSON, with each pull request's
 #                                      merge commit, for a page that marks a
 #                                      commit preliminary when a pending merge
@@ -30,7 +39,16 @@ require "open3"
 require "optparse"
 require "time"
 
+load File.expand_path("lane", __dir__) unless defined?(Lane)
+
 module ReviewPending
+  # The job of reviews.yml that opens the issues. Its success says that every
+  # merge up to the run's commit was read. The run itself also fails where a
+  # probe found a new wrong type, with its issues open. The runs before this
+  # name read one push each, so they say nothing about the pushes before.
+  READ = "Open the reviews up to this commit"
+  # The files that Reviews reads types from.
+  READS = %w[lib exe Gemfile.lock test/fixture/shop/sig/sigfactory].freeze
   LABELS = ["queue: soundness", "queue: runtime"].freeze
   REFERS = /\ARefs #(\d+)/
   # A commit pushed with no pull request is referred to by its SHA.
@@ -50,6 +68,39 @@ module ReviewPending
   # "nothing pending".
   def last_release(repo)
     gh("repos/#{repo}/releases?per_page=1").first&.fetch("tag_name")
+  end
+
+  # The commit of the newest run that read main, nil when none is known. A
+  # run that a newer one replaced while it waited was cancelled with no job,
+  # and its merges are in the range of the newer one. A finished run with no
+  # job of this name is from before the name, and so is all that is older. A
+  # commit that is no ancestor of HEAD is from a history since rewritten.
+  def read_through(repo)
+    runs = gh("repos/#{repo}/actions/workflows/reviews.yml/runs?branch=main&per_page=100").fetch("workflow_runs")
+    runs.sort_by { -_1["run_number"] }.each do |run|
+      next if %w[queued pending waiting requested].include?(run["status"])
+
+      job = gh("repos/#{repo}/actions/runs/#{run["id"]}/jobs?per_page=100").fetch("jobs").find { _1["name"] == READ }
+      return if job.nil? && %w[success failure].include?(run["conclusion"])
+      return run["head_sha"] if job && job["conclusion"] == "success" && ancestor?(run["head_sha"], "HEAD")
+    end
+    nil
+  end
+
+  def ancestor?(older, newer) = system("git", "merge-base", "--is-ancestor", older, newer, err: File::NULL) ? true : false
+
+  # Why a release of HEAD has merges that Reviews has not read, or nil. The
+  # merge at HEAD is the one that sets the version: its push starts the
+  # release and Reviews at once.
+  def unread(repo)
+    read = read_through(repo) or return "no run of Reviews says up to which commit it read main"
+    # A run may already have read past the release.
+    return if ancestor?("HEAD^1", read)
+
+    out, err, status = Open3.capture3("git", "diff", "--name-only", read, "HEAD^1", "--", *READS)
+    raise "git diff #{read} HEAD^1: #{err.strip}" unless status.success?
+
+    "Reviews has read main up to #{read[0, 9]} only; run this again when its next run has ended" unless out.empty?
   end
 
   def open_issues(repo, label)
@@ -114,14 +165,19 @@ module ReviewPending
 end
 
 if $PROGRAM_NAME == __FILE__
-  options = { check: false, json: false }
+  options = { check: false, json: false, read: false }
   OptionParser.new do |o|
-    o.banner = "usage: bin/review-pending [--check] [--json] [--all]"
+    o.banner = "usage: bin/review-pending [--check] [--json] [--all] [--read-through]"
     o.on("--check", "exit 1 when any remain") { options[:check] = true }
+    o.on("--read-through", "print the commit up to which Reviews has read main") { options[:read] = true }
     o.on("--json", "print JSON") { options[:json] = true }
     o.on("--all", "kept for callers that pass it; every open review counts") {}
   end.parse!
   repo = ENV.fetch("GITHUB_REPOSITORY", "meganemura/sigfactory")
+  if options[:read]
+    puts ReviewPending.read_through(repo) || abort("no run of Reviews says up to which commit it read main")
+    exit
+  end
   found = ReviewPending.issues(repo)
   rows = ReviewPending.pending(repo, found)
   queues = ReviewPending.queues(found)
@@ -139,5 +195,9 @@ if $PROGRAM_NAME == __FILE__
       puts "  ##{row["number"]} #{row["title"]} [#{row["labels"].join(", ")}: #{issues}] merged #{ReviewPending.age(row["merged_at"], now)} ago"
     end
   end
-  exit 1 if options[:check] && rows.any?
+  if options[:check]
+    unread = ReviewPending.unread(repo)
+    warn unread if unread
+    exit 1 if rows.any? || unread
+  end
 end

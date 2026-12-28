@@ -1,0 +1,40 @@
+name: Reverted
+
+# A revert takes work out of main while its pull request still reads as merged
+# and the issues it closed stay closed. This opens one issue for each such
+# change (bin/queue reverted), so the work is seen until it is back or given
+# up. It is apart from Reviews, which can wait an hour for a run that goes on
+# and opens nothing while main breaks its probes, which is when reverts come.
+#
+# It reads the newest merges, not the push alone, and opens each issue once by
+# its title, so a run that failed or was replaced loses nothing. It never runs
+# code from a pull request: it runs on main alone, after the merge.
+on:
+  push:
+    branches:
+      - main
+
+# Two runs at once could both find no issue, and open two.
+concurrency:
+  group: reverted
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  open:
+    name: Open an issue for each change taken back
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby bin/queue reverted open --head "$GITHUB_SHA"
