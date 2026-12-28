@@ -1,0 +1,54 @@
+# Generated from lib/sigfactory/core/plan_builder.rb with RBS::Inline
+
+module Sigfactory
+  module Semantics
+    # Build identical requests for the packaged checker and the Lean oracle.
+    class PlanBuilder
+      IMPLICIT_CLASSES: Set[String]
+
+      IMPLICIT_MODULES: Set[String]
+
+      # Builds the JSON plan consumed by verification/lean/CoreRubyCheck.lean,
+      # which evaluates Sigfactory.CoreRuby.inferIvarType — the exact same
+      # function proved sound by Sigfactory.CoreRuby.inferIvarType_sound.
+      def build_plan: (untyped program, ?hypotheses: untyped) -> untyped
+
+      # Builds the plan of the method result rule (Sigfactory.CoreRuby.inferResultType,
+      # proved by inferResultType_sound) on the same program, reach, and sub as the
+      # ivar plan. build_plan writes program.classes first and in order, each under
+      # its canonical name, so a class's canon is read from there rather than from a
+      # second union of the constant aliases, which could pick another root.
+      #
+      # The translator says which method bodies it kept value-exact
+      # (Translator#exact_results), and which names a class body passes to a call
+      # on self (Translator#body_names). A method gets no result when its body is
+      # not value-exact, or when code outside the translation may define its name
+      # ahead of the def for an object of a class in sub(c): a body name of a
+      # class or module in sub(c), or a module from outside the program that one
+      # of them includes below c or prepends. Such a method keeps its writes, for
+      # the ivar part of the rule, and ends in a literal no typer reads, so the
+      # rule gives it no result and no caller of it one either. Without a
+      # translator, every result is refused.
+      def build_result_plan: (untyped program, ?hypotheses: untyped, ?translator: untyped) -> untyped
+
+      def expr_to_json: (untyped expr, ?untyped canon) -> untyped
+
+      private
+
+      # The last segments of every name the program uses where a class or module
+      # goes: a class or module it defines or reopens, a superclass, a mixin's host
+      # or target, a host-scoped havoc, or a constant alias's target.
+      def class_like_tails: (untyped program) -> untyped
+
+      def tail: (untyped name) -> untyped
+
+      def descendants_of: (untyped parents, untyped mixins, untyped target, untyped candidates) -> untyped
+
+      def reaches?: (untyped hierarchy, untyped reader, untyped writer, ?untyped seen) -> untyped
+
+      def collect_writes: (untyped expr, untyped out) -> untyped
+
+      def collect_havoc_ats: (untyped expr, untyped out) -> untyped
+    end
+  end
+end

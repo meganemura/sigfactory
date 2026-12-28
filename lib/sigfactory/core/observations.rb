@@ -39,6 +39,7 @@ module Sigfactory
         compare(rule, items, plan)
       end
     rescue StandardError, SystemStackError => error
+      raise unless targets
       targets.flat_map do |rule, items|
         items.map { |item| Row.new(rule, item.owner, item.name, item.type, nil, error.class.to_s, [], []) }
       end
@@ -49,14 +50,14 @@ module Sigfactory
     end
 
     def self.compare(rule, items, plan)
-      hypotheses = sites = []
+      hypotheses = sites = [] #: Array[String]
       havoc = false
       answers = PlanReader.run(plan) do |used, given, unknown|
         hypotheses = used
         sites = given
         havoc = unknown
       end
-      by_key = {}
+      by_key = {} #: Hash[[String, String], String?]
       key = rule == "ivar" ? "ivar" : "method"
       plan.fetch("queries").zip(answers).each do |query, answer|
         id = query.fetch_values("klass", key)

@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+# rbs_inline: enabled
 
 # Total translator from Prism AST nodes to the Core Ruby representation
 # modeled in verification/lean/CoreRuby.lean and CoreRubyPrecision.lean.
@@ -22,10 +23,10 @@ module Sigfactory
     Branch = Data.define(:cond, :then_branch, :else_branch)
     Loop = Data.define(:cond, :body)
     Call = Data.define(:recv, :name, :args, :blk)
-      Ext = Data.define(:hyps, :recv, :args, :blk)
-      Given = Data.define(:site, :ty, :inner)
-      HavocAt = Data.define(:host, :reason, :node_class, :line)
-      Havoc = Data.define(:reason, :node_class, :line)
+    Ext = Data.define(:hyps, :recv, :args, :blk)
+    Given = Data.define(:site, :ty, :inner)
+    HavocAt = Data.define(:host, :reason, :node_class, :line)
+    Havoc = Data.define(:reason, :node_class, :line)
     MethodDef = Data.define(:name, :body)
     Mixin = Data.define(:host, :kind, :target)
     ConstAlias = Data.define(:name, :target)
@@ -35,13 +36,27 @@ module Sigfactory
     Program = Data.define(:classes, :modules, :mixins, :const_aliases, :aliases, :top_level, :havocs)
 
     class Translator
+      # @rbs @hypotheses: Set[String]
+      # @rbs @rails_generated: Set[String]
+      # @rbs @site_types: Hash[String, String | [String, String]]
+      # @rbs @classes: Array[ClassDef]
+      # @rbs @modules: Array[ModuleDef]
+      # @rbs @mixins: Array[Mixin]
+      # @rbs @aliases: Array[AliasDef]
+      # @rbs @const_aliases: Array[ConstAlias]
+      # @rbs @havocs: Array[Havoc]
+      # @rbs @defined_methods: Set[Symbol]
+      # @rbs @attr_writers: Hash[String, Set[String]]
+      # @rbs @all_attr_writer_names: Set[String]
+      # @rbs @foreign_attr_writes: Hash[String, Array[IvarWrite]]
+
       # [class or module name, method name] of each instance method whose body
       # the translation keeps value-exact (VALUE_EXACT_NODES).
-      attr_reader :exact_results
+      attr_reader :exact_results #: Set[[String, String]]
       # Class or module name => each literal Symbol or String passed to a call on
       # self in its body (attr_reader :x, delegate :x, has_many :x, ...): a name
       # code outside the translation may define a method by.
-      attr_reader :body_names
+      attr_reader :body_names #: Hash[String, Set[String]]
 
       # Short allowlist of Ruby core methods that are non-havoc under the stated
       # premise: no object allocation that skips `initialize`, no reflection or
@@ -229,12 +244,12 @@ module Sigfactory
 
       def translate(source)
         result = Prism.parse(source)
-        @havocs = []
-        @classes = []
-        @modules = []
-        @mixins = []
-        @const_aliases = []
-        @aliases = []
+        @havocs = [] #: Array[Havoc]
+        @classes = [] #: Array[ClassDef]
+        @modules = [] #: Array[ModuleDef]
+        @mixins = [] #: Array[Mixin]
+        @const_aliases = [] #: Array[ConstAlias]
+        @aliases = [] #: Array[AliasDef]
         @exact_results = Set.new
         @body_names = Hash.new { |h, k| h[k] = Set.new }
         @defined_methods = Set.new
@@ -324,7 +339,7 @@ module Sigfactory
         return rhs unless @hypotheses.include?("H_checker_site")
 
         key = "#{node.location.start_line}:#{name}"
-        entry = @site_types[key]
+        entry = @site_types.fetch(key, nil)
         return rhs if entry.nil?
 
         site, ty = entry.is_a?(Array) ? entry : [key, entry]
@@ -339,18 +354,21 @@ module Sigfactory
         h
       end
 
+      #: (Prism::Node?) -> String?
       def constant_name(node)
         return node.slice.delete_prefix("::") if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 
         nil
       end
 
+      #: (Prism::Node?) -> String?
       def literal_sym_or_str(node)
         return node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
 
         nil
       end
 
+      #: (Prism::Node?, Array[String]) -> Data
       def translate_node(node, nesting)
         return Lit.new(ty: :nil) if node.nil?
 
@@ -432,7 +450,7 @@ module Sigfactory
           Branch.new(
             cond: translate_node(node.predicate, nesting),
             then_branch: translate_node(node.statements, nesting),
-            else_branch: translate_node(node.respond_to?(:subsequent) ? node.subsequent : node.else_clause, nesting)
+            else_branch: translate_node(node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause, nesting)
           )
         when Prism::ElseNode
           translate_node(node.statements, nesting)
@@ -479,8 +497,10 @@ module Sigfactory
         when Prism::CallNode
           translate_call(node, nesting)
         when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
-          args = node.respond_to?(:arguments) && node.arguments ? node.arguments.arguments.map { |a| translate_node(a, nesting) } : []
-          blk = node.respond_to?(:block) && node.block ? translate_node(node.block, nesting) : nil
+          arguments = node.is_a?(Prism::ForwardingSuperNode) ? nil : node.arguments
+          args = arguments&.arguments.to_a.map { |a| translate_node(a, nesting) }
+          block = node.is_a?(Prism::YieldNode) ? nil : node.block
+          blk = block ? translate_node(block, nesting) : nil
           Call.new(recv: nil, name: node.class.name.split("::").last, args: args, blk: blk)
         when Prism::MultiWriteNode
           exprs = [translate_node(node.value, nesting)]
@@ -581,9 +601,9 @@ module Sigfactory
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
         superclass = node.superclass&.slice&.delete_prefix("::")
-        methods = []
-        singleton_methods = []
-        body_exprs = []
+        methods = [] #: Array[MethodDef]
+        singleton_methods = [] #: Array[MethodDef]
+        body_exprs = [] #: Array[Data]
 
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
@@ -612,9 +632,9 @@ module Sigfactory
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
-        methods = []
-        singleton_methods = []
-        body_exprs = []
+        methods = [] #: Array[MethodDef]
+        singleton_methods = [] #: Array[MethodDef]
+        body_exprs = [] #: Array[Data]
 
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
@@ -651,7 +671,7 @@ module Sigfactory
         # 0-arg method: app defs' writes are already counted, and library 0-arg
         # methods are covered by H_lib_ivar_frame when hypotheses are enabled.
         if SEND_CALLS.include?(node.name)
-          arg_nodes = node.arguments ? node.arguments.arguments : []
+          arg_nodes = node.arguments&.arguments.to_a
           if arg_nodes.size == 1 && node.block.nil? && !@hypotheses.empty?
             recv = node.receiver ? translate_node(node.receiver, nesting) : nil
             args = arg_nodes.map { |a| translate_node(a, nesting) }
@@ -662,7 +682,7 @@ module Sigfactory
 
         # Lemma 2: literal include/prepend/extend with constant argument(s).
         if MIXIN_CALLS.include?(node.name)
-          args = node.arguments ? node.arguments.arguments : []
+          args = node.arguments&.arguments.to_a
           targets = args.map { |a| constant_name(a) }
           host = if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty?
                    nesting.join("::")
@@ -688,7 +708,7 @@ module Sigfactory
 
         # Lemma 5: literal alias_method with symbol/string names.
         if node.name == :alias_method
-          args = node.arguments ? node.arguments.arguments : []
+          args = node.arguments&.arguments.to_a
           if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty? && args.size == 2
             new_n = literal_sym_or_str(args[0])
             old_n = literal_sym_or_str(args[1])
@@ -703,7 +723,7 @@ module Sigfactory
         # attr_writer / attr_accessor declarations in class/module bodies.
         if (node.name == :attr_writer || node.name == :attr_accessor) &&
            (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty?
-          args = node.arguments ? node.arguments.arguments : []
+          args = node.arguments&.arguments.to_a
           if !args.empty? && args.all? { |a| literal_sym_or_str(a) }
             return Lit.new(ty: :nil)
           end
@@ -714,7 +734,7 @@ module Sigfactory
           base = node.name.to_s.delete_suffix("=")
           if @all_attr_writer_names.include?(base)
             recv = node.receiver ? translate_node(node.receiver, nesting) : nil
-            args = node.arguments ? node.arguments.arguments.map { |a| translate_node(a, nesting) } : []
+            args = node.arguments&.arguments.to_a.map { |a| translate_node(a, nesting) }
             rhs = args.first || Lit.new(ty: :unknown)
             write = IvarWrite.new(name: "@#{base}", rhs: rhs)
             if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
@@ -735,7 +755,7 @@ module Sigfactory
           end
 
           recv = node.receiver ? translate_node(node.receiver, nesting) : nil
-          args = node.arguments ? node.arguments.arguments.map { |a| translate_node(a, nesting) } : []
+          args = node.arguments&.arguments.to_a.map { |a| translate_node(a, nesting) }
           blk = node.block ? translate_node(node.block, nesting) : nil
           hyps = @rails_generated.include?(node.name.to_s) ? ["H_rails_generated"] : ["H_lib_ivar_frame"]
           hyps << "H_lib_block_self" if blk && contains_ivar_write?(blk)
@@ -743,7 +763,7 @@ module Sigfactory
         end
 
         recv = node.receiver ? translate_node(node.receiver, nesting) : nil
-        args = node.arguments ? node.arguments.arguments.map { |a| translate_node(a, nesting) } : []
+        args = node.arguments&.arguments.to_a.map { |a| translate_node(a, nesting) }
         blk = node.block ? translate_node(node.block, nesting) : nil
         Call.new(recv: recv, name: node.name.to_s, args: args, blk: blk)
       end
@@ -762,7 +782,7 @@ module Sigfactory
         # metaprogramming nor a send calls that method, which the program or
         # a hypothesis already accounts for.
         if %i[method public_method singleton_method instance_method public_instance_method].include?(name)
-          args = node.arguments ? node.arguments.arguments : []
+          args = node.arguments&.arguments.to_a
           lit = args.size == 1 ? literal_sym_or_str(args.first) : nil
           return nil if lit && !meta_name?(lit.to_sym)
         end

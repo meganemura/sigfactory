@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+# rbs_inline: enabled
 
 require_relative "translator"
 require_relative "../receivers"
@@ -7,8 +8,8 @@ module Sigfactory
   module Semantics
     # Build identical requests for the packaged checker and the Lean oracle.
     class PlanBuilder
-      IMPLICIT_CLASSES = %w[Object BasicObject].to_set.freeze
-      IMPLICIT_MODULES = %w[Kernel].to_set.freeze
+      IMPLICIT_CLASSES = %w[Object BasicObject].to_set.freeze #: Set[String]
+      IMPLICIT_MODULES = %w[Kernel].to_set.freeze #: Set[String]
 
       # Builds the JSON plan consumed by verification/lean/CoreRubyCheck.lean,
       # which evaluates Sigfactory.CoreRuby.inferIvarType — the exact same
@@ -23,10 +24,10 @@ module Sigfactory
           IMPLICIT_MODULES.to_a
         ).to_set
 
-        uf = {}
+        uf = {} #: Hash[String, String]
         find = lambda do |n|
           uf[n] = n unless uf.key?(n)
-          uf[n] = find.call(uf[n]) while uf[n] != n && uf[uf[n]] != uf[n]
+          uf[n] = uf.fetch(uf.fetch(n)) while uf[n] != n && uf[uf[n]] != uf[n]
           uf[n]
         end
         unite = lambda do |a, b|
@@ -35,7 +36,7 @@ module Sigfactory
           uf[ra] = rb if ra != rb
         end
 
-        extra_havocs = []
+        extra_havocs = [] #: Array[Havoc]
         used_tails = class_like_tails(program)
         program.const_aliases.each do |ca|
           if defined_names.include?(ca.target)
@@ -67,7 +68,7 @@ module Sigfactory
         mixins[obj_c] << kernel_c
 
         program.modules.each { |mod| modules << find.call(mod.name) }
-        external_leaves = []
+        external_leaves = [] #: Array[String]
         program.classes.each do |cls|
           c = find.call(cls.name)
           next if c == obj_c || c == basic_c
@@ -118,9 +119,9 @@ module Sigfactory
           external_leaves +
           [obj_c, basic_c, kernel_c]
         ).uniq
-        reach = {}
-        sub = {}
-        queries = []
+        reach = {} #: Hash[String, Array[String]]
+        sub = {} #: Hash[String, Array[String]]
+        queries = [] #: Array[Hash[String, String]]
         program.classes.each do |cls|
           canon = find.call(cls.name)
           reach[canon] ||= all_owners.select { |w| reaches?(hierarchy, canon, w) }
@@ -130,7 +131,7 @@ module Sigfactory
           end
         end
 
-        lean_classes = []
+        lean_classes = [] #: Array[Hash[String, untyped]]
         program.classes.each do |cls|
           methods = cls.methods.map { |m| { "name" => m.name.to_s, "body" => expr_to_json(m.body, find) } }
           unless cls.body_exprs.empty?
@@ -207,11 +208,11 @@ module Sigfactory
         lean_classes = base["program"]["classes"]
         exact = translator ? translator.exact_results : Set.new
         owners = program.classes.map { |c| [c.name, c.methods] } + program.modules.map { |m| [m.name, m.methods] }
-        canon_of = {}
+        canon_of = {} #: Hash[String, String]
         owners.each_with_index { |(name, _), i| canon_of[name] = lean_classes[i]["name"] }
         defined = owners.map(&:first).to_set
         names_by_canon = Hash.new { |h, k| h[k] = Set.new }
-        (translator ? translator.body_names : {}).each { |owner, names| names_by_canon[canon_of.fetch(owner, owner)].merge(names) }
+        translator&.body_names&.each { |owner, names| names_by_canon[canon_of.fetch(owner, owner)].merge(names) }
         outside_mixins = program.mixins.reject { |m| m.kind == :extend || defined.include?(m.target) }
         owners.each_with_index do |(name, methods), i|
           canon = lean_classes[i]["name"]
@@ -243,7 +244,7 @@ module Sigfactory
           end
         end
         seen = Set.new
-        queries = []
+        queries = [] #: Array[Hash[String, String]]
         program.classes.each_with_index do |cls, i|
           canon = lean_classes[i]["name"]
           cls.methods.each do |m|
@@ -319,7 +320,7 @@ module Sigfactory
         names += program.classes.filter_map(&:superclass)
         names += program.mixins.flat_map { |m| [m.host, m.target] }
         names += program.const_aliases.map(&:target)
-        havoc_ats = []
+        havoc_ats = [] #: Array[HavocAt]
         program.classes.each { |c| (c.methods.map(&:body) + c.body_exprs).each { |e| collect_havoc_ats(e, havoc_ats) } }
         program.modules.each { |m| (m.methods.map(&:body) + m.body_exprs).each { |e| collect_havoc_ats(e, havoc_ats) } }
         program.top_level.each { |e| collect_havoc_ats(e, havoc_ats) }
@@ -355,7 +356,7 @@ module Sigfactory
         return false unless seen.add?(writer)
 
         if hierarchy.modules.include?(writer)
-          hosts = hierarchy.hosts.fetch(writer, [])
+          hosts = hierarchy.hosts[writer] || [] #: Array[String]
           return false if hosts.empty?
 
           return hosts.any? { |h| reaches?(hierarchy, reader, h, seen.dup) }
