@@ -6191,8 +6191,10 @@ module Sigfactory
           next "class ::#{ROUTE}#{number} < ::#{parent}\nend\n" unless input.params.any?(&:type)
 
           reads = input.params.filter_map { |param| "(:#{param.name} | \"#{param.name}\") -> #{param.type}#{"?" if param.nil}" if param.type }
+          params = "::Sigfactory::Endpoints::Params#{number}"
+          copy = input.declared && !@written["Grape::Endpoint#declared"] ? "  def declared: (#{params}) -> #{params}\n" : ""
           "class ::Sigfactory::Endpoints::Params#{number} < #{mapping}\n  %a{pure}\n  def []: #{[*reads, "(untyped key) -> untyped"].join("\n        | ")}\nend\n\n" \
-            "class ::#{ROUTE}#{number} < ::#{parent}\n  %a{pure}\n  def params: () -> ::Sigfactory::Endpoints::Params#{number}\nend\n"
+            "class ::#{ROUTE}#{number} < ::#{parent}\n  %a{pure}\n  def params: () -> #{params}\n#{copy}end\n"
         end
       end
 

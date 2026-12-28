@@ -1320,14 +1320,16 @@ module Sigfactory
 
       attr_reader reason(): String?
 
+      attr_reader declared(): bool
+
       attr_reader params(): Array[EndpointParam]
 
-      def self.new: (String path, Integer line, String? reason, Array[EndpointParam] params) -> instance
-                  | (path: String, line: Integer, reason: String?, params: Array[EndpointParam]) -> instance
+      def self.new: (String path, Integer line, String? reason, bool declared, Array[EndpointParam] params) -> instance
+                  | (path: String, line: Integer, reason: String?, declared: bool, params: Array[EndpointParam]) -> instance
 
-      def self.members: () -> [ :path, :line, :reason, :params ]
+      def self.members: () -> [ :path, :line, :reason, :declared, :params ]
 
-      def members: () -> [ :path, :line, :reason, :params ]
+      def members: () -> [ :path, :line, :reason, :declared, :params ]
     end
 
     # A param with the type Grape converts it to, or the reason it has none.

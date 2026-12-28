@@ -2299,6 +2299,10 @@ module Sigfactory
         bare = !test && !compiled.key?(path) && !path.match?(%r{(?:\A|/)app/controllers/}) && !endpoints.files.include?(path)
         reading.writes_on_others(bare:, test:, fresh:, readers:).each { |key, line| found["#{Signatures::ENDPOINT_PARAMS} #{key}"] ||= "#{path}:#{line}" }
       end
+      if endpoints.inputs.any?(&:declared)
+        changed = Redefined.definitions(texts).find { ClosedWorld.gives?(_1, "declared") }
+        found["Grape::Endpoint#declared"] = "#{changed.path}:#{changed.line}" if changed
+      end
       hidden = uncompiled.find { |_, text| text.match?(/[\w)\]]&?\.params\b/) }&.first
       found["#{Signatures::ENDPOINT_PARAMS} #{EndpointParams::ANY}"] ||= hidden if hidden
       found
