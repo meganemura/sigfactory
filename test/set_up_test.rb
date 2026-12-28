@@ -30,6 +30,10 @@ class SetUpTest < Minitest::Test
   end
 
   def test_erb_prose_does_not_replace_a_helper_but_a_tag_can
+    together = { "app/views/status.html.erb" => "Did you receive it?",
+                 "app/views/code.html.erb" => "<% def self.status = 17 %>",
+                 "spec/status_spec.rb" => "template.result(proc {}.binding)" }
+    assert_equal together.values, Sigfactory::SetUp.helper_sources(together)
     stubbed = lambda do |text|
       sources = Sigfactory::SetUp.helper_sources("app/views/show.html.erb" => text)
       Sigfactory::SetUp.helper_stubbed?(sources, "status", "Group", rspec: true)

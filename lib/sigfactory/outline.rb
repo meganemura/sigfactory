@@ -2851,24 +2851,26 @@ module Sigfactory
     # @rbs tree: Prism::Node
     #: (Prism::Node) -> Integer?
     def self.example_escapes(tree)
-      pending = [[tree, nil, false]] #: Array[[Prism::Node, Prism::Node?, bool]]
+      pending = [[tree, nil, :outside]] #: Array[[Prism::Node, Prism::Node?, Symbol]]
       until pending.empty?
-        node, parent, example = pending.pop || raise
+        node, parent, scope = pending.pop || raise
         line = node.location.start_line
         case node
         when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefNode
-          example = false
+          scope = :outside
         when Prism::BlockNode
           if parent.is_a?(Prism::CallNode)
-            example = true if %i[it specify example before after around let let! subject subject!].include?(parent.name)
-            example = false if Specs.group?(parent)
+            if Specs.group?(parent) || (parent.name == :configure && parent.receiver&.slice == "RSpec")
+              scope = :group
+            elsif scope == :group && %i[it specify example before after around let let! subject subject!].include?(parent.name)
+              scope = :example
+            end
           end
         when Prism::SelfNode
           return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
         when Prism::CallNode
           # A Proc can carry the example as the receiver of its binding.
-          if example && node.name == :result && (template = node.receiver).is_a?(Prism::CallNode) &&
-             template.name == :new && %w[ERB ::ERB].include?(template.receiver&.slice.to_s)
+          if scope == :example && node.name == :result && node.receiver
             argument = node.arguments&.arguments&.first
             receiver = argument.is_a?(Prism::CallNode) && argument.name == :binding ? argument.receiver : nil
             return line if receiver.is_a?(Prism::LambdaNode)
@@ -2887,7 +2889,7 @@ module Sigfactory
         when Prism::ConstantReadNode
           return line if node.name == :ObjectSpace
         end
-        node.compact_child_nodes.each { pending << [_1, node, example] }
+        node.compact_child_nodes.each { pending << [_1, node, scope] }
       end
       nil
     end

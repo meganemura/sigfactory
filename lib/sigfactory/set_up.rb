@@ -59,6 +59,10 @@ module Sigfactory
     # other tag can run arbitrary Ruby, including an indirect replacement.
     #: (Hash[String, String]) -> Array[String]
     def self.helper_sources(texts)
+      # ERB can be evaluated on a different receiver outside the view.
+      # Keep all sources together when a caller selects the binding.
+      return texts.values if texts.any? { |_, text| text.match?(/\b(?:ERB|binding)\b/) }
+
       texts.map do |path, text|
         next text unless path.start_with?("app/views/") && path.end_with?(".html.erb")
 

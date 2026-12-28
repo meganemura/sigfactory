@@ -512,6 +512,8 @@ class SpecsTest < Minitest::Test
     hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
     may = "at line 2, which may change what an example answers"
     assert_nil changes.call("module Parcel; FRAME = proc {}.binding; end")
+    assert_nil changes.call("module Parcel; before { ERB.new(source).result(proc {}.binding) }; end")
+    assert_match(/holds the example/, changes.call("RSpec.describe Order do; it { template.result(proc {}.binding) }; end"))
     assert_nil changes.call("class Parcel; def frame = proc {}.binding; end")
     assert_nil hook.call("parcel.binding")
     assert_nil hook.call("proc {}.binding.local_variables")
