@@ -56,15 +56,17 @@ module Sigfactory
 
   # Estimate only the rounds. Boot and the final checks have different costs.
   class RbsProgress < InitProgress
+    # @rbs @command: String
     # @rbs @preview: bool
     # @rbs @round: Integer?
     # @rbs @first: Float
     # @rbs @since: Float
     # @rbs @lock: Thread::Mutex
 
-    #: (IO, Workspace, ?preview: bool) -> void
-    def initialize(err, workspace, preview: false)
+    #: (IO, Workspace, ?preview: bool, ?command: String) -> void
+    def initialize(err, workspace, preview: false, command: "rbs")
       super(err, workspace)
+      @command = command
       @preview = preview
       @stage = "reading project"
       @first = @since = now
@@ -112,7 +114,7 @@ module Sigfactory
 
     #: (String) -> void
     def notice(message)
-      @err.puts "sigfactory rbs: #{message}"
+      @err.puts "sigfactory #{@command}: #{message}"
       @err.flush
     rescue IOError, SystemCallError
       nil
@@ -148,7 +150,7 @@ module Sigfactory
         high = (average * (24 - done) - (at - @since)).ceil
         estimate = "#{low}-#{high}s (assuming 14-24 rounds)" if high.positive?
       end
-      line = "sigfactory rbs (#{(at - @started).to_i}s elapsed) #{@stage}"
+      line = "sigfactory #{@command} (#{(at - @started).to_i}s elapsed) #{@stage}"
       line += ", round #{current}" if current
       line += ", round #{last} took #{duration.round(2)}s" if last && duration
       line += ", estimated time left in rounds #{estimate}" if current

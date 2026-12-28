@@ -1145,7 +1145,7 @@ module Sigfactory
         return 2
       end
 
-      result = leak_report(texts, project, declared, facts, sources) or return 2
+      result = watched_leak_report(texts, project, declared, facts, sources, paths) or return 2
       claims, found, rounds, entries, checks = result
       unless paths.empty?
         claims = claims.select { paths.include?(_1.path) }
@@ -1160,9 +1160,9 @@ module Sigfactory
       if json
         found.each { @out.puts JSON.generate(_1.to_h) }
       else
-        groups = Leaks.groups(found, by_file: true)
-        groups.each { |lines| @out.puts Leaks.describe(found, lines) }
-        @err.puts "#{count(groups.size, "group")} shown, largest groups first" if groups.size < found.size
+        places = Leaks.places(found)
+        places.each { |lines| @out.puts Leaks.describe_place(found, lines) }
+        @err.puts "one line for each place, the place that most written types depend on first" unless places.empty?
       end
       open = found.map { [_1.path, _1.line, _1.subject] }.uniq.size
       @err.puts "#{count(claims.size, "type")} written by hand; #{open} with a leak, #{count(found.size, "leak")} at #{count(found.filter_map(&:at).uniq.size, "place")}; #{count(rounds, "round")}"
@@ -1171,16 +1171,37 @@ module Sigfactory
       @round_checks = nil
     end
 
+    # A report takes as long as rbs does, and longer with many written
+    # types, so it says where it is. It also says what happens to the
+    # generated files meanwhile: a diff taken while it runs would show them
+    # as changed.
+    # @rbs paths: Array[String]
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace], Array[String]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+    def watched_leak_report(texts, project, declared, facts, sources, paths)
+      progress = RbsProgress.new(@err, @workspace, command: "assumed --leaks")
+      progress.notice("#{Workspace::SIGNATURES}/ changes while this runs and is put back at the end")
+      @workspace.round_progress = progress
+      result = nil #: [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+      progress.watch do
+        result = leak_report(texts, project, declared, facts, sources, wanted: paths, progress:)
+        0
+      end
+      result
+    ensure
+      @workspace.round_progress = nil
+    end
+
     # Both commands must judge the same written types with the same rules.
-    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace]) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
-    def leak_report(texts, project, declared, facts, sources)
+    #: (Hash[String, String], Project, Declarations, Facts, Array[Outline::Namespace], ?wanted: Array[String], ?progress: RbsProgress?) -> [Array[HandLines::Claim], Array[Leaks::Leak], Integer, Array[[HandLines::Claim, String]], Set[[HandLines::Claim, String]]]?
+    def leak_report(texts, project, declared, facts, sources, wanted: [], progress: nil)
       judged = Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE), own: false)
       early = Leaks::Early.new(variables: [], openings: {})
       # A round can remove the last file under a namespace. Restore the
       # whole tree even when a later round fails.
       @workspace.holding_signatures { write_signatures(project, facts, declared, sources, judged:, early:) }
       answer = @workspace.judged or return nil
-      claims, found, entries, checks = Leaks.of(texts, answer, early, files: -> { project.checked_files.select { Project.ruby?(_1) } }) { text_of(_1) }
+      progress&.stage = "judging the written types"
+      claims, found, entries, checks = Leaks.of(texts, answer, early, files: -> { project.checked_files.select { Project.ruby?(_1) } }, wanted:) { text_of(_1) }
       [claims, found, answer.rounds, entries, checks]
     end
 
