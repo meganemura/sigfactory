@@ -218,6 +218,8 @@ module TypingList
   end
 
   def review(saved, hand, before: nil)
+    raise ArgumentError, "Use the final inventory for review" if saved["provisional"]
+
     reasons = {}
     saved.fetch("files").each_value do |rows|
       rows.each do |row|
@@ -251,6 +253,8 @@ module TypingList
   SKIPS = %w[caller return write dynamic conflict missing other].freeze
 
   def next_batch(saved, notes)
+    raise ArgumentError, "Use the final inventory for batches" if saved["provisional"]
+
     total = saved.fetch("counts").fetch("untyped")
     notes = notes.dup
     source = Digest::SHA256.hexdigest(JSON.generate(saved))
@@ -316,13 +320,38 @@ module TypingList
     end
   end
 
-  def run(root, lines)
+  # Keep the preview out of the checker and the saved inventory. A position
+  # can disappear during final checks, even if its source has not changed.
+  def preview(files, dir)
+    signatures = Dir.glob("**/*.rbs", base: dir).sort.map do |path|
+      text = Sigfactory::Inputs.text(File.join(dir, path))
+      raise ArgumentError, "Expected provisional RBS" unless text.start_with?("# Provisional. ")
+
+      text
+    end
+    raise ArgumentError, "No provisional RBS found" if signatures.empty?
+
+    empty = { "methods" => [], "parameters" => [], "variables" => [] }
+    rows = report(files, signatures, empty)
+    candidates = rows[:files].transform_values do |group|
+      group.map do |row|
+        row.slice(:subject, :bodies, :possible_callers, :possible_readers, :possible_declarations)
+           .merge(positions: row[:missing].map { _1.slice(:slot, :name) })
+      end
+    end
+    { provisional: true, candidates:,
+      limits: "For source review only. After generation succeeds, run typing-list again without --preview." }
+  end
+
+  def run(root, lines, provisional: nil)
     project = Sigfactory::Project.open(root)
     facts = JSON.parse(File.read(".sigfactory/facts.json"))
     folders = Sigfactory::TypeBreakdown.folders(facts.dig("inputs", "patterns") || []).map { "#{_1}/" }
     paths = project.checked_files.select { _1.end_with?(".rb") && _1.start_with?(*folders) }
     files = paths.to_h { [_1, Sigfactory::Inputs.text(_1)] }
     files.each { |path, text| raise ArgumentError, "Invalid Ruby: #{path}" unless Sigfactory::Trees.of(text).success? }
+    return preview(files, provisional) if provisional
+
     advice = {}
     if lines
       File.foreach(lines) do |line|
@@ -336,7 +365,14 @@ module TypingList
 end
 
 if $PROGRAM_NAME == __FILE__
-  if ARGV.first == "--next"
+  if ARGV.first == "--preview"
+    abort "usage: bin/typing-list --preview PROVISIONAL_DIRECTORY" unless ARGV.size == 2
+    begin
+      puts JSON.pretty_generate(TypingList.run(Dir.pwd, nil, provisional: ARGV.last))
+    rescue ArgumentError => e
+      abort e.message
+    end
+  elsif ARGV.first == "--next"
     abort "usage: bin/typing-list --next list.json [notes.jsonl]" unless (2..3).cover?(ARGV.size)
     begin
       puts JSON.pretty_generate(TypingList.next_batch(JSON.parse(File.read(ARGV[1])), TypingList.read_notes(ARGV[2])))
@@ -348,9 +384,13 @@ if $PROGRAM_NAME == __FILE__
   elsif ARGV.first == "--review"
     abort "usage: bin/typing-list --review list.json [saved-sig-directory]" unless (2..3).cover?(ARGV.size)
     hand = Sigfactory::Declarations.app_files(Dir.pwd).to_h { [_1, Sigfactory::Inputs.text(_1)] }
-    puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV[1])), hand, before: ARGV[2]))
+    begin
+      puts JSON.pretty_generate(TypingList.review(JSON.parse(File.read(ARGV[1])), hand, before: ARGV[2]))
+    rescue ArgumentError => e
+      abort e.message
+    end
   else
-    abort "usage: bin/typing-list [saved-untyped-lines.jsonl]" if ARGV.size > 1
+    abort "usage: bin/typing-list [saved-untyped-lines.jsonl] | --preview PROVISIONAL_DIRECTORY" if ARGV.size > 1
     puts JSON.pretty_generate(TypingList.run(Dir.pwd, ARGV.first))
   end
 end
