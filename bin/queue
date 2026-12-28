@@ -44,7 +44,8 @@
 # The probes compare the two ends of that range, so what they show counts for
 # each merge that can have done it (bin/lane). A merge whose exact head has a
 # CLEAR (bin/lane clear SHA) had its soundness review and gets no second one,
-# unless the probes found a new wrong type or did not finish.
+# unless the probes found a new wrong type or did not finish. Either asks for
+# a soundness review of its own, though no type moved.
 #
 # A revert leaves the pull request it takes back merged, and the issues that
 # one closed closed, so its work looks done and nothing says that it is gone.
@@ -486,6 +487,11 @@ end
     end
   end
 
+  # The risk a merge is reviewed at. A row that broke while its type stayed
+  # as it was moves no type, so `risk` says nothing of it, and it is the very
+  # row whose type a value no longer fits: it asks for a soundness review.
+  def asked(merge, stated) = [merge["kind"], (merge["switches"].any? || merge["broken"] ? "medium" : nil), stated].reduce { higher(_1, _2) }
+
   # Opens the review issues a risk asks for, one per change and kind. Each
   # issue's first line refers to the pull request (or the commit), so
   # bin/review-pending finds its merge commit, and a release waits while it
@@ -696,7 +702,7 @@ if $PROGRAM_NAME == __FILE__
         WorkQueue.range_risks(merges, base, options[:head], rows).each do |merge|
           change, typed, switches = merge.values_at("change", "kind", "switches")
           stated = change["number"] ? WorkQueue.declared_risk(change) : nil
-          kind = WorkQueue.higher(WorkQueue.higher(typed, switches.empty? ? nil : "medium"), stated)
+          kind = WorkQueue.asked(merge, stated)
           ref = change["number"] ? "##{change["number"]}" : change["sha"]
           if kind.nil? || kind == "low"
             puts "#{ref}: no review (types unchanged, no new switch, stated risk #{stated || "none"})"

@@ -47,6 +47,35 @@ class LaneToolTest < Minitest::Test
     end
   end
 
+  ROOT = File.expand_path("..", __dir__)
+
+  # What the checks that a merge or a release waits for start, and every file
+  # of the repository that this loads by a written path, without the tests.
+  def drivers
+    texts = %w[ci release reverted reviews verification].map { File.read("#{ROOT}/.github/workflows/#{_1}.yml") }
+    found = texts.flat_map { |text| text.scan(%r{(?:\b(?:ruby|bash|exec)|load) "?((?:bin|verification)/[\w./-]+)}).flatten }
+    found += File.read("#{ROOT}/verification/check.sh").scan(/\bruby ([\w\/]+\.rb)/).flatten.map { "verification/#{_1}" }
+    all = []
+    until found.empty?
+      path = found.shift
+      next if all.include?(path) || path.start_with?("lib/") || !File.file?("#{ROOT}/#{path}")
+
+      all << path
+      File.read("#{ROOT}/#{path}").scan(/(?:require_relative|expand_path\() ?"([^"#]+)"/).flatten.each do |loaded|
+        ["", ".rb"].each { found << File.expand_path(loaded + _1, "#{ROOT}/#{File.dirname(path)}").delete_prefix("#{ROOT}/") }
+      end
+    end
+    all.reject { _1.end_with?("_test.rb") }
+  end
+
+  def test_what_the_checks_run_is_judged
+    found = drivers
+    %w[verification/check.sh verification/metrics/premises.rb verification/returns/readers.rb bin/probe].each { assert_includes found, _1 }
+    assert_empty found.select { light?(_1) }
+    refute light?("verification/metrics/premises.ratchet.json")
+    refute light?("test/fixture/shop/Gemfile.lock")
+  end
+
   def test_one_judged_file_decides_for_the_whole_change
     assert_equal ["lib/sigfactory/cli.rb"], Lane.reasons([changed("docs/a.md"), changed("lib/sigfactory/cli.rb")]).map(&:first)
   end

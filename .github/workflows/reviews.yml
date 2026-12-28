@@ -34,7 +34,10 @@ env:
 
 jobs:
   # A range that changes nothing sigfactory reads to write types, and no
-  # case, needs no probes. Everything else is read.
+  # case, needs no probes. Everything else is read. That holds for a range that
+  # ends as it began too: what one of its merges did and a later one took back
+  # is not on main, so there is nothing left to review, and a change that comes
+  # back is a merge of a later range.
   changes:
     runs-on: ubuntu-latest
     permissions:

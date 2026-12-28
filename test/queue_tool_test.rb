@@ -385,6 +385,19 @@ class QueueToolTest < Minitest::Test
     end
   end
 
+  # The type stands as it was and a value stopped fitting it, or its run
+  # stopped: no type moved, so the kind alone would ask for nothing.
+  def test_a_row_that_breaks_under_a_type_that_stays_asks_for_a_soundness_review
+    hole = { "base" => { "verdict" => "ok", "type" => "::Integer" }, "now" => { "verdict" => "HOLE", "type" => "::Integer" } }
+    assert_nil WorkQueue.risk(probe_changes: [hole], signature_diff: "").first
+    with_history({ "lib/a.rb" => "1" }, { "lib/a.rb" => "2" }, { "docs/a.md" => "1" }) do |shas|
+      [hole, probe_row("untyped", "error")].each do |row|
+        assert_equal ["medium", nil], range_risks(shas, [row]).map { WorkQueue.asked(_1, nil) }
+        assert_equal ["high", "medium"], range_risks(shas, [row]).zip(["high", "medium"]).map { |merge, stated| WorkQueue.asked(merge, stated) }
+      end
+    end
+  end
+
   # Runs the block in a repository with one commit for each message.
   def with_messages(*messages)
     with_history({ "a" => "0" }) do

@@ -40,14 +40,17 @@ require "optparse"
 
 module Lane
   # What the types come from. The gems of the lock hold the checker.
-  TYPES = %r{\A(?:(?:lib|exe)/|Gemfile(?:\.lock)?\z|[^/]+\.gemspec\z|test/fixture/.*/?sig/)}
+  TYPES = %r{\A(?:(?:lib|exe)/|Gemfile(?:\.lock)?\z|[^/]+\.gemspec\z|test/fixture/(?:.*/)?(?:sig/|Gemfile(?:\.lock)?\z))}
   # What a person or Lean checked, and a shipped type stands on.
   EVIDENCE = %r{\Averification/(?:contracts|dependencies|lean|pipeline|metrics/premises\.lock)/}
   # What decides which checks run and what counts as passed. Under test/,
-  # that is each file that is no test, no probe, and no fixture.
+  # that is each file that is no test, no probe, and no fixture. Under
+  # verification/, it is what CI starts and all that this loads: a test follows
+  # the workflows and names a file that is missing here.
   GATES = %r{\A(?:
-    \.github/(?:workflows/(?:ci|reviews|release)\.yml\z|actions/) |
-    bin/(?:lane|probe|queue|review-pending|test)\z |
+    \.github/(?:workflows/(?:ci|release|reverted|reviews|verification)\.yml\z|actions/) |
+    bin/(?:changelog|lane|probe|queue|review-pending|test)\z |
+    verification/(?:check\.sh\z|(?:grape|graphql|library_places|models|queries|readers|returns)/|signatures/(?:candidate|conformance)|metrics/(?:lib_entries|premises|verified_)[^/]*\z) |
     test/probes/(?:.*/)?\.probeignore\z |
     test/(?!probes/|fixture/|(?:.*/)?[^/]+_test\.rb\z)
   )}x
