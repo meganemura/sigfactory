@@ -305,6 +305,40 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "missing label" do
+          Parcel.stubs(:label).returns(nil)
+          Parcel.label
+        end
+      end
+    RUBY
+    calls = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [4, 4, "label", "::Parcel.label"]
+    ].map do |line, column, name, declaration|
+      { "start" => { "line" => line, "column" => column }, "method_name" => name,
+        "kind" => "typed", "method_decls" => [declaration] }
+    end
+    review = lambda do |text, rows, type = "String"|
+      hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> #{type}\nend\n" }
+      claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+      CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
+    end
+    messages = review.call(source, calls)
+    assert_equal 1, messages.size
+    assert_includes messages.first, "test/parcel_test.rb:3: Review ::Parcel.label. The stub returns nil"
+    assert_empty review.call(source, calls, "String?")
+    assert_empty review.call(source.sub("nil", '"paid"'), calls)
+    assert_empty review.call(source.sub(":label", ":code"), calls)
+    assert_empty review.call(source.sub("Parcel.label", "Parcel.stubs(:label).returns('ok'); Parcel.label"), calls)
+    assert_empty review.call(source, calls.take(2))
+    assert_empty review.call(source, calls + [calls[1]])
+    assert_empty review.call(source, calls.map { _1 == calls[1] ? _1.merge("method_decls" => ["::Parcel.stubs"]) : _1 })
+  end
+
   def test_no_second_overload_review_without_a_pick
     Dir.mktmpdir do |root|
       Dir.mkdir(File.join(root, "test"))

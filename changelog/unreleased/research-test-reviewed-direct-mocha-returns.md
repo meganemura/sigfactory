@@ -1,0 +1,1 @@
+- Draft checks can flag a Mocha stub that returns a value outside the draft type of a class method called immediately afterward in an Active Support test.
