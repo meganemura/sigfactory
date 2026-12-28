@@ -524,6 +524,15 @@ class CheckHandTest < Minitest::Test
       claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
       CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
     end
+    sequence = source.sub("returns(nil)", 'returns("paid", nil)')
+    twice = sequence.sub("Parcel.label", "Parcel.label\n    Parcel.label")
+    repeated = calls + [calls.last.merge("start" => { "line" => 5, "column" => 4 })]
+    assert_match(/returns nil before the call on line 5/, review.call(twice, repeated).fetch(0))
+    assert_empty review.call(twice, repeated, "String?")
+    assert_empty review.call(sequence, calls)
+    assert_empty review.call(twice, calls)
+    assert_empty review.call(twice.sub("returns(\"paid\"", "returns(fetch"), repeated)
+    assert_empty review.call(twice.sub("Parcel.label", "Parcel.label.to_s"), repeated)
     saved = source.sub("Parcel.stubs", "value = nil\n    Parcel.stubs").sub("returns(nil)", "returns(value)")
     shifted = calls.map.with_index { |row, i| i.zero? ? row : row.merge("start" => row["start"].merge("line" => i + 3)) }
     assert_match(/parcel_test\.rb:4: Review ::Parcel.label.*nil/, review.call(saved, shifted).fetch(0))
