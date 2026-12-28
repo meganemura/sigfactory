@@ -40,12 +40,14 @@ class DerivedReportTest < Minitest::Test
       File.write(File.join(root, "shop.gemspec"), "Gem::Specification.new { |s| s.name = 'shop' }")
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
       File.write(File.join(root, "Steepfile"), "target :lib do\n  signature 'sig'\n  check 'lib'\nend\n")
-      File.write(File.join(root, "lib/shop.rb"), "class Cart; def price; 7; end; end\n")
+      File.write(File.join(root, "lib/shop.rb"), "class Cart; def price; 7; end; def echo(x); x; end; end\n")
       cli = Sigfactory::CLI.new(root: root, stdout: @output, stderr: @error)
       assert_equal 0, cli.run(%w[assumed --derived --json]), @error.string
       result = @output.string.lines.map { JSON.parse(_1) }.find { _1["rule"] == "result" }
-      assert_equal [1, 1], result.fetch_values("same", "total")
-      assert_equal "::Integer", result.dig("decisions", 0, "derived")
+      assert_equal [1, 2], result.fetch_values("same", "total")
+      by_name = result.fetch("decisions").to_h { |row| [row.fetch("name"), row] }
+      assert_equal "::Integer", by_name.fetch("price").fetch("derived")
+      assert_equal "refused", by_name.fetch("echo").fetch("reason")
       first = @output.string.dup
       @output.truncate(0)
       @output.rewind

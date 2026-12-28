@@ -7118,7 +7118,6 @@ module Sigfactory
             end
           end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
-          @core_observations = CoreObservations.collect(decisions.variables, decisions.methods, texts)
           if ENV["SIGFACTORY_CORE_IVAR"] == "1"
             decisions = decisions.with(
               variables: CoreIvar.gate(
@@ -7386,6 +7385,8 @@ module Sigfactory
       decisions = Workspace.clear_current(decisions) unless current.empty?
       decisions = Workspace.answering_views(decisions, asked_of_views)
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
+      # Compare the same final decisions on cold runs and cache hits.
+      @core_observations = CoreObservations.collect(decisions.variables, decisions.methods, texts)
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
