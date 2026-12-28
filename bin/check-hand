@@ -1412,9 +1412,13 @@ module CheckHand
   # Compare before overlaying any draft members. The generator can
   # overwrite marked files and refuses unfamiliar files in its directory.
   def generated_edits(root, saved)
-    Dir.glob("sigfactory/**/*.rbs", base: File.join(root, "sig")).sort.filter_map do |path|
+    paths = Dir.glob("sigfactory/**/*.rbs", base: File.join(root, "sig"))
+    (paths | Dir.glob("sigfactory/**/*.rbs", base: saved)).sort.filter_map do |path|
       current = File.join(root, "sig", path)
       prior = File.join(saved, path)
+      unless File.file?(current)
+        next "sig/#{path}: missing since the snapshot. Restore the generated copy before comparing the draft."
+      end
       next if File.file?(prior) && FileUtils.compare_file(current, prior)
 
       text = File.binread(current)
@@ -1432,6 +1436,11 @@ module CheckHand
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
              "Run sigfactory rbs, check and assumed --leaks before accepting changes."
+    if saved && Dir.glob("sigfactory/**/*.rbs", base: saved).any?
+      edits = generated_edits(root, saved)
+      edits.each { out.puts _1 }
+      return 2 unless edits.empty?
+    end
     unless File.file?(File.join(root, "Steepfile")) && Dir.glob("sig/sigfactory/**/*.rbs", base: root).any?
       err.puts "Need a Steepfile and generated signatures. Run sigfactory rbs first."
       return 2
@@ -1440,11 +1449,6 @@ module CheckHand
     unless snapshot
       err.puts "Missing or incomplete boot facts. Cannot check saved templates, mailer propagation or module receivers. " \
                "Keep .sigfactory/facts.json and .sigfactory/facts/ together from the same generation."
-    end
-    if saved && Dir.glob("sigfactory/**/*.rbs", base: saved).any?
-      edits = generated_edits(root, saved)
-      edits.each { out.puts _1 }
-      return 2 unless edits.empty?
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|

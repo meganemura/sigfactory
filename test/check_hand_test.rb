@@ -6,6 +6,29 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_moving_a_generated_file_to_the_draft_invalidates_the_snapshot
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/extra.rb", "class Extra; def label = 'ok'; end\n")
+        extra = "class Extra\n  def label: () -> String\nend\n"
+        File.write("sig/sigfactory/extra.rbs", "#{Sigfactory::Signatures::MARK}\n#{extra}")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/extra.rbs", extra)
+        File.delete("sig/sigfactory/extra.rbs")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_includes out.string, "sig/sigfactory/extra.rbs: missing since the snapshot"
+        File.delete("sig/sigfactory/cart.rbs")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_equal 2, out.string.lines.size
+      end
+    end
+  end
+
   def test_template_guard_only_narrows_the_read_inside_the_branch
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
