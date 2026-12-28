@@ -100,6 +100,9 @@ producers, then inspect bodies, returns and writes. Draft outside the app.
   `def @cart.items` in Shop. Trace calls on that object while the replacement is active.
 - Check dynamic calls, circular evidence and indirect losses. Compare positions and full diagnostics.
   A clean draft check misses an indirect loss. After regeneration read `sigfactory untyped` for the cause.
+  If `initialize(cart)` sets `@cart = cart` and loses `_Needs_price` on `cart`, look for a draft
+  on a method that calls `@cart.price`, such as Shop’s `Checkout#total`. Withdraw just that draft
+  and regenerate to see whether the interface returns.
 - A test is a caller. If a test passes nil or a bad value to see the code raise, or stubs or redefines the
   method to return something else, the type covers it or the position stays open.
 - An instance variable that a view or partial reads in an action that never wrote it is nil there.
