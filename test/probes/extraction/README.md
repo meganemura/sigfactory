@@ -69,3 +69,7 @@ Both reports must include it with the same decision and refusal.
 In test/core_observations_test.rb a file ends its Ruby section with
 __END__. A second file overrides Cart#price. The first method alone
 matches Integer. The combined input must refuse for both LF and CRLF.
+
+The subclass reopening case in test/core_observations_test.rb checks
+two file orders and five parent expressions. A Basket#price returning
+a symbol must keep Cart#price from being confirmed as Integer.

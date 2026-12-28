@@ -74,6 +74,9 @@ module Sigfactory
           next if c == obj_c || c == basic_c
 
           sup = cls.superclass
+          # Reopening a subclass does not reset its superclass to Object.
+          next if sup.nil? && parents.key?(c)
+
           sup_c = sup.nil? ? obj_c : find.call(sup)
           parents[c] = sup_c
           if lib_frame && sup && !defined_names.include?(sup) && !parents.key?(sup_c)

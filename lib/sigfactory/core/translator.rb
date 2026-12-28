@@ -612,7 +612,13 @@ module Sigfactory
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
         name = inner.join("::")
-        superclass = node.superclass&.slice&.delete_prefix("::")
+        parent = node.superclass
+        superclass = parent&.slice&.delete_prefix("::")
+        # The reach table accepts a literal constant path. A source
+        # expression such as (Cart) is not itself the name of a class.
+        if parent && !/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/.match?(parent.slice)
+          record_havoc("unresolved_superclass", parent)
+        end
         methods = [] #: Array[MethodDef]
         singleton_methods = [] #: Array[MethodDef]
         body_exprs = [] #: Array[Data]
