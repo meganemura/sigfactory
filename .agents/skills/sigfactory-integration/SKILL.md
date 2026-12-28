@@ -44,7 +44,14 @@ Read `AGENTS.md`, `CONTRIBUTING.md` and `.github/workflows/ci.yml`. Start with `
 - A clean `git revert -m 1` of one merge brings back code that was on main,
   so it lands on green CI alone, though `bin/lane` calls it judged. A revert
   with conflicts, or one with anything added, needs its verdict.
-- The change comes back as a new pull request with its own verdict. Ask it
+- Title the revert `Revert "TITLE"`, and write `Reverts #N` and the failed
+  check in its description. The Reverted workflow then opens the issue that
+  keeps the work in sight; check it with `bin/queue reverted list`.
+- Whoever made the change brings it back, not the integrator, so other
+  merges go on and nobody lands their own repair. Tell them the revert, the
+  failed check and the issue. If they are gone, ask who assigns the work.
+- The change comes back as a new pull request with its own verdict. It says
+  `Closes` with the number of that issue. Ask it
   for what makes that class of mistake impossible, or seen before the
   merge, as a rule or a check. A repair of the one place is not enough.
 

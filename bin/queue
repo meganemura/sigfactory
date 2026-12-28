@@ -15,6 +15,7 @@
 #   bin/queue contract fill CAUSES.json... [--top 10] [--min 5] [--only a,b] [--open]
 #   bin/queue review open --base SHA --head SHA --changes FILE...   open the reviews a push asks for
 #   bin/queue review open PR_NUMBER --risk high|medium              open them by hand
+#   bin/queue reverted open [--head SHA]            open one issue per change that main took back
 #
 # The queues (`bin/queue --queues` lists them):
 #
@@ -22,6 +23,7 @@
 #   runtime    open issues labelled `queue: runtime`, the same for the run-time review
 #   review     both of those
 #   contract   open issues labelled `queue: contract`
+#   reverted   open issues labelled `queue: reverted`, one per change that main took back
 #   NAME       any other name, such as rule: open issues labelled `queue: NAME`
 #
 # An issue closes when the pull request that does its work merges, by its
@@ -43,6 +45,11 @@
 # each merge that can have done it (bin/lane). A merge whose exact head has a
 # CLEAR (bin/lane clear SHA) had its soundness review and gets no second one,
 # unless the probes found a new wrong type or did not finish.
+#
+# A revert leaves the pull request it takes back merged, and the issues that
+# one closed closed, so its work looks done and nothing says that it is gone.
+# The Reverted workflow runs `reverted open` after each push to main: it reads
+# the newest merges, not the push alone, so a run that failed loses nothing.
 #
 # An item enters an issue queue when someone opens an issue with its label,
 # one issue per piece of work; `add` opens one unless an issue of that title
@@ -499,6 +506,65 @@ end
     end
   end
 
+  # The newest merges of `head` that take a change back: the subject of the
+  # commit, or the title GitHub puts under "Merge pull request", starts with
+  # Revert. One that takes a revert back brings the change in again.
+  def reverts(head, last: 100)
+    git("log", "--first-parent", "-#{last}", "-z", "--format=%H%n%B", head).split("\0").filter_map do |entry|
+      sha, subject, *rest = entry.lines(chomp: true)
+      title = subject.to_s.start_with?("Merge pull request #") ? rest.find { !_1.strip.empty? } : subject
+      { "commit" => sha, "title" => title.sub(/ \(#\d+\)\z/, "") } if title&.match?(/\ARevert\b(?! "Revert\b)/)
+    end.reverse
+  end
+
+  # The numbers of the pull requests that a revert takes back. Its text says
+  # so in one of the forms GitHub, git, and people write, and a revert that
+  # only quotes the title is held against the merges before it.
+  def reverted_numbers(repo, revert, text)
+    found = text.scan(%r{\breverts?:?\s+(?:"Merge pull request )?(?:[\w.-]+/[\w.-]+)?#(\d+)}i).flatten.map { Integer(_1) }
+    text.scan(/\breverts commit (\h{7,40})/i).flatten.each do |sha|
+      found.concat(gh("repos/#{repo}/commits/#{sha}/pulls").select { _1["merged_at"] }.map { _1["number"] })
+    end
+    quoted = revert["title"][/\ARevert "(.+)"\z/, 1]
+    if found.empty? && quoted
+      log = git("log", "--first-parent", "-500", "-z", "--format=%B", "#{revert["commit"]}^1").split("\0")
+      found.concat(log.select { |message| message.lines(chomp: true).any? { _1.sub(/ \(#\d+\)\z/, "") == quoted } }
+                      .first(1).filter_map { _1[/\AMerge pull request #(\d+)/, 1] || _1.lines.first[/\(#(\d+)\)$/, 1] }.map { Integer(_1) })
+    end
+    found.uniq
+  end
+
+  CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#(\d+)\b/i
+
+  # Opens the issue that keeps the work of a reverted change in sight. The
+  # title names the revert, so a change that is taken back twice gets a
+  # second issue though the first one is closed.
+  def open_reverted(repo, revert)
+    commit = revert["commit"]
+    pull = gh("repos/#{repo}/commits/#{commit}/pulls").find { _1["merged_at"] && _1["merge_commit_sha"] == commit }
+    by = pull ? "##{pull["number"]}" : commit[0, 12]
+    text = [pull && pull["title"], pull && pull["body"], git("log", "--format=%B", "#{commit}^1..#{commit}")].compact.join("\n")
+    gone = (reverted_numbers(repo, revert, text) - [pull && pull["number"]]).map { gh("repos/#{repo}/pulls/#{_1}") }
+    what = gone.map { "##{_1["number"]}" }.join(", ")
+    closed = gone.flat_map { _1["body"].to_s.scan(CLOSES).flatten }.uniq.map { "##{_1}" }
+    title = gone.empty? ? "Bring back what #{by} reverted: #{revert["title"]}" : "Bring back #{what}, reverted by #{by}: #{gone.first["title"]}"
+    body = +"Refs #{by}\n\n#{by} took #{gone.empty? ? "a change" : what} out of main, so that work is not done, though #{gone.size > 1 ? "their pull requests read" : "its pull request reads"} as merged.\n"
+    body << "\nThe text of #{by} does not name the pull request it took back. Find it from the diff, and write it here.\n" if gone.empty?
+    body << "\nIssues that closed with it and may be open work again: #{closed.join(", ")}.\n" if closed.any?
+    body << <<~MD
+
+      ## Who
+
+      Whoever made the change brings it back. Why it went is in #{by}.
+
+      ## Done when
+
+      - The change is on main again, in a new pull request that says `Closes` with the number of this issue#{closed.any? ? " and of the issues above that it settles" : ""}, and that holds what makes this class of mistake impossible, or seen before the merge.
+      - Or the change is given up: say why here, then close this issue.
+    MD
+    add(repo, queue("reverted"), title: title, body: body)
+  end
+
   class Taken < StandardError; end
   class NotAllowed < StandardError; end
 end
@@ -536,7 +602,7 @@ if $PROGRAM_NAME == __FILE__
     o.on("--open", "with fill: open the issues (without it, fill only prints them)") { options[:open] = true }
     o.on("--only NAMES", Array, "with fill: only these methods") { options[:only] = _1 }
     o.on("--base SHA", "with review open: the commit before the push") { options[:base] = _1 }
-    o.on("--head SHA", "with review open: the pushed commit") { options[:head] = _1 }
+    o.on("--head SHA", "with open: the pushed commit") { options[:head] = _1 }
     o.on("--changes FILE", "with review open: a bin/probe --changes file (repeatable)") { options[:changes] << _1 }
     o.on("--risk KIND", %w[high medium], "with review open PR_NUMBER: high or medium") { options[:risk] = _1 }
     o.on("--show", "with fill: print each issue's text") { options[:show] = true }
@@ -611,8 +677,15 @@ if $PROGRAM_NAME == __FILE__
         puts "#{fresh ? "opened" : "already there (#{issue["state"]})"}: ##{issue["number"]} #{title} (#{want["untyped"]} slots)"
       end
     when "open"
-      abort "open belongs to the review queue" unless name == "review"
-      if options[:head]
+      abort "open belongs to the review and reverted queues" unless %w[review reverted].include?(name)
+      if name == "reverted"
+        found = WorkQueue.reverts(options[:head] || "HEAD")
+        puts "no revert among the newest merges" if found.empty?
+        found.each do |revert|
+          issue, fresh = WorkQueue.open_reverted(repo, revert)
+          puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{issue["title"]}"
+        end
+      elsif options[:head]
         base = options[:base] or abort "open --head needs --base"
         rows = options[:changes].flat_map do |path|
           File.exist?(path) ? JSON.parse(File.read(path)).fetch("changed") : [{ "file" => path, "label" => "no probe changes file", "missing" => true, "now" => { "verdict" => "ok" } }]
@@ -647,12 +720,6 @@ if $PROGRAM_NAME == __FILE__
         pull = WorkQueue.gh("repos/#{repo}/pulls/#{pr}")
         WorkQueue.open_reviews(repo, pull, kind).each { |queue_name, issue, fresh| puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{queue_name} review of ##{pr}" }
       end
-    when "open"
-      abort "open belongs to the review queue: bin/queue review open PR_NUMBER" unless name == "review"
-      pr = number.()
-      opened = WorkQueue.open_reviews(repo, pr)
-      puts "##{pr} asks for no review (no risk: medium or risk: high label, or not merged)" if opened.empty?
-      opened.each { |kind, issue, fresh| puts "#{fresh ? "opened" : "already there"}: ##{issue["number"]} #{kind} review of ##{pr}" }
     when "claim"
       n = number.()
       held = WorkQueue.claim(repo, n, by: need_name.(), minutes: options[:minutes], footer: options[:footer])
