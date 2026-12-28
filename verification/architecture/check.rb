@@ -13,7 +13,7 @@ abort "Architecture check failed" unless system(*command, chdir: root)
 Dir.mktmpdir("architecture") do |dir|
   FileUtils.cp_r([File.join(root, "lib"), File.join(root, "Archspec.rb")], dir)
   controls = {
-    "lib/sigfactory/data_shapes.rb" => "Sigfactory::Trees",
+    "lib/sigfactory/data_shapes.rb" => "Sigfactory::Workspace",
     "lib/sigfactory/booted/forms.rb" => "Steep::Project",
     "lib/sigfactory/booted/entities.rb" => "RBS::Parser"
   }
