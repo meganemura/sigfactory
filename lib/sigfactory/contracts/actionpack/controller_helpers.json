@@ -125,7 +125,7 @@
           "gem": "actionpack",
           "path": "lib/action_controller/metal/helpers.rb",
           "shape": "()",
-          "type": "() -> ::Sigfactory::Views::%{controller}::HelperProxy",
+          "type": "() -> ::Sigfactory::Views::%{controller}",
           "defined_by": null,
           "statement": null,
           "reads": null,

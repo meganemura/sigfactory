@@ -30,4 +30,3 @@ Read `verification/contracts/README.md`, `docs/goals.md` and the contract README
 - When a gem receives an object through a handwritten interface, checking calls in the application alone can miss required methods.
   Trace the installed gem's delegates and try an object implementing only the proposed interface.
   Bundler 4.0.12's lockfile parser can call `split` even if a draft lists only `match?`, `strip` and `each_line`.
-- Check class and instance proxies separately. A controller class can answer helper calls through an empty view while lacking the route mixins of a request view.
