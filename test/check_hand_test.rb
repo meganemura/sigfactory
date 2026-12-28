@@ -170,7 +170,9 @@ class CheckHandTest < Minitest::Test
         File.write("sig/sigfactory/cart.rbs", "class Cart\n  def existing: () -> String\n  def size: () -> Integer\nend\n")
         FileUtils.cp_r("sig", "before")
         out = StringIO.new
-        assert_equal 0, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        messages = StringIO.new
+        assert_equal 0, CheckHand.run(root, out, messages, saved: "before"), out.string
+        assert_includes messages.string, "Missing or incomplete boot facts"
         assert_empty out.string
         File.write("sig/hand/cart.rbs", "class Cart\n  def size: () -> String\nend\n")
         assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string

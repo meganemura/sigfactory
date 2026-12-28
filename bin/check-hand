@@ -1277,7 +1277,7 @@ module CheckHand
   # If a draft gives a previously untyped write a type, a mailer's
   # templates can start reporting calls even when no signature of the
   # view was edited. Follow the same write and render decisions once.
-  def mailer_writes(root, dir, files, assignments, previous)
+  def mailer_writes(root, dir, files, assignments, previous, facts)
     old = previous.group_by { [_1.owner, _1.name] }
     changed = assignments.filter_map do |write|
       key = [write.owner, write.name]
@@ -1289,7 +1289,6 @@ module CheckHand
     return false if changed.empty?
 
     workspace = Sigfactory::Workspace.new(root)
-    facts = workspace.facts
     return false unless facts&.check_templates
 
     mailers = facts.namespaces.select { !_1.mailer_actions.empty? }.to_set { "::#{_1.name}" }
@@ -1318,7 +1317,7 @@ module CheckHand
     true
   end
 
-  def check_project(root, dir, hand, stores, err)
+  def check_project(root, dir, hand, stores, err, snapshot)
     project = Sigfactory::Project.open(dir)
     # A short Steepfile can omit standard libraries the app loaded.
     # Read the last boot's list as check does, without booting again.
@@ -1336,7 +1335,6 @@ module CheckHand
     end
     project.exact_joins(true)
     workspace = Sigfactory::Workspace.new(root)
-    snapshot = workspace.facts
     if snapshot&.check_templates
       pages = Sigfactory::Templates.read(snapshot, workspace.contracts) + Sigfactory::Templates.routes(snapshot)
       available = pages.select { File.file?(File.join(root, _1.path)) }
@@ -1376,7 +1374,7 @@ module CheckHand
 
   # Compare the same Ruby sources and switches. A saved sig tree already
   # contains its own hand declarations, so do not overlay today's draft.
-  def baseline(root, saved, stores, err)
+  def baseline(root, saved, stores, err, snapshot)
     unless Dir.glob("sigfactory/**/*.rbs", base: saved).any?
       err.puts "Expected a saved copy of sig/ including sigfactory/."
       return
@@ -1391,7 +1389,7 @@ module CheckHand
         FileUtils.cp(File.join(saved, path), target)
       end
       hand = Sigfactory::Declarations.app_files(dir).to_h { [_1, nil] }
-      checked = check_project(root, dir, hand, stores, err)
+      checked = check_project(root, dir, hand, stores, err, snapshot)
       checked && [checked[4] + checked[5], checked[3], checked.first.results(checked[1])]
     end
   end
@@ -1423,6 +1421,11 @@ module CheckHand
       err.puts "Need a Steepfile and generated signatures. Run sigfactory rbs first."
       return 2
     end
+    snapshot = Sigfactory::Workspace.new(root).facts
+    unless snapshot
+      err.puts "Missing or incomplete boot facts. Cannot check saved templates, mailer propagation or module receivers. " \
+               "Keep .sigfactory/facts.json and .sigfactory/facts/ together from the same generation."
+    end
     if saved && Dir.glob("sigfactory/**/*.rbs", base: saved).any?
       edits = generated_edits(root, saved)
       edits.each { out.puts _1 }
@@ -1436,15 +1439,15 @@ module CheckHand
       mirror(root, dir, hand, draft, writers:, links:)
       claims = Sigfactory::HandLines.claims(hand)
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
-      checked = check_project(root, dir, hand, stores, err)
+      checked = check_project(root, dir, hand, stores, err, snapshot)
       return 2 unless checked
 
       project, files, loaded, assignments, diagnostics, elsewhere = checked
       if saved
-        prior, earlier, bodies = baseline(root, saved, stores, err)
+        prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
         return 2 unless prior
-        if mailer_writes(root, dir, files, assignments, earlier)
-          checked = check_project(root, dir, hand, stores, err)
+        if mailer_writes(root, dir, files, assignments, earlier, snapshot)
+          checked = check_project(root, dir, hand, stores, err, snapshot)
           return 2 unless checked
 
           project, files, loaded, assignments, diagnostics, elsewhere = checked
