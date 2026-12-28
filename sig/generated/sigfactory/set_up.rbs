@@ -60,8 +60,8 @@ module Sigfactory
     # A new inherited from an application superclass may be a factory
     # returning an unrelated object. Do not rely on a synthesized .new
     # declaration when that lookup has changed.
-    # : (Facts, String) -> bool
-    def self.ordinary_new?: (Facts, String) -> bool
+    # : (Facts, String, ?job: bool) -> bool
+    def self.ordinary_new?: (Facts, String, ?job: bool) -> bool
 
     # A top-level test can have the same last name as a test nested
     # under a constant. A reference elsewhere, including one in a

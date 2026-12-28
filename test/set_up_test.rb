@@ -59,6 +59,14 @@ class SetUpTest < Minitest::Test
 
     assert Sigfactory::SetUp.ordinary_new?(facts, "Child")
     refute Sigfactory::SetUp.ordinary_new?(facts, "Absent")
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Child", job: true)
+    parent.superclass = "ActiveJob::Base"
+    assert Sigfactory::SetUp.ordinary_new?(facts, "Child", job: true)
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
+    parent.defined_methods << method.new("new", true)
+    refute Sigfactory::SetUp.ordinary_new?(facts, "Child", job: true)
+    parent.defined_methods.clear
+    parent.superclass = nil
     parent.defined_methods << method.new("new", true)
     refute Sigfactory::SetUp.ordinary_new?(facts, "Child")
     parent.defined_methods.clear
@@ -114,6 +122,10 @@ class SetUpTest < Minitest::Test
     assert_empty Sigfactory::SetUp.helper_values(in_class(body))
     callback = body.sub("def setup", "setup do")
     assert_empty read.call(callback)
+    job = in_class(body).sub("ActiveSupport", "ActiveJob")
+    assert_equal ["@order"], Sigfactory::SetUp.helper_values(job, setup: ->(_, _) { true }).map { _1[1] }
+    assert_empty Sigfactory::SetUp.helper_values(job.sub("ActiveJob", "Custom"), setup: ->(_, _) { true })
+    assert_empty Sigfactory::SetUp.helper_values(in_class("def order = Order.new\n").sub("ActiveSupport", "ActiveJob"))
     allowed = ->(text) { Sigfactory::SetUp.helper_values(in_class(text), setup: ->(name, block) { block && name == "@order" }) }
     assert_equal ["@order"], allowed.call(callback).map { _1[1] }
     assert_empty allowed.call(callback.sub("setup do", "setup if: :ready? do"))

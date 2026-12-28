@@ -1,0 +1,1 @@
+- Draft checks compare a singleton method on a newly constructed Active Job object with its declared result in an Active Job test.

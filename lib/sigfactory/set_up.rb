@@ -102,16 +102,18 @@ module Sigfactory
     # A new inherited from an application superclass may be a factory
     # returning an unrelated object. Do not rely on a synthesized .new
     # declaration when that lookup has changed.
-    #: (Facts, String) -> bool
-    def self.ordinary_new?(facts, target)
+    #: (Facts, String, ?job: bool) -> bool
+    def self.ordinary_new?(facts, target, job: false)
       seen = Set.new #: Set[String]
       while (klass = facts.namespace(target))
         return false unless seen.add?(target) && klass.kind == "class" && klass.extends.empty?
         return false if klass.defined_methods.any? { _1.singleton && %w[new allocate].include?(_1.name) }
 
-        above = klass.superclass or return true
+        above = klass.superclass or return !job
         target = above.delete_prefix("::")
       end
+      return !seen.empty? && target == "ActiveJob::Base" if job
+
       !seen.empty? && %w[Object BasicObject ActiveRecord::Base].include?(target)
     end
 
@@ -179,7 +181,9 @@ module Sigfactory
 
       found = [] #: Array[[String, String, Prism::CallNode | Prism::NilNode | Prism::IntegerNode]]
       tree.value.statements.body.each do |klass|
-        next unless klass.is_a?(Prism::ClassNode) && klass.superclass&.slice == "ActiveSupport::TestCase"
+        next unless klass.is_a?(Prism::ClassNode)
+        parent = klass.superclass&.slice
+        next unless parent == "ActiveSupport::TestCase" || parent == "ActiveJob::TestCase"
         owner = klass.constant_path.slice
         next unless owner.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*Test\z/)
         next if Trees.nodes(klass).any? do |part|
@@ -206,6 +210,7 @@ module Sigfactory
           if method.is_a?(Prism::CallNode) && method.name == :test && !method.receiver
             singleton_targets(method, text, initial).each { |name, call| found << [owner, name, call] }
           end
+          next unless parent == "ActiveSupport::TestCase"
           next unless method.is_a?(Prism::DefNode) && !method.receiver && method.name.to_s.match?(/\A[a-z_]\w*\z/)
           next if method.name.to_s.start_with?("test_") || %i[setup teardown initialize].include?(method.name)
 

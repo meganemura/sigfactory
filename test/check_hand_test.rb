@@ -189,7 +189,10 @@ class CheckHandTest < Minitest::Test
       Dir.chdir(dir) do
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
-        FileUtils.mkdir_p(%w[app/services sig/hand])
+        FileUtils.mkdir_p(%w[app/services app/jobs sig/hand])
+        config = "config/application.rb"
+        File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"active_job/railtie\""))
+        File.write("app/jobs/parcel_job.rb", "class ParcelJob < ActiveJob::Base\n  def label = 'sent'\nend\n")
         File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def label = 'paid'\nend\n")
         File.write("test/parcel_meter_test.rb", <<~RUBY)
           require "test_helper"
@@ -215,21 +218,31 @@ class CheckHandTest < Minitest::Test
               def @from_block.label = 12
             end
           end
+          class ParcelJobTest < ActiveJob::TestCase
+            def setup
+              @job_meter = ParcelJob.new
+            end
+            test "overrides the job result" do
+              def @job_meter.label = 12
+            end
+          end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
         generated = File.binread("sig/sigfactory/parcel_meter_test.rbs")
         ["String | Integer", "String"].each do |type|
+          File.write("sig/hand/parcel_job.rbs", "class ParcelJob\n  def label: () -> #{type}\nend\n")
           File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def label: () -> #{type}\nend\n")
           out = StringIO.new
           CheckHand.run(dir, out, StringIO.new)
           findings = out.string.lines.grep(/test\/parcel_meter_test\.rb:/)
           if type == "String"
-            assert_equal 4, findings.size, findings.join
+            assert_equal 5, findings.size, findings.join
             assert_match(/parcel_meter_test\.rb:5:/, findings.first)
             assert_match(/parcel_meter_test\.rb:7:/, findings[1])
             assert_match(/parcel_meter_test\.rb:13:/, findings[2])
-            assert_match(/parcel_meter_test\.rb:21:/, findings.last)
+            assert_match(/parcel_meter_test\.rb:21:/, findings[3])
+            assert_match(/parcel_meter_test\.rb:29:/, findings.last)
           else
             assert_empty findings
           end

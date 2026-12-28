@@ -1105,21 +1105,23 @@ module Sigfactory
               next unless memoized_helper || SetUp.single_helper_owner?(sources.values, owner)
               next if SetUp.helper_stubbed?(helper_sources, name, target, rspec:)
               next unless site["receiver_type"] == "singleton(::#{target})"
-              next unless site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
+              job = name.start_with?("@") && site["method_decls"] == ["::ActiveJob::Core.new"]
+              next unless job || site["method_decls"] == ["::#{target}.new"] || site["method_decls"] == ["::BasicObject.new"]
               next unless type == "::#{target}" || type == "(::#{target} & ::#{target}::_Unsaved)"
-              next unless SetUp.ordinary_new?(facts, target)
+              next unless SetUp.ordinary_new?(facts, target, job:)
             end
           end
 
           path = File.join(Workspace::SIGNATURES, Signatures.path_of(owner))
           original = changes[path] || yield(path)
-          next unless original && original.include?("class ::#{owner} < ") && (memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n"))
+          next unless original && original.include?("class ::#{owner} < ")
 
           if name.start_with?("@")
             next if original.include?(name)
-            changes[path] = original.sub(/^class ::#{Regexp.escape(owner)} < ::ActiveSupport::TestCase$/) { |line| "#{line}\n  #{name}: #{type}" }
+            changes[path] = original.sub(/^class ::#{Regexp.escape(owner)} < ::(?:ActiveSupport|ActiveJob)::TestCase$/) { |line| "#{line}\n  #{name}: #{type}" }
             next
           end
+          next unless memoized_helper || original.include?("class ::#{owner} < ::ActiveSupport::TestCase\n")
           pattern = /^(  (?:private )?def #{Regexp.escape(name)}: .* -> )untyped$/
           next unless original.scan(pattern).one?
 
