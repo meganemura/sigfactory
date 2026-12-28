@@ -62,6 +62,8 @@ module Sigfactory
       texts.map do |path, text|
         next text unless path.end_with?(".erb") && text.match?(/\b(?:stub|stubs|expects|receive|receive_messages|receive_message_chain|should_receive|stub_const|define_singleton_method)\b/)
         # Escaped delimiters can hide a second, executable opening tag.
+        # ERB with percent trim mode also runs Ruby on lines starting with %.
+        next text if text.match?(/^%/)
         next text if text.include?("<%%") || text.include?("%%>")
         next text if text.gsub(RouteReach::ERB_TAG, "").include?("<%")
 

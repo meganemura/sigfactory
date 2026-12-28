@@ -42,6 +42,7 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("<% allow(self).to receive_messages(other: :paid) %>")
     assert stubbed.call("<%= receive(name) %>")
     assert stubbed.call("<% receive(name)")
+    assert stubbed.call("Title\n% Parcel.define_singleton_method(:new) { 17 }\n")
     ["<%% ", "<%%", "<%%\n", "<%% ignored %>"].each do |prefix|
       assert stubbed.call(prefix + "<% define_singleton_method(:status) { 17 } %>")
     end
