@@ -49,7 +49,7 @@ module Sigfactory
     # literal there is no embedded Ruby to read.
     #: (String) -> String?
     def self.compiled(text)
-      return unless text.valid_encoding? && !text.empty? && !text.include?("\0")
+      return unless text.valid_encoding? && !text.empty?
 
       code = ERB.new(text).src
       code unless code.b.include?(text.b.dump)

@@ -57,6 +57,10 @@ class InlineTemplatesTest < Minitest::Test
       changed = check.('<% Box.all.first.instance_variable_get(:@items).unshift("s") %>')
       refute_includes changed, "@items: ::Array[::Integer]"
       assert_includes changed, "@items: ::Array[untyped]"
+      write.("templates/a.txt", "plain")
+      write.("tmp/input.erb", "\0<% Box.new('s') %>")
+      assert_includes check.("plain"), "initialize: (untyped x)"
+      write.("tmp/input.erb", "plain")
       ['Box.method(:new).call("s")', 'Box.send(:new, "s")', 'Box.public_send(:new, "s")', 'Box.new("s")'].each do |call|
         rbs = check.("<% #{call} %>")
         assert_includes rbs, "initialize: (untyped x)", call

@@ -648,7 +648,8 @@ module Sigfactory
 
       stores = local_gems
       each_file(@root) do |path, real|
-        next if WRITTEN.include?(path.split("/").first) || real.start_with?(*stores) || real.match?(INSTALLED_GEMS)
+        next if real.start_with?(*stores) || real.match?(INSTALLED_GEMS)
+        next if WRITTEN.include?(path.split("/").first) && !path.end_with?(".erb")
 
         code = InlineTemplates.compiled(File.read(File.join(@root, path), encoding: "UTF-8"))
         next unless code
