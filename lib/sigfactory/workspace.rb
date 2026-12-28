@@ -6043,7 +6043,14 @@ module Sigfactory
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked_sources.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
       unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
-      names = checked.flat_map { |path| Parameters.names_in(path, own_names.fetch(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
+      entities = facts.namespaces.filter_map do |space|
+        space.name.delete_prefix("::") if space.kind == "class" && space.superclass&.delete_prefix("::") == "Grape::Entity"
+      end.to_set
+      unless entities.empty?
+        texts = sources.values + unseen.values
+        entities.subtract(ClosedWorld.constants_given(texts, entities.to_a))
+      end
+      names = checked.flat_map { |path| Parameters.names_in(path, own_names.fetch(path), data: true, entities:) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
       page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: true) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }

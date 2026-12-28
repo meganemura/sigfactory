@@ -189,9 +189,10 @@ module Sigfactory
     # does any call, since it may hand them on. `proc { }` straight in the body
     # of a class is no name where no text gives a class another `proc`.
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> Array[Prism::Node]
-    def self.handlers(tree)
+    #: (Prism::Node, ?entities: Set[String]) -> Array[Prism::Node]
+    def self.handlers(tree, entities: Set.new)
       found = [] #: Array[Prism::Node]
+      representations = Set.new #: Set[Prism::Node]
       procs = GivenNames.known.procs ? Elsewhere.procs(tree) : [] #: Array[Prism::Node]
       nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
       nodes.each do |node, text|
@@ -199,9 +200,19 @@ module Sigfactory
                  when Prism::KeywordHashNode, Prism::HashNode, Prism::ArgumentsNode then text
                  when Prism::CallNode
                    found << node if %i[[]= store].include?(node.name) && node.arguments&.arguments&.then { |given| given.size == 2 && handler?(given.fetch(0)) && names?(given.fetch(1)) }
+                   # Grape passes the object to the entity class. The class
+                   # under with: is not a selector for a callback.
+                   if node.name == :present && node.receiver.nil? && !entities.empty? && (options = node.arguments&.arguments&.last).is_a?(Prism::KeywordHashNode)
+                     options.elements.each do |pair|
+                       next unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "with"
+
+                       value = pair.value
+                       representations << pair if value.is_a?(Prism::ConstantReadNode) && entities.include?(value.name.to_s)
+                     end
+                   end
                    FIELDS.include?(node.name)
                  when Prism::AssocNode
-                   found << node if !text && handler?(node.key) && names?(node.value) && procs.none? { _1.equal?(node.value) }
+                   found << node if !text && !representations.include?(node) && handler?(node.key) && names?(node.value) && procs.none? { _1.equal?(node.value) }
                    # `format: { with: PATTERN }` holds a pattern.
                    node.key.is_a?(Prism::SymbolNode) && (_ = node.key).unescaped == "format"
                  else false
