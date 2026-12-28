@@ -66,6 +66,8 @@ Dir.mktmpdir("business-shop") do |dir|
     FileUtils.cp_r(source, dir) if File.exist?(source)
   end
   ENV["RAILS_ENV"] = "development"
+  # The copy is a new folder each time, and the app is this repository's own.
+  ENV["SIGFACTORY_ALLOW_BOOT"] = "1"
   ENV.delete("DATABASE_URL")
   ENV["SHOP_DATABASE"] = "shop_#{SecureRandom.hex(10)}"
   # pg belongs to the fixture bundle only. libpq takes its connection
