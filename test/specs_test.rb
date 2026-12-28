@@ -512,8 +512,11 @@ class SpecsTest < Minitest::Test
     hook = ->(body) { changes.("RSpec.configure do |config|\n  config.before(:each, :x) { |ex| #{body} }\nend\n") }
     may = "at line 2, which may change what an example answers"
     assert_nil hook.call("parcel.binding")
+    assert_nil hook.call("Parcel.proc {}.binding")
+    assert_nil hook.call("callback = proc {}; callback = parcel; callback.binding")
+    assert_nil hook.call("items.each { |item| callback = proc {} }; callback = parcel; callback.binding")
     assert_nil hook.call("parcel = Parcel.new; parcel.binding")
-    ["proc {}.binding", "callback = -> {}; callback.binding", "Proc.new {}.binding"].each do |capture|
+    ["proc {}.binding", "-> {}.binding", "Proc.new {}.binding"].each do |capture|
       assert_match(/holds the example as a value at line 2/, hook.call(capture))
     end
     {

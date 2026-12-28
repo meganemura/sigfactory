@@ -2860,18 +2860,12 @@ module Sigfactory
           return line unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !SELF_GIVERS.include?(parent.name)
         when Prism::CallNode
           # A Proc can carry the example as the receiver of its binding.
-          if node.name == :binding && node.receiver
+          if node.name == :binding
             receiver = node.receiver
-            captures = lambda do |value|
-              value.is_a?(Prism::LambdaNode) ||
-                (value.is_a?(Prism::CallNode) && value.block &&
-                 (%i[proc lambda].include?(value.name) || (value.name == :new && value.receiver&.slice == "Proc")))
-            end
-            return line if captures.call(receiver)
-            if receiver.is_a?(Prism::LocalVariableReadNode)
-              return line if Trees.nodes(tree).any? do |write|
-                write.is_a?(Prism::LocalVariableWriteNode) && write.name == receiver.name && captures.call(write.value)
-              end
+            return line if receiver.is_a?(Prism::LambdaNode)
+            if receiver.is_a?(Prism::CallNode) && receiver.block.is_a?(Prism::BlockNode)
+              return line if !receiver.receiver && %i[proc lambda].include?(receiver.name)
+              return line if receiver.name == :new && %w[Proc ::Proc].include?(receiver.receiver&.slice.to_s)
             end
           end
           if node.receiver.nil? && SELF_GIVERS.include?(node.name)

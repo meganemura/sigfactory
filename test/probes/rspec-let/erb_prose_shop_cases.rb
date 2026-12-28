@@ -5,6 +5,12 @@ SHOP = {
   "config" => ["Sigfactory.check_tests = true"],
   "write" => {
     "app/views/orders/status.html.erb" => "<p>Did you receive it?</p>",
+    "app/models/sample_parcel.rb" => <<~RUBY,
+      class SampleParcel
+        def self.proc = new
+        def binding = :ordinary
+      end
+    RUBY
     "spec/rails_helper.rb" => "require 'rspec/rails'\n",
     "spec/models/probe_spec.rb" => <<~RUBY
       require "rails_helper"
@@ -12,6 +18,10 @@ SHOP = {
       RSpec.describe Order do
         let(:status) { :paid }
         it do
+          SampleParcel.proc {}.binding
+          callback = proc {}
+          callback = SampleParcel.new
+          callback.binding
           status
         end
       end
