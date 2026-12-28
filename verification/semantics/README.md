@@ -110,10 +110,10 @@ include runs with missing decisions or checker errors in a success claim.
 
 Run `bundle exec ruby verification/semantics/unreadable_test.rb` for the
 counting controls. In matrix mode `measure_derived.rb` separately translates
-the same ordered, joined input with no named hypotheses and with the three
+the same ordered files independently with no named hypotheses and with the three
 library and Rails hypotheses. Neither pass supplies checker site types.
 A site is a distinct translator marker, including host-specific markers.
-A line is a distinct starting line in that joined input. Multiple markers
+A line is a distinct starting line in that ordered input. Multiple markers
 can share one line. Counts by kind can overlap across kinds. Parse failure
 invalidates a measurement. Totals describe the translator's input, which
 can differ from the files on disk. No new premise is enabled by the count.

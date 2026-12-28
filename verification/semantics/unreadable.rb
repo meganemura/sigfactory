@@ -7,7 +7,7 @@ require_relative "../../lib/sigfactory/core/translator"
 module Unreadable
   def self.count(texts, hypotheses: [], rails_generated: [])
     translator = Sigfactory::Semantics::Translator.new(hypotheses:, rails_generated:)
-    program = translator.translate(texts.keys.sort.map { texts.fetch(_1) }.join("\n"))
+    program = translator.translate_files(texts.keys.sort.map { texts.fetch(_1) })
     raise "Translation failed" if program.havocs.any? { _1.reason == "parse_error" }
 
     seen = {}.compare_by_identity
