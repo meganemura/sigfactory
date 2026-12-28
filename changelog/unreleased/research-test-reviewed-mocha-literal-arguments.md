@@ -1,0 +1,1 @@
+- Draft checks compare literal positional arguments on Mocha stubs with the immediate call, including stubs constrained by `with`.

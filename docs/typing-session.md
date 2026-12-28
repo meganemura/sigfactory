@@ -253,9 +253,12 @@ can expose a conflict with a draft but cannot establish the app's type.
 
 In an Active Support test, the draft check also recognizes a Mocha
 replacement such as `ParcelSource.stubs(:label).returns(nil)` followed
-by `ParcelSource.label`. These must be the first two statements of
-the test. It checks one literal return value against the class method's
-draft when the checker identifies Mocha's `stubs` and the method read.
+by `ParcelSource.label`. Start the test with the stub and read the
+result in the next statement. The test can also assign a literal to a
+local immediately before the stub and pass that local to `returns`.
+For `ParcelSource.stubs(:tag).with("box").returns(nil)`, the check
+follows `ParcelSource.tag("box")` when it resolves both methods.
+It skips a different key, computed arguments and block matchers.
 
 For a local object, the test can assign it first and then stub a method.
 A call on that object may read the replacement inside the app. For

@@ -1712,16 +1712,28 @@ module CheckHand
         setup, read = body.drop(local ? 1 : 0)
         next unless setup.is_a?(Prism::CallNode) && setup.name == :returns
         entry = setup.receiver
+        expected = nil
+        if entry.is_a?(Prism::CallNode) && entry.name == :with
+          next if entry.block || entry.safe_navigation?
+          expected = entry.arguments&.arguments
+          next unless expected && expected.all? { stub_literal?(_1) }
+
+          entry = entry.receiver
+        end
         next unless entry.is_a?(Prism::CallNode) && entry.name == :stubs
         required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods#stubs"]]
         outer = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : read
         read = mocha_read(outer, required)
-        next unless read.is_a?(Prism::CallNode) && !read.arguments && read.receiver
+        next unless read.is_a?(Prism::CallNode) && read.receiver
+        given = read.arguments&.arguments || []
+        next unless given.all? { stub_literal?(_1) }
+        next if expected && stub_inputs(expected) != stub_inputs(given)
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
         next unless entry.receiver&.slice == read.receiver.slice
         names = entry.arguments&.arguments
         next unless names&.one? && names.first.is_a?(Prism::SymbolNode)
         name = names.first.unescaped
+        next if name != read.name.to_s && (expected || !given.empty?)
         values = setup.arguments&.arguments
         next unless values&.one?
         argument = values.first
