@@ -647,6 +647,11 @@ module Sigfactory
     # : (String) -> String
     def with_picks: (String) -> String
 
+    # Inspect all original sources for replacements. Only the temporary
+    # project receives the refined signatures, including any draft edits.
+    # : (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
+    def constructor_helpers: (Facts, Workspace, Hash[String, String]) { (String) -> String? } -> void
+
     # Use the signatures only while checking tests, leaving the files that
     # inference wrote untouched.
     # : (Hash[String, String]) -> void

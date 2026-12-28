@@ -1190,11 +1190,44 @@ module CheckHand
     targets
   end
 
+  def draft_helpers(root, dir, project, helpers)
+    path = File.join(root, Sigfactory::Workspace::FACTS)
+    return unless File.file?(path)
+
+    facts = Sigfactory::Facts.load(path)
+    return unless facts.check_tests && !facts.infer_types
+
+    project.constructor_helpers(facts, Sigfactory::Workspace.new(root), helpers) do |signature|
+      file = File.join(dir, signature)
+      Sigfactory::Inputs.text(file) if File.file?(file)
+    end
+  rescue Sigfactory::Facts::Invalid
+    # The draft checker also accepts partial facts without a full boot.
+    nil
+  end
+
+  # Apply the same edits whether the Steepfile includes tests already
+  # or the check_tests switch adds them to the temporary project.
+  def prepare_sources(root, dir, project, files, check_tests, types: {})
+    helpers = {}
+    literals = files.filter_map do |path|
+      text = Sigfactory::Inputs.text(File.join(root, path))
+      helpers[path] = text if check_tests && path.start_with?("test/") && text.include?(".new")
+      written = Sigfactory::Project.literal_calls(text)
+      unless types.empty?
+        notes = Sigfactory::ModuleSelf.notes(text, types)
+        written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
+      end
+      [path, written] unless written == text
+    end.to_h
+    project.saying_anew(literals) unless literals.empty?
+    draft_helpers(root, dir, project, helpers) unless helpers.empty?
+  end
+
   # The full check also reads db/, the tests and the scripts when the
   # app's switches say so. A draft can be wrong only there, so report
   # those files too, apart from the evidence collected from the app.
-  def switched_diagnostics(root, dir, loaded)
-    switches = switches(root)
+  def switched_diagnostics(root, dir, loaded, switches)
     return [] unless switches.values_at(:check_tests, :check_db, :check_scripts).any?
 
     thaw(root, dir, Sigfactory::Project.open(root).scripts) if switches[:check_scripts]
@@ -1208,12 +1241,7 @@ module CheckHand
     added = (project.checked_files - before).select { Sigfactory::Project.ruby?(_1) }
     return [] if added.empty?
 
-    literals = added.filter_map do |path|
-      text = Sigfactory::Inputs.text(File.join(root, path))
-      written = Sigfactory::Project.literal_calls(text)
-      [path, written] unless written == text
-    end.to_h
-    project.saying_anew(literals) unless literals.empty?
+    prepare_sources(root, dir, project, added, switches[:check_tests])
     project.diagnostics(added).select { |row, _| %w[warning error].include?(row.severity) }
   end
 
@@ -1357,16 +1385,8 @@ module CheckHand
       project.view_locals(locals) unless locals.empty?
     end
     types = module_receivers(root, dir, project, files, workspace, snapshot)
-    # The temporary project links source directories. Make receiver and literal
-    # edits visible even to checkers whose globs skip these links.
-    literals = files.filter_map do |path|
-      text = Sigfactory::Inputs.text(File.join(root, path))
-      written = Sigfactory::Project.literal_calls(text)
-      notes = Sigfactory::ModuleSelf.notes(text, types)
-      written = Sigfactory::Implements.instances(written, notes) unless notes.empty?
-      [path, written] unless written == text
-    end.to_h
-    project.saying_anew(literals) unless literals.empty?
+    switches = switches(root)
+    prepare_sources(root, dir, project, files, switches[:check_tests], types:)
     # Both checkers can report an incompatible assignment only as a hint.
     # Ask for those rows before counting writes as evidence for a draft.
     diagnostics = if stores.empty?
@@ -1383,7 +1403,7 @@ module CheckHand
       sites = targets[row.path] ||= store_targets(Sigfactory::Inputs.text(File.join(dir, row.path)))
       stores.include?(sites[[row.line, row.column]])
     end
-    elsewhere = switched_diagnostics(root, dir, loaded)
+    elsewhere = switched_diagnostics(root, dir, loaded, switches)
     [project, files, loaded, assignments, diagnostics, elsewhere]
   end
 

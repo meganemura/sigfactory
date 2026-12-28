@@ -3,7 +3,7 @@
 # A draft checks the body and its caller without changing the saved RBS.
 require "test_helper"
 require "stringio"
-load File.expand_path("../bin/check-hand", __dir__)
+load File.expand_path("../bin/check-hand", __dir__) unless defined?(CheckHand)
 
 class CheckHandTest < Minitest::Test
   def test_moving_a_generated_file_to_the_draft_invalidates_the_snapshot
