@@ -95,11 +95,17 @@ module CheckHand
     copy
   end
 
-  def draft_names(hand)
+  def draft_names(hand, trailing = nil)
     names = Set.new
     hand.each do |path, text|
-      declarations(path, text, draft: true) do |key, _|
+      declarations(path, text, draft: true) do |key, _, member|
         owner, kind, name = key
+        if trailing && kind != :instance && member && member.overloads.one?
+          function = member.overloads.first.method_type.type
+          if function.is_a?(RBS::Types::Function) && !function.trailing_positionals.empty?
+            trailing["#{owner}.#{name}"] = function.required_positionals.size
+          end
+        end
         names << key
         next unless kind == :singleton_instance
 
@@ -1225,9 +1231,25 @@ module CheckHand
     args&.one? ? args.first : node
   end
 
+  # A splat can shift the position and a second call can change the
+  # stub or the saved local. Keep only a single nonliteral argument.
+  def stub_argument(call)
+    return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
+
+    dynamic = call.arguments&.arguments&.reject { stub_literal?(_1) }
+    dynamic.first if dynamic&.one?
+  end
+
+  def saved_consumer(write, call)
+    return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
+
+    arg = stub_argument(call)
+    call if arg.is_a?(Prism::LocalVariableReadNode) && arg.depth.zero? && arg.name == write.name
+  end
+
   # Only the immediate send in the same example. A second stub, an
   # intervening call or a conditional could change what it returns.
-  def stub_review(path, setup, read, claims, sites, local, following)
+  def stub_review(path, setup, read, claims, sites, local, following, consumer = nil)
     return unless read.is_a?(Prism::CallNode) && !read.block && !read.safe_navigation?
     target = read.receiver
     if local
@@ -1242,7 +1264,19 @@ module CheckHand
     return unless constant.is_a?(Prism::ConstantReadNode) || constant.is_a?(Prism::ConstantPathNode)
     owner = Sigfactory::Specs.constant(constant)&.delete_prefix("::") or return
     key = "::#{owner}#{local ? "#" : "."}#{read.name}"
-    claim = claims[key] or return
+    if consumer
+      receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::") or return
+      destination = "::#{receiver}.#{consumer.name}"
+      return if key == destination
+
+      arguments = consumer.arguments.arguments
+      position = arguments.index(stub_argument(consumer))
+      return unless position
+
+      claim = claims[[destination, "argument", position]] or return
+    else
+      claim = claims[[key, "result", nil]] or return
+    end
     return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.block && !setup.safe_navigation?
     entry = setup.receiver
     return unless entry.is_a?(Prism::CallNode) && %i[allow expect].include?(entry.name) && !entry.receiver && !entry.block &&
@@ -1282,6 +1316,7 @@ module CheckHand
     return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
+    required << [consumer, destination] if consumer
     (required + calls.map { |call| [call, key] }).each do |node, expected|
       loc = node.location
       rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
@@ -1295,6 +1330,9 @@ module CheckHand
       actual = stub_value(value)
       next unless actual && excludes_stub?(type, actual)
 
+      if consumer
+        return "#{path}:#{arguments.fetch(position).location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
+      end
       return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
     end
     nil
@@ -1339,14 +1377,26 @@ module CheckHand
         # The right side runs immediately, even if assertions on the
         # saved result follow. Do not descend into conditional writes.
         value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
-        stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        argument = stub_argument(value)
+        if argument.is_a?(Prism::CallNode)
+          # A computed receiver can change the stub before arguments run.
+          next unless value.receiver.is_a?(Prism::ConstantReadNode) || value.receiver.is_a?(Prism::ConstantPathNode)
+          next unless Sigfactory::Specs.constant(value.receiver)
+
+          next stub_review(path, setup, argument, claims, sites, local, [], value) ||
+               stub_review(path, setup, argument, claims, sites, local, [])
+        end
+        consumer = saved_consumer(read, following.first)
+        review = stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
+        review || stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
       end
     end
   end
 
   def draft_sources(root, dir, project, files, check_tests, claims)
-    results = claims.select { _1.kind == "result" }.group_by { "::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }
-                    .select { |_, rows| rows.one? }.transform_values(&:first)
+    relevant = claims.select { _1.kind == "result" || (_1.kind == "argument" && !_1.number.nil? && _1.singleton) }
+    results = relevant.group_by { ["::#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}", _1.kind, _1.number] }
+                      .select { |_, rows| rows.one? }.transform_values(&:first)
     stubs = {}
     helpers = {}
     literals = files.filter_map do |path|
@@ -1496,14 +1546,23 @@ module CheckHand
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
-      draft = draft_names(hand)
+      trailing = {}
+      draft = draft_names(hand, trailing)
       writers = {}
       links = []
       mirror(root, dir, hand, draft, writers:, links:)
       claims = Sigfactory::HandLines.claims(hand)
+      # A trailing required parameter can occupy an omitted optional
+      # parameter's slot. Only the leading required positions are fixed.
+      stub_claims = claims.reject do |claim|
+        next false unless claim.kind == "argument" && claim.singleton && claim.number
+
+        fixed = trailing["::#{claim.owner}.#{claim.name}"]
+        fixed && claim.number >= fixed
+      end
       stores = claims.select { _1.kind == "store" }.to_set { [_1.owner, _1.name, _1.singleton] }
       reviews = []
-      checked = check_project(root, dir, hand, stores, err, claims:, reviews:)
+      checked = check_project(root, dir, hand, stores, err, claims: stub_claims, reviews:)
       return 2 unless checked
 
       project, files, loaded, assignments, diagnostics, elsewhere = checked
