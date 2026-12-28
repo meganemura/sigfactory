@@ -1,0 +1,14 @@
+namespace Shop
+
+def remaining (stock sold : Nat) : Nat := stock - sold
+def perBox (stock boxes : Nat) : Nat := stock / boxes
+def label (available : Bool) : String := if available then "available" else "sold out"
+
+end Shop
+
+def main : IO Unit := do
+  for stock in [0, 1, 7, 100000000000000000000] do
+    for amount in [0, 1, 3, 8] do
+      IO.println s!"{stock} {amount} {Shop.remaining stock amount} {Shop.perBox stock amount}"
+  IO.println (Shop.label false)
+  IO.println (Shop.label true)
