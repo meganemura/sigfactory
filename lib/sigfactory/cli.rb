@@ -45,6 +45,7 @@ require_relative "undefined_claims"
 require_relative "refusals/cleared_columns"
 require_relative "refusals/given_blocks"
 require_relative "refusals/open_structs"
+require_relative "refusals/data_initializers"
 require_relative "refusals/past_columns"
 require_relative "refusals/needed"
 require_relative "refusals/or_raise"
@@ -1710,6 +1711,7 @@ module Sigfactory
     #: (Project, Facts, Results::Decisions, Hash[String, Set[Integer]], Declarations, Array[Outline::Namespace], ?typing: bool) -> [Hash[String, Hash[Integer, [String, String]]], Set[[String, String]], (^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]])?]
     def held_lines(project, facts, decisions, taken, declared, sources, typing: false)
       variables = typed_variables(decisions)
+      variables += declared.optional_variables unless typing
       return [{}, Set.new, nil] if variables.empty?
 
       files = ruby_texts(project)
@@ -3084,7 +3086,7 @@ module Sigfactory
       # A Steepfile may ask for the checker's own word on these: that one stays.
       hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || DataInitializers.taken?(diagnostic, facts) { text_of(_1) } || structs.taken?(diagnostic) || structs.answered?(diagnostic) || given.given?(diagnostic) || cleared.cleared?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces, Declarations.held_interfaces(@workspace.root))

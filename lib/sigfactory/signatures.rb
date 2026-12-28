@@ -6120,12 +6120,15 @@ module Sigfactory
         end
       end
 
-      # The routes whose block reads a param with a type.
+      # Allocate route numbers from the booted inputs. The checker sees
+      # those inputs too, but not which keys later writes disqualified.
+      # Dropping a route here would shift every following self annotation.
       #: () -> Array[Facts::EndpointInput]
       def endpoint_inputs
         return [] if endpoint_names.empty? || !known?(MAPPING)
 
-        settled_inputs.select { |input| input.params.any?(&:type) }
+        inputs = @facts.endpoints&.inputs || []
+        settled_inputs.each_with_index.filter_map { |input, index| input if inputs.fetch(index).params.any?(&:type) }
       end
 
       # What the booted app says of each route's params, less what another
@@ -6155,9 +6158,13 @@ module Sigfactory
         mapping = "::#{MAPPING}#{"[#{arguments.join(", ")}]" if arguments.any?}"
         endpoint_inputs.each.with_index(1).map do |input, number|
           place = @facts.endpoints&.places&.find { _1.path == input.path && _1.line == input.line }
+          parent = endpoint_names.fetch(place&.helpers || 0)
+          # Without a typed key, inherit the ordinary params method.
+          next "class ::#{ROUTE}#{number} < ::#{parent}\nend\n" unless input.params.any?(&:type)
+
           reads = input.params.filter_map { |param| "(:#{param.name} | \"#{param.name}\") -> #{param.type}#{"?" if param.nil}" if param.type }
           "class ::Sigfactory::Endpoints::Params#{number} < #{mapping}\n  %a{pure}\n  def []: #{[*reads, "(untyped key) -> untyped"].join("\n        | ")}\nend\n\n" \
-            "class ::#{ROUTE}#{number} < ::#{endpoint_names.fetch(place&.helpers || 0)}\n  %a{pure}\n  def params: () -> ::Sigfactory::Endpoints::Params#{number}\nend\n"
+            "class ::#{ROUTE}#{number} < ::#{parent}\n  %a{pure}\n  def params: () -> ::Sigfactory::Endpoints::Params#{number}\nend\n"
         end
       end
 
@@ -7948,10 +7955,19 @@ module Sigfactory
         return [] unless @namespace.kind == "module" && base && @writer.known?(base)
         return [] unless @namespace.extends.include?("ActiveSupport::Concern") && !@writer.included_by_module?(@name)
 
+        receiver = "singleton(::#{base})"
+        # Grape installs its DSL on the API subclasses. A shared concern
+        # can use only calls accepted by every class that includes it.
+        if base == "Grape::API" && !@writer.patched_into(@name)
+          hosts = @writer.mixing(@name)
+          if hosts.size > 1 && hosts.all? { _1.kind == "class" && @writer.known?(_1.name) && _1.superclass == "Grape::API" }
+            receiver = hosts.map { "singleton(::#{_1.name})" }.sort.join(" | ")
+          end
+        end
         HOOK_NAMES.filter_map do |name|
           next if defines?(true, name) || declared?(:singleton, name) || (name == "prepended" && !@writer.prepended?(@name))
 
-          "def self.#{name}: (?untyped base) ?{ () [self: singleton(::#{base})] -> untyped } -> untyped"
+          "def self.#{name}: (?untyped base) ?{ () [self: #{receiver}] -> untyped } -> untyped"
         end
       end
 
