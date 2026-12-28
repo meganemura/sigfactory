@@ -73,7 +73,9 @@ A draft that a test, a `db/` script or another caller contradicts, with nil or a
 diagnostic in `check-hand`. A stub or a double does not show there.
 Use the start of [background generation](../../../docs/typing-session.md#1-establish-the-baseline-once) as minute zero.
 While it runs, read callers of shared methods first. Trace arguments to their
-producers, then inspect bodies, returns and writes. Draft outside the app.
+producers, then inspect bodies, returns and writes. During the wait, keep one row per method with
+its callers, possible argument and return types, and source evidence or unresolved cases. When
+`typing-list` arrives, match rows to open positions and draft only supported signatures outside the app.
 
 - Cover the places that many others read first, and one [slot](../../../docs/typing-session.md#inventory)
   family at a time. Report drafted, skipped and untouched counts. Never mark unseen slots skipped.
