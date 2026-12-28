@@ -126,6 +126,57 @@ class RailsInlineTest < Minitest::Test
     assert_equal :attribute, RailsInline::Snapshot.compare(found.first, {})
   end
 
+  def test_attribute_types_are_parsed_before_building_method_types
+    found = rows(<<~RUBY)
+      class Paper
+        attr_reader :kind #: String | Symbol
+        attr_writer :order #: :asc | :desc | Array[:asc | :desc]
+        attr_accessor :tags #: Array[String | Symbol] # :doc:
+        attr_reader :both #: String & _Readable
+      end
+    RUBY
+    assert_empty found.flat_map { _1[:invalid] }
+    assert_equal ["() -> (String | Symbol)"], found[0][:types]
+    order = RBS::Parser.parse_method_type(found[1][:types].first, require_eof: true).type
+    assert_equal ":asc | :desc | Array[:asc | :desc]", order.return_type.to_s
+    assert_equal order.return_type, order.required_positionals.fetch(0).type
+    assert_equal ["() -> Array[String | Symbol]"], found[2][:types]
+    assert_equal ["(Array[String | Symbol]) -> Array[String | Symbol]"], found[3][:types]
+    assert_equal ["() -> (String & _Readable)"], found[4][:types]
+  end
+
+  def test_one_trailing_type_applies_to_each_literal_name
+    found = rows(<<~RUBY)
+      class Paper
+        attr_writer :one, :two, :three #: Array[String | Symbol]
+        private :two=
+        class << self
+          attr_accessor :size, "weight" #: Integer
+        end
+      end
+    RUBY
+    assert_equal %w[Paper#one= Paper#two= Paper#three= Paper::<<self#size Paper::<<self#size= Paper::<<self#weight Paper::<<self#weight=],
+      found.map { _1[:key] }
+    assert_equal %i[public private public public public public public], found.map { _1[:visibility] }
+    assert_equal %i[writer writer writer reader writer reader writer], found.map { _1[:kind] }
+    assert_equal [["(Array[String | Symbol]) -> Array[String | Symbol]"]], found.take(3).map { _1[:types] }.uniq
+    assert found.all? { RailsInline::Snapshot.compare(_1, {}) == :attribute }
+  end
+
+  def test_attribute_comments_stay_with_their_call
+    found = rows(<<~RUBY)
+      class Paper
+        attr_reader :first; attr_reader :last #: Integer
+        attr_reader :invalid #: Array[
+        attr_writer :fixed, *names #: Symbol
+      end
+    RUBY
+    assert_equal ["Paper#last", "Paper#invalid", nil], found.map { _1[:key] }
+    assert_equal ["() -> Array["], found[1][:invalid]
+    assert_equal :unattached, found.last[:visibility]
+    assert_equal ["Symbol"], found.last[:types]
+  end
+
   def test_unresolved_and_bad_annotations_remain_visible
     found = rows(<<~RUBY)
       module Paper
