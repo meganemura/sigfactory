@@ -245,7 +245,9 @@ that question. Review each declaration against its own contract.
 
 The draft check follows a literal replacement to an immediate call in
 the same example when the checker identifies the methods. It can also
-follow the result through a local variable into the next call. Inspect
+follow the result through a local variable into the next call. For a
+stub constrained by `with(key: "box")`, the call must use the same
+literal arguments. Keyword order can differ. Inspect
 hooks, computed replacements and intervening calls separately. A stub
 can expose a conflict with a draft but cannot establish the app's type.
 

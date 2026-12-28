@@ -522,7 +522,7 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
         FileUtils.mkdir_p(%w[spec app/services sig/hand])
-        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(key = 'x') = key\n  def self.render(value) = value.to_s\n  def self.other = 'open'\n  def note = 'sent'\nend\n")
+        File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(key = 'x') = key\n  def self.tag(options = {}, key: nil, size: 0) = key || options.fetch(:key, 'open')\n  def self.render(value) = value.to_s\n  def self.other = 'open'\n  def note = 'sent'\nend\n")
         File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"
@@ -719,7 +719,7 @@ class DraftHelpersShopTest < Minitest::Test
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
         check = lambda do |type|
-          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (?String) -> #{type}\n  def note: () -> #{type}\nend\n")
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.label: (?String) -> #{type}\n  def self.tag: (?untyped, ?key: untyped, ?size: untyped) -> #{type}\n  def note: () -> #{type}\nend\n")
           out = StringIO.new
           errors = StringIO.new
           refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
@@ -788,6 +788,49 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 2, blocks.size, blocks.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil/, blocks.first)
         assert_match(/parcel_probe_spec\.rb:21: Review ::ParcelProbe\.label.*nil/, blocks.last)
+        assert_empty check.call("String?")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "uses the replacement with matching keywords" do
+              allow(ParcelProbe).to receive(:tag).with(key: "box").and_return(nil)
+              ParcelProbe.tag(key: "box")
+            end
+            it "uses a different keyword value" do
+              allow(ParcelProbe).to receive(:tag).with(key: "box").and_return(nil)
+              ParcelProbe.tag(key: "letter")
+            end
+            it "may change the stub while computing a keyword" do
+              allow(ParcelProbe).to receive(:tag).with(key: ParcelProbe.other).and_return(nil)
+              ParcelProbe.tag(key: ParcelProbe.other)
+            end
+            it "passes a positional hash instead of keywords" do
+              allow(ParcelProbe).to receive(:tag).with(key: "box").and_return(nil)
+              ParcelProbe.tag({ key: "box" })
+            end
+            it "uses the same keywords in another order" do
+              allow(ParcelProbe).to receive(:tag).with(key: "box", size: 2).and_return(nil)
+              ParcelProbe.tag(size: 2, key: "box")
+            end
+            it "changes one value while changing the order" do
+              allow(ParcelProbe).to receive(:tag).with(key: "box", size: 2).and_return(nil)
+              ParcelProbe.tag(size: 3, key: "box")
+            end
+            it "uses equivalent literal values" do
+              allow(ParcelProbe).to receive(:tag).with(key: 'box', size: 0x10).and_return(nil)
+              ParcelProbe.tag(size: 16, key: "box")
+            end
+            it "keeps symbol and string values distinct" do
+              allow(ParcelProbe).to receive(:tag).with(key: :box).and_return(nil)
+              ParcelProbe.tag(key: "box")
+            end
+          end
+        RUBY
+        keywords = check.call("String")
+        assert_equal 3, keywords.size, keywords.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.tag.*nil/, keywords.first)
+        assert_match(/parcel_probe_spec\.rb:20: Review ::ParcelProbe\.tag.*nil/, keywords[1])
+        assert_match(/parcel_probe_spec\.rb:28: Review ::ParcelProbe\.tag.*nil/, keywords.last)
         assert_empty check.call("String?")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")

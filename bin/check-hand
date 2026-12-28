@@ -1327,6 +1327,33 @@ module CheckHand
     end
   end
 
+  # Compare parsed literals without evaluating the spec. Keep symbols
+  # distinct from strings even when their unescaped text is identical.
+  def stub_input(node)
+    case node
+    when Prism::StringNode, Prism::SymbolNode then [node.type, node.unescaped]
+    when Prism::IntegerNode then [node.type, node.value]
+    else [node.type]
+    end
+  end
+
+  # Keep positional arguments in order. RSpec matches keyword hashes
+  # by key. Reject duplicate keys, implicit values and splats.
+  def stub_inputs(nodes)
+    nodes.map do |node|
+      next stub_input(node) if stub_literal?(node)
+      return unless node.is_a?(Prism::KeywordHashNode)
+
+      node.elements.each_with_object({}) do |pair, keywords|
+        return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+        name = pair.key.unescaped
+        return if keywords.key?(name) || !stub_literal?(pair.value)
+
+        keywords[name] = stub_input(pair.value)
+      end
+    end
+  end
+
   # Only compare the outer class. A matching collection says nothing
   # about its element types. Do not follow splats or computed elements.
   def stub_value(node)
@@ -1463,8 +1490,7 @@ module CheckHand
     end
     # Evaluating an argument could install a different stub. Only accept
     # simple literals, and require the same ones for a constrained stub.
-    given = read.arguments&.arguments || []
-    return unless given.all? { stub_literal?(_1) }
+    given = stub_inputs(read.arguments&.arguments || []) or return
     if receive.is_a?(Prism::CallNode) && receive.name == :once
       return unless entry.name == :expect && values.one? && !receive.arguments && !receive.block && !receive.safe_navigation?
 
@@ -1473,7 +1499,7 @@ module CheckHand
     if receive.is_a?(Prism::CallNode) && receive.name == :with
       return if receive.block || receive.safe_navigation? || given.empty?
       expected = receive.arguments&.arguments
-      return unless expected && expected.all? { stub_literal?(_1) } && expected.map(&:slice) == given.map(&:slice)
+      return unless expected && stub_inputs(expected) == given
 
       receive = receive.receiver
     end
