@@ -141,6 +141,10 @@ module Sigfactory
 
     @written: Set[String]
 
+    @local_targets: Set[Prism::Node]
+
+    @given_classes: Set[String]
+
     @passing: Set[Symbol]
 
     @own: Set[Symbol]

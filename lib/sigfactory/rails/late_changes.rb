@@ -132,6 +132,8 @@ module Sigfactory
     # @rbs @holding: Hash[String, Array[String]]
     # @rbs @trees: Hash[String, Prism::Node]
     # @rbs @written: Set[String]
+    # @rbs @local_targets: Set[Prism::Node]
+    # @rbs @given_classes: Set[String]
     # @rbs @passing: Set[Symbol]
     # @rbs @own: Set[Symbol]
     # @rbs @found: Array[Redefined::Definition]
