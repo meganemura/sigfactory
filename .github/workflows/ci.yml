@@ -632,6 +632,55 @@ jobs:
           bundle install
       - run: bundle exec bin/business-shop
 
+  derivation:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@c04864c8440636611d91260c6d4f607989d5d39e # v1.351.0
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ hashFiles('verification/lean/lean-toolchain') }}
+      - name: Install Lean
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lean" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
+              sh -s -- -y --default-toolchain "$(cat verification/lean/lean-toolchain)"
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile the standalone example in a fresh directory
+        run: |
+          cmp verification/lean/lean-toolchain lean_to_ruby/lean-toolchain
+          if grep -ri sigfactory lean_to_ruby; then exit 1; fi
+          cp -R lean_to_ruby "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP/lean_to_ruby"
+          ruby test.rb
+      - name: Regenerate and compare the derived checker
+        run: |
+          bundle exec ruby verification/semantics/generate.rb
+          git diff --exit-code -- verification/semantics/derived.rb verification/semantics/derived.rbs
+          bundle exec ruby verification/semantics/render_shop_test.rb
+          bundle exec ruby verification/semantics/control_derived.rb
+          bundle exec ruby verification/semantics/compare_derived.rb
+          bundle exec ruby verification/semantics/compare_probes.rb
+      - name: Type check the generated Ruby against the generated signatures
+        run: |
+          export BUNDLE_GEMFILE="$PWD/Gemfile"
+          dir=$(mktemp -d)
+          mkdir "$dir/lib" "$dir/sig"
+          cp verification/semantics/derived.rb "$dir/lib/"
+          cp verification/semantics/derived.rbs "$dir/sig/"
+          cd "$dir"
+          printf 'target :lib do\n  signature "sig"\n  check "lib"\nend\n' > Steepfile
+          bundle exec scarp check --severity-level=hint
+          bundle exec steep check -j 1
+
   architecture:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -653,7 +702,7 @@ jobs:
   passed:
     name: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Awaiting review readiness' || 'CI passed' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    needs: [changes, test, collection, types, scarp, probes, verified, business-shop, architecture]
+    needs: [changes, test, collection, types, scarp, probes, verified, business-shop, architecture, derivation]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

@@ -43,3 +43,31 @@ answer of `::Integer` can keep a product type of `::Integer | nil`. The
 external variable checker also omits the initial nil. These counts measure
 neither exact type equality nor derivation coverage. Discard the whole run
 on nonzero exit, including when the external checker failed.
+
+## Derive a signature from the checked definitions
+
+Run `bundle exec ruby verification/semantics/generate.rb` at the checkout root
+with the compiler pinned by `verification/lean/lean-toolchain`. This builds
+the Lean modules, follows calls from the dispatcher and provenance roots,
+and writes `derived.rb` and `derived.rbs`. Unknown primitives, missing
+definitions and unsupported instructions stop generation.
+
+- `bundle exec ruby verification/semantics/render_shop_test.rb` reads Lean's
+  rendered types with the RBS parser.
+- `bundle exec ruby verification/semantics/control_derived.rb` changes the
+  integer spelling in a private copy and requires a changed result.
+- `bundle exec ruby verification/semantics/compare_derived.rb` compares the
+  Shop and randomized plans. A refusal must agree as well as a positive answer.
+- `bundle exec ruby verification/semantics/compare_probes.rb` builds both
+  kinds of plans from Ruby sources in the probe definitions. This is a
+  comparison of plans. It does not run the probes' observation expressions.
+
+The variable rule keeps the initial nil. The older external observation
+gate removes that member and can also keep a wider product type.
+`DeriveRbs.lean` relates the derived type to values in the Core Ruby semantics
+and specifies a spelling for the output. `DeriveShop.lean` constructs a
+nonempty heap and executions of both rules. `DerivePlan.lean` proves the
+literal expression oracle sound. The proofs assume the runtime invariants,
+library steps and any supplied site types stated in their premises. They do
+not verify Prism translation, the compiler, the Ruby emitter, class name
+resolution, the RBS parser, or correspondence with the actual Ruby VM.

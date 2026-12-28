@@ -162,14 +162,14 @@ private def parseClassDef (j : Json) : Except String ClassDef := do
   let methods ← methodsArr.toList.mapM parseMethodDef
   pure { name, superclass, methods }
 
-private def parseProgram (j : Json) : Except String Program := do
+def parseProgram (j : Json) : Except String Program := do
   let classesArr ← getArr j "classes"
   let classes ← classesArr.toList.mapM parseClassDef
   let topArr ← getArr j "top_level"
   let topLevel ← topArr.toList.mapM parseExpr
   pure { classes, topLevel }
 
-private def parseReach (j : Json) : Except String Reach := do
+def parseReach (j : Json) : Except String Reach := do
   match j with
   | .obj kvs =>
     let pairs ← kvs.toList.mapM fun (reader, writersJ) => do
@@ -210,7 +210,7 @@ private def ivarProvenance (usedHyps : List String) (usedSites : List String) : 
     ("sites", .arr (usedSites.map Json.str).toArray)
   ]
 
-private def parseHypotheses (j : Json) : Except String (List String) := do
+def parseHypotheses (j : Json) : Except String (List String) := do
   match j.getObjVal? "hypotheses" with
   | .ok (.arr a) =>
     a.toList.mapM fun h => match h with

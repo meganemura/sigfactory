@@ -4,8 +4,10 @@ require "fileutils"
 require "json"
 require "open3"
 require "tmpdir"
+require_relative "loads"
 
 root = File.expand_path("../..", __dir__)
+LoadBoundaries.check(root)
 abort "Do not accept architecture violations" unless Dir.glob("archspec_todo*", base: root).empty?
 command = [Gem.bin_path("archspec", "archspec"), "check"]
 abort "Architecture check failed" unless system(*command, chdir: root)
@@ -16,18 +18,38 @@ Dir.mktmpdir("architecture") do |dir|
   FileUtils.cp(File.join(root, "Archspec.rb"), dir)
   FileUtils.mkdir_p(File.join(dir, "lib/sigfactory"))
   File.write(File.join(dir, "lib/sigfactory/workspace.rb"), "module Sigfactory; class Workspace; end; end\n")
-  controls = {
-    "lib/sigfactory/data_shapes.rb" => "Sigfactory::Workspace",
-    "lib/sigfactory/data_shapes/shape.rb" => "Sigfactory::Workspace",
-    "lib/sigfactory/booted/forms.rb" => "Steep::Project",
-    "lib/sigfactory/booted/entities.rb" => "RBS::Parser"
-  }
-  expected = controls.map do |path, reference|
+  FileUtils.mkdir_p(File.join(dir, "lean_to_ruby"))
+  File.write(File.join(dir, "lean_to_ruby/graph.rb"), "module LeanToRuby; class Graph; end; end\n")
+  controls = [
+    ["lean_to_ruby/generate.rb", "Sigfactory::Workspace"],
+    ["lib/sigfactory/trees.rb", "LeanToRuby::Graph"],
+    ["lib/sigfactory/project.rb", "DerivedCore::Program"],
+    ["verification/semantics/derived.rb", "Sigfactory::Workspace"],
+    ["verification/semantics/derived.rb", "Prism::Node"],
+    ["verification/semantics/derived.rb", "Steep::Project"],
+    ["verification/semantics/derived.rb", "RBS::Parser"],
+    ["verification/semantics/derived.rb", "LeanToRuby::Graph"],
+    ["lib/sigfactory/data_shapes.rb", "Sigfactory::Workspace"],
+    ["lib/sigfactory/data_shapes/shape.rb", "Sigfactory::Workspace"],
+    ["lib/sigfactory/booted/forms.rb", "Steep::Project"],
+    ["lib/sigfactory/booted/entities.rb", "RBS::Parser"]
+  ]
+  expected = controls.group_by(&:first).flat_map do |path, probes|
     file = File.join(dir, path)
     FileUtils.mkdir_p(File.dirname(file))
-    File.binwrite(file, "#{reference}\n")
-    rule = path.include?("/booted/") ? "constants.forbid" : "dependencies.forbid"
-    [path, 1, rule, reference]
+    # Keep the generated dependency target for the consumer control.
+    lines = path.end_with?("/derived.rb") ? ["module DerivedCore; class Program; end; end"] : []
+    rows = probes.map do |_, reference|
+      lines << reference
+      rule = case path
+             when "lib/sigfactory/project.rb" then "dependencies.consumers"
+             when "lib/sigfactory/trees.rb", %r{/data_shapes[/.]} then "dependencies.forbid"
+             else "constants.forbid"
+             end
+      [path, lines.size, rule, reference]
+    end
+    File.binwrite(file, lines.join("\n") + "\n")
+    rows
   end
   output, status = Open3.capture2(*command, "--format", "json", chdir: dir)
   actual = JSON.parse(output).fetch("violations").map do |row|

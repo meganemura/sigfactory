@@ -1,0 +1,244 @@
+module DerivedCore
+  class Some[out A] < ::Data
+    attr_reader value: A
+    def self.new: [T] (T) -> Some[T]
+  end
+  class None < ::Data
+    def self.new: () -> None
+  end
+  type option[A] = Some[A] | None
+  type layout_program = Program
+  class Program < ::Data
+    attr_reader field_classes: ::Array[layout_class_def]
+    attr_reader field_top_level: ::Array[layout_expr]
+    def self.new: (::Array[layout_class_def], ::Array[layout_expr]) -> Program
+  end
+  type layout_class_def = ClassDef
+  class ClassDef < ::Data
+    attr_reader field_name: ::String
+    attr_reader field_superclass: option[::String]
+    attr_reader field_methods: ::Array[layout_method_def]
+    def self.new: (::String, option[::String], ::Array[layout_method_def]) -> ClassDef
+  end
+  type layout_method_def = MethodDef
+  class MethodDef < ::Data
+    attr_reader field_name: ::String
+    attr_reader field_body: layout_expr
+    def self.new: (::String, layout_expr) -> MethodDef
+  end
+  type layout_ty = TyInt | TyStr | TyNil | TyBool | TySym | TyNamed | TyUntyped
+  class TyInt < ::Data
+    def self.new: () -> TyInt
+  end
+  class TyStr < ::Data
+    def self.new: () -> TyStr
+  end
+  class TyNil < ::Data
+    def self.new: () -> TyNil
+  end
+  class TyBool < ::Data
+    def self.new: () -> TyBool
+  end
+  class TySym < ::Data
+    def self.new: () -> TySym
+  end
+  class TyNamed < ::Data
+    attr_reader field_c: ::String
+    def self.new: (::String) -> TyNamed
+  end
+  class TyUntyped < ::Data
+    def self.new: () -> TyUntyped
+  end
+  type layout_expr = ExprLit | ExprIvarRead | ExprIvarWrite | ExprSeq | ExprBranch | ExprLoop | ExprCall | ExprMixin | ExprSingletonDef | ExprSingletonCall | ExprConstAlias | ExprAliasMethod | ExprExt | ExprGiven | ExprHavocAt | ExprHavoc
+  class ExprLit < ::Data
+    attr_reader field_t: layout_ty
+    def self.new: (layout_ty) -> ExprLit
+  end
+  class ExprIvarRead < ::Data
+    attr_reader field_name: ::String
+    def self.new: (::String) -> ExprIvarRead
+  end
+  class ExprIvarWrite < ::Data
+    attr_reader field_name: ::String
+    attr_reader field_rhs: layout_expr
+    def self.new: (::String, layout_expr) -> ExprIvarWrite
+  end
+  class ExprSeq < ::Data
+    attr_reader field_first: layout_expr
+    attr_reader field_second: layout_expr
+    def self.new: (layout_expr, layout_expr) -> ExprSeq
+  end
+  class ExprBranch < ::Data
+    attr_reader field_cond: layout_expr
+    attr_reader field_then_branch: layout_expr
+    attr_reader field_else_branch: layout_expr
+    def self.new: (layout_expr, layout_expr, layout_expr) -> ExprBranch
+  end
+  class ExprLoop < ::Data
+    attr_reader field_cond: layout_expr
+    attr_reader field_body: layout_expr
+    def self.new: (layout_expr, layout_expr) -> ExprLoop
+  end
+  class ExprCall < ::Data
+    attr_reader field_recv: option[layout_expr]
+    attr_reader field_name: ::String
+    attr_reader field_args: ::Array[layout_expr]
+    attr_reader field_blk: option[layout_expr]
+    def self.new: (option[layout_expr], ::String, ::Array[layout_expr], option[layout_expr]) -> ExprCall
+  end
+  class ExprMixin < ::Data
+    attr_reader field_host: ::String
+    attr_reader field_mod: ::String
+    def self.new: (::String, ::String) -> ExprMixin
+  end
+  class ExprSingletonDef < ::Data
+    attr_reader field_target: ::String
+    attr_reader field_name: ::String
+    attr_reader field_body: layout_expr
+    def self.new: (::String, ::String, layout_expr) -> ExprSingletonDef
+  end
+  class ExprSingletonCall < ::Data
+    attr_reader field_target: ::String
+    attr_reader field_name: ::String
+    attr_reader field_args: ::Array[layout_expr]
+    def self.new: (::String, ::String, ::Array[layout_expr]) -> ExprSingletonCall
+  end
+  class ExprConstAlias < ::Data
+    attr_reader field_name: ::String
+    attr_reader field_target: ::String
+    def self.new: (::String, ::String) -> ExprConstAlias
+  end
+  class ExprAliasMethod < ::Data
+    attr_reader field_target: ::String
+    attr_reader field_new_name: ::String
+    attr_reader field_old_name: ::String
+    def self.new: (::String, ::String, ::String) -> ExprAliasMethod
+  end
+  class ExprExt < ::Data
+    attr_reader field_hyps: ::Array[::String]
+    attr_reader field_recv: option[layout_expr]
+    attr_reader field_args: ::Array[layout_expr]
+    attr_reader field_blk: option[layout_expr]
+    def self.new: (::Array[::String], option[layout_expr], ::Array[layout_expr], option[layout_expr]) -> ExprExt
+  end
+  class ExprGiven < ::Data
+    attr_reader field_site: ::String
+    attr_reader field_ty: layout_ty
+    attr_reader field_inner: layout_expr
+    def self.new: (::String, layout_ty, layout_expr) -> ExprGiven
+  end
+  class ExprHavocAt < ::Data
+    attr_reader field_host: ::String
+    attr_reader field_reason: ::String
+    def self.new: (::String, ::String) -> ExprHavocAt
+  end
+  class ExprHavoc < ::Data
+    attr_reader field_reason: ::String
+    def self.new: (::String) -> ExprHavoc
+  end
+  type layout_chain_rbs = ChainRbsInteger | ChainRbsString | ChainRbsNil | ChainRbsBool | ChainRbsSymbol | ChainRbsUntyped | ChainRbsInst | ChainRbsUnion
+  class ChainRbsInteger < ::Data
+    def self.new: () -> ChainRbsInteger
+  end
+  class ChainRbsString < ::Data
+    def self.new: () -> ChainRbsString
+  end
+  class ChainRbsNil < ::Data
+    def self.new: () -> ChainRbsNil
+  end
+  class ChainRbsBool < ::Data
+    def self.new: () -> ChainRbsBool
+  end
+  class ChainRbsSymbol < ::Data
+    def self.new: () -> ChainRbsSymbol
+  end
+  class ChainRbsUntyped < ::Data
+    def self.new: () -> ChainRbsUntyped
+  end
+  class ChainRbsInst < ::Data
+    attr_reader field_c: ::String
+    def self.new: (::String) -> ChainRbsInst
+  end
+  class ChainRbsUnion < ::Data
+    attr_reader field_a: layout_chain_rbs
+    attr_reader field_b: layout_chain_rbs
+    def self.new: (layout_chain_rbs, layout_chain_rbs) -> ChainRbsUnion
+  end
+  def self.pair: [A, B] (A, B) -> [A, B]
+  def self.string_eq: (::String, ::String) -> bool
+  def self.program_used_hyps: (layout_program) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_hyps_spec_1: (::Array[layout_class_def], ::Array[::String]) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_hyps_spec_0: (::Array[layout_method_def], ::Array[::String]) -> ::Array[::String]
+  def self.expr_used_hyps: (layout_expr) -> ::Array[::String]
+  def self.expr_opt_used_hyps: (option[layout_expr]) -> ::Array[::String]
+  def self.expr_list_used_hyps: (::Array[layout_expr]) -> ::Array[::String]
+  def self.list_foldl_at_array_append_list_spec_0: [T0] (nil, ::Array[T0], ::Array[T0]) -> ::Array[T0]
+  def self.list_flat_map_tr_go_at_program_used_hyps_spec_2: (::Array[layout_expr], ::Array[::String]) -> ::Array[::String]
+  def self.program_used_sites: (layout_program) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_sites_spec_1: (::Array[layout_class_def], ::Array[::String]) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_sites_spec_0: (::Array[layout_method_def], ::Array[::String]) -> ::Array[::String]
+  def self.expr_used_sites: (layout_expr) -> ::Array[::String]
+  def self.expr_opt_used_sites: (option[layout_expr]) -> ::Array[::String]
+  def self.expr_list_used_sites: (::Array[layout_expr]) -> ::Array[::String]
+  def self.list_flat_map_tr_go_at_program_used_sites_spec_2: (::Array[layout_expr], ::Array[::String]) -> ::Array[::String]
+  def self.chain_dispatch: (::String, ::Array[::String], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::String]
+  def self.sigfactory_core_ruby_check_literal_expr_ty: (layout_expr) -> option[layout_ty]
+  def self.chain_derive_ivar: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
+  def self.infer_ivar_type: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]
+  def self.program_has_havoc: (layout_program) -> bool
+  def self.list_any_at_program_has_havoc_spec_1: (::Array[layout_class_def]) -> bool
+  def self.list_any_at_program_has_havoc_spec_0: (::Array[layout_method_def]) -> bool
+  def self.expr_has_havoc: (layout_expr) -> bool
+  def self.expr_opt_has_havoc: (option[layout_expr]) -> bool
+  def self.expr_list_has_havoc: (::Array[layout_expr]) -> bool
+  def self.list_any_at_program_has_havoc_spec_2: (::Array[layout_expr]) -> bool
+  def self.program_hyps_in: (::Array[::String], layout_program) -> bool
+  def self.list_all_at_program_hyps_in_spec_1: (::Array[::String], ::Array[layout_class_def]) -> bool
+  def self.list_all_at_program_hyps_in_spec_0: (::Array[::String], ::Array[layout_method_def]) -> bool
+  def self.expr_hyps_in: (::Array[::String], layout_expr) -> bool
+  def self.list_elem_at_expr_hyps_in_spec_0: (::String, ::Array[::String]) -> bool
+  def self.list_all_at_expr_hyps_in_spec_1: (::Array[::String], ::Array[::String]) -> bool
+  def self.expr_opt_hyps_in: (::Array[::String], option[layout_expr]) -> bool
+  def self.expr_list_hyps_in: (::Array[::String], ::Array[layout_expr]) -> bool
+  def self.list_all_at_program_hyps_in_spec_2: (::Array[::String], ::Array[layout_expr]) -> bool
+  def self.program_reach_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, layout_program) -> bool
+  def self.list_all_at_program_reach_closed_spec_1: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, bool, ::Array[layout_class_def]) -> bool
+  def self.list_all_at_program_reach_closed_spec_0: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[layout_method_def]) -> bool
+  def self.expr_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, layout_expr) -> bool
+  def self.expr_opt_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, option[layout_expr]) -> bool
+  def self.expr_list_mixins_closed: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[layout_expr]) -> bool
+  def self.list_all_at_program_reach_closed_spec_2: (^(::String, ::String) -> bool, ^(::String, ::String) -> bool, ::String, ::Array[layout_expr]) -> bool
+  def self.expr_ty_with_given: (^(layout_expr) -> option[layout_ty], layout_expr) -> option[layout_ty]
+  def self.inst_decidable_eq_ty: (layout_ty, layout_ty) -> bool
+  def self.inst_decidable_eq_ty_dec_eq: (layout_ty, layout_ty) -> bool
+  def self.program_writes_reachable: (^(::String, ::String) -> bool, ::String, ::String, layout_program) -> ::Array[layout_expr]
+  def self.list_filter_tr_loop_at_program_writes_reachable_spec_1: (^(::String, ::String) -> bool, ::String, ::Array[layout_class_def], ::Array[layout_class_def]) -> ::Array[layout_class_def]
+  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_2: (::String, ::Array[layout_class_def], ::Array[layout_expr]) -> ::Array[layout_expr]
+  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_0: (::String, ::Array[layout_method_def], ::Array[layout_expr]) -> ::Array[layout_expr]
+  def self.expr_writes_to: (::String, layout_expr) -> ::Array[layout_expr]
+  def self.expr_opt_writes_to: (::String, option[layout_expr]) -> ::Array[layout_expr]
+  def self.expr_list_writes_to: (::String, ::Array[layout_expr]) -> ::Array[layout_expr]
+  def self.list_flat_map_tr_go_at_program_writes_reachable_spec_3: (::String, ::Array[layout_expr], ::Array[layout_expr]) -> ::Array[layout_expr]
+  def self.map_option: [T0, T1] (nil, nil, ^(T0) -> option[T1], ::Array[T0]) -> option[::Array[T1]]
+  def self.chain_of_union: (::Array[layout_ty]) -> layout_chain_rbs
+  def self.chain_of_ty: (layout_ty) -> layout_chain_rbs
+  def self.chain_emit: (option[layout_chain_rbs]) -> option[::String]
+  def self.chain_rbs_resolved: (layout_chain_rbs) -> bool
+  def self.chain_rbs_render: (layout_chain_rbs) -> ::String
+  def self.chain_derive_result: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[layout_chain_rbs]
+  def self.infer_result_type: (::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]
+  def self.infer_result_type_fuel: (::Integer, ::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, ::String) -> option[::Array[layout_ty]]
+  def self.program_aliases_outside: (^(::String, ::String) -> bool, ::String, layout_program) -> bool
+  def self.list_all_at_program_aliases_outside_spec_1: (^(::String, ::String) -> bool, ::String, ::Array[layout_class_def]) -> bool
+  def self.list_all_at_program_aliases_outside_spec_0: (^(::String, ::String) -> bool, ::String, ::Array[layout_method_def]) -> bool
+  def self.expr_aliases_outside: (^(::String, ::String) -> bool, ::String, layout_expr) -> bool
+  def self.expr_opt_aliases_outside: (^(::String, ::String) -> bool, ::String, option[layout_expr]) -> bool
+  def self.expr_list_aliases_outside: (^(::String, ::String) -> bool, ::String, ::Array[layout_expr]) -> bool
+  def self.list_all_at_program_aliases_outside_spec_2: (^(::String, ::String) -> bool, ::String, ::Array[layout_expr]) -> bool
+  def self.program_unique_method_body: (^(::String, ::String) -> bool, ::String, ::String, layout_program) -> option[layout_expr]
+  def self.program_reachable_defs: (^(::String, ::String) -> bool, ::String, ::String, layout_program) -> ::Array[[::String, layout_expr]]
+  def self.list_flat_map_tr_go_at_program_reachable_defs_spec_2: (::String, ::Array[layout_class_def], ::Array[[::String, layout_expr]]) -> ::Array[[::String, layout_expr]]
+  def self.list_filter_tr_loop_at_program_reachable_defs_spec_0: (::String, ::Array[layout_method_def], ::Array[layout_method_def]) -> ::Array[layout_method_def]
+  def self.list_map_tr_loop_at_program_reachable_defs_spec_1: (layout_class_def, ::Array[layout_method_def], ::Array[[::String, layout_expr]]) -> ::Array[[::String, layout_expr]]
+  def self.infer_expr_result_ty: (::Integer, ::Array[::String], ^(layout_expr) -> option[layout_ty], ^(::String, ::String) -> bool, ^(::String, ::String) -> bool, layout_program, ::String, layout_expr) -> option[::Array[layout_ty]]
+end
