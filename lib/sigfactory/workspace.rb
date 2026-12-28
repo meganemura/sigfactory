@@ -634,12 +634,12 @@ module Sigfactory
       texts.reject { |path, _| taken.include?(path) }
     end
 
-    # Whether a file of the app that is no Ruby file is a template whose code
-    # may change a class (WrittenCode.tagged?). A template of a computed path
-    # may run it.
+    # Whether a file of the app holds a tag of a template that runs code
+    # (WrittenCode.tagged?), a Ruby file's comment too. A template of a computed
+    # path may run it.
     #: () -> bool
     def templated?
-      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).reject { %w[.git .sigfactory node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.end_with?(".rb") || _1.match?(INSTALLED_GEMS) }
+      files = Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).reject { %w[.git .sigfactory node_modules tmp log coverage sig].include?(_1.split("/").first) || _1.match?(INSTALLED_GEMS) }
       files.any? { File.file?(File.join(@root, _1)) && WrittenCode.tagged?(Inputs.text(File.join(@root, _1))) }
     end
 

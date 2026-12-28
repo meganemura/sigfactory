@@ -362,9 +362,8 @@ module Sigfactory
     # that string, since the file may be that one. A type that sigfactory ships stands on premises of its
     # own, which ask what the scripts of the project do to a library too, so
     # the caller asks about those with `on: false`.
-    # templated says that a file of the project is a template whose code may
-    # change a class, so a template of a computed path may be that file, and
-    # stays a definition.
+    # templated says that a file of the project holds a tag of a template, so a
+    # template of a computed path may be that file, and stays a definition.
     # @rbs [T] (?on: bool, ?templated: bool) { () -> T } -> T
     def self.from_bodies: [T] (?on: bool, ?templated: bool) { () -> T } -> T
 

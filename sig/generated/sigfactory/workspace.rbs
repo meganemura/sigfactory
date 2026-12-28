@@ -295,9 +295,9 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
-    # Whether a file of the app that is no Ruby file is a template whose code
-    # may change a class (WrittenCode.tagged?). A template of a computed path
-    # may run it.
+    # Whether a file of the app holds a tag of a template that runs code
+    # (WrittenCode.tagged?), a Ruby file's comment too. A template of a computed
+    # path may run it.
     # : () -> bool
     def templated?: () -> bool
 

@@ -67,18 +67,18 @@ module Sigfactory
     # : (Array[Prism::Node], ?calls: bool) -> Array[String]?
     def self.names: (Array[Prism::Node], ?calls: bool) -> Array[String]?
 
-    # What a template writes that may give a class a method, or run a text
-    # that may.
-    TAGGED: Regexp
+    # A tag of a template that runs code: not a comment (`<%#`) and not the
+    # text `<%` (`<%%`).
+    TAG: Regexp
 
-    # Whether a text holds a tag of a template whose code may change a class.
-    # A tag may be cut by the end of the text, or open before it starts, since
-    # a program may put a template together from parts.
+    # Whether a text holds such a tag. It asks for the tag alone, not for what
+    # its code does: code in tags is no Ruby as a whole, and a list of the
+    # words that may change a class misses some way to write one.
     # @rbs text: String
     # : (String) -> bool
     def self.tagged?: (String) -> bool
 
-    # Whether a string of the texts is such a template.
+    # Whether a string of the texts holds one.
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def self.template?: (Array[Prism::Node]) -> bool
