@@ -1766,8 +1766,7 @@ module CheckHand
       stores.include?(sites[[row.line, row.column]])
     end
     collect_stubs(project, stubs, stub_results, reviews)
-    elsewhere = switched_diagnostics(root, dir, loaded, claims, reviews, switches)
-    [project, files, loaded, assignments, diagnostics, elsewhere]
+    [project, files, loaded, assignments, diagnostics, switches]
   end
 
   # Compare the same Ruby sources and switches. A saved sig tree already
@@ -1788,7 +1787,11 @@ module CheckHand
       end
       hand = Sigfactory::Declarations.app_files(dir).to_h { [_1, nil] }
       checked = check_project(root, dir, hand, stores, err, snapshot)
-      checked && [checked[4] + checked[5], checked[3], checked.first.results(checked[1])]
+      return unless checked
+
+      project, files, loaded, assignments, diagnostics, switches = checked
+      elsewhere = switched_diagnostics(root, dir, loaded, [], [], switches)
+      [diagnostics + elsewhere, assignments, project.results(files)]
     end
   end
 
@@ -1845,7 +1848,7 @@ module CheckHand
       checked = check_project(root, dir, hand, stores, err, snapshot, claims:, reviews:)
       return 2 unless checked
 
-      project, files, loaded, assignments, diagnostics, elsewhere = checked
+      project, files, loaded, assignments, diagnostics, switches = checked
       if saved
         prior, earlier, bodies = baseline(root, saved, stores, err, snapshot)
         return 2 unless prior
@@ -1859,9 +1862,15 @@ module CheckHand
           checked = check_project(root, dir, hand, stores, err, snapshot, locals:)
           return 2 unless checked
 
-          project, files, loaded, assignments, diagnostics, elsewhere = checked
+          project, files, loaded, assignments, diagnostics, switches = checked
         end
+      end
 
+      # Only compare the saved signatures and the final draft. Mailer
+      # writes may have replaced the first draft before any tests, scripts
+      # or database files need to be checked.
+      elsewhere = switched_diagnostics(root, dir, loaded, claims, reviews, switches)
+      if saved
         load File.expand_path("typing-loss", __dir__) unless defined?(TypingLoss)
         sources = files.to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
         original = TypingLoss.read(saved)
