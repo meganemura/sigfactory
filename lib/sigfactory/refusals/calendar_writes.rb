@@ -35,8 +35,10 @@ module Sigfactory
         if WRITERS.include?(call.name)
           given = call.arguments.last&.last.to_s
           call.arguments.size == 2 && (INCOMPATIBLE.include?(given) || given == "::Object")
-        elsif call.name == "assign_attributes"
-          call.keywords.any? { |_, type| INCOMPATIBLE.include?(type) }
+        elsif %w[assign_attributes attributes=].include?(call.name)
+          call.keywords.empty? || call.keywords.any? { |_, type| INCOMPATIBLE.include?(type) }
+        elsif call.name == "[]"
+          call.reached == ["::ActiveRecord::AttributeMethods#[]"]
         else
           %w[select reselect].include?(call.name) && call.arguments.first&.first == "str"
         end
@@ -45,9 +47,9 @@ module Sigfactory
         text = files[path] or next []
         places = rows.group_by { [_1.line, _1.name] }
         nodes = Trees.nodes(Trees.parse(text).value).filter_map do |node|
-          node if node.is_a?(Prism::CallNode) && places.key?([node.location.start_line, node.name.to_s])
+          node if node.is_a?(Prism::CallNode) || node.is_a?(Prism::IndexOrWriteNode) || node.is_a?(Prism::IndexAndWriteNode)
         end
-        nodes.group_by { [_1.location.start_line, _1.name.to_s] }.filter_map do |place, matches|
+        nodes.group_by { [_1.location.start_line, _1.is_a?(Prism::CallNode) ? _1.name.to_s : "[]"] }.filter_map do |place, matches|
           group = places[place]
           # The checker identifies a send by line and method, not column.
           next unless group && group.size == 1 && matches.size == 1
@@ -58,9 +60,9 @@ module Sigfactory
     end
 
     # @rbs call: Parameters::Call
-    # @rbs node: Prism::CallNode
+    # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    #: (Parameters::Call, Prism::CallNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
     def self.check(call, node, columns)
       args = node.arguments&.arguments || []
       type = call.receiver_type.to_s
@@ -75,19 +77,32 @@ module Sigfactory
         action = "projects a number into"
       else
         owner = type[/\A::([\w:]+)\z/, 1] || type[/\A\(::([\w:]+) & ::\1::_Unsaved\)\z/, 1] or return
-        if call.name == "assign_attributes"
+        unless node.is_a?(Prism::CallNode)
+          field_name = args.first
+          return unless field_name.is_a?(Prism::StringNode) || field_name.is_a?(Prism::SymbolNode)
+          return unless node.value.is_a?(Prism::IntegerNode) || node.value.is_a?(Prism::FloatNode)
+
+          field = field_name.unescaped
+          expected = columns.dig(owner, field) or return
+          return diagnostic(call, node.value, owner, field, expected, "can write a number to")
+        end
+        if %w[assign_attributes attributes=].include?(call.name)
           # A forwarding method on the unsaved interface can accept an
           # untyped hash even when the model checks every keyword.
-          return unless call.reached == ["::#{owner}::_Unsaved#assign_attributes"]
+          return unless call.reached == ["::#{owner}::_Unsaved#assign_attributes"] || call.reached == ["::ActiveModel::AttributeAssignment#attributes="]
 
           hash = args.first
-          return unless hash.is_a?(Prism::KeywordHashNode)
+          return unless hash.is_a?(Prism::KeywordHashNode) || hash.is_a?(Prism::HashNode)
 
           hash.elements.each do |pair|
-            next unless pair.is_a?(Prism::AssocNode) && (label = pair.key).is_a?(Prism::SymbolNode)
+            next unless pair.is_a?(Prism::AssocNode)
+            label = pair.key
+            next unless label.is_a?(Prism::SymbolNode) || label.is_a?(Prism::StringNode)
 
             field = label.unescaped
             given = call.keywords[field]
+            given ||= "::Integer" if pair.value.is_a?(Prism::IntegerNode)
+            given ||= "::Float" if pair.value.is_a?(Prism::FloatNode)
             next unless INCOMPATIBLE.include?(given.to_s) && (expected = columns.dig(owner, field))
 
             return diagnostic(call, pair.value, owner, field, expected, "writes #{given} to")
