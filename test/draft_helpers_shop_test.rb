@@ -531,6 +531,18 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return(nil)
               ParcelProbe.render(ParcelProbe.label)
             end
+            it "expects one message with a replacement" do
+              expect(ParcelProbe).to receive(:label).once.and_return(nil)
+              ParcelProbe.label
+            end
+            it "expects one message with a matching result" do
+              expect(ParcelProbe).to receive(:label).once.and_return("paid")
+              ParcelProbe.label
+            end
+            it "does not use a replacement for another message" do
+              expect(ParcelProbe).to receive(:other).once.and_return(nil)
+              ParcelProbe.label
+            end
           end
           RSpec.describe ParcelProbe do
             it "has skipped metadata", skip: true do
@@ -573,7 +585,7 @@ class DraftHelpersShopTest < Minitest::Test
           out.string.lines.grep(/parcel_probe_spec\.rb/)
         end
         findings = check.call("String")
-        assert_equal 16, findings.size, findings.join
+        assert_equal 17, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*String/, findings.first)
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String/, findings[1])
         assert_match(/parcel_probe_spec\.rb:12: Review ::ParcelProbe\.label.*nil/, findings[2])
@@ -589,7 +601,8 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:121: Review ::ParcelProbe\.label.*Hash.*String/, findings[12])
         assert_match(/parcel_probe_spec\.rb:129: Review ::ParcelProbe\.label.*nil/, findings[13])
         assert_match(/parcel_probe_spec\.rb:133: Review ::ParcelProbe\.label.*nil/, findings[14])
-        assert_match(/parcel_probe_spec\.rb:145: Review ::ParcelProbe\.label.*nil/, findings.last)
+        assert_match(/parcel_probe_spec\.rb:145: Review ::ParcelProbe\.label.*nil/, findings[15])
+        assert_match(/parcel_probe_spec\.rb:149: Review ::ParcelProbe\.label.*nil/, findings.last)
         optional = check.call("String?")
         assert_equal 3, optional.size, optional.join
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String\?/, optional.first)
@@ -597,6 +610,44 @@ class DraftHelpersShopTest < Minitest::Test
         assert_empty check.call("untyped")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
         assert_equal findings, check.call("String")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "returns a literal from the replacement block" do
+              allow(ParcelProbe).to receive(:label) { nil }
+              ParcelProbe.label
+            end
+            it "returns a matching literal" do
+              allow(ParcelProbe).to receive(:label) { "paid" }
+              ParcelProbe.label
+            end
+            it "does not evaluate the replacement block" do
+              allow(ParcelProbe).to receive(:label) { ParcelProbe.other }
+              ParcelProbe.label
+            end
+            it "does not assume the block reaches its last expression" do
+              allow(ParcelProbe).to receive(:label) { next "paid" if ParcelProbe.other; nil }
+              ParcelProbe.label
+            end
+            it "accepts a multiline replacement block" do
+              allow(ParcelProbe).to receive(:label) do
+                nil
+              end
+              ParcelProbe.label
+            end
+            it "returns a matching string from a multiline block" do
+              allow(ParcelProbe).to receive(:label) do
+                "paid"
+              end
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        blocks = check.call("String")
+        assert_equal 2, blocks.size, blocks.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil/, blocks.first)
+        assert_match(/parcel_probe_spec\.rb:21: Review ::ParcelProbe\.label.*nil/, blocks.last)
+        assert_empty check.call("String?")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
         assert_empty check.call("String")
