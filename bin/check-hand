@@ -1730,6 +1730,14 @@ module CheckHand
         required = [[example, "::ActiveSupport::TestCase.test"], [entry, "::Mocha::ObjectMethods##{entry.name}"]]
         outer = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : read
         read = mocha_read(outer, required)
+        depth = read.equal?(outer) ? 0 : 1
+        input, position = stub_argument(read)
+        if input.is_a?(Prism::CallNode)
+          receiver = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
+          destination = "::#{receiver}.#{read.name}"
+          required << [read, destination]
+          read = input
+        end
         next unless read.is_a?(Prism::CallNode) && read.receiver
         given = read.arguments&.arguments || []
         next unless given.all? { stub_literal?(_1) }
@@ -1746,7 +1754,7 @@ module CheckHand
         value = argument
         if local && entry.receiver.is_a?(Prism::LocalVariableReadNode)
           target = read.receiver
-          next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == (read.equal?(outer) ? 0 : 1)
+          next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == depth
           next unless entry.receiver.is_a?(Prism::LocalVariableReadNode) && entry.receiver.depth.zero?
           loc = entry.location
           rows = sites[[loc.start_line, loc.start_character_column, entry.name.to_s]]
@@ -1762,14 +1770,26 @@ module CheckHand
           key = "::#{owner}.#{name}"
           required << [read, key]
         end
-        claim = claims[[key, "result", nil]] or next
+        # A wrapper may transform the result before passing it on.
+        # Compare parameters only when the stub is read directly.
+        indirect = name != read.name.to_s
+        claim = claims[[key, "result", nil]]
+        parameter = claims[[destination, "argument", position]] if destination && !indirect && destination != key
+        next unless claim || parameter
         actual = stub_value(value) or next
         next unless stub_declarations?(sites, required)
-        next unless excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
-        next if name != read.name.to_s && !(block_given? && yield(owner, read.name, name))
+        next if indirect && !(block_given? && yield(owner, read.name, name))
 
-        "#{path}:#{argument.location.start_line}: Review #{key}. The stub returns #{stub_description(value, actual)} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
-      end
+        notes = []
+        description = stub_description(value, actual)
+        if parameter && excludes_stub?(RBS::Parser.parse_type(parameter.type), actual, value)
+          notes << "#{path}:#{read.location.start_line}: Review #{destination}. The stub on line #{argument.location.start_line} passes #{description} from #{key}, but #{parameter.path}:#{parameter.line} requires #{parameter.type}."
+        end
+        if claim && excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
+          notes << "#{path}:#{argument.location.start_line}: Review #{key}. The stub returns #{description} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+        end
+        notes
+      end.flatten(1)
     end
   end
 

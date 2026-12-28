@@ -261,6 +261,9 @@ follows `ParcelSource.tag("box")` when it resolves both methods.
 It skips a different key, computed arguments and block matchers.
 The same checks apply to `expects(:tag).returns(nil)` and
 `expects(:tag).once.with("box").returns(nil)`.
+If the next statement is `ParcelProbe.render(value: ParcelSource.label)`,
+check the draft for `value:` as well as the one for `label`. A conversion
+such as `ParcelSource.label.to_s` breaks that direct flow.
 
 For a local object, the test can assign it first and then stub a method.
 A call on that object may read the replacement inside the app. For
