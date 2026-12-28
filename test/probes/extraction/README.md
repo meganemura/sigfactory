@@ -53,3 +53,7 @@ fetch and [] through send are ordinary data. Check both directions.
 A literal path to a protected component is a reference regardless of
 the dispatch API. The controls include enum_for, to_enum, folds,
 captured dispatch methods and grouped selectors.
+
+Also use the dispatch controls with json from the generated file,
+where no loads are allowed. Resolve path components before checking a
+reference to the generated file, including verification/./semantics.

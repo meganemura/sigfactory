@@ -64,11 +64,23 @@ module LoadBoundaries
   SEND = %w[send __send__ public_send].freeze
   METHOD = %w[method public_method singleton_method instance_method public_instance_method].freeze
 
+  def unwrap(node)
+    case node
+    when Prism::ParenthesesNode then unwrap(node.body)
+    when Prism::StatementsNode then unwrap(node.body.first) if node.body.size == 1
+    when Prism::BeginNode
+      unwrap(node.statements) unless node.rescue_clause || node.else_clause || node.ensure_clause
+    else node
+    end
+  end
+
   def selector(arg)
+    arg = unwrap(arg)
     case arg
     when Prism::SymbolNode then arg.unescaped
-    when Prism::ParenthesesNode then selector(arg.body)
-    when Prism::StatementsNode then selector(arg.body.first) if arg.body.size == 1
+    when Prism::InterpolatedSymbolNode
+      parts = arg.parts.map { literal(_1) }
+      parts.join if parts.all?
     when Prism::CallNode
       if %i[freeze dup clone +@ -@ to_sym intern to_s].include?(arg.name) && !arg.arguments
         selector(arg.receiver)
@@ -81,27 +93,35 @@ module LoadBoundaries
 
   def expand(args)
     args.flat_map do |node|
-      if node.is_a?(Prism::SplatNode) && node.expression.is_a?(Prism::ArrayNode)
-        expand(node.expression.elements)
-      else
-        [node]
-      end
+      value = unwrap(node.expression) if node.is_a?(Prism::SplatNode)
+      value.is_a?(Prism::ArrayNode) ? expand(value.elements) : [node]
     end
   end
 
+  ENUM = %w[enum_for to_enum].freeze
+  FOLD = %w[inject reduce].freeze
+  DISPATCH = SEND + METHOD + ENUM + FOLD + %w[alias_method module_function]
+
   # Only the method selector is executable. Later arguments might
   # contain data such as a hash key named :load.
-  def loader_reference?(node)
+  def loader_reference?(node, generated)
     name = node.name.to_s
     return LOADERS.include?(selector(node.receiver)) if name == "to_proc"
-    return false unless SEND.include?(name) || METHOD.include?(name) || %w[alias_method module_function].include?(name)
+    return false unless DISPATCH.include?(name)
 
     args = expand(node.arguments&.arguments || [])
-    while SEND.include?(name)
+    while SEND.include?(name) || ENUM.include?(name)
       name = selector(args.shift)
       return true if LOADERS.include?(name)
     end
-    return LOADERS.include?(selector(args.first)) if METHOD.include?(name)
+    if METHOD.include?(name)
+      target = selector(args.first)
+      return LOADERS.include?(target) || (generated && DISPATCH.include?(target))
+    end
+    if FOLD.include?(name)
+      return false if node.block && args.size == 1
+      return (1..2).cover?(args.size) && LOADERS.include?(selector(args.last))
+    end
     return LOADERS.include?(selector(args[1])) if name == "alias_method"
     return args.any? { LOADERS.include?(selector(_1)) } if name == "module_function"
 
@@ -111,13 +131,18 @@ module LoadBoundaries
   # Treat literal paths across the boundary as references independently
   # of how Ruby passes them to a loader. Check both load roots.
   def protected_path?(from, name)
-    return false unless name && name.valid_encoding? && name.match?(%r{(?:\A|/)(?:lean_to_ruby|sigfactory|verification/semantics/derived|steep|prism|rbs)(?:\.rb)?(?:/|\z)})
+    return false unless name && name.valid_encoding?
     return false if name.include?("\0")
+    return false unless name.include?("/") || %w[prism steep rbs sigfactory derived].include?(name.delete_suffix(".rb"))
 
     [ROOT, File.join(ROOT, File.dirname(from))].any? do |base|
       target = File.absolute_path(name, base).delete_prefix("#{ROOT}/").delete_suffix(".rb")
       target = "lib/#{target}" if target.match?(%r{\Asigfactory(?:/|\z)})
-      forbidden?(from, target)
+      if from == GENERATED
+        target.match?(%r{\A(?:lib/sigfactory|lean_to_ruby|prism|steep|rbs)(?:/|\z)})
+      else
+        forbidden?(from, target)
+      end
     end
   end
 
@@ -140,7 +165,7 @@ module LoadBoundaries
         next LOADERS.include?(node.old_name.unescaped)
       end
       next false unless node.is_a?(Prism::CallNode)
-      next true if loader_reference?(node)
+      next true if loader_reference?(node, from == GENERATED)
       next false unless LOADERS.include?(node.name.to_s)
       next false unless node.arguments
       name = literal(node.arguments.arguments[node.name == :autoload ? 1 : 0])
@@ -203,9 +228,13 @@ module LoadBoundaries
              'Kernel.send(:to_enum,:require,P).to_a', 'send(:"req#{"uire"}",P)',
              'send(begin :require end,P)', 'send(*([:require,P]))']
     library.concat forms.map { _1.sub("P", '"lean_to_ruby/graph"') }
+    library << 'Kernel.enum_for(:require,"verification/./semantics/derived").to_a'
+    forms.each do |form|
+      abort "Missed generated load" unless violation("#{GENERATED}.rb", form.sub("P", '"json"'))
+    end
     library.each { |source| abort "Missed library load" unless violation("lib/sigfactory/trees.rb", source) }
     examples.each { |source| abort "Missed literal load" unless violation(compiler, source) }
     abort "Unrelated library" if violation(compiler, 'require "json"')
-    puts "Detected all #{controls.size + examples.size + library.size} forbidden literal loads."
+    puts "Detected all #{controls.size + examples.size + library.size + forms.size} forbidden literal loads."
   end
 end
