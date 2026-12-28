@@ -6,6 +6,25 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_a_changed_generated_file_is_not_a_handwritten_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p("sig/sigfactory")
+        File.write("Steepfile", "")
+        path = "sig/sigfactory/bag.rbs"
+        File.write(path, "#{Sigfactory::Signatures::MARK}\nclass Bag\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write(path, "#{Sigfactory::Signatures::MARK}\nclass Bag\n  def size: () -> Integer\nend\n")
+        File.write("sig/sigfactory/manual.rbs", "class Shop\nend\n")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_match(/bag.rbs:.*replace or remove/, out.string)
+        assert_match(/manual.rbs:.*refuses unmarked/, out.string)
+        assert_includes out.string, "sig/hand/"
+      end
+    end
+  end
+
   def test_a_draft_can_type_a_previously_untyped_mailer_write
     Dir.mktmpdir do |root|
       Dir.chdir(root) do

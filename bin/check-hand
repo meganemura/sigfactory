@@ -1319,6 +1319,25 @@ module CheckHand
     end
   end
 
+  # Compare before overlaying any draft members. The generator can
+  # overwrite marked files and refuses unfamiliar files in its directory.
+  def generated_edits(root, saved)
+    Dir.glob("sigfactory/**/*.rbs", base: File.join(root, "sig")).sort.filter_map do |path|
+      current = File.join(root, "sig", path)
+      prior = File.join(saved, path)
+      next if File.file?(prior) && FileUtils.compare_file(current, prior)
+
+      text = File.binread(current)
+      effect = if text.empty? || text.start_with?(Sigfactory::Signatures::MARK)
+                 "regeneration can replace or remove this file"
+               else
+                 "regeneration refuses unmarked files here"
+               end
+      "sig/#{path}: changed inside generated signatures since the snapshot; #{effect}. " \
+        "Keep handwritten declarations in sig/hand/ and restore the generated copy before comparing."
+    end
+  end
+
   def run(root, out, err, saved: nil)
     err.puts "Draft only. No regeneration, boot checks, leak analysis or tests. " \
              "Generated types may be stale. Untyped and unseen calls are not checked. " \
@@ -1326,6 +1345,11 @@ module CheckHand
     unless File.file?(File.join(root, "Steepfile")) && Dir.glob("sig/sigfactory/**/*.rbs", base: root).any?
       err.puts "Need a Steepfile and generated signatures. Run sigfactory rbs first."
       return 2
+    end
+    if saved && Dir.glob("sigfactory/**/*.rbs", base: saved).any?
+      edits = generated_edits(root, saved)
+      edits.each { out.puts _1 }
+      return 2 unless edits.empty?
     end
     hand = Sigfactory::Declarations.app_files(root).to_h { [_1, Sigfactory::Inputs.text(File.join(root, _1))] }
     Dir.mktmpdir("check-hand") do |dir|
