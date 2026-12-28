@@ -46,6 +46,11 @@ module Sigfactory
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class SetUp
+    # Prose such as "receive email" is not a mock. Keep the Ruby in
+    # ERB tags, and leave an unfinished template to the conservative check.
+    # : (Hash[String, String]) -> Array[String]
+    def self.helper_sources: (Hash[String, String]) -> Array[String]
+
     # A setup in a different file may replace the helper or its
     # constructor before the example runs. A dynamic stub can name
     # either. Treat receive as a matcher only with RSpec in use.
@@ -67,7 +72,7 @@ module Sigfactory
     # A helper with one constructor expression can use the result already
     # checked at that call. Never guess a class from the helper's name.
     # : (String) -> Array[[String, String, Prism::CallNode]]
-    def self.constructors: (String) -> Array[[ String, String, Prism::CallNode ]]
+    def self.helper_values: (String) -> Array[[ String, String, Prism::CallNode ]]
 
     # The test's own calls that run their block on the test itself, and a
     # lambda that they are given (`assert_difference -> { @order.total }`).

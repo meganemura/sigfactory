@@ -29,6 +29,21 @@ class SetUpTest < Minitest::Test
     refute stubbed.call("stub_const(Parcel, :Other, replacement)")
   end
 
+  def test_erb_prose_does_not_replace_a_helper_but_a_tag_can
+    stubbed = lambda do |text|
+      sources = Sigfactory::SetUp.helper_sources("app/views/show.html.erb" => text)
+      Sigfactory::SetUp.helper_stubbed?(sources, "status", "Group", rspec: true)
+    end
+    refute stubbed.call("<p>Did you receive it?</p><%= 'yes' %>")
+    refute stubbed.call("<%= 'receive' %>")
+    assert stubbed.call("<% allow(self).to receive(:status) %>")
+    refute stubbed.call("<p>receive_messages</p><%= 'ok' %>")
+    assert stubbed.call("<% allow(self).to receive_messages(status: :paid) %>")
+    refute stubbed.call("<% allow(self).to receive_messages(other: :paid) %>")
+    assert stubbed.call("<%= receive(name) %>")
+    assert stubbed.call("<% receive(name)")
+  end
+
   def test_a_literal_helper_has_no_constructor_to_replace
     stubbed = ->(text) { Sigfactory::SetUp.helper_stubbed?([text], "status", "Group", rspec: true, constructor: false) }
     refute stubbed.call("allow(Meter).to receive(:new)")
@@ -66,7 +81,7 @@ class SetUpTest < Minitest::Test
 
   def test_constructor_helpers_exclude_replacements_and_early_exits
     helper = "def meter = Parcel::Meter.new"
-    rows = Sigfactory::SetUp.constructors(in_class(helper + "\n"))
+    rows = Sigfactory::SetUp.helper_values(in_class(helper + "\n"))
     assert_equal [["OrderTest", "meter"]], rows.map { |owner, name, _| [owner, name] }
     ["def meter = Parcel.new { break 1 }", "def meter = Parcel.new if true",
      "def meter; return 1 if flag; Parcel.new; end", "def meter = Parcel&.new",
@@ -76,9 +91,9 @@ class SetUpTest < Minitest::Test
      helper + "; alias meter other", helper + "; define_method(:meter) { nil }",
      helper + "; def meter = nil", helper + "; test('x') { stub(:meter, nil) }",
      helper + "; test('x') { Parcel::Meter.stubs(:new) }"].each do |source|
-      assert_empty Sigfactory::SetUp.constructors(in_class(source + "\n")), source
+      assert_empty Sigfactory::SetUp.helper_values(in_class(source + "\n")), source
     end
-    assert_equal 1, Sigfactory::SetUp.constructors(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
+    assert_equal 1, Sigfactory::SetUp.helper_values(in_class(helper + "; attr_reader :other; attr_writer :meter\n")).size
     text = "class Parcel::OrderTest < ActiveSupport::TestCase; end"
     assert Sigfactory::SetUp.single_helper_owner?([text, in_class("")], "Parcel::OrderTest")
     refute Sigfactory::SetUp.single_helper_owner?([text, text], "Parcel::OrderTest")

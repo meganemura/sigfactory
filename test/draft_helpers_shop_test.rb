@@ -223,7 +223,8 @@ class DraftHelpersShopTest < Minitest::Test
       Dir.chdir(dir) do
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
-        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        FileUtils.mkdir_p(%w[spec app/services app/views/parcels sig/hand])
+        File.write("app/views/parcels/show.html.erb", "<p>Did you receive it?</p><%= 'yes' %>")
         File.write("app/services/parcel_probe.rb", "class ParcelProbe\n  def self.label(value) = value.to_s\nend\n")
         File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\n")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
