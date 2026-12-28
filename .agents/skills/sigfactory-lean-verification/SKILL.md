@@ -27,3 +27,4 @@ Read `docs/goals.md`, `verification/PLAN.md` and `verification/README.md`. Run `
 - A result projection can survive a missing overload. Check shape and keys independently.
 - CI checks only part of the proof tree. Include downstream files locally.
 - Measure gains after regeneration. The draft checker reads saved signatures, so its diagnostics cannot establish a new coverage count.
+- For writer results, compare public_send on the class and the instance. An assignment expression itself yields its right-hand side even when the writer returns a different object.
