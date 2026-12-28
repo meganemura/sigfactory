@@ -65,7 +65,7 @@ module Sigfactory
     # : (untyped) -> Hash[Symbol, untyped]
     def self.input: (untyped) -> Hash[Symbol, untyped]
 
-    # Grape 4.1.0 copies declared leaves into another indifferent hash.
+    # Grape copies declared leaves into another indifferent hash.
     # A rename can overwrite a different leaf. Nested declarations and
     # contract maps rebuild values, and a path key can be absent altogether.
     # @rbs endpoint: untyped

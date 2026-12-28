@@ -162,24 +162,33 @@ module Sigfactory
       { reason: nil, params: params, declared: declared?(endpoint, params) }
     end
 
-    # Grape 4.1.0 copies declared leaves into another indifferent hash.
+    # Grape copies declared leaves into another indifferent hash.
     # A rename can overwrite a different leaf. Nested declarations and
     # contract maps rebuild values, and a path key can be absent altogether.
     # @rbs endpoint: untyped
     # @rbs params: Array[Hash[Symbol, untyped]]
     #: (untyped, Array[Hash[Symbol, untyped]]) -> bool
     def self.declared?(endpoint, params)
-      grape = Gem.loaded_specs["grape"]
-      return false unless grape.is_a?(Gem::Specification) && grape.version.to_s == "4.1.0"
+      return false unless defined?(::Grape::DeclaredParamsHandler)
 
+      root = File.dirname(Object.const_source_location("Grape::Endpoint")&.first.to_s)
       method = endpoint.class.instance_method(:declared)
-      return false unless method.source_location&.first == File.join(grape.full_gem_path, "lib/grape/dsl/declared.rb")
+      return false unless method.source_location&.first == File.join(root, "dsl/declared.rb")
+
+      handler = Object.const_get("Grape::DeclaredParamsHandler") #: untyped
+      source = File.join(root, "declared_params_handler.rb")
+      return false unless %i[initialize call recursive_declared declared_hash declared_hash_attr declare_leaf build_memo_key handle_passed_param empty_value_for].all? do |name|
+        handler.instance_method(name).source_location&.first == source
+      end
 
       setting = endpoint.inheritable_setting
       return false unless setting.route_renamed_params.empty? && setting.contract_key_maps.empty?
 
       keys = setting.route_declared_params.map(&:key)
-      keys.all? { _1.is_a?(Symbol) || _1.is_a?(String) } && params.all? { !_1[:type] || keys.map(&:to_s).include?(_1.fetch(:name)) }
+      return false unless keys.all? { _1.is_a?(Symbol) || _1.is_a?(String) }
+
+      leaves = keys.map(&:to_s)
+      params.all? { !_1[:type] || leaves.include?(_1.fetch(:name)) }
     rescue NameError
       false
     end

@@ -157,7 +157,7 @@ def of?(type, value) = type == "bool" ? [true, false].include?(value) : value.is
 inputs = Sigfactory::Endpoints.inputs(__dir__).to_h { |input| [input.fetch(:line), input] }
 line = ->(api, path) { api.endpoints.flat_map { |each| each.options[:app] ? each.options[:app].endpoints : [each] }.find { |each| each.routes.any? { _1.path.include?(path) } }.source.source_location.last }
 
-if Gem.loaded_specs.fetch("grape").version.to_s == "4.1.0"
+if defined?(Grape::DeclaredParamsHandler) && Grape::DeclaredParamsHandler.private_method_defined?(:declare_leaf)
   request = Rack::MockRequest.new(DeclaredApi)
   { "/copy" => [5, nil], "/rename" => "five", "/nested" => "inner", "/write" => "late", "/omit" => false }.each do |path, expected|
     input = inputs.fetch(line.call(DeclaredApi, path))
