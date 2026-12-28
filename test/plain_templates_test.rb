@@ -27,6 +27,13 @@ class PlainTemplatesTest < Minitest::Test
     assert_equal [], SPELLED.select { moved?(_1) }
   end
 
+  def test_interpolated_send_can_only_reach_matching_names
+    moves = ->(text) { Sigfactory::Reflect::PlainTemplates.lookup_moved?(Ripper.sexp(text), ["view_paths="]) }
+    ['send("#{n}_label=", v)', 'public_send(:"label_#{n}", v)'].each { refute moves.call(_1) }
+    ['send("#{n}_paths=", v)', 'public_send("view_#{n}", v)', 'send("#{n}", v)',
+     'send("s#{n}", :view_paths=, v)', 'send("#{n}\x3d", v)'].each { assert moves.call(_1) }
+  end
+
   private
 
   def moved?(text) = Sigfactory::Reflect::PlainTemplates.lookup_moved?(Ripper.sexp(text), [])

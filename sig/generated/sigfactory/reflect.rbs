@@ -816,8 +816,8 @@ module Sigfactory
       # the tree does not hold.
       # @rbs args: untyped
       # @rbs name: untyped
-      # : (untyped, untyped) -> bool
-      def self.computed_first?: (untyped, untyped) -> bool
+      # : (untyped, untyped, Array[String]) -> bool
+      def self.computed_first?: (untyped, untyped, Array[String]) -> bool
 
       # Whether an argument is a Symbol or a String with nothing put in it.
       # @rbs node: untyped
