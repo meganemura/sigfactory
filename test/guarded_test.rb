@@ -199,6 +199,9 @@ class GuardedTest < Minitest::Test
      "before_action { instance_exec(&CHECK) }", "set_callback(:process_action, :before) { @parcel = nil }"].each { refute held.(_1), _1 }
     refute held.("rate_limit", others: { "config/a.rb" => "ApplicationController.before_action { @parcel = nil }\n" })
     refute held.("rate_limit", typing: true)
+    controller = controller.with(callbacks: [*PARCELS_CONTROLLER.callbacks, controller.callbacks.last.with(method: "remember", conditional: true)])
+    refute held.("before_action :remember, if: -> { reset_parcel; false }")
+    assert held.("before_action :remember, if: -> { @parcel.present? }")
   end
 
   # A def of one line has no place for a note, so it is named by itself.

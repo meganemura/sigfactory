@@ -584,7 +584,7 @@ module Sigfactory
     # @rbs found: Set[Symbol?]
     #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?]) -> void
     def self.in_callback(block, found)
-      pending = [block.body].compact #: Array[Prism::Node]
+      pending = block.compact_child_nodes.dup #: Array[Prism::Node]
       while (node = pending.pop)
         pending.concat(node.compact_child_nodes)
         case node
@@ -595,8 +595,8 @@ module Sigfactory
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
           # A symbol passed to tap can call a writer on self. A receiver
           # such as itself can also return the controller.
-          if (block = node.block).is_a?(Prism::BlockArgumentNode)
-            found << literal_name(block.expression)
+          if (passed = node.block).is_a?(Prism::BlockArgumentNode)
+            found << literal_name(passed.expression)
           end
 
           by_name = BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
@@ -1243,6 +1243,9 @@ module Sigfactory
         host.callbacks.reverse_each do |callback|
           next unless callback.runs?(action)
 
+          # A condition can write even when the named callback never runs.
+          return nil if callback.conditional && @nameless && !harmless?(host)
+
           method = callback.method
           next if method.nil? && harmless?(host)
           return nil if method.nil?
@@ -1568,8 +1571,8 @@ module Sigfactory
       # Whether the before_actions that run for the action leave the
       # variable guarded: one without a condition ends guarded, whatever ran
       # before it did, and each one after it that can write the variable
-      # does too. A block callback may write it, and the text of a block is
-      # not read here; the one of `allow_browser`, which a new application
+      # does too. Blocks and conditions may write it as well. The block
+      # of `allow_browser`, which a new application
       # calls, runs ahead of what its controllers add. An around callback can
       # write it on its way to the action too, wherever it stands in the
       # chain. With a name, only the callbacks ahead of the one of that name
@@ -1584,7 +1587,12 @@ module Sigfactory
         # A block's callback has no name, so it guards nothing.
         guarding = running.select { |callback| (method = callback.method) && answered?(controller, method) && ends_guarded?(controller.name, method.to_sym) }
         last = running.rindex { !_1.conditional && guarding.include?(_1) } or return false
-        running.drop(last + 1).all? { |callback| guarding.include?(callback) || (callback.method.nil? && harmless?(controller)) || ((method = callback.method) && answered?(controller, method) && !writes?(controller.name, method.to_sym)) }
+        running.drop(last + 1).all? do |callback|
+          next false if callback.conditional && @nameless && !harmless?(controller)
+
+          method = callback.method
+          method ? guarding.include?(callback) || (answered?(controller, method) && !writes?(controller.name, method.to_sym)) : harmless?(controller)
+        end
       end
 
       # Whether no callback without a name can write the variable. No type
