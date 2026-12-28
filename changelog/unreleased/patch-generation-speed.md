@@ -1,1 +1,0 @@
-- Reuse the syntax of hash arguments across Scarp checks while reading their types afresh on every round.

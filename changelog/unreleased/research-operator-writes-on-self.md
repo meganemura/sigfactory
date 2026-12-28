@@ -1,1 +1,0 @@
-- With types from bodies on, a write through a reader of self in a block, such as `cart.instance_eval { self.name ||= 5 }`, counts as a call of the private writer. The writer's parameter kept the type of the other calls before.

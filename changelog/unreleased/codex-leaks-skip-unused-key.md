@@ -1,1 +1,0 @@
-- `assumed --leaks` skips hashing files for the ordinary inference cache, which this report neither reads nor writes during its inference rounds.

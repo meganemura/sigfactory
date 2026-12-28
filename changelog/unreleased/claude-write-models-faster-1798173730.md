@@ -1,1 +1,0 @@
-- `sigfactory rbs` with types from bodies writes its signatures faster: on the example app the writing went from 7.1 to 3.7 seconds of a run, with the same output.

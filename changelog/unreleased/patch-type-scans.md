@@ -1,1 +1,0 @@
-- Signature inference skips character-by-character scans when a type has no union separator or a type argument list has no comma.

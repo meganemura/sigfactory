@@ -1,1 +1,0 @@
-- `helper` in a helper spec of RSpec Rails gives the view, with the helper modules of the app, its routes, and Rails' own helpers, so a misspelled helper is refused there and a call has its type.

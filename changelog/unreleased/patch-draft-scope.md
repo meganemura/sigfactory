@@ -1,1 +1,0 @@
-- Limit typing-loss --draft to a handwritten RBS file or folder while keeping other signatures at their saved versions.

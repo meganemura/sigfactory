@@ -1,2 +1,0 @@
-- Keep library method signatures such as `ActionController::Head#head` when a top-level call extends an object with a fresh empty module.
-- Keep an unused action result `void` through the same extension. Omit a controller's `helpers` signature when its view class is unavailable.

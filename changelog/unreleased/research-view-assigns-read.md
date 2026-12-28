@@ -1,1 +1,0 @@
-- A test that reads `view_assigns` of a controller no longer takes the type of `render` away.

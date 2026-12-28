@@ -1,1 +1,0 @@
-- Compare a draft with a saved copy of sig/ using bin/check-hand --since-sig DIRECTORY to isolate new diagnostics and direct losses of inferred types.

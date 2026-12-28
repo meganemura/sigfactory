@@ -1,1 +1,0 @@
-- Type `third` and `fourth` on model relations and association relations as a record of that model or nil when the finder methods and their lookups match Active Record.

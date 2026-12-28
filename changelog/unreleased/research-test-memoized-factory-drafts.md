@@ -1,1 +1,0 @@
-- With `check_tests` enabled, both `sigfactory check` and `bin/check-hand` can follow a verified FactoryBot creation through an RSpec `let` helper.

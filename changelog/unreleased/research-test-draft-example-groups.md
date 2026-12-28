@@ -1,1 +1,0 @@
-- With `check_tests` enabled, `bin/check-hand` checks calls in RSpec examples with their generated group type, avoiding spurious missing `it` errors.

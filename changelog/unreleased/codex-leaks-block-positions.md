@@ -1,1 +1,0 @@
-- Assumption reports distinguish positional block parameters, trailing parameters and keyword rests, even when their types are identical.

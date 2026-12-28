@@ -1,1 +1,0 @@
-- `sigfactory stats` counts a call on a value known only by an interface of the methods it needs under `interface`, apart from the typed calls. No signature holds such an interface yet.

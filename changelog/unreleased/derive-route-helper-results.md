@@ -1,1 +1,0 @@
-- Give a Grape helper a `void` result when the checker resolves its calls on an endpoint and the application discards every result.

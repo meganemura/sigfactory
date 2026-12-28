@@ -1,1 +1,0 @@
-- When checking operators on strings and arrays, signature generation and `assumed --leaks` read possible redefinitions once for all operators.

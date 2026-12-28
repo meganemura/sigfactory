@@ -1,1 +1,0 @@
-- Reuse parsed facts while selecting libraries when the app and gem files are byte-for-byte unchanged.

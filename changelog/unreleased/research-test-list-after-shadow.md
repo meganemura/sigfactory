@@ -1,1 +1,0 @@
-- With FactoryBot, `check` can now tell which variables receive a record in a parallel assignment such as `a, b, c = create_list(:user, 2)`. A list that a caller can shorten keeps its array type.

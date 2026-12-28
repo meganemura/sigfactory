@@ -1,1 +1,0 @@
-- An `assert_difference` that a send, a method object, or an alias runs with a string of code no longer leaves a wrong type on a local that the string writes.

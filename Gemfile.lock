@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    sigfactory (0.3.0)
+    sigfactory (0.4.0)
       steep (>= 2.2.0, < 2.3)
 
 GEM
@@ -233,7 +233,7 @@ CHECKSUMS
   scarp (0.4.9-arm64-darwin) sha256=80babb0edd5893ea0fc135ff1ebe3fbdf25bc09d272cef395a17d53bdc184300
   scarp (0.4.9-x86_64-linux-gnu) sha256=c6962d5e78973774dd962cd7d82d20d846f4895a5eaddc287675d92be0bd72dc
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
-  sigfactory (0.3.0)
+  sigfactory (0.4.0)
   steep (2.2.0) sha256=1c403b0322050853f81433b3e9205fa8cf72e83f62d8bb5a409a5296ecdd5e17
   strscan (3.1.8) sha256=aae2db611a225559f21ffbb71765c9a4e60fd262534a9ea84f4f11c7f32f679e
   terminal-table (4.1.0) sha256=420b206116f1c8c68719814100ed760c57c61e12ae250f973a904b55f45c3266

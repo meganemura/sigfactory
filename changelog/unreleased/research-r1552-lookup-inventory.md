@@ -1,1 +1,0 @@
-- `sigfactory rbs` scans checked files for late mixins once per pass across closed contract members, preserving separate receiver checks.

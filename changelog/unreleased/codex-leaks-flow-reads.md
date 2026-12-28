@@ -1,1 +1,0 @@
-- Inference reuses a collection analysis across rounds when only unused information about non-collection values changes.

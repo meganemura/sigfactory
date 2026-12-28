@@ -1,1 +1,0 @@
-- Leak reports recognize an absolute class check such as `::Shop::Card === item` when the full path is declared directly before the method and matches the resolved signature.

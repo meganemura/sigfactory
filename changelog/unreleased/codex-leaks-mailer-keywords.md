@@ -1,1 +1,0 @@
-- Count verified mailer keyword arguments at their forwarding class calls when checking handwritten action signatures.

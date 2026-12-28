@@ -1,1 +1,0 @@
-- Speed up inference when many classes define methods with the same name by indexing shared ancestors and unlisted definitions.

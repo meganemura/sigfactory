@@ -1,1 +1,0 @@
-- During long `sigfactory init` runs, report the current stage, inference round when available, and elapsed time on standard error every 30 seconds.

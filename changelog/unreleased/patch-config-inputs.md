@@ -1,1 +1,0 @@
-- `rbs --since` keeps earlier YAML with embedded Ruby or object tags when the change deletes them. A new ignored signature that also parses as Ruby no longer appears in the earlier revision.

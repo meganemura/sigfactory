@@ -1,3 +1,0 @@
-- Include `nil` in the type of a saved record's association where the application may change the association or its foreign key in memory. `sigfactory check` still reads the association as a query loaded it, and `sigfactory assumed` lists it.
-- Give the records of a collection the unsaved interface where the application builds records into it, as `order.line_items.build` does, and `nil` among the values of `line_item_ids` and `pluck` there.
-- Treat a newly built association target as unsaved in constructor blocks, results and reads of the association cache.

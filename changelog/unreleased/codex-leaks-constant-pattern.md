@@ -1,1 +1,0 @@
-- Build the pattern for a possible constant assignment once per constant lookup in a library source file.

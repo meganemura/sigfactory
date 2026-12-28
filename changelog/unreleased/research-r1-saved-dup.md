@@ -1,1 +1,0 @@
-- A model's `dup` gives a record whose row may not be written yet, as Active Record's dup does: `Coupon.first!.dup.id` was typed `Integer`, and is `nil` at run time.

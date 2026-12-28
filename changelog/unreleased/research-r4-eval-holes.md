@@ -1,1 +1,0 @@
-- With `Sigfactory.infer_types = true`, a `mattr_accessor` writer stays untyped where another definition may give its name a body on its owner, such as a `define_method` of a computed name.

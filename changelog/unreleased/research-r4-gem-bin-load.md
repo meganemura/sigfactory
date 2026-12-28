@@ -1,1 +1,0 @@
-- A Bundler binstub's `load` of `bin/bundle` and of its gem's executable (`load Gem.bin_path("gem", "exe")`) no longer counts as a load of a computed path, which made every method of the app one another definition may replace.

@@ -1,1 +1,0 @@
-- Use `sigfactory rbs --preview` to start drafting from provisional signatures while the final checks run. The preview stays separate from the generated signatures.

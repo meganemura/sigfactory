@@ -1,1 +1,0 @@
-- The types of a controller's `request`, `response`, `session`, and `flash`, and of the other library readers with a public writer, are left out where the code reaches the writer without a call of its name: by an alias, a method object, a symbol, an assignment such as `self.request, rest = pair`, or a method of the name that gives `super` another value.

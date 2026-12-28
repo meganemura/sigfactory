@@ -1,2 +1,0 @@
-- Account for a list that a block argument changes in an assertion string.
-- Leave the result of a skipped exit untyped when another call or a container can return a copy of the nil receiver.

@@ -1,1 +1,0 @@
-- Leave a result untyped when a bare class guard can resolve to a nested declaration from a mixin.

@@ -1,1 +1,0 @@
-- Check omitted empty hash defaults together with explicit keyword values passed to a final positional parameter in `assumed --leaks`.

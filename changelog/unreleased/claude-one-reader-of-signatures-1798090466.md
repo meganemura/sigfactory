@@ -1,1 +1,0 @@
-- `sigfactory check` starts sooner. It built what answers its questions about the signatures up to six times from the same facts, and now once, and it parsed every signature file of the libraries where a run asks about a few classes. What it says is the same.

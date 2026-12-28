@@ -1,1 +1,0 @@
-- `sigfactory check` no longer refuses the nil of `rand(1..6)`: Ruby gives nil only for an empty range, and two numbers written out show that this one is not.

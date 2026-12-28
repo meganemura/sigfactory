@@ -1,1 +1,0 @@
-- Leave the list of implementing classes open when a bound method can come from an included module or a name assembled from literal pieces.

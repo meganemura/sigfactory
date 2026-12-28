@@ -1,1 +1,0 @@
-- With types from bodies on, `sigfactory rbs` decides the types again when the library types that sigfactory ships change. An app folder used with an earlier sigfactory could keep a type that the new one leaves out.

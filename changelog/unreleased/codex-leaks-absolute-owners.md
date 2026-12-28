@@ -1,1 +1,0 @@
-- Resolve nested RBS declarations beginning with `::` from the root when matching handwritten types to Ruby code.

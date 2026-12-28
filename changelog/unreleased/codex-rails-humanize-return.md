@@ -1,1 +1,0 @@
-- Give `String#humanize` a String result when Active Support and the text operations it calls match the checked implementations.

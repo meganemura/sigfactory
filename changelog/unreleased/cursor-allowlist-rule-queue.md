@@ -1,1 +1,0 @@
-- With types from bodies on, a named-template `render` outside an action is no longer left untyped only because a model or a helper sends a computed name on another object. A `send`, `public_send`, `__send__`, or `method` in a controller or a mailer, or on a controller or mailer constant, still keeps the variable untyped.

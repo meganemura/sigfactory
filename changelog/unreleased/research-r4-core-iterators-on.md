@@ -1,1 +1,0 @@
-- A block that a literal array, hash, range, or integer passes to an iterator its class defines itself (`each`, `map`, `times`, ...) counts as code on the caller's self by default, so an instance variable it writes takes that value's type, where no checked file gives that iterator another body on the class.

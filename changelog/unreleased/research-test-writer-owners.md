@@ -1,1 +1,0 @@
-- Checking a test that prepends a patch to an unrelated library module no longer removes types such as a controller's `helpers` result. The check still accounts for the patch when the module can enter the receiver's ancestors.

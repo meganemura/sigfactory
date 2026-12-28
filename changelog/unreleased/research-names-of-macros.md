@@ -1,1 +1,0 @@
-- A class method of a concern gives no type to a scope, an enum, or a password finder of the same name on a model: Ruby runs the one that the macro makes.

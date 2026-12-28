@@ -1,1 +1,0 @@
-- A known Grape entity passed to `present` no longer counts as a computed callback name. An explicit `super()` no longer takes parameter types away from methods that require an argument.

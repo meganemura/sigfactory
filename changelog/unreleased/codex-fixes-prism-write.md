@@ -1,1 +1,0 @@
-- Avoid a crash on Prism 2 when a compound assignment through safe navigation also assigns a local variable.

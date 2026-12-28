@@ -1,1 +1,0 @@
-- The type of an attribute whose cast calls `to_i`, `to_f`, `to_d`, or `to_s` on a value goes where the app's code stores something under that name with a writer, as `options.to_i = "none"` does on an `ActiveSupport::OrderedOptions`. The object gives the stored value back for the conversion.

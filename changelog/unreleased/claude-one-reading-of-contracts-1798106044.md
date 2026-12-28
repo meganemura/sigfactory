@@ -1,1 +1,0 @@
-- `sigfactory rbs` with `Sigfactory.infer_types = true` takes less time: it no longer has scarp check the signature files while it reads the bodies, asks scarp nothing twice, and parses each signature text once. The types it writes are the same.

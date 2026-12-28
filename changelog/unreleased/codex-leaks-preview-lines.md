@@ -1,1 +1,0 @@
-- Speed up assumption previews that select many lines while keeping every claim on each requested line.

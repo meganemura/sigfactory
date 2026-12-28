@@ -1,2 +1,0 @@
-- The foreign key of a `belongs_to` may be nil in its written type where code of the app sets the association to nil or to a record with no row. `check` still reads it as a loaded record gives it.
-- `check` no longer refuses a method whose written result only adds what an association may hold in memory.

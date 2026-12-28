@@ -1,1 +1,0 @@
-- A controller's `render` of a template is untyped again where a helper of the app or of a gem may write Action View's output buffer. Such a helper can make `render` give an Array.

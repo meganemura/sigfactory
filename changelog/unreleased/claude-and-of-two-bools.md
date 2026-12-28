@@ -1,1 +1,0 @@
-- A method that ends with `a & b`, or with a local after `ok &= saved?`, gets the type `bool`. Both checkers read `&` on a value that is true or false as `false` alone, and sigfactory wrote that.

@@ -1,1 +1,0 @@
-- Type `ActionDispatch::Request#xml_http_request?` and `xhr?` as boolean when the checked request method and Ruby matcher apply.

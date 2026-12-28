@@ -1,1 +1,0 @@
-- Keep results when a block parameter only shares a name with an outer variable tested by a safe call.

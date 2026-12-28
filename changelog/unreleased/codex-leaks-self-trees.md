@@ -1,1 +1,0 @@
-- Reuse the Ruby syntax tree when checking local variables that hold `self` across inference rounds.

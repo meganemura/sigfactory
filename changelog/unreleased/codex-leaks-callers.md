@@ -1,1 +1,0 @@
-- `sigfactory assumed --leaks` points to definitions with no known caller and to literal names that may be used for indirect calls. These remain possible leaks.

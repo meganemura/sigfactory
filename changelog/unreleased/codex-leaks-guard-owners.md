@@ -1,1 +1,0 @@
-- `assumed --leaks` reports a receiver check against the method that made it when another method starts on the same line. A later definition can no longer hide an explicit return.

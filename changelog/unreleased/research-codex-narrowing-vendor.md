@@ -1,1 +1,0 @@
-- Treat activated, locked gems in Bundler's local stores like external libraries when looking for calls in the app. A file the app loads by a written path still counts, including through directory links.

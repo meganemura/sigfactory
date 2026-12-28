@@ -1,1 +1,0 @@
-- `sigfactory facts` on Ruby 3.4 no longer stops, now and then, at an app module with an `eql?` of its own.

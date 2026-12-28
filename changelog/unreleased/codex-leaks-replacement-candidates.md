@@ -1,1 +1,0 @@
-- Signature generation and `assumed --leaks` skip unrelated owners and method names when looking for redefinitions.

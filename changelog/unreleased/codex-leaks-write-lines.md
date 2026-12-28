@@ -1,1 +1,0 @@
-- `assumed --leaks` now points to assignments that explain why an instance variable's inferred type is wider than its handwritten type. It also warns when another class or module writes the same unexpected type and the report cannot tell which objects that write reaches.

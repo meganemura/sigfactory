@@ -1,1 +1,0 @@
-- `rbs --since` compares leaks using the same boot information and runtime libraries on both sides. It distinguishes a new return leak from a fix in another method, and keeps new Ruby lines visible when files move or matching documentation examples disappear.

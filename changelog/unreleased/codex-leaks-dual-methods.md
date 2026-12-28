@@ -1,1 +1,0 @@
-- Keep result and argument observations for class and instance methods separate when a single `self?.` declaration covers both.

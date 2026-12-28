@@ -1,1 +1,0 @@
-- Restore generated signatures after `assumed --roots`, including reports requested with `--with-inputs` and failed analyses.

@@ -1,1 +1,0 @@
-- A test of a controller keeps the type of a route helper where a class that only the tests or `lib/` load has a method of the same name and the app's own signature files declare that class. `sigfactory check` refused the call of the helper there.

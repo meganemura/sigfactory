@@ -1,1 +1,0 @@
-- A model whose class has its own `relation` keeps no types of Rails for its queries, since every query starts there.

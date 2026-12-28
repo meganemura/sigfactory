@@ -1,1 +1,0 @@
-- Index collection associations by target model when checking whether extensions can change query methods.

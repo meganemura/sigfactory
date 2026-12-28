@@ -1,1 +1,0 @@
-- Leave the result of RSpec expect untyped when a shared context or the example group can answer before the matcher module.

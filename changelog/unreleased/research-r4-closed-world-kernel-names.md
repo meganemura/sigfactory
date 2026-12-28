@@ -1,1 +1,0 @@
-- A Kernel method that `initialize` calls before a write (`puts`, `raise`, `format`, ...) keeps an instance variable settled, or ends the path, only while no checked file gives that name a method of its own, by a def, an alias, a definer, or a send of one.

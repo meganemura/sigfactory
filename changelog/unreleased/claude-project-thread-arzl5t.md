@@ -1,1 +1,0 @@
-- A send that takes its name from a table of symbols in the code, as `value.send({ "more" => :>, "less" => :< }[how], 1)` does, no longer leaves the methods of the whole project untyped. The names of the table are read as the calls they are. The same holds for `instance_method(name)` where the code only asks for its parameters, its arity, or its place.

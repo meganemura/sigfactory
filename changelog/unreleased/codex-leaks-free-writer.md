@@ -1,1 +1,0 @@
-- Stop reporting an unrestricted input to a verified generic writer that returns its argument. Keep bounded and receiver type parameters open.

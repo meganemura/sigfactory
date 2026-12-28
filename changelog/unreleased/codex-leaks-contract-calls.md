@@ -1,1 +1,0 @@
-- Signature generation and `assumed --leaks` count calls once per library method when checking dependencies between shipped contracts.

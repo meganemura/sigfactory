@@ -1,1 +1,0 @@
-- Include writes to non-ASCII instance variable names when reading method bodies, including names passed to library writers.

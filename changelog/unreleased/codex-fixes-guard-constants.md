@@ -1,1 +1,0 @@
-- Avoid narrowing a value to the wrong class when a mixin or a constant write changes the name in a class test.

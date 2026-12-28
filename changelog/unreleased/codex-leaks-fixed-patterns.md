@@ -1,1 +1,0 @@
-- Compile the fixed pattern for Ruby file loading methods once when checking which files an application may run.

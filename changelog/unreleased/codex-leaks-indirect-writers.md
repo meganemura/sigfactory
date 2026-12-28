@@ -1,1 +1,0 @@
-- Point to possible writer calls in compound and multiple assignments in full assumption reports and previews.

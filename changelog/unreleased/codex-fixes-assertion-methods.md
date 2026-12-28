@@ -1,1 +1,0 @@
-- Account for list changes through a bound method in an assertion string.

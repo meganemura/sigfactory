@@ -1,1 +1,0 @@
-- `sigfactory` no longer stops for the whole app at one class that answers any name (`respond_to_missing?` that gives true or raises), or that has a `name` method of its own with an argument.

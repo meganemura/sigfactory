@@ -1,1 +1,0 @@
-- `sigfactory assumed --roots --json --with-inputs` includes the original assumptions and leaks alongside their groups, so you can inspect all three reports without repeating the checks.

@@ -1,2 +1,0 @@
-- Ship a contract for the keys of Active Storage's `attachment_reflections`: the readers on `ActiveRecord::Base` give a hash whose keys are the names of the attachments the booted app declares, where every reader of the name is the class attribute's own.
-- With types from bodies on, a `send` whose name is the key a block takes from `attachment_reflections` sends only those attachment names, so the private methods it could otherwise reach keep their parameter types.

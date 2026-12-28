@@ -1,1 +1,0 @@
-- With `Sigfactory.infer_types = true`, `sigfactory untyped` lists each parameter of a method that `delegate` makes once, with the reason. It listed some of them twice.

@@ -1,1 +1,0 @@
-- Leak and shared assumption reports warn on standard error when Ruby checks are incomplete or some inferred types do not settle.

@@ -1,1 +1,0 @@
-- Report elapsed time and the duration of each inference round on standard error during `sigfactory rbs`, with a rough estimate for the remaining rounds.

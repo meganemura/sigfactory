@@ -1,1 +1,0 @@
-- Reuse checked Ruby source texts across the initial inference passes within one run.

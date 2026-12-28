@@ -1,1 +1,0 @@
-- Stop each ancestor search after checking the method owner when looking for later definitions.

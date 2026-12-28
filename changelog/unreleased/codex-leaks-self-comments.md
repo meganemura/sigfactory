@@ -1,1 +1,0 @@
-- Find `@type self` comments once per file instead of scanning every comment for each method.

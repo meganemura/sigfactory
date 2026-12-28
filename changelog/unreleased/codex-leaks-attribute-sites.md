@@ -1,1 +1,0 @@
-- Show where Ruby defines an automatic writer when it leaves a hand-written storage or reader type unverified in `assumed --leaks`.

@@ -1,1 +1,0 @@
-- Use checked Kernel call results on both sides of a final conditional when checking a nil return.

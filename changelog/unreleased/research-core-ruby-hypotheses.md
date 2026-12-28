@@ -1,1 +1,0 @@
-- Add opt-in `SIGFACTORY_CORE_HYPOTHESES` (default empty) to pass named external-call hypotheses (`H_lib_ivar_frame`, `H_rails_generated`, `H_lib_block_self`) to the proved Lean Core Ruby ivar gate and record assumed hypotheses in the ledger `assumes` column.

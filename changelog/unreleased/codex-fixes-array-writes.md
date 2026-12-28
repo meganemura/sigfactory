@@ -1,2 +1,0 @@
-- Leave an array result untyped when insert or fill can pad the gap before a write with nil.
-- Leave a result untyped when a slice or a block can change a nested array held by a parallel assignment.

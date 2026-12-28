@@ -1,1 +1,0 @@
-- Withhold a body type when a send with a leading argument expansion can replace the method through an evaluation call.

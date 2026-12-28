@@ -1,1 +1,0 @@
-- Avoid reading the whole project to validate saved inference results when the results file is absent.

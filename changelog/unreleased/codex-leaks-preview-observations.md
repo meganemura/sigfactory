@@ -1,1 +1,0 @@
-- Skip collecting call arguments for assumption previews that select no parameter types. The checker still reads every Ruby file.

@@ -1,1 +1,0 @@
-- Check that Parameters#merge takes exactly one argument when the installed method accepts only one hash and does not forward a block.

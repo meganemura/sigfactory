@@ -1,1 +1,0 @@
-- With test checking on and type inference off, `check` can now catch a misspelled method on a record that `setup` assigns from a named fixture. The type applies only inside the test.

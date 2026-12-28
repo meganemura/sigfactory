@@ -1,1 +1,0 @@
-- The keys that a Jbuilder template writes on `json` are declared, and the block of `json.users(users) { |user| ... }` knows the type of `user`.

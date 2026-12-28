@@ -1,1 +1,0 @@
-- A direct `process` call in a Rails mailbox spec can now keep the types of mailer messages. Calls on a mailer and examples that replace `it` still count as possible writes.

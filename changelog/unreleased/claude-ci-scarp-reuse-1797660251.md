@@ -1,1 +1,0 @@
-- `sigfactory rbs` with `infer_types` runs scarp once per round where nothing changed between its questions, not three times. On a large app the rounds took 43 s in place of 68 s.

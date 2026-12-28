@@ -1,1 +1,0 @@
-- `sigfactory rbs` takes about 13% less processor time on the sample shop when it reads types from bodies: who answers a method, what the compiled files of the gems name, and which types read through others are looked up in place of searched for.

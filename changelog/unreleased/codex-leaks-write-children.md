@@ -1,1 +1,0 @@
-- Reading library writes allocates fewer temporary arrays on versions of Prism that can yield child nodes directly.

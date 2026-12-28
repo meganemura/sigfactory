@@ -1,1 +1,0 @@
-- Leak reports keep the argument warning when a constant assignment in an extensionless script, Thor task or Jbuilder template can replace the class used by an entry check.

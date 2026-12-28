@@ -1,1 +1,0 @@
-- Leave FactoryBot list and pair results untyped on receivers that replace the singular strategy used to build their elements.

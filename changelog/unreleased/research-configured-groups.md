@@ -1,1 +1,0 @@
-- A line such as `config.include Signing, type: :request` in `RSpec.configure` no longer keeps the types that sigfactory reads from the bodies of gems away from the whole app: RSpec mixes such a module into its example groups alone.

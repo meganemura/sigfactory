@@ -1,1 +1,0 @@
-- Count writes to instance variables in rescue clauses even when a tab, newline, comment or continuation separates the target from the arrow.
