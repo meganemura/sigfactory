@@ -1,0 +1,1 @@
+- Draft checks distinguish `TrueClass`, `FalseClass` and `NilClass` when a stub returns a literal.

@@ -1313,6 +1313,10 @@ module CheckHand
       actual != "bool"
     when RBS::Types::ClassInstance
       name = type.name.to_s.delete_prefix("::")
+      return !value.is_a?(Prism::TrueNode) if name == "TrueClass"
+      return !value.is_a?(Prism::FalseNode) if name == "FalseClass"
+      return !value.is_a?(Prism::NilNode) if name == "NilClass"
+
       %w[String Integer Symbol Float Array Hash].include?(name) && actual != name
     else
       false

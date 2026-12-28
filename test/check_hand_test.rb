@@ -313,6 +313,17 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_true_false_and_nil_match_their_own_classes
+    literals = { "true" => "TrueClass", "false" => "FalseClass", "nil" => "NilClass" }
+    literals.each do |source, matching|
+      value = Prism.parse(source).value.statements.body.first
+      literals.each_value do |draft|
+        type = RBS::Parser.parse_type("::#{draft}")
+        assert_equal draft != matching, CheckHand.excludes_stub?(type, CheckHand.stub_value(value), value), "#{source} against #{draft}"
+      end
+    end
+  end
+
   def test_equivalent_literals_and_open_alternatives_allow_a_replacement
     [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
      ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|
