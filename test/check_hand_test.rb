@@ -6,6 +6,34 @@ require "stringio"
 load File.expand_path("../bin/check-hand", __dir__)
 
 class CheckHandTest < Minitest::Test
+  def test_a_draft_can_type_a_previously_untyped_mailer_write
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app/mailers sig/sigfactory sig/hand .sigfactory])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        %w[facts.json facts].each { FileUtils.cp_r(File.join(Shop.dir, ".sigfactory", _1), ".sigfactory") }
+        facts = JSON.parse(File.read(".sigfactory/facts.json"))
+        facts["check_templates"] = true
+        File.write(".sigfactory/facts.json", JSON.generate(facts))
+        File.write("app/mailers/receipt_mailer.rb", <<~RUBY)
+          class ReceiptMailer
+            def receipt(label)
+              @label = label
+              @label.upcase
+            end
+          end
+        RUBY
+        File.write("sig/sigfactory/receipt.rbs", "class ReceiptMailer\n  def receipt: (untyped) -> void\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/receipt.rbs", "class ReceiptMailer\n  def receipt: (String?) -> void\nend\n")
+        out = StringIO.new
+        assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_match(/receipt_mailer.rb:4:.*nil/i, out.string)
+        assert_equal ["receipt.rbs"], Dir.children("sig/sigfactory")
+      end
+    end
+  end
+
   def test_saved_template_calls_are_checked_against_the_draft
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
