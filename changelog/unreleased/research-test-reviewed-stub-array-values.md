@@ -1,0 +1,1 @@
+- Draft checks flag incompatible literal elements in stub arrays, while accepting empty arrays and matching union alternatives.

@@ -340,6 +340,20 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_stub_array_elements_must_conflict_with_every_alternative
+    value = Prism.parse('[1, nil]').value.statements.body.first
+    conflicts = lambda do |draft|
+      CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(value), value)
+    end
+    assert conflicts.call("Array[Integer]")
+    assert conflicts.call("Array[Integer] | Array[nil]")
+    refute conflicts.call("::Array[Integer?]")
+    refute conflicts.call("Array[String] | Array[Integer | nil]")
+    refute conflicts.call("Array[untyped]")
+    refute conflicts.call("Array[Object]")
+    refute CheckHand.stub_value(Prism.parse("[*items]").value.statements.body.first)
+  end
+
   def test_equivalent_literals_and_open_alternatives_allow_a_replacement
     [["0x10", "16"], ["'paid'", '"paid"'], [":paid", ":paid | :open"],
      ["false", "false?"], ["nil", "true?"], ["12", "untyped | 1"]].each do |source, draft|

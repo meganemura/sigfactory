@@ -545,6 +545,27 @@ class DraftHelpersShopTest < Minitest::Test
         assert_empty check.call(%w[Symbol Integer bool String])
         assert_equal findings, check.call([":open", "1", "true", '"paid"'], saved: "before")
         assert_empty check.call(%w[Symbol Integer bool String], saved: "before")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "returns a nil element" do
+              allow(ParcelProbe).to receive(:label).and_return(["paid", nil])
+              ParcelProbe.label
+            end
+            it "returns an empty array" do
+              allow(ParcelProbe).to receive(:label).and_return([])
+              ParcelProbe.label
+            end
+            it "returns strings" do
+              allow(ParcelProbe).to receive(:label).and_return(["paid"])
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        elements = check.call(%w[Symbol Integer bool Array[String]], saved: "before")
+        assert_equal 1, elements.size, elements.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*Array\[String\]/, elements.first)
+        assert_empty check.call(%w[Symbol Integer bool Array[String?]], saved: "before")
       end
     end
   end
