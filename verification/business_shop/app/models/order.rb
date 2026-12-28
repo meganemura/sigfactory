@@ -2,6 +2,7 @@
 
 class Order < ActiveRecord::Base
   belongs_to :customer
+  has_many :invoice_lines
   validate :chronological
 
   def chronological
@@ -18,5 +19,17 @@ class Order < ActiveRecord::Base
 
   def tracking_number
     self.refrence # bug: refrence - reference
+  end
+
+  def item_count
+    invoice_lines.sum(:quantity)
+  end
+
+  def subtotal_cents
+    invoice_lines.sum(&:amount_cents)
+  end
+
+  def invoice
+    Invoice.new(self)
   end
 end

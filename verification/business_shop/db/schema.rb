@@ -15,5 +15,12 @@ ActiveRecord::Schema[8.1].define(version: 1) do
     t.datetime :starts_at, null: false
     t.datetime :ends_at, null: false
     t.string :note
+    t.integer :shipping_cents, null: false, default: 0
+  end
+  create_table :invoice_lines do |t|
+    t.references :order, type: :uuid, null: false, foreign_key: true
+    t.string :product, null: false
+    t.integer :quantity, null: false
+    t.integer :unit_price_cents, null: false
   end
 end
