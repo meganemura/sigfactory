@@ -27,6 +27,41 @@ module TypingList
     rows
   end
 
+  # A hand-written untyped has no saved reason, since inference never
+  # decided it. The comment above the declaration is where its writer
+  # says why, so it is quoted as it is.
+  def comments(signatures)
+    signatures.each_with_object({}) do |text, rows|
+      note(RBS::Parser.parse_signature(text).last, "", rows)
+    rescue RBS::BaseError
+      next
+    end
+  end
+
+  def note(members, owner, rows)
+    members.each do |member|
+      case member
+      when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+        name = member.name.to_s.delete_prefix("::")
+        name = "#{owner}::#{name}" unless owner.empty? || member.name.namespace.absolute?
+        note(member.members, name, rows)
+      when RBS::AST::Members::MethodDefinition, RBS::AST::Members::Attribute, RBS::AST::Members::InstanceVariable
+        said = member.comment&.string.to_s.split.join(" ")
+        written_keys(member, owner).each { rows[_1] ||= "Its signature comment: #{said}" } unless said.empty?
+      end
+    end
+  end
+
+  # An attribute gives its comment to the reader and the writer.
+  def written_keys(member, owner)
+    name = member.name.to_s
+    return [[owner, name]] if member.is_a?(RBS::AST::Members::InstanceVariable)
+
+    marks = { instance: ["#"], singleton: ["."], singleton_instance: ["#", "."] }.fetch(member.kind)
+    names = member.is_a?(RBS::AST::Members::Attribute) ? [name, "#{name}="] : [name]
+    marks.product(names).map { |mark, method| [owner + mark + method, nil] }
+  end
+
   # A name match can include a different receiver. Retain the expression
   # so a reader can reject it, and never treat the count as a predicted gain.
   def index(files)
@@ -128,6 +163,7 @@ module TypingList
 
   def report(files, signatures, results, advice = {})
     why = reasons(results)
+    said = comments(signatures)
     methods, callers, macros = index(files)
     definitions, readers = bodies(files, callers)
     groups = {}
@@ -148,6 +184,7 @@ module TypingList
         entry
       end
       reason = why[[key, name]] if !slot || name
+      reason ||= said[[key, name]] || said[[key, nil]]
       row[:missing] << { slot: slot || ["result"], name:, reason: reason || "No reason recorded for this place" }
     end
     totals = Sigfactory::TypeBreakdown.to_h(counts)

@@ -27,6 +27,8 @@ module Sigfactory
 
   # Estimate only the rounds. Boot and the final checks have different costs.
   class RbsProgress < InitProgress
+    @command: String
+
     @preview: bool
 
     @round: Integer?
@@ -37,8 +39,8 @@ module Sigfactory
 
     @lock: Thread::Mutex
 
-    # : (IO, Workspace, ?preview: bool) -> void
-    def initialize: (IO, Workspace, ?preview: bool) -> void
+    # : (IO, Workspace, ?preview: bool, ?command: String) -> void
+    def initialize: (IO, Workspace, ?preview: bool, ?command: String) -> void
 
     # Rendering the signatures changes what the writer remembers. The
     # parent must finish the checks as if nobody had asked for a preview.

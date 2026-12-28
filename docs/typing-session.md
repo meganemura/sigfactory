@@ -73,7 +73,6 @@ After a successful exit, keep the app unchanged through these commands.
 cp -R sig "$work/before"
 time bundle exec sigfactory check --no-baseline --json > "$work/before.check"
 time bundle exec sigfactory stats --json > "$work/before.stats"
-time bundle exec ruby "$tools/check-hand" > "$work/before.draft"
 time bundle exec ruby "$tools/typing-list" > "$work/list.json"
 ```
 
@@ -164,16 +163,20 @@ inherited and dynamic reads separately.
 ## Draft checks
 
 ```sh
-time bundle exec ruby "$tools/check-hand" > "$work/after.draft"
-diff -u "$work/before.draft" "$work/after.draft"
+time bundle exec ruby "$tools/check-hand" --since-sig "$work/before" > "$work/after.draft"
 ```
 
-The checker substitutes drafts in a temporary signature tree and checks
-bodies and callers together. Compare against the same draft command.
-Its diagnostics differ from the full check. Read the summary on stderr.
-For `check-hand`, exit 1 includes existing diagnostics. Exit 2 indicates
-a setup or parsing problem. Exit 3 means no diagnostics but incomplete
-evidence. Treat any unexpected exit or missing summary as a failed run.
+Use the saved copy of all of `sig/` from before the edits. Both checks
+read the same Ruby files. The tool substitutes the draft in a temporary
+tree and prints only new diagnostics. Evidence and review notes can
+include existing issues. Check each `Draft loses` entry against the old
+declaration. A suggested declaration restored that slot in the saved
+signatures. It still needs review against the implementation.
+
+Read the summary on stderr. Exit 1 means new diagnostics. Exit 2 indicates
+a setup or parsing problem, including edits inside the generated tree.
+Exit 3 can mean direct type loss, incomplete evidence or a review note.
+Treat any unexpected exit or missing summary as a failed run.
 If a file was skipped or the checker stopped, fix that first.
 
 If a method declared to return `bool` ends in an untyped safe call

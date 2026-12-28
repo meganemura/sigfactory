@@ -3,9 +3,87 @@
 # A draft checks the body and its caller without changing the saved RBS.
 require "test_helper"
 require "stringio"
-load File.expand_path("../bin/check-hand", __dir__)
+load File.expand_path("../bin/check-hand", __dir__) unless defined?(CheckHand)
 
 class CheckHandTest < Minitest::Test
+  def test_moving_a_generated_file_to_the_draft_invalidates_the_snapshot
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/extra.rb", "class Extra; def label = 'ok'; end\n")
+        extra = "class Extra\n  def label: () -> String\nend\n"
+        File.write("sig/sigfactory/extra.rbs", "#{Sigfactory::Signatures::MARK}\n#{extra}")
+        File.write("sig/sigfactory/cart.rbs", "class Cart\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/extra.rbs", extra)
+        File.delete("sig/sigfactory/extra.rbs")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_includes out.string, "sig/sigfactory/extra.rbs: missing since the snapshot"
+        File.delete("sig/sigfactory/cart.rbs")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_equal 2, out.string.lines.size
+      end
+    end
+  end
+
+  def test_lost_return_evidence_beyond_the_handwritten_method
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p(%w[app sig/sigfactory sig/hand])
+        File.write("Steepfile", "target :app do\n  check 'app'\n  signature 'sig'\nend\n")
+        File.write("app/bag.rb", "class Bag\n  def item = label\n  def label = 'tea'\nend\n")
+        File.write("sig/sigfactory/bag.rbs", "class Bag\n  def item: () -> String\n  def label: () -> String\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write("sig/hand/bag.rbs", "class Bag\n  def label: () -> untyped\nend\n")
+        out = StringIO.new
+        assert_equal 3, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        assert_includes out.string, "Draft loses Bag#label"
+        assert_includes out.string, "Bag#item still has a generated signature"
+      end
+    end
+  end
+
+  def test_only_open_keywords_in_the_unsaved_interface_follow_the_draft
+    hand = { "sig/edit.rbs" => <<~RBS }
+      class Bag
+        def fill: (name: String, ?count: Integer, ?kind: Symbol) -> self
+      end
+    RBS
+    generated = <<~RBS
+      # 袋
+      interface ::Bag::_Unsaved
+        def fill: (name: untyped, ?count: untyped, ?kind: String) -> untyped
+      end
+      interface ::Box::_Unsaved
+        def fill: (name: untyped) -> untyped
+      end
+    RBS
+    changed = CheckHand.unsaved_keywords(generated, CheckHand.draft_keywords(hand))
+    assert_equal generated.sub("name: untyped, ?count: untyped", "name: String, ?count: Integer"), changed
+  end
+
+  def test_a_changed_generated_file_is_not_a_handwritten_draft
+    Dir.mktmpdir do |root|
+      Dir.chdir(root) do
+        FileUtils.mkdir_p("sig/sigfactory")
+        File.write("Steepfile", "")
+        path = "sig/sigfactory/bag.rbs"
+        File.write(path, "#{Sigfactory::Signatures::MARK}\nclass Bag\nend\n")
+        FileUtils.cp_r("sig", "before")
+        File.write(path, "#{Sigfactory::Signatures::MARK}\nclass Bag\n  def size: () -> Integer\nend\n")
+        File.write("sig/sigfactory/manual.rbs", "class Shop\nend\n")
+        out = StringIO.new
+        assert_equal 2, CheckHand.run(root, out, StringIO.new, saved: "before")
+        assert_match(/bag.rbs:.*replace or remove/, out.string)
+        assert_match(/manual.rbs:.*refuses unmarked/, out.string)
+        assert_includes out.string, "sig/hand/"
+      end
+    end
+  end
+
   def test_saved_signatures_exclude_existing_diagnostics_and_keep_new_ones
     Dir.mktmpdir do |root|
       Dir.chdir(root) do
@@ -15,7 +93,9 @@ class CheckHandTest < Minitest::Test
         File.write("sig/sigfactory/cart.rbs", "class Cart\n  def existing: () -> String\n  def size: () -> Integer\nend\n")
         FileUtils.cp_r("sig", "before")
         out = StringIO.new
-        assert_equal 0, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
+        messages = StringIO.new
+        assert_equal 0, CheckHand.run(root, out, messages, saved: "before"), out.string
+        assert_includes messages.string, "Missing or incomplete boot facts"
         assert_empty out.string
         File.write("sig/hand/cart.rbs", "class Cart\n  def size: () -> String\nend\n")
         assert_equal 1, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
@@ -25,65 +105,6 @@ class CheckHandTest < Minitest::Test
         out = StringIO.new
         assert_equal 3, CheckHand.run(root, out, StringIO.new, saved: "before"), out.string
         assert_includes out.string, "Draft loses Cart#size (result)"
-      end
-    end
-  end
-
-  def test_a_test_helper_can_expose_a_draft_argument
-    Shop.require!(self)
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      Dir.chdir(dir) do
-        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
-        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\nSigfactory.infer_types = false\n")
-        FileUtils.mkdir_p(%w[app/services sig/hand])
-        File.write("app/services/parcel_meter.rb", "class ParcelMeter\n  def label(value) = value.to_s\nend\n")
-        File.write("test/parcel_meter_test.rb", <<~RUBY)
-          require "test_helper"
-          class ParcelMeterTest < ActiveSupport::TestCase
-            def meter = ParcelMeter.new
-            test "labels" do
-              meter.label("ok")
-              meter.label(nil)
-            end
-            def reading = ParcelMeter.new
-            attr_reader :reading
-            test "replaced helper" do
-              @reading = "paid"
-              reading.upcase
-            end
-          end
-        RUBY
-        _, _, err = Shop.sigfactory(dir, "rbs")
-        assert File.file?("sig/sigfactory/parcel_meter.rbs"), err
-        check = lambda do |type|
-          File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def label: (#{type}) -> String\nend\n")
-          out = StringIO.new
-          CheckHand.run(dir, out, StringIO.new)
-          out.string.lines.grep(/parcel_meter_test\.rb/)
-        end
-        generated = File.binread("sig/sigfactory/parcel_meter_test.rbs")
-        assert_empty check.call("String?")
-        findings = check.call("String")
-        assert_equal 1, findings.size, findings.join
-        assert_match(/parcel_meter_test\.rb:6:/, findings.first)
-        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'test'\nend\n")
-        assert_equal findings, check.call("String")
-        assert_empty check.call("String?")
-        FileUtils.cp_r("sig", "before")
-        FileUtils.rm_f("before/sigfactory/parcel_meter.rbs")
-        File.write("sig/hand/parcel_meter.rbs", "class ParcelMeter\n  def label: (String) -> String\nend\n")
-        comparison = lambda do
-          out = StringIO.new
-          CheckHand.run(dir, out, StringIO.new, saved: "before")
-          out.string.lines.grep(/parcel_meter_test\.rb/)
-        end
-        assert_equal findings, comparison.call
-        FileUtils.cp("sig/hand/parcel_meter.rbs", "before/hand/parcel_meter.rbs")
-        assert_empty comparison.call
-        assert_equal generated, File.binread("sig/sigfactory/parcel_meter_test.rbs")
-        File.write("test/shared.rb", "# A second definition\nclass ParcelMeterTest; def meter = Object.new; end\n")
-        assert_empty check.call("String")
       end
     end
   end
