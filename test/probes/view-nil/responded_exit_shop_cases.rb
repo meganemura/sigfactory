@@ -95,12 +95,34 @@ SHOP = {
           return [head(:ok)] if params[:blank]
           @order = Order.find(1)
         end
+        def present
+          @order = Order.new
+          head :ok if params[:blank]
+          return if performed?.present?
+          @order = Order.find(1)
+        end
+        def blank
+          @order = Order.new
+          head :ok if params[:blank]
+          return unless performed?.blank?
+          @order = Order.find(1)
+        end
+        def wrapped
+          @order = Order.new
+          return {done: head(:ok)} if params[:blank]
+          @order = Order.find(1)
+        end
+        def grouped
+          @order = Order.new
+          return (begin; head :ok; end) if params[:blank]
+          @order = Order.find(1)
+        end
         def new
           @order = Order.new
         end
       end
     RUBY
-  }.merge(%w[show edit index new observed sent either combined tapped bound impossible fallback confirmed conjunction inverted public_call array].to_h { |action| ["app/views/replies/#{action}.html.erb", "<%= @order.created_at.iso8601 %>\n"] })
+  }.merge(%w[show edit index new observed sent either combined tapped bound impossible fallback confirmed conjunction inverted public_call array present blank wrapped grouped].to_h { |action| ["app/views/replies/#{action}.html.erb", "<%= @order.created_at.iso8601 %>\n"] })
 }.freeze
 CASES = %w[show edit observed either].map do |action|
   ["Respond before returning from #{action}", nil, "nil", "RepliesController##{action}"]

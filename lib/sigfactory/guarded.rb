@@ -1251,6 +1251,12 @@ module Sigfactory
         when Prism::CallNode
           receiver = node.receiver
           return responded_on?(receiver, !truth) if receiver && node.name == :! && !node.safe_navigation? && !@code.may_define?(:!)
+          # A present value must be truthy, but an empty response body
+          # may still come from a request that has already responded.
+          if receiver && !node.arguments && !node.block && !node.safe_navigation? &&
+             (truth ? HELD.include?(node.name) : node.name == :blank?) && !@code.may_define?(node.name)
+            return responded_on?(receiver, true)
+          end
           return truth if node.name == :performed? && (receiver.nil? || receiver.is_a?(Prism::SelfNode)) &&
                           !node.arguments && !node.block && !@code.may_define?(:performed?)
 
@@ -1261,9 +1267,14 @@ module Sigfactory
 
       #: (Prism::Node) -> bool
       def response?(node)
+        # Use the same eager evaluation contexts as the variable walk.
+        return node.compact_child_nodes.any? { response?(_1) } if Path::RUNS.any? { _1 === node }
 
         case node
-        when Prism::ArrayNode then node.elements.any? { response?(_1) }
+        when Prism::BeginNode
+          return true if node.ensure_clause && (ensured = node.ensure_clause.statements) && response?(ensured)
+
+          !node.rescue_clause && (body = node.statements) && response?(body) || false
         when Prism::AndNode, Prism::OrNode then response?(node.left)
         when Prism::CallNode
           receiver = node.receiver
@@ -1285,7 +1296,6 @@ module Sigfactory
             return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
           end
           false
-        when Prism::LocalVariableWriteNode then response?(node.value)
         when Prism::IfNode, Prism::UnlessNode
           yes = node.statements
           no = node.is_a?(Prism::IfNode) ? node.subsequent : node.else_clause
