@@ -95,6 +95,7 @@ module Sigfactory
       end
       return if extended.empty?
 
+      claimed = Set.new #: Set[Diagnostic]
       defining(Trees.parse(text).value, "", nil, false) do |condition, holder|
         hosts = extended[holder] or next
         # A class can include the concern without invoking its installer.
@@ -105,7 +106,8 @@ module Sigfactory
           known = hosts.select { |host| installed[host]&.include?(name) }
           hosts = known unless known.empty?
         end
-        rows = within.call(condition).select { _1.message.match?(ON_MODULE) }
+        rows = within.call(condition).select { _1.message.match?(ON_MODULE) && !claimed.include?(_1) }
+        claimed.merge(rows)
         @found << [condition, hosts, rows] if rows.any?
       end
     end
@@ -119,12 +121,14 @@ module Sigfactory
       return unless @found.any? { |_, hosts, _| hosts.size > index }
 
       bytes = @text.b
-      @found.sort_by { |condition,| -condition.from }.each do |condition, hosts, _|
+      edits = [] #: Array[[Integer, String]]
+      @found.each do |condition, hosts, _|
         owner = hosts.fetch(index) { hosts.fetch(0) }
-        bytes.insert(condition.to, "}")
+        edits << [condition.to, "}"]
         receiver = condition.singleton ? owner : "#{owner}.new"
-        bytes.insert(condition.from, "#{receiver}.instance_exec{")
+        edits << [condition.from, "#{receiver}.instance_exec{"]
       end
+      edits.sort_by { |offset, _| -offset }.each { |offset, content| bytes.insert(offset, content) }
       bytes.force_encoding(@text.encoding)
     end
 
@@ -171,7 +175,11 @@ module Sigfactory
           if node.name == :define_method && holder
             first = node.arguments&.arguments&.first
             literal = first.unescaped if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-            return unless inside || (holder.end_with?("::ClassMethods") && literal)
+            return unless inside || holder.end_with?("::ClassMethods")
+
+            # An installed class method may itself install instance
+            # methods. Give each diagnostic to its innermost block.
+            defining(body, nesting, holder, true, &block) unless inside
 
             from = body.parameters&.location&.end_offset || body.opening_loc.end_offset
             return yield(Condition.new(from:, to: body.closing_loc.start_offset, singleton: !inside, installed_name: inside ? literal : nil, block_line: body.opening_loc.start_line), holder)

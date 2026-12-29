@@ -41,7 +41,7 @@ class ConditionSelfTest < Minitest::Test
     assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}"), written.(plain, "tags")
     assert_equal plain.sub("{ tags }", "{::Page.new.instance_exec{ tags }}").sub("class_methods do", "module ClassMethods"), written.(plain.sub("class_methods do", "module ClassMethods"), "tags")
     assert_nil written.(plain.sub("class_methods do", "included do"), "tags")
-    assert_nil written.(plain.sub("def tag(name)", "if true"), "tags")
+    assert_nil written.(plain.sub("def tag(name)", "if true").sub("class_methods do", "included do"), "tags")
     assert_nil written.(plain.sub("def tag(name)", "def self.tag(name)"), "tags")
     both = Sigfactory::ConditionSelf.new(plain, [row.(plain, "tags")], extended: { "Tagged::ClassMethods" => %w[::Page ::Book] })
     assert_equal written.(plain, "tags"), both.written
@@ -57,6 +57,13 @@ class ConditionSelfTest < Minitest::Test
     assert_nil one.written(1)
     direct = literal.sub("def tag(name)", "if true")
     assert_equal direct.sub("{ tags }", "{::Page.instance_exec{ tags }}"), written.(direct, "tags")
+    dynamic = direct.sub(":extra", "name")
+    assert_equal dynamic.sub("{ tags }", "{::Page.instance_exec{ tags }}"), written.(dynamic, "tags")
+    nested = direct.sub("{ tags }", "{ heading; define_method(:child) { tags } }")
+    rows = %w[tags heading].map { row.(nested, _1) }
+    twice = Sigfactory::ConditionSelf.new(nested, rows, extended: { "Tagged::ClassMethods" => ["::Page"] })
+    assert_equal nested.sub("{ heading; define_method(:child) { tags } }", "{::Page.instance_exec{ heading; define_method(:child) {::Page.new.instance_exec{ tags }} }}"), twice.written
+    assert_equal [rows.last], twice.gone([rows.first])
     assert_nil written.(plain.sub("Tagged", "Other"), "tags")
     assert_nil written.(plain.sub("define_method(name)", "later(name)"), "tags")
   end
