@@ -24,7 +24,8 @@ ruby "$d/chain/reads_test.rb"
 ruby "$d/chain/pass_test.rb"
 ruby "$d/chain/results_test.rb"
 ruby "$d/chain/reach_test.rb"
-(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean chain/Reach.lean)
+ruby "$d/chain/assignment_test.rb"
+(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean chain/Reach.lean && lean chain/Assignment.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
 ruby "$d/roots_test.rb"

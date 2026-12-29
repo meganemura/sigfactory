@@ -425,3 +425,41 @@ discarded arguments, shadowed names, guards and nested scopes. Same-name
 calls can link unrelated classes. These edges never enter inference.
 Even the first row is optimistic because it ignores other producers.
 The greedy witness is not a lower bound on the number of types gained.
+
+## Which remaining mentions could carry a value?
+
+Run tails.rb on the source roots. Among the 930 residual targets newly
+reachable by final-expression mentions, classify the first boundary
+encountered walking from the result into each mention. Count a target
+once, using mixed if several categories occur.
+
+| Boundary | Targets |
+| --- | ---: |
+| Receiver | 227 |
+| Mixed | 194 |
+| Argument | 173 |
+| Unsupported syntax | 103 |
+| Block | 94 |
+| Guard | 85 |
+| Assignment arguments including indices | 14 |
+| Local method result | 13 |
+| Construction | 11 |
+| Discarded statement | 10 |
+| Value | 6 |
+
+These are lexical possibilities. In particular, a guard can affect
+which value is returned without contributing its own value. Shadowing
+and nonlocal returns still need separate checks.
+
+Run assignment.rb on a source root and generated project. In a separate
+experiment on the full graph, take the last argument of an ordinary
+setter or indexed assignment as the normal expression result. Exclude
+safe navigation, blocks, splats and keyword shapes. Assignment.normal
+proves the rule for a three-phase abstract evaluation. The Shop witness
+has a writer returning false and an assignment evaluating to true.
+The mapping from Ruby to this evaluation remains a premise.
+
+In the earlier pilot 35 setter and 12 indexed edges gave six conditional
+answers. Four agreed exactly with simple reference tags and two literal
+truth values were narrower than a Boolean reference. None propagated
+further. All counts exclude decisions and no signatures were written.
