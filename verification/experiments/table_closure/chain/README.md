@@ -7698,3 +7698,30 @@ every other row. This bounds rows needing evidence, not distinct decisions
 or guards. Even fixing all conversion-only rows leaves at least 1,370.
 No installed guards or additional credit. Next isolate opaque inputs
 that could share evidence through a common producer.
+
+### 428. Exact expression overlap at opaque boundaries
+
+OpaqueSites.report(data,roots,projects) compares Prism byte ranges
+within each app. Use OriginSites for simple tails and sole field stores,
+and Binding.match for same-name calls inside indexed definitions,
+including defaults. Restrict sharing to rows with one indexed range.
+The frozen 393 replay precedes selection and product audit follows it.
+
+| Indexed expressions | All | Excluding action returns | Product untyped |
+|---|---:|---:|---:|
+| None |654|607|290|
+| Multiple |152|152|68|
+| One, unique among singleton rows |639|627|225|
+| One, shared among parameters only |4|4|2|
+| One, other sharing |26|16|8|
+
+669 singleton rows occupy 654 ranges. Even granting all collisions
+saves only 15 duplicate hypotheses in this screen. A final field
+assignment can share its RHS with a return. Conversely, Shop and
+Market can both define save(x) while only Shop receives save(1).
+Name and shape cannot distinguish them. Unseen writes, dynamic calls
+and repeated evaluations remain unresolved. No paid confirmation
+removed, no B checks installed. Defer exact overlap below 40.
+Unindexed rows split into returns 270/223/123, parameters 263/263/109
+and fields 121/121/58. Next test whether explicit return paths and
+branch tails can restore complete input sets for the 270 returns.
