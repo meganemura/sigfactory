@@ -3260,3 +3260,43 @@ restores ambiguity. No verified gain.
 Defer this sub-ten mechanism. Round 20 should review progress and
 classify the 33 absent-source sites, checking how many represent
 reads with no modeled write rather than independent unknown inputs.
+
+### Round 20 — Missing field equations and retrospective
+
+Run `ruby verification/experiments/keystone_backbone/inherited_fields.rb /tmp/backbone.r60xNv/*-src`.
+All 33 demand sites with an absent equation are fields. Preserve
+the same lexical slot IDs. Add one trial premise to the common three:
+the visible writes from named superclasses and included or prepended
+modules cover the otherwise missing field. Resolve ancestor names
+as root constants for this screen. A declaration does not establish
+callback execution or rule out dynamic writes.
+
+16 fields have one candidate source, 12 have several and five have
+none. Remaining blockers for the 28 are receiver calls (10), complex
+stores (3), local binding (2), external call (1) and mixed (12).
+None has all sources bounded. On 4,042 widened slots F and combined
+give (282,0,3760,0), ancestor links alone (0,0,4042,0). No cutoff.
+Even adding the round 17 finder premise leaves zero of the 33
+bounded and the forward count at 290. In particular, a controller
+can inherit both a token lookup and an authentication assignment.
+Treating a missing lexical equation as nil would omit both sources.
+
+**Review of rounds 11–20.** The unconditional count remains zero
+of 40. Four conditional fields survive widening individually under
+the six premises in round 16. Their distinguishing feature is a
+finite model-or-Array return set plus a required operation that an
+ordinary Array lacks. Scalar ID assumptions would make them forward
+results. Assuming successful calls across all writes is still the
+weak link. Blind name matching even linked unrelated methods.
+Collection contracts improved forward inference by 33 without
+creating new finite choices. Keep the metric and change the next
+question to whether a specific use follows every ambiguous write.
+
+Nine of the 33 missing fields have only find calls on unresolved
+receivers as candidate stores. Across all open fields with direct
+rows or, when absent, ancestor rows, 25 have at least one find on
+a call expression and 20 have demands. This is a syntax ceiling:
+Enumerable find and unrelated implementations need not preserve
+a model. Next verify relation origins, scalar versus array inputs,
+and use coverage for these 20. Compare the resulting ceiling with
+the remaining control-flow stratum (30) before further investigation.
