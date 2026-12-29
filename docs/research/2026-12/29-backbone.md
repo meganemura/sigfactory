@@ -2780,3 +2780,32 @@ lacks path-specific rejection of opaque alternatives, and restricting
 the candidate list would hide that gap. Next rank explicit branch
 tests and shared values across the same slots before selecting a new
 family. Separate exact-class checks from subclass-admitting checks.
+
+### Round 5 — Rank branch deletion and shared sources
+
+Run `ruby verification/experiments/keystone_backbone/branch_ranking.rb /tmp/backbone.r60xNv/*-src`.
+Keep the common three premises, 4,042 slots and both fresh labels.
+Each screen adds one independent hypothetical premise.
+
+1. Direct branch deletion, 258. Freeze F at the inputs. For each
+   unresolved return with multiple edges and an if/unless anywhere
+   in a unique definition, allow arbitrary nonempty subsets of edges.
+   A singleton union requires and suffices to have a singleton edge.
+   Of 393 eligible returns, 258 pass, including 257 ending in such a
+   conditional. Only nil can be isolated at 202, multiple different
+   singletons at 26. This is a per-slot oracle, not a joint solution.
+   It excludes refinements inside an edge and downstream propagation.
+   Separately, unresolved returns with a predicate containing a call
+   named instance_of?, is_a?/kind_of?, or nil? number 0, 39 and 52
+   respectively. These syntax counts can overlap and include unrelated
+   predicates. A type test can select either arm for different callers.
+2. Shared-source equations, 40. Select rows copying a source without
+   a message to at least two distinct destinations, equating all visible
+   inputs within each selected row. F, equations alone and both yield
+   (282,0,3760,0), (0,40,4002,0), (282,40,3720,0). No cutoff. Requiring
+   a sole input on selected rows removes all gains. Fan-out by itself
+   cannot justify uniformity of unrelated inputs.
+
+No verified gains. Next compare F, guard constraints and both using
+actual predicate evidence at terminal branches. Keep both exits when
+truthiness is ambiguous and count new forward facts separately.
