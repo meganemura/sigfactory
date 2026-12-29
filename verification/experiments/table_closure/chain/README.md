@@ -762,3 +762,34 @@ far above a ten percent budget. The four follower counts are 97, 128,
 or the model. Grants.candidate extends Reach.incoming across all such
 grants. Grants.cycleSeed shows why the loop cannot count as a follower.
 The Ruby replay checks the numeric witness separately.
+
+### Hidden inputs and the decision budget
+
+Run `ruby "$d/chain/hidden.rb" ROOT...` and repeat with `--extended`
+before the roots. The original equations and answers are unchanged.
+Only blocked rows with no recorded input receive extra candidate edges.
+Search stopped expressions for reads, calls and preceding local writes.
+The extension also scans whole bodies rejected for control flow and
+allows unreassigned local names matching existing parameter slots even
+for irregular parameter lists. This can include guards, discarded values
+and unrelated scopes. A mention does not prove a type dependency.
+
+Of 3,507 rows without inputs, 3,222 are blocked. The basic scan finds
+777 with a distinct non-base slot. The extension finds 1,172. Of those,
+102 have a stopped edge without a candidate, 252 have candidates on
+every stopped edge and at least one direct receiver or argument, and
+818 have candidates on every stopped edge but no such direct use.
+The remaining blocked rows include 792 outside the expression scan.
+
+For an optimistic bound, keep the original structural base, discard
+self references among new mentions and allow any one fresh predecessor
+to suffice. With the extension there are 1,579 possible follower rows
+including 407 original candidates. Two closed cyclic components reduce
+the unrestricted bound to 1,577. Separately, greedily pack disjoint
+sets of all reachable ancestors excluding the target itself. The four
+packings have sizes 152, 211, 106 and 205. Each follower in this packing
+requires a distinct decision by Ancestors.packing. With 393 decisions
+at least 281 of the 674 packed targets cannot follow, leaving at most
+1,298 followers. The cycle deduction is not applied again. This bound
+only covers graphs preserving the original base whose fresh dependencies
+are included in this scan. No type or feasible solution is inferred.
