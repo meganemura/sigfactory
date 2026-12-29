@@ -138,7 +138,7 @@ class BuiltValuesTest < Minitest::Test
         end
       end
     RUBY
-    "app/services/half.rb" => <<~RUBY
+    "app/services/half.rb" => <<~RUBY,
       class Half
         def initialize(name)
           return if name == ""
@@ -189,6 +189,128 @@ class BuiltValuesTest < Minitest::Test
         end
       end
     RUBY
+    # What initialize makes with methods of the object, though a reader gives
+    # the variable: each of them is read for a read that comes too early.
+    "app/services/parsed.rb" => <<~'RUBY',
+      class Parsed
+        attr_reader :words, :kind
+
+        def initialize(text)
+          @words = parse("#{text}")
+          @kind = self.class.kinds.first.to_s
+        end
+
+        def self.kinds = %w[a b]
+        def count = words.size
+        def direct = @words.size
+        def shout = @kind.upcase
+        def misspelled = words.sizee # wrong
+
+        private
+
+        def parse(text) = clean(text).split(" ")
+        def clean(text) = "#{text}".strip
+      end
+
+      # What runs before the write reads the reader, in one def or behind another.
+      class ParsedEarly
+        attr_reader :words
+
+        def initialize(text)
+          @words = parse("#{text}")
+        end
+
+        private
+
+        def parse(text) = "#{text} #{before}".split(" ")
+        def before = words.size # wrong
+      end
+
+      class ParsedBySelf
+        attr_reader :words
+
+        def initialize(text)
+          @words = parse("#{text}")
+        end
+
+        def parse(text) = "#{text} #{self.words.size}".split(" ") # wrong
+      end
+
+      class ParsedBySend
+        attr_reader :words
+
+        def initialize(text)
+          @words = parse("#{text}")
+        end
+
+        def last = words.size # wrong
+
+        private
+
+        def parse(text) = "#{text} #{public_send(:last)}".split(" ")
+      end
+
+      class ParsedAbove
+        attr_reader :words
+
+        def initialize(text)
+          @words = parse("#{text}")
+        end
+
+        def parse(text) = "#{text}".split(",")
+      end
+
+      class ParsedBelow < ParsedAbove
+        def parse(text) = "#{text} #{words.size}".split(",") # wrong
+      end
+    RUBY
+    # The name of the def around, which Ruby gives as nil outside of all.
+    "app/services/walk.rb" => <<~RUBY,
+      class Walk
+        def initialize
+          @rows = ["a"]
+        end
+
+        def each(&block)
+          return to_enum(__method__) unless block
+
+          @rows.each(&block)
+        end
+
+        def pairs = enum_for(__method__) { 1 }
+        def named = __method__.lenght # wrong
+      end
+    RUBY
+    # A block that is kept: what it takes is not known, and it may not be there.
+    "app/services/rule.rb" => <<~RUBY,
+      class Rule
+        def self.of(name, &test) = new(name, test: test)
+
+        def initialize(name, test: nil)
+          @name = name
+          @test = test
+        end
+
+        def allows?(order) = @test ? @test.call(order) : true
+
+        def refuses?(order)
+          return false if order.nil?
+
+          @test ? !@test.call(order, 1) : false
+        end
+
+        def bare(order) = @test.call(order) # wrong
+        def spelled(order) = @test ? @test.cal(order) : true # wrong
+      end
+    RUBY
+    "app/services/calls.rb" => <<~RUBY
+      class Calls
+        def run
+          Rule.of("a") { |order| order }.allows?(Order.first!)
+          Rule.of("b").allows?(Order.first!)
+        end
+      end
+    RUBY
   }.freeze
 
   def test_a_nil_that_no_object_of_new_holds_is_not_reported
@@ -201,6 +323,7 @@ class BuiltValuesTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       # The types keep the nil, for an object that initialize never saw.
       assert_includes File.read(File.join(dir, "sig/sigfactory/summary.rbs")), "@errors: ::Array[untyped] | nil"
+      assert_includes File.read(File.join(dir, "sig/sigfactory/rule.rbs")), "@test: (^(?) -> untyped) | nil"
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       FILES.each do |path, text|
         wrong = text.lines.each_with_index.filter_map { |line, at| at + 1 if line.include?("# wrong") }

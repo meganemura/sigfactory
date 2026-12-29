@@ -1966,6 +1966,11 @@ module Sigfactory
       #: (String) -> bool
       def kernel_covered?(klass) = @code.kernel_covered?(klass)
 
+      # Whether the question is about an object that `new` made in sight, for
+      # a finding and for no type.
+      #: () -> bool
+      def in_sight? = @in_sight
+
       # Whether an object of the class may answer a name that nothing defines.
       #: (String) -> bool
       def takes_missing?(klass) = @in_sight ? !reached(klass, :method_missing).empty? : may_define?(:method_missing)
@@ -2372,8 +2377,10 @@ module Sigfactory
         return at unless on_self
         return :gone if node.receiver.nil? && @verdict.ends?(node.name, @halts) && !@verdict.kernel_covered?(@klass)
 
-        # A helper can call the reader before the first write.
-        @unsettled << node.location if !at && @verdict.reader? && !still?(node)
+        # A helper can call the reader before the first write. Where the
+        # object is one that `new` made in sight, each def is read below, and
+        # a call of the reader in it counts there.
+        @unsettled << node.location if !at && @verdict.reader? && !still?(node) && !(@inline && @verdict.in_sight? && @verdict.reached(@klass, node.name).any?)
         inline_call(node) if !at && @inline
         key = @verdict.target(@klass, node.name) or return at
         @verdict.called(key, at == true)
@@ -2414,6 +2421,7 @@ module Sigfactory
       # is not there.
       #: (Prism::CallNode) -> bool
       def still?(node)
+        return @verdict.reached(@klass, :class).empty? && !@verdict.may_define?(:class) if node.name == :class && @verdict.in_sight?
         return false if @verdict.kernel_covered?(@klass) || !(NEITHER_YIELD_NOR_RETURN_SELF.include?(node.name) || (ADDED_TO_KERNEL.include?(node.name) && !@verdict.takes_missing?(@klass)))
 
         @verdict.reached(@klass, node.name).empty? && !@verdict.may_define?(node.name) && !node.block.is_a?(Prism::BlockArgumentNode)

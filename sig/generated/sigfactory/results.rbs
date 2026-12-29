@@ -847,9 +847,15 @@ module Sigfactory
     # : (String?) -> bool
     def self.always_true?: (String?) -> bool
 
+    # A proc type with parameters that nobody knows, as a block of a method
+    # has them. The checkers print `^ -> untyped` for `^(?) -> untyped`, and
+    # RBS reads that as a proc that takes nothing, which refuses the call
+    # `rule.call(order)`.
+    OPEN_PROC: Regexp
+
     # The arms of a union as Steep prints it, split where a bar stands
     # outside brackets, braces, parentheses, and string literals. A proc
-    # type is one arm: its own result may be a union.
+    # type is an arm like any other: a union that it gives has parentheses.
     # @rbs type: String
     # : (String) -> Array[String]
     def self.arms: (String) -> Array[String]

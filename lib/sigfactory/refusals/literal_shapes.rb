@@ -148,6 +148,7 @@ module Sigfactory
         (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || (!saved.empty? && SavedRecords.name?(name))
       end
       more += MatchValues.new(defines).edits(@program)
+      more += method_names(@program) unless defines.call("__method__")
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
@@ -196,6 +197,21 @@ module Sigfactory
     # @rbs column: Integer
     #: (Integer, Integer) -> Integer
     def moved(line, column) = column + @edits.select { _1.line == line && _1.to <= column }.sum { _1.text.size - (_1.to - _1.from) }
+
+    # Each `__method__` in a def, as `to_enum(__method__)`, with the name of
+    # that def, since Ruby gives nil only outside of all of them.
+    # @rbs node: Prism::Node
+    # @rbs around: Prism::DefNode?
+    #: (Prism::Node, ?Prism::DefNode?) -> Array[FilteredLists::place]
+    def method_names(node, around = nil)
+      case node
+      when Prism::DefNode then around = node
+      when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then around = nil
+      end
+      found = node.compact_child_nodes.flat_map { method_names(_1, around) }
+      found << FilteredLists.over(node.location, around.name.inspect) if around && node.is_a?(Prism::CallNode) && node.name == :__method__ && node.receiver.nil? && node.arguments.nil?
+      found
+    end
 
     # The innermost def, class, or module around a line.
     # @rbs node: Prism::Node

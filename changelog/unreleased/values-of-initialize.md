@@ -1,0 +1,3 @@
+- `sigfactory check` no longer refuses a nil on a variable that `initialize` makes with a method of the object, as `@terms = parse(query)`, where the class has an `attr_reader` for it too, or with `self.class.build(...)`. A variable that such a method reads before it is written keeps its finding.
+- A variable or a parameter that holds a block, as `@rule = rule` in `def initialize(&rule)`, has the type `^(?) -> untyped`. sigfactory wrote `^() -> untyped`, a proc that takes nothing, so `@rule.call(order)` was refused.
+- `sigfactory check` no longer refuses `to_enum(__method__)` in a method.

@@ -1013,6 +1013,11 @@ module Sigfactory
       # : (String) -> bool
       def kernel_covered?: (String) -> bool
 
+      # Whether the question is about an object that `new` made in sight, for
+      # a finding and for no type.
+      # : () -> bool
+      def in_sight?: () -> bool
+
       # Whether an object of the class may answer a name that nothing defines.
       # : (String) -> bool
       def takes_missing?: (String) -> bool

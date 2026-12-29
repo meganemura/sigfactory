@@ -1430,15 +1430,21 @@ module Sigfactory
       arms(type.delete_prefix("(").delete_suffix(")")).all? { ALWAYS_TRUE.include?(_1.strip.sub(/\[.*\]\z/m, "")) }
     end
 
+    # A proc type with parameters that nobody knows, as a block of a method
+    # has them. The checkers print `^ -> untyped` for `^(?) -> untyped`, and
+    # RBS reads that as a proc that takes nothing, which refuses the call
+    # `rule.call(order)`.
+    OPEN_PROC = /\^ (?=->|\[self: |\??\{)/ #: Regexp
+
     # The arms of a union as Steep prints it, split where a bar stands
     # outside brackets, braces, parentheses, and string literals. A proc
-    # type is one arm: its own result may be a union.
+    # type is an arm like any other: a union that it gives has parentheses.
     # @rbs type: String
     #: (String) -> Array[String]
     def self.arms(type)
-      text = type.strip
+      text = type.strip.gsub(OPEN_PROC, "^(?) ")
       text = text[1...-1].to_s.strip while wrapped?(text)
-      return [text] if !text.include?("|") || text.start_with?("^")
+      return [text] unless text.include?("|")
 
       arms = [] #: Array[String]
       depth = 0
