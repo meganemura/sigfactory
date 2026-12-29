@@ -28,12 +28,12 @@ module Chain
 
     def self.counts(keys, masks) = masks.map { |mask| (keys & mask).size }
 
-    def self.measure(runs, projects)
+    def self.measure(runs, projects, expanded: false)
       f = Choices.new
       ids = Set.new
       base = Set.new
       runs.each_with_index do |run, i|
-        graph, missing, original, extra = ExternalInputs.expand(*run)
+        graph, missing, original, extra = expanded ? run : ExternalInputs.expand(*run)
         f.add(i, graph, missing, original, writers: false, literals: true, additional: extra)
         targets = original.grep_v(/^m:.*#initialize$/)
         targets.each { |id| ids << [i, id] }

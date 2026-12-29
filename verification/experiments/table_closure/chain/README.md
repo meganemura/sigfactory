@@ -3132,3 +3132,25 @@ exceed the all-target delta. Key checks before admitting an edge are
 * For an external contract, require applicable arguments and complete
   normal outcomes. A collection argument to find may produce an array.
   A boolean-only contract omits possible nil for save, update and touch.
+
+### Prepaying declared returns
+
+Run signed_inputs.rb with the directory of the locked RBS 4.3.0
+distribution followed by the four pairs. Use only its core and standard
+library signatures and require a matching declaration cache member,
+owner and singleton flag. All overloads must have concrete returns.
+No generated application signature is read. Declaration validity and
+actual dispatch remain distinct assumptions. This trial pays neither
+when both are granted. It does not infer which overload applies.
+
+Of 233 app-local contract inputs, 8 meet this condition, 180 others
+have gem locations worth inspecting, and 45 remain unclassified by
+this test. A gem location does not prove its body returns a known type.
+This is not a scan of every optional third-party signature collection.
+
+On the original snapshot, prepayment moves automatic outcomes from
+342 to 353. At 393 decisions, followers change from 910 to 907
+(684 excluding action returns and 209 product-untyped). Combined
+coverage rises from 1252 to 1260. Against the separate 1967 automatic
+and 1574 follower targets the deficits are 1614 and 667. Distinguish
+the shift to zero cost from newly reachable outcomes.
