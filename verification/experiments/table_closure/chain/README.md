@@ -5084,3 +5084,15 @@ hypotheses may reject valid values. No runtime change was made.
 Without A retains the largest score. Next measure the same guard
 support against that baseline and isolate choices that only test
 the object returned by a call without assuming dispatch.
+
+### 237. One result check without dispatch evidence
+
+Run result_guards.rb. Against the no-A selection, consider non-nil-only
+guard hypotheses over built-in scalar types at unique lexical method
+definitions. Require one normal tail without explicit returns or
+method-level rescue. Checking the value of the whole tail once would
+not require inferring the called implementation. Of 56 candidates,
+53 lie outside the 1296, 52 outside after excluding action returns and
+16 outside on product untyped. No downstream claim is made. A guard
+can reject a legitimate return and must not be treated as evidence
+about existing executions. No source was instrumented.
