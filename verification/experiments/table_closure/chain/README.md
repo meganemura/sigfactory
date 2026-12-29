@@ -3428,3 +3428,40 @@ The captured and omit_captured rows of paid_limits.csv repeat the
 single and joint trials on CapturedFormal.gather. The four-class
 ceiling is now 2056. Removing unseen calls, binding, local definitions
 or receiver resolution costs 326, 285, 143 or 16 respectively.
+
+### Yielding calls and unresolved argument values
+
+Run yield_limits.rb on the captured graph. Of 51 name matches, 48
+targets trace to a required block parameter at the read's actual
+lexical depth, across 37 call sites. With all input types free this
+reaches 1353 / 1081 / 284. Charging one confirmation per yielding
+call, shared across all arguments and uses, gives 1320 / 1048 / 267.
+This optimistic gain of 25 is below 40. A block local declared after
+a semicolon receives no argument. Matching the binder alone does
+not prove which values an implementation yields.
+
+Run value_limits.rb for otherwise bound arguments with unknown values.
+Of 98 targets, 55 have only sends at the unresolved inputs. The free
+ceiling of 1358 / 1086 / 290 falls to 1325 / 1053 / 273 with one
+review per destination definition. Local reads alone add at most 20.
+Runs use the same 393 budget. No new result is asserted.
+
+Run expression_limits.rb, mixed_limits.rb and container_limits.rb.
+Of 107 mixed targets, granting every missing value while charging only
+one review per affected target (shared across parameters of the same
+method) for complex, receiver or external sends gives 1305 / 1032 / 280.
+No ordinary expression form alone adds more than 21. Hashes and arrays
+have free gains of 45 and 27. Recursing into their contents gives
+these disjoint groups in priority order.
+
+| First applicable leaf class | Targets | Free gain |
+| --- | ---: | ---: |
+| Splat | 2 | 3 |
+| Call | 26 | 30 |
+| Other expression | 5 | 5 |
+| Empty nested or outer container | 27 | 23 |
+| Reads with optional literals | 8 | 8 |
+| Literals only | 4 | 3 |
+
+The last two together add at most 11. Empty containers do not establish
+the element type after writes. None of these grants enters coverage.
