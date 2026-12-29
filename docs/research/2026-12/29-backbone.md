@@ -2493,3 +2493,63 @@ measures the specific pattern.
 Next, examine the remaining ambiguous receiver reads for explicit
 path tests and reaching stores. Separate results requiring call
 stability from ones justified without crossing another call.
+
+### Receiver flow across ordinary calls
+
+No new ticket comments at start. Run on the four pinned roots.
+
+```sh
+ruby "$b/receiver_flow_test.rb"
+ruby "$b/receiver_flow.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Use the same 881 receiver positions. Analyze each field separately
+from its ordinary-constructor domain at method entry. Recognize
+ordered statements, simple literal and constructor overwrites, if
+and unless joins, returns, short circuits and direct truth, ! and
+nil? tests. Assume ordinary predicates and sequential execution.
+Record the receiver before argument evaluation. Unknown expressions
+and blocks restore the field domain. Unvisited reads retain their
+earlier domains. 592 reads were reached by the walker, 289 retained
+the fallback. This is syntactic coverage, not runtime reachability.
+
+Below a is independent of final send success. Apply the earlier
+conditional nil exclusion only after collecting each read's forward
+domain. Without it, move each b to c. No empty forward domains or
+cutoffs. The call controls concern non-block calls outside recognized
+tests. Same means a syntactically direct receiver read of this field,
+other includes implicit calls. Both classes can cause reentrant writes.
+
+| forward control | a | b | c | d empty | narrower than prior |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| prior | 75 | 1 | 805 | 0 | 0 |
+| guards only | 75 | 1 | 805 | 0 | 6 |
+| stores only | 78 | 1 | 802 | 0 | 3 |
+| guards and stores, barriers | 78 | 1 | 802 | 0 | 9 |
+| preserve constants alone | 78 | 1 | 802 | 0 | 9 |
+| preserve same calls alone | 78 | 1 | 802 | 0 | 9 |
+| preserve other calls alone | 81 | 1 | 799 | 0 | 14 |
+| preserve both call classes | 93 | 1 | 787 | 0 | 38 |
+| preserve calls and constants | 94 | 0 | 787 | 0 | 40 |
+
+The single b in each applicable row survives adding two outside
+inventory labels. Under the strongest preservation control it
+becomes a. All nineteen new forward singletons there are named
+labels outside the small primitive list. Three survive call barriers,
+three more need only other-call preservation, twelve require both
+call classes under the constant barrier, and one needs the stronger
+control. Reopening external constructors and disabling local new
+refinement even under full preservation gives (47,0,834,0).
+These are sensitivity comparisons, not evidence of effect freedom.
+
+Shop checks an intervening notification, an explicit later reset,
+an opaque write and a block. A call in a send argument can reset
+the field after the receiver has already been evaluated. Moving
+that call to the preceding statement invalidates the strong update
+unless it preserves the field. Unknown dispatch, implicit coercion
+effects and hidden writes remain outside the proof.
+
+Next, audit the twelve gains requiring both call classes. Count
+which calls can be linked to a lexical body, whether any path
+writes the field, and whether a conservative effect check preserves
+any gain without assuming all calls are harmless.
