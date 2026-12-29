@@ -2820,3 +2820,24 @@ width 16 costs 392. Shared reviews at width 13 cost 391 with external
 inputs priced singly and 390 with slots priced singly. Together with
 the narrower mixed upper bounds, these certify all four minimum widths
 under arbitrary packing within each application and input kind.
+
+### Reuse across distinct targets
+
+Run proof_reuse.rb with the four input pairs. Count each target once per
+input, either intersecting or uniting its minimal proofs. Keep inputs
+occurring at two or more targets. Restricting choices drops an entire
+proof when any input is missing. In a second optimization allow all
+inputs but make the retained ones optional at zero cost, keeping 342
+baseline outcomes fixed. Replay both on the original graph.
+
+| Reviews | Reuse criterion | Eligible | Only eligible at 393 | Only eligible maximum | Eligible free at 393 | Other inputs needed for 1574 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Individual | Every proof | 183 | 548 | 548 | 1043 | 1496 |
+| Individual | Any proof | 571 | 848 | 861 | 1248 | 1191 |
+| Shared | Every proof | 316 | 794 | 794 | 1263 | 1078 |
+| Shared | Any proof | 639 | 995 | 1045 | 1394 | 833 |
+
+Thus even perfect reuse of all already repeated inputs leaves a floor
+of 833 one-target inputs under the shared pricing model. A repeated
+input may still be used only once in a particular selection. No new
+contract or cross-target type equality is inferred.
