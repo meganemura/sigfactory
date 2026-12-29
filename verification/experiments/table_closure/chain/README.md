@@ -2068,3 +2068,23 @@ certifying minimax regret here. In the union model its first gains are
 and worst regret 43. Starting with the best singleton then committing
 to the pair yields 7, 7, 34, 40. These are empirical policy comparisons
 for symbolic contracts, with no guarantee on unseen graphs.
+
+### Does lookahead still help without the winning pair?
+
+Run chain/robustness.rb on the four pairs. Remove every credited target
+of the optimal two decisions, including its alternative proofs, from the
+objective. Keep all inputs available. Compare prefixes at the same cost
+through positive greedy's last step. Separately enumerate every tie for
+positive marginal density inside each component. Local traces can be
+interleaved by highest next density, so terminal extrema add.
+
+At 209 decisions the full comparison is 274 greedy, 299 width two and
+299 optimal. Without the 27 targets all three score 272 at 207 decisions.
+Up to that budget the deterministic width-two advantage ranges from zero
+to one. Across individual inputs the matched endpoint gains are 0, 0, 0
+and 25. The large equal-cost gain is concentrated in one input.
+
+With extra decisions, terminal scores after omission are 272 greedy,
+285 to 286 width two across ties, and 290 optimal. The extra reach
+reflects the ability to continue after immediate positive gains run out.
+This is a sensitivity check on the original sample, not a held-out test.
