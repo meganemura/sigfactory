@@ -836,3 +836,13 @@ Run ruby align_results.rb with the round 71 roots. Alignment and diagnostic test
 Of the 173 result diagnostics, 167 locate a unique call and six have multiple same-name calls on that line. Among the 134 with earlier screen edges, 113 have an adjacent call, 15 have none under this test and six are ambiguous. Among the 39 without earlier edges, four have adjacent calls and 35 do not. These four require separate flow validation. Of 130 keys, 122 reach one return, six reach two, one reaches three and one reaches seven. No matched key reaches ten. The fourth inventory lacks product diagnostics and was not added as zero. No grammar or proof change. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
 
 Next review the last ten rounds. Cross-check the aligned keys against the fourth source-only upper screen, preserving the two columns and measuring whether the four newly observed adjacencies occur inside block or keyword inputs. Do not treat an adjacent operation as proof that its result matters.
+
+### Round 90 — Ten-round review and fourth-source sensitivity
+
+Run ruby review_rank.rb with the same private roots. All ten round 81–90 test scripts passed. Compare the 130 aligned keys from the three matched projects with distinct fourth-source returns using the round 80 receiver and positional argument paths. Only ten keys have a positive fourth column. Leading splits are 7+0 and 2+2. No key reaches ten. Of the four aligned returns previously missed, two are inside parenthesized short-circuit OR expressions and two inside blocks. None is under a keyword hash.
+
+As a sensitivity check only, scan the entire fourth-source method body with the same immediate adjacency definition as round 89. This intentionally loose bound includes discarded expressions, as the test demonstrates. Never use it for the score. One key, tag to span, rises to 1+11 on this loose bound. Check whether these operations feed results before considering any synthesis. The fourth signature artifact query remains empty.
+
+Review of rounds 81–90: no measured progress toward 40. Matched lower bounds A 0 to 0 and B 0 to 0. Constructor binding recovered ten previously missed matched destinations but no new qualifying pair. Diagnostic alignment shrank the result question to 117 returns with actual adjacent operations. More syntactic matches alone have not justified a type. No new grammar or theorem. Reference 56 pairs, seven additional principles and 49 examples.
+
+Next test the one sensitivity outlier for discarded values and block semantics, then move to the 139 field diagnostics with a named first unknown. Rank pairs at the reported write rather than anywhere in the method.

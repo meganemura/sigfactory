@@ -34,6 +34,12 @@ class ResultSites
     return [:unmatched, []] if hits.empty?
     return [:ambiguous, []] unless hits.one?
     hit = hits.first
+    yield defs.first.body, hit if block_given?
+    keys = adjacent(calls, hit)
+    [keys.empty? ? :isolated : :adjacent, keys]
+  end
+
+  def adjacent(calls, hit = nil)
     keys = Set.new
     calls.each do |outer|
       next if outer.attribute_write?
@@ -44,11 +50,11 @@ class ResultSites
       end
       inputs.each do |inner, position|
         next unless inner.is_a?(Prism::CallNode) && !inner.attribute_write?
-        next unless inner == hit || outer == hit
+        next if hit && inner != hit && outer != hit
         keys << [inner.name, outer.name, position]
       end
     end
-    [keys.empty? ? :isolated : :adjacent, keys]
+    keys
   end
 end
 
