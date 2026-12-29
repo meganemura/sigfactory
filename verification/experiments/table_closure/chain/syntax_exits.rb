@@ -90,8 +90,10 @@ module Chain
           ((ids - missing).to_set & model.forced - model.close(paid)).each do |id|
             next unless id.start_with?("m:")
             rows = defs.fetch(id,[])
-            yield rows.first,g.rows.fetch(id) if block_given? && rows.one? && screen(rows.first).first == :scalar
-            groups[rows.one? ? screen(rows.first,detail: detail) : [:missing]] << [i,id]
+            yield rows.first,g.rows.fetch(id) if block_given? && detail != :sites && rows.one? && screen(rows.first).first == :scalar
+            label = rows.one? ? screen(rows.first,detail: detail) : [:missing]
+            yield i,id,label if block_given? && detail == :sites
+            groups[label] << [i,id]
           end
         end
       end

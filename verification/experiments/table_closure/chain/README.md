@@ -7237,3 +7237,27 @@ rounds end here. Switch to B: among the combined 535/466/163, measure
 independent type constraints from downstream consumers for a possible
 result check. Do not use the same expression as its own type witness.
 No checks installed, new assumptions or score change.
+
+### 407 — Independent anchors at downstream joins
+
+Run consumer_anchors.rb with the syntax_exits arguments. Follow only
+GuardTable value links to transitive users. From these walk back to
+raw tags with the original target blocked throughout, including cycles.
+Do not import an already propagated tag. A tag on another input is
+a hypothesis for B, never a constraint proving equal branch types.
+
+Of 535/466/163 single-site candidates, 499/430/143 have no other
+recorded value user. 27/27/16 have users but no independent tag and
+9/9/4 have nil only. Extending classify to every eligible forced target
+outside Minimum.close at the same payments yields the following:
+
+| Result | All | Without actions | Current untyped |
+| --- | ---: | ---: | ---: |
+| No other value user | 1576 | 1487 | 619 |
+| No independent tag | 132 | 132 | 63 |
+| Nil only | 18 | 18 | 6 |
+| One non-nil family | 8 | 8 | 2 |
+
+Defer the eight. No guard installed or new credit. Next look for
+consumers outside the value graph where the result is used as a
+receiver, starting with the 499 and keeping lookup uncertainty.
