@@ -4552,3 +4552,21 @@ with a single indexed owner for each send. Of 1677 steps, 29 are
 finite including six indexed singletons. The remaining 882 targets
 have unknowns. This adds two finite targets without eliminating
 a review. Ordinary control and binding premises remain conditional.
+
+### Receiver pass 6: source calls and positional shapes
+
+Run call_shapes.rb. Reattach the original call chain by expression
+identity and ordered selector names to all 1019 receiver requests.
+The nine extra memo checks still lack a corresponding request.
+Reject splats, keyword hashes, forwarded arguments, blocks, setters
+and safe navigation in the positional screen.
+
+The printed flow is a sensitivity trial only. If opaque zero entries
+on the core class are the standard Array compact/join or String
+addition/append implementations, compatible argument counts permit
+a normal-result candidate on the next step. This would raise finite
+targets from 16 to 23 and finite steps from 29 to 39. A zero entry
+does not identify a particular native implementation. An extension
+can replace it without providing a Ruby file location. Keep the
+actual counts at 16 finite, five indexed, zero unconditional and
+zero waived. No arity check alone establishes argument types.
