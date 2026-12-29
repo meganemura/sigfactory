@@ -3056,3 +3056,33 @@ No cutoff, no iterator semantics needed and no verified gain.
 No claim about arbitrary collection producers. Next examine the
 27 captures for binding identity across scopes and possible writes
 before moving to the 22 without stores.
+
+### Round 14 — Captured bindings and missing stores
+
+Run `ruby verification/experiments/keystone_backbone/capture_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Keep the round 10 demand selector and the three common premises.
+Trial premise four excludes hidden rebinding of captured variables.
+Use lexical depth to locate the binding scope. Reject reflective
+bodies, multiple writes (including later writes) and assignments
+outside earlier top-level sibling statements. A block can run after
+a later overwrite, so source order alone cannot justify the earlier
+value. Substitute only at selected captured rows. Propagate the
+resulting bounds through the original forward edges.
+
+Of 27 captured sites, nine trace to unmodified required positional
+parameters represented by the original scanner. Ten trace to
+parameters of unsupported signatures (two required positional,
+three optional positional and five optional keyword). Three lack a
+dominating direct assignment, three have an unresolved call as RHS,
+and two refer to an outer block. No finite domain recovered. F,
+capture alone and combined on 4,042 widened slots give respectively
+(282,0,3760,0), (0,0,4042,0) and (282,0,3760,0). No cutoff.
+Removing capture identity changes no singleton count.
+
+All 22 separate no-store sites map to formals by syntax: 11 required
+positional, six required keyword and five optional keyword. Together
+with the ten unsupported captures this gives a 32-site screen for
+signature-aware binding. Count sites, not distinct declarations.
+Next compare omitted arguments with explicit caller values and
+keep open callers unresolved. Defaults alone cannot constrain a
+supplied argument. No verified gain or change to the population.

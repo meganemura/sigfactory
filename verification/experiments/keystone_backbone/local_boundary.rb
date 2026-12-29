@@ -6,7 +6,7 @@ class LocalBoundary < TracedBoundary
   def initialize(source)
     super(source, stop: :local_binding)
     @info = {}.compare_by_identity
-    @trace.defs.each do |_key, bodies|
+    @trace.defs.each do |key, bodies|
       next unless bodies.one?
       nodes = ResponseRoute.nodes(bodies.first)
       parents = {}.compare_by_identity
@@ -30,6 +30,7 @@ class LocalBoundary < TracedBoundary
                      :complex
                    end
         @info[read] = [category, list, scope, parents[scope], read]
+        yield key, read, parents, list if block_given? && %i[captured no_store].include?(category)
       end
     end
   end
