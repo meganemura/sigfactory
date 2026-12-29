@@ -22,6 +22,7 @@ module Chain
         calls = runs[i][5].fetch(id,[]).map { |r| r.last.last }.uniq
         calls.each { |name| names[name] += 1 }
         kinds = calls.map { |name| family(name) }.uniq
+        yield i,id,calls if block_given? && kinds == [:ordinary]
         groups[kinds.empty? ? :indirect : kinds.one? ? kinds.first : :mixed] << [i,id]
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)

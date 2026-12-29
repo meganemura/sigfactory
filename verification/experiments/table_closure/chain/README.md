@@ -6084,3 +6084,13 @@ names even among mixed rows. Ordinary source extraction already excludes
 attribute writes from receiver requests. Neither == nor ! guarantees a
 boolean under Ruby overrides. The largest single name touches 28.
 No syntax credit. Next inspect implementation coverage across names.
+
+### 323. Same-name source positions across the eager index
+
+Run joint_definitions.rb with four root/project/probe-directory triples.
+For each ordinary terminal name include every own and instance entry
+in the same application, with no receiver or arity filter. Prioritize
+absent 3/3/1, opaque or mismatched 91/87/33, multiple indexed positions
+30/26/6, then one position per name 47/46/12. The latter spans at most
+20 app/name pairs. Multiple owners can share a line. Missing dynamic
+dispatch and external inputs remain unknown. No waiver.
