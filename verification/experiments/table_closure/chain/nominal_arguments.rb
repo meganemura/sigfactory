@@ -6,6 +6,39 @@ module Chain
   class NominalArguments < NominalShortcuts
     attr_reader :barriers
 
+    attr_reader :review_routes
+
+    def apply(row,tree,locations,rbs)
+      graph,*rest = super
+      @review_routes = {}
+      copy = Graph.new
+      copy.rows.merge!(graph.rows)
+      defs.each do |key,ds|
+        next unless ds.one? && key.last != "initialize"
+        id = method_id(key)
+        edges = graph.rows.fetch(id,[])
+        next unless edges.size == 2
+        gate,path = edges.sort_by { |e| e.kind == :gate ? 0 : 1 }
+        next unless gate.kind == :gate && gate.source == "review:" + JSON.generate([id,0,0])
+        next unless path.kind == :return && path.requires.include?(:free_result)
+        body = ds.first.body
+        next unless Prism::StatementsNode === body && body.body.one?
+        call = body.body.first
+        next unless Prism::CallNode === call && @contexts.key?(call)
+        next if ResponseRoute.nodes(call).any? { |n| %i[return_node block_node lambda_node].include?(n.type) }
+        next if Prism::LocalVariableReadNode === call.receiver
+        dest, = resolve(call,key,locations)
+        next unless dest
+        source = method_id(dest)
+        next unless source != id && graph.rows.key?(source)
+        # A resolves dispatch, not the result. Depend on the callee slot.
+        needs = (path.requires - [:free_result]) | [:fixed_definitions,:body_identity]
+        copy.rows[id] = [Edge.new(:return,source,nil,nil,needs,nil)]
+        @review_routes[gate.source] = source
+      end
+      [copy,*rest]
+    end
+
     def index_calls(tree)
       @sites = ResponseRoute.nodes(tree).grep(Prism::CallNode).group_by(&:name)
       @contexts = {}

@@ -26,6 +26,25 @@ class NominalArgumentsTest < Minitest::Test
     assert_nil infer("Shop.new(value); initialize(false)",ctor: true).facts[id]
   end
 
+  def test_review_replacement_requires_callee_result
+    id = "m:::Shop#run"
+    target = "m:::Shop#price"
+    fee = "review:" + JSON.generate([id,0,0])
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
+      "methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}}}
+    tree = Prism.parse("class Shop\n def price; external; end\n def run; self.price; end\nend").value
+    [Set.new,Set[["Shop","price"]]].each do |late|
+      graph = Chain::Graph.new
+      graph.add(id,:return,source: "root",requires: [:free_result])
+      graph.add(id,:gate,source: fee)
+      graph.add(target,:return,stop: :outside)
+      scan = Chain::NominalArguments.new(table,late)
+      result = scan.apply([graph],tree,[[5,"/shop.rb",0]],nil).first
+      assert_nil result.close[id]
+      assert_equal(late.empty? ? [target] : ["root",fee],result.rows[id].map(&:source))
+    end
+  end
+
   def test_defaults
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer","nil"],infer("s = self; s.take; s.take(value)",formal: "x = nil").facts[id]

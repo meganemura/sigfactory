@@ -8593,3 +8593,19 @@ and lexical constant lookup (10). The remaining gap is 2200. Next test
 whether receiver evidence can discharge existing paid call reviews, using
 exact definition matches and retaining reviews with missing premises.
 The current fixed replay still spends 71 decisions on reviews.
+
+### 501 — Replace direct return reviews with application dependencies
+
+A paid receiver edge models result availability. Removing its review
+alone would treat a receiver as the returned value. For one direct
+return with one review, match the indexed body and argument shape and
+replace both the gate and placeholder with a callee return dependency.
+Late definitions keep the original review. Unknown callee returns still
+require a source.
+
+No replacement on the four apps. At 393 decisions original 1300/1028/262
+and fixed 1341/1069/264 remain unchanged. No new comparisons. The 71 paid
+reviews split into returns 35, fields 19, parameters 15 and memo 2.
+Of the 35, five have nominal facts at the root (four method, one field).
+Sixteen start from external slots without a nominal fact. A paid slot
+alone does not supply a concrete receiver to the definition table.
