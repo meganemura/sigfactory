@@ -1,0 +1,2 @@
+- Draft checks review a Mocha replacement passed directly into a positional or keyword argument against the receiving method’s draft.
+- Draft checks follow a Mocha result saved in a local variable and passed unchanged to the next call.

@@ -600,6 +600,47 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_mocha_replacement_can_conflict_with_two_separate_drafts
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "render" do
+          Parcel.stubs(:label).returns(nil)
+          Parcel.render(Parcel.label)
+        end
+      end
+    RUBY
+    calls = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [4, 4, "render", "::Parcel.render"],
+      [4, 18, "label", "::Parcel.label"]
+    ].map do |line, column, name, declaration|
+      { "start" => { "line" => line, "column" => column }, "method_name" => name,
+        "kind" => "typed", "method_decls" => [declaration] }
+    end
+    review = lambda do |result, parameter, rows = calls|
+      hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> #{result}\n  def self.render: (#{parameter}) -> String\nend\n" }
+      claims = Sigfactory::HandLines.claims(hand).to_h { |c| [["::Parcel.#{c.name}", c.kind, c.number], c] }
+      CheckHand.stub_reviews("test/parcel_test.rb", source, rows, claims)
+    end
+    saved = source.sub("Parcel.render(Parcel.label)", "text = Parcel.label\n    Parcel.render(text)")
+    shifted = calls.take(2) + [calls[3].merge("start" => { "line" => 4, "column" => 11 }),
+                               calls[2].merge("start" => { "line" => 5, "column" => 4 })]
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def self.render: (String) -> String\nend\n" }
+    targets = { ["::Parcel.render", "argument", 0] => Sigfactory::HandLines.claims(hand).find { _1.kind == "argument" } }
+    check = ->(text, rows) { CheckHand.stub_reviews("test/parcel_test.rb", text, rows, targets) }
+    assert_match(/:5: Review ::Parcel.render.*nil/, check.call(saved, shifted).fetch(0))
+    assert_empty check.call(saved, shifted.take(3))
+    assert_empty check.call(saved.sub("render(text)", "render(other)"), shifted)
+    assert_empty check.call(saved.sub("render(text)", "render(text.to_s)"), shifted)
+    assert_equal 2, review.call("String", "String").size
+    assert_match(/:4: Review ::Parcel.render.*nil/, review.call("String?", "String").fetch(0))
+    assert_match(/:3: Review ::Parcel.label.*nil/, review.call("String", "String?").fetch(0))
+    assert_empty review.call("String?", "String?")
+    assert_empty review.call("String", "String", calls.take(3))
+    assert_empty review.call("String?", "String", calls.reject { _1["method_name"] == "render" })
+  end
+
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase
