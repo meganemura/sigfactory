@@ -4,7 +4,7 @@ require_relative "guard_table"
 
 module Chain
   module AnchorComponents
-    def self.widths(row,known)
+    def self.unanchored(row,known)
       graph,_,extra = row
       table = GuardTable.new(row)
       adjacent = Hash.new { |h,k| h[k] = Set.new }
@@ -25,9 +25,11 @@ module Chain
         component = [id]
         component.each { |key| adjacent[key].each { |dep| component << dep if seen.add?(dep) } }
         next if component.any? { |key| known.include?(key) || !table.values.fetch(key,[]).empty? }
-        component.count { |key| table.values.key?(key) }
+        component.select { |key| table.values.key?(key) }
       end
     end
+
+    def self.widths(row,known) = unanchored(row,known).map(&:size)
 
     def self.report(data)
       sizes = []

@@ -5608,3 +5608,16 @@ at least 1890 - (393 - 174) = 1671 components need new evidence.
 This bounds components touched, not decisions. A single new rule
 could touch many components. Giving even all 393 omissions to these
 components still requires touching 1497. No check or type is granted.
+
+### 284. Missing evidence for singleton components
+
+Run singleton_inputs.rb with current audit projects. Classify first,
+then mask. Of 1760 isolated slots (1677 excluding action results,
+698 currently untyped), 368 need send results, 212 complex calls,
+208 unseen callers, 189 parameter layouts, 148 receivers, 102 mixed
+inputs and 92 external calls. Smaller groups are local binding 67,
+unknown actual 58, expression 58, store 57, container 49, external
+constructor 35, memoization 34, contract 31, unavailable 23, control
+flow 17 and argument shape 12. The four call categories span 820
+slots. A singleton can still have a dependency on a receiver, since
+the result is not a transfer of the receiver value.
