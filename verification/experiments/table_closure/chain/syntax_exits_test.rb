@@ -18,4 +18,17 @@ class SyntaxExitsTest < Minitest::Test
     assert_equal [:scalar,false],screen("cart.each { return false }; true")
     assert_equal [:send,false],screen("cart.each { return lookup }; true")
   end
+
+  def test_expanded_alternatives
+    expanded = lambda do |body|
+      tree = Prism.parse("def price; #{body}; end")
+      assert tree.success?
+      Chain::SyntaxExits.screen(tree.value.statements.body.first,detail: :expanded)
+    end
+    assert_equal [:other,:previous_value,:send],expanded.call("@price ||= lookup")
+    assert_equal [:other,:send],expanded.call("price || 1")
+    assert_equal [:other],expanded.call("lookup; rescue; 2; else; 3; ensure; cleanup")
+    assert_equal [:other,:send],expanded.call("1; rescue; lookup; ensure; 3")
+    assert_equal [:send,false],expanded.call("1; ensure; return lookup")
+  end
 end

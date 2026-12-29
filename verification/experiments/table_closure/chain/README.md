@@ -7201,3 +7201,20 @@ return of an unknown call. Even the combined literal screen covers
 only 34 direct targets. Record and defer below 40, with no new credit.
 Next classify the 187 other unresolved exits by the outer expression
 that still requires evidence, beyond the current graph stop labels.
+
+### 405 — Results hidden by compound expressions
+
+Run syntax_exits.rb as above, then with EXPAND=1. Among 187/179/93
+other bodies, 55 have logical and/or tails, 43 include begin and 40
+have outer conditional stores. The latter count excludes two stores
+revealed by expansion. Keep both logical operands, including the
+previous value for conditional assignment. For begin use the else
+tail if present on success, plus every rescue arm. Ignore the ordinary
+ensure value while retaining explicit returns from the whole body.
+
+132/126/70 now include sends: 81/76/43 have only sends left after
+literal tags, 40/39/21 also require the previous value and 11/11/6
+require other evidence. Of the remaining 55, only 1/1/0 reduces to
+literal tags alone. These are syntactic alternatives without a proof
+of reachability or truthiness. No credit. Next measure how many of
+the 81 require several distinct result sources versus one hidden send.
