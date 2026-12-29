@@ -6832,3 +6832,17 @@ Syntax reuse does not imply a shared runtime value. Rounds 381–383 added
 zero. End name and path screening. Next test a representation change for
 B: retain intermediate results as auxiliary rows, with no target credit,
 no implicit type transfer from a receiver and no waived checks.
+
+### 384 — Intermediate check proposals in B
+
+Add 499 auxiliary results indexed by request and step, keeping repeated
+syntax separate and excluding all auxiliary rows from the 3,934 targets.
+Receiver links are availability only. No terminal return rule is assumed.
+The unseeded table removes all 499, retaining 790 candidates, 408 logical
+guards, 525 open inputs and 448 supported original slots. As a separate
+sensitivity test propose checks on six conversion names. This retains
+11 auxiliary candidates with 11 extra logical guards and 11 extra open
+inputs across paths for 10/9/7 targets. Each supports only itself. The
+original candidate map is identical in both runs. No checks installed.
+Defer conversion checks. Next measure the ceiling for guarded terminal
+outputs with independent anchors, avoiding any receiver-to-result copying.
