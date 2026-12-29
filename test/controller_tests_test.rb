@@ -159,15 +159,60 @@ class ControllerTestsTest < Minitest::Test
     "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "refused"],
     "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "refused"],
     "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "refused"],
+    "reopened" => ["test/support/reopened_place.rb", "Object.send(*[:const_set, :ReopenedPlace, OrdersController])\nclass ReopenedPlace; def reopened_path = 17; end", "refused"],
+    "repeated" => ["test/support/repeated_place.rb", "class RepeatedPlace; def repeated_path = 17; end", "refused"],
+    # The constant writes above leave even a single loaded definition open.
+    "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "refused"],
+    "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "refused"],
+    "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "refused"],
     "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
     "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
   }.freeze
+
+  def test_the_same_file_can_be_loaded_again_after_constant_replacement
+    facts = Shop.facts
+    controller = Sigfactory::Facts::Namespace.new(name: "OrdersController", kind: "class", superclass: "ActionController::Base",
+      includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], record: nil, url_helpers: "paths",
+      generated_methods: [], mailer_actions: [], mailer_prefixes: [], prepends: [], gem_methods: [])
+    method = Sigfactory::Facts::Method.new(name: "ink_path", singleton: false, visibility: "public", parameters: [])
+    space = controller.with(name: "Ink", superclass: nil, url_helpers: nil, defined_methods: [method])
+    ink = Sigfactory::Facts::Outside.new(namespace: space, library: nil, app_methods: [method])
+    facts = facts.with(namespaces: facts.namespaces + [controller], outside: facts.outside + [ink], route_helpers: facts.route_helpers + ["ink_path"])
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      [":const_set.to_s", "'CONST_SET'.downcase"].each do |name|
+        before = "Object.send(#{name}, :Ink, OrdersController)\nload 'lib/ink.rb'"
+        texts = {
+          "app/controllers/orders_controller.rb" => "class OrdersController < ActionController::Base; end",
+          "lib/ink.rb" => "class Ink; def ink_path = 17; end",
+          "test/controllers/orders_controller_test.rb" => "#{before}\nclass OrdersControllerTest < ActionController::TestCase; end"
+        }
+        write(dir, texts)
+        written = workspace.written_variables(texts.keys, facts, Shop.declarations)
+        outlines = workspace.outlines(facts, texts.keys)
+        writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, outlines, Sigfactory::Contracts.shipped, written: written)
+        writer.files
+        routes = writer.send(:controller_test_routes).join
+        assert_includes routes, "def order_path:"
+        refute_includes routes, "def ink_path:"
+      end
+    end
+  end
 
   def test_only_a_method_that_a_test_or_a_controller_can_have_takes_the_helper_away
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       write(dir, APP.slice("app/controllers/application_controller.rb", "app/controllers/orders_controller.rb"))
       write(dir, PLACES.values.filter_map { |path, text, _| [path, text] if path }.to_h)
+      # These classes load at boot but live outside the autoload paths.
+      # Leave unread_place outside the texts that the checker reads.
+      write(dir, "lib/other_places.rb" => "class ReopenedPlace; def mark = 2; end\nclass RepeatedPlace; def repeated_path = 1; end")
+      checked = %w[lib/other_places.rb lib/loaded_place.rb lib/nested_place.rb lib/inherited_place.rb]
+      steepfile = File.join(dir, "Steepfile")
+      File.write(steepfile, File.read(steepfile).sub('check "app"', "check #{checked.map(&:inspect).join(', ')}, \"app\""))
+      write(dir, "config/initializers/places.rb" => checked.map { |path|
+        "Rails.application.config.after_initialize { require Rails.root.join(#{path.inspect}) }"
+      }.join("\n"))
       write(dir, "config/routes/places.rb" => PLACES.keys.map { "get \"/places/#{_1}\", to: \"orders#index\", as: \"#{_1}\"\n" }.join)
       routes = File.join(dir, "config/routes.rb")
       File.write(routes, File.read(routes).sub(/^end\s*\z/, "  draw(:places)\nend\n"))
