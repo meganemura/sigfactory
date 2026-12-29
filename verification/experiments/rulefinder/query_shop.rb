@@ -59,3 +59,8 @@ raise unless stock.where(name: "coffee").fetch(0) { break 42 } == 42
 raise unless both.fetch(-3) { |i| i } == -3
 raise unless [nil].fetch(0) { raise "unexpected fallback" }.nil?
 puts "Four block fetch controls passed"
+
+raise unless [tea].fetch(-2) { |j| break 42 if j < 0; tea } == 42
+raise unless [tea].fetch(-2) { |j| break 42 if j == -1; tea } == tea
+raise unless [tea].fetch(-2) { |j| break 42 if j + 1 == -1; tea } == 42
+puts "Three fallback argument controls passed"
