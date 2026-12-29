@@ -176,14 +176,38 @@ module Chain
 
     def gem_literal(source,line,message)
       @gem_defs ||= {}
-      index = @gem_defs[source] ||= begin
+      index,sites = @gem_defs[source] ||= begin
         tree = Prism.parse_file(source)
         return :unreadable unless tree.success?
-        ResponseRoute.nodes(tree.value).grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
+        nodes = ResponseRoute.nodes(tree.value)
+        defs = nodes.grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
+        sites = nodes.grep(Prism::CallNode).group_by do |call|
+          Prism::BlockNode === call.block ? call.block.location.start_line : call.location.start_line
+        end
+        [defs,sites]
       end
       entries = index.fetch([line,message],[])
-      return :no_body unless entries.one?
-      d = entries.first
+      if entries.empty?
+        calls = sites.fetch(line,[])
+        generators = calls.select { |c| %i[define_method define_singleton_method].include?(c.name) }
+        if generators.empty?
+          return :eval_site if calls.any? { |c| %i[eval class_eval module_eval].include?(c.name) }
+          return :attribute_site if calls.any? { |c| %i[attr_reader attr_accessor attr_writer].include?(c.name) }
+          return :other_block if calls.any? { |c| Prism::BlockNode === c.block }
+          return :no_body
+        end
+        return :ambiguous_generator unless generators.one? && calls.count { |c| c.block } == 1
+        generator = generators.first
+        args = generator.arguments&.arguments
+        return :indirect_generator unless Prism::BlockNode === generator.block && args&.one?
+        arg = args.first
+        return :computed_name unless Prism::StringNode === arg || Prism::SymbolNode === arg
+        return :name_mismatch unless arg.unescaped == message
+        d = generator.block
+      else
+        return :no_body unless entries.one?
+        d = entries.first
+      end
       nodes = ResponseRoute.nodes(d)
       return :control if nodes.any? do |n|
         n != d && (%i[def_node block_node lambda_node rescue_node ensure_node yield_node

@@ -8716,3 +8716,15 @@ and 48 had other exits. The corresponding 78 paid contracts split
 28/20/30. No substitution or new product comparison. At 393 decisions
 original remains 1300/1028/262 and fixed 1343/1071/266. Next distinguish
 generated definitions by their source sites before following their exits.
+
+### 509 — Generated gem bodies
+
+Index define_method and define_singleton_method blocks by their opening
+line. Require a unique block and a literal name matching the original
+method. Reuse the literal exit and control checks. Computed names remain
+unknown. Of 103 unmatched definitions, 44 pointed to other block sites,
+18 to computed names, one to an attribute declaration and 40 had no
+identified body. The 28 paid cases split into 16 other block sites and
+12 unidentified. No new answers, signatures or product comparisons.
+Four-app replay at 393 decisions stays original 1300/1028/262 and fixed
+1343/1071/266.
