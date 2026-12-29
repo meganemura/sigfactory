@@ -4057,3 +4057,20 @@ and matching original name. Grant whole outcomes separately.
 A nested Shop in an unrelated module need not shadow Shop at the
 call site. Even ::Shop.new may be an overridden factory. No signature
 or dispatch credit is taken. Defer the last four groups.
+
+Run constant_scopes.rb on the 67 suffix matches. Track actual
+class and module nesting, then check indexed ancestors for the first
+constant component. A compact class Branch::Store does not introduce
+Branch as a lexical scope. Set singleton class bodies aside.
+
+| Screen | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Top-level gem candidate | 45 | 1335 | 1062 | 285 |
+| No matching location | 13 | 1313 | 1040 | 268 |
+| Other location | 6 | 1298 | 1026 | 263 |
+| Singleton context | 1 | 1297 | 1025 | 262 |
+| App location | 1 | 1297 | 1025 | 263 |
+| Lexical collision | 1 | 1297 | 1025 | 262 |
+
+All individual gains are below 40. The index may omit constants,
+including non-module values. No new dispatch proof is established.
