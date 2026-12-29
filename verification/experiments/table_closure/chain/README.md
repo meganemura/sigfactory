@@ -1624,3 +1624,21 @@ selection reaches the remaining slot. The other 16 selected fields
 have no row even after insertion. These are field-level probes that
 can reuse other occurrences of the same field. They do not discharge
 the seven holds or establish dispatch and write coverage.
+
+### Deriving the two writer hypotheses
+
+Run chain/store_origin.rb with source and project roots. Construct
+writer obligations with an empty reference inventory. One direct
+where-to-first and one conditionally assigned local from find_by
+produce the same model-or-nil bound. Both subsequently agree with
+simple reference labels. The other eight writers are unsupported.
+All 176 reads of 28 fields have both input shapes in the recorded model.
+
+The find_by check uses a constant, a single keyword hash and recorded
+class, fallback and specialized relation lookup. The local starts nil
+and may retain that value when assignment is skipped. StoreOrigin.combined
+assumes the cached query, fallback and first contracts on normal returns.
+The syntax check cannot establish stable binding, constant resolution,
+runtime dispatch, absence of indirect writes or complete object histories.
+This replaces two guessed labels by explicit conditional obligations.
+It does not remove the seven holds or validate a signature.
