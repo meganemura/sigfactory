@@ -857,3 +857,68 @@ Next, test unequal opaque domains. When two truthy sources can return
 different classes, can the marker retain source identity and expand
 only the returning source's domain? Challenge the change with a
 non-returning source that admits a competing label.
+
+## Which opaque source supplied the result?
+
+Use the same four pinned roots and ordinary predicate assumptions.
+
+```sh
+ruby -Ilib "$b/source_domains.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Give each free expression s its own nonempty domain D(s). Keep false
+and nil exactly when present. Replace the truthy alternatives by a
+marker carrying s, omitting it if there are none. At the output expand
+a surviving marker only to the truthy members of D(s). This is exact
+for independent free expressions observed only by truthiness, ordinary
+nil? and !, and operand selection. Map a concrete path to its marked
+path. Conversely choose any permitted truthy value at the returning
+source. This preserves every predicate and returns that value. The
+argument requires no further constraints between opaque expressions.
+
+Compare with expanding any returned marker from a pool of sources.
+If a marker returns, pooling is exact iff every truthy label in the
+pool already occurs in the exact result. If no marker returns,
+pooling has no effect. Compare all sources reached by the local pass
+with just those visited on feasible paths.
+
+### Two different sources of spurious alternatives
+
+Use all 15 nonempty subsets of nil, false, Integer and String for each
+of a(), b() and c(). Check every marker result against Cartesian
+enumeration. Counts refer to separate domain assignments.
+
+| Shop expression | a Forward | b Extra | c Alternative | d Empty or cut | Singleton lost by pooling | Lost with visited pool |
+|---|---:|---:|---:|---:|---:|---:|
+| `(x && a()) || (x ? b() : c())` | 20 | 28 | 3327 | 0 | 16 | 0 |
+| `a().nil? ? b() : c()` | 508 | 0 | 2867 | 0 | 128 | 128 |
+
+In the first expression take both truthiness choices of a stable x.
+An extra occurs exactly when a and c are the same single truthy type
+and b admits another type. All 28 survived widening b to the full
+seven labels. Each lost fixation when a fresh truthy type was added
+to either a or c. Pooling included unreachable b and added spurious
+labels in 112 assignments, losing 16 extras.
+
+In the second expression a is evaluated but its value cannot return.
+With a in {nil, String} and both branches Integer, pooling incorrectly
+adds String. Including only visited sources still added spurious
+labels in 800 assignments and lost 128 forward singletons. Keeping
+the returning source matched enumeration in all 6,750 checks.
+
+### Application controls
+
+For 429 methods initially constrain opaque ordinary calls only when
+the existing lexical closure supplies a type. No visited opaque call
+was restricted. Counts stayed (10,0,419,0). Then give array, hash,
+float, interpolated string and regexp literals their syntactic class
+as a conditional shape control. Thirteen methods received restrictions
+and nine had differing source domains. Counts became (14,0,415,0).
+Both pools added labels in two methods and lost zero singletons.
+Source markers reproduced the uncompressed sets throughout. These
+shape assumptions are experimental. No application type was accepted.
+
+Next, test the independence premise. When two sources share a choice,
+can a marker expand to a label whose originating branch is incompatible
+with the return path? Compare separate domains with paired alternatives.
