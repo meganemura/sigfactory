@@ -5394,3 +5394,11 @@ Run complex_ancestry.rb. Include all dependency roots for each of the
 format 52, block value 35, elements 28, safe navigation 27, predicate
 16, boolean 4, receiver 3, mixed 1. Counts are ceilings for removing
 these stops. No name alone identifies the implementation.
+
+### 264. Receiver evidence for residual blocks
+
+The second histogram of complex_ancestry.rb splits 111 by the
+receiver form required at every contributing stop. Call results 47,
+implicit or explicit self 42, constants 17, fields 3, locals 2.
+A bare word parsed as a call requires result evidence even when it
+looks like a local. Self is not necessarily the lexical owner.
