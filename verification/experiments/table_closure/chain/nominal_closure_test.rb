@@ -108,6 +108,23 @@ class NominalClosureTest < Minitest::Test
     assert_nil run.call("[external]","items.size",Set[["Shop","items"]])
   end
 
+  def test_shared_union_inputs
+    graph = Chain::Graph.new
+    graph.add("origin",:return,literal: "::String",requires: [:rbs])
+    graph.add("origin",:return,literal: "nil")
+    graph.add("copy",:pass,source: "origin")
+    graph.add("wait",:pass,source: "origin")
+    graph.add("wait",:gate,source: "review")
+    graph.add("unknown",:pass,source: "origin")
+    graph.add("unknown",:pass,stop: :outside)
+    graph.add("receiver",:return,source: "origin",requires: [:free_result])
+    scan = Chain::NominalClosure.new({"modules"=>{},"constants"=>[]},Set.new)
+    scan.apply([graph],Prism.parse("").value,[],nil)
+    assert_equal Set["::String","nil"],scan.facts["copy"]
+    assert_equal %w[copy origin],scan.joined_inputs.keys.sort
+    assert_empty scan.derived
+  end
+
   def test_propagation
     assert_equal Set["::Integer","nil"],run_shop("if open; price; end")
     assert_nil run_shop("if open; price; else external; end")

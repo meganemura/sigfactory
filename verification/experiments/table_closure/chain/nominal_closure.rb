@@ -207,6 +207,27 @@ module Chain
       types.reduce(Set.new) { |out,t| out | dispatch(t,node) }
     end
 
+    attr_reader :joined_inputs
+
+    # Reuse only complete value paths. A review or receiver availability
+    # placeholder carries no result type even if its source is known.
+    def join_inputs(graph)
+      graph.rows.each do |id,edges|
+        next if facts.key?(id) || edges.empty?
+        next unless edges.all? do |e|
+          %i[return pass write].include?(e.kind) && !e.stop && !e.message &&
+            !e.requires.include?(:free_result) &&
+            (e.source ? facts.key?(e.source) : Graph.exact?(e.literal))
+        end
+        values = edges.flat_map { |e| e.source ? facts.fetch(e.source).to_a : [e.literal] }.to_set
+        next unless values.size > 1 && values.all? { |t| Graph.exact?(t) }
+        sources = edges.filter_map(&:source)
+        @premises[id] = edges.flat_map(&:requires) | sources.flat_map { |s| @premises.fetch(s,[]).to_a }
+        @proofs[id] = sources.flat_map { |s| @proofs.fetch(s,[]) }.uniq
+        @joined_inputs[id] = @facts[id] = values
+      end
+    end
+
     def argument_batch(graph,tree,rbs) = {}
 
     def apply(row,tree,locations,rbs)
@@ -221,6 +242,7 @@ module Chain
         @container_returns[key] = kinds if kinds
       end
       @facts = {}
+      @joined_inputs = {}
       @proofs = contracts.dup
       @premises = {}
       @derived = {}
@@ -235,6 +257,7 @@ module Chain
           @facts[id] ||= Set[answer.type]
           @premises[id] = answer.requires
         end
+        join_inputs(graph)
         batch = argument_batch(graph,tree,rbs)
         defs.each do |key,ds|
           next unless ds.one? && key.last != "initialize"

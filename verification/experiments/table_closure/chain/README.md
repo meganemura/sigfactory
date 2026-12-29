@@ -8745,3 +8745,22 @@ projected targets after decisions, 714 have dependencies without local
 stops, followed by complex calls 265 and absent callers 235. Next trace
 shared missing producers behind those 714 and implement propagation
 from common inputs. Keep review requirements separate from value edges.
+
+### 511 — Join value inputs independently of review gates
+
+Propagate unions through complete return, pass and write rows. Retain
+premises and signatures. Exclude gates, receiver availability, missing
+inputs and dynamic messages. Keep unions internal under the existing
+single-type scoring rule. Of 21 joined slots, 12 matched, one was
+untyped and eight differed in precision. Seven had only one boolean
+literal among the exits (or forwarded that result), versus product bool.
+One joined four symbol literals and nil as Symbol | nil, losing precision
+relative to the product. Neither direction showed an incompatible type.
+
+Trace unresolved inputs to first forced nodes after the 393 decisions,
+deduplicating by app and node within each target. Of 714 targets without
+a local stop, 125 reached only reviews, 297 reviews and external contracts,
+147 reviews and slots, 10 all three, 85 only slots, 49 only external
+contracts and one no forced leaf. Of 194 external leaves, 67 recur and
+one reaches 24 targets. This is overlap, not a gain estimate. No change
+to original 1300/1028/262 or fixed 1343/1071/266.
