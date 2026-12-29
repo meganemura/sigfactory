@@ -62,16 +62,16 @@ jobs:
         with:
           repository: meganemura/tydy
           path: editor-loads
-          ref: a7727d521b9075ead35846cef5ee441ea299007b
+          ref: 7baa95014eaba73a1feb7cd07874eca45e6ca9f2
           persist-credentials: false
       - run: BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle install --quiet
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: meganemura/tydy
-          path: editor-scopes
-          ref: 15b1f110342ef15b6c7e84b74907c3346a3c1dd5
+          path: editor-hooks
+          ref: aa75e4576abb3715f66fab2661ee65630bc0fbbf
           persist-credentials: false
-      - run: BUNDLE_GEMFILE="$PWD/editor-scopes/Gemfile" bundle install --quiet
+      - run: BUNDLE_GEMFILE="$PWD/editor-hooks/Gemfile" bundle install --quiet
       - name: Measure the installed gem and retain only aggregate counts
         run: |
           source_dir=verification/targets/$TARGET
@@ -95,13 +95,17 @@ jobs:
         run: |
           source "$RUNNER_TEMP/app.env"
           out=()
-          for version in loads; do
+          for version in pinned hooks loads; do
             dest="$RUNNER_TEMP/$version"
             mkdir -p "$dest"
 
             ruby verification/targets/renamable.rb "$RUNNER_TEMP/rename" "$dest" --tydy "$PWD/editor-$version" > "$dest.log" 2>&1
             out+=("$dest")
-            BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle exec ruby -I"$PWD/editor-loads/lib" verification/targets/nil_counts.rb "$RUNNER_TEMP/rename/checked" "$dest/calls.json" "$dest/counts.json" > "$dest/analysis.log" 2>&1
+            if [[ "$version" == loads ]]; then
+  BUNDLE_GEMFILE="$PWD/editor-loads/Gemfile" bundle exec ruby -I"$PWD/editor-loads/lib" verification/targets/nil_counts.rb "$RUNNER_TEMP/rename/checked" "$dest/calls.json" "$dest/counts.json" > "$dest/analysis.log" 2>&1
+            else
+              echo "{}" > "$dest/counts.json"
+            fi
             ruby verification/targets/rename_counts.rb "$RUNNER_TEMP/rename" "$RUNNER_TEMP/$TARGET.json" "${out[@]}" 2>"$RUNNER_TEMP/counts.log"
             echo "$version completed"
           done
