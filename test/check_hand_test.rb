@@ -396,6 +396,12 @@ class CheckHandTest < Minitest::Test
       CheckHand.stub_inputs(call.arguments.arguments)
     end
     assert_equal inputs.call(%q[tag('box', 16)]), inputs.call(%q[tag("box", 0x10)])
+    refute_nil inputs.call("tag(1.25)")
+    assert_equal inputs.call("tag(1.25)"), inputs.call("tag(1.250)")
+    refute_equal inputs.call("tag(1.25)"), inputs.call("tag(1.5)")
+    refute_equal inputs.call("tag(rate: 1.25)"), inputs.call("tag(rate: 1.5)")
+    refute_equal inputs.call("tag(1.0)"), inputs.call("tag(1)")
+    assert_nil inputs.call("tag(1e999)")
     refute_equal inputs.call("tag(false)"), inputs.call("tag(nil)")
     refute_equal inputs.call("tag(true)"), inputs.call("tag(false)")
     refute_equal inputs.call('tag("16")'), inputs.call("tag(16)")

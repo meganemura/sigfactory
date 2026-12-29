@@ -1495,22 +1495,26 @@ module CheckHand
   def stub_input(node)
     case node
     when Prism::StringNode, Prism::SymbolNode then [node.type, node.unescaped]
-    when Prism::IntegerNode then [node.type, node.value]
+    when Prism::IntegerNode, Prism::FloatNode then [node.type, node.value]
     else [node.type]
     end
+  end
+
+  def fixed_stub_input?(node)
+    stub_literal?(node) || (node.is_a?(Prism::FloatNode) && node.value.finite?)
   end
 
   # Keep positional arguments in order. Match keyword hashes
   # by key. Reject duplicate keys, implicit values and splats.
   def stub_inputs(nodes)
     nodes.map do |node|
-      next stub_input(node) if stub_literal?(node)
+      next stub_input(node) if fixed_stub_input?(node)
       return unless node.is_a?(Prism::KeywordHashNode)
 
       node.elements.each_with_object({}) do |pair, keywords|
         return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
         name = pair.key.unescaped
-        return if keywords.key?(name) || !stub_literal?(pair.value)
+        return if keywords.key?(name) || !fixed_stub_input?(pair.value)
 
         keywords[name] = stub_input(pair.value)
       end
