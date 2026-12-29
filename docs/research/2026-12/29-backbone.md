@@ -1044,3 +1044,66 @@ Next, inspect the interval from the guard assignment to the field read.
 Separate visible writes, calls with a visible body and unresolved
 effects. Does any path retain the truthiness result without assuming
 that every intervening call preserves the field?
+
+## Which effects remain between the check and the field read?
+
+Use the same four private roots.
+
+```sh
+ruby -Ilib "$b/field_effects.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Assume ordinary negation. Start on the right of the first OR after
+assignment. Count only predicates of intervening if statements whose
+taken arms end in return. For the final call include earlier receiver
+and argument expressions. The invocation consuming the field comes
+after the read. Count syntax occurrences, including nested calls that
+might be skipped. No explicit second write to the field passed the
+initial gate filter.
+
+Each of six first guards sends to the field. Each name matched two
+lexical instance definitions. None of the twelve candidate occurrences
+showed a direct write of the same field name, but all contained calls.
+This gives no dispatch, alias or callback guarantee. Three intervals
+also include five later guards. Dropping their return arms leaves 13
+calls in the predicates. Eight have unresolved receivers, four have
+no lexical destination body and one sends to the field. The final
+prefixes contain six constant reads and six symbols. Constant lookup
+can involve loading or missing-constant handling.
+
+| Assumed to preserve truthiness | Reads retained | OR positions excluding nil |
+|---|---:|---:|
+| No opaque effects | 0 | 0 |
+| Final prefix | 0 | 0 |
+| Prefix and first guard | 3 | 0 |
+| Prefix and all guards | 6 | 1 |
+
+The first row grants no preservation premise to opaque operations.
+The checks deliberately leave an unmodeled phase free. Across all
+four comparisons the exact type counts are (a,b,c,d) = (0,0,2,0).
+These are sufficient premises for the tested abstraction. A later
+write can restore truthiness even if an earlier predicate clears it.
+
+### Can a guard safely change the field?
+
+Let a guard row contain its stop flag and post-state. Join rows with
+stop false to a relation from that state to the later read. The read
+is fixed at T iff this join is nonempty and every surviving read is T.
+For truthiness alone, require the final labels to exclude nil and
+false. A write on a stopping path imposes no condition. For example,
+a stopping predicate may set nil while a continuing one sets Integer.
+An identity suffix preserves Integer. Permitting the continuing
+transition to end at nil introduces an alternative.
+
+Exhaust 64 guard relations and 512 suffix relations over nil, Integer
+and String. With the forward baseline forgetting the stop flag, counts
+are (3048,3456,20432,5832 empty). All 3456 extras survive a fresh
+stopping state and lose fixation when a reachable suffix admits a
+fresh output. Filtering the flag before forward propagation matches
+the complete join in every case, giving (6504,0,20432,5832 empty).
+The gap here is entirely due to dropping the stop flag.
+
+Next, test whether two later checks of the same state produce a
+correlation missed even after filtering each stop flag. Compare a
+preserved snapshot with a reread after an unknown callback.
