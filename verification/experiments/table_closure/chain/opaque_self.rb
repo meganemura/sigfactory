@@ -21,6 +21,7 @@ module Chain
       rows = hosts.map { |host| FieldLookup.first(@table,[*host,name]) }
       return :unknown unless rows.all? { |kind,_,info| %i[app gem].include?(kind) && info.last == name }
       return :divergent if rows.uniq.size > 1
+      yield rows.first if block_given?
       hosts.one? ? :one : :shared
     end
 

@@ -37,7 +37,7 @@ module Chain
       end
       groups = Hash.new { |h,k| h[k] = Set.new }
       shared = Hash.new { |h,k| h[k] = Set.new }
-      ResidualOrigins.report(data,projects) do |i,id,edges,known,independent|
+      ResidualOrigins.report(data,projects) do |i,id,edges,known,independent,raw|
         sends = edges.select { |e| ResidualBoundaries.family(e.last) == :send }
         next if sends.empty?
         calls = sends.map do |key,j,_|
@@ -54,7 +54,7 @@ module Chain
         end
         kind = %i[unmapped absent opaque multiple single].find { |s| states.include?(s) }
         groups[kind] << [i,id]
-        yield i,id,calls,indexes[i],kind,scans[i],known,independent if block_given?
+        yield i,id,calls,indexes[i],kind,scans[i],known,independent,raw if block_given?
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |k,ids| p [k,CohortCurve.counts(ids,masks)] }

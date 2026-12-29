@@ -6555,3 +6555,15 @@ Two targets exposed different implementations, 17 lacked hosts and 72 had
 unresolved lookups. Unknown takes priority over disagreement. Recorded hosts
 do not exhaust possible receivers (including rebound self and late extensions).
 No confirmations waived. Next trace first-method return evidence for the 79.
+
+### 363 — First return evidence on 79 continued self chains
+
+Join the first recorded implementation on each continued path to the
+projected graph by owner, side and method name. No product types enter this
+join. Of 79 targets, 38/36/23 have open application returns without literal
+anchors, 4/4/2 have open returns with one propagated literal candidate and
+34 have no corresponding row (22/22/14 gem, 12/12/5 application). Three
+targets have mixed states. None of the homogeneous groups has a structurally
+closed first result. A candidate can coexist with leaks. The 63 distinct
+application-indexed owner/side/name keys support at most four targets each.
+No credit. End this three-round investigation and move to constant receivers.

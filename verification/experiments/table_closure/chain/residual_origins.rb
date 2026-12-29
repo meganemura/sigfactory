@@ -34,7 +34,7 @@ module Chain
         groups[key] << [i,id]
         sizes[roots.size] += 1
         singleton[[i,roots.first]] += 1 if roots.one?
-        yield i,id,roots,known,independent if block_given?
+        yield i,id,roots,known,independent,raw if block_given?
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.sort_by { |_,ids| -ids.size }.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }
