@@ -1,8 +1,12 @@
-import DeriveArgument
+import DeriveLibrary
 
 open Lean Sigfactory.CoreRuby Sigfactory.CoreRubyCheck
 
 def answers (j : Json) : Except String Json := do
+  if let .ok key := j.getObjValAs? String "signatureKey" then
+    let e ← parseExpr (← j.getObjVal? "expr")
+    let gamma ← parseHypotheses j
+    return toJson (Chain.writeLibrary gamma key .int e)
   if let .ok args := j.getObjVal? "argumentInventory" then
     let exprs ← (← args.getArr?).mapM parseExpr
     return toJson (Chain.writeArgument exprs.toList)

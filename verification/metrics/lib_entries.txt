@@ -17,6 +17,7 @@ PatchLeaks inference/review_evidence.rb
 PlanReader semantics/argument_inventory.rb
 PlanReader semantics/compare_arguments.rb
 PlanReader semantics/compare_derived.rb
+PlanReader semantics/compare_library.rb
 PlanReader semantics/control_derived.rb
 PremiseRoots inference/review_evidence.rb
 Receivers contracts/shipped.rb

@@ -217,3 +217,14 @@ explicit receiver that has just one required positional parameter and no
 other parameter, including duplicate names. A missing direct send does
 not establish that there is no caller. These counts do not measure all
 application parameters or compare against signature files.
+
+### Conditional library results
+
+`bundle exec ruby verification/semantics/compare_library.rb` checks a
+synthetic Integer result on external calls. The result key represents a
+resolved application of a signature at a locked version. It must match
+the call and belong to the named assumptions. A frame guarantee alone
+does not constrain the result. The Lean theorem assumes the contract
+holds for the library step. It does not establish how the signature was
+chosen or verify a gem implementation. This experiment writes no types
+to an application.
