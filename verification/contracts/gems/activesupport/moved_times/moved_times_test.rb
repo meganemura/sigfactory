@@ -16,6 +16,12 @@ class MovedTimesTest < Minitest::Test
 
   def sent = Contracts::MovedTimes.answers.to_h { [_1.fetch(:method), _1] }
 
+  def test_zoned_moves_guard_the_stored_zone
+    %w[+ since in ago advance in_time_zone].each do |name|
+      assert_includes given.fetch("#{ZONED}##{name}").fetch(:variables), "@time_zone"
+    end
+  end
+
   def test_the_types
     assert_equal ["(untyped) -> ::ActiveSupport::TimeWithZone"] * 5, given.values_at(*%w[+ since in ago advance].map { "#{ZONED}##{_1}" }).map { _1.fetch(:type) }
     assert_equal ["() -> ::Time", "() -> ::Time", "(?untyped) -> ::Time", "() -> ::Float"],

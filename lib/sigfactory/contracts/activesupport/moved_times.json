@@ -276,14 +276,15 @@
           },
           "variables": [
             "@time",
-            "@utc"
+            "@utc",
+            "@time_zone"
           ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -568,14 +569,15 @@
           },
           "variables": [
             "@time",
-            "@utc"
+            "@utc",
+            "@time_zone"
           ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -875,14 +877,15 @@
           },
           "variables": [
             "@time",
-            "@utc"
+            "@utc",
+            "@time_zone"
           ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -1169,7 +1172,8 @@
           },
           "variables": [
             "@time",
-            "@utc"
+            "@utc",
+            "@time_zone"
           ],
           "alias_of": "+"
         }
@@ -1177,7 +1181,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -1409,14 +1413,15 @@
           },
           "variables": [
             "@time",
-            "@utc"
+            "@utc",
+            "@time_zone"
           ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -1703,7 +1708,8 @@
           },
           "variables": [
             "@time",
-            "@utc"
+            "@utc",
+            "@time_zone"
           ],
           "alias_of": "+"
         }
@@ -1711,7 +1717,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -2002,7 +2008,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -2395,7 +2401,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -2822,7 +2828,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -3222,7 +3228,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -3649,7 +3655,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -3936,7 +3942,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -4240,7 +4246,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -4537,7 +4543,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -4841,7 +4847,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -5134,7 +5140,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -5528,7 +5534,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -5841,7 +5847,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -6165,7 +6171,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -6451,7 +6457,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -6754,7 +6760,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -7050,7 +7056,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -7353,7 +7359,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -7551,7 +7557,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -7749,7 +7755,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -8041,7 +8047,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -8434,7 +8440,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -8746,7 +8752,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -9069,7 +9075,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -9284,7 +9290,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -9500,7 +9506,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -9916,7 +9922,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -10281,7 +10287,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -10496,7 +10502,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -10809,7 +10815,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -11007,7 +11013,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -11205,7 +11211,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -11406,7 +11412,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -11621,7 +11627,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -12036,7 +12042,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -12488,7 +12494,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -12686,7 +12692,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -12884,7 +12890,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -13085,7 +13091,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -13300,7 +13306,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -13715,7 +13721,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -14079,7 +14085,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -14277,7 +14283,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -14606,7 +14612,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -14804,7 +14810,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -15002,7 +15008,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -15200,7 +15206,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -15398,7 +15404,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -15596,7 +15602,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -15794,7 +15800,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -15915,7 +15921,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -16069,7 +16075,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -16234,7 +16240,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -16525,7 +16531,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -16918,7 +16924,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -17345,7 +17351,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -17745,7 +17751,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -18172,7 +18178,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -18338,7 +18344,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -18504,7 +18510,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -18670,7 +18676,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -18957,7 +18963,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -19261,7 +19267,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -19558,7 +19564,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -19862,7 +19868,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -20028,7 +20034,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -20194,7 +20200,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -20360,7 +20366,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -20653,7 +20659,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -21047,7 +21053,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -21360,7 +21366,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -21684,7 +21690,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -21850,7 +21856,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -22016,7 +22022,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -22182,7 +22188,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -22348,7 +22354,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -22513,7 +22519,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -22678,7 +22684,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -22843,7 +22849,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -23129,7 +23135,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -23432,7 +23438,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -23728,7 +23734,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -24031,7 +24037,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -24185,7 +24191,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -24383,7 +24389,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -24581,7 +24587,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -24746,7 +24752,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -24911,7 +24917,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -25076,7 +25082,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -25368,7 +25374,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -25761,7 +25767,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -26073,7 +26079,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -26396,7 +26402,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -26551,7 +26557,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -26766,7 +26772,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -26982,7 +26988,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -27398,7 +27404,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -27763,7 +27769,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -27978,7 +27984,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -28144,7 +28150,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -28309,7 +28315,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -28475,7 +28481,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -28788,7 +28794,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -28986,7 +28992,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -29184,7 +29190,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -29349,7 +29355,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -29514,7 +29520,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -29715,7 +29721,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -29930,7 +29936,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -30345,7 +30351,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -30797,7 +30803,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -30962,7 +30968,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -31128,7 +31134,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -31326,7 +31332,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -31524,7 +31530,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -31689,7 +31695,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -31854,7 +31860,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -32055,7 +32061,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -32270,7 +32276,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -32685,7 +32691,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -33049,7 +33055,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -33214,7 +33220,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -33412,7 +33418,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -33488,7 +33494,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -33575,7 +33581,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -33729,7 +33735,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -34058,7 +34064,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -34256,7 +34262,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -34454,7 +34460,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -34652,7 +34658,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -34850,7 +34856,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -35048,7 +35054,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -35246,7 +35252,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time",
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time",
         "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
@@ -35330,7 +35336,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35413,7 +35419,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35496,7 +35502,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35579,7 +35585,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35662,7 +35668,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35745,7 +35751,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35828,7 +35834,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35911,7 +35917,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -35994,7 +36000,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36077,7 +36083,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36160,7 +36166,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36243,7 +36249,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36326,7 +36332,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36409,7 +36415,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36492,7 +36498,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36575,7 +36581,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36658,7 +36664,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36741,7 +36747,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36824,7 +36830,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36907,7 +36913,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -36990,7 +36996,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37073,7 +37079,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37156,7 +37162,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37239,7 +37245,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37322,7 +37328,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37405,7 +37411,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37488,7 +37494,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37571,7 +37577,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37654,7 +37660,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37737,7 +37743,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37820,7 +37826,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37903,7 +37909,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -37986,7 +37992,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38069,7 +38075,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38152,7 +38158,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38235,7 +38241,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38318,7 +38324,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38401,7 +38407,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38484,7 +38490,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38567,7 +38573,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38650,7 +38656,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38733,7 +38739,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38816,7 +38822,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38899,7 +38905,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -38982,7 +38988,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39065,7 +39071,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39148,7 +39154,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39231,7 +39237,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39314,7 +39320,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39397,7 +39403,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39480,7 +39486,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39563,7 +39569,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39646,7 +39652,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39729,7 +39735,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39812,7 +39818,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39895,7 +39901,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -39978,7 +39984,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40061,7 +40067,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40144,7 +40150,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40227,7 +40233,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40310,7 +40316,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40393,7 +40399,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40476,7 +40482,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40559,7 +40565,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40642,7 +40648,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40725,7 +40731,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40808,7 +40814,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40891,7 +40897,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -40974,7 +40980,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41057,7 +41063,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41140,7 +41146,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41223,7 +41229,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41306,7 +41312,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41389,7 +41395,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41472,7 +41478,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],
@@ -41555,7 +41561,7 @@
         }
       ],
       "assumed": [
-        "an ActiveSupport::TimeWithZone made with no zone raises when it is read or printed, so an app holds none. A sum with one gives a plain Time"
+        "every ActiveSupport::TimeWithZone used for a move holds a time zone. A supplied period can make a zoneless value readable even though adding seconds gives a plain Time"
       ],
       "string_ids": false,
       "forwards": [],

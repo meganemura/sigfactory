@@ -1,0 +1,1 @@
+- Check writes to the stored time zone before typing moves on ActiveSupport::TimeWithZone.
