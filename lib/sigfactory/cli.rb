@@ -2476,6 +2476,7 @@ module Sigfactory
       settled = [] #: Array[HandedNils::Taken]
       # The type holds the nil of an `Array#first` whatever the Steepfile says.
       project.returning_nil(true)
+      project.asking(true)
       NILS_BEHIND.times do
         now = settled_at_callers(project, facts, files, waiting, settled)
         settled += now
@@ -2483,6 +2484,7 @@ module Sigfactory
         break if now.empty? || waiting.none?(&:refused)
       end
       project.returning_nil(false)
+      project.asking(false)
       @said, @said_anew, @left_to_tests = kept
       project.saying_anew(@said_anew)
       settled = settled.select(&:refused)

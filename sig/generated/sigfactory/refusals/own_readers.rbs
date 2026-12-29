@@ -21,6 +21,10 @@ module Sigfactory
   # self in the class and the ones below it. Guarded then reads the test and
   # the action as one, and the checker says what is left of its refusals.
   #
+  # A question that a class writes about such a value alone, as
+  # `def signed_in? = current_customer.present?`, is written out where it is
+  # called, so `redirect_to login_path unless signed_in?` is that test too.
+  #
   # `attr_reader :current_customer` is such a reader too. The name has to be
   # that one's: no other def, `attr_reader`, `delegate`, association, or alias
   # may answer it. One straight in the body of a class that is neither above
@@ -49,6 +53,9 @@ module Sigfactory
       def members: () -> [ :classes, :attribute ]
     end
 
+    # The questions that say only whether a value is there.
+    ASKS: Array[Symbol]
+
     # Each file's places, as FilteredLists gives them. variables are the
     # owner and the name of each one that may hold nil, and others the texts
     # that the check leaves out.
@@ -57,6 +64,27 @@ module Sigfactory
     # @rbs variables: Array[[String, String]]
     # : (Hash[String, String], Hash[String, String], Array[[String, String]]) -> Hash[String, Array[FilteredLists::place]]
     def self.edits: (Hash[String, String], Hash[String, String], Array[[ String, String ]]) -> Hash[String, Array[FilteredLists::place]]
+
+    # Writes the text over each call of the name on an object of the class.
+    # @rbs code: Assigned::Code
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs text: String
+    # @rbs found: Hash[String, Array[FilteredLists::place]]
+    # : (Assigned::Code, String, Symbol, String, Hash[String, Array[FilteredLists::place]]) -> void
+    def self.over: (Assigned::Code, String, Symbol, String, Hash[String, Array[FilteredLists::place]]) -> void
+
+    # What the def asks of the variable, where that is all it does, or nil.
+    # @rbs node: Prism::DefNode
+    # @rbs readers: Array[Symbol]
+    # @rbs variable: String
+    # : (Prism::DefNode, Array[Symbol], String) -> String?
+    def self.question: (Prism::DefNode, Array[Symbol], String) -> String?
+
+    # The `!`s in front of a node, and what stands behind them.
+    # @rbs node: Prism::node?
+    # : (Prism::node?) -> [String, Prism::node?]
+    def self.negated: (Prism::node?) -> [ String, Prism::node? ]
 
     # Whether the def gives the variable, and writes it only while it is nil.
     # @rbs node: Prism::DefNode

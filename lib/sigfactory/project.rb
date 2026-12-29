@@ -391,6 +391,7 @@ module Sigfactory
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @pages: Array[Templates::Read]
+    # @rbs @asking: bool?
     # @rbs @pages_as_files: bool
     # @rbs @moved: Set[Diagnostic]
     # @rbs @view_locals: Hash[String, Array[String]]
@@ -1555,9 +1556,19 @@ module Sigfactory
         read = template.with(text: noted_text(template.checked))
         written = Templates.written(read, Inputs.text(File.join(@root, template.path)), diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
         @moved << diagnostic if written == :file
-        written != :handler
+        # A call that a pass wrote to ask the checker something stands in no
+        # line of the page (HandedNils).
+        written != :handler || @asking == true
       end
       @pages_as_files ? own : placed_in_templates(own)
+    end
+
+    # Whether what the checker says of a page counts where the page does not
+    # write the name.
+    # @rbs on: bool
+    #: (bool) -> void
+    def asking(on)
+      @asking = on
     end
 
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]

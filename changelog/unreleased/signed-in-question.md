@@ -1,0 +1,2 @@
+- Follow a question about a reader, as `redirect_to login_path unless signed_in?` with `def signed_in? = current_customer.present?`: the actions behind it no longer have `current_customer.orders` refused for a nil.
+- Follow `@orders.empty?` into its `else` whatever the other branch does, and a value that a page asked about before it hands it to a helper.
