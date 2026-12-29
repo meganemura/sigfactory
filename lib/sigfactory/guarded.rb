@@ -1178,7 +1178,40 @@ module Sigfactory
         return action_type(page.action, page.found, writes) unless index
 
         write = parts.fetch(index)
+        # A return in front of the write leaves the page what came earlier.
+        ahead = parts.take(index)
+        return if page.ends && early?([*ahead, write]) && (ahead.any? { clears?(page.owner, _1) } || given?(page.controller))
+
         written_type(page.found, write, writes) if page.calls.all? { _1.location.start_offset > write.location.end_offset }
+      end
+
+      # Whether the statements hold a return that may leave the action with
+      # nothing rendered, so that Rails renders its page there. Four forms
+      # show that the action has answered, and every other one counts: more
+      # of them would only spare a finding, and each is a way to miss one.
+      # `@code.defines?` keeps out a `head` or `performed?` of the app's own.
+      #: (Array[Prism::Node]) -> bool
+      def early?(statements)
+        statements.each_with_index.any? do |node, at|
+          next !answers?(node.arguments&.arguments&.first) && !(at.positive? && answers?(statements[at - 1])) if node.is_a?(Prism::ReturnNode)
+          next early?([node.left]) || (!answers?(node.left) && early?([node.right])) if node.is_a?(Prism::AndNode)
+          next early?(node.compact_child_nodes - [node.statements].compact) if node.is_a?(Prism::IfNode) && own_call?(node.predicate, %i[performed?])
+
+          early?(node.is_a?(Prism::StatementsNode) ? node.body : node.compact_child_nodes)
+        end
+      end
+
+      #: (Prism::Node?) -> bool
+      def answers?(node) = own_call?(node, Assigned::HALTS - Assigned::ENDS)
+
+      #: (Prism::Node?, Enumerable[Symbol]) -> bool
+      def own_call?(node, names) = node.is_a?(Prism::CallNode) && node.receiver.nil? && names.include?(node.name) && !@code.defines?(node.name)
+
+      # Whether a callback of the controller may give the variable a value.
+      #: (String) -> bool
+      def given?(controller)
+        host = @controllers.find { _1.name == controller } or return true
+        host.callbacks.any? { (name = _1.method) ? writes?(controller, name.to_sym) : !harmless?(host) }
       end
 
       #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
