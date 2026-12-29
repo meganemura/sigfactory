@@ -6370,3 +6370,13 @@ Two have other parameter forms and one has mixed combinations.
 The largest groups by message are each (18), tap (11) and map (5).
 The position alone cannot establish yielded values, destructuring
 or receiver identity. No credit. Defer individual messages.
+
+### 348. Container origins without other open input kinds
+
+Run residual_containers.rb with four pairs. The 52 targets have
+only hash (30) or only array (22) open edges. Recursing through keys
+and values in priority order gives calls 22/22/5, other unknown
+expressions 8/8/0, empty containers 20/20/4, literal-shaped leaves
+only 2/2/0. The outer construction does not establish element types
+after mutation or prove every alternative of the destination. Defer
+the two. No credit.
