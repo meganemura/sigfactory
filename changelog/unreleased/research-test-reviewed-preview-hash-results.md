@@ -1,0 +1,1 @@
+- Draft checks compare literal stub hash keys and values with the declared hash type, accounting for overwritten keys.

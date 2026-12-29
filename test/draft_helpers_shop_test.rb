@@ -614,6 +614,28 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 1, elements.size, elements.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*Array\[String\]/, elements.first)
         assert_empty check.call(%w[Symbol Integer bool Array[String?]], saved: "before")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "returns a nil value" do
+              allow(ParcelProbe).to receive(:label).and_return({ state: nil })
+              ParcelProbe.label
+            end
+            it "returns a string key" do
+              allow(ParcelProbe).to receive(:label).and_return({ "state" => "paid" })
+              ParcelProbe.label
+            end
+            it "returns a matching entry" do
+              allow(ParcelProbe).to receive(:label).and_return({ state: "paid" })
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        entries = check.call(["Symbol", "Integer", "bool", "Hash[Symbol, String]"])
+        assert_equal 2, entries.size, entries.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*Hash\[Symbol, String\]/, entries.first)
+        assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*String.*Hash\[Symbol, String\]/, entries.last)
+        assert_empty check.call(["Symbol", "Integer", "bool", "Hash[Symbol | String, String?]"])
       end
     end
   end
