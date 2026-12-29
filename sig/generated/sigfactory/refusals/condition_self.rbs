@@ -108,8 +108,13 @@ module Sigfactory
     # in the body of a class or in a method of the class.
     # @rbs node: Prism::Node
     # @rbs found: Array[Condition]
-    # : (Prism::Node, Array[Condition]) -> void
-    def find: (Prism::Node, Array[Condition]) -> void
+    # : (Prism::Node, Array[Condition], ?Symbol?) -> void
+    def find: (Prism::Node, Array[Condition], ?Symbol?) -> void
+
+    # A custom default can explicitly run a keyword on a fresh instance.
+    # Calling the proc directly would preserve its original receiver.
+    # : (Prism::DefNode) -> Symbol?
+    def executed_keyword: (Prism::DefNode) -> Symbol?
 
     # @rbs node: Prism::Node
     # @rbs given: bool -- whether a lambda with a parameter counts

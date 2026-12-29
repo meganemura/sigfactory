@@ -178,6 +178,13 @@ module Sigfactory
       called = name(row) or return
       return unless node.is_a?(Prism::CallNode) && node.name.to_s == called
 
+      # In an inclusion hook the controller receives helper itself.
+      # Let the same host check decide both the macro and its body.
+      if node.name == :helper && !node.receiver && (block = node.block).is_a?(Prism::BlockNode) && host_hook?(way) && made([*way, block])
+        @gone << row
+        return
+      end
+
       own = node.receiver
       if own.nil? || own.is_a?(Prism::SelfNode)
         on_self(row, called, way)
@@ -204,6 +211,21 @@ module Sigfactory
       if names.include?(called) || one.open then @gone << row
       elsif one.above then @noted << [row, one, held]
       end
+    end
+
+    # A module can install helpers through the host Ruby passes to included.
+    #: (Array[Prism::Node]) -> bool
+    def host_hook?(way)
+      hook = way.filter_map { _1 if _1.is_a?(Prism::DefNode) }.last
+      return false unless hook && hook.receiver.is_a?(Prism::SelfNode) && %i[included prepended].include?(hook.name)
+      parameter = hook.parameters&.requireds&.first
+      return false unless parameter.is_a?(Prism::RequiredParameterNode)
+      body = hook.body
+      return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      call = body.body.first
+      call.is_a?(Prism::CallNode) && way.include?(call) && %i[class_eval module_eval].include?(call.name) &&
+        (host = call.receiver).is_a?(Prism::LocalVariableReadNode) && host.name == parameter.name
     end
 
     # The innermost block of a class with no name around a place, nil where
@@ -235,7 +257,8 @@ module Sigfactory
           end
           around = names.join("::")
           if call.name == :helper && !@controllers.include?(around)
-            return unless @concerns.include?(around) && way.first(index).any? do |outer|
+            return unless @concerns.include?(around)
+            return unless host_hook?(way.first(index)) || way.first(index).any? do |outer|
               outer.is_a?(Prism::CallNode) && outer.receiver.nil? && %i[included prepended].include?(outer.name)
             end
           end

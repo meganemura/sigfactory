@@ -46,6 +46,9 @@ class ConditionSelfTest < Minitest::Test
   end
 
   def test_a_mailer_runs_the_lambdas_of_its_defaults
+    custom = "class Pages; def self.default(from:) = new.instance_exec(&from); def self.preview; default from: -> { «sender» }; end; end"
+    assert_includes condition(custom).first.written, "::Pages.new.instance_exec"
+    assert_nil condition(custom.sub("new.instance_exec(&from)", "from.call")).first.written
     assert_nil condition("default from: -> { «sender» }\n").first.written
     assert_equal "default from: -> {::Pages.new.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n", mailers: Set["::Pages"]).first.written
     assert_equal "default from: ->(mail) {::Pages.new.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n", mailers: Set["::Pages"]).first.written

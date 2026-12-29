@@ -160,8 +160,15 @@ module Sigfactory
     # in the body of a class or in a method of the class.
     # @rbs node: Prism::Node
     # @rbs found: Array[Condition]
-    #: (Prism::Node, Array[Condition]) -> void
-    def find(node, found)
+    #: (Prism::Node, Array[Condition], ?Symbol?) -> void
+    def find(node, found, executed = nil)
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        executed = nil
+        if (body = node.body).is_a?(Prism::StatementsNode)
+          definitions = body.body.filter_map { _1 if _1.is_a?(Prism::DefNode) }.select { _1.name == DEFAULTS && _1.receiver.is_a?(Prism::SelfNode) }
+          executed = executed_keyword(definitions.fetch(0)) if definitions.one?
+        end
+      end
       return if node.is_a?(Prism::DefNode) && !node.receiver.is_a?(Prism::SelfNode)
 
       if (node.is_a?(Prism::CallNode) && node.receiver.nil?) || node.is_a?(Prism::SuperNode)
@@ -176,12 +183,27 @@ module Sigfactory
             next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
 
             handler = name == DEFAULTS || handlers&.include?(key.unescaped) || false
-            condition = condition_of(pair.value, handler, name == DEFAULTS) if handler || CONDITIONS.include?(key.unescaped)
+            condition = condition_of(pair.value, handler, name == DEFAULTS && key.unescaped != executed.to_s) if handler || CONDITIONS.include?(key.unescaped)
             found << condition if condition
           end
         end
       end
-      node.compact_child_nodes.each { find(_1, found) }
+      node.compact_child_nodes.each { find(_1, found, executed) }
+    end
+
+    # A custom default can explicitly run a keyword on a fresh instance.
+    # Calling the proc directly would preserve its original receiver.
+    #: (Prism::DefNode) -> Symbol?
+    def executed_keyword(definition)
+      body = definition.body
+      return unless body.is_a?(Prism::StatementsNode) && body.body.one?
+      call = body.body.first
+      return unless call.is_a?(Prism::CallNode) && call.name == :instance_exec
+      owner = call.receiver
+      return unless owner.is_a?(Prism::CallNode) && owner.name == :new && !owner.receiver && !owner.block
+      return unless (block = call.block).is_a?(Prism::BlockArgumentNode) && (read = block.expression).is_a?(Prism::LocalVariableReadNode)
+
+      read.name if definition.parameters&.keywords&.any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
     end
 
     # @rbs node: Prism::Node

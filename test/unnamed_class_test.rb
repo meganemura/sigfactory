@@ -82,8 +82,19 @@ class UnnamedClassTest < Minitest::Test
         end
       end
     end
+    module InstalledLinks
+      def self.included(base)
+        base.class_eval do
+          helper do
+            def installed_link = link_to("notes", "/")
+            def broken_link = link_two("notes", "/") # raises
+          end
+        end
+      end
+    end
     class NotesController < ApplicationController
       include NotesLinks
+      include InstalledLinks
       helper do
         def heading(text) = tag.h1(strong(text))
         def strong(text) = link_to(text, "/")

@@ -139,6 +139,10 @@ module Sigfactory
     # : (Diagnostic, String, Array[Prism::Node]) -> void
     def on_self: (Diagnostic, String, Array[Prism::Node]) -> void
 
+    # A module can install helpers through the host Ruby passes to included.
+    # : (Array[Prism::Node]) -> bool
+    def host_hook?: (Array[Prism::Node]) -> bool
+
     # The innermost block of a class with no name around a place, nil where
     # another class or another self stands between.
     # @rbs way: Array[Prism::Node]
