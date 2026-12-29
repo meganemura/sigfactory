@@ -53,12 +53,15 @@ class ShortCircuit
       literal = Arguments::LITERALS[node.type]
       return [[literal, env]] if literal
       key = @guards.guard(node)
-      return @domain.map { [_1, env] } unless share && key.is_a?(Symbol)
+      return opaque_paths(node, env) unless key.is_a?(Symbol)
+      return @domain.map { [_1, env] } unless share
       @reused = true if env.key?(key)
       return [[env.fetch(key), env]] if env.key?(key)
       @domain.map { [_1, env.merge(key => _1)] }
     end
   end
+
+  def opaque_paths(_node, env) = @domain.map { [_1, env] }
 
   def repeated?(reads)
     reads.map { @guards.guard(_1) }.grep(Symbol).tally.values.any? { _1 > 1 }

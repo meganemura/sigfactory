@@ -733,3 +733,62 @@ No dispatch or purity premise has been established for Ruby.
 Next, separate the bypass cases by whether two conflicting witnesses
 remain when opaque expressions take a single common value. This tests
 which conflicts depend on independent unknowns.
+
+## Do bypass conflicts require independent opaque values?
+
+Keep the preceding six methods and 31 syntactic calls. Use a table
+with no allowed pair at the selected call. This removes the modeled
+paths that consult that call. One site is hidden inside an opaque
+expression in free mode. Its apparent bypass is an abstraction of
+the enclosing expression. No runtime avoidance is claimed.
+
+```sh
+ruby -Ilib "$b/bypass.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+For each common opaque label u let B(u) be the bypass result types
+with every opaque expression returning u. Stable locals still vary.
+A common-label conflict exists iff the union of B(u) contains two
+types. Separate a conflict inside one B(u) from one needing distinct
+choices of u. Start with the previously conflicting sites only.
+
+| Other simple calls | Within one choice | Only across choices | Fixed | Empty |
+|---|---:|---:|---:|---:|
+| Identity stress | 12 | 3 | 0 | 0 |
+| Free | 1 | 15 | 1 | 0 |
+
+For identity, eight sites conflict under every pin. Across the 105
+site and label combinations, 68 conflict, 30 are singleton and seven
+empty. For free calls the 119 combinations split into 5, 94 and 20.
+For the common-label bypass comparison (a,b,c,d) is (0,0,15,0) and
+(0,1,16,0) respectively. The nil singleton survives a fresh label
+but restoring the call paths gives different results across pins.
+
+For whole methods the independent baseline is (0,0,6,0) in both
+modes. Artificial sharing gives (0,1,5,0) in each. The bool result
+survives an eighth label and grouping by syntax kind. Splitting by
+expression text instead admits all six original types in each mode.
+Even equal text would require separate evidence for equal outcomes.
+No new application type follows.
+
+### Two opaque labels suffice for this fragment
+
+For free and identity calls the evaluator only tests truthiness or
+passes an operand through. On any witness path replace every opaque
+truthy value by one truthy representative and similarly for falsey
+values. If the result comes from an opaque operand, use its original
+label as the representative of its class. This preserves both path
+and result. The reverse inclusion holds by restriction. Thus the
+union over the 21 two-label subsets recovers all independent result
+types. Checked on every selected bypass and whole method in both modes.
+This argument excludes nil-specific dispatch and arbitrary lookup.
+
+Shop shows why one label can fail. With a() ? (b() ? 1 : nil) : 2,
+a shared label forces Integer. A truthy first value and falsey second
+value admit nil. Additional Cartesian checks cover all pairs on a
+four-input conditional with short-circuit fallback.
+
+Next, test how this bound changes when a predicate can distinguish
+nil from false. Seek a minimal three-label witness and compare the
+result with the existing predicate pass on the 96 methods.
