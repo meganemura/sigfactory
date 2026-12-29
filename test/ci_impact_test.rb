@@ -33,7 +33,7 @@ class CIImpactTest < Minitest::Test
   def test_library_edits_keep_the_ordinary_cli_and_shop_checks
     paths = %w[lib/sigfactory/interfaces.rb test/reflect_test.rb]
     refute CIImpact.full_tests?(paths)
-    files = %w[test/cli_test.rb test/shop_test.rb test/reflect_test.rb]
+    files = %w[test/cli_test.rb test/init_test.rb test/shop_test.rb test/reflect_test.rb]
     assert_equal files, CIImpact.tests(paths, files, JSON.parse(File.read("test/times.json")))
   end
 
