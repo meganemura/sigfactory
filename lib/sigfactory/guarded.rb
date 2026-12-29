@@ -1519,7 +1519,10 @@ module Sigfactory
             next false unless controller.defined[action] == place
 
             # A second def on this line has its own callbacks. When the
-            # text shows no separate def, keep the possible alias.
+            # name may have been rebound (even in a subclass), the
+            # source line from Rails cannot distinguish it from an alias.
+            aliases = @strays&.aliases
+            next true if aliases && (aliases.key?(action.to_sym) || aliases.key?(nil))
             other = @code.find(controller.name, action.to_sym)&.last
             @typing || !other || other.path != found.path || other.node.location.start_line != place.line ||
               other.node.location.start_offset == found.node.location.start_offset

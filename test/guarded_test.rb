@@ -226,6 +226,22 @@ class GuardedTest < Minitest::Test
     end
   end
 
+  def test_a_subclass_can_alias_an_action_to_its_neighbor
+    defs = "def show = render(json: @parcel.label); def index = nil"
+    text = CHAINED.sub(/def show = nil.*def index = nil/m, defs)
+    line = text.lines.index { _1.include?(defs) } + 1
+    actions = %w[show index]
+    parent = PARCELS_CONTROLLER.with(actions:, defined: actions.to_h { [_1, Sigfactory::Facts::Place.new(path: "parcels.rb", line:)] })
+    child = parent.with(name: "::FeaturedController")
+    written = Set[["parcels.rb", text.lines.index { _1.include?("Parcel.first!") } + 1, "@parcel"]]
+    ["alias index show", "alias_method :index, :show"].each do |rename|
+      files = { "parcels.rb" => text, "featured.rb" => "class FeaturedController < ParcelsController; #{rename}; end" }
+      roomless = []
+      Sigfactory::Guarded.notes(files, [parent, child], VARIABLES.take(1), written:, roomless:)
+      assert_empty roomless
+    end
+  end
+
   CHAINED = <<~RUBY
     class ParcelsController < ApplicationController
       before_action :weigh, only: [:show]
