@@ -16,6 +16,9 @@ class GuardedTest < Minitest::Test
       walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
       walk.returns_to_page?(code.find("::Pages", :show).last.node.body)
     end
+    [%q{return send("h" "ead", :ok)}, %q{return send(["he","ad"].join(""), :ok)},
+     "return if send(:performed?)", "return if 1 != 1"].each { refute returns.(_1), _1 }
+    ["return if send(:unknown)", "return if 1 != 2", %q{return send(["he","ad"].join("_"), :ok)}].each { assert returns.(_1), _1 }
     ["head(:ok).tap { return }", "begin; return; ensure; head :ok; end", "return if response_body",
      "return if 2 > 3", %q{return if "x" == "y"}, "return method(:head).curry(1).call(:ok)",
      %q{return send(["he", "ad"].join, :ok)},
@@ -60,12 +63,18 @@ class GuardedTest < Minitest::Test
       code = Sigfactory::Assigned::Code.new({ "pages.rb" => source })
       found = code.find("::Pages", :show).last
       page = Sigfactory::ViewVariables::Page.new(controller: "::Pages", owner: "::Pages", action: :show, found:, calls: [], ends: true)
-      writes = found.node.body.body.grep(Prism::InstanceVariableWriteNode).map do |part|
+      statements = found.node.body.body.flat_map { _1.is_a?(Prism::IfNode) ? _1.statements.body : [_1] }
+      writes = statements.grep(Prism::InstanceVariableWriteNode).map do |part|
         type = part.value.name == :find ? "::Item" : "(::Item & ::Item::_Unsaved)"
         Sigfactory::Results::Assignment.new(owner: "::Pages", name: "@item", singleton: false, type:, within: "show", path: "pages.rb", line: part.location.start_line)
       end
       Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).page_type(page, writes)
     end
+    assert_equal "::Item", loaded.("new\n    done = performed?", "done")
+    assert_nil loaded.("new\n    done = blank?", "done")
+    assert_equal "::Item", loaded.("new\n    @item = Item.find(3) if params[:go]", "params[:go]")
+    assert_nil loaded.("new\n    @item = Item.new if params[:go]", "params[:go]")
+    assert_nil loaded.("new\n    @item = Item.find(3) if params[:go]", "params[:other]")
     assert_equal "::Item", loaded.("find(1)")
     assert_equal "::Item", loaded.("new\n    return head(:ok) if params[:go]", "params[:go]")
     assert_equal "::Item", loaded.("new\n    return head(:ok) if params[:go]", "(params[:go])")

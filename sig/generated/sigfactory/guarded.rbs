@@ -602,11 +602,28 @@ module Sigfactory
       # : (Prism::Node) -> Prism::Node
       def ungrouped_test: (Prism::Node) -> Prism::Node
 
+      # A local bound immediately before the test still has the result
+      # of performed?, or the method object about to be called. Do not
+      # substitute through a block or across intervening assignments.
+      # : (Prism::Node, Prism::Node) -> bool
+      def saved_response?: (Prism::Node, Prism::Node) -> bool
+
       # After a conditional return, a bare return under the same test
       # cannot run. Only repeat an unchanged local or a literal key of
       # Rails' params, never an arbitrary predicate or a computed key.
       # : (Prism::Node, Prism::Node) -> bool
       def same_exit?: (Prism::Node, Prism::Node) -> bool
+
+      # A write under the same guard covers that exit only when its own
+      # assignment has a type and evaluating it cannot skip the write.
+      # : (Prism::Node, Prism::Node) -> Prism::InstanceVariableWriteNode?
+      def repeated_write: (Prism::Node, Prism::Node) -> Prism::InstanceVariableWriteNode?
+
+      # : (Prism::Node, Prism::Node) -> Prism::Node?
+      def repeated_statement: (Prism::Node, Prism::Node) -> Prism::Node?
+
+      # : (Prism::Node) -> bool
+      def parameter_test?: (Prism::Node) -> bool
 
       # Only a response that runs unconditionally before the return
       # rules out the implicit page. Its arguments run before it does.
@@ -636,6 +653,14 @@ module Sigfactory
 
       # : (Prism::Node) -> bool
       def response?: (Prism::Node) -> bool
+
+      # : (Prism::Node?, Symbol) -> bool
+      def bound_response?: (Prism::Node?, Symbol) -> bool
+
+      # Follow a helper that does nothing but respond. Check the booted
+      # definition as well, since a module can override a private method.
+      # : (Symbol) -> bool
+      def response_helper?: (Symbol) -> bool
 
       # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
