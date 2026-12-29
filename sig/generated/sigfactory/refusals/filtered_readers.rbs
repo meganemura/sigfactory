@@ -18,8 +18,7 @@ module Sigfactory
   # A query for a column that is no nil says nothing of an association of the
   # name, whose row may be gone, and a `joins` or a `where.associated` of the
   # association says that the row is there. A scope that the project's texts
-  # write once stands for the query it is written with (`scopes`), and so does
-  # a method of the same text that is one such chain, called on self (`lists`).
+  # write once stands for the query it is written with (`scopes`).
   #
   # It is pure: a call, the names of the associations, and what the calls of
   # the text reach in, the places of its text and what to write there out
@@ -51,9 +50,8 @@ module Sigfactory
     # What the facts and the texts say of the models: the names of their
     # associations, the methods of each class that are Active Record's own
     # (`::Order.where`, where no class or module of the app has its own), and
-    # the query of each scope (`scopes`), the names of the columns whose
-    # `placed_at?` is Rails' own, and what the one method of a name in the
-    # text gives, with the name that the checker has for it.
+    # the query of each scope (`scopes`), and the names of the columns whose
+    # `placed_at?` is Rails' own.
     class Queries < Data
       attr_reader associations(): Set[String]
 
@@ -63,17 +61,13 @@ module Sigfactory
 
       attr_reader columns(): Set[String]
 
-      attr_reader lists(): ^(Symbol) -> [ String, Prism::CallNode ]?
+      def self.new: (Set[String] associations, Set[String] starts, Hash[Symbol, Prism::CallNode] scopes, Set[String] columns) -> instance
+                  | (associations: Set[String], starts: Set[String], scopes: Hash[Symbol, Prism::CallNode], columns: Set[String]) -> instance
 
-      def self.new: (Set[String] associations, Set[String] starts, Hash[Symbol, Prism::CallNode] scopes, Set[String] columns, ^(Symbol) -> [ String, Prism::CallNode ]? lists) -> instance
-                  | (associations: Set[String], starts: Set[String], scopes: Hash[Symbol, Prism::CallNode], columns: Set[String], lists: ^(Symbol) -> [ String, Prism::CallNode ]?) -> instance
+      def self.members: () -> [ :associations, :starts, :scopes, :columns ]
 
-      def self.members: () -> [ :associations, :starts, :scopes, :columns, :lists ]
-
-      def members: () -> [ :associations, :starts, :scopes, :columns, :lists ]
+      def members: () -> [ :associations, :starts, :scopes, :columns ]
     end
-
-    NO_LISTS: ^(Symbol) -> [ String, Prism::CallNode ]?
 
     NO_QUERIES: Queries
 
@@ -94,23 +88,6 @@ module Sigfactory
     # @rbs &defines: (String) -> bool
     # : (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
     def self.scopes: (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
-
-    # What a def gives that is a chain of calls and nothing else:
-    #
-    #     def sent = Order.placed.order(:placed_at)
-    #
-    # definitions are all that may answer the name in the project. classes says
-    # of each class of the booted app whether it ends its line: no class stands
-    # below it, and it is no model, whose macros write methods too (`scope`,
-    # `has_many`). Only a def on such a class counts, and no def on another
-    # class answers a call there.
-    # @rbs text: String
-    # @rbs path: String
-    # @rbs name: Symbol
-    # @rbs definitions: Array[Redefined::Definition]
-    # @rbs classes: Hash[String, bool]
-    # : (String, String, Symbol, Array[Redefined::Definition], Hash[String, bool]) -> [String, Prism::CallNode]?
-    def self.list: (String, String, Symbol, Array[Redefined::Definition], Hash[String, bool]) -> [ String, Prism::CallNode ]?
 
     # The one call a lambda's body holds.
     # @rbs node: Prism::Node?

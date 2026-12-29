@@ -64,55 +64,6 @@ class FilteredReadersTest < Minitest::Test
   scope :shadowed, -> { where.not(placed_at: nil) }
   RUBY
 
-  # The methods that a class writes for its lists. `patched` has a second body
-  # in a module. What a class with one below it writes counts for nothing, and
-  # neither does what a model writes, since a macro may write it again.
-  LISTS = <<~'RUBY'
-    class Lists
-      def sent = Order.where.not(placed_at: nil).order(:id)
-      def few(size) = sent.limit(size)
-      def any = Order.order(:id)
-      def patched = Order.where.not(placed_at: nil)
-      def tried
-        return Order.order(:id) if any.none?
-        Order.where.not(placed_at: nil)
-      end
-      def a = sent.map { |order| order.placed_at.to_date }
-      def b = few(3).each { |order| puts order.placed_at.to_date }
-      def c = self.sent.map(&:placed_at).map(&:to_date)
-      def d = any.map { |order| order.placed_at.to_date }
-      def f = patched.map { |order| order.placed_at.to_date }
-      def h = tried.map { |order| order.placed_at.to_date }
-      def i = sent.map { |order| order.note.upcase }
-      def j(other) = other.sent.map { |order| order.placed_at.to_dat }
-    end
-    class Wide
-      def wide = Order.where.not(placed_at: nil)
-      def e = wide.map { |order| order.placed_at.to_date }
-    end
-    class Buyer < ApplicationRecord
-      self.table_name = "customers"
-      def bought = Order.where.not(placed_at: nil)
-      def g = bought.map { |order| order.placed_at.to_date }
-    end
-  RUBY
-  OTHERS = { "narrow" => "class Narrow < Wide\nend\n", "shop_buyer" => "class ShopBuyer < Buyer\n  has_many :bought, class_name: \"Order\", foreign_key: :customer_id\nend\n", "patch" => "module Patch\n  def patched = Order.order(:id)\nend\n", "apart" => "class Apart\n  def sent = Order.order(:id)\nend\n" }.freeze
-
-  def test_a_method_that_is_such_a_chain_stands_for_it
-    Shop.require!(self)
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      { "lists" => LISTS, **OTHERS }.each { |name, text| Probe.write(dir, "app/services/#{name}.rb", text) }
-      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
-      status, out, err = Shop.sigfactory(dir, "rbs")
-      assert_equal 0, status, out + err
-      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/lists.rb")
-      lines = LISTS.lines
-      found = out.lines.grep(%r{\Aapp/services/lists\.rb}).filter_map { lines[_1[/:(\d+):/, 1].to_i - 1].to_s[/def (\w)\b/, 1] }.uniq
-      assert_equal %w[d f h i e g], found, out + err
-    end
-  end
-
   def test_what_the_filter_asked_holds_in_the_next_block
     Shop.require!(self)
     lines = (HOLDS + REFUSED).lines(chomp: true)
