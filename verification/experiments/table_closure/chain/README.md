@@ -3663,3 +3663,37 @@ all 100 reaches 1371 / 1099 / 289. Separate ceilings by shape are
 (4). Indirect definitions (14) gain 5. Tail syntax cannot establish
 a return when an earlier conditional exit supplies a different value.
 All individual groups are below 40. No grants enter the current score.
+
+### Joint effects of producer contracts and subsequent lookup
+
+Run generator_paths.rb. Relax only the receiver steps whose root is a
+contract from the specified generator family. Retain all unrelated
+checks, even on the same target. Compare with granting the result
+contract alone and then both changes together. All gains use 1296
+as the reference and are ceilings.
+
+| Family | Result alone | Checks alone | Both | Result and first step only |
+| --- | ---: | ---: | ---: | ---: |
+| Attribute | 19 | 7 | 47 | 45 |
+| Named scope | 6 | 25 | 45 | 31 |
+| Association | 1 | 6 | 33 | 23 |
+| Current attribute | 3 | 17 | 23 | 8 |
+| Together | 29 | 55 | 149 | 107 |
+
+The joint gain exceeds the sum of the two separate gains by 65.
+The 124 targets include 230 downstream review steps. Joint coverage
+is 1445 / 1166 / 307, or 1403 / 1125 / 284 for first steps alone.
+Releasing a result obligation need not help while its consumer still
+requires a check. Budget reallocation also contributes to this contrast.
+
+Run declaration_paths.rb to require one matching model, a listed
+attribute with generated owner, a named non-polymorphic association
+with destination and generated owner, or a listed singleton scope.
+This name screen does not read inferred types. It retains 34 attribute,
+28 association and 28 scope contracts. Result grants alone reach
+1313 / 1041 / 259, adding first steps reaches 1370 / 1095 / 271,
+and granting all steps reaches 1393 / 1117 / 278. The last gain
+splits into individual ceilings of 35, 33 and 29. No family alone
+reaches 40. A nullable reader can give nil, a scoped method can
+return a different object and a generated association can be
+overridden. Declaration presence is insufficient to remove a check.
