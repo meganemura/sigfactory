@@ -5,11 +5,14 @@ require_relative "memo_sources"
 
 module Chain
   module ReverseBoundaries
-    def self.groups(graph,open,known)
+    def self.groups(graph,open,known,joins: false)
       parent = {}
       blocked = Set.new
       open.each do |id|
         gates,values = graph.rows.fetch(id,[]).partition { |e| e.kind == :gate }
+        if joins
+          values = values.reject { |e| e.literal || known.include?(e.source) }
+        end
         next if values.empty? || values.any? { |e| !open.include?(e.source) || e.message || e.requires.include?(:free_result) }
         sources = values.map(&:source).uniq
         next unless sources.one?
@@ -28,7 +31,7 @@ module Chain
       groups
     end
 
-    def self.report(data)
+    def self.report(data,joins: true)
       counts = Hash.new(0)
       PaidLimits.measure(data,nil) do |chosen|
         data.each_with_index do |(graph,ids,_,_,missing),i|
@@ -36,7 +39,9 @@ module Chain
           model = Minimum.new(graph)
           known = model.close(paid)
           open = (ids.to_set & model.inputs.keys) - missing - known
-          groups(graph,open,known).each do |root,targets|
+          strict = groups(graph,open,known).values.flat_map(&:keys).to_set
+          groups(graph,open,known,joins: joins).each do |root,targets|
+            counts[:additional] += (targets.keys - strict.to_a).size
             counts[:roots] += 1
             counts[:followers] += targets.size
             counts[:clear] += targets.values.count(true)

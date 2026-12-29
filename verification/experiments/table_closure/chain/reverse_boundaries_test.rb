@@ -16,6 +16,8 @@ class ReverseBoundariesTest < Minitest::Test
     g.add("m:e",:return,literal:"nil")
     [true,false].each do |clear|
       known = clear ? Set["review"] : Set.new
+      joined = Chain::ReverseBoundaries.groups(g,g.rows.keys.to_set,known,joins: true)
+      assert_equal true,joined.fetch("p:x").fetch("m:e")
       assert_equal({"p:x"=>{"m:a"=>clear,"p:b"=>clear}},
                    Chain::ReverseBoundaries.groups(g,g.rows.keys.to_set,known))
     end

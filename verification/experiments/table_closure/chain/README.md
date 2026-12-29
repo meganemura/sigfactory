@@ -5333,3 +5333,11 @@ all intervening review gates paid. Ten groups contain both a parameter
 and result. None reaches two downstream slots. The root may itself be
 a join or unknown and needs independent evidence on every path. Do not
 credit the root or any downstream type.
+
+### 258. One unresolved contributor at joins
+
+The default report now ignores other structurally available inputs
+when finding the unique unresolved source. Use report(data,joins: false)
+for 257. This relaxation gives 83 roots with one follower each, 77
+with cleared gates and 12 mixed groups. The 17 additional targets
+fall below 40. Availability does not prove compatibility at joins.
