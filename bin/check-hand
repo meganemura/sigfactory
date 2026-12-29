@@ -1004,6 +1004,8 @@ module CheckHand
 
   def excludes_original?(type, original, pair)
     case type
+    when RBS::Types::Bases::Nil
+      true
     when RBS::Types::Optional
       excludes_original?(type.type, original, pair)
     when RBS::Types::Union

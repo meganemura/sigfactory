@@ -203,7 +203,7 @@ class CheckHandShopTest < Minitest::Test
         def status: () -> String?
         def status_was: () -> ::String?
         def status_before_last_save: () -> ("pending" | "paid")?
-        def status_change: () -> [String?, String?]?
+        def status_change: () -> ([String?, String?] | nil)
         def saved_change_to_status: () -> [String?, (Integer | String)?]?
         def status_in_database: () -> (String | Integer)?
         def status_previous_change: () -> [(String | Integer)?, String?]?
