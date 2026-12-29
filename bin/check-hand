@@ -1951,9 +1951,12 @@ module CheckHand
         else
           value = assigned_stub_value(local, argument) if local
           owner = Sigfactory::Specs.constant(read.receiver)&.delete_prefix("::") or next
-          next unless name == read.name.to_s
-          key = "::#{owner}.#{name}"
-          required << [read, key]
+          next if sequence && name != read.name.to_s
+
+          singleton = true
+          owner = "::#{owner}"
+          key = "#{owner}.#{name}"
+          required << [read, "#{owner}.#{read.name}"]
         end
         # A wrapper may transform the result before passing it on.
         # Compare parameters only when the stub is read directly.
@@ -1963,7 +1966,7 @@ module CheckHand
         next unless claim || parameter
         actual = stub_value(value) or next
         next unless stub_declarations?(sites, required)
-        next if indirect && !(block_given? && yield(owner, read.name, name))
+        next if indirect && !(block_given? && yield(owner, read.name, name, !!singleton))
 
         notes = []
         description = stub_description(value, actual)

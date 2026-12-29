@@ -1,0 +1,1 @@
+- Check Mocha class replacements read at the start of a class method against draft return types.

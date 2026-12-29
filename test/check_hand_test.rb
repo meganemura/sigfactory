@@ -684,11 +684,18 @@ class CheckHandTest < Minitest::Test
       { "start" => { "line" => line, "column" => column }, "method_name" => name,
         "kind" => "typed", "method_decls" => [declaration] }
     end
-    review = lambda do |text, rows, type = "String"|
+    review = lambda do |text, rows, type = "String", &forward|
       hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> #{type}\nend\n" }
       claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
-      CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
+      CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims, &forward)
     end
+    wrapper = source.sub("Parcel.label", "Parcel.summary")
+    rows = calls.take(2) + [calls.last.merge("method_name" => "summary", "method_decls" => ["::Parcel.summary"])]
+    first = lambda { |owner, method, name, singleton| [owner, method, name, singleton] == ["::Parcel", :summary, "label", true] }
+    assert_equal 1, review.call(wrapper, rows, &first).size
+    assert_empty review.call(wrapper, rows) { false }
+    assert_empty review.call(wrapper, calls, &first)
+    assert_empty review.call(wrapper.sub("returns(nil)", 'returns("paid", nil)'), rows, &first)
     sequence = source.sub("returns(nil)", 'returns("paid", nil)')
     twice = sequence.sub("Parcel.label", "Parcel.label\n    Parcel.label")
     repeated = calls + [calls.last.merge("start" => { "line" => 5, "column" => 4 })]
