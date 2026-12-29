@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["extended alias installer", "module Helper; def setup; alias_method :read, :bad; end; end; class Cart; def read; 1.5; end; def bad; :bad; end; extend Helper; setup; end", "Cart.new.read", "Cart#read"],
   ["conditional replacement", "class Cart; def read; 1.5; end; if true; def read; :bad; end; end; end", "Cart.new.read", "Cart#read"],
   ["external reader", "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; end; Cart.attr_reader :read", "Cart.new.read", "Cart#read"],
   ["computed reader", "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; attr_reader ('re' + 'ad'); end", "Cart.new.read", "Cart#read"],

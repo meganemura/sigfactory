@@ -449,4 +449,28 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_an_alias_installed_by_an_extended_helper_can_replace_the_result
+    method = Item.new("Cart", "read", "::Float", false)
+    ["alias_method :read, :bad", "self.alias_method :read, :bad",
+     "alias_method :copy, :bad; alias_method :read, :copy"].each do |setup|
+      source = <<~SOURCE
+        module Helper
+          def setup
+            #{setup}
+          end
+        end
+        class Cart
+          def read; 1.5; end
+          def bad; :bad; end
+          extend Helper
+          setup
+        end
+      SOURCE
+      [true, false].each do |line_premises|
+        row = Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => source }, line_premises:).first
+        assert_nil row.derived, setup
+      end
+    end
+  end
 end

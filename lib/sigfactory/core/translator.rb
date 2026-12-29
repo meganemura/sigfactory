@@ -364,6 +364,7 @@ module Sigfactory
           # store. The caller's RHS alone cannot account for that write.
           record_havoc("writer_super", node) if enclosing_method.to_s.end_with?("=")
         when Prism::AliasMethodNode
+          record_havoc("unresolved_namespace", node) unless direct && !nesting.empty?
           old_name = literal_sym_or_str(node.old_name)
           record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
           if (n = literal_sym_or_str(node.new_name))
@@ -377,6 +378,8 @@ module Sigfactory
             record_havoc("unresolved_namespace", node)
           end
           if node.name == :alias_method && node.arguments && node.arguments.arguments.size == 2
+            local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            record_havoc("unresolved_namespace", node) unless direct && local_owner && !nesting.empty?
             old_name = literal_sym_or_str(node.arguments.arguments[1])
             record_havoc("indirect_alias", node) if old_name && indirect_dispatch?(old_name.to_sym)
             if (n = literal_sym_or_str(node.arguments.arguments[0]))
