@@ -872,3 +872,11 @@ Of 142 matched parameters, 107 map to one expression. For 49 of them the operati
 The 107 expressions comprise 41 calls, 55 ordinary local reads, three implicit it reads and eight field reads. Eighteen expose internal adjacent pairs after local resolution. The 27 keys reach six parameters for one key, three for one and one each for 25. No matched key reaches ten. No grammar or proof change. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
 
 Next check which missing files exist in the pinned trees. Recover statically parseable call fragments without evaluating templates or changing the denominator. Compare the resulting rank with this control before expanding any rule.
+
+### Round 94 — Can missing caller files be recovered statically?
+
+Run ruby extra_actual.rb with the round 71 roots. Extra-actual and actual-rank tests passed. All 31 previously unindexed diagnostic references resolve to regular pinned blobs. Add only calls to the file and line index, leaving definitions and the slot universe unchanged. Ruby and Rake are parsed as text. For ERB, mask markup and comments, retain newlines and parse the combined Ruby fragments with Prism. Reject escaped delimiters or syntax failure. This approximation cannot recover template locals or guarantee Rails execution semantics. No templates or tasks ran.
+
+Of 19 ERB references, 18 aligned and one was ambiguous. Nine of ten additional Ruby references aligned. Both Rake references parsed without a matching operation on the diagnostic line. Across all 142, alignment increased from 107 to 134, leaving two ambiguities and six missing calls. Six more expressions with adjacent pairs came from ERB, giving 24. Of 32 keys, 29 reach one slot each and the others reach two, three and seven. No individual key reaches ten in this parameter-only inventory.
+
+Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. No grammar or proof change. Next union identical ordered operation and position keys across aligned returns, writes and actuals. Preserve distinct slot kinds and distinguish direct evidence about the first unknown from adjacency anywhere inside an untyped argument. Recheck the role of bare template identifiers before treating them as producers.
