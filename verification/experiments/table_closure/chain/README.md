@@ -1501,3 +1501,18 @@ Removing either hypothesis loses all 25. The two-input minimum is only
 for this fixed pair. Lineage.transport permits an initial nil and
 preserves the optional bound. It requires all actual writes and transfers
 to be covered. No signature is validated or narrowed by this result.
+
+### Challenging the 25 optional transfers
+
+Run chain/challenge.rb with the same roots. Revisit all call nodes in
+the parsed application, including callbacks and nested blocks. Match
+by name and argument shape, restricting new to matching final constant
+names. This can overcount unrelated receivers. The 24 formal slots
+have 37 matching field inputs with the original multiplicities and two
+further inputs, one in a validation block and one forwarded local.
+A lexical scan of ERB and builder templates flags 17 mentions for six
+formals. One overlaps the two Ruby concerns. Holding back their union
+leaves 18 provisional paths. Challenge.exclude propagates holds through
+required inputs. The three visible field writes match by count in the
+scanned ancestor scopes. Neither counts nor lexical matches establish
+identity, runtime reachability or completeness. No labels are accepted.
