@@ -541,7 +541,9 @@ module Sigfactory
       # same controller sees a preceding literal option. A mutable
       # list can have gained conditions since its assignment.
       options = {} #: Hash[String, Prism::Node?]
+      registrations = Set.new #: Set[Integer]
       known = {} #: Hash[Symbol, bool]
+      known[:params] = !texts.any? { |text| text.include?("params") && text.include?("self") && controller_in_params?(Trees.parse(text).value) }
       separate = ->(name) { known.fetch(name) { known[name] = literal_receiver?(texts, name) } } #: ^(Symbol) -> bool
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
@@ -559,16 +561,21 @@ module Sigfactory
                   nesting if node.is_a?(Prism::ClassNode) && controllers.include?(nesting)
                 when Prism::StatementsNode then owner
                 end
-        options.clear if node.is_a?(Prism::ProgramNode)
+        if node.is_a?(Prism::ProgramNode)
+          options.clear
+          registrations.clear
+        end
         if node.is_a?(Prism::ConstantWriteNode)
           binding_key = "#{nesting}::#{node.name}"
-          options[binding_key] = options.key?(binding_key) ? nil : node.value
+          options[binding_key] = options.key?(binding_key) ? nil : option_body(node.value)
+        elsif node.is_a?(Prism::CallNode) && node.name == :const_get
+          options.each { |key, literal| options[key] = nil if literal.is_a?(Prism::ArrayNode) }
         elsif node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
           # A mutable option can escape through any earlier use. The
           # registration itself is visited before its argument nodes.
           leaf = "::#{node.name}"
           options.each do |key, literal|
-            options[key] = nil if key.end_with?(leaf) && literal.is_a?(Prism::ArrayNode)
+            options[key] = nil if !registrations.include?(node.object_id) && key.end_with?(leaf) && literal.is_a?(Prism::ArrayNode)
           end
         end
         node.compact_child_nodes.reverse_each { pending << [_1, nesting, scope] }
@@ -600,14 +607,17 @@ module Sigfactory
               next if %i[only except prepend].include?(key)
               next if node.name == :rate_limit && %i[to within store name scope].include?(key)
 
-              value = option.value
-              if owner && (value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode))
-                option_path = value.slice.gsub(/\s+/, "")
-                local = option_path.start_with?("::") ? option_path : "#{owner}::#{option_path}"
+              value = option_body(option.value)
+              path_name = option_name(value)
+              if owner && path_name
+                # Passing a condition list directly to Rails does not
+                # itself introduce any new predicates.
+                registrations << value.object_id
+                local = path_name.start_with?("::") ? path_name : "#{owner}::#{path_name}"
                 if options.key?(local)
                   value = options[local] || value
-                elsif value.is_a?(Prism::ConstantPathNode) && !option_path.start_with?("::")
-                  value = options["::#{option_path}"] || value
+                elsif path_name.include?("::") && !path_name.start_with?("::")
+                  value = options["::#{path_name}"] || value
                 end
               end
               callback_option(value, found, separate)
@@ -621,18 +631,39 @@ module Sigfactory
     end
     private_class_method :nameless
 
+    #: (Prism::Node) -> Prism::Node
+    def self.option_body(node)
+      return node unless node.is_a?(Prism::ParenthesesNode)
+
+      body = node.body
+      return node unless body.is_a?(Prism::StatementsNode) && !body.body.empty?
+
+      option_body(body.body.fetch(-1))
+    end
+    private_class_method :option_body
+
+    #: (Prism::Node) -> String?
+    def self.option_name(node)
+      case node
+      when Prism::ConstantReadNode, Prism::ConstantPathNode then node.slice.gsub(/\s+/, "")
+      when Prism::CallNode
+        receiver = node.receiver
+        args = node.arguments
+        return unless node.name == :const_get && !node.block && args && args.arguments.one?
+        return unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+
+        name = literal_name(args.arguments.first) or return
+        "#{receiver.slice}::#{name}"
+      end
+    end
+    private_class_method :option_name
+
     # Conditions can be lists. A value supplied by another expression may
     # be an arbitrary callable, so there is no bound on what it can write.
     #: (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
     def self.callback_option(value, found, separate)
+      value = option_body(value)
       case value
-      when Prism::ParenthesesNode
-        body = value.body
-        if body.is_a?(Prism::StatementsNode) && !body.body.empty?
-          callback_option(body.body.fetch(-1), found, separate)
-        else
-          found << nil
-        end
       when Prism::ArrayNode then value.elements.each { callback_option(_1, found, separate) }
       when Prism::BlockNode, Prism::LambdaNode then in_callback(value, found, separate)
       when Prism::CallNode
@@ -651,6 +682,34 @@ module Sigfactory
       end
     end
     private_class_method :callback_option
+
+    # A method can put its controller among the parameters, including
+    # through a local or a multi-line expression. A call on self alone
+    # does not hand self to anyone.
+    #: (Prism::Node) -> bool
+    def self.controller_in_params?(root)
+      scopes = [root]
+      while (scope = scopes.pop)
+        params = false
+        handed = false
+        pending = [scope]
+        while (node = pending.pop)
+          params = true if node.is_a?(Prism::CallNode) && node.name == :params
+          node.compact_child_nodes.each do |child|
+            if child.is_a?(Prism::DefNode)
+              scopes << child
+            elsif child.is_a?(Prism::SelfNode)
+              handed = true unless node.is_a?(Prism::CallNode) && node.receiver.equal?(child) || node.is_a?(Prism::DefNode)
+            else
+              pending << child
+            end
+          end
+          return true if params && handed
+        end
+      end
+      false
+    end
+    private_class_method :controller_in_params?
 
     # These readers on a controller return request objects, unless
     # the application replaces them (checked in harmless?).
@@ -678,7 +737,7 @@ module Sigfactory
         return false if node.block
 
         source = node.receiver
-        return !separate.nil? && node.name == :params && !node.arguments if !source || source.is_a?(Prism::SelfNode)
+        return !separate.nil? && node.name == :params && !node.arguments && separate.call(:params) if !source || source.is_a?(Prism::SelfNode)
         return false unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
 
         if separate && source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
@@ -710,7 +769,12 @@ module Sigfactory
             return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !parent.arguments
           when Prism::InstanceVariableWriteNode
             if node.name == name
-              return false unless callback_data?(node.value)
+              value = node.value
+              if value.is_a?(Prism::CallNode) && %i[dup clone].include?(value.name) && !value.arguments && !value.block &&
+                 (source = value.receiver).is_a?(Prism::InstanceVariableReadNode) && source.name == name
+                next
+              end
+              return false unless callback_data?(value)
 
               written = true
             end

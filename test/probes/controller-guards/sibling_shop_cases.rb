@@ -12,6 +12,7 @@ SHOP = {
         before_action :load_total
         CHECKS = [:audit_enabled?]
         before_action :record, if: CHECKS
+        before_action :review, if: CHECKS
         before_action :notify, if: LedgerChecks::ACTIVE
         before_action :read, if: Proc.new { true }
         before_action :remember, if: (-> { true })
@@ -52,12 +53,14 @@ SHOP = {
         def strip = @total = nil
         def clear = @total = nil
         def record = nil
+        def review = nil
         def notify = nil
         def read = nil
         def remember = nil
         def inspect_total = nil
         def load_total
           @tags = " one, two ".split(",")
+          @tags = @tags.dup
           @total = 7
         end
         def reset = @total = nil
