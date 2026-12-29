@@ -6773,3 +6773,27 @@ from shared inputs alone. With 199 omissions, at least 1,796 private-input
 targets must be addressed at fixed payments. This is not a decision count:
 distinct edges can share a proof rule. Next audit which rules would have
 to cover those private inputs rather than seeking repeated graph keys.
+
+### 380 — Retrospective and minimum private evidence
+
+Rounds 371–380 did not change the score. At fixed 393 payments, 1,995
+targets (1,890 excluding action returns, 780 currently untyped) have 3,169
+private inputs. Drop the 199 targets with most such inputs to get a lower
+bound of 2,299 remaining inputs across at least 1,796 targets. Repeat the
+omission independently per family. Rows overlap and bounds do not add.
+
+| Private family | Targets | Minimum targets | Minimum inputs |
+| --- | ---: | ---: | ---: |
+| Send | 683 | 484 | 484 |
+| Reviews | 678 | 479 | 602 |
+| Entry | 471 | 272 | 272 |
+| Local | 351 | 152 | 152 |
+| Contracts | 127 | 0 | 0 |
+| Other | 23 | 0 | 0 |
+
+Of 1,272 private path checks across 677 targets at least 601 checks on
+478 targets must be addressed. These are projected obligations, not
+independent decisions. A proof may discharge many. Move from matching
+individual graph inputs to testing whether uniform dispatch conditions
+cover private path checks, starting with path depth and receiver evidence.
+No change in accounting, assumptions or runtime defaults.
