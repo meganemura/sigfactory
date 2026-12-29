@@ -4,6 +4,14 @@ require "minitest/autorun"
 require_relative "nominal_arguments"
 
 class NominalArgumentsTest < Minitest::Test
+  def test_sibling_scope
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("s = self; items.each { |x| log(x) }; s.take(value)").facts[id]
+    assert_nil infer("s = self; items.each { s = other }; s.take(value)").facts[id]
+    assert_nil infer("s = self; items.each { binding }; s.take(value)").facts[id]
+    assert_nil infer("s = self; items.each { s.take(1) }; s.take(value)").facts[id]
+    assert_nil infer("s = self; later = -> { s = other }; s.take(value)").facts[id]
+  end
   def infer(body,late = Set.new)
     source = "class Shop\n def take(x); x; end\n def run; #{body}; end\n def value; return 1; end\nend"
     tree = Prism.parse(source)

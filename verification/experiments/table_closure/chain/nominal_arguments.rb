@@ -13,13 +13,20 @@ module Chain
         next unless ds.one? && Prism::StatementsNode === ds.first.body
         d = ds.first
         parts = ResponseRoute.nodes(d)
-        next if parts.any? { |n| n != d && %i[block_node lambda_node def_node class_node module_node].include?(n.type) }
+        next if parts.any? { |n| n != d && %i[def_node class_node module_node singleton_class_node].include?(n.type) }
         next if parts.grep(Prism::CallNode).any? { |c| %i[binding eval local_variable_set].include?(c.name) }
         writes = parts.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
         local = writes.filter_map do |name,list|
           [name,list.first] if list.one? && Prism::LocalVariableWriteNode === list.first && d.body.body.include?(list.first)
         end.to_h
-        ResponseRoute.nodes(d.body).grep(Prism::CallNode).each do |call|
+        # Writes and reflection above include nested blocks. Only call
+        # ownership stops at a block boundary, since self can change there.
+        scope = [d.body]
+        scope.each do |node|
+          next if Prism::BlockNode === node || Prism::LambdaNode === node
+          scope.concat(node.compact_child_nodes)
+        end
+        scope.grep(Prism::CallNode).each do |call|
           @contexts[call] = [key,writes.keys.to_set,local]
         end
       end

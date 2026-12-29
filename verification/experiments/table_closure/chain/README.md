@@ -8399,3 +8399,12 @@ coverage of dynamic entry points. The 393-decision replay is unchanged.
 Of 235 unpaid unresolved formals, first barriers were absent matching
 names (92), unknown receivers (65), unsupported contexts (49), argument
 shape (16), lookup (5), unknown values (4) and outside this pass (4).
+
+### Sibling blocks (486)
+
+Index calls outside blocks and lambdas even when the same method has
+other closures. Still scan nested writes and reflection. Calls inside
+closures remain in the same-name coverage check with unknown context.
+Unsupported contexts fell from 49 to 34. The 15 newly examined formals
+stopped at receiver evaluation (8), argument shape (6), or lookup (1).
+The 393-decision totals did not change.
