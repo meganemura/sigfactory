@@ -66,6 +66,9 @@ class NominalArgumentsTest < Minitest::Test
       table["modules"]["Shop"].merge!("itself"=>["<Shop>","Class"],"own"=>override ? {"new"=>["custom",1,"new"]} : {})
       table["modules"]["Class"] = {"methods"=>{"new"=>0}}
     end
+    table["constants"] << "Market"
+    table["modules"]["Integer"] = {"objects"=>["Integer"],"methods"=>{"take"=>["integer",1,"take"]}}
+    table["modules"]["Market"] = {"class"=>true,"itself"=>["<Market>"],"own"=>{"take"=>["market",1,"take"]}}
     scan = Chain::NominalArguments.new(table,late)
     graph = Chain::Graph.new
     graph.add("p:::Shop##{method}(x)",:pass,stop: formal == "x" ? :no_visible_call : :parameter_shape)
@@ -79,6 +82,14 @@ class NominalArgumentsTest < Minitest::Test
     assert_equal Set["::Integer"],scan.facts["p:::Shop#take(x)"]
     assert_equal Set["::Integer"],scan.facts["m:::Shop#take"]
     assert_operator scan.rounds.size,:>=,3
+  end
+
+  def test_distinct_dispatch
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("take(value); Market.take(*args)").facts[id]
+    assert_equal Set["::Integer"],infer("s = ok ? self : 1; s.take(value)").facts[id]
+    assert_nil infer("Market.take(value)").facts[id]
+    assert_nil infer("take(value); Market.take(false)",Set[["Market","take"]]).facts[id]
   end
 
   def test_unknown_or_conflicting_calls

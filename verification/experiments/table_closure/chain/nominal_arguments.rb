@@ -32,7 +32,7 @@ module Chain
       end
     end
 
-    def target?(type,call,key,d)
+    def destination(type,call,key,d)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
       if key.last == "initialize"
         return false unless type == "singleton(#{key.first})" && lookup(name,true,"new") == ["Class",false,0]
@@ -40,7 +40,15 @@ module Chain
       else
         owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
       end
-      return false unless Array === info && ["::#{owner}",eigen,info[2]] == key
+      # A different owner alone is insufficient: super may reach this body.
+      unless ["::#{owner}",eigen] == key.take(2)
+        chain = @modules.dig(name,type.start_with?("singleton(") ? "itself" : "objects")
+        target = key.first.delete_prefix("::")
+        target = "<#{target}>" if key[1]
+        return :other if chain && !chain.include?(target) && (info == 0 || Array === info)
+        return false
+      end
+      return false unless Array === info && info[2] == key.last
       line = d.location.start_line
       _,file,start = @locations.find { |limit,*| limit >= line }
       file && info[0] == "/runbox/app#{file}" && info[1] == line-start
@@ -87,11 +95,6 @@ module Chain
             calls.reduce(Set.new) do |out,call|
               @barriers[id] = :context
               @key,@written,@locals = @contexts.fetch(call) { throw :unknown }
-              @barriers[id] = :shape
-              # A block occupies no positional slot. Keep splat and keyword checks.
-              throw :unknown if call.attribute_write? || p == params.block
-              bindings = Binding.match(params.copy(block: nil),call.copy(block: nil,flags: 0),expand_rest: true)
-              throw :unknown unless Hash === bindings && bindings.key?(p.name)
               @barriers[id] = :receiver
               recv = call.receiver
               types = if !recv || Prism::SelfNode === recv
@@ -107,7 +110,14 @@ module Chain
                 next out if types.empty? # No dispatch or argument evaluation.
               end
               @barriers[id] = :lookup
-              throw :unknown unless types.all? { |t| target?(t,call,key,ds.first) }
+              routes = types.map { |t| destination(t,call,key,ds.first) }
+              throw :unknown unless routes.all?
+              next out unless routes.include?(true)
+              @barriers[id] = :shape
+              # A block occupies no positional slot. Keep splat and keyword checks.
+              throw :unknown if call.attribute_write? || p == params.block
+              bindings = Binding.match(params.copy(block: nil),call.copy(block: nil,flags: 0),expand_rest: true)
+              throw :unknown unless Hash === bindings && bindings.key?(p.name)
               @barriers[id] = :argument
               mode,value = bindings.fetch(p.name)
               if mode == :default

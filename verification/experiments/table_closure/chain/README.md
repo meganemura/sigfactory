@@ -8452,3 +8452,15 @@ Retrospective: changing parameter binding alone over rounds 488–490
 removed two shape barriers but resolved no slots. Next work shifts to
 receiver provenance and proving disjoint targets before joining calls.
 Unknown receivers still prevent inference when overlap cannot be excluded.
+
+### 491 — Distinct same-name dispatch
+
+Resolve receivers before binding. Skip a route only on successful lookup
+with a different owner and the target absent from the receiver chain
+(super could otherwise reach it). Unknown routes veto the join. Mixed
+unions retain the actual if any route reaches the indexed body.
+Four apps yielded 12 distinct (call offset, candidate definition) pairs
+with a disjoint route across iterations. No additional parameter resolved.
+Checking lookup earlier reclassifies first failures, so the change from
+35 to 9 shape stops does not measure success. At 393 decisions original
+1300/1028/262 and fixed 1311/1039/263 remain unchanged. No new comparisons.
