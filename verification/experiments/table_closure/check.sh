@@ -87,6 +87,7 @@ ruby "$d/chain/query_intersection_test.rb"
 ruby "$d/chain/query_audit_test.rb"
 ruby "$d/chain/query_cross_test.rb"
 ruby "$d/chain/query_cardinality_test.rb"
+ruby "$d/chain/query_path_test.rb"
 (cd "$d" && lean chain/QueryCardinality.lean)
 (cd "$d" && lean chain/QuerySetter.lean)
 (cd "$d" && lean chain/QueryReturn.lean)

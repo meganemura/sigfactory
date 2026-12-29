@@ -31,4 +31,21 @@ theorem missingShape (model : V → Prop) :
 
 #print axioms scalarBound
 #print axioms missingShape
+
+-- Path parameters overwrite earlier request entries. The same key must
+-- survive to the call, and an earlier disjunct can bypass it.
+def merged (input : Shape) (path : Option Shape) : Shape :=
+  path.getD input
+
+theorem memberBound (model : V → Prop) (input : Shape) {out}
+    (h : Find model (merged input (some .scalar)) out) :
+    ∃ v, out = .record v ∧ model v :=
+  scalarBound model h
+
+theorem fallbackBypass :
+    (some Shape.emptyArray).getD (merged .scalar (some .scalar)) = .emptyArray :=
+  rfl
+
+#print axioms memberBound
+#print axioms fallbackBypass
 end Chain.QueryCardinality

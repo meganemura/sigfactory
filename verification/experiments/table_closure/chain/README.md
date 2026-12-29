@@ -1757,3 +1757,14 @@ guarantee of Rails dispatch, request reachability or scalar keys.
 QueryCardinality.lean models normal finder outcomes. An empty array can
 return an empty batch, while a nonempty array can encode a composite key.
 Even perfect receiver identification leaves a scalar-result obligation.
+
+### Direct member path evidence
+
+QueryPath matches two standard and two custom member actions among 22
+parameter-shaped finder assignments. Nine other id reads have no direct
+match, eight use other keys and one uses a fallback. Matching establishes
+a possible path only. Assume the selected route supplies a scalar id, path
+parameters take precedence, the key survives unchanged and the finder
+contract holds. QueryCardinality.memberBound then gives a scalar normal
+result. A truthy array on the left of a fallback can bypass the path id.
+No claim covers alternate routes, callbacks, or direct Ruby invocations.
