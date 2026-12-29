@@ -1774,3 +1774,58 @@ each eligible edit on all m=3 feedback representatives and every
 Next, increase the number of inputs to four. A row may now lose a
 cell and still pass. Determine when a single edit starts a cascade
 that reaches the fixed type, and when redundant witnesses stop it.
+
+### Four inputs and the loss of a supporting column
+
+Run `ruby verification/experiments/keystone_backbone/input_cascade.rb`.
+Return to the three-table control with at most one rejection per
+cell before editing. Use three types and four ordered inputs. The
+single edit may add a second rejection. Each cell stores the set
+of table pairs it passes. Bits 1, 2 and 4 name pairs by the omitted
+table. A universal cell is 7, and two rejections give 0.
+
+A decision rule works for any number of inputs and tables, width k
+and exactly k+1 types, assuming one globally valid type. Let V be
+the valid inputs. Let P contain all inputs passing every block with
+some type, possibly a different type per block. It contains V.
+
+* If P contains invalid inputs and every type passes every block
+  somewhere on P, all types and P form the greatest fixed point.
+* Otherwise only V can survive. Indeed, if P differs from V and a
+  type fails on P, removing it leaves at most k types. Each invalid
+  input can then be rejected by one block, choosing a rejecting
+  table for each remaining type. On V, retain exactly those types
+  passing each block somewhere on V. The real type sustains all V.
+
+This separates a miss with invalid inputs (feedback) from one using
+only valid inputs (direct). A direct miss can coexist with support
+from invalid inputs before an edit. The classification uses the
+final input domain.
+
+For the full control population (a,b,c,d empty) =
+(3287601,156924,12801250,531441), no cutoffs. Count d as 3^12
+and c by subtraction from 4^12. Enumerate the single-type cases
+up to input permutations and survivor position, restoring their
+multiplicities. Of b, 57780 have feedback and 99144 are direct.
+Removing one rejection across b kept 209304 and lost 1255392.
+
+Across feedback cases add a rejection to an already rejected cell.
+The two possible additions have identical pair support. All exact
+solutions are unchanged. Propagation found the fixed type in 732672
+edits, retained feedback in 361584, and switched to a direct miss
+in 77760. Checked against iterative propagation for every original
+single-type representative and every distinct edited support matrix
+per feedback representative.
+
+Example columns in type order A,B,C are (1,2,4), (7,1,1),
+(7,1,2), (7,4,4). Only A is real. Changing one entry to 0 gives
+three outcomes. Removing B's support in column two leaves a duplicate
+in column three, so feedback persists. Removing A's support in column
+one kills that column but C still has all three bits on valid inputs.
+Removing C's support in column two eliminates C, then column one,
+then B, leaving A alone.
+
+Next, with k+2 types the first lost type need not eliminate every
+invalid input. Characterize the smallest remaining set of types
+that can sustain an invalid input and test whether different such
+sets can coexist without sharing an impossible type.
