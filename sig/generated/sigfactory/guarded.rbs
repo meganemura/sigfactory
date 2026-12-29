@@ -751,6 +751,11 @@ module Sigfactory
       # : (String, Symbol, Assigned::Def) -> bool?
       def action?: (String, Symbol, Assigned::Def) -> bool?
 
+      # A separate action can still enter this body without running its
+      # filters. Follow helpers, including calls through an alias of self.
+      # : (String, Prism::DefNode, Symbol) -> bool
+      def reenters?: (String, Prism::DefNode, Symbol) -> bool
+
       # Whether each chain that runs the def as a before callback has left
       # the variable guarded where the def's turn comes. nil when nothing but
       # a chain is not sure to run it, or no chain does.

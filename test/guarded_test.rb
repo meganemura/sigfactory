@@ -226,6 +226,20 @@ class GuardedTest < Minitest::Test
     end
   end
 
+  def test_a_neighbor_can_call_the_action_without_running_its_filter
+    ["try(:show)", "tap(&:show)", "(other = self; other.show)", "forward"].each do |call|
+      defs = "def show = @parcel.label; def index = #{call}; def forward = try!(:show)"
+      text = CHAINED.sub(/def show = nil.*def index = nil/m, defs)
+      line = text.lines.index { _1.include?(defs) } + 1
+      actions = %w[show index]
+      host = PARCELS_CONTROLLER.with(actions:, original_actions: actions, defined: actions.to_h { [_1, Sigfactory::Facts::Place.new(path: "parcels.rb", line:)] })
+      written = Set[["parcels.rb", text.lines.index { _1.include?("Parcel.first!") } + 1, "@parcel"]]
+      roomless = []
+      Sigfactory::Guarded.notes({ "parcels.rb" => text }, [host], VARIABLES.take(1), written:, roomless:)
+      assert_empty roomless, call
+    end
+  end
+
   def test_a_subclass_can_alias_an_action_to_its_neighbor
     defs = "def show = render(json: @parcel.label); def index = nil"
     text = CHAINED.sub(/def show = nil.*def index = nil/m, defs)

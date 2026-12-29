@@ -1525,12 +1525,45 @@ module Sigfactory
 
             other = @code.find(controller.name, action.to_sym)&.last
             @typing || !other || other.path != found.path || other.node.location.start_line != place.line ||
-              other.node.location.start_offset == found.node.location.start_offset
+              other.node.location.start_offset == found.node.location.start_offset || reenters?(controller.name, other.node, name)
           end.map { guards?(controller, _1) }
         end #: Array[bool]
         return if ways.empty?
 
         !@outside&.runs?(klass, name.to_s) && ways.all?
+      end
+
+      # A separate action can still enter this body without running its
+      # filters. Follow helpers, including calls through an alias of self.
+      #: (String, Prism::DefNode, Symbol) -> bool
+      def reenters?(host, definition, name)
+        pending = [definition] #: Array[Prism::Node]
+        seen = Set.new #: Set[Symbol]
+        while (node = pending.pop)
+          pending.concat(node.compact_child_nodes)
+          case node
+          when Prism::SuperNode, Prism::ForwardingSuperNode then return true
+          when Prism::BlockArgumentNode
+            literal = node.expression
+            return true unless literal.is_a?(Prism::SymbolNode)
+            called = literal.unescaped.to_sym
+          when Prism::CallNode
+            called = node.name
+            if BY_NAME.include?(called) || %i[try try! instance_method public_instance_method].include?(called)
+              first = node.arguments&.arguments&.first
+              return true unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+              called = first.unescaped.to_sym
+            end
+          else next
+          end
+          return true if called == name
+          next unless seen.add?(called)
+
+          helper = @code.find(host, called)
+          pending << helper.last.node if helper
+          @modules[called]&.each { |_, body| pending << body }
+        end
+        false
       end
 
       # Whether each chain that runs the def as a before callback has left
