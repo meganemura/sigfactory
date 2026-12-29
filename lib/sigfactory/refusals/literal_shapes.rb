@@ -76,7 +76,7 @@ module Sigfactory
     }.freeze #: Hash[Symbol, Array[String]]
 
     # The methods whose owner a text here is written by.
-    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *FilteredReaders::JOINS, :pluck, *LeadingSlices::NAMES, *LiteralRows::NAMES, *FilledTargets::NAMES, :not].to_set.freeze #: Set[Symbol]
+    NAMES = [*OWN.keys, *FilteredLists::NAMES, *FilteredReaders::KEEPS, *FilteredReaders::JOINS, *FilteredReaders::TIMES, *FilteredReaders::SPANS, :pluck, *LeadingSlices::NAMES, *LiteralRows::NAMES, *FilledTargets::NAMES, :not].to_set.freeze #: Set[Symbol]
 
     # What gives the type of a `scan` by how many groups its pattern has, and
     # what gives the pairs of a list.
