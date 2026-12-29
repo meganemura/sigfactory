@@ -2997,3 +2997,34 @@ cannot identify an Array. No verified gain.
 The nine-site screen falls below ten. Next audit the 161 unresolved
 receiver sites and rank which receiver origins support finite
 dispatch without discarding unknown alternatives.
+
+### Round 12 — Receiver origins and name-only dispatch
+
+Run `ruby verification/experiments/keystone_backbone/receiver_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Use round 10 demands as a stratum selector. Retain the three common
+premises. Trial premise four limits unresolved receiver sends to
+all same-name application instance definitions when present. Require
+finite normal results from every candidate before propagating the
+union. Keep unmatched sends open. Compare the traced graph to the
+original before attaching expressions.
+
+Among 161 demanded sites with receiver as sole blocker, 134 have
+nested calls at every blocking send. Chain roots are implicit calls
+69 (42 params), constants 38, local reads 34, field reads 10, mixed
+4 and other 6. All blocking names have a visible instance definition
+at 29 sites, at least one finite choice per send at two sites, and
+all choices finite at zero. Iterating the trial adds no finite domain
+in this stratum.
+
+On 4,042 widened slots F has 282 singletons. Dispatch links alone
+have no type seeds and admit every constant labeling, hence zero
+singletons. F plus trial dispatch has 284 singletons and 3758
+alternatives, no empty domains or cutoff. Both new results are
+forward-only and disappear without the trial premise. Source review
+shows a Writebook verifier call with a purpose keyword matched to
+an unrelated one-argument generate definition. The other send is
+a count refresh on a Lobsters user association. Neither is credited.
+
+Defer the two-site finite-choice screen. Next take the 118 local
+binding sites from round 10. Rank missing definitions, multiple
+writes and scope barriers before projecting finite alternatives.
