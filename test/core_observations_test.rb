@@ -492,4 +492,24 @@ class CoreObservationsTest < Minitest::Test
       rows.each { |row| assert_nil row.derived, header }
     end
   end
+
+  def test_super_can_forward_an_indirect_writer_as_a_block
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    [":x=", "writer", ":public_send", ":instance_variable_set"].each do |block|
+      args = { ":public_send" => ":x=, ", ":instance_variable_set" => ":@x, " }.fetch(block, "")
+      source = <<~SOURCE
+        class Box
+          def put; yield self, #{args}:bad; end
+        end
+        class Cart < Box
+          attr_writer :x
+          def put; writer = :x=; super(&#{block}); end
+          def read; @x = 1.5; put; @x; end
+        end
+      SOURCE
+      rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source })
+      rows.each { |row| assert_nil row.derived, block }
+    end
+  end
 end

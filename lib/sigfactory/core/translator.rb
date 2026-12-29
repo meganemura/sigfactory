@@ -359,6 +359,14 @@ module Sigfactory
           end
           enclosing_method = node.name
           @defined_methods << node.name
+        when Prism::BlockArgumentNode
+          # Inspect the operand independently of the enclosing send.
+          # Super and calls with specialised translation also accept &.
+          callable = node.expression
+          unless callable.is_a?(Prism::NilNode) ||
+                 (callable.is_a?(Prism::SymbolNode) && !meta_name?(callable.unescaped.to_sym))
+            record_havoc("indirect_block", node)
+          end
         when Prism::SuperNode, Prism::ForwardingSuperNode
           # A writer override can send a different value to the inherited
           # store. The caller's RHS alone cannot account for that write.
@@ -846,13 +854,6 @@ module Sigfactory
           inputs = node.arguments&.arguments.to_a
           if !node.block.is_a?(Prism::BlockNode) || inputs.size > 1 || inputs.any? { |a| a.is_a?(Prism::SplatNode) }
             return record_havoc("method_fold", node)
-          end
-        end
-        if node.block.is_a?(Prism::BlockArgumentNode)
-          callable = node.block.expression
-          unless callable.is_a?(Prism::NilNode) ||
-                 (callable.is_a?(Prism::SymbolNode) && !meta_name?(callable.unescaped.to_sym))
-            return record_havoc("indirect_block", node)
           end
         end
 
