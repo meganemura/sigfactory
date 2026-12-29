@@ -150,7 +150,10 @@ module Sigfactory
     #: (Read, Array[String], ?Array[String], ?Hash[String, String]?) -> Read
     def self.with_locals(read, names, held = [], loaded = nil)
       code = read.text.byteslice(read.start..) || ""
-      loaded = (loaded || {}).reject { |name,| code.match?(/#{name}\b\s*(?:[-+*|&]{0,2}=(?![=~])|,)/) }
+      # A comma behind the name stands in a multiple write, and far more often
+      # in the arguments of a call, so the tree says which.
+      writes = loaded ? Assigned::Code.writes(Trees.parse(code).value).to_set(&:to_s) : Set.new #: Set[String]
+      loaded = (loaded || {}).reject { |name,| writes.include?(name) }
       found = (names | loaded.keys).filter_map { |name| (local = local_of(code, name)) && [local, name] }.to_h #: Hash[String, String]
       return read if found.empty?
 
