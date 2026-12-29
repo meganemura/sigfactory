@@ -7304,9 +7304,18 @@ def self.check_scripts = @check_scripts
         row[:untyped] = shown
         untyped << { subject: "attribute #{name}", reason: shown, fix: nil }
       elsif type_name == ENUM_TYPE
-        labels = klass.defined_enums.fetch(name).keys
+        mapping = klass.defined_enums.fetch(name)
+        labels = mapping.keys
         row[:reads] = labels.map(&:inspect).join(" | ")
-        row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
+        # A redirected id writer accepts the enum's stored values too.
+        # A different integer is not a key just because the column is numeric.
+        inputs = labels.map(&:inspect) + labels.map { _1.to_sym.inspect }
+        if keys.include?(name)
+          mapping.each_value do |value|
+            inputs << value.inspect if value.is_a?(Integer) || value.is_a?(String)
+          end
+        end
+        row[:writes] = inputs.uniq.join(" | ")
       elsif (declared = DECLARED.fetch(type_name, nil))
         spelled = declared.call(type)
         row[:reads] = spell(spelled.fetch(:reads))

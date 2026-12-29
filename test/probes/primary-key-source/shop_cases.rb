@@ -37,6 +37,25 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/zone_scan.rb" => <<~RUBY,
+      class ZoneScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        enum :shipment_id, { local: 1, distant: 2, remote: 3 }
+        def added = ZoneScan.new(id: 1, place: "East").tap(&:save!).reload.id
+        def changed_key
+          self.id = 2
+          save!
+          reload.id
+        end
+        def assigned_key
+          assign_attributes(id: 3)
+          save!
+          reload.id
+        end
+        def unknown_key = self.id = 4
+      end
+    RUBY
     "app/models/scan_parent.rb" => <<~RUBY,
       class ScanParent < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -116,6 +135,9 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["new mapped key", nil, '"local"', "ZoneScan#added"],
+  ["set mapped key", nil, '"distant"', "ZoneScan#changed_key"],
+  ["assign mapped key", nil, '"remote"', "ZoneScan#assigned_key"],
   ["parent integer key", nil, "7", "ScanParent#visible"],
   ["child text key", nil, '"east"', "ScanParent#visible"],
   ["matching integer key", nil, "7", "ScanTicket#matching"],
