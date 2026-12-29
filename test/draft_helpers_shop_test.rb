@@ -905,6 +905,27 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:20: Review ::ParcelProbe\.tag.*nil/, keywords[1])
         assert_match(/parcel_probe_spec\.rb:28: Review ::ParcelProbe\.tag.*nil/, keywords.last)
         assert_empty check.call("String?")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "names the replacement with a string" do
+              allow(ParcelProbe).to receive("label").and_return(nil)
+              ParcelProbe.label
+            end
+            it "replaces a different method" do
+              allow(ParcelProbe).to receive("other").and_return(nil)
+              ParcelProbe.label
+            end
+            it "returns a matching value" do
+              allow(ParcelProbe).to receive("label").and_return("paid")
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        quoted = check.call("String")
+        assert_equal 1, quoted.size, quoted.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil/, quoted.first)
+        assert_empty check.call("String?")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
         assert_empty check.call("String")

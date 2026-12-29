@@ -1583,7 +1583,11 @@ module CheckHand
     end
     return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && (!receive.block || receive.equal?(action))
     names = receive.arguments&.arguments
-    return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
+    return unless names&.one?
+
+    name = names.first
+    return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+    return unless name.unescaped == read.name.to_s
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
