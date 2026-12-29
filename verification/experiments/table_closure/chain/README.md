@@ -4020,3 +4020,19 @@ Only multiple sends clear the gain threshold. Direct paths still
 need every other exit checked. Returning an item on one branch and
 nil on another cannot be typed as just the non-nil input. Calls
 such as item.price.to_s require intermediate dispatch evidence.
+
+Run prior_exits.rb for the 87 single prior assignments. Distinguish
+returning the local from sending another message to it.
+
+| Path | Targets | Base | Followers | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Further send | 51 | 4 | 1 | 1349 | 1073 | 292 |
+| Direct from call | 25 | 0 | 5 | 1320 | 1048 | 272 |
+| Direct from array or hash | 5 | 0 | 0 | 1301 | 1029 | 264 |
+| Other direct | 5 | 0 | 0 | 1301 | 1029 | 266 |
+| Mixed | 1 | 0 | 0 | 1297 | 1025 | 263 |
+
+One assignment does not guarantee a stable element type. Appending
+to an empty array before returning it changes its contents without
+rebinding the local. Only the further-send group clears 40. Pause
+local roots after three unchanged trials.

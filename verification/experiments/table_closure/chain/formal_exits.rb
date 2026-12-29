@@ -4,6 +4,8 @@ require_relative "local_roots"
 
 module Chain
   class FormalExits < LocalRoots
+    ROOT_KIND = :formal
+
     def self.route(node,value)
       return unless local_kind(node,value) == :formal
       return :direct unless value.is_a?(Prism::CallNode)
@@ -14,7 +16,7 @@ module Chain
     end
 
     def self.groups(root,project,ids)
-      candidates = super.select { |_,kind| kind == :formal }
+      candidates = super.select { |_,kind| kind == self::ROOT_KIND }
       scan = new
       scan.scan(Prism.parse(Input.read(root)).value)
       scan.defs.filter_map do |key,nodes|
