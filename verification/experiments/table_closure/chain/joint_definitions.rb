@@ -11,7 +11,7 @@ module Chain
       entries.uniq.one? ? :single : :multiple
     end
 
-    def self.report(data,runs,projects,tables)
+    def self.report(data,runs,projects,tables,opaque: nil)
       groups = Hash.new { |h,k| h[k] = Set.new }
       cache = {}
       locations = {}
@@ -25,13 +25,14 @@ module Chain
                 entries << methods[name] if methods.key?(name)
               end
             end
-            locations[[i,name]] = entries.first
+            locations[[i,name]] = entries
             status(entries,name)
           end
         end
         state = %i[absent opaque multiple single].find { |kind| states.include?(kind) }
         groups[state] << [i,id]
-        yield i,id,calls.map { |name| locations.fetch([i,name]) } if block_given? && state == :single
+        opaque.call(i,id,calls.to_h { |name| [name,locations.fetch([i,name])] }) if opaque && state == :opaque
+        yield i,id,calls.map { |name| locations.fetch([i,name]).first } if block_given? && state == :single
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }

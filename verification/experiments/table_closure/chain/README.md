@@ -6103,3 +6103,12 @@ Of 47, another call ends 35/34/8, other syntax 8/8/3, literal-shaped
 before inspecting tails. Even the literal candidate lacks a dispatch
 proof. Defer this route. Next quantify why the 91 opaque positions
 were excluded before checking any more bodies.
+
+### 325. Why same-name lookup remains opaque
+
+Run joint_opaque.rb with the eager triples. Every one of the 91/87/33
+targets has at least one indexed app or gem position per requested
+name. Competing entries lack locations for 83, carry other external
+paths for 79, internal paths for 25 and original-name mismatches for
+33. Hidden inherited entries affect 10 (overlapping). Only five have external paths alone. Reading more
+files cannot discharge the 83 missing locations. Keep all unknowns.
