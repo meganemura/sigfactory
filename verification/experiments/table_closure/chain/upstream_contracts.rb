@@ -42,6 +42,7 @@ module Chain
             owner,index, = JSON.parse(token.delete_prefix("review:"))
             runs[i][5].fetch(owner).fetch(index).first
           end
+          yield i,id,roots.uniq,contracts if block_given?
           direct[roots.uniq.one? ? JSON.parse(roots.first.delete_prefix("external:")).first.last : :mixed] << [i,id]
         end
       end

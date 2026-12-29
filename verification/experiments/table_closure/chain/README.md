@@ -5995,3 +5995,16 @@ have none recorded. Indirect links include proof requirements and
 cannot establish value transfer. The five biggest direct groups by
 root message name cover 29, 21, 8, 6 and 5 targets. Investigate common
 implementation shapes across names. No credit.
+
+### 316. Source shapes for direct receiver contracts
+
+Run receiver_bodies.rb with the same four tuples as unpaid_bodies.rb.
+85 distinct app-local contract keys feed 162 targets. Of these targets
+29/29/0 have a memoized constant constructor tail, 24/23/15 another
+memoized tail, 5/5/4 a call and 7/7/0 another explicit body. Nine lack
+a chain or local path. The remaining 88 involve at least one unmatched
+definition in a readable parsed file. At its recorded line 67 have
+other calls (one mixed with an explicit body), 15 no call, 4 attribute
+macros and 2 dynamic definition calls. A call at that line is a clue,
+not proof of code generation. Even a constructor tail may reuse a
+previously assigned value or invoke an overridden new. No credit.
