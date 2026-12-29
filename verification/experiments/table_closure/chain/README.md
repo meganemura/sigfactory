@@ -2670,3 +2670,19 @@ Only one writer is mandatory across plans. The former external partner
 is optional. Exact budget witnesses and single deletions from complete
 plans replay on the unprojected graph. Review tokens model assumed
 contracts. Equal message prefixes need not imply equal result types.
+
+### Charging every receiver step across the four applications
+
+Run paid_curve.rb with the path_price.rb pairs. Stdout is aggregate CSV
+through saturation. Greedy stops on zero immediate return. Stderr shows
+one witness composition per checkpoint with independent closure replay.
+The 3,934 slots include 342 free outcomes. At budget 393 the results are
+
+| Review unit | Optimal followers | Greedy | Slots / external / reviews | First 1,574 | First 1,600 |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Per step per request | 918 | 883 | 166 / 151 / 76 | 1677 | 1858 |
+| Shared root and prefix within app | 1019 | 928 | 127 / 151 / 115 | 1386 | 1539 |
+
+Even the shared scenario falls 555 followers short at budget. Free plus
+followers saturates at 1,942, still 25 below 1,967. Direct choices are
+excluded. The review units are hypothetical and carry no type evidence.
