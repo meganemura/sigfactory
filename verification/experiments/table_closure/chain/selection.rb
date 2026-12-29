@@ -16,6 +16,7 @@ module Chain
         scan.scan(Prism.parse(Input.read(root)).value)
         scan.build
         result = scan.candidates
+        yield index, scan if block_given?
         graphs.each do |name, graph|
           result.fetch(name).each do |id, deps|
             graph[[index, id]] = deps.map { |dep| [index, dep] }

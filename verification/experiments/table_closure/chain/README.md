@@ -884,3 +884,25 @@ in full. The search also tests fractional charges split over required
 leaves. These bounds leave gaps of 85 and 101. Selection.single,
 Selection.relax and Selection.leaf prove the reachability facts.
 The numerical certificates are checked separately by Ruby.
+
+### Loss when every input is required
+
+Run `ruby "$d/chain/loss.rb" ROOT...` with the same panel order.
+Hold the 393 any-input decisions fixed. Of 419 lost followers in the
+unique-candidate panel, 261 directly require an unreached input, 149
+depend on those rows and nine remain in cycles or depend on cycles.
+The wider panel loses 441 (278, 154 and nine). The largest direct group
+is control flow (78 and 79). The per-kind triples count direct rows,
+recoveries after granting their missing external inputs, and recoveries
+outside those rows. Effects overlap.
+
+For control-flow bodies, separate result expressions and explicit exits
+from conditions and earlier statements. Retain opaque constructs. The
+classification is syntactic. Shared mentions favor results and opaque
+uses. Dropping both condition and discarded-only inputs leaves 56 rows
+without inputs. Granting them for free yields 60 additional initial
+rows in each panel. Following counts move from 1,104 to 1,098 and
+1,132 to 1,124. Net coverage grows by 54 and 52 respectively. These
+grants do not establish type correctness. Guard.result requires early
+exit coverage and preservation of a postcondition before checking both
+branches. Guard.mutation shows why an unused value can still matter.

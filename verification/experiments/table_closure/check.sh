@@ -40,7 +40,8 @@ ruby "$d/chain/hidden_test.rb"
 ruby "$d/chain/binding_test.rb"
 ruby "$d/chain/unseen_test.rb"
 ruby "$d/chain/selection_test.rb"
-(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean -o "$LEAN_PATH/Reach.olean" chain/Reach.lean && lean chain/Grants.lean && lean chain/Ancestors.lean && lean chain/Binding.lean && lean chain/Lookup.lean && lean chain/Selection.lean && lean chain/Assignment.lean && lean chain/Preserve.lean && lean -o "$LEAN_PATH/Arrays.olean" chain/Arrays.lean && lean chain/Relation.lean && lean chain/Requirements.lean && lean -o "$LEAN_PATH/Locals.olean" chain/Locals.lean && lean chain/Transfer.lean && lean chain/Family.lean)
+ruby "$d/chain/loss_test.rb"
+(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean && lean chain/Joint.lean && lean chain/Union.lean && lean chain/Sharing.lean && lean chain/Cover.lean && lean chain/Permit.lean && lean chain/Params.lean && lean chain/Priority.lean && lean chain/Map.lean && lean -o "$LEAN_PATH/Reach.olean" chain/Reach.lean && lean chain/Grants.lean && lean chain/Ancestors.lean && lean chain/Binding.lean && lean chain/Lookup.lean && lean chain/Selection.lean && lean chain/Guard.lean && lean chain/Assignment.lean && lean chain/Preserve.lean && lean -o "$LEAN_PATH/Arrays.olean" chain/Arrays.lean && lean chain/Relation.lean && lean chain/Requirements.lean && lean -o "$LEAN_PATH/Locals.olean" chain/Locals.lean && lean chain/Transfer.lean && lean chain/Family.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
 ruby "$d/roots_test.rb"
