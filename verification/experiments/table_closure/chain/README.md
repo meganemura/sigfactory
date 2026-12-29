@@ -2501,3 +2501,28 @@ plan reaches 1,942 with 57 further external contracts and 336 slots.
 This witness need not maximize baseline reach. Even all 364 prepaid
 contracts leave the baseline 566 short of 1,967. The joint ceiling
 misses 3,541 by 1,599. These are modeled contracts, not verified facts.
+
+### Cross-application gem contract reuse
+
+Run chain/shared_gems.rb with the four source/cache pairs and their
+existing sibling gems directories. Only consider matches on owner,
+method, singleton status, relative path under the gem store, definition
+line and full source file SHA-256. The second scenario ignores the Ruby
+version directory only. Code identity cannot verify uniform return
+coverage across applications. Both scenarios assume it for costing,
+retain app-local slots and keep the free intermediate result relaxation.
+
+Of 364 contracts, 300 map to cached gem files. Strict matching has 18
+pairs and one triple. Ignoring the version directory gives 37 pairs and
+one triple. Expand every selected shared input to the original contracts
+before replaying the reported witnesses.
+
+| Model | At 10 | At 42 | At 393 | Minimum for 1,574 |
+| --- | ---: | ---: | ---: | ---: |
+| App-local | 348 | 653 | 1,326 | 650 |
+| Matching gem paths | 399 | 688 | 1,343 | 633 |
+| Ignore version directory | 453 | 728 | 1,360 | 616 |
+
+Matching paths saves 17 decisions at the target. Even ignoring the
+version directory leaves a gap of 223 decisions. The maximum remains
+1,585. This experiment changes prices only, without supplying new types.
