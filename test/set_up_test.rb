@@ -19,6 +19,9 @@ class SetUpTest < Minitest::Test
      "define_method(:set.to_s + 'up') {}", "alias_method :setup, :empty"].each do |replacement|
       assert_nil written(WRITE + "  #{replacement}\n" + read), replacement
     end
+    assert written("  attr_reader :setup\n" + WRITE + read)
+    assert written(WRITE + "  class NestedTest < ActiveSupport::TestCase\n    def setup; end\n  end\n" + read)
+    assert written("  setup { @order = Order.new }\n  attr_reader :setup\n" + read)
     assert written(WRITE + "  attr_reader :price\n" + read)
     assert written("  setup { @order = Order.new }\n  setup { sign_in }\n" + read)
   end

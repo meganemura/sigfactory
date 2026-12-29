@@ -662,16 +662,22 @@ module Sigfactory
       return [] if body.any? { _1.is_a?(Prism::CallNode) && _1.name == :prepend }
 
       # Ruby replaces a method, while Rails adds each callback block.
-      nodes = body.flat_map { Trees.nodes(_1) }
-      return [] if nodes.count { _1.is_a?(Prism::DefNode) && _1.name == :setup } > 1
-      return [] if nodes.any? do |node|
+      # Only the last method can supply writes. A later definition
+      # inside a conditional may also replace it. A nested class has
+      # its own callbacks.
+      nodes = body.reject { _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }.flat_map { Trees.nodes(_1) }
+      replacements = nodes.select do |node|
+        next true if node.is_a?(Prism::DefNode) && node.name == :setup && node.receiver.nil?
         next false unless node.is_a?(Prism::CallNode) && %i[attr attr_reader attr_accessor define_method alias_method].include?(node.name)
 
         args = node.arguments&.arguments || []
         args.any? { |arg| (Assigned::Code.literal_name(arg) || :setup) == :setup }
       end
+      wrote = body.flat_map do |node|
+        next [] if node.is_a?(Prism::DefNode) && replacements.any? { _1.location.start_offset > node.location.start_offset }
 
-      wrote = body.flat_map { first_writes(_1) }
+        first_writes(node)
+      end
       written = wrote.map(&:first).uniq
       later = later_calls(name, body)
       valued = {} #: Hash[Symbol, bool]
