@@ -269,6 +269,13 @@ draft when the checker identifies Mocha's `stubs` and the method read.
 A setup block or a single instance method named `setup` that starts
 with an unconditional `skip` excludes tests in that class body.
 
+For a local object, the test can assign it first and then stub a method.
+A call on that object may read the replacement inside the app. For
+example, `assert_raises(ArgumentError) { item.deliver }` can exercise
+a stub of `item.label` when `deliver` starts with `code = label`.
+The draft check follows one such call when the checker identifies a
+single definition with no parameters. Check conditional reads by hand.
+
 For a handwritten instance variable, check test calls to
 `instance_variable_set` that use the same literal symbol or string.
 The draft check lists possible matches in the test sources it reads.

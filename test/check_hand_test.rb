@@ -411,6 +411,55 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_mocha_replacement_read_by_the_first_statement_of_an_app_method
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "delivery" do
+          item = reader
+          item.stubs(:label).returns(nil)
+          error = assert_raises(ArgumentError) { item.deliver }
+        end
+      end
+    RUBY
+    site = lambda do |line, column, method, declaration|
+      { "start" => { "line" => line, "column" => column }, "kind" => "typed",
+        "method_name" => method, "method_decls" => [declaration] }
+    end
+    calls = [
+      site.call(2, 2, "test", "::ActiveSupport::TestCase.test"),
+      site.call(4, 4, "stubs", "::Mocha::ObjectMethods#stubs").merge("receiver_type" => "::Parcel"),
+      site.call(5, 12, "assert_raises", "::ActiveSupport::Testing::Assertions#assert_raises"),
+      site.call(5, 43, "deliver", "::Parcel#deliver")
+    ]
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def label: () -> String\nend\n" }
+    claims = { ["::Parcel#label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+    Dir.mktmpdir do |root|
+      path = "app/parcel.rb"
+      FileUtils.mkdir_p(File.join(root, "app"))
+      row = Struct.new(:path, :line).new(path, 2)
+      definitions = { ["::Parcel", "deliver"] => [row] }
+      inner = site.call(3, 11, "label", "::Parcel#label")
+      project = Struct.new(:root).new(root)
+      project.define_singleton_method(:call_files) { |_| [{ "calls" => [inner] }] }
+      review = lambda do |body, text = source|
+        File.write(File.join(root, path), "class Parcel\n  def deliver\n    code = #{body}\n  end\nend\n")
+        CheckHand.stub_reviews("test/parcel_test.rb", text, calls, claims) do |owner, method, name|
+          CheckHand.first_stub_read?(project, definitions, owner, method, name)
+        end
+      end
+      assert_equal 1, review.call("label").size
+      assert_empty review.call("label if ready?")
+      assert_empty review.call("other.label")
+      assert_empty review.call("label", source.sub("item.deliver", "elsewhere.deliver"))
+      assert_empty review.call("label", source.sub("assert_raises", "custom_assert"))
+      inner["method_decls"] = ["::Other#label"]
+      assert_empty review.call("label")
+      inner["method_decls"] = ["::Parcel#label"]
+      definitions.values.first << row
+      assert_empty review.call("label")
+    end
+  end
+
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase

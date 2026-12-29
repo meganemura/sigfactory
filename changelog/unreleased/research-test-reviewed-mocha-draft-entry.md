@@ -1,0 +1,1 @@
+- Draft checks can follow a Mocha replacement into the first unconditional call in an application method, including inside an Active Support assert_raises block.
