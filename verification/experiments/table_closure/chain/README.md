@@ -6692,3 +6692,15 @@ that simple pattern. Partial matches cover 24/22/10, disjoint paths 10/9/6
 and memo checks 3/3/3 (classified first). The external result and the
 next send are distinct operations even on a shared path. No merged cost.
 Next measure reusable contract and first-message pairs for the 145.
+
+### 373 — Distinct checks versus fanout on the first message
+
+The 145 targets use 75 unpaid app-specific contracts and 141 distinct
+unpaid reviews. Group by app, contract and first message: 95 groups.
+Of these, 76 have one review supporting 80/78/24 targets. The other 19
+have 65 reviews supporting 65/60/11 targets (maximum 16 in one group).
+Even if one review sufficed per group, only 46 reviews could be saved.
+This is a hypothetical cost bound, not 46 derived types. Receiver classes,
+arguments and late changes can differ. Contracts remain separately priced.
+No waivers. After three flat rounds move to the 238 review/send targets
+and test whether a blocked value feeds the reviewed receiver.
