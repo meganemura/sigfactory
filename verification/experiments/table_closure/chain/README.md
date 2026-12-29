@@ -4962,3 +4962,13 @@ requests and nine also have a request with a known key. Another
 28 have unavailable projected inputs without a missing request root.
 Pairing links an input to its own check, not to every exit. Neither
 a shared proof nor a receiver class follows from syntax alone.
+
+### 232. Inner sends missing a producer
+
+Run missing_sends.rb. Among 91 single-request targets, 57 have
+a lookup chain but no indexed definition, 15 a block, 12 a name
+mismatch, three opaque entries, two safe navigation and two no
+chain. Nine multi-request targets add three missing definitions,
+three name mismatches, two safe and one block. A missing entry is
+not evidence of an impossible call. Inspect lexical resolution and
+framework injection for the 60 missing targets.
