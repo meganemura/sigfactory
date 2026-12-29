@@ -978,6 +978,45 @@ module CheckHand
     end
   end
 
+  # Rails can keep a raw database default on the old side of a change.
+  # Reuse the generated reader list, including its distinction between
+  # a single old value and a pair whose second element is the new label.
+  def history_defaults(model)
+    defaults = {}
+    model.attributes.each do |attribute|
+      original = attribute.original
+      next unless %w[::Integer ::String].include?(original)
+
+      Sigfactory::Signatures::ATTRIBUTE_METHODS.each do |pattern, result|
+        next unless result.include?("%{was}") || result.include?("%{change}")
+
+        name = format(pattern, attribute.name)
+        next if %w[id_was id_in_database].include?(name) && model.primary_key != "id"
+
+        defaults[name] = [original, result.include?("%{change}")]
+      end
+      if attribute.name == model.primary_key
+        %w[id_was id_in_database].each { defaults[_1] = [original, false] }
+      end
+    end
+    defaults
+  end
+
+  def excludes_original?(type, original, pair)
+    case type
+    when RBS::Types::Optional
+      excludes_original?(type.type, original, pair)
+    when RBS::Types::Union
+      type.types.all? { excludes_original?(_1, original, pair) }
+    when RBS::Types::Tuple
+      pair && type.types.size == 2 && excludes_original?(type.types.first, original, false)
+    when RBS::Types::Literal
+      !pair && type.literal.is_a?(String) && original == "::Integer"
+    else
+      !pair && excludes_stub?(type, original.delete_prefix("::"))
+    end
+  end
+
   # A handwritten result replaces the saved reader and can also hide the
   # optional result used on the path from a validation to a read.
   def reader_nils(root, models, claims)
@@ -988,11 +1027,20 @@ module CheckHand
     models.flat_map do |model|
       readers = by_owner[model.name] or next []
       defined = model.unsaved.defined
+      defaults = history_defaults(model)
       held = Sigfactory::Signatures.unsaved_readers(model)
       sites = nil
       readers.filter_map do |claim|
         name = claim.name
         next if defined.key?(name)
+
+        if (history = defaults[name]) && !model.replaced.key?(name)
+          original, pair = history
+          if excludes_original?(RBS::Parser.parse_type(claim.type), original, pair)
+            next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+                 "The old value can be the database default (#{original})."
+          end
+        end
 
         # The physical id and the primary key can have different types.
         # Only these readers delegate to the key. A dirty change tuple,
