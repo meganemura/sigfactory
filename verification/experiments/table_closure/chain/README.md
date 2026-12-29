@@ -9041,3 +9041,21 @@ attribute site 6 and computed name 5. Fixed four retained 395 + 949,
 1072 excluding actions, 266 currently untyped, 12 signatures and unchanged
 concrete results. Legacy 1300. Next separate independent block effects
 from actual control transfers in gem bodies.
+
+### 533 — independent blocks in verified gem methods
+
+For a checked direct call, permit internal blocks without nonlocal returns.
+All exits must still be literals or self. Block-dependent tails, break,
+handlers and other prior control barriers remain excluded. Shop covers
+discarded and predicate blocks, a consumed tail, nonlocal return, break
+and the unchanged external-token path.
+
+Paired replay with KEYSTONE_GIT_CACHE on the four fixed inputs moved
+257 of 278 control stops: 129 to unknown exits, 104 to shape and 24 to
+resolved. One additional reached call resolved, for 25 total. Four new
+conditional base results matched product true (zero differences). All four
+were previously followers. With 4 A decisions, 144 external, 173 slot and
+72 checks, one new follower entered and no location left. Thus 395 + 949
+became 399 + 946 = 1345, 1073 excluding actions and 266 currently untyped.
+No new unconditional results. Twelve shared signatures. Legacy remains
+1300/1028/262. Next distinguish the argument shapes blocking 135 calls.

@@ -315,6 +315,12 @@ module Chain
       end
       nodes = ResponseRoute.nodes(d)
       return :control if nodes.any? do |n|
+        # Only literal/self exits are accepted below. A block call used as
+        # an exit therefore stays unknown. Nonlocal returns can bypass the
+        # tail even when the call value is discarded.
+        if call && Prism::DefNode === d && Prism::BlockNode === n
+          next ResponseRoute.nodes(n).any? { |part| Prism::ReturnNode === part }
+        end
         n != d && (%i[def_node block_node lambda_node rescue_node ensure_node yield_node
           class_node module_node singleton_class_node break_node retry_node redo_node].include?(n.type) ||
           (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval].include?(n.name)))

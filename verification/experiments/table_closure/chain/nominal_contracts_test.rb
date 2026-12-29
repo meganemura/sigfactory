@@ -182,7 +182,34 @@ class NominalContractsTest < Minitest::Test
     end
   end
 
+  def test_independent_gem_block
+    Dir.mktmpdir do |dir|
+      source = File.join(dir,"shop.rb")
+      File.write(source,<<~SRC)
+        class Shop
+          def price; list.each { |v| audit(v) }; 2; end
+          def early; list.each { return false }; 2; end
+          def dependent; list.map { 1 }; end
+          def escape; list.each { break 1 }; 2; end
+          def guard; return self if list.any? { |v| v }; nil; end
+        end
+      SRC
+      scan = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+      run = lambda do |line,name|
+        call = Prism.parse(name).value.statements.body.first
+        scan.gem_literal(source,line,name,call: call,receiver: "::Shop")
+      end
+      assert_equal Set["::Integer"],run.call(2,"price")
+      assert_equal :control,run.call(3,"early")
+      assert_equal :other_exit,run.call(4,"dependent")
+      assert_equal :control,run.call(5,"escape")
+      assert_equal Set["::Shop","nil"],run.call(6,"guard")
+      assert_equal :control,scan.gem_literal(source,2,"price")
+    end
+  end
+
   def test_gem_call_exits
+
     Dir.mktmpdir do |dir|
       source = File.join(dir,"shop.rb")
       File.write(source,"class Shop\n def price(x); return nil if x; self; end\n def other; ok ? 1 : external; end\nend")
