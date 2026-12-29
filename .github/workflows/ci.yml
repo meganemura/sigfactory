@@ -227,15 +227,16 @@ jobs:
                   fi
                 done
               fi
-              # Run the draft callers here only when neither needs the
-              # installed collection. Missing files and reader changes
-              # fall back to the matrix and its separate collection job.
-              if [ "$tools" = true ] && [ "$hand_shop" = true ]; then
-                if ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb; then
+              # A mixed change can introduce a collection reader in any
+              # of the five suites. Missing files also take the full route.
+              if [ "$tools" = true ]; then
+                suites=(test/{check_hand,typing_loss,typing_list,check_hand_shop,draft_helpers_shop}_test.rb)
+                if ! ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' "${suites[@]}"; then
+                  tools=false
+                  collection=true
+                elif [ "$hand_shop" = true ]; then
                   echo "hand_shop=true" >> "$GITHUB_OUTPUT"
                   echo "preflight=true" >> "$GITHUB_OUTPUT"
-                else
-                  tools=false
                 fi
               fi
               if [ "$tools" = true ]; then
