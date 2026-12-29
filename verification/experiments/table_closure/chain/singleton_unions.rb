@@ -41,6 +41,7 @@ module Chain
         next unless SingletonSends::KINDS.include?(kind)
         names = scans[i].selectors(data[i].first.rows.fetch(id),runs[i][5].fetch(id,[]))
         counts[indexes[i].classify(names)] += 1
+        yield i,id,names if block_given? && indexes[i].classify(names) == :missing
       end
       p counts
     end

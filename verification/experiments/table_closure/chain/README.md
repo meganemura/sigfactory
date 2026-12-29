@@ -5641,3 +5641,14 @@ index for 459. Another 328 are unknown or outside the scalar screen.
 allow nil. Retain aliases as unknown. Even all 33 fall below 40.
 This is only a hypothesis for B. Neither contract truth nor dispatch
 is assumed, and an override could return an unrelated value.
+
+### 287. Adjacent return notes for names missing from core
+
+Run return_notes.rb. Scan application app/lib and pinned gem lib
+Ruby sources for contiguous comments above explicit definitions.
+Accept YARD bracketed returns and inline signature arrows as lexical
+hints only. Of 459 targets with names missing from core, 93 have
+at least one annotated definition for every terminal name, all gem
+matches. Ten have partial coverage and 356 none. Zero read/parse
+failures in this filtered pass. A same-name definition may belong
+to an unrelated class or tooling gem. No type or dispatch credit.
