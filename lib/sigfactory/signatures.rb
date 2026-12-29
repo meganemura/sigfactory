@@ -9023,6 +9023,7 @@ module Sigfactory
     #: (Facts::Model) -> Array[String]
     def self.unsaved_readers(model)
       held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
+      held.delete("id") if model.primary_key != "id"
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
       held + model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys +
         model.associations.select { _1.held && _1.model }.map(&:name)
@@ -9698,7 +9699,6 @@ module Sigfactory
               written = define(name, [signature])
               if written
                 @skeleton.leave_on(@model.name, "method #{name}", "Rails directs this method to a primary key that differs from the physical id column")
-                @unsaved[name] = "untyped" if name == "id" && held
               end
               next written
             end
