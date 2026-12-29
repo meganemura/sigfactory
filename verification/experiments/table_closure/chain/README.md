@@ -9328,3 +9328,25 @@ review occurrences with an identified source, just 12 have a fact and
 433 start at untyped external tokens. ActionController is the largest
 external owner namespace (93 occurrences). Shift to propagating
 framework-provided receiver identities across controller entry points.
+
+### 550 — Controller entry containers and ten-round review
+
+ControllerEntries replays the nullary shipped contract and site checks
+at controller sends, feeding only the returned container identity into
+the fixed point. External values stay unknown. In the original graph,
+90 of 93 controller first-step occurrences have a conditional receiver
+(88 parameter containers and two cookie jars). Of those, 75 locate
+the next definition, 15 do not. Three lack a receiver. These counts
+are dispatch opportunities only. Do not waive a fee that also requires
+a result. The fixed point attempted 68 distinct entry offsets, a separate
+population. Conditional 400 + 948 = 1348 (1076, 267), reviews 69.
+The new parameter fact has no parameter row in the product results.
+The method return is a different slot. One comparison unavailable,
+zero confirmed conflicts. No official new label.
+
+541–550: A stayed at 1347, legacy at 1300. Neither the broad body
+sensitivity gain of 35 nor the reader and entry trials establish new
+official types. The controller trial gets a definition for most first
+steps but only one more derived slot. Next separate container-preserving
+returns from unknown payloads using checked library bodies, retaining
+review costs where the result is not proved.
