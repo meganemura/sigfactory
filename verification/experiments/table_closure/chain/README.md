@@ -1372,3 +1372,23 @@ The other six argument reads lack evidence. FieldGate.pass requires
 both rejection of nil and preservation until the read. Equality of
 source tallies does not establish complete dispatch coverage. No
 signature change follows from this experiment.
+
+### Field arguments beyond required positionals
+
+Run chain/field_routes.rb with a source root, then repeat with --compare
+after the root. Match direct positional fields and direct symbol-keyword
+field values using Binding.match. Of 217 positional and 55 keyword
+occurrences, 39 and 23 respectively match. Four positional and all
+23 keyword matches lack a corresponding original field-to-formal edge.
+The receiver is unresolved in 90 cases and the destination is outside
+the local definition index in 118. Two further shapes are unsupported.
+
+The earlier extended binding graph already contains a corresponding
+source edge for 26 of the 27 occurrences. Among 15 distinct targets,
+four have blockers, one has mixed sources and ten have field inputs
+only. Eight of those ten refer to a single field each. Ten distinct
+unresolved field labels would cover these direct input obligations,
+subject to agreement. Their barriers include five receiver, three
+external call, three missing input and two complex store incidences.
+No new labels follow from matching alone. Binding.exactInputs still
+requires every supplied and omitted case, including other call sites.
