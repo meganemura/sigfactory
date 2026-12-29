@@ -27,7 +27,7 @@ module Sigfactory
   #
   # `guarded` does the same for a def with no room that Guarded shows to start
   # with a value, as `def show = render(json: @order.note)` behind a callback
-  # that finds the order.
+  # that finds the order, and for a block that `after_action` runs behind it.
   #
   # It is pure: the variables (Assigned.built), the readers, the checker's
   # calls, and a text or a diagnostic in, the places of the text and what to

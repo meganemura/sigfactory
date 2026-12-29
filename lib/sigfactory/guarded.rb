@@ -43,7 +43,7 @@ module Sigfactory
   # or when nothing but after_action names it, which runs once an action has
   # ended, never after a before_action that stopped the request, so the same
   # callbacks guard it where nothing since them takes the value away (no type
-  # stands on this one);
+  # stands on this one). A block that after_action runs is asked the same;
   # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
@@ -134,7 +134,8 @@ module Sigfactory
       named = controllers.to_set(&:name)
       callbacks = controllers.empty? ? Set.new : callback_names([*files.values, *others.values]) #: Set[Symbol]
       ending = controllers.empty? || typing ? Set.new : callback_names([*files.values, *others.values], AFTERWARDS) #: Set[Symbol]
-      afterwards = ending.empty? ? ending : after_names([*files.values, *others.values])
+      enders = controllers.empty? || typing ? [] : enders(files) #: Array[[String, String, Prism::CallNode]]
+      afterwards = ending.empty? && enders.empty? ? ending : after_names([*files.values, *others.values])
       by_name = named_frames(files, framed || -> { FrameWrites.anywhere(others.merge(files)) })
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
@@ -161,6 +162,9 @@ module Sigfactory
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
+        if roomless && held && !Results.arms(held).include?("nil")
+          enders.each { |klass, path, call| roomless << Note.new(path:, line: call.location.start_line, owner:, name:, type: held) if walk.ender?(klass, path, call) }
+        end
         choices.filter_map do |found, chosen|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new)
           if place.nil?
@@ -368,6 +372,69 @@ module Sigfactory
       given
     end
 
+    # The after callbacks that a class body gives as blocks, each with its
+    # class and file. Two that start on one line are left out, since a note
+    # names a callback by its line.
+    # @rbs files: Hash[String, String]
+    #: (Hash[String, String]) -> Array[[String, String, Prism::CallNode]]
+    def self.enders(files)
+      found = [] #: Array[[String, String, Prism::CallNode]]
+      files.each do |path, text|
+        next unless text.include?("after_action")
+
+        pending = [[Trees.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        while (node, around = pending.shift)
+          case node
+          when Prism::ClassNode, Prism::ModuleNode
+            around = "#{around}::#{node.constant_path.slice.delete_prefix("::")}"
+            body = node.body
+            calls = node.is_a?(Prism::ClassNode) && body.is_a?(Prism::StatementsNode) ? body.body.grep(Prism::CallNode) : [] #: Array[Prism::CallNode]
+            calls.each { found << [around, path, _1] if AFTERWARDS.include?(_1.name) && _1.receiver.nil? && blocks_of(_1).any? }
+            body&.compact_child_nodes&.each { pending << [_1, around] }
+          when Prism::ProgramNode, Prism::StatementsNode
+            node.compact_child_nodes.each { pending << [_1, around] }
+          end
+        end
+      end
+      found.group_by { |_, path, call| [path, call.location.start_line] }.values.select(&:one?).flatten(1)
+    end
+
+    # The blocks written in the call of a callback macro, the ones of its
+    # conditions too.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::BlockNode | Prism::LambdaNode]
+    def self.blocks_of(call)
+      given = [*call.arguments&.arguments, call.block].compact.flat_map { |one| one.is_a?(Prism::KeywordHashNode) ? conditions(one) : [one] } #: Array[Prism::Node]
+      given.filter_map { |one| one if one.is_a?(Prism::BlockNode) || one.is_a?(Prism::LambdaNode) }
+    end
+
+    # The variables that the block of a condition gives another value. `||=`
+    # leaves a value where it is.
+    # @rbs condition: Prism::Node
+    #: (Prism::Node) -> Set[Symbol]
+    def self.emptied(condition)
+      found = Set.new #: Set[Symbol]
+      pending = [condition] #: Array[Prism::Node]
+      while (node = pending.pop)
+        pending.concat(node.compact_child_nodes)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then found << node.name
+        end
+      end
+      found
+    end
+
+    # What the conditions of a callback hold.
+    # @rbs options: Prism::KeywordHashNode
+    #: (Prism::KeywordHashNode) -> Array[Prism::Node]
+    def self.conditions(options)
+      options.elements.flat_map do |pair|
+        next [] unless pair.is_a?(Prism::AssocNode) && %i[if unless].include?(literal_name(pair.key))
+
+        (list = pair.value).is_a?(Prism::ArrayNode) ? list.elements : [list]
+      end
+    end
+
     # @rbs node: Prism::Node
     # @rbs given: Set[Symbol]
     # @rbs beside: Set[Symbol]
@@ -565,7 +632,12 @@ module Sigfactory
 
         [*node.arguments&.arguments, node.block].compact.each do |given|
           case given
-          when Prism::SymbolNode, Prism::StringNode, Prism::KeywordHashNode then next
+          when Prism::SymbolNode, Prism::StringNode then next
+          when Prism::KeywordHashNode
+            # Only what the text of a condition writes itself counts: one that
+            # asks a reader which keeps its value, as `if: :current_user`,
+            # takes nothing away.
+            conditions(given).each { found.merge(emptied(_1)) }
           when Prism::BlockNode, Prism::LambdaNode then in_callback(given, found)
           else found << nil
           end
@@ -628,7 +700,6 @@ module Sigfactory
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> Symbol?
     def self.literal_name(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.to_sym : nil
-    private_class_method :literal_name
 
     # The calls that can run a def on self with a state no walk of a class's
     # defs follows: a call with no receiver, or on self, in a module's def, in
@@ -1136,6 +1207,28 @@ module Sigfactory
       #: (String, Symbol) -> bool
       def takes?(controller, name) = @code.find(controller, name)&.last&.node&.then { !_1.parameters.nil? } != false
 
+      # Whether an after callback that the class gives as a block finds the value
+      # at each read in it, and in the blocks of its conditions. A
+      # controller that the texts do not hold runs it where it has a def of the
+      # same file, so a class with no def there says nothing.
+      #: (String, String, Prism::CallNode) -> bool
+      def ender?(klass, path, call)
+        family = @code.family(@owner)
+        return false unless family.include?(klass) && @code.classes.fetch(klass).defs.any? { |_, found| found.path == path }
+
+        blocks = Guarded.blocks_of(call)
+        return false if blocks.none? { mentions_read?(_1) }
+        # Its own conditions run right ahead of it.
+        return false if [*call.arguments&.arguments].flat_map { _1.is_a?(Prism::KeywordHashNode) ? Guarded.conditions(_1) : [] }.any? { |one| (name = Guarded.literal_name(one)) ? writes?(klass, name) : clears?(klass, one) }
+
+        entries
+        walks = blocks.map { |block| Path.new(self, klass, @name, path, halts: false).tap { _1.run(block.body, true) } }
+        return false unless walks.any? { _1.needed.positive? } && walks.all? { _1.bare.empty? }
+
+        below = @code.family(klass)
+        kept_to_the_end?(@controllers.select { |one| one.actions.any? && (@code.classes.key?(one.name) ? below.include?(one.name) : one.defined.each_value.any? { _1.path == path }) })
+      end
+
       # The defs of the class and its subclasses, each with its class and name.
       #: () -> Array[[String, Symbol, Assigned::Def]]
       def all_defs = @all_defs ||= @code.family(@owner).flat_map { |klass| @code.classes.fetch(klass).defs.map { |name, found| [klass, name, found] } }
@@ -1580,7 +1673,13 @@ module Sigfactory
 
         found = @code.classes.fetch(klass).defs.fetch(name)
         place = Facts::Place.new(path: found.path, line: found.node.location.start_line)
-        running = @controllers.select { _1.defined[name.to_s] == place && _1.actions.any? }
+        kept_to_the_end?(@controllers.select { _1.defined[name.to_s] == place && _1.actions.any? })
+      end
+
+      # Whether each action of the controllers ends with a value in the variable
+      # wherever Rails runs an after callback.
+      #: (Array[Facts::Controller]) -> bool
+      def kept_to_the_end?(running)
         !running.empty? && running.all? do |controller|
           always = controller.callbacks.select { !_1.conditional && _1.only.nil? && _1.except.empty? }
           gives = ->(callback) { !(method = callback.method).nil? && answered?(controller, method) && ends_guarded?(controller.name, method.to_sym) } #: ^(Facts::ActionCallback) -> bool

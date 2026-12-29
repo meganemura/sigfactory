@@ -25,7 +25,7 @@ module Sigfactory
   # or when nothing but after_action names it, which runs once an action has
   # ended, never after a before_action that stopped the request, so the same
   # callbacks guard it where nothing since them takes the value away (no type
-  # stands on this one);
+  # stands on this one). A block that after_action runs is asked the same;
   # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
@@ -228,6 +228,30 @@ module Sigfactory
     # @rbs texts: Array[String]
     # : (Array[String]) -> Set[Symbol]
     def self.after_names: (Array[String]) -> Set[Symbol]
+
+    # The after callbacks that a class body gives as blocks, each with its
+    # class and file. Two that start on one line are left out, since a note
+    # names a callback by its line.
+    # @rbs files: Hash[String, String]
+    # : (Hash[String, String]) -> Array[[String, String, Prism::CallNode]]
+    def self.enders: (Hash[String, String]) -> Array[[ String, String, Prism::CallNode ]]
+
+    # The blocks written in the call of a callback macro, the ones of its
+    # conditions too.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::BlockNode | Prism::LambdaNode]
+    def self.blocks_of: (Prism::CallNode) -> Array[Prism::BlockNode | Prism::LambdaNode]
+
+    # The variables that the block of a condition gives another value. `||=`
+    # leaves a value where it is.
+    # @rbs condition: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def self.emptied: (Prism::Node) -> Set[Symbol]
+
+    # What the conditions of a callback hold.
+    # @rbs options: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> Array[Prism::Node]
+    def self.conditions: (Prism::KeywordHashNode) -> Array[Prism::Node]
 
     # @rbs node: Prism::Node
     # @rbs given: Set[Symbol]
@@ -592,6 +616,13 @@ module Sigfactory
       # : (String, Symbol) -> bool
       def takes?: (String, Symbol) -> bool
 
+      # Whether an after callback that the class gives as a block finds the value
+      # at each read in it, and in the blocks of its conditions. A
+      # controller that the texts do not hold runs it where it has a def of the
+      # same file, so a class with no def there says nothing.
+      # : (String, String, Prism::CallNode) -> bool
+      def ender?: (String, String, Prism::CallNode) -> bool
+
       # The defs of the class and its subclasses, each with its class and name.
       # : () -> Array[[String, Symbol, Assigned::Def]]
       def all_defs: () -> Array[[ String, Symbol, Assigned::Def ]]
@@ -774,6 +805,11 @@ module Sigfactory
       # value has to run for every action.
       # : (String, Symbol) -> bool
       def ends_action?: (String, Symbol) -> bool
+
+      # Whether each action of the controllers ends with a value in the variable
+      # wherever Rails runs an after callback.
+      # : (Array[Facts::Controller]) -> bool
+      def kept_to_the_end?: (Array[Facts::Controller]) -> bool
 
       # Whether the action leaves a value in the variable: each write of it
       # in the action's own def gives one, and nothing else there may write it.
