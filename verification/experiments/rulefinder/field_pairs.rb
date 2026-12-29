@@ -20,6 +20,7 @@ class FieldPairs < ParameterPairs
         value = resolve(actual[i])
         next unless value.is_a?(Prism::CallNode) && !value.attribute_write?
         inputs[[:p, id[1], id[2], par.name.to_s]] << [value.name, i]
+        yield [:p, id[1], id[2], par.name.to_s], value if block_given?
       end
       kw = actual.last
       next unless kw.is_a?(Prism::KeywordHashNode)
@@ -32,6 +33,7 @@ class FieldPairs < ParameterPairs
         value = resolve(e.value)
         next unless value.is_a?(Prism::CallNode) && !value.attribute_write?
         inputs[[:p, id[1], id[2], name]] << [value.name, name]
+        yield [:p, id[1], id[2], name], value if block_given?
       end
     end
     inputs
