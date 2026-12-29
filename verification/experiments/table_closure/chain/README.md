@@ -573,3 +573,31 @@ Of the isolated parameters, 796 had a same-name local read at depth
 zero, 86 had only nested reads and 23 had no matching local read.
 These counts include shadowing and reassignment. They motivate a
 binding-sensitive analysis and cannot be used as flow equations.
+
+## Requirements of isolated parameters
+
+Run requirements.rb with the four roots. Run profile_check.rb with
+alternating source roots and generated project directories. A profile
+contains distinct message and positional argument count pairs. The
+pilot skips nested scopes, explicit rebinding and a few reflective
+operations. This is a syntactic filter. It does not prove binding
+stability, reachability, visibility or argument type compatibility.
+Safe calls, blocks, keyword arguments and splats do not add requirements.
+
+Of 796 depth-zero matches, 20 had assignment markers, 446 had no
+simple receiver use and 330 had a profile. Among these, 218 had only
+simple sends in the selected scope and 112 had other uses too. Pooling
+the applications gave 193 profiles and 215 distinct message shapes
+for 506 parameter and message pairs. A repeated profile accounted for
+174 parameters. The earlier reference inventory separately contained
+174 interfaces, 50 typed slots, 104 untyped and two absent. These two
+counts of 174 need not refer to the same slots. Only 26 tags qualified
+for the simple label comparison. Only one repeated labelled profile
+allowed a comparison, with three agreements. Requirements.counterexample
+shows why accepting the same messages cannot identify a result tag.
+
+For 79 of the 104 untyped slots the earlier diagnostic cited an
+untyped incoming value. Its source scope was application Ruby in 72
+cases, tests in six and elsewhere in one. Of 34 with only zero-argument
+simple sends, 22 had this application source marker. These diagnostic
+categories are version-specific. No observed argument value is used.
