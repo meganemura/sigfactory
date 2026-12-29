@@ -61,14 +61,19 @@ module Sigfactory::PlanReader
     ->(reader, writer) { table.fetch(reader) { [reader] }.include?(writer) }
   end
 
-  #: (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
-  def self.run(plan)
+  #: (Hash[String, untyped]) -> SigfactoryDerivedCore::Program
+  def self.decode(plan)
     raw = plan.fetch("program")
     classes = raw.fetch("classes").map do |c|
       methods = c.fetch("methods").map { |m| SigfactoryDerivedCore::MethodDef.new(m.fetch("name"), expr(m.fetch("body"))) }
       SigfactoryDerivedCore::ClassDef.new(c.fetch("name"), option(c["superclass"]) { _1 }, methods)
     end
-    program = SigfactoryDerivedCore::Program.new(classes, raw.fetch("top_level").map { expr(_1) })
+    SigfactoryDerivedCore::Program.new(classes, raw.fetch("top_level").map { expr(_1) })
+  end
+
+  #: (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
+  def self.run(plan)
+    program = decode(plan)
     rule = plan.fetch("rule", "ivar")
     if block_given?
       yield SigfactoryDerivedCore.program_used_hyps(program).uniq, SigfactoryDerivedCore.program_used_sites(program).uniq, SigfactoryDerivedCore.program_has_havoc(program)

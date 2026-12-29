@@ -237,3 +237,16 @@ checked with no premise, its own premise and the other two premises.
 Only a single exact zero-argument Integer signature is eligible. Owner
 selection and the implementation's compliance remain assumptions. The
 declaration is never used to certify the running interpreter.
+
+### Overlapping reasons for refusal
+
+Run `bundle exec ruby verification/semantics/shop_guards.rb` to inspect
+each top-level guard independently on the Shop application sources.
+The denominator counts queries in the plans, including queries that
+have no inferred type to compare. Reasons can overlap. A later refusal
+means the initial predicates pass but the checker emits no spelling.
+
+The optional `--literal-parent-control` replaces the dynamic superclass
+expression in an in-memory copy of Parcel with Data. This changes the
+program, including which methods it inherits. The control isolates a
+translation obstacle. Its answers never count as evidence for Shop.
