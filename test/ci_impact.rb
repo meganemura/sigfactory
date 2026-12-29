@@ -73,6 +73,10 @@ module CIImpact
 
   def self.tests(paths, files, times)
     direct = ChangedTests.among(paths, files)
+    # Before the collection cases moved out, the collection job also ran
+    # the ordinary CLI, init and Shop assertions on every library change.
+    direct |= %w[test/cli_test.rb test/init_test.rb test/shop_test.rb] if paths.any? { _1.start_with?("lib/") }
+
     direct |= HAND_TESTS if paths.include?("bin/check-hand")
     direct |= PROBE_TESTS if paths.include?("bin/probe")
     slow = times.filter_map { |name, seconds| name.split("#").first if seconds >= 5 }.uniq
