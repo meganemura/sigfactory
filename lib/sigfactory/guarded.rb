@@ -1276,7 +1276,8 @@ module Sigfactory
       # The one write of the variable in a callback's body, where each run that
       # goes on to the action has made it: a statement of the body, or what a
       # statement asks first, as in `(@item = find) or head(:not_found)`. A
-      # rescue that answers the request reaches no action.
+      # rescue that answers the request reaches no action. A `return` in the
+      # value, as in `@item = find || return`, leaves with nothing written.
       #: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
       def only_write(owner, body)
         if body.is_a?(Prism::BeginNode)
@@ -1284,7 +1285,7 @@ module Sigfactory
 
           clauses = [body.rescue_clause].compact
           clauses.each { |clause| (after = clause.subsequent) && clauses << after }
-          return unless clauses.all? { |clause| own_call?(clause.statements&.body&.last, Assigned::HALTS) && !clears?(owner, clause) }
+          return unless clauses.all? { |clause| own_call?(clause.statements&.body&.last, Assigned::HALTS) && !early?([clause]) && !clears?(owner, clause) }
 
           body = body.statements
         end
@@ -1307,7 +1308,7 @@ module Sigfactory
         write = asked
         return unless write.is_a?(Prism::InstanceVariableWriteNode)
 
-        write if write.name == @name && !early?(parts.take(at)) && [*beside, write.value].none? { clears?(owner, _1) }
+        write if write.name == @name && !early?(parts.take(at + 1)) && [*beside, write.value].none? { clears?(owner, _1) }
       end
 
       # What Ruby runs first of a node.
