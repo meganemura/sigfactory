@@ -5374,3 +5374,15 @@ S 1558/1478/613, RE 296/285/92, RS 379/363/177, ES 14/14/9,
 RES 31/30/13. Residual 5/4/3, missing 11/11/1, paid targets
 174/172/86 and baseline 1296/1024/262 complete 3934/3549/1330.
 Even granting R and E together adds only 466 at this fixed selection.
+
+### 262. Trace stops beyond scored targets
+
+Run stop_ancestry.rb on the S-only partition. Follow every unknown
+dependency including unscored fields. Output triples are local stop,
+downstream only, total. Of 1558 targets, complex call alone blocks
+277 (264 local), no visible call 252, parameter shape 231, external
+call 151, local binding 111, expression 85, unknown value 79,
+complex store 62, container 60, external constructor 46, memoization
+36, control flow 23, argument shape 16 and no visible write 2.
+Mixed causes account for 127. The largest untyped group is parameter
+shape (120). Do not assume that removing stops establishes a type.
