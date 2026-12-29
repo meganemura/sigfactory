@@ -5433,3 +5433,17 @@ helper in this screen. Actual forms are 17 field reads, 16 calls,
 ten mixed, two locals and two symbols. Matching a helper's own name
 does not show installation in the concrete (possibly anonymous) view
 context or exhaustive caller coverage. No templates executed.
+
+### 268. Binding origins after fixed decisions
+
+Run binding_origins.rb. Of 231 parameter-shape-only targets including
+dependents, 16 rest, 12 keyword rest and five block targets have
+packaging constraints. Defer these 33. Required 123, nil default 25,
+other indexed literal defaults 40 and expression defaults ten.
+Defaults only describe omitted arguments. Do not constrain explicit
+values without independent evidence or a separately reported guard.
+
+Of 40, 17 direct Array/Hash defaults plus one dependent lack element
+or entry types. That leaves 21 scalar entry checks and one structural
+dependent at most, including 15 boolean defaults. Even accepting both
+booleans may reject an intentional nil. Defer this sub-40 screen.
