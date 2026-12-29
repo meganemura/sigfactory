@@ -378,12 +378,19 @@ module Sigfactory
 
       attr_reader untyped(): String?
 
-      def self.new: (String name, bool null, String? reads, String? writes, String type, String? untyped) -> instance
-                  | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
+      attr_reader original(): String?
 
-      def self.members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+      def self.new: (String name, bool null, String? reads, String? writes, String type, String? untyped, String? original) -> instance
+                  | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, original: String?) -> instance
 
-      def members: () -> [ :name, :null, :reads, :writes, :type, :untyped ]
+      def self.members: () -> [ :name, :null, :reads, :writes, :type, :untyped, :original ]
+
+      def members: () -> [ :name, :null, :reads, :writes, :type, :untyped, :original ]
+    end
+
+    class Attribute
+      # : (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, ?original: String?) -> void
+      def initialize: (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, ?original: String?) -> void
     end
 
     # model is nil when sigfactory cannot name the model it holds; the model's
