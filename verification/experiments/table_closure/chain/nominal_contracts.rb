@@ -226,19 +226,25 @@ module Chain
       end
     end
 
-    def literal_exits(node,receiver = nil)
+    def literal_exits(node,receiver = nil,locals = nil)
       case node
+      when Prism::LocalVariableReadNode
+        write = locals&.[](node.name)
+        return [nil] unless write && node.depth.zero? && write.location.end_offset <= node.location.start_offset
+        literal_exits(write.value,receiver,locals)
+      when Prism::LocalVariableWriteNode
+        locals && node.depth.zero? ? literal_exits(node.value,receiver,locals) : [nil]
       when Prism::SelfNode then [receiver]
       when nil then ["nil"]
-      when Prism::StatementsNode then literal_exits(node.body.last,receiver)
+      when Prism::StatementsNode then literal_exits(node.body.last,receiver,locals)
       when Prism::ReturnNode
         args = node.arguments&.arguments || []
-        args.size <= 1 ? literal_exits(args.first,receiver) : [nil]
-      when Prism::IfNode then literal_exits(node.statements,receiver) + literal_exits(node.subsequent,receiver)
-      when Prism::UnlessNode then literal_exits(node.statements,receiver) + literal_exits(node.else_clause,receiver)
-      when Prism::ElseNode then literal_exits(node.statements,receiver)
+        args.size <= 1 ? literal_exits(args.first,receiver,locals) : [nil]
+      when Prism::IfNode then literal_exits(node.statements,receiver,locals) + literal_exits(node.subsequent,receiver,locals)
+      when Prism::UnlessNode then literal_exits(node.statements,receiver,locals) + literal_exits(node.else_clause,receiver,locals)
+      when Prism::ElseNode then literal_exits(node.statements,receiver,locals)
       when Prism::CaseNode
-        node.conditions.flat_map { |arm| literal_exits(arm.statements,receiver) } + literal_exits(node.else_clause,receiver)
+        node.conditions.flat_map { |arm| literal_exits(arm.statements,receiver,locals) } + literal_exits(node.else_clause,receiver,locals)
       else [LITERALS[node.type]]
       end
     end
@@ -343,7 +349,16 @@ module Chain
         return :generated unless Prism::DefNode === d
         return :shape unless gem_shape?(d.parameters,call)
         exits = [d.body] + nodes.grep(Prism::ReturnNode)
-        types = exits.flat_map { |expr| literal_exits(expr,receiver) }.to_set
+        # Only direct assignments dominate later reads. Include captured
+        # and compound writes in the exclusion check, even inside blocks.
+        locals = {}
+        if Prism::StatementsNode === d.body && nodes.grep(Prism::CallNode).none? { |c| c.name == :local_variable_set }
+          writes = nodes.select { |n| n.type.to_s.match?(/local_variable_.*(write|target)/) }.group_by(&:name)
+          d.body.body.grep(Prism::LocalVariableWriteNode).each do |w|
+            locals[w.name] = w if w.depth.zero? && writes[w.name].one?
+          end
+        end
+        types = exits.flat_map { |expr| literal_exits(expr,receiver,locals) }.to_set
         return :other_exit unless types.all? { |type| Graph.exact?(type) }
         return Set["bool"] if types == Set["true","false"]
         return types

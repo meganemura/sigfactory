@@ -201,7 +201,27 @@ class NominalContractsTest < Minitest::Test
     refute check.call("options, tax:","id: 1")
   end
 
+  def test_gem_local_exits
+    Dir.mktmpdir do |dir|
+      source = File.join(dir,"shop.rb")
+      call = Prism.parse("price").value.statements.body.first
+      run = lambda do |body|
+        File.write(source,"class Shop; def price; #{body}; end; end")
+        scan = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+        scan.gem_literal(source,1,"price",call: call,receiver: "::Shop")
+      end
+      assert_equal Set["::Shop","nil"],run.call("x = self; y = x; return y if ok; nil")
+      assert_equal Set["::Integer"],run.call("x = 1")
+      assert_equal :other_exit,run.call("x = 1 if ok; x")
+      assert_equal :other_exit,run.call("x = 1; items.each { x = false }; x")
+      assert_equal :other_exit,run.call("x = 1; x ||= 2; x")
+      assert_equal :other_exit,run.call("x = external; x")
+      assert_equal :control,run.call("x = 1; binding; x")
+    end
+  end
+
   def test_independent_gem_block
+
 
     Dir.mktmpdir do |dir|
       source = File.join(dir,"shop.rb")

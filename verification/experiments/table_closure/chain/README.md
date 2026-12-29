@@ -9074,3 +9074,16 @@ forwarding failures remain. The same 399 base and 946 followers remained
 (1073 outside action returns, 266 currently untyped). No changed concrete
 types or new contracts (12 signatures). Legacy 1300. Next trace the values
 returned through local assignments in verified gem bodies.
+
+### 535 — local values at verified gem exits
+
+Follow direct, unique local assignments before each read, including
+chains and explicit returns. Reject conditionally executed assignments,
+captured writes, compound updates and reflection. Shop also checks a
+terminal assignment and an unknown RHS. The four-input paired replay
+retained all 26 resolved calls and 417 unresolved exits. First unknown
+expressions were calls 239, field memoization 99, local reads 58, logical
+or 9, forwarding super 8, explicit super 2 and logical and 2.
+The 399 base and 946 followers stayed identical, 1073 excluding action
+returns, 266 currently untyped, 12 signatures and no changed concrete
+types. Legacy 1300. Next follow nested calls with verified destinations.
