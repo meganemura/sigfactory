@@ -1136,3 +1136,23 @@ Relation in union mode gives 6 matching conditional slots and no
 followers. These are separate replays of known rules. Increment over
 the respective earlier experiments is zero. No observed value supplies
 a type. The search proposes contracts for review only.
+
+### Alternative tables
+
+Run chain/backbone.rb on a source root. Each stop contributes a free
+set to its union equation. The minimum starts from literal sets and
+adds no external bits. The maximum starts full with all external bits.
+Both terminate by finite monotonicity. Backbone.sandwich gives the
+induction for bounding arbitrary solutions under the two step inequalities
+(which follow here by union inclusion). Backbone.fixed projects agreement.
+The first minimum iteration from bottom already includes all literals.
+
+Of 3,984 original slots, 192 singleton and 19 small union sets agree.
+For every other slot, two simultaneous changes suffice as witnesses:
+set all stops to singleton nil in one table and singleton false in
+another. Both tables satisfy their equations with no empty slot and
+differ at all 3,773 remaining slots. Of those, 306 still require at
+least one common atom. Fixing external inputs to the whole domain
+previously made all these sets equal at the two extremes. These are
+solutions of the union equations only. No claim that arbitrary external
+choices correspond to realizable Ruby runs.
