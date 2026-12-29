@@ -1913,3 +1913,13 @@ belongs_to endpoint. The previous branch has a matching association on
 the proposed receiver class. Receiver identity, regular inflection, effective
 declarations and standard dispatch remain premises. throughSelected proves
 the conditional branch result from the two component membership bounds.
+
+### Through options and intermediate filters
+
+The extended matcher retains the original ten and matches all nine prior
+outer holds in one input. Two use literal source types on declared polymorphic
+endpoints, three have explicit class names agreeing with endpoint targets,
+and four use scopes. Two of the four additionally need intermediate autosave
+or filter handling. Of 27 indexed pairs, six now stop at the intermediate
+link and two at the endpoint. The 19 matches assume standard scope operations,
+reflection and type discrimination. They are not unconditional field labels.

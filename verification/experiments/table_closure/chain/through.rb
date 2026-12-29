@@ -48,11 +48,19 @@ module Chain
       candidates.first if candidates.one?
     end
 
+    def outer(owner, reader)
+      link(owner, reader, :has_many, %w[through source dependent inverse_of])
+    end
+
+    def intermediate(owner, via)
+      link(owner, via, :has_many, %w[class_name dependent inverse_of foreign_key])
+    end
+
     def resolve(owner, reader)
-      opts = link(owner, reader, :has_many, %w[through source dependent inverse_of])
+      opts = outer(owner, reader)
       return :outer unless opts && opts["through"].is_a?(Prism::SymbolNode)
       via = opts["through"].unescaped
-      direct = link(owner, via, :has_many, %w[class_name dependent inverse_of foreign_key])
+      direct = intermediate(owner, via)
       middle = target(via, direct, true) if direct
       return :middle unless middle
       source = opts["source"]
@@ -61,9 +69,13 @@ module Chain
         key if klass == middle && (source ? key == source.unescaped : Through.plural(key) == reader || key == reader)
       end
       return :source unless keys.one?
-      final = link(middle, keys.first, :belongs_to, %w[class_name inverse_of foreign_key optional touch counter_cache dependent])
+      endpoint(middle, keys.first, opts)
+    end
+
+    def endpoint(middle, key, _opts)
+      final = link(middle, key, :belongs_to, %w[class_name inverse_of foreign_key optional touch counter_cache dependent])
       return :endpoint unless final
-      target(keys.first, final, false) || :model
+      target(key, final, false) || :model
     end
 
     def summary
