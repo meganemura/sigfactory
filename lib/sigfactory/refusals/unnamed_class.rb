@@ -75,6 +75,7 @@ module Sigfactory
     def self.may?(text) = text.match?(/\b(?:Class|Struct|Module)\.new\b|\bData\.define\b|\bdef\s+[a-z_]\w*\s*\.|\bdefine_singleton_method\b|^\s*scope\b|\bhelper(?:\(\))?\s*(?:do\b|\{)/)
 
     # @rbs @text: String
+    # @rbs @concerns: Set[String]
     # @rbs @controllers: Set[String]
     # @rbs @known: ^(String) -> bool
     # @rbs @refused: Array[Diagnostic]
@@ -86,8 +87,9 @@ module Sigfactory
     # @rbs refused: Array[Diagnostic]
     # @rbs known: ^(String) -> bool
     # @rbs controllers: Set[String]
-    #: (String, Array[Diagnostic], ^(String) -> bool, Set[String]) -> void
-    def initialize(text, refused, known, controllers)
+    #: (String, Array[Diagnostic], ^(String) -> bool, Set[String], ?Set[String]) -> void
+    def initialize(text, refused, known, controllers, concerns = Set.new)
+      @concerns = concerns
       @controllers = controllers
       @text = text
       @known = known
@@ -225,8 +227,18 @@ module Sigfactory
           return made_by(call, node, maker, nesting)
         end
         if %i[scope helper].include?(call.name) && call.receiver.nil? && call.block.equal?(node)
-          around = way.first(index).filter_map { Implements.path(_1.constant_path) if _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }.join("::")
-          return if call.name == :helper && !@controllers.include?(around)
+          names = [] #: Array[String]
+          nesting.each do |space|
+            names.clear if space.constant_path.slice.start_with?("::")
+            path = Implements.path(space.constant_path)
+            names << path if path
+          end
+          around = names.join("::")
+          if call.name == :helper && !@controllers.include?(around)
+            return unless @concerns.include?(around) && way.first(index).any? do |outer|
+              outer.is_a?(Prism::CallNode) && outer.receiver.nil? && %i[included prepended].include?(outer.name)
+            end
+          end
 
           above = call.name == :scope ? known(around)&.+(RELATION) : known("#{VIEWS}#{around}") || known(VIEW)
           return Made.new(block: node, above:, open: false, mixed: true, instance: Implements.own_defs(node.body).map { _1.name.to_s }, own: [])

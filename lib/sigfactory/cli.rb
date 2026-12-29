@@ -2874,9 +2874,19 @@ module Sigfactory
     #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_unnamed_class(project, facts, checked)
       controllers = facts.controllers.to_set { _1.name.delete_prefix("::") }
+      # An included block runs on each host, not on its concern.
+      concerns = Set.new #: Set[String]
+      ordinary = Set.new #: Set[String]
+      facts.namespaces.each do |space|
+        next unless space.kind == "class"
+
+        target = controllers.include?(space.name) ? concerns : ordinary
+        target.merge(space.includes).merge(space.prepends)
+      end
+      concerns.subtract(ordinary)
       rows = checked.map(&:first).select { [UnnamedClass::UNDECLARED, "Ruby::NoMethod"].include?(_1.id) }.group_by(&:path)
       known = ->(name) { project.signed?(name) } #: ^(String) -> bool
-      read = ruby_texts(project).slice(*rows.keys).filter_map { |path, text| [path, UnnamedClass.new(text, rows.fetch(path), known, controllers)] if UnnamedClass.may?(text) }.to_h
+      read = ruby_texts(project).slice(*rows.keys).filter_map { |path, text| [path, UnnamedClass.new(text, rows.fetch(path), known, controllers, concerns)] if UnnamedClass.may?(text) }.to_h
       return checked if read.empty?
 
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h

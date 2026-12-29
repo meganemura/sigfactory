@@ -73,7 +73,17 @@ class UnnamedClassTest < Minitest::Test
 
   # Rails makes a module of the block for the views of the controller.
   VIEWS = <<~RUBY
+    module NotesLinks
+      extend ActiveSupport::Concern
+      included do
+        helper do
+          def page_link = link_to("notes", "/")
+          def wrong_page = link_two("notes", "/") # raises
+        end
+      end
+    end
     class NotesController < ApplicationController
+      include NotesLinks
       helper do
         def heading(text) = tag.h1(strong(text))
         def strong(text) = link_to(text, "/")
@@ -88,6 +98,13 @@ class UnnamedClassTest < Minitest::Test
       private
 
       def signed = "me"
+    end
+    module Shelf
+      class ::NotesController
+        helper do
+          def shelf_link = link_to("shelf", "/")
+        end
+      end
     end
   RUBY
 
