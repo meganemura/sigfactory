@@ -6228,3 +6228,15 @@ navigation 22/22/10, literal shape 6/6/2, control transfers 4/4/2,
 container 3/3/1, local 3/3/1. Mixed 2/2/2. Literal block values alone
 do not settle a call result (each may return its receiver even when
 the block returns an integer). Defer the six. No credit.
+
+### 335. Yield syntax behind call-ended blocks
+
+Run block_forwarding.rb with the four root/project/probe-directory/gems
+tuples. Across 138 targets, one has a same-name candidate ending in
+yield without explicit returns, but also competing entries. Zero have
+only direct candidates. Another 97/55/25 have a same-name body with
+yield in a statements body for every required call. Other bodies
+34/33/12, missing body for at least one call 6/6/1. These are lexical
+screens, including nested syntax. Neither arity nor dispatch is proved.
+No credit. Next distinguish yield in result position from discarded
+values in the 97.
