@@ -5386,3 +5386,11 @@ complex store 62, container 60, external constructor 46, memoization
 36, control flow 23, argument shape 16 and no visible write 2.
 Mixed causes account for 127. The largest untyped group is parameter
 shape (120). Do not assume that removing stops establishes a type.
+
+### 263. Complex-only propagation by callback family
+
+Run complex_ancestry.rb. Include all dependency roots for each of the
+277 slots, unlike the result-only screen in 221. Other blocks 111,
+format 52, block value 35, elements 28, safe navigation 27, predicate
+16, boolean 4, receiver 3, mixed 1. Counts are ceilings for removing
+these stops. No name alone identifies the implementation.
