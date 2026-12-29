@@ -3236,3 +3236,24 @@ to 695 / 638 / 205. The combined change is only +5 / +2 / +1.
 Of the 220 additional automatic outcomes, 169 are action returns.
 The original inputs already made those calls inexpensive as shared
 contracts. Avoid counting a shift from paid to free twice.
+
+### What is still missing after every occurrence is linked?
+
+Run remaining_kinds.rb with the four pairs. The occurrence model
+leaves 1441 forced targets and five more cycle decisions. Even
+ignoring cycles, reaching 1967 automatic plus 1574 followers would
+require releasing at least 1048 forced targets. Of 514 blocked only
+on unseen calls or parameter binding, at least 121 must be released
+even if everything outside those two groups becomes available.
+
+As a separate optimistic test, grant entire remaining stop classes.
+Among 65536 subsets, six classes still cost at least 411 decisions.
+Sixteen seven-class subsets cost 330 to 393. Every one includes unseen
+calls, parameter binding, reaching local definitions and receiver
+resolution. This necessity holds only at minimum class count. Across
+all 4812 budget-feasible subsets no single class is mandatory.
+
+The best follower count at minimum complete cost among those subsets
+is only 452 with 3091 automatic outcomes and 391 decisions. Free grants
+can eliminate a missing input without creating a useful dependency.
+The automatic and follower goals therefore require separate measurement.
