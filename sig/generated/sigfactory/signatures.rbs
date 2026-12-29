@@ -4716,6 +4716,12 @@ module Sigfactory
     # : (Array[Facts::Model]) -> bool
     def self.partial_records?: (Array[Facts::Model]) -> bool
 
+    # A different key can still have exactly the column's contract.
+    # In particular two ordinary non-null integer columns agree for
+    # both readers and writers, including on an unsaved record.
+    # : (Facts::Model) -> bool
+    def self.distinct_key?: (Facts::Model) -> bool
+
     # The readers that can be nil only until the row is written: the key
     # and each column that is NOT NULL, with the aliases of those. The
     # database holds such a column to a value, and only once the row is

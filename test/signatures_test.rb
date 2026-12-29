@@ -260,6 +260,19 @@ class SignaturesTest < Minitest::Test
     selects.each { |columns, _| refute_includes columns, "::String" }
   end
 
+  def test_matching_primary_key_keeps_integer_reads_and_writes
+    model = Shop.facts.models.find { _1.name == "Coupon" }
+    id = model.attributes.find { _1.name == "id" }
+    alternate = id.with(name: "sequence")
+    same = model.with(primary_key: "sequence", attributes: [id, alternate])
+    refute Sigfactory::Signatures.distinct_key?(same)
+    assert_equal "::Integer", Sigfactory::Signatures.assignments(same)["id"]
+    assert_includes Sigfactory::Signatures.unsaved_readers(same), "id"
+    [alternate.with(null: true), alternate.with(reads: "::String"), alternate.with(writes: "::String")].each do |changed|
+      assert Sigfactory::Signatures.distinct_key?(same.with(attributes: [id, changed]))
+    end
+  end
+
   def test_a_physical_id_does_not_type_the_primary_key_methods
     models = Shop.facts.models.map { |m| %w[Coupon GiftCoupon].include?(m.name) ? m.with(primary_key: "code", aliases: { "physical" => "id" }) : m }
     rbs = Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines)

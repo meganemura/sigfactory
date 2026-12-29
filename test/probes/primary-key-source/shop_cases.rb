@@ -2,6 +2,20 @@
 # and a key change, Rails reads the new number and remembers the old one.
 SHOP = {
   "write" => {
+    "app/models/scan_ticket.rb" => <<~RUBY,
+      class ScanTicket < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+
+        def matching = id
+        def bad = id.upcase
+        def bad_new = ScanTicket.new(id: []).save!
+        def bad_set
+          self.id = []
+          save!
+        end
+      end
+    RUBY
     "app/models/ticket.rb" => <<~RUBY
       class Ticket < ApplicationRecord
         self.table_name = "tracking_shipments"
@@ -20,6 +34,7 @@ SHOP = {
   }
 }.freeze
 CASES = [
+  ["matching integer key", nil, "7", "ScanTicket#matching"],
   ["key reader", nil, '"xyz"', "Ticket#visible"],
   ["key before change", nil, '"abc"', "Ticket#previous"],
   ["stored key", nil, '"abc"', "Ticket#stored"],
