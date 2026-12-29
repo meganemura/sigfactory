@@ -6715,3 +6715,15 @@ to a stop. Another 32/30/16 mix states. Exclude gates and free-result
 links from forwarding: knowing a receiver never identifies the return.
 No score credit. Next test whether the 191 unmapped cases share the same
 call occurrence for the receiver stop and review, using request indices.
+
+### 375 — Stop and review occurrence identity
+
+For each unmapped receiver stop, verify the projected edge is the same
+object as the linked edge in request order. Match the unpaid terminal
+review by target, request index and message step. All 191 targets have
+every such terminal review. For 122/120/48 there is just one (121 distinct
+tokens), for 5/5/1 multiple terminals, and for 64/62/28 additional path
+steps. In the single group 64/64/18 have a call expression as receiver,
+31/29/20 a local read, and 27 other syntax. Matching obligations by
+occurrence establishes neither dispatch nor return type. No cost change.
+Next inspect the 64 call-expression receivers for the missing producer.
