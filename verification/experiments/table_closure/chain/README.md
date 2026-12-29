@@ -5322,3 +5322,14 @@ checks to those reaching these 120 leaves 118 logical slots, all
 outside, covering 163 inputs with 136 modeled placements. This 136
 is distinct from the 136 logical guards before restricting reach.
 Reject a join if any required guard was withdrawn. No re-anchoring.
+
+### 257. Reverse unresolved transfers
+
+Run reverse_boundaries.rb. Follow open results and parameters backwards
+through a unique unchanged open source, allowing intermediate fields.
+Exclude cycles, transformations and alternative values. At the unchanged
+393 choices, 66 upstream boundaries have 66 downstream slots, 65 with
+all intervening review gates paid. Ten groups contain both a parameter
+and result. None reaches two downstream slots. The root may itself be
+a join or unknown and needs independent evidence on every path. Do not
+credit the root or any downstream type.
