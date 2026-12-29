@@ -4378,3 +4378,35 @@ as a source. A consumer with its own stop is still blocked.
 Granting all 182 without users changes only the base. It adds zero
 followers. This describes the projected graph, not whether a method
 reads its arguments in Ruby. No missing caller is inferred.
+
+The previous question ended with unseen_reads.rb. Among 182 arguments
+with no graph user, 27 were read inside exit receivers, 72 elsewhere
+inside exit expressions, 78 only outside those expressions and five
+had no matching read. Replacing stops on 43 affected results with
+hypothetical input links gave 1296 / 1024 / 264. No links adopted.
+
+### Value provenance, first pass
+
+Run value_lineage.rb. The Read Corpus Closure assumption treats the
+read code as the whole static corpus. It does not eliminate unknowns
+from eval, dynamic definitions, method_missing, external inputs or
+unreadable gems. Keep all checks. This pass classifies the local role
+of each projected target, before validating transfer or origin sites.
+Multiple value edges take precedence as a join even if an input is
+unknown. A single value needing a receiver check stays untraced.
+Missing targets remain in the denominator. Method references to
+indexed application results are candidate transfers of the result.
+Input includes generated readers, query boundaries and params.
+Application transformations include local container construction.
+An external constructor is classified syntactically with unknown
+class. No role is a proof of a finite receiver set.
+
+Of 3934 targets, 151 are literals (including implicit nil), 43
+constructors, 55 DB or external inputs, 284 library transformations,
+79 application transformations, 390 candidate transfers, 1116 joins
+and 1816 untraced. Reasons for the last group are review 614,
+no visible caller 271, parameter shape 240, complex call 239,
+external call 95, local binding 88, expression 66, complex store 55,
+unknown value 53, memoization 39, control flow 23, unresolved
+external 17, missing 11 and argument shape 5. Do not count
+transfers or repeated external contracts as shared origins yet.
