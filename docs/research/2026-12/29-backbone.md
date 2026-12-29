@@ -2435,3 +2435,61 @@ same receiver without assuming the final call succeeds.
 Next, test this stronger forward control mechanically across the same
 sites. Separate the guard, overwrite order and intervening calls,
 and keep the success assumption out of the control.
+
+### Does the successful-call example survive ordered forward flow?
+
+No new ticket comments at start. Run on the four pinned roots.
+
+```sh
+ruby "$b/field_join_test.rb"
+ruby "$b/field_join.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Keep the ordinary-constructor and local-binding assumptions from the
+previous round. Check that direct ordinary sends reproduce exactly
+the earlier field identities and demanded name sets. Separate 881
+syntactic receiver reads across those 227 fields. Apply a negative
+nil requirement only to the send at that read. For field summaries
+union the allowed outcomes across reads. This differs from requiring
+one value to support all methods throughout the field's lifetime.
+These unions cover the queried sends, not every possible field read.
+
+One site matches the narrow forward control. A top-level if without
+else immediately precedes a direct call or its assignment to a local.
+Its predicate ends in !field along the right spine of OR. The taken
+arm's last direct write to that field constructs an instance, and
+no further explicit write to that field occurs in the arm. The
+following code contains one intervening call after that store.
+
+For incoming labels F and constructor label L, the receiver on
+normal paths belongs to {L} union (F minus nil and false). This
+uses ordinary negation, lexical identity, no hidden transfer or
+mutation, and the post-store value surviving to the receiver.
+The skipped arm implies truthiness regardless of the earlier OR
+terms. The last store supersedes the earlier nil reset. Neither
+inference assumes the final send succeeds. With F = {nil,L}, this
+bound is a singleton. An intervening callback clearing the field
+restores nil even after a successful construction.
+
+| receiver control | a | b | c | d empty |
+| --- | ---: | ---: | ---: | ---: |
+| unrefined, no success premise | 75 | 0 | 806 | 0 |
+| ordered stable, no success premise | 76 | 0 | 805 | 0 |
+| unrefined plus negative nil test | 75 | 1 | 805 | 0 |
+| omit guard or omit store order, plus test | 75 | 1 | 805 | 0 |
+| intervening call may restore F, plus test | 75 | 1 | 805 | 0 |
+| ordered stable plus test | 76 | 0 | 805 | 0 |
+
+No cutoffs. Each b survives adding two outside inventory labels
+under the same write coverage. As before, opening the constructor
+or allowing nil to support the missing method removes the extra.
+The field unions give (20,0,207,0) in all modes. In particular the
+guard itself can read nil. The prior pooled b does not demonstrate
+a field invariant. The synthetic Shop check enumerates both flags
+and both initial values with a preserving or clearing callback.
+Other shapes retain their incoming sets, so this comparison only
+measures the specific pattern.
+
+Next, examine the remaining ambiguous receiver reads for explicit
+path tests and reaching stores. Separate results requiring call
+stability from ones justified without crossing another call.
