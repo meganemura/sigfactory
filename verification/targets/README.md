@@ -259,6 +259,25 @@ Each answer stays under `refs/` in the output folder, so a second run asks only 
 `summary.md` holds the verdicts, the reasons grouped with their names taken out, and where an untyped receiver lost its type, by the methods it blocks. `summary.json` holds the verdicts and the refusals by reason.
 One `tydy refs` takes several seconds on a real app, so a target with a thousand methods takes about half an hour.
 
+### Did the same calls gain known receivers?
+
+Before interpreting a change in rename counts, check the two private
+Scarp reports generated with the same source, checker, library and test
+settings. Use a fresh output folder for each run.
+
+```sh
+bundle exec ruby verification/targets/typing_receivers.rb before/calls.json after/calls.json
+```
+
+A signature error can leave every Ruby file unread even when the checker
+wrote JSON. The comparison rejects unread files and changes to the file
+set. Confirm the intended files were included on both sides. A missing
+test group is unknown. The report uses the receiver counts from
+`sigfactory stats`, so a demand interface alone supplies no class.
+Calls with ambiguous or unmatched locations remain in the totals but
+cannot establish a gain or loss. Check both directions even if the totals
+match. An increase in known receivers alone does not establish a safe rename.
+
 ## Count what the checker's own result types would change
 
 `own_results.rb` asks what would change if the gem wrote, for each method of the app's own classes, the result type the checker gives its body, and for each instance variable the types the code assigns to it:
