@@ -4377,6 +4377,32 @@ module Sigfactory
       end.to_set
     end
 
+    # Only the read immediately after the guard can forget the old write.
+    # Keep the checker's own type. A class test says nothing of elements.
+    #: (Hash[String, String], ClassChecks) -> Set[[String, Integer, Integer, Symbol]]
+    def checked_returns(texts, checks)
+      found = Set.new #: Set[[String, Integer, Integer, Symbol]]
+      texts.each do |path, text|
+        next unless text.include?("===")
+
+        ClassChecks.below(Trees.of(text).value).each do |node|
+          next unless node.is_a?(Prism::DefNode) && (body = node.body).is_a?(Prism::StatementsNode)
+
+          guard, read = body.body.last(2)
+          next unless guard.is_a?(Prism::UnlessNode) && ClassChecks.guard?(guard) && read.is_a?(Prism::LocalVariableReadNode)
+
+          test = guard.predicate
+          next unless test.is_a?(Prism::CallNode) && test.name == :===
+
+          types = checks.told(path, node, test, true) { |part| part.is_a?(Prism::LocalVariableReadNode) && part.name == read.name }
+          next unless types == [["::String"]] || types == [["::Integer"]] || types == [["::Symbol"]]
+
+          found << [path, read.location.start_line, read.location.start_character_column, read.name]
+        end
+      end
+      found
+    end
+
     # The places ("path:line") of the defs whose every way through the body
     # ends in Kernel's raise, one that says a class below answers included.
     # @rbs checked: Array[String]
@@ -6318,7 +6344,10 @@ module Sigfactory
       whole = apart.merge(texts)
       held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       definitions = Redefined.definitions(whole)
-      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(definitions, whole, held_names))
+      changed_methods = Interfaces.replaced(definitions, whole, held_names)
+      class_tests = ClassTests.new(whole, facts.stand_ins, changed_methods)
+      checks = class_checks(facts, writer, changed_methods, whole, definitions) if texts.any? { |_, text| text.include?("===") }
+      project.checked_reads(checks ? checked_returns(texts, checks) : Set.new)
       tested = texts.select { |_, text| class_tests.may?(text) || text.scrub.match?(MisreadForms::TAKES_APART) }.keys
       nil_writers = NilReaders.written(whole.values)
       record_classes = facts.models.to_set { "::#{_1.name}" }

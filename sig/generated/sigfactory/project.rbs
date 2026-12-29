@@ -208,6 +208,8 @@ module Sigfactory
   class Project
     @overloads: DeclaredOverloads?
 
+    @known: ^(String) -> bool
+
     @self_of: ^(String) -> String?
 
     @instance_of: ^(String) -> String?
@@ -242,8 +244,6 @@ module Sigfactory
 
     @written_out: Hash[String, String]
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
     @library_texts: [ untyped, Hash[String, String] ]?
 
     @plain_inference: bool
@@ -253,6 +253,8 @@ module Sigfactory
     @picks: Array[Symbol]
 
     @conversions: Set[[ Symbol, String ]]
+
+    @checked_reads: Set[[ String, Integer, Integer, Symbol ]]
 
     @raise_ends: Set[[ String, Integer, Integer ]]
 
@@ -278,7 +280,7 @@ module Sigfactory
 
     @beside: Set[String]
 
-    @known: ^(String) -> bool
+    @mixed_at: Hash[String, Hash[Integer, String]]
 
     @modules_at: Hash[String, Hash[Integer, String]]
 
@@ -1061,6 +1063,10 @@ module Sigfactory
     # the checker reads.
     # : (Set[[String, Integer, Integer]]) -> void
     def raise_ends: (Set[[ String, Integer, Integer ]]) -> void
+
+    # The final reads guarded by a class whose === the app has not replaced.
+    # : (Set[[String, Integer, Integer, Symbol]]) -> void
+    def checked_reads: (Set[[ String, Integer, Integer, Symbol ]]) -> void
 
     # Whether a signature declares a class or module of the name.
     # @rbs name: String

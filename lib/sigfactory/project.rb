@@ -352,6 +352,7 @@ module Sigfactory
     # @rbs @generic_tails: bool
     # @rbs @picks: Array[Symbol]
     # @rbs @conversions: Set[[Symbol, String]]
+    # @rbs @checked_reads: Set[[String, Integer, Integer, Symbol]]
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
     # @rbs @untyped_answers: Hash[String, String]
@@ -484,6 +485,7 @@ module Sigfactory
       @generic_tails = false
       @picks = []
       @conversions = Set.new
+      @checked_reads = Set.new
       @raise_ends = Set.new
       @exact_joins = false
       @untyped_answers = {}
@@ -1903,6 +1905,12 @@ module Sigfactory
     #: (Set[[String, Integer, Integer]]) -> void
     def raise_ends(places)
       @raise_ends = places
+    end
+
+    # The final reads guarded by a class whose === the app has not replaced.
+    #: (Set[[String, Integer, Integer, Symbol]]) -> void
+    def checked_reads(places)
+      @checked_reads = places
     end
 
     # Whether a signature declares a class or module of the name.
@@ -3656,6 +3664,14 @@ module Sigfactory
     #: (untyped, Hash[untyped, untyped]) -> bool
     def tested_local?(read, parents)
       name = read.children.first
+      at = read.location.expression
+      if @checked_reads.include?([at.source_buffer.name, at.line, at.column, name])
+        previous = parents[read]&.children&.fetch(-2, nil)
+        if previous&.type == :if && previous.children[1].nil?
+          reject = previous.children[2]
+          return true if reject&.type == :send && raise_ends?(reject) && !written_in_block?(read, name, parents)
+        end
+      end
       node = read
       while (parent = parents[node]) && !LOCAL_SCOPES.include?(parent.type) && !%i[block numblock itblock].include?(parent.type)
         from = case parent.type
