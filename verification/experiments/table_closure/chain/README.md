@@ -9222,3 +9222,20 @@ actions and 267 currently untyped (132 external, 174 slot, 83 review, 4 A).
 Union with 542 yields 412 + 948 = 1360, 1088 and 262 respectively (127,
 168, 94, 4). Neither trial publishes concrete labels or changes A. The
 increase in the combined count comes with fewer currently untyped targets.
+
+### 544 — Shipped contract body gate
+
+BundledBodies indexes unexpanded shipped members using Contracts.standing
+and per-gem boot body answers. Conflicting answers count as missing. No
+product inference results are read. Of the 31 matches on the 194-input
+boundary, 21 have a standing direct owner and 10 only indirect matches.
+Over all extras, 54 direct (29 paid) and 19 indirect (9 paid) passed
+at least one nonempty premise set. Standing uses the product's conditional
+premise exceptions. It does not prove member eligibility, shape, return
+type, receiver lookup, or absence of app withdrawals.
+
+Granting availability to those 54 direct inputs only, with reviews retained,
+gives 706 + 676 = 1382 (1109 excluding actions, 270 currently untyped).
+Costs are 115 external, 170 slot, 104 reviews and four A decisions. This
+is a sensitivity trial under reselection, not a new official score. No
+concrete labels or shared signatures were added.
