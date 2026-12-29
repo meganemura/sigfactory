@@ -1,0 +1,1 @@
+- Draft checks recognize literal string method names in Mocha `stubs` and `expects` calls.

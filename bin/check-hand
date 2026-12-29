@@ -1950,7 +1950,9 @@ module CheckHand
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
         next unless entry.receiver&.slice == read.receiver.slice
         names = entry.arguments&.arguments
-        next unless names&.one? && names.first.is_a?(Prism::SymbolNode)
+        next unless names&.one?
+        next unless names.first.is_a?(Prism::SymbolNode) || names.first.is_a?(Prism::StringNode)
+
         name = names.first.unescaped
         next if name != read.name.to_s && (expected || !given.empty?)
         values = setup.arguments&.arguments

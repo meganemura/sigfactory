@@ -748,6 +748,11 @@ class CheckHandTest < Minitest::Test
       row.merge("method_name" => "expects", "method_decls" => ["::Mocha::ObjectMethods#expects"])
     end
     assert_equal 1, review.call(expectation, expected_calls).size
+    assert_equal 1, review.call(expectation.sub(":label", '"label"'), expected_calls).size
+    assert_equal 1, review.call(source.sub(":label", '"label"'), calls).size
+    assert_empty review.call(source.sub(":label", '"other"'), calls)
+    assert_empty review.call(source.sub(":label", '"label".to_s'), calls)
+    assert_empty review.call(source.sub(":label", '"label"'), calls, "String?")
     once_last = expectation.sub(".once", "").sub(".returns", ".once.returns")
     assert_equal 1, review.call(once_last, expected_calls).size
     assert_empty review.call(once_last.sub("16", "17"), expected_calls)
