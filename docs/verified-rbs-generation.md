@@ -38,6 +38,31 @@ tables, compiling Lean to Ruby, parsing RBS and relating the model to the
 Ruby VM remain outside the proof. See the [comparison commands](../verification/semantics/README.md)
 for the checks on these boundaries.
 
+### Comparing one edit
+
+Run `sigfactory assumed --derived --line-premises --json` on both
+revisions. The first two records are the ordinary comparison. The next
+two assume that opaque operations at the named lines preserve types.
+This assumption supplies no return value. Parse failures and unresolved
+superclasses can still prevent a match. A conditional match is a question
+for review. It never changes the signature.
+
+For example, in the [one-line experiment](../verification/semantics/line_change.rb),
+an opaque call in `Cart#touch` blocks both `Cart#price` and `Cart#label`.
+Replacing it with `nil` in the fixture gives two ordinary matches while
+the types of those methods stay fixed. The earlier report identifies a
+limitation of the checker. It does not imply that either method calls
+`touch` or that removing a call in a real application is safe.
+
+Separately, a change to a result type can affect the tests. With
+`Sigfactory.check_tests = true`, compare both `sigfactory check --json
+--no-baseline` and `sigfactory assumed --json`. A call on a possibly
+absent value inside a test can appear only in the latter. In the
+[Shop example](../verification/semantics/shop_change.rb), a shipping
+code that can now be nil puts the model's `upcase` in the check and the
+test's `upcase` in the assumptions. Review whether the test can reach
+the nil case. Neither safe navigation call needs that premise.
+
 ## Current scope
 
 Start with `bundle exec ruby verification/lean/selection_test.rb`. The shop
