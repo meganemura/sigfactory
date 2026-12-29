@@ -13,6 +13,16 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
+  def test_replacing_setup_can_leave_a_read_nil
+    read = "  def test_order\n    @order.total\n  end\n"
+    ["def setup; end", "private def setup; end", "attr_reader :setup", "attr_accessor :setup",
+     "define_method(:set.to_s + 'up') {}", "alias_method :setup, :empty"].each do |replacement|
+      assert_nil written(WRITE + "  #{replacement}\n" + read), replacement
+    end
+    assert written(WRITE + "  attr_reader :price\n" + read)
+    assert written("  setup { @order = Order.new }\n  setup { sign_in }\n" + read)
+  end
+
   def test_rechecking_a_setup_read_beside_another_diagnostic
     text = in_class(WRITE + <<~RUBY)
       test "an order" do
@@ -566,13 +576,25 @@ class SetUpTest < Minitest::Test
             [1, 2].first(@bought)
           end
         end
+
+        class ReplacedSetupTest < ActiveSupport::TestCase
+          def setup
+            @size = 1
+          end
+          def setup
+          end
+          test "a replaced setup" do
+            [1].first(@size)
+            [1].frist
+          end
+        end
       RUBY
       File.write(File.join(dir, "test/support/late.rb"), "class ActiveSupport::TestCase\n  def late = @late = nil\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/set_up_orders_test.rb")
       found = out.lines.filter_map { _1[/_test\.rb:(\d+):/, 1] }.uniq
       # Line 35 reads what Rails' own test class writes when it is opened again,
       # which has no type, so the check says nothing there.
-      assert_equal %w[15 23 27 31 39], found, out + err
+      assert_equal %w[15 23 27 31 39 51 52], found, out + err
     end
   end
 end
