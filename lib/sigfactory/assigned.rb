@@ -543,6 +543,23 @@ module Sigfactory
         in_sight ? definitions.any? { ClosedWorld.gives?(_1, name.to_s) } : ClosedWorld.may_define?(@files, name.to_s, definitions:)
       end
 
+      # For a known library receiver, an ordinary def on an unrelated
+      # application class cannot change dispatch. Keep module definitions,
+      # unknown installations and replacements on the library itself.
+      #: (Symbol, Array[String]) -> bool
+      def may_replace_reader?(name, owners)
+        return false unless may_define?(name)
+        return true if @defined.include?(UNKNOWN) || @replaced&.include?(name) || @foreign.include?(name)
+
+        definitions = (@definitions ||= Redefined.definitions(@files))
+        matching = definitions.select { ClosedWorld.hits?(_1, name.to_s) }
+        matching.empty? || matching.any? do |definition|
+          next true unless definition.def && definition.settled && (places = definition.owners) && !places.empty?
+
+          places.any? { |place| owners.include?(place) || !@classes.key?("::#{place}") }
+        end
+      end
+
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
       UNKNOWN = :"(a name the text does not spell)" #: Symbol

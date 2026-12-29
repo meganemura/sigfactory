@@ -72,6 +72,19 @@ class GuardedTest < Minitest::Test
     end
   end
 
+  def test_operators_on_unrelated_classes_do_not_change_rails_guard_dispatch
+    own = "class Amount; def ==(other) = true; def self.[](key) = new; end"
+    altered = "class FalseClass; def ==(other) = true; end; class ActionController::Parameters; def [](key) = rand; end"
+    [own, altered].each_with_index do |extra, index|
+      source = "class Pages; def show; head :ok if params[:go]; return if params[:go]; end; end"
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => source, "extra.rb" => extra })
+      walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
+      statements = code.find("::Pages", :show).last.node.body.body
+      assert_equal index.zero?, walk.same_exit?(*statements)
+      assert_equal index.zero?, walk.standard_boolean_comparison?
+    end
+  end
+
   def test_the_type_at_an_early_exit_must_agree_with_the_last_write
     loaded = lambda do |before, guard = "blank?", keyword = "if"|
       source = "class Pages\n  def show\n    @item = Item.#{before}\n    return #{keyword} #{guard}\n    @item = Item.find(2)\n  end\nend\n"
@@ -91,6 +104,14 @@ class GuardedTest < Minitest::Test
     assert_nil loaded.("new\n    done = performed?", "done || params[:stop]")
     assert_equal "::Item", loaded.("new\n    done = performed?", "done")
     assert_nil loaded.("new\n    done = blank?", "done")
+    assert_equal "::Item", loaded.("new", "@item.persisted?")
+    assert_nil loaded.("new", "@other.persisted?")
+    assert_equal "::Item", loaded.("new\n    head :ok if params[:go]", "params[:go].present?")
+    assert_equal "::Item", loaded.("new\n    head :ok if params[:go]", "params[:go] && params[:other]")
+    assert_nil loaded.("new\n    head :ok if params[:go]", "params[:go] || params[:other]")
+    assert_equal "::Item", loaded.("new", "[performed?].any?")
+    assert_equal "::Item", loaded.("new", "(params[:go] ? head(:ok) : false)")
+    assert_nil loaded.("new", "(params[:go] ? head(:ok) : true)")
     assert_equal "::Item", loaded.("new\n    done = performed?", "!done", "unless")
     assert_nil loaded.("new\n    done = performed?", "done", "unless")
     assert_equal "::Item", loaded.("new\n    head :ok if params[:go]", "params[:go]")

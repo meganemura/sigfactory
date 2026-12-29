@@ -625,6 +625,11 @@ module Sigfactory
       # : (Prism::Node, Prism::Node) -> bool
       def saved_response?: (Prism::Node, Prism::Node) -> bool
 
+      # The immediately preceding write proves this record is still new.
+      # An intervening save would invalidate the test.
+      # : (Prism::Node, Prism::Node, String?) -> bool
+      def fresh_exit?: (Prism::Node, Prism::Node, String?) -> bool
+
       # After a conditional return, a bare return under the same test
       # cannot run. A response under that test also prevents rendering.
       # Only repeat an unchanged local or a literal key of
@@ -637,8 +642,8 @@ module Sigfactory
       # : (Prism::Node, Prism::Node) -> Prism::InstanceVariableWriteNode?
       def repeated_write: (Prism::Node, Prism::Node) -> Prism::InstanceVariableWriteNode?
 
-      # : (Prism::Node, Prism::Node) -> Prism::Node?
-      def repeated_statement: (Prism::Node, Prism::Node) -> Prism::Node?
+      # : (Prism::Node, Prism::Node, ?implication: bool) -> Prism::Node?
+      def repeated_statement: (Prism::Node, Prism::Node, ?implication: bool) -> Prism::Node?
 
       # : (Prism::Node) -> bool
       def parameter_test?: (Prism::Node) -> bool
@@ -652,6 +657,11 @@ module Sigfactory
       # distinct from a missing receiver (which would mean self).
       # : (Prism::Node?) -> Prism::Node?
       def grouped_value: (Prism::Node?) -> Prism::Node?
+
+      # Only a comparison on a falsey value could incorrectly turn a
+      # missing response into a proof that one has already been sent.
+      # : () -> bool
+      def standard_boolean_comparison?: () -> bool
 
       # Whether this outcome excludes an implicit render. For a
       # short-circuit expression, rule out every path to that outcome.
@@ -677,8 +687,8 @@ module Sigfactory
 
       # Follow a helper that must finish with a response. Check the booted
       # definition as well, since a module can override a private method.
-      # : (Symbol) -> bool
-      def response_helper?: (Symbol) -> bool
+      # : (Symbol, ?predicate: bool) -> bool
+      def response_helper?: (Symbol, ?predicate: bool) -> bool
 
       # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?

@@ -1195,7 +1195,7 @@ module Sigfactory
             previous = parts.fetch(at - 1)
             guarded = repeated_write(previous, part)
             return unless (guarded && written_type(page.found, guarded, writes) == loaded) ||
-                          same_exit?(previous, part) || saved_response?(previous, part)
+                          same_exit?(previous, part) || saved_response?(previous, part) || fresh_exit?(previous, part, prior)
           end
           break if response?(value)
 
@@ -1297,13 +1297,25 @@ module Sigfactory
         bound_response?(grouped_value(previous.value), call.name)
       end
 
+      # The immediately preceding write proves this record is still new.
+      # An intervening save would invalidate the test.
+      #: (Prism::Node, Prism::Node, String?) -> bool
+      def fresh_exit?(previous, part, prior)
+        return false unless previous.is_a?(Prism::InstanceVariableWriteNode) && previous.name == @name &&
+                            prior && prior.match?(/\A(::[\w:]+) & \1::_Unsaved\z/)
+        return false unless part.is_a?(Prism::IfNode) && !part.subsequent
+        test = part.predicate
+        test.is_a?(Prism::CallNode) && test.name == :persisted? && !test.arguments && !test.block &&
+          (receiver = test.receiver).is_a?(Prism::InstanceVariableReadNode) && receiver.name == @name && !@code.may_define?(:persisted?)
+      end
+
       # After a conditional return, a bare return under the same test
       # cannot run. A response under that test also prevents rendering.
       # Only repeat an unchanged local or a literal key of
       # Rails' params, never an arbitrary predicate or a computed key.
       #: (Prism::Node, Prism::Node) -> bool
       def same_exit?(earlier, later)
-        guarded = repeated_statement(earlier, later)
+        guarded = repeated_statement(earlier, later, implication: true)
         guarded.is_a?(Prism::ReturnNode) || (guarded.is_a?(Prism::CallNode) && response?(guarded))
       end
 
@@ -1318,8 +1330,8 @@ module Sigfactory
         guarded
       end
 
-      #: (Prism::Node, Prism::Node) -> Prism::Node?
-      def repeated_statement(earlier, later)
+      #: (Prism::Node, Prism::Node, ?implication: bool) -> Prism::Node?
+      def repeated_statement(earlier, later, implication: false)
         return unless (earlier.is_a?(Prism::IfNode) && !earlier.subsequent) || (earlier.is_a?(Prism::UnlessNode) && !earlier.else_clause)
         return unless (later.is_a?(Prism::IfNode) && !later.subsequent) || (later.is_a?(Prism::UnlessNode) && !later.else_clause)
 
@@ -1330,6 +1342,9 @@ module Sigfactory
         return unless exit_node.is_a?(Prism::ReturnNode) && !exit_node.arguments
 
         test = later.predicate
+        if implication && earlier.is_a?(Prism::IfNode) && later.is_a?(Prism::IfNode)
+          test = first_required(test, true) or return
+        end
         if earlier.class != later.class
           return unless test.is_a?(Prism::CallNode) && test.name == :! && !test.safe_navigation? && !@code.may_define?(:!)
 
@@ -1348,7 +1363,7 @@ module Sigfactory
         args = test.arguments
         receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :params && !receiver.arguments && !receiver.block &&
           !args.nil? && args.arguments.one? && (args.arguments.first.is_a?(Prism::SymbolNode) || args.arguments.first.is_a?(Prism::StringNode)) &&
-          !@code.may_define?(:params) && !@code.may_define?(:[])
+          !@code.may_define?(:params) && !@code.may_replace_reader?(:[], %w[BasicObject Object Hash ActionController::Parameters ActiveSupport::HashWithIndifferentAccess])
       end
 
       # Only a response that runs unconditionally before the return
@@ -1409,6 +1424,13 @@ module Sigfactory
         grouped_value(body.body.fetch(-1))
       end
 
+      # Only a comparison on a falsey value could incorrectly turn a
+      # missing response into a proof that one has already been sent.
+      #: () -> bool
+      def standard_boolean_comparison?
+        %i[== !=].none? { @code.may_replace_reader?(_1, %w[BasicObject Object FalseClass TrueClass NilClass]) }
+      end
+
       # Whether this outcome excludes an implicit render. For a
       # short-circuit expression, rule out every path to that outcome.
       #: (Prism::Node, bool) -> bool
@@ -1422,12 +1444,34 @@ module Sigfactory
           return truth if node.body.empty?
 
           node.body.take(node.body.size - 1).any? { response?(_1) } || responded_on?(node.body.fetch(-1), truth)
+        when Prism::IfNode
+          branch = node.statements
+          other = node.subsequent
+          return false unless branch && other.is_a?(Prism::ElseNode) && (fallback = other.statements)
+
+          (responded_on?(node.predicate, true) || responded_on?(branch, truth)) &&
+            (responded_on?(node.predicate, false) || responded_on?(fallback, truth))
         when Prism::AndNode, Prism::OrNode
           runs_right = node.is_a?(Prism::AndNode)
           (truth == runs_right || responded_on?(node.left, truth)) &&
             (responded_on?(node.left, runs_right) || responded_on?(node.right, truth))
         when Prism::CallNode
           receiver = grouped_value(node.receiver)
+          if truth && receiver.is_a?(Prism::ArrayNode) && node.name == :any? && !node.block && !node.arguments &&
+             !@code.may_define?(:any?) && !receiver.elements.empty?
+            return receiver.elements.all? { responded_on?(_1, true) }
+          end
+          if truth && !receiver && !node.arguments && !node.block && @code.find(@owner, node.name)
+            return true if response_helper?(node.name, predicate: true)
+          end
+          # Rails performed? returns the response body or the boolean
+          # commitment flag. This implication does not hold for nil.
+          if !node.safe_navigation? && node.name == (truth ? :!= : :==) && !node.block &&
+             (args = node.arguments) && args.arguments.one? && args.arguments.first.is_a?(Prism::FalseNode) &&
+             receiver.is_a?(Prism::CallNode) && receiver.name == :performed? && !receiver.receiver && !receiver.arguments && !receiver.block &&
+             standard_boolean_comparison? && !@code.may_define?(:performed?)
+            return true
+          end
           return true if response_body_read?(non_nil_value(node, truth))
           # Rails performs a response when it has a body or the
           # response is committed. performed? itself can be false.
@@ -1456,7 +1500,7 @@ module Sigfactory
           # Equality with true rules out both false and nil. Inequality
           # with false alone does not, since nil is also different.
           if receiver && (truth || !node.safe_navigation?) && !node.block && (args = node.arguments) && args.arguments.one? &&
-             node.name == (truth ? :== : :!=) && !@code.may_define?(:==) && !@code.may_define?(:!=)
+             node.name == (truth ? :== : :!=) && standard_boolean_comparison?
             other = args.arguments.fetch(0)
             return responded_on?(receiver, true) if grouped_value(other).is_a?(Prism::TrueNode)
             return responded_on?(other, true) if receiver.is_a?(Prism::TrueNode)
@@ -1606,8 +1650,8 @@ module Sigfactory
 
       # Follow a helper that must finish with a response. Check the booted
       # definition as well, since a module can override a private method.
-      #: (Symbol) -> bool
-      def response_helper?(name)
+      #: (Symbol, ?predicate: bool) -> bool
+      def response_helper?(name, predicate: false)
         return false if @modules.key?(name)
         pair = @code.find(@owner, name) or return false
         return false unless pair.first == @owner
@@ -1625,6 +1669,9 @@ module Sigfactory
           call = values.arguments.first
         end
         return false unless call.is_a?(Prism::CallNode) && !call.block && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+        if predicate
+          return body.body.one? && !call.arguments && %i[performed? response_body].include?(call.name) && !@code.may_define?(call.name)
+        end
         return false unless ends?(call.name, true)
 
         pending = body.compact_child_nodes.dup

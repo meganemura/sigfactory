@@ -377,6 +377,12 @@ module Sigfactory
       # : (Symbol, ?in_sight: bool) -> bool
       def may_define?: (Symbol, ?in_sight: bool) -> bool
 
+      # For a known library receiver, an ordinary def on an unrelated
+      # application class cannot change dispatch. Keep module definitions,
+      # unknown installations and replacements on the library itself.
+      # : (Symbol, Array[String]) -> bool
+      def may_replace_reader?: (Symbol, Array[String]) -> bool
+
       # What defined_names gives for a method defined under a name the text
       # does not spell, which may be any name.
       UNKNOWN: Symbol
