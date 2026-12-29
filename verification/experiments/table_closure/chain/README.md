@@ -6797,3 +6797,15 @@ independent decisions. A proof may discharge many. Move from matching
 individual graph inputs to testing whether uniform dispatch conditions
 cover private path checks, starting with path depth and receiver evidence.
 No change in accounting, assumptions or runtime defaults.
+
+### 381 — Depth and root availability of private path checks
+
+The 1,272 checks consist of 773 first steps on 677/650/262 targets and
+499 later steps on 284/270/122 of them. Even allowing 199 omissions, 85
+targets require later steps. First-step roots are structurally available
+for five base, 32 paid-dependent slot and 67 paid contract checks. The
+remaining 669 comprise 202 open slots, 274 open contracts and 193 unmapped
+roots. Structural availability is not receiver class evidence. At unchanged
+payments, optimistically waiving only private first steps adds 22/22/12;
+waiving every private step adds 79/78/41. No actual waiver. Next inspect
+the 57 incremental targets for evidence across successive calls.

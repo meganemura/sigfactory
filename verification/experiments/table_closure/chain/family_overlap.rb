@@ -38,7 +38,7 @@ module Chain
           needs[target].each { |k| uses[k] << target }
         end
       end
-      yield needs,uses,base.size + following.size if block_given?
+      yield needs,uses,base.size + following.size,chosen if block_given?
       masks = CohortCurve.masks(needs.keys.to_set,projects)
       cross = uses.select { |_,ids| ids.map { |id| kinds[id] }.uniq.size > 1 }
       cross.group_by { |k,_| k[1] }.each do |kind,rows|

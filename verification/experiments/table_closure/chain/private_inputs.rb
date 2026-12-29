@@ -12,7 +12,7 @@ module Chain
 
     def self.report(data,projects)
       groups = Hash.new { |h,k| h[k] = Hash.new { |rows,id| rows[id] = Set.new } }
-      FamilyOverlap.report(data,projects) do |needs,uses,score|
+      FamilyOverlap.report(data,projects) do |needs,uses,score,chosen|
         slack = needs.size - (3541 - score)
         uses.each do |input,targets|
           next unless targets.one?
@@ -24,7 +24,7 @@ module Chain
                    else :contract end
           [:all,[:family,family],[:reason,reason]].each { |k| groups[k][targets.first] << input }
         end
-        yield groups if block_given?
+        yield groups,chosen,slack if block_given?
         masks = CohortCurve.masks(needs.keys.to_set,projects)
         groups.sort_by { |_,rows| -rows.size }.each do |k,rows|
           p [k,CohortCurve.counts(rows.keys.to_set,masks),floor(rows,slack)]
