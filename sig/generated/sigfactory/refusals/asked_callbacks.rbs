@@ -1,0 +1,143 @@
+# Generated from lib/sigfactory/refusals/asked_callbacks.rb with RBS::Inline
+
+module Sigfactory
+  # What the condition of a model's callback says of the method it runs:
+  #
+  #     before_save :squish_note, if: :note?
+  #
+  #     def squish_note = self.note = note.squish
+  #
+  # Rails asks the condition right ahead of the method, on the same record, so
+  # the note is no nil where the method starts. `edits` writes
+  # `[note].compact.fetch(0)` in place of each read there, up to the first call
+  # that may give the note another value, and the checker says what is left of
+  # its refusals. A question such as `note||raise` would hold for the checker
+  # behind that call too.
+  #
+  # A method counts where every place that names it, in any text of the app but
+  # for comments, is a def or such a callback, so nothing else runs it, and where
+  # no def of it calls super, since a def below it could take the value away
+  # first. A name that a text puts together from parts is not seen. No type stands on this.
+  #
+  # It is pure: the texts of the app and the names of the readers in, and for a
+  # tree the places and what to write there out. It knows Prism and nothing of
+  # Steep or files.
+  class AskedCallbacks
+    MACROS: Array[Symbol]
+
+    # The calls on self, beside the readers, that change no column.
+    STILL: Array[Symbol]
+
+    # What gives a text or a time that is not blank for one that is not, so the
+    # column keeps a value where it is written back.
+    KEEPING: Array[Symbol]
+
+    CALLED: Regexp
+
+    @normalized: bool
+
+    @defines: ^(String) -> bool
+
+    @columns: Set[String]
+
+    @readers: Set[String]
+
+    @asked: Hash[Symbol, Array[String]]
+
+    # readers are the columns and associations of the models, and columns those
+    # of them that answer `note?` too. defines says whether a text of the app
+    # defines a method of a name, which may answer in Rails' place.
+    # @rbs texts: Array[String]
+    # @rbs readers: Set[String]
+    # @rbs columns: Set[String]
+    # @rbs &defines: (String) -> bool
+    # : (Array[String], Set[String], Set[String]) { (String) -> bool } -> void
+    def initialize: (Array[String], Set[String], Set[String]) { (String) -> bool } -> void
+
+    # Each place is as FilteredLists gives it.
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> Array[FilteredLists::place]
+    def edits: (Prism::Node) -> Array[FilteredLists::place]
+
+    private
+
+    # Each read, and whether it stands in a block, which code may keep and run
+    # behind a change that the text has further on.
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # @rbs kept: bool
+    # @rbs &block: (Prism::CallNode, bool) -> void
+    # : (Prism::Node?, String, ?bool) { (Prism::CallNode, bool) -> void } -> void
+    def reads: (Prism::Node?, String, ?bool) { (Prism::CallNode, bool) -> void } -> void
+
+    # Where the reader may first give another value: behind a call that may
+    # change it, or at the head of the block or loop that holds one, or of the
+    # `if` whose condition does, since a condition may stand behind the text it
+    # guards. A call that may change it may do so ahead of its own block.
+    # @rbs node: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> Integer?
+    def change: (Prism::Node?, String) -> Integer?
+
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def changes?: (Prism::Node, String) -> bool
+
+    # @rbs value: Prism::Node?
+    # @rbs name: String
+    # : (Prism::Node?, String) -> bool
+    def kept?: (Prism::Node?, String) -> bool
+
+    # What each callback asks, by the method that it runs. One with no
+    # condition, or with another, asks for nothing.
+    # @rbs program: Prism::Node
+    # @rbs given: Hash[Symbol, Array[Array[String]]]
+    # : (Prism::Node, Hash[Symbol, Array[Array[String]]]) -> void
+    def callbacks: (Prism::Node, Hash[Symbol, Array[Array[String]]]) -> void
+
+    # @rbs options: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> Array[String]
+    def asked: (Prism::KeywordHashNode) -> Array[String]
+
+    # The name that a lambda gives the record.
+    # @rbs block: Prism::LambdaNode
+    # : (Prism::LambdaNode) -> Symbol?
+    def parameter: (Prism::LambdaNode) -> Symbol?
+
+    # The readers that hold a value where the node does. A part of it that is no
+    # plain question may do anything, so nothing holds behind it.
+    # @rbs node: Prism::Node
+    # @rbs record: Symbol?
+    # : (Prism::Node, Symbol?) -> Array[String]
+    def held: (Prism::Node, Symbol?) -> Array[String]
+
+    # Whether the node only asks: a reader of the record, or a question that no
+    # text of the app answers.
+    # @rbs node: Prism::Node
+    # @rbs record: Symbol?
+    # : (Prism::Node, Symbol?) -> bool
+    def harmless?: (Prism::Node, Symbol?) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs record: Symbol?
+    # : (Prism::Node?, Symbol?) -> bool
+    def on_record?: (Prism::Node?, Symbol?) -> bool
+
+    # The reader that holds a value where the method of the name says yes.
+    # @rbs name: String
+    # @rbs question: bool
+    # : (String, bool) -> String?
+    def reader: (String, bool) -> String?
+
+    # @rbs program: Prism::Node
+    # @rbs &block: (Prism::DefNode) -> void
+    # : (Prism::Node) { (Prism::DefNode) -> void } -> void
+    def defs: (Prism::Node) { (Prism::DefNode) -> void } -> void
+
+    # Whether the def hands nothing on to one above it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def alone?: (Prism::Node) -> bool
+  end
+end
