@@ -110,3 +110,22 @@ a comparison artifact because Ruby's Mutex and Thread::Mutex are identical.
 The spelling fixes changed neither aggregate matrix nor the sensitivity
 ranking. The graph increased result predictions by 66, below 160. Stop
 before proof work. No production change follows from these data.
+
+## Product comparison
+
+Among the predicted slots, the following were untyped in the product.
+The three counts are results, fields and parameters, respectively.
+These are intersections, not additional verified product types.
+
+| Cell | Untyped | Absent | Interface | Void |
+|---|---|---|---|---|
+| Current, off | 0 / 2 / 4 | 1 / 5 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Current, on | 1 / 3 / 4 | 1 / 5 / 0 | 0 / 0 / 1 | 0 / 0 / 0 |
+| Graph, off | 0 / 3 / 4 | 5 / 5 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Graph, on | 2 / 4 / 4 | 5 / 5 / 0 | 0 / 0 / 2 | 1 / 0 / 0 |
+
+The last completed product inventory was read after init wrote its
+signatures with both inference and template checks enabled. Its subsequent
+baseline diagnostics are outside this comparison. The other three used
+the inventory after the rbs command. Of the ten untyped intersections in
+the graph with signatures, one is the refuted field above.
