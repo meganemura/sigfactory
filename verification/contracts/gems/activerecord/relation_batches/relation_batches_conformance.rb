@@ -7,7 +7,8 @@
 # of the model (association relations on a collection), and returns nil, and without a block gives an enumerator
 # of what the block would take, a BatchEnumerator for in_batches.
 # find_each and find_in_batches run on a collection's association relation
-# too. It also checks that each of these answers with the def of the
+# too. delete_all and update_all of a BatchEnumerator run on rows of
+# several sizes of a batch, and the contract gets each count. It also checks that each of these answers with the def of the
 # locked files: the relation, the collection, and the association
 # relation with Batches, the class with the delegate line of Querying. It runs in the bundle that the conformances share,
 # whose application gives Active Record.
@@ -72,7 +73,7 @@ Contracts::Conformance.run("relation_batches", database: :memory, plan: :require
       batches.instance_of?(ActiveRecord::Batches::BatchEnumerator) && batches.flat_map { _1.map(&:id) } == expected
   end
 
-  check.observing do
+  counts = check.observing do
     stocked = shelf.create!(label: "stocked")
     ids = Array.new(5) { |index| record.create!(shelf_id: stocked.id, label: "row #{index}").id }
     relation = record.where(shelf_id: stocked.id)
@@ -91,5 +92,25 @@ Contracts::Conformance.run("relation_batches", database: :memory, plan: :require
       sliced.(stocked.records, record, ids, :ActiveRecord_AssociationRelation)
     end
     check.holds("in_batches on a model's class yields relations of the model and returns nil") { sliced.(record, record, ids) }
+
+    # Each call goes through one statement for each batch, and the count is
+    # an Integer.
+    counted = lambda do |rows, size, batches, call|
+      asked = 0
+      count = ActiveSupport::Notifications.subscribed(->(event) { asked += 1 if event.payload[:sql].match?(/\A(UPDATE|DELETE)/) }, "sql.active_record") do
+        call.(relation.limit(rows).in_batches(of: size))
+      end
+      check.holds("a call on #{rows} rows by #{size} ran #{batches} statements and gave an Integer") { asked == batches && count.instance_of?(Integer) }
+      [rows, size, count]
+    end
+    seen = { "update five by two" => counted.(5, 2, 3, ->(made) { made.update_all(label: "again") }),
+             "update three by five" => counted.(3, 5, 1, ->(made) { made.update_all("label = 'third'") }),
+             "delete five by two" => counted.(5, 2, 3, ->(made) { made.delete_all }) }
+    seen["update none"] = counted.(0, 2, 0, ->(made) { made.update_all(label: "again") })
+    seen["delete none"] = counted.(0, 2, 0, ->(made) { made.delete_all })
+    4.times { |index| record.create!(shelf_id: stocked.id, label: "more #{index}") }
+    seen["delete four by two"] = counted.(4, 2, 2, ->(made) { made.delete_all })
+    seen
   end
+  check.saw(counts:)
 end

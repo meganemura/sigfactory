@@ -1,5 +1,4 @@
 feature: Column aggregates
 calls: [sum, count, maximum, minimum, average]
-# No Lean model: the old one was invoked by no certificate.
-lean: []
+lean: [CollectionCounts, ColumnAggregates]
 checked_on: []

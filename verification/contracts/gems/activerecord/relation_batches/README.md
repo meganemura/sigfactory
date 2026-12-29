@@ -23,16 +23,19 @@ The gem alone also gets `in_batches` on the same three: with a block it yields e
 
 Its report, `models`, lists each model with whether it has a collection.
 
+`delete_all` and `update_all` of a `BatchEnumerator` run the call on each batch and give the sum of the counts, an Integer: `orders.in_batches(of: 100).delete_all` is the number of rows deleted. The gem gives the two no type: a `BatchEnumerator` is of one class for every model, and the count is the adapter's, whose type [row_counts](../row_counts/README.md) gives only where every database configuration names SQLite3's adapter.
+
 ## What it stands on
 
-- Lines of the locked Active Record: `find_each` iterates each batch's records, `find_in_batches` yields each batch as an array, `in_batches` returns a `BatchEnumerator` without a block and picks the loaded or the unloaded walk with one, and both walks yield and return nil. `all` on a model gives its default scoped relation.
+- Lines of the locked Active Record: `find_each` iterates each batch's records, `find_in_batches` yields each batch as an array, `in_batches` returns a `BatchEnumerator` without a block and picks the loaded or the unloaded walk with one, and both walks yield and return nil. `delete_all` and `update_all` of a `BatchEnumerator` are a `sum` over the batches. `all` on a model gives its default scoped relation.
 - Lines of the locked Active Support that make a `delegate` line into a method.
-- `relation_batches_conformance.rb` runs in the bundle the conformances share, with tables of its own in memory. It checks the files the methods come from, then runs both methods on a relation, a loaded relation, a `has_many` collection, the association relation of a `where` on that collection, a model, and an empty relation: with a block each yields the records, or arrays of them, and returns nil; without a block each gives an enumerator of the same. It runs `in_batches` on the first four: with a block each batch is a relation of the class Active Record makes for the model, or of its association relation class on the collection, and the result is nil, and without one the result is a `BatchEnumerator` over the same batches.
+- `relation_batches_conformance.rb` runs in the bundle the conformances share, with tables of its own in memory. It checks the files the methods come from, then runs both methods on a relation, a loaded relation, a `has_many` collection, the association relation of a `where` on that collection, a model, and an empty relation: with a block each yields the records, or arrays of them, and returns nil; without a block each gives an enumerator of the same. It runs `in_batches` on the first four: with a block each batch is a relation of the class Active Record makes for the model, or of its association relation class on the collection, and the result is nil, and without one the result is a `BatchEnumerator` over the same batches. It then runs `delete_all` and `update_all` of a `BatchEnumerator` on rows of several numbers and sizes of a batch, holds the number of statements to the number of batches, and hands the contract each count.
 - The contract puts nothing on a sheet when the conformance did not run, ran on other files, or when a line does not stand.
 
 ## Why it is right
 
 [`RelationBatches.lean`](RelationBatches.lean) says what a batch walk gives: the records, one by one or as arrays, to the block and nil as the result, and without a block an enumerator of what the block would take. It says nothing of `in_batches`, which the sheets do not hold; the conformance is what holds the gem's type of it. It proves a checker: the written overloads pass only when they are the block form that takes that and returns nil, then the form with no block that gives the enumerator, with keyword options alone.
+`the_sum_is_the_count` says that the counts of the batches add up to the number of the rows, whatever the size of a batch is, and `certify` has Lean hold each count of the conformance to that.
 `certify` reads the overloads of both methods on each model's relation, and on its collection where it has one, from the written signatures, and Lean decides the check.
 `examples` shows the rows of a model in use: with a block the result is nil, without one the enumerator, and a block that takes the record for an integer is refused.
 

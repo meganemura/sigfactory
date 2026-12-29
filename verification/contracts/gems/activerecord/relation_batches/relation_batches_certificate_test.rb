@@ -15,12 +15,14 @@ require_relative "relation_batches"
 class RelationBatchesCertificateTest < Minitest::Test
   include Contracts::ContractCase
 
+  SEEN = { "counts" => Contracts::RelationBatches::SEEN.fetch(:counts) }.freeze
+
   def members(model) = %w[find_each find_in_batches].map { "  def #{_1}: #{Contracts::RelationBatches.type(_1, "::#{model}")}\n" }.join
 
   def signatures(model = "Parcel") = "class ::#{model}\nend\ninterface ::#{model}::_Query\n#{members(model)}end\ninterface ::#{model}::_Rows\n#{members(model)}end\n"
 
-  def accepted(written, collection: true)
-    certified("relation_batches", report: { models: [{ name: "Parcel", collection: }] }, signatures: written)
+  def accepted(written, collection: true, observations: SEEN)
+    certified("relation_batches", report: { observations:, models: [{ name: "Parcel", collection: }] }, signatures: written)
   end
 
   def test_the_overloads_of_the_batches_are_accepted_and_each_change_is_refused
@@ -41,6 +43,17 @@ class RelationBatchesCertificateTest < Minitest::Test
     assert_equal [true, ""], accepted(signatures.sub("interface ::Parcel::_Rows\n#{members('Parcel')}end\n", ""), collection: false)
   end
 
+  # The count of the whole call is the sum over the batches, and neither the
+  # count of the last batch nor the number of the batches.
+  def test_each_count_is_the_sum_over_the_batches
+    assert_certificate(
+      refused: /summed .*is false/m,
+      "the count of the last batch" => { "delete five by two" => [5, 2, 1] },
+      "the number of the batches" => { "update five by two" => [5, 2, 3] },
+      "a count where there is no row" => { "delete none" => [0, 2, 1] }
+    ) { |**changed| accepted(signatures, observations: { "counts" => SEEN.fetch("counts").merge(changed.transform_keys(&:to_s)) }) }
+  end
+
   MODELS = (1..MANY).map { "Parcel#{_1}" }.freeze
 
   # Lean decides the statement over many models, and a long record
@@ -49,7 +62,7 @@ class RelationBatchesCertificateTest < Minitest::Test
 
   def test_many_models_are_accepted_and_a_long_record_among_them_is_refused
     all = MODELS.map { signatures(_1) }.join
-    many = ->(written) { certified("relation_batches", report: { models: MODELS.map { { name: _1, collection: true } } }, signatures: written) }
+    many = ->(written) { certified("relation_batches", report: { observations: SEEN, models: MODELS.map { { name: _1, collection: true } } }, signatures: written) }
     assert_certificate(
       refused: /batches .*is false/m,
       "a long record among many models" => [all.sub("{ (::Parcel60) -> void }", "{ (#{LONG_TYPE}) -> void }")]

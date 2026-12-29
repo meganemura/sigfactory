@@ -24,7 +24,8 @@ module Contracts
   class RelationBatches < Contract
     about "find_each and find_in_batches on a model, its relation, and its collection: with a block they yield the model's records, " \
           "one by one or as arrays, and return nil, and without one they give an enumerator of what the block would take; " \
-          "in_batches, for the gem, yields relations of the model (on a collection, untyped) and returns nil, or without a block a BatchEnumerator."
+          "in_batches, for the gem, yields relations of the model (on a collection, untyped) and returns nil, or without a block a BatchEnumerator, " \
+          "whose delete_all and update_all give the sum of the counts of the batches."
     after "relation_iteration"
 
     stands_on "activerecord",
@@ -37,6 +38,12 @@ module Contracts
         "ActiveRecord::Batches#batch_on_loaded_relation: yield subrelation",
         "ActiveRecord::Batches#batch_on_loaded_relation: nil",
         "ActiveRecord::Batches#batch_on_unloaded_relation: nil"
+      ],
+      "lib/active_record/relation/batches/batch_enumerator.rb" => [
+        "ActiveRecord::Batches::BatchEnumerator#delete_all: sum(&:delete_all)",
+        "ActiveRecord::Batches::BatchEnumerator#update_all: sum do |relation|",
+        "ActiveRecord::Batches::BatchEnumerator#update_all: relation.update_all(updates)",
+        "ActiveRecord::Batches::BatchEnumerator#each: return enum.each(&block) if block_given?"
       ],
       "lib/active_record/scoping/named.rb" => ["ActiveRecord::Scoping::Named::ClassMethods#all: default_scoped(all_queries: all_queries)"]
     # The delegate line of a model's own object is held by its digest in
@@ -109,11 +116,16 @@ module Contracts
     gives "%{model}::<<self#in_batches", in_batches("(::%{model}::ActiveRecord_Relation | ::%{model}::ActiveRecord_AssociationRelation)"), defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: SHAPE,
       by: [*DELEGATE, "ActiveRecord::Scoping::Named::ClassMethods#all", *BATCHES], expands: "models", answered_by: "ActiveRecord::Querying"
 
+    # What delete_all and update_all of a BatchEnumerator gave, by the call:
+    # the rows that the relation held, the size of a batch, and the count.
+    SEEN = { counts: { "delete five by two" => [5, 2, 5], "delete four by two" => [4, 2, 4], "delete none" => [0, 2, 0],
+                       "update five by two" => [5, 2, 5], "update three by five" => [3, 5, 3], "update none" => [0, 2, 0] } }.freeze
+
     def self.write(page)
       sheets = page.models
       return if sheets.empty?
 
-      page.observed
+      page.observed(**SEEN)
       rows = sheets.map do |sheet|
         target = sheet.target
         members = %w[find_each find_in_batches].map do |method|
@@ -145,8 +157,16 @@ module Contracts
 
     # For each model, Lean decides that the overloads of find_each and
     # find_in_batches on its relation, and on its collection where it has
-    # one, are the ones the batches give.
+    # one, are the ones the batches give. It also decides that each count of
+    # the conformance is the sum over the batches.
     def self.certify(lean, report, signatures)
+      counts = report.fetch("observations").fetch("counts").map do |name, row|
+        raise "#{name} is no call of the model" unless SEEN.fetch(:counts).key?(name)
+        raise "#{name} gave #{row.inspect}, which is no count" unless row.is_a?(Array) && row.size == 3 && row.all? { _1.is_a?(Integer) && _1 >= 0 }
+
+        lean.tuple(*row)
+      end
+      lean.decide "summed", lean.list(counts), about: "delete_all and update_all of a BatchEnumerator gave the sum of the counts of the batches."
       report.fetch("models").each do |model|
         name = model.fetch("name")
         ["_Query", *("_Rows" if model.fetch("collection"))].each do |declaration|

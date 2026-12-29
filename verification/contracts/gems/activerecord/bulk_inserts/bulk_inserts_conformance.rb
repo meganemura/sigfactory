@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+# Runs insert_all and upsert_all on a table of its own in memory that holds
+# two rows, with rows that are new, with rows whose key is there, with a
+# name that is no column, and with rows of other names, and hands the
+# contract the rows of each result and the table after it.
+
+require_relative "../../../conformance"
+
+module SigfactoryBulkInserts; end
+
+Contracts::Conformance.run("bulk_inserts", database: :memory, plan: :required) do |check|
+  check.table(:sigfactory_bulk_rows, primary_key: :code) { |t| t.integer :label }
+  model = SigfactoryBulkInserts.const_set(:Row, Class.new(ActiveRecord::Base) { self.table_name = "sigfactory_bulk_rows" })
+  given = {
+    "nothing" => [], "new" => [{ code: 3, label: 5 }, { code: 4, label: 6 }], "one is there" => [{ code: 2, label: 5 }, { code: 3, label: 6 }],
+    "both are there" => [{ code: 1, label: 5 }, { code: 2, label: 6 }], "no such column" => [{ code: 3, colour: 5 }],
+    "other names in the second" => [{ code: 3, label: 5 }, { code: 4 }]
+  }
+  fill = lambda do
+    model.delete_all
+    model.insert_all!([{ code: 1, label: 9 }, { code: 2, label: 9 }])
+  end
+
+  results = check.observing do
+    check.holds("a call that writes gives a Result with the key of each row, and one that asks for no rows gives a Result too") do
+      fill.()
+      written, silent = model.insert_all([{ code: 3, label: 1 }]), model.insert_all([{ code: 4, label: 1 }], returning: false)
+      [written, silent].all?(ActiveRecord::Result) && written.columns == ["code"] && silent.rows == []
+    end
+    check.holds("a relation takes both, and hands on what its where says") do
+      fill.()
+      model.where(label: 7).insert_all([{ code: 3 }]).instance_of?(ActiveRecord::Result) && model.find(3).label == 7
+    end
+    check.holds("update_all with a name that is no column raises, as where with it does") do
+      [-> { model.update_all(colour: 5) }, -> { model.where(colour: 5).to_a }].all? do |call|
+        call.call
+        false
+      rescue ActiveRecord::StatementInvalid
+        true
+      end
+    end
+    %w[insert_all upsert_all].to_h do |method|
+      rows = given.transform_values do |attributes|
+        fill.()
+        result = begin
+          made = model.public_send(method, attributes)
+          made.instance_of?(ActiveRecord::Result) ? made.rows.flatten.sort : made.class.name
+        rescue ActiveModel::UnknownAttributeError
+          "noColumn"
+        rescue ArgumentError
+          "uneven"
+        end
+        [result, model.order(:code).pluck(:code, :label)]
+      end
+      [method, rows]
+    end
+  end
+  check.saw(results:)
+end
