@@ -73,3 +73,60 @@ CASES.last[1] = { "a.rb" => SPLIT + INCLUDED + "\n", "b.rb" => CASES.last[1] }
   RUBY
   CASES << converted("Only the implicit conversion on #{klass}", value, mix, body: "def (yield #{value}).stamp; end")
 end
+
+# A module need not spell the method's name. Check alternative ways
+# of defining it, including names computed away from the definition.
+computed = '[:to, :ary].join("_")'
+[
+  "define_method(#{computed}) { [4.5, 9] }",
+  "def parts = [4.5, 9]; alias_method #{computed}, :parts",
+  'define_method("to" "_ary") { [4.5, 9] }',
+  'define_method([:method, :missing].join("_")) { |*| [4.5, 9] }'
+].each_with_index do |definition, index|
+  header = "module Parts; #{definition}; end; Integer.include(Parts)"
+  CASES << converted("Computed converter #{index}", "3", header, body: NESTED)
+  CASES << converted("Plain yield and computed name #{index}", "3", header)
+  CASES << converted("Shared line and computed name #{index}", "3", header,
+                     other: "class Note; def visit; yield 4.5; nil; end; end; ")
+end
+
+parts = "module Parts; define_method(#{computed}) { [4.5, 9] }; end"
+["Numeric.include(Parts)", "Integer.prepend(Parts)", "Parts.send(:append_features, Integer)",
+ "module Unit; include Parts; end; Integer.include(Unit)"].each do |install|
+  CASES << converted("Computed conversion from #{install}", "3", "#{parts}; #{install}", body: NESTED)
+end
+CASES << converted("Computed name in another file", "3", "", body: NESTED)
+CASES.last[1] = { "a.rb" => parts + "; Integer.include(Parts)\n", "b.rb" => CASES.last[1] }
+
+# The class name alone does not make an unrelated owner a class.
+%w[Date DateTime].each do |name|
+  header = <<~CODE
+    Object.send(:remove_const, :#{name}) if defined?(#{name})
+    module #{name}
+      def method_missing(*) = [4.5, 9]
+    end
+    Integer.include(#{name})
+  CODE
+  CASES << converted("A module called #{name}", "3", header, body: NESTED)
+end
+
+box = <<~CODE
+  class Box
+    def initialize
+      @items = [1]
+      @items << "parcel"
+    end
+    def visit
+      @items.each { |item| @now = item; yield self; @now = nil }
+    end
+  end
+  #{parts}
+  Box.include(Parts)
+  class Depot
+    def first
+      Box.new.visit { |x, y| return x }
+      nil
+    end
+  end
+CODE
+CASES << ["Computed conversion of the iterator itself", box, "Depot.new.first", "::Depot#first"]

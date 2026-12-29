@@ -8380,9 +8380,6 @@ module Sigfactory
     def handed_whole(texts, writer)
       definitions = Redefined.definitions(texts)
       answering = %w[to_ary method_missing respond_to_missing? respond_to?]
-      gives = lambda do |name|
-        definitions.select { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_in(texts.fetch(one.path), [name]).to_set } }
-      end #: ^(String) -> Array[Redefined::Definition]
       # A Struct, a reader, and a forwarder define it by its name, so any
       # text that spells the name counts. A field of a Struct can spell
       # it with escapes, including when the Struct is an unnamed parent.
@@ -8391,7 +8388,9 @@ module Sigfactory
       end
       # An object that answers names it does not define may answer this one,
       # and so may one whose class takes a module that the text does not show.
-      missing = answering.flat_map { gives.call(_1) }
+      # Ruby itself requests this conversion. A computed name can
+      # supply it without any caller spelling that name in the project.
+      missing = definitions.select { |one| answering.any? { |name| ClosedWorld.hits?(one, name) } }
       open ||= missing.any? { _1.owners.nil? } || texts.each_value.any? { _1.include?("delegate_missing_to") }
       apart = missing.flat_map { _1.owners || [] }.map { _1.delete_prefix("::") }.uniq
       # Ruby asks nil and booleans too. A module can supply a conversion
@@ -8399,7 +8398,8 @@ module Sigfactory
       # signatures need not list a built-in class that includes it. Only
       # a different concrete class known to Ruby rules out that path.
       separate = apart.all? do |name|
-        %w[TrueClass FalseClass NilClass].include?(name) || BlockTypes::WHOLE.include?("::#{name}")
+        writer.namespace_named(name)&.kind == "class" &&
+          (%w[TrueClass FalseClass NilClass].include?(name) || BlockTypes::WHOLE.include?("::#{name}"))
       end
       lambda do |arm|
         next false if open
