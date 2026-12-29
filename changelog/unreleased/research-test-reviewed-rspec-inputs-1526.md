@@ -1,0 +1,1 @@
+- With `check_tests` enabled, `bin/check-hand` matches literal RSpec stub arguments across keyword order, string quotes and integer spellings before reviewing the return type.
