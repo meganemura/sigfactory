@@ -8764,3 +8764,17 @@ a local stop, 125 reached only reviews, 297 reviews and external contracts,
 contracts and one no forced leaf. Of 194 external leaves, 67 recur and
 one reaches 24 targets. This is overlap, not a gain estimate. No change
 to original 1300/1028/262 or fixed 1343/1071/266.
+
+### 512 — Shared external types at receiver sites
+
+Reuse a verified invariant external result in fixed-point dispatch after
+matching owner, side, original message and the frozen lookup at each site.
+Carry the original signature and prerequisites. An outside contract with
+no concrete result cannot supply a type even when selected by the budget.
+
+Across the full four-app graph, 136 external contracts have more than one
+direct dependent. 80 are selected but lack concrete types, 56 are unpaid
+and unknown, zero have verified facts. This differs from the 67 recurring
+unpaid leaves traced transitively from the 714 unresolved targets in 511.
+No new dispatch used a verified shared result. At 393 decisions original
+1300/1028/262 and fixed 1343/1071/266 remain unchanged. No new comparisons.

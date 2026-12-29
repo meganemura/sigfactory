@@ -43,6 +43,33 @@ class NominalClosureTest < Minitest::Test
     assert_nil run.call("price")
   end
 
+  def test_shared_gem_receiver
+    info = ["/runbox/gems/ruby/3.4.0/gems/shop-1/lib/shop.rb",2,"item"]
+    table = {"constants"=>["Shop"],"modules"=>{
+      "Shop"=>{"class"=>true,"objects"=>["Shop"],"methods"=>{"item"=>info}},
+      "String"=>{"objects"=>["String"],"methods"=>{"size"=>0,"empty?"=>0}}}}
+    tree = Prism.parse("class Shop; def count; item.size; end; def blank; item.empty?; end; end").value
+    token = "external:" + JSON.generate([["::Shop",false,"item"],nil])
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    def core.gem_contract(*) = ["::String",[["Shop",false,"item","() -> ::String"]]]
+    run = lambda do |late,rbs|
+      scan = Chain::NominalClosure.new(table,late)
+      graph = Chain::Graph.new
+      graph.add(token,:contract,stop: :outside)
+      %w[count blank].each { |m| graph.add("m:::Shop##{m}",:return,stop: :receiver) }
+      scan.apply([graph,[],Set[token]],tree,[[2,"/shop.rb",0]],rbs)
+      scan
+    end
+    scan = run.call(Set.new,core)
+    assert_equal 2,scan.shared_uses[token].size
+    assert_equal "::Integer",scan.derived["m:::Shop#count"]
+    assert_equal "bool",scan.derived["m:::Shop#blank"]
+    assert_equal 2,scan.contracts["m:::Shop#count"].size
+    assert_empty run.call(Set[["Shop","item"]],core).derived
+    def core.gem_contract(*) = :unverified_path
+    assert_empty run.call(Set.new,core).derived
+  end
+
   def test_symbolic_reader_dependency
     shop = {"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>","Module"],
       "own"=>{},"methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}

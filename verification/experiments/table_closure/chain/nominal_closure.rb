@@ -65,6 +65,17 @@ module Chain
       end
     end
 
+    attr_reader :shared_uses
+
+    def shared_result(owner,eigen,call)
+      token = "external:" + JSON.generate([["::#{owner}",eigen,call.name.to_s],nil])
+      return unless %i[verified literal].include?(external_status[token]) && facts.key?(token)
+      args = call.arguments&.arguments || []
+      return if args.any? { |n| %i[splat_node forwarding_arguments_node].include?(n.type) }
+      @shared_uses[token] << call.location.start_offset
+      fetch_types(token)
+    end
+
     def dispatch(type,call)
       name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
       name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
@@ -91,6 +102,8 @@ module Chain
         @needs << :after_initialization << :all_stores << :field_identity
         return fetch_types(id)
       end
+      shared = shared_result(owner,eigen,call)
+      return shared if shared
       dest = ["::#{owner}",eigen,info[2]]
       throw :unknown unless defs.key?(dest) && defs[dest].one?
       d = defs[dest].first
@@ -241,6 +254,7 @@ module Chain
         kinds = container_exits(ds.first)
         @container_returns[key] = kinds if kinds
       end
+      @shared_uses = Hash.new { |h,k| h[k] = Set.new }
       @facts = {}
       @joined_inputs = {}
       @proofs = contracts.dup
