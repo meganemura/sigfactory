@@ -8313,3 +8313,21 @@ An arithmetic chain has a wider numeric union than the product Float:
 the arguments include sends whose dispatch this pass cannot establish.
 Neither a narrower guarantee nor a product error follows from that union.
 At 393 decisions the A column moves from 1,299 to 1,300 (350 + 950).
+
+### Method bodies (480)
+
+Use nominal_body.rb with the five inputs per app listed for nominal_seeds.rb.
+Join explicit returns with the fall-through result. Missing case and if
+arms contribute nil. Unknown arms invalidate the join. Only a dominating
+top-level single local write can be substituted. Reject blocks, binding
+and nested definitions. A memo expression requires one visible store,
+no indexed writer and no detected reflective store on its defining owner.
+It describes the normal result after the expression, never the value
+before initialization. This is conditional on field identity and the
+existing all-stores premise; the frozen definition table alone cannot
+guarantee the absence of external writes.
+
+The saved four-app graph adds five conditional memo results (four typed
+matches and one untyped). One optional String case agrees with the product
+but stays outside the exact single-type score. At 393 decisions, A reaches
+355 + 950, with 1,033 excluding action results and 261 currently untyped.
