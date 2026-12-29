@@ -1598,6 +1598,20 @@ module CheckHand
     dynamic.first if dynamic.one?
   end
 
+  # Later arguments can overwrite a keyword, but the first argument
+  # has already run. Review its result without assuming where it lands.
+  def first_stub_input(call)
+    return unless call.is_a?(Prism::CallNode) && !call.block && !call.safe_navigation?
+    return unless Sigfactory::Specs.constant(call.receiver)
+    first = call.arguments&.arguments&.first
+    if first.is_a?(Prism::KeywordHashNode)
+      pair = first.elements.first
+      return unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)
+      first = pair.value
+    end
+    first if first.is_a?(Prism::CallNode)
+  end
+
   def saved_consumer(write, call)
     return unless write.is_a?(Prism::LocalVariableWriteNode) && write.depth.zero?
 
@@ -2179,6 +2193,8 @@ module CheckHand
 
           consumer = value
           value = argument
+        elsif !argument && (first = first_stub_input(value))
+          value = first
         else
           consumer = saved_consumer(read, expected_value(following.first))
         end

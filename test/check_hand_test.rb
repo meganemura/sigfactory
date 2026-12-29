@@ -2100,6 +2100,19 @@ class CheckHandTest < Minitest::Test
     assert_equal "Symbol", parameter.call(3, "1, 'item', nil, source")
   end
 
+  def test_first_stub_input_is_evaluated_before_later_arguments
+    first = lambda do |source|
+      call = Prism.parse(source).value.statements.body.first
+      CheckHand.first_stub_input(call)&.slice
+    end
+    assert_equal "Parcel.label", first.call("Box.show(value: Parcel.label, **other)")
+    assert_equal "Parcel.label", first.call("Box.show(Parcel.label, reset)")
+    assert_nil first.call("Box.show(**other, value: Parcel.label)")
+    assert_nil first.call("Box.show(key() => Parcel.label, **other)")
+    assert_nil first.call("box.show(Parcel.label, reset)")
+    assert_nil first.call("Box&.show(Parcel.label, reset)")
+  end
+
   def test_fixed_neighbors_do_not_hide_the_only_replacement_argument
     argument = lambda do |source|
       call = Prism.parse("Parcel.render(#{source})").value.statements.body.first

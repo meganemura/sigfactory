@@ -562,7 +562,9 @@ class DraftHelpersShopTest < Minitest::Test
         both = check.call("String")
         arguments, results = both.partition { _1.include?("Review ::ParcelProbe.render.") }
         assert_equal findings, arguments
-        assert_equal 5, results.size, results.join
+        # The splat replaces the keyword only after the stub has been read.
+        assert_equal 6, results.size, results.join
+        assert_match(/:17: Review ::ParcelSource\.label/, results[3])
         assert results.all? { _1.include?("Review ::ParcelSource.label.") }
         assert_equal results, check.call("String?")
       end
