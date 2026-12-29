@@ -1829,3 +1829,58 @@ Next, with k+2 types the first lost type need not eliminate every
 invalid input. Characterize the smallest remaining set of types
 that can sustain an invalid input and test whether different such
 sets can coexist without sharing an impossible type.
+
+### How many impossible types are necessary?
+
+Run `ruby verification/experiments/keystone_backbone/type_cores.rb`.
+Keep three tables, width two, three inputs, one exact solution at
+(0,0) and exactly one rejecting table everywhere else. A core here
+is an inclusion-minimal subset of impossible types that, together
+with type zero, retains an invalid input after propagation. Bits
+1, 2, 4 again denote the supported table pair and 7 supports all.
+
+Every surviving impossible row needs all three bits across three
+columns and thus is a permutation. It needs both invalid columns.
+Conversely a set of permutation rows sustains itself iff together
+with row zero it covers all bits in each invalid column. This is
+a set cover of four missing (column,bit) requirements. At most four
+rows are needed since each minimal member owns a private requirement.
+For example 711, 214, 241, 412, 421 needs all four impossible
+rows. The two invalid columns each need bits 2 and 4 separately.
+
+| types | a | b | minimum 2 | minimum 3 | minimum 4 | disjoint cores |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 175599 | 1548 | 1404 | 144 | 0 | 0 |
+| 5 | 4695903 | 87066 | 73026 | 13968 | 72 | 54 |
+
+By construction c and d are zero, no cutoff. Counts restore ordered
+row multiplicities and weight each nonpermutation by 21. Checked
+all subsets of the compressed five-type representatives against
+iterative propagation. Removing a single rejection across b kept
+3096 and lost 13932 for four types, kept 174132 and lost 1044792
+for five. Only changes in row zero preserve fixation.
+
+With five types, 432 cases contain minimal sets of different sizes.
+In 54 cases two sets share no impossible type. For example take
+711 and two copies each of 124 and 142. Choosing one of each
+permutation suffices. These are distinct type identities with
+duplicate behavior. Both sets still share the invalid inputs.
+Eliminating feedback by deleting impossible types requires hitting
+every minimal set, so deleting one arbitrary member of one set can
+fail.
+
+There is no constant bound when inputs also grow. Add n impossible
+types and n invalid inputs indexed modulo n to the unique solution.
+Fill every other cell with bit 1 except that impossible row i gets
+bit 2 at invalid input i+1 and bit 4 at i+2. Each row and column
+initially passes all checks. Removing row i removes the sole bit 2
+at i+1, eliminating that column. Row i-1 then loses its sole bit 4.
+Repeating around the cycle removes every impossible type. Monotonicity
+rules out all smaller subsets. Tested n from three through twelve
+including every single row deletion. This needs just one rejecting
+table per nonsolution cell.
+
+Next, bound the largest minimal set as a function of input count
+in this model. Can the four-requirement example be extended to
+two private requirements per invalid column while still forcing
+every such column to remain necessary?
