@@ -534,9 +534,9 @@ module Sigfactory
     # no symbol may come from a macro that runs a supplied block or calls
     # a method on the controller, including its conditions and rate key.
     # @rbs texts: Array[String]
-    #: (Array[String], Set[String]) -> Hash[[String?, String?], Set[Symbol?]]
+    #: (Array[String], Set[String]) -> Hash[[String?, String? | :block], Set[Symbol?]]
     def self.nameless(texts, controllers)
-      effects = {} #: Hash[[String?, String?], Set[Symbol?]]
+      effects = {} #: Hash[[String?, String? | :block], Set[Symbol?]]
       # Walk each file in source order so a later reopening of the
       # same controller sees a preceding literal option. A mutable
       # list can have gained conditions since its assignment.
@@ -571,7 +571,15 @@ module Sigfactory
         # in the chain, for the actions Rails actually selected.
         args = node.arguments&.arguments.to_a.reject { _1.is_a?(Prism::KeywordHashNode) }
         filter = args.first
-        method = node.name.end_with?("_action") && !node.block && args.one? && filter.is_a?(Prism::SymbolNode) ? filter.unescaped : nil
+        # A literal block with no other filter cannot be a condition
+        # of a later named callback. Keep unknown registrations shared.
+        method = if node.name.end_with?("_action")
+                   if !node.block && args.one? && filter.is_a?(Prism::SymbolNode)
+                     filter.unescaped
+                   elsif (args.empty? && node.block.is_a?(Prism::BlockNode)) || (!node.block && args.one? && filter.is_a?(Prism::LambdaNode))
+                     :block
+                   end
+                 end #: String? | :block
         found = effects[[node.receiver ? nil : owner, method]] ||= Set.new
         [*node.arguments&.arguments, node.block].compact.each do |given|
           case given
@@ -1140,7 +1148,7 @@ module Sigfactory
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @after: bool
       # @rbs @strays: Strays?
-      # @rbs @nameless: Hash[[String?, String?], Set[Symbol?]]?
+      # @rbs @nameless: Hash[[String?, String? | :block], Set[Symbol?]]?
       # @rbs @sets: Hash[[Integer, Array[String]], Array[String]]
       # @rbs @cleared: Hash[String, bool]?
       # @rbs @controllers: Array[Facts::Controller]
@@ -1169,7 +1177,7 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[String?, String?], Set[Symbol?]]?) -> void
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[String?, String? | :block], Set[Symbol?]]?) -> void
       def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] }, nameless: nil)
         @by_name = by_name
         @nameless = nameless
@@ -1726,7 +1734,7 @@ module Sigfactory
         effects = @nameless or return false
         family = @code.chain(controller.name)
         effects.all? do |(owner, filter), names|
-          next true if filter && filter != method
+          next true if filter == :block ? method : filter && filter != method
           next true if owner && !family.include?(owner)
           next false if names.any? { |name| name && REQUEST_READERS.include?(name) && (@code.find(controller.name, name) || @modules.key?(name)) }
           names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }

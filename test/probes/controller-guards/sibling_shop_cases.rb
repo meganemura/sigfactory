@@ -5,6 +5,7 @@ SHOP = {
     "app/controllers/ledger_controller.rb" => <<~RUBY
       class LedgerController < ActionController::Base
         before_action :count, if: :reset
+        before_action { reset }
         before_action :load_total
         module Checks
           ACTIVE = -> { true }
