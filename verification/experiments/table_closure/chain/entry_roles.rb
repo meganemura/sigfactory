@@ -10,6 +10,8 @@ module Chain
       return [] unless node.body
       nodes = ResponseRoute.nodes(node.body)
       return [] if nodes.any? { |n| n.type.to_s.match?(/local_variable.*(write|target)|call_target/) && n.respond_to?(:name) && n.name == param.name }
+      nested = nodes.select { |n| %i[block_node lambda_node def_node class_node module_node singleton_class_node].include?(n.type) }.flat_map { |n| ResponseRoute.nodes(n) }.to_set
+      nodes = nodes.reject { |n| nested.include?(n) }
       nodes.grep(Prism::CallNode).filter_map do |call|
         recv = call.receiver
         next unless Prism::LocalVariableReadNode === recv && recv.depth.zero? && recv.name == param.name
