@@ -22,7 +22,8 @@ module Sigfactory
   # A query for a column that is no nil says nothing of an association of the
   # name, whose row may be gone, and a `joins` or a `where.associated` of the
   # association says that the row is there. A scope that the project's texts
-  # write once stands for the query it is written with (`scopes`).
+  # write once stands for the query it is written with (`scopes`), and so does
+  # a method of the same text that is one such chain, called on self (`lists`).
   #
   # It is pure: a call, the names of the associations, and what the calls of
   # the text reach in, the places of its text and what to write there out
@@ -60,16 +61,19 @@ module Sigfactory
     # What the facts and the texts say of the models: the names of their
     # associations, the methods of each class that are Active Record's own
     # (`::Order.where`, where no class or module of the app has its own), and
-    # the query of each scope (`scopes`), and the names of the columns whose
-    # `placed_at?` is Rails' own.
+    # the query of each scope (`scopes`), the names of the columns whose
+    # `placed_at?` is Rails' own, and what the one method of a name in the
+    # text gives, with the name that the checker has for it.
     Queries = Data.define(
       :associations, #: Set[String]
       :starts, #: Set[String]
       :scopes, #: Hash[Symbol, Prism::CallNode]
-      :columns #: Set[String]
+      :columns, #: Set[String]
+      :lists #: ^(Symbol) -> [String, Prism::CallNode]?
     )
 
-    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new) #: Queries
+    NO_LISTS = ->(_) {} #: ^(Symbol) -> [String, Prism::CallNode]?
+    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new, lists: NO_LISTS) #: Queries
 
     # The class methods of the models that start a query, by the names of the
     # models and of the methods that some class or module of the app defines.
@@ -109,6 +113,52 @@ module Sigfactory
         only = bodies.first
         [name.to_sym, only] if bodies.size == 1 && only.is_a?(Prism::CallNode) && !defines.call(name)
       end.to_h
+    end
+
+    # Each class with the ones above it, itself first.
+    # @rbs classes: Hash[String, String?] -- the superclass of each
+    #: (Hash[String, String?]) -> Hash[String, Array[String]]
+    def self.above(classes)
+      classes.keys.to_h do |name|
+        chain = [name] #: Array[String]
+        # A superclass outside the app ends the chain.
+        while (up = classes[chain.last.to_s])
+          break if chain.include?(up)
+
+          chain << up
+        end
+        [name, chain]
+      end
+    end
+
+    # What a def gives that is a chain of calls and nothing else:
+    #
+    #     def sent = Order.placed.order(:placed_at)
+    #
+    # definitions are all that may answer the name in the project, and above
+    # gives the classes of the booted app, each with those above it. A def on
+    # a class that does not descend from the first one's answers no call there.
+    # @rbs text: String
+    # @rbs path: String
+    # @rbs name: Symbol
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs above: Hash[String, Array[String]]
+    #: (String, String, Symbol, Array[Redefined::Definition], Hash[String, Array[String]]) -> [String, Prism::CallNode]?
+    def self.list(text, path, name, definitions, above)
+      here, others = definitions.partition { _1.path == path }
+      only = here.first
+      return unless only && here.one? && only.label == "def" && (owner = only.owners&.first) && only.owners&.one? && above.key?(owner)
+      return unless others.all? { |one| one.label == "def" && one.owners&.all? { above.key?(_1) && !above.fetch(_1).include?(owner) } }
+
+      written = [] #: Array[Prism::Node?]
+      waiting = [Trees.parse(text).value] #: Array[Prism::Node]
+      while (node = waiting.shift)
+        waiting.concat(node.compact_child_nodes)
+        written << node.body if node.is_a?(Prism::DefNode) && node.name == name
+      end
+      body = written.first if written.one?
+      given = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.one?
+      ["::#{owner}#{only.singleton ? "." : "#"}#{name}", given] if given.is_a?(Prism::CallNode)
     end
 
     # The one call a lambda's body holds.
@@ -187,7 +237,12 @@ module Sigfactory
       found = [] #: Array[String]
       # @type var node: Prism::Node?
       while node.is_a?(Prism::CallNode)
-        if queries.scopes.key?(node.name)
+        if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && node.block.nil? && (list = queries.lists.call(node.name))
+          name = node.name
+          return found unless reached.call(node).uniq == [list.first]
+
+          return found + questions(list.last, queries.with(lists: ->(other) { queries.lists.call(other) unless other == name }), reached)
+        elsif queries.scopes.key?(node.name)
           break unless of_model?(node, reached)
 
           found.concat(questions(queries.scopes[node.name], queries.with(scopes: queries.scopes.except(node.name)), IN_A_SCOPE))

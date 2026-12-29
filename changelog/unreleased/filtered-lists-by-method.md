@@ -1,0 +1,1 @@
+- `sigfactory check` follows a list through a method of the same class that is one chain of calls. Behind `def sent = Order.where.not(placed_at: nil).order(:id)`, `sent.map { |order| order.placed_at.to_date }` is no longer refused. A method that a class below, a module, or the same class writes again keeps the finding.

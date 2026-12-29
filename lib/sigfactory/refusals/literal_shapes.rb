@@ -145,7 +145,7 @@ module Sigfactory
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
       calls.each do |call|
         name = call.name.to_sym
-        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || (!saved.empty? && SavedRecords.name?(name))
+        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || (!saved.empty? && SavedRecords.name?(name))
       end
       more += MatchValues.new(defines).edits(@program)
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)

@@ -2758,9 +2758,15 @@ module Sigfactory
       writers = writers(facts)
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
+      definitions = Redefined.definitions(@workspace.other_texts([]))
+      above = FilteredReaders.above(facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name, _1.superclass&.delete_prefix("::")] })
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
       rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
-      files.to_h { |path, text| [path, LiteralShapes.new(text, found.fetch(path, []), queries, saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)] }
+      files.to_h do |path, text|
+        named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, above)] } #: Hash[Symbol, [String, Prism::CallNode]?]
+        lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)]
+      end
     end
 
     # What FilteredReaders asks of the models. A class method that a module or
@@ -2774,7 +2780,7 @@ module Sigfactory
       own = facts.namespaces.flat_map { |one| one.defined_methods.select { _1.singleton || one.kind == "module" }.map(&:name) }.to_set
       FilteredReaders::Queries.new(
         columns: facts.models.flat_map { |model| model.attributes.map(&:name) }.uniq.reject { defines.call("#{_1}?") }.to_set,
-        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines)
+        associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS
       )
     end
 
