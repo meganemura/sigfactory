@@ -336,6 +336,9 @@ module Sigfactory
             record_havoc("unresolved_namespace", node.constant_path)
           end
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
+          # Top-level constants are stored on Object. Keeping a separate
+          # table for Object::Cart would hide writes from Cart.
+          record_havoc("unresolved_namespace", node) if inner.first == "Object" && inner.size > 1
           @declared_owners << inner.join("::")
           @defined_constants << inner.join("::")
           node.compact_child_nodes.each do |child|
@@ -343,6 +346,7 @@ module Sigfactory
           end
           return
         when Prism::ConstantWriteNode
+          record_havoc("unresolved_namespace", node) if nesting.first == "Object"
           @defined_constants << (nesting + [node.name.to_s]).join("::")
         when Prism::DefNode
           # A nested def can install an instance method from a singleton
@@ -728,7 +732,7 @@ module Sigfactory
         return true if node.is_a?(Prism::ConstantReadNode)
         return false unless node.is_a?(Prism::ConstantPathNode)
 
-        node.full_name == node.slice
+        node.full_name == node.slice && !node.slice.delete_prefix("::").start_with?("Object::")
       rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
         false
       end

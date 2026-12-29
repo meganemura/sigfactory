@@ -420,4 +420,18 @@ class CoreObservationsTest < Minitest::Test
       rows.each { |row| assert_nil row.derived, source }
     end
   end
+
+  def test_object_qualified_reopenings_share_the_top_level_method_table
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    body = "def put; @x = :bad; end"
+    ["class Object::Cart; #{body}; end", "class ::Object::Object::Cart; #{body}; end",
+     "class Object; class Cart; #{body}; end; end", "class ::Object; class Cart; #{body}; end; end"].each do |extra|
+      source = "class Cart; def read; @x = 1.5; put; @x; end; end; #{extra}"
+      [true, false].each do |line_premises|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, line_premises:)
+        rows.each { |row| assert_nil row.derived, extra }
+      end
+    end
+  end
 end

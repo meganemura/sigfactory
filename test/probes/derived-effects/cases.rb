@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["Object-qualified reopening", "class Cart; def read; @x = 1.5; put; @x; end; end; class Object::Cart; def put; @x = :bad; end; end", "Cart.new.read", "Cart#read"],
+  ["reopening inside Object", "class Cart; def read; @x = 1.5; put; @x; end; end; class Object; class Cart; def put; @x = :bad; end; end; end", "Cart.new.read", "Cart#read"],
   ["alias of extend", "module Mix; def put; @x = :bad; end; end; class Cart; alias add extend; def read; @x = 1.5; add Mix; put; @x; end; end", "Cart.new.read", "Cart#read"],
   ["computed class alias", "class Cart; def read; @x = 1.5; put; @x; end; end; Alt = (Cart); class Alt; def put; @x = :bad; end; end", "Cart.new.read", "Cart#read"],
   ["instance extension", "module Mix; def put; @x = :bad; end; end; class Cart; def read; @x = 1.5; extend Mix; put; @x; end; end", "Cart.new.read", "Cart#read"],
