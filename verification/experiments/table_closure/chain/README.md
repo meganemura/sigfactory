@@ -5707,3 +5707,12 @@ target and external keys. None of the 1760 isolated slots touches a
 hidden vertex by a value transfer in either direction. This rules out
 recovering these connections merely by retaining those vertices. It
 does not address information lost earlier during source extraction.
+
+### 293. Singleton slots sharing expression occurrences
+
+Run singleton_overlap.rb. Of 1760 isolated slots, 109 belong to a
+cross-kind expression group in AssignmentOverlap. Prioritizing known
+peers, zero share a leaf with a derived target, two with paid slots,
+86 with another isolated slot (44 results, 42 fields), and 21 only
+with other unresolved targets. Mere syntactic overlap may involve
+reassignment or alternate exits. It supplies no type by itself.
