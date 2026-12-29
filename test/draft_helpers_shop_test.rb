@@ -1242,13 +1242,31 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:tag).with(key: :box).and_return(nil)
               ParcelProbe.tag(key: "box")
             end
+            it "counts before constraining the message" do
+              expect(ParcelProbe).to receive(:tag).once.with(key: "box").and_return(nil)
+              ParcelProbe.tag(key: "box")
+            end
+            it "counts after constraining the message" do
+              expect(ParcelProbe).to receive(:tag).with(key: "box").once.and_return(nil)
+              ParcelProbe.tag(key: "box")
+            end
+            it "does not match a different keyword" do
+              expect(ParcelProbe).to receive(:tag).once.with(key: "box").and_return(nil)
+              ParcelProbe.tag(key: "other")
+            end
+            it "allows the promised result" do
+              expect(ParcelProbe).to receive(:tag).once.with(key: "box").and_return("paid")
+              ParcelProbe.tag(key: "box")
+            end
           end
         RUBY
         keywords = check.call("String")
-        assert_equal 3, keywords.size, keywords.join
+        assert_equal 5, keywords.size, keywords.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.tag.*nil/, keywords.first)
         assert_match(/parcel_probe_spec\.rb:20: Review ::ParcelProbe\.tag.*nil/, keywords[1])
-        assert_match(/parcel_probe_spec\.rb:28: Review ::ParcelProbe\.tag.*nil/, keywords.last)
+        assert_match(/parcel_probe_spec\.rb:28: Review ::ParcelProbe\.tag.*nil/, keywords[2])
+        assert_match(/parcel_probe_spec\.rb:36: Review ::ParcelProbe\.tag.*nil/, keywords[3])
+        assert_match(/parcel_probe_spec\.rb:40: Review ::ParcelProbe\.tag.*nil/, keywords.last)
         assert_empty check.call("String?")
         File.write("spec/parcel_probe_spec.rb", <<~RUBY)
           require "rails_helper"

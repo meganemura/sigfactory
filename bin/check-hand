@@ -1719,16 +1719,18 @@ module CheckHand
     # Evaluating an argument could install a different stub. Only accept
     # simple literals, and require the same ones for a constrained stub.
     given = stub_inputs(read.arguments&.arguments || []) or return
-    if receive.is_a?(Prism::CallNode) && receive.name == :once
-      return unless entry.name == :expect && values.one? && !receive.arguments && !receive.block && !receive.safe_navigation?
-
-      receive = receive.receiver
-    end
-    if receive.is_a?(Prism::CallNode) && receive.name == :with
-      return if receive.block || receive.safe_navigation? || given.empty?
-      expected = receive.arguments&.arguments
-      return unless expected && stub_inputs(expected) == given
-
+    once = constrained = false
+    while receive.is_a?(Prism::CallNode) && %i[once with].include?(receive.name)
+      return if receive.block || receive.safe_navigation?
+      if receive.name == :once
+        return if once || entry.name != :expect || !values.one? || receive.arguments
+        once = true
+      else
+        return if constrained || given.empty?
+        expected = receive.arguments&.arguments
+        return unless expected && stub_inputs(expected) == given
+        constrained = true
+      end
       receive = receive.receiver
     end
     unless grouped
