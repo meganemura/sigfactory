@@ -4,12 +4,13 @@ The assertions of Minitest and Active Support that return true when they pass, t
 
 ## What it writes
 
-For `assert_equal`, a zero-argument Proc returning a String is also a
-valid message when the locked implementation leaves it untouched on
-success and calls it once to build the failure message. Missing or
-negative evidence keeps the optional String or nil signature. The Lean
-certificate checks normal returns and required arity. The conformance
-checks this optional argument separately.
+The conformance records whether `assert_equal` calls a deferred message
+once on failure and leaves it alone on success. The signature stays at
+String or nil even when this succeeds. With Steep 2.2.0, adding
+`^() -> String` to the union admits an inline lambda requiring an argument.
+Minitest calls it without one, so it raises ArgumentError while reporting
+a failure. Run `test/probes/error-messages/lazy_message.rb` with the Shop
+bundle to see both outcomes.
 
 - Each `assert_*` and `refute_*` method of `Minitest::Assertions` and `ActiveSupport::Testing::Assertions` whose body ends in `true`, or in a tail call to another such method, takes its required arguments as `top` and an optional message, and returns `true`. A plain alias of one, such as `assert_not_nil` for `refute_nil` in `ActiveSupport::TestCase`, counts too. A method with a `return`, or a name defined twice in its file, is left out.
 - The collection assertions (`assert_match`, `assert_empty`, `assert_includes`, `assert_no_match`) are left out: the assertion call contract writes narrower signatures for them, after this one.

@@ -165,12 +165,11 @@ class AssertionsTest < Minitest::Test
     written("assertions", files:, sources: sources, parts:, seen:)
   end
 
-  def test_only_assert_equal_gets_a_lazy_message_when_the_lock_supports_it
+  def test_a_successful_zero_argument_message_does_not_justify_all_inline_lambdas
     facts = FACTS.merge(returned: returned)
-    assert_equal WRITTEN, run_on(seen: facts.merge(lazy_equal_message: false)).first
-    text = run_on(seen: facts.merge(lazy_equal_message: true)).first
-    assert_equal WRITTEN.sub("assert_equal: (top, top, ?::String?)",
-      "assert_equal: (top, top, ?(::String | nil | ^() -> ::String))"), text
+    [false, true].each do |observed|
+      assert_equal WRITTEN, run_on(seen: facts.merge(lazy_equal_message: observed)).first
+    end
   end
 
   def test_the_test_helpers_get_the_signatures_the_module_wrote

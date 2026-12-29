@@ -127,7 +127,7 @@ module Contracts
         found = sources.fetch(file)
         [name, { gem: found.fetch(:gem), path: file, sha256: found.fetch(:sha256) }]
       end
-      page.add(signatures(mt, rails, bases, lazy_equal_message: seen["lazy_equal_message"] == true) + text)
+      page.add(signatures(mt, rails, bases) + text)
       # Later contracts read the test classes; certify reads the rows.
       page.note(minitest: mt, rails:, classes:, bases: evidence, unobserved:)
     end
@@ -179,20 +179,19 @@ module Contracts
       rows
     end
 
-    def self.members(rows, lazy_equal_message: false)
+    def self.members(rows)
       rows.map do |name, row|
-        message = lazy_equal_message && name == :assert_equal ? "?(::String | nil | ^() -> ::String)" : "?::String?"
-        args = Array.new(row[:arity], "top") + [message]
+        args = Array.new(row[:arity], "top") + ["?::String?"]
         "  def #{name}: (#{args.join(', ')}) -> true"
       end.join("\n")
     end
 
-    def self.signatures(mt, rails, bases, lazy_equal_message: false)
+    def self.signatures(mt, rails, bases)
       text = <<~RBS
         module ::Minitest
         end
         module ::Minitest::Assertions
-        #{members(mt, lazy_equal_message:)}
+        #{members(mt)}
         end
         class ::Minitest::Runnable
         end
