@@ -7378,3 +7378,23 @@ Defer the default subset below 40. No added credit, guards or
 assumptions. Next test the 86 unknown-actual candidates against
 recorded dispatch, separating actual producer evidence from unrelated
 same-name calls and preserving unobserved callers.
+
+### 413 — Recorded dispatch for required single-target entries
+
+Run entry_dispatch.rb with source, graph project, probe and audit
+project per app. Reproduce the 86/86/29 targets in 412, comparing
+accepted bindings to recorded self hosts or spelled constant receivers.
+Require owner, side, actual name, file and line. Keep constructor
+forwarding separate. Of 366 target-call pairs, 42 match, 23 point
+elsewhere, 196 need receiver evidence, 30 have lookup gaps and 75
+require constructor reasoning. One matched actual has a literal tag
+and 41 do not. These are pairs, not distinct calls or decisions.
+
+Ten targets have only matches among accepted bindings, three also
+have unknown routes. Together these 13/13/5 are below 40. The other
+73 lack even a conditional match. A known same-name actual on another
+owner cannot fill an unknown argument. Unseen callers and late
+changes remain open. No new credit, checks or assumptions. Three
+flat rounds end the single-entry route. Next ask about the 222
+parameters in wider groups: how much joint evidence can come from
+one call supplying several actuals, preserving separate type costs?
