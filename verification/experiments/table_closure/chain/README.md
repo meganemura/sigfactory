@@ -8778,3 +8778,21 @@ and unknown, zero have verified facts. This differs from the 67 recurring
 unpaid leaves traced transitively from the 714 unresolved targets in 511.
 No new dispatch used a verified shared result. At 393 decisions original
 1300/1028/262 and fixed 1343/1071/266 remain unchanged. No new comparisons.
+
+### 513 — Consistent class hypotheses for paid roots
+
+PaidReceivers propagates paid origin identity across pure copies. For
+each root, try the same recorded class across all selected first-hop
+reviews. Skip aliases, named late definitions and dynamic sends. This is
+a sensitivity experiment only. A matching class does not prove a receiver
+type, a compatible call shape or a result. Unknown remains possible even
+when just one recorded class matches. No product labels enter this pass.
+
+51 of 72 reviews traced to 26 paid roots. 20 roots (41 reviews) had
+multiple matching classes, five (seven reviews) had one recorded match
+and one (three reviews) had none. For the external subset, 13 of 14 roots
+had a match covering 35 of 38 reviews. No actual review was waived.
+Original 1300/1028/262 and fixed 1343/1071/266 at 393 decisions remain
+unchanged. Rounds 511–513 did not move the score. Leave the common-input
+experiment and address the 265 complex calls by preserving argument shape
+when contents of a splatted literal are statically available.
