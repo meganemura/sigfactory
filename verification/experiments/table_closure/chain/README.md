@@ -4666,3 +4666,20 @@ The other 71 have no match. Replay unchanged at 174 slots, 146
 external and 73 reviews for 343 + 953. This intersection bounds
 savings on this selection only. It says nothing about alternative
 selections. After three unchanged passes retire the cache route.
+
+### 210. Retrospective on fixed decisions
+
+Run fixed_barriers.rb. Freeze 174 slots (67 results, 94 parameters,
+13 fields), 146 external and 73 reviews. Never spend released
+budget. Structurally supplying every review gives 1416 vs 1296,
+every external contract alone 1346, both 1762. Thus 296 additional
+targets require both kinds of evidence (466 minus 120 minus 50).
+No free evidence is assumed in the primary score. The remaining
+1987 eligible unpaid targets include 1734 direct stops and 253
+downstream or cyclic. Together with 174 paid slots and 11 excluded
+from the structural replay these reconcile to 3934.
+
+No measured gain in ten passes. The two cache assumptions overlap
+only two paid checks. Next test whether joint targets share a
+producer with a verifiable return and a verifiable first dispatch.
+Keep separate evidence for each, including dynamic lookup gaps.
