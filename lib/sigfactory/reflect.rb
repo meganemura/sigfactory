@@ -7363,6 +7363,15 @@ def self.check_scripts = @check_scripts
         row[:untyped] = reason
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
+      # A temporal cast on an integer key can pass the number through,
+      # including on reload. A time-of-day cast can fail at serialization.
+      if keys.include?(name) && !column.is_a?(Virtual) && %i[integer bigint].include?(column.type)
+        cast = type_name == TIME_ZONE_CONVERTER ? type.__getobj__.class.name : type_name
+        if !DECLARED.key?(type_name) && (ZONED.include?(cast) || %w[ActiveModel::Type::Date ActiveRecord::Type::Date].include?(cast))
+          row[:reads] = "#{row[:reads]} | ::Integer" if row[:reads]
+          row[:writes] = "#{row[:writes]} | ::Integer" if row[:writes] && !cast.end_with?("::Time")
+        end
+      end
       row
     end
 

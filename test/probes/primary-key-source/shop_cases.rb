@@ -37,6 +37,34 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/calendar_scan.rb" => <<~RUBY,
+      class CalendarScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        attribute :shipment_id, :date
+        def current_key = id
+        def before_change = id_was
+        def stored_key = id_in_database
+        def added = CalendarScan.new(id: 3, place: "East").tap(&:save!).reload.id
+      end
+    RUBY
+    "app/models/clock_scan.rb" => <<~RUBY,
+      class ClockScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        attribute :shipment_id, :time
+        def current_key = id
+      end
+    RUBY
+    "app/models/moment_scan.rb" => <<~RUBY,
+      class MomentScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        attribute :shipment_id, :datetime
+        def current_key = id
+        def before_change = id_was
+      end
+    RUBY
     "app/models/binary_scan.rb" => <<~RUBY,
       class BinaryScan < ApplicationRecord
         self.table_name = "tracking_shipments"
@@ -183,6 +211,13 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["date key", nil, "3", "CalendarScan#current_key"],
+  ["date key before change", nil, "3", "CalendarScan#before_change"],
+  ["date key in database", nil, "3", "CalendarScan#stored_key"],
+  ["added date key", nil, "3", "CalendarScan#added"],
+  ["datetime key", nil, "3", "MomentScan#current_key"],
+  ["datetime key before change", nil, "3", "MomentScan#before_change"],
+  ["time key before save", nil, "3", "ClockScan#current_key"],
   ["fresh binary key", nil, "3", "BinaryScan#fresh_key"],
   ["assigned binary key", nil, "3", "BinaryScan#assigned"],
   ["current binary key", nil, "3", "BinaryScan#current_key"],
