@@ -2710,3 +2710,25 @@ all 144 external units with everything else unchanged yields only 1469.
 Any partition reaching 1574 must save at least 650 - 393 = 257 decisions
 when expanded back into units, so at most 71 groups can remain including
 singletons. No grouping is asserted to be valid for real contracts.
+
+### Can decisions stay within connected components?
+
+Run component_price.rb on the same pairs. Keep paid reviews, recomputing
+components separately for each price model. Limit zero selects only
+one-input one-output components. Positive limits select all components
+with at most that many candidate inputs. Give each selected component
+its own maximum for one decision, or pool all selected maxima for one
+decision. Unselected components retain their exact cost curves. Expanded
+witnesses replay at the endpoints and around the pooled threshold.
+
+| Price | Pooled units at 393 | First pooled limit reaching 1574 | One per component at 393 | Components |
+| --- | ---: | ---: | ---: | ---: |
+| Individual | 1105 | 16 | 1431 | 562 |
+| Shared | 1209 | 8 | 1433 | 560 |
+
+Each component contributes at least one to the sum of maxima, 1600.
+Missing at most 26 therefore requires touching at least 536 or 534
+components. Even perfect within-component compression needs another
+143 or 141 component visits beyond one per decision. These bounds apply
+to bundling existing inputs only. Introducing new proofs or changing
+the zero-cost baseline changes the problem.
