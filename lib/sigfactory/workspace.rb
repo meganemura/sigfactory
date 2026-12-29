@@ -71,7 +71,6 @@ require_relative "rails/projected_scopes"
 require_relative "rails/pending_associations"
 require_relative "rails/kept_records"
 require_relative "refusals/kept_in_memory"
-require_relative "refusals/loaded_arguments"
 require_relative "replaced_calls"
 require_relative "doubts/clear_exits"
 require_relative "class_tests"
@@ -5154,11 +5153,7 @@ module Sigfactory
       held = Signatures.loaded_reads(facts, written)
       return {} if held.empty? && Signatures.memory_associations(written).empty?
 
-      written_signatures.filter_map do |path|
-        text = held_text(path).to_s
-        read = LoadedArguments.signed(KeptInMemory.loaded(text, held) || text)
-        [path, read] unless read == text
-      end.to_h
+      written_signatures.filter_map { |path| (text = KeptInMemory.loaded(held_text(path).to_s, held)) && [path, text] }.to_h
     end
 
     # The first signature file that differs from what the facts and the

@@ -1,1 +1,0 @@
-- `sigfactory check` no longer reports a column as nil in a method whose every caller hands it a record that a query loaded, in an app that also builds such records with `order.line_items.build`.
