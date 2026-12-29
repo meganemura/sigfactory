@@ -2778,8 +2778,11 @@ module Sigfactory
     #: (Hash[String, String], Facts, ^(String) -> bool) -> FilteredReaders::Queries
     def queries(texts, facts, defines)
       own = facts.namespaces.flat_map { |one| one.defined_methods.select { _1.singleton || one.kind == "module" }.map(&:name) }.to_set
+      columns = facts.models.flat_map { |model| model.attributes.map(&:name) }.uniq
+      others = facts.models.flat_map { |model| model.attributes.reject { FilteredReaders::TIMED.include?(_1.reads) }.map(&:name) }
       FilteredReaders::Queries.new(
-        columns: facts.models.flat_map { |model| model.attributes.map(&:name) }.uniq.reject { defines.call("#{_1}?") }.to_set,
+        columns: columns.reject { defines.call("#{_1}?") }.to_set, readers: (columns - others).reject { defines.call(_1) }.to_set,
+        times: [*FilteredReaders::TIMES, *FilteredReaders::SPANS, *FilteredReaders::NOW].reject { defines.call(_1.to_s) }.to_set,
         associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS
       )
     end

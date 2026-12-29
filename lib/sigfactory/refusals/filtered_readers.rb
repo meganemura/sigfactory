@@ -20,7 +20,8 @@ module Sigfactory
   # of them, alone or with `nil?`, `present?`, or `blank?`. Between the two
   # blocks only calls stand that hand on some of the same elements (KEEPS).
   # A query for a column that is no nil says nothing of an association of the
-  # name, whose row may be gone, and a `joins` or a `where.associated` of the
+  # name, whose row may be gone. A range of times (`where(placed_at: 1.week.ago..)`)
+  # leaves out the rows with no time (`ranged`). A `joins` or a `where.associated` of the
   # association says that the row is there. A scope that the project's texts
   # write once stands for the query it is written with (`scopes`), and so does
   # a method of the same text that is one such chain, called on self (`lists`).
@@ -42,6 +43,22 @@ module Sigfactory
     # `left_joins` of the same one next to them changes nothing of it.
     JOINS = %i[joins associated].freeze #: Array[Symbol]
 
+    # Active Support's methods that give a time or a date for each receiver
+    # that has them, and the ones that give a range from one time to another.
+    TIMES = %i[
+      ago from_now beginning_of_minute end_of_minute beginning_of_hour end_of_hour beginning_of_day end_of_day at_beginning_of_day at_end_of_day
+      at_midnight beginning_of_week end_of_week at_beginning_of_week at_end_of_week beginning_of_month end_of_month at_beginning_of_month at_end_of_month
+      beginning_of_quarter end_of_quarter beginning_of_year end_of_year at_beginning_of_year at_end_of_year
+    ].freeze #: Array[Symbol]
+    SPANS = %i[all_day all_week all_month all_quarter all_year].freeze #: Array[Symbol]
+
+    # What the reader of a column of times or dates gives.
+    TIMED = %w[::ActiveSupport::TimeWithZone ::Time ::Date].freeze #: Array[String]
+
+    # What a class of Ruby's, or the time zone, gives for the time it is.
+    NOW = %i[now current today].freeze #: Array[Symbol]
+    CLOCK = /\A(?:::)?(?:Time|Date|DateTime)(?:\.zone)?\z/ #: Regexp
+
     # The methods whose block takes an element first.
     TAKES = %i[
       map collect flat_map filter_map each find_each sum sort_by min_by max_by group_by index_by index_with partition any? all? none? count each_with_index each_with_object to_h
@@ -62,18 +79,22 @@ module Sigfactory
     # associations, the methods of each class that are Active Record's own
     # (`::Order.where`, where no class or module of the app has its own), and
     # the query of each scope (`scopes`), the names of the columns whose
-    # `placed_at?` is Rails' own, and what the one method of a name in the
-    # text gives, with the name that the checker has for it.
+    # `placed_at?` is Rails' own, the columns of times whose reader the project
+    # does not write, the names of TIMES, SPANS, and NOW that it does not write, and what
+    # the one method of a name in the text gives, with the name that the checker
+    # has for it.
     Queries = Data.define(
       :associations, #: Set[String]
       :starts, #: Set[String]
       :scopes, #: Hash[Symbol, Prism::CallNode]
       :columns, #: Set[String]
+      :readers, #: Set[String]
+      :times, #: Set[Symbol]
       :lists #: ^(Symbol) -> [String, Prism::CallNode]?
     )
 
     NO_LISTS = ->(_) {} #: ^(Symbol) -> [String, Prism::CallNode]?
-    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new, lists: NO_LISTS) #: Queries
+    NO_QUERIES = Queries.new(associations: Set.new, starts: Set.new, scopes: {}, columns: Set.new, readers: Set.new, times: Set.new, lists: NO_LISTS) #: Queries
 
     # The class methods of the models that start a query, by the names of the
     # models and of the methods that some class or module of the app defines.
@@ -236,6 +257,7 @@ module Sigfactory
           break unless [:not, *JOINS, *KEEPS].include?(node.name) && known?(node, queries, reached)
 
           found.concat(columns(node, queries.associations)) if node.name == :not
+          found.concat(ranged(node, queries)) if node.name == :where
           found.concat(joined(node, queries.associations)) if JOINS.include?(node.name)
           found.concat(filled(picked(node), queries.columns)) if PICKS.include?(node.name)
         end
@@ -292,6 +314,52 @@ module Sigfactory
       name.match?(/\A[a-z_]\w*\z/) && !associations.include?(name) ? ["!\0.#{name}.nil?"] : []
     end
     private_class_method :columns
+
+    # The columns that `where(placed_at: 1.week.ago..)` asks to lie in a range
+    # of times. SQL finds no row for a column with no value there, while a range
+    # with no end at all finds every row, so one end has to show a time.
+    # @rbs node: Prism::CallNode
+    # @rbs queries: Queries
+    #: (Prism::CallNode, Queries) -> Array[String]
+    def self.ranged(node, queries)
+      only, *more = node.arguments&.arguments || []
+      return [] unless only.is_a?(Prism::KeywordHashNode) && more.empty?
+
+      only.elements.filter_map do |pair|
+        next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && queries.readers.include?(key.unescaped) && span?(pair.value, queries.times)
+
+        "!\0.#{key.unescaped}.nil?"
+      end
+    end
+    private_class_method :ranged
+
+    # @rbs node: Prism::Node
+    # @rbs times: Set[Symbol]
+    #: (Prism::Node, Set[Symbol]) -> bool
+    def self.span?(node, times)
+      case node
+      when Prism::RangeNode then [node.left, node.right].any? { time?(_1, times) }
+      when Prism::ParenthesesNode
+        inner = node.body
+        inner.is_a?(Prism::StatementsNode) && inner.body.one? && (only = inner.body.first) ? span?(only, times) : false
+      when Prism::CallNode then !node.safe_navigation? && !node.receiver.nil? && SPANS.include?(node.name) && times.include?(node.name)
+      else false
+      end
+    end
+    private_class_method :span?
+
+    # Whether the text shows a time or a date, and no nil.
+    # @rbs node: Prism::Node?
+    # @rbs times: Set[Symbol]
+    #: (Prism::Node?, Set[Symbol]) -> bool
+    def self.time?(node, times)
+      return false unless node.is_a?(Prism::CallNode) && !node.safe_navigation? && (from = node.receiver)
+      return time?(from, times) if %i[+ -].include?(node.name)
+      return false unless times.include?(node.name)
+
+      NOW.include?(node.name) ? CLOCK.match?(from.slice) : TIMES.include?(node.name)
+    end
+    private_class_method :time?
 
     # The questions with the column in place of `order.placed_at?`, which
     # finds it filled.

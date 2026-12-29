@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses `order.placed_at.to_date` for a nil in the block of a list that a query kept to a range of times, as in `Order.where(placed_at: 1.week.ago..).group_by { |order| order.placed_at.to_date }`. One end of the range has to show a time or a date (`Time.current`, `2.days.ago`, `date.end_of_month`), and `Time.current.all_day` and its like count too.
