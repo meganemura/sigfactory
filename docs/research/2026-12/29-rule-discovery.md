@@ -669,3 +669,11 @@ The ranking grammar traces receiver chains in return positions, explicit returns
 | errors to add | 0 | 11 | 11 |
 
 No other indexed pair reached ten. For params to [] the matched 21 comprise one return, twelve arguments and eight fields. Seventeen are direct. Only one return or field passed the single-expression prefilter. For comparison cache to fetch reaches eight and is deferred. The Shop test checks ignored standalone results, repeated branches, three slot kinds and typed subtraction. Next, batch the five above under common producer coverage tests. Resolve the missing baseline before treating any fourth-project slot as new. Reference counts remain 56 pairs, seven additional principles and 49 other instances.
+
+### Round 72 — Can the upper screen survive whole-slot checks?
+
+Run ruby slot_batch.rb with the same two private roots as round 71, both slot tests and lean Rules.lean. All passed. All five pairs reaching ten share one screen. The existing positive-conjunction search regenerated the identical Lean file (six axiom-free results). No grammar growth. A zero-argument or literal-separator join uses the same normal-result sink premise, already present in the 850df838a comparator. This replay does not synthesize contracts for uncovered operations.
+
+Of 26 matched targets, the first missing obligations in descending order are caller coverage (12), write coverage (9), actual dispatch and ordinary control (4), and return coverage (1). The first group includes speculative same-name edges. The four have explicit unknown signatures and a unique direct tail with a literal separator. Assuming correct lexical identity, all normal exits through that tail, array-producing map dispatch, ordinary block control and standard Array join dispatch, map_join gives String for each. Lean checks composition, not Ruby dispatch. A break replacing the collection with an object whose join returns 42 defeats unconditional transfer. Seven more tails lack the fourth product comparison and earn nothing.
+
+These four are known-pair controls. Novel-only matched lower bounds stay A 0 to 0 and B 0 to 0. Reference 56 pairs (seven additional principles, 49 other examples). Next test whether any of the twelve parameter candidates survives receiver and all-caller checks before investing in parameter value contracts.

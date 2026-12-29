@@ -120,9 +120,9 @@ class SlotRank
   end
 end
 
-if __FILE__ == $PROGRAM_NAME
+def rank_slots(argv)
   apps = Hash.new { |h, name| h[name] = SlotRank.new }
-  files(ARGV.fetch(0)) do |f, src, name|
+  files(argv.fetch(0)) do |f, src, name|
     next unless f.start_with?("app/", "lib/")
     parsed = Prism.parse(src)
     raise unless parsed.success?
@@ -133,14 +133,15 @@ if __FILE__ == $PROGRAM_NAME
   apps.each do |app, graph|
     graph.bind
     code = { "codetriage" => "ct", "writebook" => "wb", "lobsters" => "lo", "campfire" => "cf" }[app]
-    code = nil if app == "campfire" && !File.exist?(File.join(ARGV.fetch(1), "cf.zip"))
+    code = nil if app == "campfire" && !File.exist?(File.join(argv.fetch(1), "cf.zip"))
     pool = graph.slots
     if code
-      pool &= inventory(File.join(ARGV.fetch(1), "#{code}.jsonl"))
+      pool &= inventory(File.join(argv.fetch(1), "#{code}.jsonl"))
       product = ProductSlots.new
-      product.load_zip(File.join(ARGV.fetch(1), "#{code}.zip"))
+      unknown = product.load_zip(File.join(argv.fetch(1), "#{code}.zip"))
       pool -= product.typed
     end
+    yield graph, pool, code ? unknown : nil if block_given?
     key = code ? :matched : :uncompared
     pool.each { |s| totals[[key,s.first]] += 1 }
     graph.single.each do |id, leaves|
@@ -161,3 +162,4 @@ if __FILE__ == $PROGRAM_NAME
   p totals
   p buckets.sort_by { |pair, b| [-b[:matched]-b[:uncompared],pair] }.take(20)
 end
+rank_slots(ARGV) if __FILE__ == $PROGRAM_NAME
