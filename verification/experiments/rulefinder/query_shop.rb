@@ -108,3 +108,19 @@ puts "Five filter_map controls passed"
   raise unless choices.reverse.filter_map(&:itself).last == tea
 end
 puts "Shared branch endpoint controls passed"
+
+def changed_flag(flag, tea, change)
+  [0, 1].filter_map do |i|
+    if i.zero?
+      current = flag
+      flag = !flag if change
+      current ? tea : nil
+    else
+      flag ? 42 : tea
+    end
+  end.first
+end
+
+raise unless [true, false].all? { |b| changed_flag(b, tea, false) == tea }
+raise unless changed_flag(false, tea, true) == 42
+puts "Mutable flag controls passed"
