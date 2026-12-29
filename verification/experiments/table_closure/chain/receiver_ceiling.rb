@@ -74,11 +74,12 @@ module Chain
       f = frontier(runs)
       solver = new(f.ways)
       states = solver.ranges
+      threshold = states.index { _1.gain >= (f.population * 2.0 / 5).round }
       base = runs.map { |g, _, _, _, demands| close(g, demands, []) }
       p population: f.population, base: f.baseline, individual: f.ways.size,
         saturation: states.index(states.last), maximum: states.last.gain
       states.each_with_index do |state, k|
-        next unless [1, 2, 10, 42, 100, 247, 393, states.index(states.last)].include?(k)
+        next unless [1, 2, 10, 42, 100, 247, 393, threshold, threshold&.pred, states.index(states.last)].include?(k)
         picks = solver.selected(state)
         raise "Budget exceeded" unless picks.size <= k
         realized = runs.each_with_index.flat_map do |(g, missing, ids, _, demands), i|

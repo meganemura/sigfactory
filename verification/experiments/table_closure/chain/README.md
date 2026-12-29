@@ -2452,3 +2452,26 @@ reachable locations, at most 1,331 can be followers together, first at
 and 187 on slots. Even this relaxation misses the 1,574 target by 454
 at budget 393 and by 243 at saturation. It only relaxes mapped calls.
 The counts do not establish any new result type.
+
+### How far can shared receiver roots take the model?
+
+Run chain/receiver_roots.rb with the four pairs. Trace ordinary receiver
+sends and supported local substitutions to a mapped slot or external
+contract. Stop at blocks, safe navigation and attribute writes. Ignore
+all intermediate result costs, preserving other producers of the target.
+This is a relaxation for choosing research priorities only.
+
+| Extra receiver hops | Baseline | Followers at 393 | Maximum joint followers |
+| ---: | ---: | ---: | ---: |
+| 0 | 351 | 1,120 | 1,331 |
+| 1 | 357 | 1,237 | 1,482 |
+| 2 | 357 | 1,298 | 1,554 |
+| Unbounded | 357 | 1,326 | 1,585 |
+
+Of the 889 targets, 383 have mapped roots at depth zero, 169 more at
+one, 79 more at two and 37 deeper. This leaves 221 unmapped. The
+unbounded model misses 40% by 248 followers at the 393-unit budget.
+Independent closure gives 1,573 at 649 and 1,574 at 650, the first
+budget reaching the rounded goal. The latter witness includes 329
+external contracts and 321 slot decisions. Its 357 baseline locations
+remain 1,610 short of 50%. No intermediate result contract is verified.
