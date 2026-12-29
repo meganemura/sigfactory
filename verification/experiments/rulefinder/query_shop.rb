@@ -146,3 +146,10 @@ puts "Uncertain fetch bounds passed"
   raise unless xs.fetch(1, :missing) == :missing
 end
 puts "Shared flag count controls passed"
+
+[false, true].repeated_permutation(2) do |a, b|
+  picked = [a && tea, b && 0, !a && tea, !b && 0].filter_map(&:itself)
+  raise unless picked.size == 2
+  raise unless picked.fetch(-2) == (a || !b ? tea : 0)
+end
+puts "Interleaved selection controls passed"
