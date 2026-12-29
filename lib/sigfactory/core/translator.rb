@@ -608,6 +608,16 @@ module Sigfactory
         node.compact_child_nodes.all? { |child| value_exact?(child) }
       end
 
+      #: (untyped) -> bool
+      def literal_parent?(node)
+        return true if node.is_a?(Prism::ConstantReadNode)
+        return false unless node.is_a?(Prism::ConstantPathNode)
+
+        node.full_name == node.slice
+      rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError
+        false
+      end
+
       def translate_class(node, nesting)
         raw_path = node.constant_path.slice
         inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
@@ -616,7 +626,7 @@ module Sigfactory
         superclass = parent&.slice&.delete_prefix("::")
         # The reach table accepts a literal constant path. A source
         # expression such as (Cart) is not itself the name of a class.
-        if parent && !/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/.match?(parent.slice)
+        if parent && !literal_parent?(parent)
           record_havoc("unresolved_superclass", parent)
         end
         methods = [] #: Array[MethodDef]

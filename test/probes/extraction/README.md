@@ -71,5 +71,8 @@ __END__. A second file overrides Cart#price. The first method alone
 matches Integer. The combined input must refuse for both LF and CRLF.
 
 The subclass reopening case in test/core_observations_test.rb checks
-two file orders and five parent expressions. A Basket#price returning
+two file orders and six parent expressions. A Basket#price returning
 a symbol must keep Cart#price from being confirmed as Integer.
+
+The Unicode parent case keeps an unrelated integer result available for
+Café, ::Café and Shop::Café in both report modes.

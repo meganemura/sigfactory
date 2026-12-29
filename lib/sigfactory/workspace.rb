@@ -5990,11 +5990,13 @@ module Sigfactory
     def with_line_premises
       earlier = @line_observations
       extra = [] #: Array[CoreObservations::Row]
-      @line_observations = extra
-      yield
-      extra
-    ensure
-      @line_observations = earlier
+      begin
+        @line_observations = extra
+        yield
+        extra
+      ensure
+        @line_observations = earlier
+      end
     end
 
     #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) -> void
