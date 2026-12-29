@@ -1,0 +1,82 @@
+# Generated from lib/sigfactory/refusals/web_addresses.rb with RBS::Inline
+
+module Sigfactory
+  # The parts of a URI whose text is an address on the web:
+  #
+  #     uri = URI("https://api.example.com/v1/#{id}")
+  #     Net::HTTP.start(uri.host, uri.port) { |http| http.get(uri.request_uri) }
+  #
+  # The signatures give a String or nil for each part, since `mailto:` has no
+  # host, and no `request_uri` at all, since the class of the URI is any. A
+  # text that starts with `https://` parses to a URI::HTTPS with a scheme, a
+  # host, and a path, or it raises, whatever follows: a host that is left out
+  # is an empty String. `edits` writes each such read as one without the nil,
+  # and the checker says what is left of its refusals (LiteralShapes), so a
+  # misspelled call stays refused.
+  #
+  # The address is the value of a local, or of a constant that the file writes
+  # once, or stands in front of the call itself. The code in front of a read of
+  # a local may only ask it, set a part that this says nothing of, or hand it
+  # to Net::HTTP. After any other use the finding stays, as TempPaths has it,
+  # whose walk this shares.
+  #
+  # It is pure: a tree in, the places of its text and what to write there out.
+  # It knows Prism and nothing of Steep or files.
+  class WebAddresses < TempPaths
+    CALLED: Regexp
+
+    WEB: Regexp
+
+    PARTS: Array[Symbol]
+
+    # What sets a part of the URI and leaves the others.
+    SETS: Array[Symbol]
+
+    # What asks the URI and leaves it as it is.
+    ASKS: Array[Symbol]
+
+    PARSES: Array[String]
+
+    BUILDS: Array[String]
+
+    @bodies: Hash[Prism::Node, Prism::Node]
+
+    @constants: Hash[Symbol, Array[Prism::Node]]
+
+    # @rbs program: Prism::Node
+    # : (Prism::Node) -> void
+    def initialize: (Prism::Node) -> void
+
+    # : () -> Array[FilteredLists::place]
+    def edits: () -> Array[FilteredLists::place]
+
+    private
+
+    # Where a write that gives the local such an address ends, or nil for any
+    # other write.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Integer?
+    def start: (Array[Prism::Node]) -> Integer?
+
+    # Whether the read of the local leaves the parts as they are.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def keeps?: (Array[Prism::Node]) -> bool
+
+    # Whether the node gives a URI on the web.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def address?: (Prism::Node?) -> bool
+
+    # Whether the text starts as an address on the web.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def web?: (Prism::Node?) -> bool
+
+    # What the node stands for: the value of a constant that the file writes
+    # once, without a `freeze` on a text, or the node itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def held: (Prism::Node?) -> Prism::Node?
+  end
+end

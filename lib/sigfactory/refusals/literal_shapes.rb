@@ -17,6 +17,7 @@ require_relative "rescued_locals"
 require_relative "saved_records"
 require_relative "string_streams"
 require_relative "temp_paths"
+require_relative "web_addresses"
 require_relative "../trees"
 
 module Sigfactory
@@ -51,7 +52,8 @@ module Sigfactory
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
   # from the start (LeadingSlices), the rows of a list written out
   # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
-  # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
+  # (StringStreams), the path of a Tempfile (TempPaths), and the parts of an
+  # address on the web (WebAddresses). The caller hands
   # in what else is to be written, as a value that a test in front of it
   # settles (TestedValues).
   #
@@ -143,12 +145,13 @@ module Sigfactory
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
       calls.each do |call|
         name = call.name.to_sym
-        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || (!saved.empty? && SavedRecords.name?(name))
+        (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || queries.scopes.key?(name) || queries.lists.call(name) || (!saved.empty? && SavedRecords.name?(name))
       end
       more += MatchValues.new(defines).edits(@program)
       more += ChildStatus.edits(@program) if ChildStatus::CALLED.match?(text)
       more += StringStreams.edits(@program) if StringStreams::CALLED.match?(text)
       more += TempPaths.edits(@program) if TempPaths::CALLED.match?(text)
+      more += WebAddresses.edits(@program) if WebAddresses::CALLED.match?(text) && !defines.call("URI")
       @edits = edits(reached, more)
     end
 

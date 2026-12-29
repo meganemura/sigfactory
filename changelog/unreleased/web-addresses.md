@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the host, the path, the scheme, or the `request_uri` of a URI whose text starts with `https://` or `http://`, as in `uri = URI("https://api.example.com/v1/#{id}")` and `Net::HTTP.start(uri.host, uri.port)`. A misspelled call and a URI from a text that the code does not show stay refused.
