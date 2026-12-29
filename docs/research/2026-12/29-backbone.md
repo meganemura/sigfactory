@@ -2745,3 +2745,38 @@ would not certify every write. Defer the adjacent family below ten.
 Third unchanged round. No verified gains. Move to parameters (31),
 especially the three gains requiring both equations and F. Check
 whether independent call sites can supply different argument types.
+
+### Round 4 — Must callers agree on a nominal argument type?
+
+Run `ruby verification/experiments/keystone_backbone/argument_support.rb /tmp/backbone.r60xNv/*-src`.
+Keep the same three common premises, 4,042 slots and two fresh labels.
+Trial premise four equates the visible inputs of each multi-input
+parameter. F, equality alone and both give (282,0,3760,0),
+(0,40,4002,0) and (282,31,3729,0). No cutoff. Three need both.
+Restricting equality to pass edges retains 20 of 31.
+
+Deleting one parameter equation at a time, 20 of 128 equations
+individually matter somewhere (17 pass, three constructor). Of 31
+gains, 22 depend on one individually necessary equation, seven on
+two, one on three and one survives every single deletion. This does
+not imply independence of the full family. Removing all 128 loses
+all 31. All reach opaque endpoints allowing fresh labels and 12
+lack even one concrete endpoint. None reaches a different concrete
+label within this graph.
+
+Source inspection of the three joint gains in Lobsters explains why
+uniformity is risky. The story thread query accepts an array and
+also the result of ordering a has-many association. It uses filter_map,
+which does not require an Array. Under ordinary Rails semantics the
+ordered relation gives a different class. In the other pair a lookup
+assigns first before testing the field. A failed lookup can store nil
+even if a callback prevents that value reaching the moderator action.
+A successful argument therefore cannot certify the entire field.
+These are static checks, with no Rails contract added to the counts.
+
+Fourth unchanged round overall, first for parameters. The leading
+families exhausted their unverified equality ceilings. The model
+lacks path-specific rejection of opaque alternatives, and restricting
+the candidate list would hide that gap. Next rank explicit branch
+tests and shared values across the same slots before selecting a new
+family. Separate exact-class checks from subclass-admitting checks.
