@@ -21,6 +21,15 @@ class GammaSplitTest < Minitest::Test
     assert_equal [sentence], Sigfactory::Plain.withdrawn(GammaSplit.withdraw("", [sentence])).map(&:last)
   end
 
+  def test_retaining_a_name_does_not_mean_retaining_its_result
+    full = { "A#a" => "String", "A.a" => "void", "A#b" => "Integer", "A#c" => nil, "A#d" => "Date", "A#e" => "String" }
+    bare = { "A#a" => "void", "A.a" => "void", "A#b" => nil, "A#c" => "Time", "A#e" => "Symbol", "A#f" => nil }
+    changes = GammaSplit.result_changes(full, bare)
+    assert_equal [1, 1, 1, 1], changes.values_at("removed_places", "added_places", "lost_type", "gained_type")
+    assert_equal 1, changes.fetch("stayed_void")
+    assert_equal [1, 2, 1], changes.values_at("same_spelling", "changed_spelling", "changed_to_void")
+  end
+
   def test_split_by_the_hypotheses_a_type_stands_on
     full = %w[A#a B#b C#c D#d]
     bare = %w[A#a]
