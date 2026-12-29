@@ -6160,3 +6160,25 @@ guard targets with identical surviving type sets. Thus zero candidate
 checks can be merged by this criterion, even before proving that a
 single check covers all incoming alternatives. Memo-only targets
 remain in the denominator. No change to review counts.
+
+### 330. Retrospective on evidence after removing review costs
+
+Run residual_evidence.rb with four pairs. Freeze all 393 decisions
+including 183 paid targets. Do not reallocate reviews or count paid
+targets as derived. Cross the remaining 2455 with the original
+GuardTable evidence before and after pruning.
+
+| incremental stage | empty | pruned | nil only | non-nil candidate |
+|---|---:|---:|---:|---:|
+| grant all outstanding reviews |107|1|4|8|
+| also grant all external contracts |270|1|46|29|
+| still blocked |1769|23|112|83|
+| missing |2|0|0|0|
+
+321–330: no score gain. Review-only relaxation gives 1416, both
+give 1762. Neither is a credited type result. Of 1989 still outside
+the closure, 1771/1685/739 have no forward anchor even before pruning.
+At this fixed payment, at least 1561 of those 1771 must be reached
+even granting every other unpaid target (3751 eligible, 210 spare).
+This lower bound does not apply to changed payments. Shift from
+same-name dispatch to missing value evidence in this cohort.
