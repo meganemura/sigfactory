@@ -9310,3 +9310,21 @@ produced a new target fact. Official A 399 + 948 = 1347 (1075, 267),
 conditional reflected trial 400 + 948 = 1348 (1076, 267). Both use
 144 external, 176 slot, 69 review and four A decisions. No new labels,
 signature dependencies or discrepancies. Legacy 1300 (1028, 262).
+
+### 549 — Stable reads after an early return
+
+EarlyArguments and EarlyReaders narrow a local after a top-level
+unless with no else and a mandatory return. Keep the early exit in the
+result union. Only zero-depth reads after the guard qualify, with no
+writes or one dominating assignment. Tests reject a conditional guard,
+another variable, rebinding and binding access.
+
+No read narrowed in either four-app run. No target facts changed.
+A 399 + 948 = 1347 (1075, 267), conditional reader trial 400 + 948 =
+1348 (1076, 267), each 144 external, 176 slot, 69 review and four A.
+Legacy 1300 (1028, 262). Three rounds without official movement.
+The guard needs an incoming type to refine. Of 770 active first-step
+review occurrences with an identified source, just 12 have a fact and
+433 start at untyped external tokens. ActionController is the largest
+external owner namespace (93 occurrences). Shift to propagating
+framework-provided receiver identities across controller entry points.
