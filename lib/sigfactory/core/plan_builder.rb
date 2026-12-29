@@ -74,6 +74,9 @@ module Sigfactory
           next if c == obj_c || c == basic_c
 
           sup = cls.superclass
+          # Reopening a subclass does not reset its superclass to Object.
+          next if sup.nil? && parents.key?(c)
+
           sup_c = sup.nil? ? obj_c : find.call(sup)
           parents[c] = sup_c
           if lib_frame && sup && !defined_names.include?(sup) && !parents.key?(sup_c)
@@ -174,7 +177,7 @@ module Sigfactory
                          "new_name" => al.new_name.to_s, "old_name" => al.old_name.to_s }
         end
         all_havocs.each do |h|
-          top_level << { "tag" => "havoc", "reason" => h.reason.to_s }
+          top_level << expr_to_json(h, find)
         end
 
         {

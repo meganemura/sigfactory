@@ -300,6 +300,83 @@ class DraftHelpersShopTest < Minitest::Test
     end
   end
 
+  def test_a_stub_result_is_passed_to_a_keyword_draft_argument
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      Dir.chdir(dir) do
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
+        File.write("config/sigfactory.rb", "Sigfactory.check_tests = true\n")
+        FileUtils.mkdir_p(%w[spec app/services sig/hand])
+        File.write("app/services/parcel_source.rb", "class ParcelSource\n  def self.label = 'paid'\nend\n")
+        File.write("app/services/parcel_probe.rb", <<~RUBY)
+          class ParcelProbe
+            def self.render(value:, prefix: nil) = value.to_s
+          end
+        RUBY
+        File.write("spec/rails_helper.rb", "require 'rspec/rails'\nrequire 'rspec/mocks'\nrequire 'rspec/expectations'\n")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "passes the result by name" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.render(prefix: "order", value: ParcelSource.label)
+            end
+            it "passes the saved result by name" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              label = ParcelSource.label
+              ParcelProbe.render(value: label)
+            end
+            it "allows a nil prefix" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.render(prefix: ParcelSource.label, value: "paid")
+            end
+            it "replaces the keyword with a splat" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.render(value: ParcelSource.label, **{value: "paid"})
+            end
+            it "passes a saved result with omitted keyword value" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              value = ParcelSource.label
+              ParcelProbe.render(value:)
+            end
+            it "allows the omitted prefix value to be nil" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              prefix = ParcelSource.label
+              ParcelProbe.render(value: "paid", prefix:)
+            end
+          end
+        RUBY
+        _, _, err = Shop.sigfactory(dir, "rbs")
+        assert File.file?("sig/sigfactory/parcel_probe.rbs"), err
+        check = lambda do |type|
+          File.write("sig/hand/parcel_probe.rbs", "class ParcelProbe\n  def self.render: (value: #{type}, ?prefix: String?) -> untyped\nend\n")
+          out = StringIO.new
+          errors = StringIO.new
+          refute_equal 2, CheckHand.run(dir, out, errors), out.string + errors.string
+          out.string.lines.grep(/parcel_probe_spec\.rb/)
+        end
+        findings = check.call("String")
+        assert_equal 3, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings.first)
+        assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings[1])
+        assert_match(/parcel_probe_spec\.rb:23: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings.last)
+        assert_empty check.call("String?")
+        assert_empty check.call("untyped")
+
+        # The same replacement can contradict two independent claims.
+        # A nullable prefix accepts nil even when the source promises String.
+        File.write("sig/hand/parcel_source.rbs", "class ParcelSource\n  def self.label: () -> String\nend\n")
+        both = check.call("String")
+        arguments, results = both.partition { _1.include?("Review ::ParcelProbe.render.") }
+        assert_equal findings, arguments
+        assert_equal 5, results.size, results.join
+        assert results.all? { _1.include?("Review ::ParcelSource.label.") }
+        assert_equal results, check.call("String?")
+      end
+    end
+  end
+
   def test_a_stub_result_is_passed_to_a_positional_draft_argument
     Shop.require!(self)
     Dir.mktmpdir do |dir|
@@ -572,6 +649,18 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return(nil)
               ParcelProbe.render(ParcelProbe.label)
             end
+            it "expects one message with a replacement" do
+              expect(ParcelProbe).to receive(:label).once.and_return(nil)
+              ParcelProbe.label
+            end
+            it "expects one message with a matching result" do
+              expect(ParcelProbe).to receive(:label).once.and_return("paid")
+              ParcelProbe.label
+            end
+            it "does not use a replacement for another message" do
+              expect(ParcelProbe).to receive(:other).once.and_return(nil)
+              ParcelProbe.label
+            end
           end
           RSpec.describe ParcelProbe do
             it "has skipped metadata", skip: true do
@@ -614,7 +703,7 @@ class DraftHelpersShopTest < Minitest::Test
           out.string.lines.grep(/parcel_probe_spec\.rb/)
         end
         findings = check.call("String")
-        assert_equal 16, findings.size, findings.join
+        assert_equal 17, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*String/, findings.first)
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String/, findings[1])
         assert_match(/parcel_probe_spec\.rb:12: Review ::ParcelProbe\.label.*nil/, findings[2])
@@ -630,7 +719,8 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:121: Review ::ParcelProbe\.label.*Hash.*String/, findings[12])
         assert_match(/parcel_probe_spec\.rb:129: Review ::ParcelProbe\.label.*nil/, findings[13])
         assert_match(/parcel_probe_spec\.rb:133: Review ::ParcelProbe\.label.*nil/, findings[14])
-        assert_match(/parcel_probe_spec\.rb:145: Review ::ParcelProbe\.label.*nil/, findings.last)
+        assert_match(/parcel_probe_spec\.rb:145: Review ::ParcelProbe\.label.*nil/, findings[15])
+        assert_match(/parcel_probe_spec\.rb:149: Review ::ParcelProbe\.label.*nil/, findings.last)
         optional = check.call("String?")
         assert_equal 3, optional.size, optional.join
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String\?/, optional.first)
@@ -638,6 +728,44 @@ class DraftHelpersShopTest < Minitest::Test
         assert_empty check.call("untyped")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
         assert_equal findings, check.call("String")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "returns a literal from the replacement block" do
+              allow(ParcelProbe).to receive(:label) { nil }
+              ParcelProbe.label
+            end
+            it "returns a matching literal" do
+              allow(ParcelProbe).to receive(:label) { "paid" }
+              ParcelProbe.label
+            end
+            it "does not evaluate the replacement block" do
+              allow(ParcelProbe).to receive(:label) { ParcelProbe.other }
+              ParcelProbe.label
+            end
+            it "does not assume the block reaches its last expression" do
+              allow(ParcelProbe).to receive(:label) { next "paid" if ParcelProbe.other; nil }
+              ParcelProbe.label
+            end
+            it "accepts a multiline replacement block" do
+              allow(ParcelProbe).to receive(:label) do
+                nil
+              end
+              ParcelProbe.label
+            end
+            it "returns a matching string from a multiline block" do
+              allow(ParcelProbe).to receive(:label) do
+                "paid"
+              end
+              ParcelProbe.label
+            end
+          end
+        RUBY
+        blocks = check.call("String")
+        assert_equal 2, blocks.size, blocks.join
+        assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil/, blocks.first)
+        assert_match(/parcel_probe_spec\.rb:21: Review ::ParcelProbe\.label.*nil/, blocks.last)
+        assert_empty check.call("String?")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app'\nend\n")
         File.write("config/sigfactory.rb", "Sigfactory.check_tests = false\n")
         assert_empty check.call("String")

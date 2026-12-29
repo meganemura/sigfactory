@@ -1,0 +1,1 @@
+- Draft checks follow a stubbed result into a named keyword argument, including Ruby shorthand for a saved result.

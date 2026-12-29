@@ -4,6 +4,7 @@ require "json"
 require "open3"
 require "tempfile"
 require "hegel"
+require_relative "../../lib/sigfactory/core/line_plan_builder"
 require_relative "ivar_checker"
 require_relative "../../lib/sigfactory/core/plan_reader"
 
@@ -19,6 +20,26 @@ module CompareDerived
     program = translator.translate(source)
     checker = Sigfactory::Semantics::IvarChecker.new
     [checker.build_plan(program), checker.build_result_plan(program, translator: translator)]
+  end
+
+  def line_plans
+    texts = {
+      "cart.rb" => "class Cart; def price; 7; end; end\nunknown_call",
+      "shop.rb" => "other_call; unknown_call"
+    }
+    translator = Sigfactory::Semantics::Translator.new
+    program = translator.translate_files(texts.values)
+    builder = Sigfactory::Semantics::LinePlanBuilder.new(texts)
+    plan = builder.build_result_plan(program, translator:)
+    names = plan.fetch("hypotheses")
+    raise "expected two line premises" unless names.size == 2
+    raise "missing conditional result" unless Sigfactory::PlanReader.run(plan).compact == ["::Integer"]
+
+    missing = names.map { |name| plan.merge("hypotheses" => names - [name]) }
+    missing.each do |damaged|
+      raise "accepted without a premise" unless Sigfactory::PlanReader.run(damaged).compact.empty?
+    end
+    [plan, *missing]
   end
 
   def random_plans
@@ -89,5 +110,6 @@ if $PROGRAM_NAME == __FILE__
   $stdout.sync = true
   shop = Dir.glob("#{CompareDerived::ROOT}/test/fixture/shop/app/**/*.rb").sort.map { File.read(_1) }.join("\n")
   CompareDerived.compare("Shop", CompareDerived.plans_for(shop))
+  CompareDerived.compare("Line premises", CompareDerived.line_plans)
   CompareDerived.compare("Hegel", CompareDerived.random_plans)
 end

@@ -17,6 +17,9 @@ A small first-order core language for Ruby with explicit `havoc` (`../lean/CoreR
 
 ## Measure the external gates without changing inference
 
+For the historical baseline, use a separate checkout of commit
+`43d587734dbbd9899e8349f6d16fb2776fcf7c03` for the following command.
+The external gates and their environment switches have since been retired.
 Use an approved disposable copy with networking disabled and no secrets.
 Prepare its bundle and enable `Sigfactory.infer_types = true` in its
 configuration. Start from a fresh copy so a cached generation cannot skip the
@@ -86,3 +89,100 @@ no confirmation. These observations never modify a decision.
 The Lean oracle and the gem share the translator and plan builder in
 `lib/sigfactory/core/`. Comparing their answers tests extraction and plan
 decoding. It leaves the shared translation and reach tables as assumptions.
+
+### Measuring the derived checker
+
+Run `verification/semantics/measure_derived.rb` in the tool bundle from
+a disposable project copy, as for `measure_gates.rb`. Give it one mode.
+
+- `matrix` measures decisions with no named hypotheses, with the three
+  library and Rails hypotheses, and with checker site types also available.
+  Each pass uses the same final decisions and source files. The
+  output separates an answer from a match and records the dependencies
+  of the answers. The elapsed comparison time covers both rules together.
+- `on` runs the default comparison. `off` skips it in the same build.
+  These measure the incremental cost after loading the gem. They share the
+  same CLI, including loading the generated module. For a whole-command
+  comparison against an earlier version, time both processes externally.
+
+Use identical fresh copies and alternate which mode runs first. Compare
+their final signature trees. Do not use the matrix run for timing or
+include runs with missing decisions or checker errors in a success claim.
+
+### Unreadable lines in the comparison matrix
+
+Run `bundle exec ruby verification/semantics/unreadable_test.rb` for the
+counting controls. In matrix mode `measure_derived.rb` separately translates
+the same ordered files independently with no named hypotheses and with the three
+library and Rails hypotheses. Neither pass supplies checker site types.
+A site is a distinct translator marker, including host-specific markers.
+A line is a distinct starting line in that ordered input. Multiple markers
+can share one line. Counts by kind can overlap across kinds. Parse failure
+invalidates a measurement. Totals describe the translator's input, which
+can differ from the files on disk. No new premise is enabled by the count.
+
+### Conditional line comparisons
+
+Run `sigfactory assumed --derived --line-premises` to repeat the comparison
+on the same decisions. The first pair of rows is unchanged. With `--json`,
+the next pair has `conditional: true` and lists shared hypotheses once per
+rule. The matrix repeats each of its three settings with this option.
+
+Each name `H_line_preserves_types:path:line` assumes that all opaque steps
+represented at that source line preserve the typing assumptions. Their
+return values remain unknown. Multiple steps on a line share the name.
+A missing location, parse failure or unresolved superclass stays opaque.
+No line premise is proved here. A conditional match must never be counted
+as an unconditional match or used to change the signatures.
+
+### Checking a change before running tests
+
+Run `bundle exec ruby verification/semantics/shop_change.rb` with the
+Shop bundle installed. Two disposable Rails copies enable inference and
+test checking. Only the second allows ShippingLabel#code to return nil.
+The check must report both unsafe sends (one in the model, one in its
+test) and neither safe navigation. Unrelated diagnostics must stay
+identical. The command boots the fixture for facts and never runs its
+test suite. Reading test sources for inference alone does not enable
+test diagnostics.
+
+Run `bundle exec ruby verification/semantics/line_change.rb` for the
+separate one-line experiment on a minimal Ruby shop. It prints the line,
+matches that require a frame assumption, matches for the same existing
+types after replacing the opaque expression, and the remaining named
+premises. The replacement is a control in the invented fixture. It does
+not establish that the original expression was harmless. The result
+measures a dependency of the checker, not a runtime call graph.
+
+The Rails experiment also runs `sigfactory assumed --json` on the test
+file. A call left to the test is listed in `test_premises`. It is a risk
+that needs review, even if the usual check does not print it.
+
+For two completed runs on the same paths and stable line numbers, save
+the JSON lines from `sigfactory check --json --no-baseline` and
+`sigfactory assumed --json` in each copy. Enable test checking in both.
+Use the same scope and checker. Verify the exit statuses before comparing
+the files. An empty output cannot distinguish a failed process from a
+clean run. Then run:
+
+```sh
+bundle exec ruby verification/semantics/change_findings.rb \
+  before.check before.assumed after.check after.assumed
+```
+
+The two lists show ordinary diagnostics and NoMethod entries from the
+test premises separately. A moved line or changed message appears as a
+removal and an addition. The comparison cannot determine whether the
+application change caused an entry or whether a test will actually fail.
+
+To compare the same inferred types in two reports, save the output of
+`sigfactory assumed --derived --line-premises --json` on each revision
+and run `bundle exec ruby verification/semantics/derived_changes.rb before.jsonl after.jsonl`.
+A gain requires an opaque step in the original ordinary comparison,
+a match under the old plan premises and an ordinary match for the same
+type on the new revision. Checker site evidence is excluded. The report
+lists prior plan premises and remaining ones by rule. These are shared
+assumptions, not proof that every listed line affects every result.
+Changed or missing types, new places and lost matches are separate.
+Singleton methods are outside the comparison. To attribute a gain to one
+edit, keep the environment fixed and vary just that line as in the fixture.

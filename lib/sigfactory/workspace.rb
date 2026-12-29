@@ -120,9 +120,7 @@ require_relative "doubts/ruby_signatures"
 require_relative "spec_constants"
 require_relative "super_reads"
 require_relative "spec_loads"
-require_relative "core_ivar"
 require_relative "core/observations"
-require_relative "core_results"
 require_relative "results"
 require_relative "class_named"
 require_relative "value_copies"
@@ -5990,6 +5988,30 @@ module Sigfactory
 
     attr_reader :inference_round #: Integer?
     attr_reader :core_observations #: Array[CoreObservations::Row]?
+    # @rbs @line_observations: Array[CoreObservations::Row]?
+
+    # Scope the extra comparison to one explicit report, even if writing fails.
+    #: () { () -> void } -> Array[CoreObservations::Row]
+    def with_line_premises
+      earlier = @line_observations
+      extra = [] #: Array[CoreObservations::Row]
+      begin
+        @line_observations = extra
+        yield
+        extra
+      ensure
+        @line_observations = earlier
+      end
+    end
+
+    #: (Array[Results::Variable], Array[Results::Decision], Hash[String, String]) ?{ () -> [Facts, Array[Results::Assignment]] } -> void
+    def observe_core(variables, methods, texts)
+      @core_observations = CoreObservations.collect(variables, methods, texts)
+      if (extra = @line_observations)
+        extra.replace(CoreObservations.collect(variables, methods, texts, line_premises: true))
+      end
+    end
+
     attr_writer :round_progress #: RbsProgress?
 
     # What the rules said of the written lines in a settle with judged.
@@ -6104,7 +6126,7 @@ module Sigfactory
       calls = module_calls(project.checked_files)
       if key && (kept = decisions(key))
         sources_for_check = checked.to_h { |path| [path, code_text(path)] }
-        @core_observations = CoreObservations.collect(kept.variables, kept.methods, by_own_names(sources_for_check))
+        observe_core(kept.variables, kept.methods, by_own_names(sources_for_check))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)
       end
 
@@ -6601,7 +6623,6 @@ module Sigfactory
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       @core_observations = nil
-      core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       earlier = nil #: Results::Decisions?
       views = nil #: ViewVariables::Decision?
@@ -7138,28 +7159,6 @@ module Sigfactory
             end
           end
           decisions = decisions.with(variables: Results.explain_concerns(decisions.variables, assignments, concerns))
-          if ENV["SIGFACTORY_CORE_IVAR"] == "1"
-            decisions = decisions.with(
-              variables: CoreIvar.gate(
-                decisions.variables,
-                texts,
-                rails_generated: CoreIvar.rails_generated(facts),
-                site_types: CoreIvar.site_types(assignments),
-                used_hypotheses: core_hypotheses
-              )
-            )
-          end
-          if ENV["SIGFACTORY_CORE_RESULTS"] == "1"
-            decisions = decisions.with(
-              methods: CoreResults.gate(
-                decisions.methods,
-                texts,
-                rails_generated: CoreIvar.rails_generated(facts),
-                site_types: CoreIvar.site_types(assignments),
-                used_hypotheses: core_hypotheses
-              )
-            )
-          end
           break
         end
 
@@ -7260,17 +7259,15 @@ module Sigfactory
             next unless lines.include?([method.owner.delete_prefix("::"), method.name])
 
             # After reporting a call by name, inspect ordinary calls too.
-            except = nil #: String?
-            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone|
+            Leaks.behind(method, said_names, every_call) do |one, some_names, some_calls, unread, gone, except|
               remaining = Leaks.remaining(unshared, one.owner, !own && one.name.start_with?("self."), gone, except:)
               sorted_calls = gone.empty? ? initial_calls : Parameters.sorted(some_calls)
               indexed = gone.empty? ? initial_names : Parameters::Names.new(some_names)
-              answers = if own then Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
-                        else
-                          Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
-                        end
-              except = Parameters.called_as(one) if answers.any? { _1.reason&.start_with?("a text calls ") }
-              answers
+              if own
+                Parameters.decide([one], some_calls, some_names, elsewhere: (unread_calls if unread), fitted:, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
+              else
+                Parameters.decide_public([one], some_calls, some_names, unread ? unread_words : {}, defaults: literals, kept: remaining, sorted: sorted_calls, indexed:)
+              end
             end.each { |parameter, why| more[[method.owner.delete_prefix("::"), method.name, parameter]] = why }
           end
         end
@@ -7406,13 +7403,13 @@ module Sigfactory
       decisions = Workspace.answering_views(decisions, asked_of_views)
       decisions = decisions.with(read: Workspace.read_places(decisions, bodied))
       # Compare the same final decisions on cold runs and cache hits.
-      @core_observations = CoreObservations.collect(decisions.variables, decisions.methods, texts)
+      observe_core(decisions.variables, decisions.methods, texts) { [facts, seen ? seen.fetch(2) : []] }
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
       write_decisions(key, decisions) if key
-      write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
+      write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       @body_signatures.clear
@@ -9491,7 +9488,7 @@ module Sigfactory
     end
 
     KEYED_SWITCHES = %w[
-      SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_STATIC_HYPOTHESIS
       SIGFACTORY_SPELLED_CALLERS
@@ -9884,11 +9881,9 @@ module Sigfactory
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
     # @rbs methods: Array[Results::Method]
-    # @rbs shipped: Hash[String, Array[String]]
-    # @rbs core_hypotheses: Hash[String, Array[String]]
-    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
-    def write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, shipped, core_hypotheses)
-      hypotheses = shipped.merge(core_hypotheses) { |_, ours, theirs| ours | theirs }
+    # @rbs hypotheses: Hash[String, Array[String]]
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment], Array[Parameters::Call]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]]) -> void
+    def write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, hypotheses)
       results, calls, assignments = seen
       rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, asked: methods, hypotheses:)
       File.write(File.join(@root, LEDGER), Ledger.tsv(rows))

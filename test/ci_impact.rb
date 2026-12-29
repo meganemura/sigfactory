@@ -59,13 +59,43 @@ module CIImpact
   # tests when the command reaches the test matrix.
   HAND_TESTS = %w[test/check_hand_test.rb test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb].freeze
 
+  # Both queue and review-pending load lane. The argument binding and
+  # ledger tests run Lean models directly, outside the proof jobs.
+  MAINTENANCE = %w[bin/lane bin/queue bin/review-pending bin/changelog].freeze
+  CALLERS = %w[test/lane_tool_test.rb test/queue_tool_test.rb test/review_pending_tool_test.rb
+               test/changelog_test.rb test/argument_binding_test.rb test/ledger_test.rb].freeze
+  COMPANIONS = %r{\A(?:
+    Archspec\.rb | test/probes/[^/]+/README\.md |
+    verification/(?:README\.md|(?:architecture|semantics|lean)/[^/]+) |
+    lean_to_ruby/[^/]+ | docs/.+\.md | \.agents/skills/(?:.+\.md|sigfactory-verdict/scripts/shop_check\.rb)
+  )\z}x
+
+  # Changes confined to the review workflow and CI wiring keep
+  # every tool that reads probe results, including the review queue.
+  REVIEWS = ".github/workflows/reviews.yml"
+
   def self.full_tests?(paths)
+    if paths.include?(REVIEWS) && (paths - TOOLING - [REVIEWS]).empty?
+      return !(PROBE_TESTS + CALLERS + [REVIEWS]).all? { File.file?(_1) }
+    end
+    if paths.intersect?(MAINTENANCE) && !paths.include?("bin/probe")
+      others = paths - MAINTENANCE - CALLERS - TOOLING
+      return true unless others.all? { COMPANIONS.match?(_1) }
+
+      return !(MAINTENANCE + CALLERS).all? { File.file?(_1) }
+    end
     if paths.include?("bin/check-hand")
-      others = paths - HAND_TESTS - ["bin/check-hand"]
+      # This draft is copied by check_hand_test, not loaded as a probe case.
+      draft = "test/probes/lazy-collections/draft.rb"
+      return true if paths.include?(draft) && !File.file?(draft)
+
+      others = paths - HAND_TESTS - ["bin/check-hand", draft]
       return true unless others.all? { _1.match?(%r{\A(?:changelog/unreleased/[^/]+|docs/.+)\.md\z}) }
       return false if (HAND_TESTS + ["bin/check-hand"]).all? { File.file?(_1) }
     end
-    if paths.include?("bin/probe") && (paths - PROBE_TESTS - %w[bin/probe .github/workflows/reviews.yml]).empty?
+    probe_files = %w[bin/probe .github/workflows/reviews.yml AGENTS.md bin/queue]
+    if paths.include?("bin/probe") && (paths - PROBE_TESTS - probe_files).empty?
+      return true if paths.include?("bin/queue") && !(MAINTENANCE + CALLERS).all? { File.file?(_1) }
       return false if (PROBE_TESTS + ["bin/probe"]).all? { File.file?(_1) }
     end
     full?(paths)
@@ -77,8 +107,9 @@ module CIImpact
     # the ordinary CLI, init and Shop assertions on every library change.
     direct |= %w[test/cli_test.rb test/init_test.rb test/shop_test.rb] if paths.any? { _1.start_with?("lib/") }
 
+    direct |= CALLERS if paths.intersect?(MAINTENANCE) || paths.include?(REVIEWS)
     direct |= HAND_TESTS if paths.include?("bin/check-hand")
-    direct |= PROBE_TESTS if paths.include?("bin/probe")
+    direct |= PROBE_TESTS if paths.include?("bin/probe") || paths.include?(REVIEWS)
     slow = times.filter_map { |name, seconds| name.split("#").first if seconds >= 5 }.uniq
     files.select do |file|
       next true if direct.include?(file) || CHECKS.include?(File.basename(file, "_test.rb"))
