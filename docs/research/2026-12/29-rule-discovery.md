@@ -846,3 +846,11 @@ As a sensitivity check only, scan the entire fourth-source method body with the 
 Review of rounds 81–90: no measured progress toward 40. Matched lower bounds A 0 to 0 and B 0 to 0. Constructor binding recovered ten previously missed matched destinations but no new qualifying pair. Diagnostic alignment shrank the result question to 117 returns with actual adjacent operations. More syntactic matches alone have not justified a type. No new grammar or theorem. Reference 56 pairs, seven additional principles and 49 examples.
 
 Next test the one sensitivity outlier for discarded values and block semantics, then move to the 139 field diagnostics with a named first unknown. Rank pairs at the reported write rather than anywhere in the method.
+
+### Round 91 — Where does the first unknown in a write occur?
+
+Run ruby write_rank.rb with the round 71 roots. Write, review and alignment controls passed. In the fourth source-only inventory one of eleven tag to span calls is the direct method tail. Nine feed addition inside a block and one feeds concat inside a block. None is immediately discarded. The latter ten require a separate block and outer-return dependency argument. No product-credit claim.
+
+For fields match the reported file, line and variable, then the first unknown expression inside that write RHS after newline normalization. An initial pass conflated arguments and statements containers with their sole child. Excluding these structural nodes reduced ambiguous cases from 19 to four. Repeated identical expressions remain ambiguous. Of 139 matched fields, 50 have a local read, 16 an instance read, four a control expression, four ambiguity, two no text match, 16 an isolated call and 47 a call with a neighbor. The 41 adjacent keys reach one slot for 32 keys, two for six, four for two and fifteen for params to []. This screen can see calls nested inside write expressions. Its fifteen cannot be added to earlier lookup counts without a slot union.
+
+No grammar or proof changes. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. Next compare the fifteen diagnostic fields against the prior eight matched receiver fields and constructor additions, classifying intervening consumers and competing writes. A first unknown can be necessary without being sufficient.
