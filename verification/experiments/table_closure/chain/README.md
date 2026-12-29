@@ -2106,3 +2106,29 @@ contains 22 method results, 14 parameters and six fields. Every minimum-cost
 maximizer from 42 through 247 retains all 42. At saturation the unique
 247 comprise 138 results, 91 parameters and 18 fields. Counts concern
 conditional symbolic coverage on these inputs only.
+
+### Withhold one premise category at a time
+
+Run chain/premise_sweep.rb on the four input pairs. Block the entire
+equation if any input needs the withheld premise. Recompute alternative
+proofs and baselines from scratch. A blocked slot can still be reviewed
+directly. Baseline slots may become followers, so compare within a row.
+Categories are global stress tests, not probabilities or unit-cost fixes.
+
+| Withheld | Decision-free | Original 42 | Reoptimized up to 42 | Original decisions mandatory after change |
+| --- | ---: | ---: | ---: | ---: |
+| None | 211 | 132 | 132 | 42 |
+| Lexical self | 0 | 18 | 21 | 4 |
+| Dispatch | 187 | 27 | 61 | 6 |
+| All calls | 195 | 60 | 77 | 23 |
+| Body identity | 68 | 81 | 97 | 19 |
+| All stores | 156 | 91 | 96 | 29 |
+| Field identity or after initialization individually | 156 | 86 | 94 | 26 |
+| Closed instances or lookup completeness individually | 211 | 113 | 113 | 39 |
+| Constant identity or ordinary construction individually | 202 | 124 | 126 | 40 |
+| Initialized or receiver ancestry individually | 211 | 104 | 106 | 39 |
+| All categories | 0 | 0 | 0 | 0 |
+
+The largest recoverable loss is 34 under uncertain dispatch. Removing
+lexical self has the lowest ceiling, reached with just seven decisions.
+All these counts are symbolic, conditional on the remaining assumptions.
