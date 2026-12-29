@@ -37,6 +37,8 @@ Rails 8.2 moves `link_to` and `button_to` from `UrlHelper` to `NavigationHelper`
 
 Left out, since each can give nil or another value: `capture`, `sanitize`, `link_to_if`, `concat`, `cache`.
 
+Each of `content_tag`, an element of `tag`, `link_to`, `button_to`, and `image_tag` escapes the text it is given unless that text is `html_safe?`. The type does not say so, and the conformance holds it.
+
 ### The elements of `tag`
 
 Action View makes the method of each element from text, all of them in one `class_eval`, so no def in its file shows one. The booted app reads the compiled code of each method instead. An element has a type where its code returns what `tag_string` or `self_closing_tag_string` of the builder gives, on every way out, and calls nothing else. On Rails 8.1 and on its main branch, that is each of the 128 elements.

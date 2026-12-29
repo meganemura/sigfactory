@@ -65,6 +65,13 @@ Contracts::Conformance.run("html_results", plan: :required) do |check|
       page.form_with(url: "/orders", &capture)
       counts == [0, 0, 0, 0, 1, 1]
     end
+    check.holds("each helper escapes the text it is given unless that text is marked as safe") do
+      written = [["<b>", "&lt;b&gt;"], [buffer, "<b>"]]
+      written.all? do |text, held|
+        [page.content_tag(:p, text), page.tag.p(text), page.link_to(text, "/orders/1"), page.button_to(text, "/orders/1", method: :get), page.image_tag("/logo.png", alt: "<b>")]
+          .zip([">#{held}<", ">#{held}<", ">#{held}<", ">#{held}<", "&lt;b&gt;"]).all? { |html, part| html.include?(part) && html.html_safe? }
+      end
+    end
     check.holds("to_s of a buffer gives the buffer") { buffer.to_s.equal?(buffer) }
     check.holds("html_safe? gives true or false") { [buffer.html_safe?, buffer.dup.tap { _1.gsub!("b", "i") }.html_safe?] == [true, false] }
     check.holds("a helper that answers tag decides what image_tag and form_with give, and not what link_to gives") do
