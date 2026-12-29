@@ -46,7 +46,8 @@ module Sigfactory
       candidates.group_by(&:path).flat_map do |path, rows|
         text = files[path] or next []
         places = rows.group_by { [_1.line, _1.name] }
-        nodes = Trees.nodes(Trees.parse(text).value).filter_map do |node|
+        tree = Trees.parse(text).value
+        nodes = Trees.nodes(tree).filter_map do |node|
           node if node.is_a?(Prism::CallNode) || node.is_a?(Prism::IndexOrWriteNode) || node.is_a?(Prism::IndexAndWriteNode)
         end
         nodes.group_by { [_1.location.start_line, _1.is_a?(Prism::CallNode) ? _1.name.to_s : "[]"] }.filter_map do |place, matches|
@@ -54,7 +55,7 @@ module Sigfactory
           # The checker identifies a send by line and method, not column.
           next unless group && group.size == 1 && matches.size == 1
 
-          check(group.fetch(0), matches.fetch(0), columns, facts)
+          check(group.fetch(0), matches.fetch(0), columns, facts, tree)
         end
       end
     end
@@ -101,16 +102,45 @@ module Sigfactory
       !hash.is_a?(Prism::HashNode) || hash.elements.any? { may_replace?(_1, fields) }
     end
 
+    # Only trust a literal assigned in this straight-line sequence and
+    # used solely as a hash splat. An escaped hash can gain date parts.
+    #: (Prism::Node, Prism::CallNode, Prism::LocalVariableReadNode) -> Prism::HashNode?
+    def self.local_hash(tree, call, read)
+      body = Trees.nodes(tree).filter_map { _1 if _1.is_a?(Prism::StatementsNode) }.find { _1.body.include?(call) }&.body or return
+      earlier = body.take_while { _1 != call }
+      assignment = earlier.filter_map { _1 if _1.is_a?(Prism::LocalVariableWriteNode) }.reverse.find { _1.name == read.name } or return
+      hash = assignment.value
+      return unless hash.is_a?(Prism::HashNode)
+      return unless hash.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (pair.key.is_a?(Prism::SymbolNode) || pair.key.is_a?(Prism::StringNode)) }
+
+      nodes = (earlier.drop_while { _1 != assignment }.drop(1) + [call]).flat_map { Trees.nodes(_1) }
+      splats = nodes.filter_map { _1.value if _1.is_a?(Prism::AssocSplatNode) }
+      nodes.each do |node|
+        next unless node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::LocalVariableWriteNode) ||
+          node.is_a?(Prism::LocalVariableTargetNode) || node.is_a?(Prism::LocalVariableOrWriteNode) ||
+          node.is_a?(Prism::LocalVariableAndWriteNode) || node.is_a?(Prism::LocalVariableOperatorWriteNode)
+        next unless node.name == read.name
+        next if node.is_a?(Prism::LocalVariableReadNode) && splats.include?(node)
+
+        return
+      end
+      hash
+    end
+
     # Replacing a hash value retains the first insertion slot. Rails
     # applies distinct keys in that order, even if both call the same
     # setter. A prior splat may already have inserted this exact key.
-    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String]) -> bool
-    def self.earlier_slot?(pairs, label, fields)
+    #: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String], Prism::Node, Prism::CallNode) -> bool
+    def self.earlier_slot?(pairs, label, fields, tree, call)
       field = label.unescaped
       inserted = false
       pending = pairs.dup
       while (pair = pending.shift)
-        if pair.is_a?(Prism::AssocSplatNode) && (nested = pair.value).is_a?(Prism::HashNode)
+        if pair.is_a?(Prism::AssocSplatNode)
+          nested = pair.value
+          nested = local_hash(tree, call, nested) if nested.is_a?(Prism::LocalVariableReadNode)
+          return true unless nested.is_a?(Prism::HashNode)
+
           pending.unshift(*nested.elements)
           next
         end
@@ -129,9 +159,7 @@ module Sigfactory
             next
           end
         end
-        return true if inserted && may_replace?(pair, fields)
-
-        inserted ||= may_replace?(pair, [field])
+        return true
       end
       false
     end
@@ -139,8 +167,8 @@ module Sigfactory
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts) -> Diagnostic?
-    def self.check(call, node, columns, facts)
+    #: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts, Prism::Node) -> Diagnostic?
+    def self.check(call, node, columns, facts, tree)
       args = node.arguments&.arguments || []
       type = call.receiver_type.to_s
       if %w[select reselect].include?(call.name)
@@ -182,7 +210,7 @@ module Sigfactory
             target = destination(model, field, call.name) or next
             if target != field
               fields = [field, target] + model.aliases.select { |_, column| column == target }.keys
-              next if earlier_slot?(pairs.take(index), label, fields)
+              next if earlier_slot?(pairs.take(index), label, fields, tree, node)
               next if pairs.drop(index + 1).any? { may_replace?(_1, fields) }
             end
 
