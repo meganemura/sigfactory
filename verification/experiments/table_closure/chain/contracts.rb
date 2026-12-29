@@ -62,9 +62,44 @@ module Chain
       raise "Missing support" if widths.key?(0)
       raise "Individual mismatch" unless widths.fetch(1, 0) == each.sum
       raise "Support mismatch" unless support.except(*ids).values.reduce(Set.new, :|) == needed
+      # A single-tag solution must preserve every literal, up to the
+      # Boolean join. Unknown inputs cannot repair incompatible literals.
+      tags = ids.to_h { |id| [id, Set.new] }
+      collect = lambda do |key|
+        tags[key] ||= graph.rows.fetch(key).reduce(Set.new) do |set, edge|
+          if edge.literal
+            set | [%w[true false bool].include?(edge.literal) ? "bool" : edge.literal]
+          else
+            set | collect.call(edge.source)
+          end
+        end
+      end
+      conflicts = (problem.close(ids) - base - ids).filter_map do |key|
+        trace.call(key).size if collect.call(key).size > 1
+      end.tally
+      # Two targets that share a contract also share its one tag. Join
+      # components transitively to catch conflicts across targets.
+      roots = {}
+      find = lambda do |k|
+        roots[k] = find.call(roots[k]) if roots.key?(k)
+        roots.fetch(k, k)
+      end
+      targets = (problem.close(ids) - base - ids).to_a
+      targets.each do |key|
+        trace.call(key).each do |dep|
+          a, b = find.call(key), find.call(dep)
+          roots[a] = b unless a == b
+        end
+      end
+      components = targets.group_by { find.call(_1) }
+      classes = components.values.group_by do |keys|
+        union = keys.reduce(Set.new) { |set, key| set | collect.call(key) }
+        union.empty? ? :free : (union.one? ? :anchored : :inconsistent)
+      end
+      counts = classes.transform_values { |groups| [groups.size, groups.sum(&:size)] }
       { sites: contracts.values.sum(&:size), groups: ids.size, repeated: contracts.values.count { _1.size > 1 },
         maximum: contracts.values.map(&:size).max, individual: each.tally, together: together,
-        required: needed.size, widths: widths, joint_only: together - each.sum }
+        required: needed.size, widths: widths, conflicts: conflicts, counts: counts, joint_only: together - each.sum }
     end
   end
 end

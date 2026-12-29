@@ -31,6 +31,19 @@ class ContractsTest < Minitest::Test
     assert_equal({2 => 1}, shared[:individual])
   end
 
+  def test_conflict_only_appears_when_shared
+    code = <<~RUBY
+      class Shop
+        def label(a) = ready ? a.value : "tea"
+        def price(b) = ready ? b.value : 1
+      end
+    RUBY
+    shared = measure(code, :shape)
+    assert_empty shared[:conflicts]
+    assert_equal({inconsistent: [1, 2]}, shared[:counts])
+    assert_equal({anchored: [2, 2]}, measure(code, :origin)[:counts])
+  end
+
   def test_unreachable_contract
     m = measure("class Shop; def price(x) = ready ? x.total : missing; end", :origin)
     assert_equal 1, m[:groups]

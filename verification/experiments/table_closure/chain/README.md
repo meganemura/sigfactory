@@ -129,3 +129,25 @@ the support union against the backwards walk and counts singleton
 supports against replay. Under origin grouping, 668 new structural
 targets need one key, 68 need two, 12 need three and two need four.
 The graph extraction and its correspondence to trees remain unverified.
+
+## Consistency of shared tags
+
+For each newly reached target, collect literal tags through every input.
+Collapse truth values to a Boolean for this test. Connect two targets if
+they share any required contract. In a model where every input to a join
+must have the same tag, a component with distinct literal tags cannot be
+satisfied. A single literal tag constrains a solution without certifying
+the unknown inputs. A free component can accept arbitrary common tags.
+This is a deliberately restrictive model. Ruby unions and subtyping can
+admit other solutions.
+
+| Grouping | Free targets | One forced tag | Inconsistent targets |
+| --- | ---: | ---: | ---: |
+| Shape | 536 | 199 | 15 |
+| Origin | 657 | 92 | 1 |
+
+One target had incompatible literals on its own. Another 14 belonged to
+one inconsistent component only under shape sharing. Consequently a
+structurally sufficient cut need not admit a simultaneous single-tag
+assignment. The Shop regression shows how two locally possible joins
+can force incompatible tags on one shared input.
