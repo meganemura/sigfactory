@@ -16,6 +16,7 @@ module Chain
         known = model.close(paid)
         reviews = model.close(paid | fees)
         contracts = model.close(paid | fees | extra)
+        independent = model.close([])
         raw = GuardTable.new(row).propagate
         table = GuardTable.new(row).solve
         (target - known).each do |id|
@@ -28,7 +29,7 @@ module Chain
                      elsif raw.values[id]&.any? then :pruned
                      else :empty end
           groups[[stage,evidence]] << [i,id]
-          yield i,id,raw if block_given? && evidence == :empty && %i[blocked missing].include?(stage)
+          yield i,id,raw,known,independent if block_given? && evidence == :empty && %i[blocked missing].include?(stage)
         end
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)

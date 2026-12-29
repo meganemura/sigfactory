@@ -6529,3 +6529,16 @@ leaves at least 304 needed inside it. Shift to the caller side: test
 how many of the 514 depend on parameters or fields with statically
 traceable assignments, including inputs outside the immediate send.
 Keep dynamic alternatives and do not count identity by spelling.
+
+### 361 — Caller-side roots of opaque sends
+
+Follow the receiver spine only, leaving argument calls separate. Across 514
+targets, homogeneous self roots cover 174/169/68 and constants 128/116/36.
+Unmodified required positional parameters cover 19 (17 open, two paid),
+instance fields 26 (21 open, four paid, one structural base). The seven
+structurally available roots cover 7/7/6. This neither identifies runtime
+classes nor proves intermediate calls. Written locals 37, possible shadowing
+29, other locals 18, literals five, other expressions 40 and mixed states
+38 stay separate. Even including mixed states, parameter and field incidence
+is only 33 and 35 respectively. Defer each. Next examine self roots across
+possible concrete descendants, including inherited implementations. No credit.

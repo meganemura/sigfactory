@@ -27,14 +27,14 @@ module Chain
       groups = Hash.new { |h,k| h[k] = Set.new }
       singleton = Hash.new(0)
       sizes = Hash.new(0)
-      ResidualEvidence.report(data,projects) do |i,id,raw|
+      ResidualEvidence.report(data,projects) do |i,id,raw,known,independent|
         roots = trace(data[i].first,raw,id)
         kinds = roots.map(&:last).uniq
         key = kinds.empty? ? :cycle : kinds.one? ? kinds.first : :mixed
         groups[key] << [i,id]
         sizes[roots.size] += 1
         singleton[[i,roots.first]] += 1 if roots.one?
-        yield i,id,roots if block_given?
+        yield i,id,roots,known,independent if block_given?
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.sort_by { |_,ids| -ids.size }.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }

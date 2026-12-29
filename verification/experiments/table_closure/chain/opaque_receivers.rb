@@ -23,7 +23,7 @@ module Chain
     def self.report(pairs,projects,tables)
       groups = Hash.new { |h,k| h[k] = Set.new }
       counts = Hash.new(0)
-      ResidualSends.report(pairs,projects,tables) do |i,id,calls,index,kind,scan|
+      ResidualSends.report(pairs,projects,tables) do |i,id,calls,index,kind,scan,known,independent|
         next unless kind == :opaque
         counts[[calls.map { |c| index[c.name.to_s].count(0) }.max,2].min] += 1
         states = calls.map do |call|
@@ -35,7 +35,7 @@ module Chain
         end
         category = %i[send local field other self unresolved indexed].find { |s| states.include?(s) }
         groups[category] << [i,id]
-        yield i,id,calls,scan,category if block_given?
+        yield i,id,calls,scan,category,known,independent if block_given?
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }
