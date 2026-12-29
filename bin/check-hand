@@ -1718,9 +1718,12 @@ module CheckHand
     read_key = key
     indirect = name.unescaped != read.name.to_s
     if indirect
-      return unless local && !consumer && !read.arguments && values.one? && block_given?
+      return if consumer || read.arguments || !values.one? || !block_given?
+      return if target.is_a?(Prism::CallNode)
 
-      key = "::#{owner}##{name.unescaped}"
+      singleton = !local
+
+      key = "::#{owner}#{singleton ? "." : "#"}#{name.unescaped}"
     end
     claim = claims[[key, "result", nil]] unless consumer
     return unless claim
@@ -1728,7 +1731,7 @@ module CheckHand
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
     return unless stub_declarations?(sites, required + [[read, read_key]])
-    return if indirect && !yield("::#{owner}", read.name, name.unescaped)
+    return if indirect && !yield("::#{owner}", read.name, name.unescaped, singleton)
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
       break unless index.zero? || stub_declarations?(sites, [[call, read_key]])
@@ -1805,8 +1808,8 @@ module CheckHand
 
   # A stub can be read inside an app method. Follow one unconditional
   # first call on self, before any other expression or default argument.
-  def first_stub_read?(project, definitions, owner, method, name)
-    rows = definitions[[owner, method.to_s]]
+  def first_stub_read?(project, definitions, owner, method, name, singleton = false)
+    rows = definitions[[owner, method.to_s, singleton]]
     return false unless rows&.one?
 
     row = rows.first
@@ -1820,7 +1823,8 @@ module CheckHand
     end
     return false unless nodes.one?
     node = nodes.first
-    return false if node.receiver || node.parameters || !node.body.is_a?(Prism::StatementsNode)
+    return false if node.parameters || !node.body.is_a?(Prism::StatementsNode)
+    return false unless singleton ? node.receiver.is_a?(Prism::SelfNode) : node.receiver.nil?
 
     call = node.body.body.first
     call = call.value if call.is_a?(Prism::LocalVariableWriteNode)
@@ -1836,7 +1840,7 @@ module CheckHand
 
     file = project.call_files([row.path]).first
     sites = (file["calls"] || []).group_by { |c| [c.dig("start", "line"), c.dig("start", "column"), c["method_name"]] }
-    stub_declarations?(sites, [[call, "#{owner}##{name}"]])
+    stub_declarations?(sites, [[call, "#{owner}#{singleton ? "." : "#"}#{name}"]])
   end
 
   def mocha_read(node, required)
@@ -2112,9 +2116,9 @@ module CheckHand
     unless stubs.empty?
       project.call_files(stubs.keys).each do |file|
         path = file.fetch("path")
-        notes = stub_reviews(path, stubs.fetch(path), file["calls"] || [], results) do |owner, method, name|
-          definitions ||= project.results.reject(&:singleton).group_by { [_1.owner, _1.name] }
-          first_stub_read?(project, definitions, owner, method, name)
+        notes = stub_reviews(path, stubs.fetch(path), file["calls"] || [], results) do |owner, method, name, singleton = false|
+          definitions ||= project.results.group_by { [_1.owner, _1.name, _1.singleton] }
+          first_stub_read?(project, definitions, owner, method, name, singleton)
         end
         reviews.concat(notes)
       end

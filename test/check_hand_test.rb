@@ -585,7 +585,7 @@ class CheckHandTest < Minitest::Test
       path = "app/parcel.rb"
       FileUtils.mkdir_p(File.join(root, "app"))
       row = Struct.new(:path, :line).new(path, 2)
-      definitions = { ["::Parcel", "deliver"] => [row] }
+      definitions = { ["::Parcel", "deliver", false] => [row] }
       inner = site.call(3, 11, "label", "::Parcel#label")
       project = Struct.new(:root).new(root)
       project.define_singleton_method(:call_files) { |_| [{ "calls" => [inner] }] }

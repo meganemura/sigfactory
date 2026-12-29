@@ -18,6 +18,14 @@ class DraftHelpersShopTest < Minitest::Test
         File.write("app/services/parcel_probe.rb", <<~RUBY)
           class ParcelProbe
             def self.status = "paid"
+            def self.summary = status.to_s
+            def self.later
+              to_s
+              status.to_s
+            end
+            def self.conditional
+              status if false
+            end
             def label = "paid"
             def format_label
               value = label
@@ -93,6 +101,22 @@ class DraftHelpersShopTest < Minitest::Test
               allow(parcel).to receive(:label).and_return(nil)
               parcel.delayed
             end
+            it "uses a class replacement at method entry" do
+              allow(ParcelProbe).to receive(:status).and_return(nil)
+              ParcelProbe.summary
+            end
+            it "may skip the replacement" do
+              allow(ParcelProbe).to receive(:status).and_return(nil)
+              ParcelProbe.conditional
+            end
+            it "does other work first" do
+              allow(ParcelProbe).to receive(:status).and_return(nil)
+              ParcelProbe.later
+            end
+            it "allows the promised string" do
+              allow(ParcelProbe).to receive(:status).and_return("paid")
+              ParcelProbe.summary
+            end
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
@@ -106,10 +130,11 @@ class DraftHelpersShopTest < Minitest::Test
         end
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 4, findings.size, findings.join
+        assert_equal 5, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe#label.*nil.*String/, findings[1])
         assert_match(/parcel_probe_spec\.rb:30: Review ::ParcelProbe\.status.*nil.*String/, findings[2])
-        assert_match(/parcel_probe_spec\.rb:46: Review ::ParcelProbe#label.*nil.*String/, findings.last)
+        assert_match(/parcel_probe_spec\.rb:46: Review ::ParcelProbe#label.*nil.*String/, findings[3])
+        assert_match(/parcel_probe_spec\.rb:55: Review ::ParcelProbe\.status.*nil.*String/, findings.last)
         assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe#label.*nil.*String/, findings.first)
       end
     end

@@ -1,0 +1,1 @@
+- Review a class method replacement when another class method reads it immediately on entry.
