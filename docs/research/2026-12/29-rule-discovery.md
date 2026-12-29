@@ -709,3 +709,14 @@ Run ruby local_rank.rb with the same private roots. The original ranker still su
 Across the three product comparisons, 41 distinct slots gained a pair edge. Subtracting every slot with any prior edge leaves 27 previously absent slots (17 returns, four arguments, six fields). The fourth source-only inventory gained edges at 29 distinct slots, 17 previously absent (nine returns, four arguments, four fields). No addition to the score. Among 99 changed pairs the largest incremental reach was four. The only changed pairs reaching ten overall were params to require (0+3 matched and 13 unchanged uncompared) and require to permit (0+2 matched and 12 unchanged uncompared). No new pair crossed ten.
 
 A 0 to 0 and B 0 to 0 on matched projects. No grammar or theorem change. Reference 56 pairs, seven additional principles and 49 examples. Next measure a distinct syntactic relationship, an inner call supplying an argument to an outer call whose result reaches a slot. Keep argument position, exclude discarded outer results and report overlap with receiver chains before any search.
+
+### Round 77 — Does argument position reveal a new leader?
+
+Run ruby argument_rank.rb with the round 71 roots. Argument, local and slot rank tests passed. Index an inner call by outer operation and zero-based argument position or literal keyword, retaining local aliases. Skip attribute writes, ambiguous keyword sets and arguments from a splat onwards. Require an outer result on an indexed path. The Shop test includes repeated writes, discarded calls and ambiguous arguments. No rule grammar changes.
+
+Of 117 matched slots, 46 overlap receiver screens and 71 are new to the index (52 returns, one parameter, 18 fields). Of 232 uncompared slots, 64 overlap and 168 are new (138 returns, ten parameters, 20 fields). Two of 331 keys reached ten. In decreasing gross reach:
+
+* Indexed lookup into find at position zero reaches 19 (three matched fields and 16 uncompared). Only nine are outside the prior screens, one matched. All use params lookup and one argument without a block or safe navigation. Ten have call receivers and nine have constant receivers. Neither establishes dispatch. Only four fields have one recorded write ending in find, including one matched. None of eight returns has a unique direct find tail.
+* A URL helper into redirect_to at position zero reaches ten uncompared returns, all outside prior screens. Eight have a unique direct tail. A helper result may be irrelevant to the outer return type.
+
+These are opportunities only. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. Next audit the two leaders together for alternate exits, conditional writes and whether the outer result even depends on the inner type before search.
