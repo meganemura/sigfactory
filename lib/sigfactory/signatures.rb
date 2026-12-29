@@ -9025,9 +9025,13 @@ module Sigfactory
       held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
       aliases = model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys
-      if (model.primary_key != "id" || model.aliases.key?("id")) && held.include?("id")
+      if (model.primary_key != "id" || model.aliases.key?("id")) && attributes.include?("id")
         key = id_source(model)
-        held.delete("id") unless key && held.include?(key.name)
+        if key && held.include?(key.name)
+          held << "id" unless held.include?("id")
+        else
+          held.delete("id")
+        end
       end
       held + aliases +
         model.associations.select { _1.held && _1.model }.map(&:name)
@@ -9073,10 +9077,17 @@ module Sigfactory
 
     # An ordinary Rails string key casts integers to decimal strings.
     # The writer returns its input, even though the next read is a string.
-    #: (Facts::Attribute?) -> String
-    def self.key_input(key)
+    #: (Facts::Attribute?, ?Facts::Attribute?) -> String
+    def self.key_input(key, physical = nil)
       writes = key&.writes || "untyped"
       return writes unless key
+      # An existing string id input can still reach an integer key.
+      # The expression keeps the string even when the read is numeric.
+      if physical&.writes == "::String" && writes == "::Integer" &&
+          %w[ActiveModel::Type::Integer ActiveModel::Type::BigInteger ActiveRecord::Type::UnsignedInteger
+             ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer].include?(key.type)
+        return "::Integer | ::String"
+      end
       return "bool | ::Integer" if key.type == "ActiveModel::Type::Boolean" && writes == "bool"
       return writes unless writes == "::String"
 
@@ -9102,7 +9113,7 @@ module Sigfactory
         writes = attribute.writes || "untyped"
         redirected = attribute.name == "id" && (model.primary_key != "id" || model.aliases.key?("id"))
         source = redirected ? id_source(model) : attribute
-        writes = key_input(source) if redirected && writes != "untyped"
+        writes = key_input(source, attribute) if redirected && writes != "untyped"
         [attribute.name, source&.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
       model.associations.each do |association|
@@ -9748,7 +9759,7 @@ module Sigfactory
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
               history = name == "id_was" || name == "id_in_database"
               result = reads == "untyped" ? "untyped" : family_key_reads(history)
-              input = writes == "untyped" ? "untyped" : Signatures.key_input(source)
+              input = writes == "untyped" ? "untyped" : Signatures.key_input(source, physical)
               optional = projected_id || emptied || key_family.any? do |member|
                 key = Signatures.id_source(member)
                 !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(member.name, key.name)
