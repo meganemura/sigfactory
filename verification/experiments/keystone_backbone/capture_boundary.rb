@@ -5,8 +5,10 @@ require_relative "local_boundary"
 class CaptureBoundary < LocalBoundary
   def initialize(source)
     @capture = {}.compare_by_identity
+    @binding_keys = {}.compare_by_identity
     @untouched = {}.compare_by_identity
     super(source) do |key, read, parents, writes|
+      @binding_keys[read] = key
       if read.depth.zero?
         @untouched[read] = formal(@trace.defs.fetch(key).first, read)
         next

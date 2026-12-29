@@ -3086,3 +3086,33 @@ signature-aware binding. Count sites, not distinct declarations.
 Next compare omitted arguments with explicit caller values and
 keep open callers unresolved. Defaults alone cannot constrain a
 supplied argument. No verified gain or change to the population.
+
+### Round 15 — Omitted and supplied arguments
+
+Run `ruby verification/experiments/keystone_backbone/signature_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Use the previous 22 no-store and ten unsupported capture sites.
+Keep the three common premises. Test a fourth optimistic premise
+that nonempty lexical caller lists cover the relevant invocations.
+This screen uses ordinary positional and named keyword syntax.
+Splat, forwarding and unsupported shapes stay unknown. Omission
+selects a default while explicit nil remains a supplied argument.
+
+At 20 sites at least one needed input has no lexical caller. Only
+seven of those 20 have even a name match for every input, ignoring
+dispatch. Among the other 12 sites, eight have only explicit values
+and four have both omission and supply. All four default expressions
+are literals. One site has an explicit literal. Five sites have at
+least one bounded input but zero have all inputs bounded, even with
+existing forward field, parameter and direct call results. This is
+a site count, not a count of declarations or call expressions.
+
+Thus no complete input relation can be added by this screen. With
+the other sites unchanged F gives (282,0,3760,0), the added relation
+alone (0,0,4042,0) and both (282,0,3760,0). No cutoff. Removing caller
+coverage leaves the widened counts unchanged. No verified gain.
+A default cannot constrain callers passing a different value.
+
+The local binding investigation has reached three unchanged rounds.
+Move to the 61 external call sites in the round 10 ranking. Distinguish
+implicit calls from explicit constant receivers and check whether
+local declarations can establish a closed set of normal results.
