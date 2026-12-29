@@ -151,9 +151,10 @@ module Sigfactory
         ways |= unread(code, kin, owner) if kin
         walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways, callbacks:, blocks:, outside:, replaceable: typing ? replaceable : Set.new, made: typing ? made : ->(_, _) { false }, kin:, ways_known: (ways_known if typing && family.any? { named.include?(_1) }), after:, strays:, sets:, by_name:, nameless:)
         asked&.ask(name, family) { |page| walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) }
-        asked&.load(name, family) { |page| walk.page_type(page, groups.fetch([owner, name], [])) if walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) } if loaded
+        asked&.load(name, family) { |page| walk.page_type(page, groups.fetch([owner, name], []))&.then { held(_1) || _1 } if walk.rendered?(page, raising) && !walk.cleared?(page.controller, strays, above) } if loaded
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
-        walk.guarded.each { |found| choices[found] ||= held } if held
+        # The write says the class, and the guard that no nil is left of it.
+        walk.guarded.each { |found| choices[found] = (chosen = choices[found]) ? (held(chosen) unless typing) || chosen : held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
         choices.filter_map do |found, chosen|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new)
@@ -1261,15 +1262,63 @@ module Sigfactory
           owner, found = pair
           return nil unless owner == @owner && host.defined[method] == Facts::Place.new(path: found.path, line: found.node.location.start_line)
 
+          # A type needs more than a finding does, so it stands on a body of
+          # one statement alone.
           body = found.node.body
-          return nil unless body.is_a?(Prism::StatementsNode) && body.body.one?
+          return nil if @typing && !(body.is_a?(Prism::StatementsNode) && body.body.one? && body.body.first.is_a?(Prism::InstanceVariableWriteNode))
 
-          write = body.body.fetch(0)
-          return nil unless write.is_a?(Prism::InstanceVariableWriteNode) && write.name == @name
-
-          return written_type(found, write, writes)
+          write = only_write(owner, body)
+          return write && written_type(found, write, writes)
         end
         nil
+      end
+
+      # The one write of the variable in a callback's body, where each run that
+      # goes on to the action has made it: a statement of the body, or what a
+      # statement asks first, as in `(@item = find) or head(:not_found)`. A
+      # rescue that answers the request reaches no action.
+      #: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
+      def only_write(owner, body)
+        if body.is_a?(Prism::BeginNode)
+          return if body.ensure_clause || body.else_clause
+
+          clauses = [body.rescue_clause].compact
+          clauses.each { |clause| (after = clause.subsequent) && clauses << after }
+          return unless clauses.all? { |clause| own_call?(clause.statements&.body&.last, Assigned::HALTS) && !clears?(owner, clause) }
+
+          body = body.statements
+        end
+        return unless body.is_a?(Prism::StatementsNode)
+
+        parts = body.body
+        at = parts.index { Assigned::Code.writes(_1).include?(@name) } or return
+        asked = parts[at] #: Prism::Node?
+        beside = parts.take(at) + parts.drop(at + 1)
+        until asked.is_a?(Prism::InstanceVariableWriteNode)
+          case asked
+          when Prism::OrNode, Prism::AndNode then beside << asked.right
+          when Prism::IfNode, Prism::UnlessNode then beside.concat(asked.compact_child_nodes - [asked.predicate])
+          when Prism::CallNode then beside.concat(asked.compact_child_nodes - [asked.receiver].compact)
+          when Prism::ParenthesesNode then return unless asked.body.is_a?(Prism::StatementsNode) && asked.body.body.one?
+          else return
+          end
+          asked = first_asked(asked)
+        end
+        write = asked
+        return unless write.is_a?(Prism::InstanceVariableWriteNode)
+
+        write if write.name == @name && !early?(parts.take(at)) && [*beside, write.value].none? { clears?(owner, _1) }
+      end
+
+      # What Ruby runs first of a node.
+      #: (Prism::Node) -> Prism::Node?
+      def first_asked(node)
+        case node
+        when Prism::OrNode, Prism::AndNode then node.left
+        when Prism::IfNode, Prism::UnlessNode then node.predicate
+        when Prism::CallNode then node.receiver
+        when Prism::ParenthesesNode then (body = node.body).is_a?(Prism::StatementsNode) ? body.body.first : nil
+        end
       end
 
       # Whether a call on self from the class can write the variable: the

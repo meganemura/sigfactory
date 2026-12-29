@@ -41,6 +41,17 @@ class GuardedTest < Minitest::Test
     assert early.("return head(:ok)", "class Pages\n  def head(status) = nil\nend\n")
   end
 
+  def test_the_one_write_of_a_callback_says_the_class_wherever_the_action_runs
+    found = lambda do |body|
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def set\n    #{body}\n  end\n  def other = @item = 2\nend\n" })
+      Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).only_write("::Pages", code.find("::Pages", :set).last.node.body)&.slice
+    end
+    ["@item = find", "@item = find or redirect_to(:x)", "(@item = find) || head(:gone)", "redirect_to(:x) unless @item = find", "if (@item = find).nil?\n head :gone\n end", "log\n @item = find\n redirect_to(:x) unless @item",
+     "return head(:gone) if old?\n @item = find", "@item = find\n rescue KeyError\n log\n redirect_to :x"].each { |body| assert_equal "@item = find", found.(body), body }
+    ["return if old?\n @item = find", "@item = find\n @item = nil", "@item = find if old?", "@item ||= find", "@item = find\n other", "@item = find\n rescue KeyError\n log", "@item = find\n yield", "old? or @item = find",
+     "@item = find\n rescue KeyError\n @item = 1\n head :gone", "items.each { @item = find }", "@item = find\n ensure\n log"].each { |body| assert_nil found.(body), body }
+  end
+
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
       before_action :find_parcel, only: [:show, :edit]
