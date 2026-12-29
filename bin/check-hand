@@ -1422,6 +1422,10 @@ module CheckHand
     case type
     when RBS::Types::Union
       type.types.all? { excludes_stub?(_1, actual, value) }
+    when RBS::Types::Intersection
+      # Every constraint must hold. An unknown interface alone cannot
+      # rule out a value, but a known class in the same intersection can.
+      type.types.any? { excludes_stub?(_1, actual, value) }
     when RBS::Types::Optional
       actual != "nil" && excludes_stub?(type.type, actual, value)
     when RBS::Types::Literal

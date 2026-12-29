@@ -566,6 +566,19 @@ class CheckHandTest < Minitest::Test
     refute CheckHand.stub_value(Prism.parse("[*items]").value.statements.body.first)
   end
 
+  def test_one_proven_conflict_rules_out_an_intersection
+    conflicts = lambda do |source, draft|
+      node = Prism.parse(source).value.statements.body.first
+      CheckHand.excludes_stub?(RBS::Parser.parse_type(draft), CheckHand.stub_value(node), node)
+    end
+    assert conflicts.call("nil", "String & _ToS")
+    assert conflicts.call("42", "_ToS & String")
+    refute conflicts.call("'paid'", "String & _ToS")
+    refute conflicts.call("nil", "(String & _ToS)?")
+    refute conflicts.call("42", "(String & _ToS) | Integer")
+    refute conflicts.call("nil", "_ToS & _ToStr")
+  end
+
   def test_numeric_replacements_accept_integer_and_float_literals
     conflicts = lambda do |source, draft|
       value = Prism.parse(source).value.statements.body.first
