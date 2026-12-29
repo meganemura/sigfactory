@@ -64,10 +64,9 @@ module Chain
       end
     end
 
-    # Only the terminal block of an ordinary call may be ignored. A
-    # control transfer can bypass the signature's normal result.
+    # A discarded top-level call cannot supply the normal result.
     def inline_block?(node)
-      @iterating && node.equal?(@allowed)
+      @iterating && (node.equal?(@allowed) || @discarded&.include?(node))
     end
 
     def evaluate(node)
@@ -80,6 +79,13 @@ module Chain
 
     def exits(d,key,rbs = nil)
       return super unless @iterating && Prism::StatementsNode === d.body
+      @discarded = d.body.body[0...-1].filter_map do |stmt|
+        next unless Prism::CallNode === stmt && Prism::BlockNode === stmt.block
+        next if ResponseRoute.nodes(stmt.block).any? do |n|
+          %i[return_node yield_node].include?(n.type) || n.type.to_s.match?(/variable_.*(write|target)/)
+        end
+        stmt.block
+      end
       tail = d.body.body.last
       return super unless Prism::CallNode === tail && Prism::BlockNode === tail.block
       nodes = ResponseRoute.nodes(tail.block)
@@ -88,7 +94,7 @@ module Chain
       @allowed = tail.block
       super
     ensure
-      @allowed = nil
+      @discarded = @allowed = nil
     end
   end
 end

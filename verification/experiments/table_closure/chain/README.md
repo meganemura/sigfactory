@@ -8821,3 +8821,16 @@ Official inference continues to reject block-dependent results. Across four
 fixed inputs neither run reached a direct yield exit (19 unindexed callers,
 6 dependent). Both retained 394 + 949, 1071 excluding actions, 266 currently
 untyped, 12 shared signatures and no new product comparisons. Legacy 1300.
+
+### 516 — discarded calls before the result
+
+Permit literal blocks on preceding standalone calls. Reject variable
+writes, nonlocal returns and yield in those blocks, retaining the existing
+body guards and checking all exits. Shop covers discarded values, early
+returns and reassignment. Fixed four, legacy 1300/1028/262 unchanged.
+With A, 395 + 949 = 1344/1072/266, one new assumption-dependent base,
+no displaced results, 4 + 145 external + 172 slots + 72 checks, 12 signatures.
+One new textual disagreement: the final expression is self. The product
+preserves self, the class seed gives its enclosing nominal class. Both are
+valid for an instance method; the former is more precise for subclasses.
+No new unconditional results or additional RBS use.
