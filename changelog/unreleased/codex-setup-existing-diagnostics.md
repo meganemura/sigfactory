@@ -1,0 +1,1 @@
+- Recognize reads guaranteed by test setup even when another diagnostic remains unchanged in the same test.

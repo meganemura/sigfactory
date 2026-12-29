@@ -13,6 +13,23 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
+  def test_rechecking_a_setup_read_beside_another_diagnostic
+    text = in_class(WRITE + <<~RUBY)
+      test "an order" do
+        charge("two")
+        @order.total
+      end
+    RUBY
+    setup = Sigfactory::SetUp.new(text, ->(_, name) { name == "@order" })
+    read = Sigfactory::Diagnostic.new("test/order_test.rb", 7, 9, "error", "Ruby::NoMethod",
+                                     "Type `(::Order | nil)` does not have method `total`", nil, nil, nil, nil, nil)
+    other = read.with(line: 6, column: 9, id: "Ruby::ArgumentTypeMismatch", message: "Expected Integer")
+    assert_equal [read], setup.gone([read, other], [other])
+    assert_empty setup.gone([read], [other])
+    assert_empty setup.gone([read, other], [other.with(message: "Expected String")])
+    assert_empty setup.gone([read, other], [other, other])
+  end
+
   def test_a_shared_setup_can_replace_the_constructor_or_the_helper
     stubbed = ->(text, rspec = false) { Sigfactory::SetUp.helper_stubbed?([text], "meter", "Parcel::Meter", rspec:) }
     assert stubbed.call("setup { Meter.stubs(:new) }")
@@ -543,6 +560,11 @@ class SetUpTest < Minitest::Test
           test "a write by the class above" do
             [1, 2].first(@late)
           end
+
+          test "an existing mistake beside a right call" do
+            [1, 2].frist(2)
+            [1, 2].first(@bought)
+          end
         end
       RUBY
       File.write(File.join(dir, "test/support/late.rb"), "class ActiveSupport::TestCase\n  def late = @late = nil\nend\n")
@@ -550,7 +572,7 @@ class SetUpTest < Minitest::Test
       found = out.lines.filter_map { _1[/_test\.rb:(\d+):/, 1] }.uniq
       # Line 35 reads what Rails' own test class writes when it is opened again,
       # which has no type, so the check says nothing there.
-      assert_equal %w[15 23 27 31], found, out + err
+      assert_equal %w[15 23 27 31 39], found, out + err
     end
   end
 end
