@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["extended writer installer", "module Tools; def install; attr_writer :x; end; end; class Cart; extend Tools; install; def read; @x = 1.5; Cart.new.put(self); @x; end; def put(c); c.x = :bad; end; end", "Cart.new.read", "Cart#read"],
   ["unrelated method", "class Other; def method; end; end; class Cart; attr_writer :x; def read; @x = 1.5; method(:x=)[:bad]; @x; end; end", "Cart.new.read", "Cart#read"],
   ["unrelated to_proc", "class Other; def to_proc; end; end; class Cart; attr_writer :x; def read; @x = 1.5; :x=.to_proc[self, :bad]; @x; end; end", "Cart.new.read", "Cart#read"],
   ["aliased dispatch", "class Cart; attr_writer :x; alias put send; def read; @x = 1.5; put(:x=, :bad); @x; end; end", "Cart.new.read", "Cart#read"],

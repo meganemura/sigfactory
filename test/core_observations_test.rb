@@ -299,4 +299,32 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_generated_writer_in_a_helper_may_belong_to_a_different_class
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    ["attr_writer :x", "attr_accessor :x", 'self.attr_writer "x"', "[1].each { attr_writer :x }"].each do |declaration|
+      source = <<~SOURCE
+        module Tools
+          def install
+            #{declaration}
+          end
+        end
+        class Cart
+          extend Tools
+          install
+          def read
+            @x = 1.5
+            Cart.new.put(self)
+            @x
+          end
+          def put(c)
+            c.x = :bad
+          end
+        end
+      SOURCE
+      rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source })
+      rows.each { |row| assert_nil row.derived, declaration }
+    end
+  end
 end

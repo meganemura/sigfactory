@@ -320,7 +320,7 @@ module Sigfactory
         end
       end
 
-      def collect_defined_methods(node, nesting, enclosing_method = nil)
+      def collect_defined_methods(node, nesting, enclosing_method = nil, direct = false)
         return if node.nil?
 
         case node
@@ -328,7 +328,9 @@ module Sigfactory
           raw_path = node.constant_path.slice
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
           @defined_constants << inner.join("::")
-          node.compact_child_nodes.each { |child| collect_defined_methods(child, inner, enclosing_method) }
+          node.compact_child_nodes.each do |child|
+            collect_defined_methods(child, inner, enclosing_method, child.equal?(node.body))
+          end
           return
         when Prism::ConstantWriteNode
           @defined_constants << (nesting + [node.name.to_s]).join("::")
@@ -362,6 +364,10 @@ module Sigfactory
               end
             end
           elsif (node.name == :attr_writer || node.name == :attr_accessor) && node.arguments
+            # A helper installed via extend can run with another class as
+            # self. Only direct declarations have a known lexical owner.
+            local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            record_havoc("unknown_writer_owner", node) unless direct && local_owner
             owner = nesting.join("::")
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
@@ -374,7 +380,8 @@ module Sigfactory
           end
         end
 
-        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting, enclosing_method) }
+        statements = direct && node.is_a?(Prism::StatementsNode)
+        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting, enclosing_method, statements) }
       end
 
       def wrap_given(node, name, rhs)
