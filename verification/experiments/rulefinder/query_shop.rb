@@ -198,3 +198,8 @@ traces = %i[map filter_map].map do |producer|
 end
 raise unless traces == [[false, tea], [tea]]
 puts "Transfer controls passed"
+
+raise unless [0, tea].one? { |x| break :exit if x == tea; x } == :exit
+raise unless [0, "", tea].one? { |x| break :exit if x == tea; x } == false
+raise unless [nil, tea].all? { |x| break :exit if x == tea; x } == false
+raise unless [false, tea].none? { |x| break nil if x == tea; x }.nil?
