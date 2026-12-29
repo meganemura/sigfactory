@@ -8,7 +8,7 @@
 namespace Sigfactory.SecurePasswords
 
 /-- The texts of the conformance: one, another, the empty one, and one of
-    more than 72 bytes. -/
+    more than 72 bytes that is not blank. -/
 inductive Text where
   | right
   | wrong
@@ -31,6 +31,7 @@ def assign (record : Record) : Option Text → Record
 /-- Whether `authenticate` gives the record; else it gives false. -/
 def lets (record : Record) (text : Text) : Bool := decide (record.digest = some text)
 
+/-- What the checks of has_secure_password say, with no other validation. -/
 def valid (record : Record) (confirmation : Option Text) : Bool :=
   record.digest.isSome && decide (record.password ≠ some .long) &&
   (record.password.isNone || confirmation.isNone || decide (confirmation = record.password))

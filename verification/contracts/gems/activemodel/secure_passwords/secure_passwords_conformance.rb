@@ -78,6 +78,9 @@ Contracts::Conformance.run("secure_passwords", application: false, plan: :requir
       saved.password = "   "
       valid && saved.authenticate("   ").equal?(saved) && saved.authenticate("right") == false
     end
+    check.holds("the length is asked only of a password that is not blank") do
+      member.new(password: " " * 73).valid? && !member.new(password: "a" * 73).valid?
+    end
     check.holds("with validations: false a record with no password is valid") do
       made.call { has_secure_password validations: false }.new.valid?
     end

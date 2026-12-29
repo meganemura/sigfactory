@@ -31,5 +31,5 @@ What is here is the model that such a type would stand on, and the calls that ho
 ## What it assumes
 
 - The model speaks of the two helpers with the options of the conformance (none, `locale:`, `raise: true`), and `unit:`. Of any other option, state, adapter, or type of value it says nothing.
-- The value is one of the table. `number_with_delimiter` gives `true` and a Symbol back as they are, which the conformance holds; of other values, as a Time, the contract says nothing.
+- The value is one of the table, and a String is valid in its encoding: one with invalid bytes raises `ArgumentError`. `number_with_delimiter` gives `true` and a Symbol back as they are, which the conformance holds; of other values, as a Time, the contract says nothing.
 - The formats of a locale are Strings.

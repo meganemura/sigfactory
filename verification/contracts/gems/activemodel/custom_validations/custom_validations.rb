@@ -12,7 +12,7 @@ require_relative "../../../contract"
 
 module Contracts
   class CustomValidations < Contract
-    about "A method or a block given to validate runs with the record as self, its value is dropped, and the record is valid where no check that ran added an error; throw :abort ends the checks and adds none. It speaks of checks that are added once each, with no prepend, in a class with no callback around the validation."
+    about "A method or a block given to validate runs with the record as self, its value is dropped, and the record is valid where no check that ran added an error; throw :abort ends the checks and adds none. It speaks of checks that are added once each, with no prepend, and that take no error away, in a class with no callback around the validation."
     after "validations"
 
     stands_on "activemodel",

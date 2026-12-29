@@ -93,7 +93,7 @@ Contracts::Conformance.run("relation_batches", database: :memory, plan: :require
     end
     check.holds("in_batches on a model's class yields relations of the model and returns nil") { sliced.(record, record, ids) }
 
-    # These relations are left out of the model of the counts.
+    # These are not plain batches, and the model of the counts leaves them out.
     check.holds("a batch of a loaded relation keeps the conditions of the whole, so its write goes to every row that they match") do
       record.where(shelf_id: stocked.id).load.in_batches(of: 2).update_all(label: "all") == 15
     end

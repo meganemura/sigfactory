@@ -6,8 +6,8 @@
 -- from this, so the checker below holds the written overloads to it.
 -- Without a block in_batches gives a BatchEnumerator, whose delete_all and
 -- update_all run the call on each batch and add up the counts; the last
--- section says that the sum is the count of all rows, for a relation that is
--- not loaded and has no offset.
+-- section says that the sum is the count of all rows, for a plain batches,
+-- which the README spells out.
 namespace Sigfactory.RelationBatches
 
 /-- The records find_each yields: those of every batch, in order. -/
@@ -79,11 +79,9 @@ theorem one_overload_is_refused (method : Method) (model : String) (overload : L
     batches method model [overload] = false := by
   simp [batches, written]
 
-/-- The batches of `size` that `in_batches` makes of the rows of a relation
-that is not loaded and has no offset, where each batch is told by its keys.
-The batches of a loaded one keep its conditions alone, and a write goes to
-all that those match; the conformance shows both. The
-number of steps is bounded by the rows, since each batch takes one or more. -/
+/-- The batches of `size` that `in_batches` makes of the rows of a plain
+relation: one table, `where` and `limit` alone, not loaded, and no option but
+`of:`. Of any other the model says nothing. The number of steps is bounded by the rows, since each batch takes one or more. -/
 def slices {α : Type} (size : Nat) : Nat → List α → List (List α)
   | 0, _ | _, [] => []
   | steps + 1, row :: rest => (row :: rest.take (size - 1)) :: slices size steps (rest.drop (size - 1))
@@ -111,7 +109,7 @@ theorem slices_hold_the_rows {α : Type} (size steps : Nat) (rows : List α) (en
       have fits : (rest.drop (size - 1)).length ≤ steps := by simp at enough ⊢; omega
       simp [slices, ih _ fits]
 
-/-- So for such a relation the sum over the batches is the count of the
+/-- So for plain batches the sum over the batches is the count of the
 rows, whatever the size of a batch is, and 0 where there is no row. -/
 theorem the_sum_is_the_count {α : Type} (size : Nat) (rows : List α) :
     summed_counts (slices size rows.length rows) = rows.length := by
