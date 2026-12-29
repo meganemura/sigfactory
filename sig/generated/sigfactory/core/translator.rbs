@@ -319,6 +319,10 @@ module Sigfactory
       # is mapped conservatively to Havoc.
       SAFE_CORE_METHODS: untyped
 
+      # A reopening can inherit methods that are absent from the input.
+      # Collect names only, without resolving autoloads or evaluating app code.
+      PRELOADED_ROOTS: untyped
+
       MIXIN_CALLS: untyped
 
       REFLECTION_CALLS: untyped

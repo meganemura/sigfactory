@@ -643,4 +643,25 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_preloaded_superclasses_and_factory_subclasses_are_not_closed
+    read = "def read; @x = 1.5; put; @x; end"
+    write = "def put; @x = :bad; end"
+    cases = {
+      "class Exception; #{write}; end; class StandardError; #{read}; end" => "StandardError",
+      "class StandardError; #{write}; end; class RuntimeError; #{read}; end" => "RuntimeError",
+      "class IO; #{write}; end; class File; #{read}; end" => "File",
+      "class Cart; #{read}; end; class Builder; CHILD = Class.new(Cart) { #{write} }; end" => "Cart",
+      "class Cart; def read; @x = 1; end; end; CHILD = Class.new(Cart) { def read; :bad; end }" => "Cart"
+    }
+    cases.each do |source, owner|
+      field = Item.new(owner, "@x", "nil | ::Float", false)
+      method = Item.new(owner, "read", field.type, false)
+      [[], ["H_lib_ivar_frame"]].each do |hypotheses|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, hypotheses:, line_premises: true)
+        assert_equal 2, rows.size
+        rows.each { |row| assert_nil row.derived, source }
+      end
+    end
+  end
 end

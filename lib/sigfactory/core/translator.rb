@@ -86,6 +86,10 @@ module Sigfactory
         private protected public module_function attr_reader
       ].to_set.freeze
 
+      # A reopening can inherit methods that are absent from the input.
+      # Collect names only, without resolving autoloads or evaluating app code.
+      PRELOADED_ROOTS = Object.constants(false).map(&:to_s).to_set.freeze
+
       MIXIN_CALLS = %i[include prepend extend].to_set.freeze
       REFLECTION_CALLS = %i[
         instance_variable_set remove_instance_variable
@@ -348,6 +352,12 @@ module Sigfactory
           # Top-level constants are stored on Object. Keeping a separate
           # table for Object::Cart would hide writes from Cart.
           record_havoc("unresolved_namespace", node) if inner.first == "Object" && inner.size > 1
+          # A missing superclass in the syntax is not evidence for Object
+          # when the class already exists (e.g. StandardError < Exception).
+          root = inner.first.to_s.partition("::").first
+          if PRELOADED_ROOTS.include?(root) && !%w[BasicObject Object Module Class].include?(root)
+            record_havoc("unresolved_namespace", node)
+          end
           @namespace_paths << inner.join("::")
           if node.is_a?(Prism::ClassNode) && (parent = constant_name(node.superclass))
             @namespace_paths << parent
@@ -375,6 +385,12 @@ module Sigfactory
           end
           enclosing_method = node.name
           register_method(node.name, node)
+        when Prism::BlockNode, Prism::LambdaNode
+          # Class.new and other factories may install these methods on
+          # a subclass outside the lexical hierarchy.
+          if node.body&.breadth_first_search { |child| child.is_a?(Prism::DefNode) }
+            record_havoc("unresolved_namespace", node)
+          end
         when Prism::BlockArgumentNode
           # Inspect the operand independently of the enclosing send.
           # Super and calls with specialised translation also accept &.
