@@ -358,4 +358,23 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_mixin_and_parent_references_can_resolve_outside_the_top_level
+    field = Item.new("Outer::Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Outer::Cart", "read", field.type, false)
+    sources = %w[include prepend].map do |op|
+      "module Mix; end; module Outer; module Mix; def put; @x = :bad; end; end; class Cart; #{op} Mix"
+    end
+    sources << "class Base; end; class Top; class Base; def put; @x = :bad; end; end; end; class Outer < Top; class Cart < Base"
+    sources << "class Base; end; module Top; class Base; def put; @x = :bad; end; end; end; class Outer; include Top; class Cart < Base"
+    sources.each do |prefix|
+      source = "#{prefix}; def read; @x = 1.5; put; @x; end; end; end"
+      [true, false].each do |line_premises|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, line_premises:)
+        rows.each { |row| assert_nil row.derived, prefix }
+      end
+    end
+    absolute = "#{sources.first.sub('include Mix', 'include ::Outer::Mix')}; end; end"
+    assert_empty Sigfactory::Semantics::Translator.new.translate(absolute).havocs
+  end
 end

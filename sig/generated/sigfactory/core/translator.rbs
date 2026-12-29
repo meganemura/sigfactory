@@ -399,11 +399,11 @@ module Sigfactory
       # : (untyped) -> bool
       def literal_parent?: (untyped) -> bool
 
-      # A relative parent may resolve inside the lexical nesting. A
-      # top-level edge alone cannot account for those overrides. Never
-      # assume file order tells us which constant was visible at runtime.
+      # A relative reference may select a lexical or inherited constant
+      # instead of the top-level one. Without a verified ancestor table,
+      # even a definition outside the lexical nesting is a candidate.
       # : (String, Array[String]) -> bool
-      def shadowed_parent?: (String, Array[String]) -> bool
+      def shadowed_reference?: (String, Array[String]) -> bool
 
       def translate_class: (untyped node, untyped nesting) -> untyped
 

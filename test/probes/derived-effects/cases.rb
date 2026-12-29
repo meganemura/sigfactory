@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["relative mixin", "module Mix; end; module Outer; module Mix; def put; @x = :bad; end; end; class Cart; include Mix; def read; @x = 1.5; put; @x; end; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],
+  ["inherited constant", "class Base; end; class Top; class Base; def put; @x = :bad; end; end; end; class Outer < Top; class Cart < Base; def read; @x = 1.5; put; @x; end; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],
   ["relative reopening", "module Outer; class Cart; def read; @x = 1.5; put; @x; end; end; end; module A; class Outer::Cart; def put; @x = :bad; end; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],
   ["relative writer", "module Outer; class Cart; def read; @x = 1.5; put(self); @x; end; def put(c); c.x = :bad; end; end; end; module A; class Outer::Cart; attr_writer :x; end; end", "Outer::Cart.new.read", "Outer::Cart#read"],
   ["extended writer installer", "module Tools; def install; attr_writer :x; end; end; class Cart; extend Tools; install; def read; @x = 1.5; Cart.new.put(self); @x; end; def put(c); c.x = :bad; end; end", "Cart.new.read", "Cart#read"],

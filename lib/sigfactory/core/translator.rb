@@ -461,6 +461,9 @@ module Sigfactory
           rhs = translate_node(node.value, nesting)
           target = constant_name(node.value)
           if target
+            if !literal_parent?(node.value) || shadowed_reference?(node.value.slice, nesting)
+              return record_havoc("unresolved_namespace", node.value)
+            end
             full_name = (nesting + [node.name.to_s]).join("::")
             @const_aliases << ConstAlias.new(name: full_name, target: target)
           end
@@ -715,17 +718,15 @@ module Sigfactory
         false
       end
 
-      # A relative parent may resolve inside the lexical nesting. A
-      # top-level edge alone cannot account for those overrides. Never
-      # assume file order tells us which constant was visible at runtime.
+      # A relative reference may select a lexical or inherited constant
+      # instead of the top-level one. Without a verified ancestor table,
+      # even a definition outside the lexical nesting is a candidate.
       #: (String, Array[String]) -> bool
-      def shadowed_parent?(path, nesting)
-        return false if path.start_with?("::")
+      def shadowed_reference?(path, nesting)
+        return false if path.start_with?("::") || nesting.empty?
 
         first = path.partition("::").first
-        nesting.each_index.any? do |i|
-          @defined_constants.include?((nesting.take(i + 1) + [first]).join("::"))
-        end
+        @defined_constants.any? { |name| name.end_with?("::#{first}") }
       end
 
       def translate_class(node, nesting)
@@ -736,7 +737,7 @@ module Sigfactory
         superclass = parent&.slice&.delete_prefix("::")
         # The reach table accepts a literal constant path. A source
         # expression such as (Cart) is not itself the name of a class.
-        if parent && (!literal_parent?(parent) || shadowed_parent?(parent.slice, nesting))
+        if parent && (!literal_parent?(parent) || shadowed_reference?(parent.slice, nesting))
           record_havoc("unresolved_superclass", parent)
         end
         methods = [] #: Array[MethodDef]
@@ -837,6 +838,15 @@ module Sigfactory
         # Lemma 2: literal include/prepend/extend with constant argument(s).
         if MIXIN_CALLS.include?(node.name)
           args = node.arguments&.arguments.to_a
+          # Validate both ends of a mixin edge before dropping leading ::.
+          references = args.dup
+          references << node.receiver if node.receiver && !node.receiver.is_a?(Prism::SelfNode)
+          references.each do |ref|
+            next unless constant_name(ref)
+            next if literal_parent?(ref) && !shadowed_reference?(ref.slice, nesting)
+
+            return record_havoc("unresolved_namespace", ref)
+          end
           targets = args.map { |a| constant_name(a) }
           host = if (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) && !nesting.empty?
                    nesting.join("::")
