@@ -10,7 +10,15 @@ module Chain
     def initialize
       @names = Hash.new { |h,k| h[k] = Set.new }
       @locations = Hash.new { |h,k| h[k] = Set.new }
+      @hints = Hash.new { |h,k| h[k] = Set.new }
       @failed = 0
+    end
+
+    def self.scalar(comment)
+      type = comment[/\A#\s*@return\s+\[([^\]]+)\]/,1] || comment[/\A#:\s*.*->\s*(\S+)\s*\z/,1]
+      name = type&.strip&.delete_prefix("::")
+      return "bool" if name == "Boolean"
+      CoreHypotheses::SCALARS.include?(name) ? name : :unknown
     end
 
     def read(text,source,path = nil)
@@ -26,6 +34,7 @@ module Chain
         while (comment = comments[line])
           if comment.match?(/\A#\s*@return\s+\[[^\]]+\]|\A#:\s*.*->\s*\S/)
             names[node.name.to_s] << source
+            @hints[[node.name.to_s,path,node.location.start_line]] << ReturnNotes.scalar(comment) if path
             locations[node.name.to_s] << [path,node.location.start_line] if path
           end
           line -= 1
@@ -55,16 +64,27 @@ module Chain
     end
 
     def eager(modules)
+      @loaded = Hash.new { |h,k| h[k] = Set.new }
       @entries = Hash.new { |h,k| h[k] = [] }
       modules.each_value do |mod|
         %w[own methods].each do |side|
           mod.fetch(side).each do |name,info|
             next unless locations.key?(name)
             path,line,original = info
-            @entries[name] << (original == name && locations[name].include?([path,line]))
+            hit = original == name && locations[name].include?([path,line])
+            @entries[name] << hit
+            @loaded[name].merge(@hints.fetch([name,path,line])) if hit
           end
         end
       end
+    end
+
+    def hypothesis(keys)
+      tags = keys.map { |key| @loaded[key] }
+      return :incomplete if tags.any?(&:empty?)
+      combined = tags.reduce(:|)
+      return :unsupported if combined.include?(:unknown)
+      combined.one? ? :single : :union
     end
 
     def coverage(keys)
@@ -84,7 +104,7 @@ module Chain
       counts = Hash.new(0)
       SingletonUnions.measure(data,runs,scans,pairs) do |i,_,names|
         hits = names.map { |name| indexes[i].names[name] }
-        coverage[indexes[i].coverage(names)] += 1 if dirs && hits.none?(&:empty?)
+        coverage[[indexes[i].coverage(names),indexes[i].hypothesis(names)]] += 1 if dirs && hits.none?(&:empty?)
         counts[hits.all?(&:empty?) ? :none : hits.any?(&:empty?) ? :partial : hits.reduce(:|).to_a.sort] += 1
       end
       p counts,indexes.map(&:failed),coverage

@@ -5661,3 +5661,11 @@ original name across both instance and singleton entries. For 39 of
 For 54 every name has a match but at least one also has an unmatched
 entry. Zero have complete coverage. Unknown dispatch and stale
 annotations remain possible even for an exact source match.
+
+### 289. Scalar hints in loaded return notes
+
+The same eager run now also groups matched notes by the scalar set
+used in 286, normalizing YARD Boolean to bool. Of 54 partial-coverage
+targets, 29 have unsupported annotations and 25 agree on one scalar
+among the matching notes. Unmatched implementations remain unknown.
+Defer below 40 after three unchanged rounds. No guards installed.

@@ -4,6 +4,13 @@ require "minitest/autorun"
 require_relative "return_notes"
 
 class ReturnNotesTest < Minitest::Test
+  def test_scalar_notes_exclude_unknown_alternatives
+    assert_equal "bool",Chain::ReturnNotes.scalar("# @return [Boolean]")
+    assert_equal "Integer",Chain::ReturnNotes.scalar("#: () -> ::Integer")
+    assert_equal :unknown,Chain::ReturnNotes.scalar("# @return [Integer, nil]")
+    assert_equal :unknown,Chain::ReturnNotes.scalar("# @return [Array<String>]")
+  end
+
   def test_matching_line_does_not_cover_unannotated_overrides
     index = Chain::ReturnNotes.new
     index.read("# @return [Integer]\ndef sold; end",:gem,"shop.rb")
@@ -13,6 +20,7 @@ class ReturnNotesTest < Minitest::Test
     mod["own"]["sold"] = 0
     index.eager("Shop"=>mod)
     assert_equal :some,index.coverage(["sold"])
+    assert_equal :single,index.hypothesis(["sold"])
     assert_equal :missing,index.coverage(["cost"])
   end
 
