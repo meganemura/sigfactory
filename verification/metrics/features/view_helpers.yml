@@ -1,4 +1,4 @@
 feature: View helpers
 calls: [tag, link_to, image_tag, button_to, content_tag]
 lean: [HtmlResults]
-checked_on: []
+checked_on: [lobsters]

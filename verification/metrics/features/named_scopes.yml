@@ -1,4 +1,4 @@
 feature: Named scopes
 calls: [scope]
 lean: [NamedScopes]
-checked_on: []
+checked_on: [writebook, lobsters]
