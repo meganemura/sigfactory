@@ -1205,16 +1205,19 @@ module Sigfactory
         when Prism::DefNode, Prism::LambdaNode then false
         when Prism::IfNode, Prism::UnlessNode
           predicate = node.predicate
+          while predicate.is_a?(Prism::ParenthesesNode) && (body = predicate.body).is_a?(Prism::StatementsNode) && body.body.one?
+            predicate = body.body.fetch(0)
+          end
           return true if returns_to_page?(predicate)
           return false if response?(predicate)
-          if predicate.is_a?(Prism::CallNode) && predicate.name == :performed? && predicate.receiver.nil? &&
+          if predicate.is_a?(Prism::CallNode) && predicate.name == :performed? && (predicate.receiver.nil? || predicate.receiver.is_a?(Prism::SelfNode)) &&
              !predicate.arguments && !predicate.block && !@code.may_define?(:performed?)
             remaining = node.is_a?(Prism::IfNode) ? node.subsequent : node.statements
             return remaining ? returns_to_page?(remaining) : false
           end
 
           yes, no = node.is_a?(Prism::IfNode) ? [node.statements, node.subsequent] : [node.else_clause, node.statements]
-          (yes && !predicate.is_a?(Prism::FalseNode) && returns_to_page?(yes)) ||
+          (yes && !predicate.is_a?(Prism::NilNode) && !predicate.is_a?(Prism::FalseNode) && returns_to_page?(yes)) ||
             (no && !predicate.is_a?(Prism::TrueNode) && returns_to_page?(no)) || false
         when Prism::ReturnNode
           value = node.arguments&.arguments&.first
@@ -1239,8 +1242,13 @@ module Sigfactory
       #: (Prism::Node) -> bool
       def response?(node)
         case node
+        when Prism::AndNode, Prism::OrNode then response?(node.left)
         when Prism::CallNode
           receiver = node.receiver
+          # The receiver runs even for safe navigation. Arguments are
+          # mandatory only when the call cannot short circuit.
+          return true if receiver && response?(receiver)
+          return true if !node.safe_navigation? && node.arguments&.arguments&.any? { response?(_1) }
           if receiver.nil? || receiver.is_a?(Prism::SelfNode)
             return true if ends?(node.name, true)
             if ClosedWorld::SENDS.include?(node.name) && !@code.may_define?(node.name)
@@ -1248,8 +1256,9 @@ module Sigfactory
               return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
             end
           end
-          if node.name == :call && receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :method &&
-             !@code.may_define?(:method) && !@code.may_define?(:call)
+          if %i[call []].include?(node.name) && receiver.is_a?(Prism::CallNode) && receiver.name == :method &&
+             (receiver.receiver.nil? || receiver.receiver.is_a?(Prism::SelfNode)) &&
+             !@code.may_define?(:method) && !@code.may_define?(node.name)
             first = receiver.arguments&.arguments&.first
             return (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && ends?(first.unescaped.to_sym, true)
           end
