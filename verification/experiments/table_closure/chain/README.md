@@ -934,3 +934,30 @@ to 3,205 with 342 initial rows and 387 followers. At 713 common simple
 decisions the induced count rose from 46 to 47. In the new replay,
 319 answers relied on premises alone and 2,855 rows remained open.
 Review cost was 1,285 local premise pairs plus the decisions.
+
+### Retaining old decisions and forwarding recursive results
+
+Run `ruby "$d/chain/retain.rb" ROOT PROJECT` and
+`ruby "$d/chain/recursive.rb" ROOT PROJECT`. Freeze the previous decisions
+still structurally forced. Accept all answers now derived from them
+without overrides. Enumerate subsets of the remaining old decisions in
+increasing size, requiring every previous answer to be equal or a Boolean
+refinement. This minimum is restricted to this policy and these labels.
+A retained decision is still a premise even when every visible partial
+input agrees. A circular justification is reported separately.
+
+Of the 727 prior decisions, 714 suffice after exit analysis. Two decisions
+beyond the forced set are necessary, one for a missing input and one
+for recursion. For direct recursive forwarding require the same body,
+a strict subexecution and a finite normal return. Preserve the terminal
+edges and all premises. Recursive.normal proves this induction without
+assuming termination of all calls. A pure cycle supplies no candidate.
+The proof does not verify the translation from Ruby.
+
+Two rows met the syntactic filter. With these premises 713 decisions
+suffice, including the missing-input decision. Its three visible inputs
+agree. Of 1,080 previous answers, 1,079 have identical labels and one
+is a Boolean refinement. There is one extra decision-dependent result
+with an untyped reference. Totals are 320 premise-only, zero unconditional,
+48 following, 2,853 open and 1,305 local premise pairs. This is still a
+conditional replay, not a product recommendation.
