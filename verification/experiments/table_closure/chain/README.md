@@ -4246,3 +4246,26 @@ the source rows. Five parameters qualify. Replay gives 1296 / 1024 /
 262, with 174 slot, 146 external and 73 review decisions. A different
 receiver, an alias or a nil-safe call defeats this source screen.
 Neither trial proves caller completeness. No accepted change.
+
+### External results and follow-up dispatch together
+
+Run external_pairs.rb. Partition external tokens by whether they
+root an indexed receiver path and how many distinct projected rows
+directly consume them. Retain unrelated checks and direct stops.
+Each cell shows all / excluding actions / product untyped after
+393 decisions. The grants are independent counterfactuals.
+
+| Consumers | Tokens | Path steps | Result only | Checks only | Both |
+| --- | ---: | ---: | --- | --- | --- |
+| All | 367 | 710 | 1498 / 1224 / 332 | 1555 / 1275 / 351 | 1858 / 1571 / 478 |
+| 7+ | 16 | 334 | 1305 / 1032 / 263 | 1474 / 1198 / 324 | 1490 / 1214 / 335 |
+| No rooted path | 210 | 0 | 1469 / 1193 / 337 | unchanged | 1469 / 1193 / 337 |
+| 2–6 | 50 | 225 | 1311 / 1038 / 264 | 1367 / 1092 / 294 | 1416 / 1140 / 318 |
+| At most 1 | 91 | 151 | 1300 / 1029 / 262 | 1304 / 1032 / 262 | 1386 / 1113 / 288 |
+
+Granting all results and downstream checks gives 1330 base plus
+528 followers with 264 slot and 129 remaining review decisions.
+The joint gain exceeds the sum of the separate gains by 101.
+For the 16 most shared roots, checks alone recover 178 of the 194
+joint gain. Neither a return contract nor a high use count proves
+subsequent lookup. The baseline remains unchanged.
