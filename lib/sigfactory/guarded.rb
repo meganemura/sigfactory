@@ -537,6 +537,9 @@ module Sigfactory
     #: (Array[String], Set[String]) -> Hash[[String?, String?], Set[Symbol?]]
     def self.nameless(texts, controllers)
       effects = {} #: Hash[[String?, String?], Set[Symbol?]]
+      # Only a single literal binding in the same class body can stand
+      # in for an option. Ambiguous references stay unknown.
+      options = {} #: Hash[Integer, Hash[Symbol, Prism::Node?]]
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
@@ -553,6 +556,16 @@ module Sigfactory
                   nesting if node.is_a?(Prism::ClassNode) && controllers.include?(nesting)
                 when Prism::StatementsNode then owner
                 end
+        if scope && node.is_a?(Prism::StatementsNode)
+          bindings = {} #: Hash[Symbol, Prism::Node?]
+          node.body.each do |statement|
+            if statement.is_a?(Prism::ConstantWriteNode)
+              bindings[statement.name] = bindings.key?(statement.name) ? nil : statement.value
+            elsif statement.is_a?(Prism::CallNode) && !bindings.empty?
+              options[statement.object_id] = bindings.dup
+            end
+          end
+        end
         node.compact_child_nodes.each { pending << [_1, nesting, scope] }
         next unless node.is_a?(Prism::CallNode) && (node.name.end_with?("_action") || %i[set_callback rate_limit content_security_policy].include?(node.name)) && !node.name.start_with?("skip_")
 
@@ -574,7 +587,11 @@ module Sigfactory
               next if %i[only except prepend].include?(key)
               next if node.name == :rate_limit && %i[to within store name scope].include?(key)
 
-              callback_option(option.value, found)
+              value = option.value
+              if owner && value.is_a?(Prism::ConstantReadNode)
+                value = options.dig(node.object_id, value.name) || value
+              end
+              callback_option(value, found)
             end
           when Prism::BlockNode, Prism::LambdaNode then in_callback(given, found)
           else found << nil
@@ -592,6 +609,13 @@ module Sigfactory
       case value
       when Prism::ArrayNode then value.elements.each { callback_option(_1, found) }
       when Prism::BlockNode, Prism::LambdaNode then in_callback(value, found)
+      when Prism::CallNode
+        block = value.block
+        if value.receiver.nil? && %i[proc lambda].include?(value.name) && !value.arguments && block.is_a?(Prism::BlockNode)
+          in_callback(block, found)
+        else
+          found << nil
+        end
       when Prism::SymbolNode then found << value.unescaped.to_sym
       else found << nil
       end
@@ -613,13 +637,16 @@ module Sigfactory
         when Prism::CallNode
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
+          receiver = node.receiver
+          next if receiver.is_a?(Prism::ArrayNode) && receiver.elements.empty? && node.name == :each
+          next if receiver.is_a?(Prism::CallNode) && receiver.receiver.nil? && receiver.name == :params && !receiver.arguments && !receiver.block && node.name == :delete && !node.block
+
           # A symbol passed to tap can call a writer on self. A receiver
           # such as itself can also return the controller.
           if (passed = node.block).is_a?(Prism::BlockArgumentNode)
             found << literal_name(passed.expression)
           end
 
-          receiver = node.receiver
           next if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
           next if receiver.is_a?(Prism::CallNode) && receiver.name == :new &&
                   (receiver.receiver.is_a?(Prism::ConstantReadNode) || receiver.receiver.is_a?(Prism::ConstantPathNode))
@@ -1627,7 +1654,11 @@ module Sigfactory
         family = @code.chain(controller.name)
         effects.all? do |(owner, filter), names|
           next true if filter && filter != method
-          (owner && !family.include?(owner)) || names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }
+          next true if owner && !family.include?(owner)
+          # A custom params can return self, making even params.delete
+          # a call to a controller method.
+          next false if names.include?(:params) && (@code.find(controller.name, :params) || @modules.key?(:params))
+          names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }
         end
       end
 

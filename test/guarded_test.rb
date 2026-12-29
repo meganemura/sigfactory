@@ -200,12 +200,18 @@ class GuardedTest < Minitest::Test
      "before_action { instance_exec(&CHECK) }", "set_callback(:process_action, :before) { @parcel = nil }"].each { refute held.(_1), _1 }
     refute held.("rate_limit", others: { "config/a.rb" => "ApplicationController.before_action { @parcel = nil }\n" })
     refute held.("rate_limit", typing: true)
+    assert held.("before_action { [].each(&:reset_parcel) }")
+    assert held.("before_action { params.delete(:id) }")
     controller = controller.with(callbacks: [*PARCELS_CONTROLLER.callbacks, controller.callbacks.last.with(method: "remember", conditional: true)])
     refute held.("before_action :remember, if: -> { reset_parcel; false }")
     assert held.("before_action { Register.reset_parcel }")
     assert held.("before_action { Register.new.reset_parcel }")
     safe = "before_action :remember, if: -> { @parcel.present? }"
     assert held.(safe)
+    assert held.("before_action :remember, if: proc { true }")
+    refute held.("before_action :remember, if: proc { reset_parcel; false }")
+    assert held.("CHECK = -> { true }; before_action :remember, if: CHECK")
+    refute held.("CHECK = -> { reset_parcel; false }; before_action :remember, if: CHECK")
     assert held.("#{safe}; before_action :audit, if: :reset_parcel, only: :edit")
     assert held.(safe, others: { "vault.rb" => "module Vault; class ParcelsController < ApplicationController; before_action :remember, if: :reset_parcel; end; end" })
     ["AliasController ||= ParcelsController; class AliasController < ApplicationController", "Object.const_set(:AliasController, ParcelsController); class AliasController < ApplicationController",

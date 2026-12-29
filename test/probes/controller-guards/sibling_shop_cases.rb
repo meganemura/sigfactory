@@ -6,6 +6,11 @@ SHOP = {
       class LedgerController < ActionController::Base
         before_action :count, if: :reset
         before_action :load_total
+        CHECK = -> { true }
+        before_action :log, if: CHECK
+        before_action :track, if: proc { true }
+        before_action { params.delete(:id) }
+        before_action { [].each(&:reset) }
         before_action :audit, if: :audit_enabled?
         before_action :refresh, only: :edit, if: :reset
         def edit = head :ok
@@ -17,6 +22,9 @@ SHOP = {
         end
         def total = @total
         private
+        def log = nil
+        def track = nil
+        def delete(id) = @total = nil
         def load_total = @total = 7
         def reset = @total = nil
         def audit_enabled? = true
