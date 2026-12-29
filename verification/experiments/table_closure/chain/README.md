@@ -3007,3 +3007,27 @@ Both restricted optima equal the unrestricted prefix gains, 918 and
 decisions unavoidable for a nested pair of optimal-prefix and
 threshold selections. The direct-choice tie breaker also attained
 both lower bounds on these data.
+
+### Best early gain with a shortest 40% deadline
+
+Run deadline.rb with the same four pairs. The first budget reaching
+1574 hits it exactly, so all plans meeting that deadline maximize gain
+there. Intersect and unite their decisions. A prefix from the intersection
+can precede every such plan, while any prefix compatible with even one
+plan must use only the union. Re-optimize on both sets at 393.
+
+| Reviews | Deadline | Intersection | Union | Best at 393 | Loss vs unrestricted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Individual | 1677 | 1641 | 1718 | 910 | 8 |
+| Shared | 1386 | 1294 | 1426 | 1012 | 7 |
+
+Both bounds coincide at 393. One early selection therefore achieves
+the best deadline-compatible gain without committing to a particular
+finish. This certifies nested sets at two budgets. It does not require
+that the intermediate gains be optimal or even monotone.
+
+For each budget from zero through 393 separately, optimizing on the
+intersection matches optimizing on the union in both models. Comparing
+one finish against the union through the deadline gives no open budgets
+under individual pricing. Shared pricing leaves 664 budgets with a
+gap of one or two followers between those bounds.
