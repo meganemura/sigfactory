@@ -4186,3 +4186,24 @@ Six pairs survive. Deriving the result from the field gives
 1296 / 1024 / 262. Both have 343 base and 953 followers. Neither
 is adopted. Matching stop labels alone cannot distinguish multiple
 stores, so the single-store restriction matters.
+
+### Indirect entries for parameters without a visible call
+
+Run indirect_entries.rb. Match names in the app Ruby input to the
+271 parameters with a direct no_visible_call stop. Prioritize literal
+method references, dynamic sends, symbol blocks, selected callback
+registration forms and remaining positional symbols, in that order.
+No literal method reference or dynamic send matched.
+
+| Candidate | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Union | 13 | 1311 | 1039 | 269 |
+| Other positional symbol | 10 | 1308 | 1036 | 267 |
+| Symbol block | 2 | 1298 | 1026 | 264 |
+| Callback | 1 | 1297 | 1025 | 262 |
+
+These are free grants to entire parameter rows. A symbol may just
+be a cache key. A symbol block takes its receiver from the first
+yielded value, so a single yield need not supply any method argument.
+Computed names and unrecognized registration APIs remain outside this
+screen. Defer all groups.
