@@ -52,8 +52,8 @@ That holds only while such a class answers no move itself. So every type here st
 ## Taken for granted
 
 Each ActiveSupport::TimeWithZone used for a move must hold a time zone.
-The contract checks for writes to `@time_zone` alongside `@time` and `@utc`.
-Construction still requires a premise. With a supplied period, Rails 8.1.4.1
+This assumption covers construction and later writes to `@time_zone`.
+With a supplied period, Rails 8.1.4.1
 can read and print a value with no zone. Adding seconds then gives a plain Time.
 
 ```ruby

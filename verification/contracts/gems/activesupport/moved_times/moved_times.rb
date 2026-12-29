@@ -242,7 +242,7 @@ module Contracts
       [name, *(name == "+" ? %w[since in] : [])].each do |each|
         gives "#{ZONED}##{each}", "#{takes} -> ::#{ZONED}", by: [*["#{ZONED}##{name}", ("#{ZONED}#+" if name == "ago")].compact, *MADE, *HELD, *MOVED, *ZONES],
           calls: [*HELD, *MADE.drop(1)], core: ["#{ZONED}#since", "Time::<<self#utc", "Time#+", "Time#in_time_zone", "Time#advance", "Time#since", "Time#change", *NEW].uniq.drop(name == "ago" ? 0 : 1),
-          core_as: { **(name == "ago" ? { "#{ZONED}#since" => "#{ZONED}#+" } : {}), **CORE_AS.slice("Time#+", "Time#in_time_zone") }, makes: [ZONED], variables: %w[@time @utc @time_zone],
+          core_as: { **(name == "ago" ? { "#{ZONED}#since" => "#{ZONED}#+" } : {}), **CORE_AS.slice("Time#+", "Time#in_time_zone") }, makes: [ZONED], variables: %w[@time @utc],
           closed: true, library_value: true, expands: "zoned_times", **(each == name ? {} : { alias_of: name })
       end
     end
@@ -255,7 +255,7 @@ module Contracts
     gives ZONES.first, PUT, by: [*ZONES, *FOUND], calls: ZONES.drop(1), core: ["Time::<<self#find_zone!", "Time::<<self#zone"], through: "Time::<<self#zone_default", makes: [ZONED],
       expands: "default_time_zone", closed: true, library_value: true
     gives "#{ZONED}#in_time_zone", PUT, by: ["#{ZONED}#in_time_zone", *HELD, *MADE, *ZONES, *FOUND].uniq, calls: [*HELD, *MADE.drop(1)],
-      core: ["Time::<<self#find_zone!", "Time::<<self#zone", "Time#in_time_zone", "Time#+"], core_as: CORE_AS.slice("Time#in_time_zone"), through: "Time::<<self#zone_default", makes: [ZONED], variables: %w[@time @utc @time_zone],
+      core: ["Time::<<self#find_zone!", "Time::<<self#zone", "Time#in_time_zone", "Time#+"], core_as: CORE_AS.slice("Time#in_time_zone"), through: "Time::<<self#zone_default", makes: [ZONED], variables: %w[@time @utc],
       expands: "default_time_zone", closed: true, library_value: true
 
     # The moves that a zoned time sends to its Time in method_missing. It
