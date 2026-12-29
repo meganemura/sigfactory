@@ -704,3 +704,32 @@ was five and six respectively. Omitting the enclosing owner inflated the
 qualified maximum to 15. These are lexical review groups only. Constant
 lookup, block self, arguments, overrides and different invocations can
 all invalidate a proposed shared result. No answer is added by grouping.
+
+### Cost of sharing implicit roots
+
+The receiver report also runs a structural counterfactual on the same
+residual sites. Charge one decision per selected lexical family and
+grant every downstream continuation for free. An old forced target is
+released only when every stopped edge is covered. Existing dependencies
+remain. This does not assert that any common type exists.
+
+Of 205 implicit uses, 190 lacked arguments and blocks. Buying all 130
+families released 130 targets. Buying all 24 multi-target families
+released 52. Restricting those to different first message names selected
+12 and released 22. The optimum buys 21 families covering 61 uses and
+releases 51 targets, saving 30 decisions (11, 7, 8, 4 across the panel).
+The structural minimum under these grants is 3,282. The extra 21 root
+decisions are included. There are no new typed answers.
+
+Dropping a single-target family cannot hurt net savings. For the rest,
+enumerate subsets separately per application (at most eight families
+each here). The release count less charges bounds savings from above
+because the original forced set already breaks all cycles. Recomputing
+the cut on the selected projection attains that bound. Enumeration is
+exponential in the number of shared families.
+
+Family.intersect needs a common tag and a witness at every site to
+collect necessary conditions. Family.transfer uses the common tag and
+a separately verified continuation contract at each site. Family.varying
+shows why separate witnesses are insufficient. Family.dropSingle checks
+the cost inequality used in pruning.
