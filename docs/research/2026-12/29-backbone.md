@@ -1173,3 +1173,64 @@ Next, allow the result label itself to change during the callback.
 Can a summary that preserves the state transition and both separate
 label sets still miss a fixed post-call type? Compare with the full
 joint transition and widen one omitted outcome at a time.
+
+## What if a callback can change the type as well as the state?
+
+Use a synthetic binary state and two labels coded 0 (String) and
+1 (Integer). A transition row (x,t,y,u) records the state and label
+before and after the call. For this experiment fix the two surviving
+guards at x = t and y = u. Count one post-call label per relation.
+
+```sh
+ruby "$b/changing_labels.rb"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Filter unary domains on both guards and the complete transition table
+until stable. Independently enumerate all combinations of surviving
+pre and post pairs. A label u is possible exactly when some row
+(x,x,u,u) exists. For each extra, test every omitted transition singly.
+A new row destroys fixation exactly when it passes both guards and
+ends with the excluded label.
+
+| Family | a Unary closure | b Extra | c Alternative | d Empty | Cut |
+|---|---:|---:|---:|---:|---:|
+| All binary relations | 1016 | 23560 | 36864 | 4096 | 0 |
+| Total functions, subset | 46 | 114 | 32 | 64 | 0 |
+
+Of the 23,560 extras, 15,752 admit a surviving change of type.
+Across the extras, 154,000 single-row extensions preserve fixation
+and 47,120 destroy it. Each extra has two destructive extensions,
+one per pre-state. Forward propagation that retains each entire input
+pair, looks up its reachable output pairs, then filters the second
+guard matches all answers (24576,0,36864,4096). Unary closure loses
+the joint support needed by the two guards.
+
+### How much information is missing from separate tables?
+
+Rejoin the transition projections before checking either guard.
+Storing state transitions and the two individual label sets admits
+a spurious alternative for every extra and 184 forward singletons.
+Storing all six two-column projections still loses 15,168 extras.
+Even all four three-column projections lose 2,688.
+
+A smallest example has rows 0111, 1011, 1101, 1110 and 1100.
+Only 1100 survives. Adding 1111 admits Integer without changing
+any three-column projection. Each of the first four rows covers a
+different projection of 1111. Any missing binary row reconstructed
+from all triples needs its four one-coordinate neighbors. If it
+would pass both guards, every such neighbor fails one guard, so
+another row is needed for a nonempty original answer. Exhaustion
+through four rows confirms the lower bound.
+
+For a deterministic callback, storing (x,t,y) and (x,t,u) suffices.
+Their common input uniquely determines both outputs. All 256 total
+functions passed this check. Even in this subset all pair projections
+lose 26 fixed results. These counts concern the finite model only.
+Ordinary deterministic code need not be deterministic on two abstract
+input labels. Hidden object state can distinguish executions.
+
+Next, test how much weaker than determinism the condition can be.
+Compare independently recombined output pairs per input with the
+feasible pairs after the second guard. Can a nonrectangular relation
+still preserve every possible post-call type for this guard?
