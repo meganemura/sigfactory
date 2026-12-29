@@ -6112,3 +6112,15 @@ name. Competing entries lack locations for 83, carry other external
 paths for 79, internal paths for 25 and original-name mismatches for
 33. Hidden inherited entries affect 10 (overlapping). Only five have external paths alone. Reading more
 files cannot discharge the 83 missing locations. Keep all unknowns.
+
+### 326. Argument filtering ceiling with the current definition table
+
+Run argument_ceiling.rb with eager triples. Even if every source-backed
+competitor could be rejected by argument shape, zero-location entries
+lack signatures in this table. For each target take the maximum count
+of such owner-side entries across its requested names. At least two
+remain for 69/66/24, one for 14/13/4, zero for 8/8/5. Hidden markers
+do not count. Therefore at most 22 targets could reach at most one
+entry per name and at most eight could retain a unique source-backed
+candidate by this filter alone. This counts owner entries, not distinct
+native implementations. No credit. Defer argument-only filtering.
