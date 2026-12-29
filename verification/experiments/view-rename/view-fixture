@@ -1,0 +1,77 @@
+set -eu
+source /ren/env
+mkdir -p /tmp/model/sig
+cd /tmp/model
+cat > Steepfile <<'RUBY'
+target :app do
+ signature "sig"
+ check "model.rb"
+end
+RUBY
+cat >model.rb <<'RUBY'
+module ActionView
+  module Helpers
+    module Sample
+      def render_label
+        "test"
+      end
+    end
+    include Sample
+  end
+  class Base
+    include Helpers
+  end
+  class TestCase
+    include Helpers
+  end
+end
+module Example
+  def badge
+    render_label
+  end
+end
+class Screen < ActionView::Base
+  include Example
+end
+class ExampleTest < ActionView::TestCase
+  include Example
+end
+raise unless ExampleTest.new.badge == Screen.new.badge
+RUBY
+ruby model.rb
+cat >sig/original.rbs <<'RBS'
+module ActionView
+  module Helpers
+    module Sample
+      def render_label: () -> String
+    end
+    include Sample
+  end
+  class Base
+    include Helpers
+  end
+  class TestCase
+    include Helpers
+  end
+end
+module Example : ::ActionView::Base
+  def badge: () -> String
+end
+class Screen < ActionView::Base
+  include Example
+end
+class ExampleTest < ActionView::TestCase
+  include Example
+end
+RBS
+for mode in original shared override;do
+ if test "$mode" = shared;then sed -i 's/module Example : ::ActionView::Base/module Example : ::Object, ::ActionView::Helpers/' sig/original.rbs;fi
+ if test "$mode" = override;then sed -i '/class TestCase/a\    def render_label: () -> Integer' sig/original.rbs;fi
+ if test "$mode" = override;then
+  sed -i "/class TestCase/a\    def render_label = 7" model.rb
+  sed -i "s/raise unless ExampleTest.new.badge == Screen.new.badge/raise unless ExampleTest.new.badge == 7 \&\& Screen.new.badge == \"test\"/" model.rb
+  ruby model.rb
+ fi
+ scarp check --format=json --calls --exact-joins > /tmp/$mode.json 2>/tmp/errors || test $? = 1
+done
+ruby -I/tydy/lib /ren/view-fixture.rb

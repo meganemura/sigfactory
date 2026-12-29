@@ -1,0 +1,13 @@
+--- a/lib/sigfactory/signatures.rb
++++ b/lib/sigfactory/signatures.rb
+@@ -7440,6 +7440,10 @@
+         else
+           self_type = @namespace.self_type && !@writer.declared.self_type?(@name) && known(@namespace.self_type.to_s, "self type")
+           view = self_type == "::#{VIEW}" && !view_lines.empty? ? "::#{@name}::_View" : nil
++          if self_type == "::#{VIEW}" && !@writer.record_of(@name) && !@writer.shared_of(@name) && File.readlines("/tmp/view-names", chomp: true).include?(@name)
++            File.open("/tmp/applied","a"){|f|f.puts @name}
++            return "#{head} : ::Object, ::ActionView::Helpers"
++          end
+           self_type ? "#{head} : #{[self_type, @writer.record_of(@name), @writer.shared_of(@name), view].compact.join(", ")}" : head
+         end
+       end

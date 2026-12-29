@@ -1,0 +1,9 @@
+set -eu
+source /ren/env
+export INDEX=$1
+test ! -e "/cache/paired$INDEX.json"
+test ! -e "/cache/rebuilt-$INDEX.log"
+tar xf /cache/auto.tar -C /tmp
+cp /tmp/checked/Steepfile /tmp/original-steep
+cd /tmp/checked
+ruby -I/tydy/lib /ren/paired.rb 2>"/cache/paired$INDEX.err"

@@ -1,0 +1,4 @@
+export GEM_PATH=/tydy/vendor/bundle/ruby/4.0.0:/runtime:$(gem env gempath)
+export PATH=/runtime/bin:$PATH SCARP_RBS_DIR=/runtime/gems/rbs-4.3.0
+export SCARP_GEM_PATH=$GEM_PATH BUNDLE_PATH__SYSTEM=true
+unset BUNDLE_PATH

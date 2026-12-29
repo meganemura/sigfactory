@@ -1,0 +1,17 @@
+set -eu
+source /ren/env
+tar xf /cache/auto.tar -C /tmp
+cd /tmp/checked
+ruby -e 'p generated:Dir["sig/sigfactory/_tests/**/*.rbs"].any?{|f|File.read(f).match?(/include (::)?Mocha::ObjectMethods\b/)},target:File.read("/tmp/compiled/Steepfile").include?("sigfactory_tests")'
+cp /tmp/compiled/Steepfile Steepfile
+if ! test -s /cache/auto-exact.json;then
+ scarp check --format=json --calls --exact-joins >/tmp/exact.json 2>/tmp/log || test $? = 1
+ ruby -rjson -e 'raise if JSON.parse(File.read("/tmp/exact.json")).fetch("files").empty?'
+ cp /tmp/exact.json /cache/auto-exact.json
+fi
+tar xf /cache/after.tar -C /tmp asked n
+if ! test -s /cache/auto-refs;then
+ BUNDLE_GEMFILE=/tydy/Gemfile bundle exec ruby -I/tydy/lib /tydy/exe/tydy refs --each /tmp/asked --root /tmp/checked --calls /cache/auto-exact.json --templates /tmp/compiled >/tmp/refs 2>/tmp/err || test -s /tmp/refs
+ cp /tmp/refs /cache/auto-refs
+fi
+ruby /ren/auto-review.rb

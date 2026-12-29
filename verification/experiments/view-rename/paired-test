@@ -1,0 +1,16 @@
+set -eu
+mkdir /tmp/review
+cd /pin
+tar --exclude=.git -cf - .|tar -xf - -C /tmp/review
+cd /tmp/review
+mkdir -p log tmp vendor
+ln -s /app/vendor/bundle vendor/bundle
+export BOOTSNAP_CACHE_DIR=/tmp/bootsnap
+export PARALLEL_WORKERS=1
+export TRIAL=$1
+tar xf /cache/verified$1.tar
+status=0
+bundle exec ruby -Itest /out/paired-test.rb >/tmp/report 2>/tmp/err || status=$?
+grep -E '^AUDIT ' /tmp/report || true
+grep -Eo '(LoadError|GemNotFound|FrozenError|NameError|ArgumentError|Bundler::[[:alpha:]]+|RuntimeError|NoMethodError|SQLite3::[A-Za-z]+)' /tmp/err|sort -u
+exit "$status"

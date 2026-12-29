@@ -1,0 +1,24 @@
+set -eu
+source /ren/env
+test ! -e /cache/scoped.log
+mkdir /tmp/base
+tar xf /cache/auto.tar -C /tmp/base checked
+cd /tmp/base/checked
+ruby -I/tydy/lib /ren/eligible.rb 2>/tmp/errors
+test -s /tmp/plan
+ruby -rjson -e 'ns=JSON.parse(File.read("/tmp/plan")).map{|_,_,ms|ms.fetch(0).split("#").first.delete_prefix("::")};File.write("/tmp/view-names",ns.sort.join("\n")+"\n")'
+cp -r /out/clean /tmp/checked
+cd /tmp/checked
+cp /app/.ruby-version .
+mkdir -p storage/db log tmp vendor
+cp /app/storage/db/test.sqlite3 storage/db/
+ln -s /app/vendor/bundle vendor/bundle
+ln -s /gems vendor/cache
+for d in app lib test;do diff -qr "$d" "/out/tests/checked/$d" >/dev/null;done
+echo >>config/sigfactory.rb
+echo 'Sigfactory.check_tests = true' >>config/sigfactory.rb
+unset BUNDLE_PATH__SYSTEM
+export BUNDLE_PATH=/app/vendor/bundle
+bash /driver checked /tmp/compiled >/cache/scoped.log 2>&1
+sort -u /tmp/applied | cmp /tmp/view-names -
+tar cf /cache/scoped.tar -C /tmp compiled checked plan

@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eu
+unset BUNDLE_PATH__SYSTEM
+export BUNDLE_PATH=/app/vendor/bundle
+cmp -s Steepfile /tmp/compiled/Steepfile || exit 4
+cp /tmp/original-steep Steepfile
+bash /driver checked /tmp/compiled >"/cache/rebuilt-$INDEX.log" 2>&1
+cp /tmp/compiled/Steepfile Steepfile
+tar cf "/cache/rebuilt-$INDEX.tar" -C /tmp compiled -C "$PWD" sig Steepfile

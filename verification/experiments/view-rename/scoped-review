@@ -1,0 +1,9 @@
+set -eu
+source /ren/env
+mkdir /tmp/base
+tar xf /cache/auto.tar -C /tmp/base
+tar xf /cache/scoped.tar -C /tmp
+cd /tmp/checked
+for folder in app lib test config;do diff -qr "$folder" "/tmp/base/checked/$folder" >/dev/null;done
+cmp -s /tmp/base/compiled/Steepfile /tmp/compiled/Steepfile
+ruby /ren/scoped-review.rb
