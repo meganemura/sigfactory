@@ -3226,3 +3226,37 @@ This trial does not change the separate round 17 finder screen.
 Next inspect the 38 dispatch blockers, testing whether the receiver
 can have several known classes with distinct normal return labels
 and whether downstream demands discriminate between those labels.
+
+### Round 19 — Finite receiver dispatch
+
+Run `ruby verification/experiments/keystone_backbone/dispatch_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Use the common three premises plus direct instance lookup for each
+known receiver class. The sensitivity run adds ordinary finder
+outcomes as in round 17. Union the normal result sets only when
+every target has a finite summary. Unknown targets keep the full
+domain including both outside labels. Revisit until no new rows close.
+
+The 38 sites with dispatch as sole blocker trace to 16 field,
+11 parameter and 11 result origins. Twelve have some same-name
+application definition per blocked send and only one has any finite
+such choice for each. Neither test establishes receiver identity.
+Four have all receiver domains bounded, one with multiple labels.
+Finder contracts raise these to five and two respectively. Three
+sites need Array compact or present? semantics. The remaining two
+involve a database or user together with nil. No complete set of
+direct application summaries covers any of the five.
+
+Across all 4,042 slots, 183 unresolved rows directly contain such
+sends. Seven have bounded receivers for every unresolved send,
+eight with finder contracts. Only one and two respectively have a
+receiver choice. No new finite row. Dispatch links alone have no
+seeds and leave 4,042 alternatives. F and combined each give
+(282,0,3760,0), or (290,0,3752,0) with finder contracts. No cutoff.
+No newly bounded inputs for downstream exclusion. A control with
+two implementations returning an integer and nil admits conditional
+selection by a required round call. Making one implementation opaque
+restores ambiguity. No verified gain.
+
+Defer this sub-ten mechanism. Round 20 should review progress and
+classify the 33 absent-source sites, checking how many represent
+reads with no modeled write rather than independent unknown inputs.
