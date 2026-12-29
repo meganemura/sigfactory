@@ -2911,3 +2911,22 @@ targets, exactly the observed shortfall from 1600. With zero allowance
 both sequences reach 1574 three decisions after the exact optimum.
 Choosing 20 improves the early budget but delays the threshold.
 These remain conditional structural predictions.
+
+### Exact curves without directly choosing protected targets
+
+Run protected_hull.rb with the four pairs. Filter out proofs requiring
+a protected choice. For each component find the upper concave hull of
+its exact budget curve, checking that selected vertex witnesses nest.
+Merge the successive differences by decreasing slope and use immediate
+gain within each batch. Nesting is checked on these data only. At each
+batch boundary a common slope supports the component choices, and the
+combined gain is checked against the restricted optimum.
+
+| Reviews | Restricted at 393 | Ordered at 393 | Restricted and ordered first 1574 | Optimal boundaries | Worst gap to restricted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Individual | 910 | 909 | 1680 | 710 | 17 |
+| Shared | 1012 | 1012 | 1387 | 693 | 15 |
+
+The previous protected adaptive order already met the individual upper
+bound at 393. The hull order saves two decisions at the shared threshold
+but loses one follower at the individual budget. Both orders reach 1600.
