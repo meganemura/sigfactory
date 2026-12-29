@@ -1392,3 +1392,21 @@ subject to agreement. Their barriers include five receiver, three
 external call, three missing input and two complex store incidences.
 No new labels follow from matching alone. Binding.exactInputs still
 requires every supplied and omitted case, including other call sites.
+
+### First recorded destination for outside field arguments
+
+Run chain/field_lookup.rb with the same roots. Search the instance
+or singleton chain in order, stopping at any missing table. The model
+for new assumes ordinary construction and looks up initialize. Match
+local paths only against a prebuilt index of Ruby files inside the
+source root. Require one definition in that file with matching owner,
+name, first line and actual binding. Do not execute the sources.
+
+Of 118 field arguments outside the original definition index, seven
+resolve to three indexed inherited formals. Another 17 resolve to four
+formals outside the original input scope. Keep those four separate.
+82 have gem locations, two have unmatched application locations, one
+has a different source location and nine have no usable location or
+entry. FieldLookup.before proves that success skips only known absences.
+The recorded chain, constant identity and complete caller coverage
+remain assumptions. A matching argument alone supplies no signature.
