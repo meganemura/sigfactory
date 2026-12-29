@@ -4337,25 +4337,34 @@ module Sigfactory
       # : () -> Array[String]
       def record_methods: () -> Array[String]
 
-      # Whether the signature that a person wrote for new says what []
-      # takes too. Ruby gives the class both names for one function, so a
-      # value that new refuses is as wrong in `Book[title: 42]`, unless a
-      # text gives the class one of the two (OwnBrackets) or a module may.
+      # The types that the signature a person wrote for new gives the
+      # arguments, by position and by keyword. Ruby gives the class [] and
+      # new for one function, so an argument that new refuses is as wrong
+      # in `Book[title: 42]`, unless a text gives the class one of the two
+      # or a class below it has its own (OwnBrackets). Only the types of
+      # the arguments go over: how many [] takes, that it is public, and
+      # that it gives an object of its receiver stay Ruby's.
       # @rbs record: Facts::Record
-      # : (Facts::Record) -> bool
-      def brackets_as_new?: (Facts::Record) -> bool
+      # : (Facts::Record) -> [Array[String], Hash[String, String]]?
+      def written_constructor: (Facts::Record) -> [ Array[String], Hash[String, String] ]?
 
+      # The parameters of new and [], with the types that places and
+      # keywords give the members.
       # @rbs record: Facts::Record
-      # : (Facts::Record) -> Array[String]
-      def constructors: (Facts::Record) -> Array[String]
+      # @rbs places: Array[String]
+      # @rbs keywords: Hash[String, String]
+      # : (Facts::Record, ?Array[String], ?Hash[String, String]) -> Array[String]
+      def constructors: (Facts::Record, ?Array[String], ?Hash[String, String]) -> Array[String]
 
       # Data's new hands its positions to initialize as keywords, in the
       # order of the members, so an initialize of its own decides which
       # positions are required and how many there can be.
       # @rbs record: Facts::Record
       # @rbs initialize: Facts::Method
-      # : (Facts::Record, Facts::Method) -> Array[String]
-      def data_constructors: (Facts::Record, Facts::Method) -> Array[String]
+      # @rbs by_place: Hash[String, String]
+      # @rbs types: Hash[String, String]
+      # : (Facts::Record, Facts::Method, Hash[String, String], Hash[String, String]) -> Array[String]
+      def data_constructors: (Facts::Record, Facts::Method, Hash[String, String], Hash[String, String]) -> Array[String]
 
       # @rbs name: String
       # : (String) -> String?

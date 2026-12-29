@@ -2,12 +2,12 @@
 
 module Sigfactory
   # Whether `Book[...]` of a class that Data.define or Struct.new makes is
-  # still the method Ruby gave it, which takes what `Book.new(...)` takes:
-  # Ruby defines both names with one function. A signature written for new
-  # then holds for []. Pure: texts in, an answer out. It lists what is
-  # known to leave the two alone, and any other text that may define one of
-  # the names says no. It knows Prism through the definitions, and nothing
-  # of Steep or files.
+  # still the method Ruby gave it, which hands its arguments on as
+  # `Book.new(...)` does: Ruby defines both names with one function. What a
+  # signature says of the arguments of new then holds for []. Pure: texts
+  # in, an answer out. It lists what is known to leave the two alone, and
+  # any other text that may define one of the names says no. It knows Prism
+  # through the definitions, and nothing of Steep or files.
   module OwnBrackets
     # The two names of the function.
     NAMES: Array[String]
@@ -16,11 +16,18 @@ module Sigfactory
     ABOVE: Array[String]
 
     # The last names of the classes that the texts give one of the two
-    # methods on the class itself, or nil where some text may give one to
-    # any class.
+    # methods on the class itself, and of those with a class below, which
+    # answers [] with an initialize of its own. nil where some text may
+    # give any class one of the two.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[String]?
     def self.taken: (Hash[String, String]) -> Set[String]?
+
+    # The last names of the constants that a class of the texts may inherit
+    # from, nil where a text makes a class below a value it does not name.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]?
+    def self.inherited: (Hash[String, String]) -> Set[String]?
 
     # The last names that the texts open as a class and never as a module.
     # @rbs texts: Hash[String, String]

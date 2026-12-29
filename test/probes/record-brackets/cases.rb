@@ -14,5 +14,5 @@ CASES = [
   case_of.("brackets in a later body", "Book = Data.define(:title)\nclass Book\n  class << self\n    def [](title) = title\n  end\nend\n"),
   case_of.("brackets on another name of the class", "Book = Data.define(:title)\nOther = Book\ndef Other.[](title) = title\n"),
   case_of.("brackets from a module put ahead", "module Raw\n  def [](title) = title\nend\nBook = Data.define(:title)\nBook.singleton_class.prepend(Raw)\n"),
-  case_of.("brackets from a module of a subclass", "module Raw\n  def [](title) = title\nend\nclass Book < Data.define(:title)\n  extend Raw\nend\n")
+  case_of.("brackets from a module of a class below", "module Raw\n  def [](title) = title\nend\nclass Book < Data.define(:title)\n  extend Raw\nend\n")
 ]

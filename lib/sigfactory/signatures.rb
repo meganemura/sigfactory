@@ -8381,11 +8381,11 @@ module Sigfactory
             "def #{spelled}: #{parameters} #{BLOCK} -> untyped"
           end
         end
-        overloads = constructors(record).map { "#{_1} #{BLOCK} -> instance" }
         constructors = %w[new []].filter_map do |name|
           next if defines?(true, name) || declared?(:singleton, name)
-          next "alias self.[] self.new" if name == "[]" && brackets_as_new?(record)
 
+          places, keywords = written_constructor(record) if name == "[]"
+          overloads = constructors(record, places || [], keywords || {}).map { "#{_1} #{BLOCK} -> instance" }
           head = "def self.#{Signatures.method_name(name)}:"
           "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{" " * (head.size - 1)}| #{_1}" }.join}"
         end
@@ -8393,34 +8393,47 @@ module Sigfactory
         readers + constructors + (record.kind == "data" && !defines?(true, "members") && !declared?(:singleton, "members") ? ["def self.members: () -> ::Array[::Symbol]"] : [])
       end
 
-      # Whether the signature that a person wrote for new says what []
-      # takes too. Ruby gives the class both names for one function, so a
-      # value that new refuses is as wrong in `Book[title: 42]`, unless a
-      # text gives the class one of the two (OwnBrackets) or a module may.
+      # The types that the signature a person wrote for new gives the
+      # arguments, by position and by keyword. Ruby gives the class [] and
+      # new for one function, so an argument that new refuses is as wrong
+      # in `Book[title: 42]`, unless a text gives the class one of the two
+      # or a class below it has its own (OwnBrackets). Only the types of
+      # the arguments go over: how many [] takes, that it is public, and
+      # that it gives an object of its receiver stay Ruby's.
       # @rbs record: Facts::Record
-      #: (Facts::Record) -> bool
-      def brackets_as_new?(record)
-        return false unless declared?(:singleton, "new") && !defines?(true, "new")
+      #: (Facts::Record) -> [Array[String], Hash[String, String]]?
+      def written_constructor(record)
+        return if defines?(true, "new") || !@namespace.extends.empty? || @namespace.superclass != (record.kind == "data" ? "Data" : "Struct")
 
-        taken = @writer.own_brackets or return false
-        @namespace.extends.empty? && @namespace.superclass == (record.kind == "data" ? "Data" : "Struct") && !taken.include?(@name.split("::").last.to_s)
+        taken = @writer.own_brackets
+        return if taken.nil? || taken.include?(@name.split("::").last.to_s)
+
+        initialize = @namespace.defined_methods.find { !_1.singleton && _1.name == "initialize" }
+        return if initialize && (record.kind == "struct" || initialize.parameters.any? { %w[rest keyrest].include?(_1.kind) })
+
+        @writer.declared.constructor(@name, ->(name) { known?(name) })
       end
 
+      # The parameters of new and [], with the types that places and
+      # keywords give the members.
       # @rbs record: Facts::Record
-      #: (Facts::Record) -> Array[String]
-      def constructors(record)
+      # @rbs places: Array[String]
+      # @rbs keywords: Hash[String, String]
+      #: (Facts::Record, ?Array[String], ?Hash[String, String]) -> Array[String]
+      def constructors(record, places = [], keywords = {})
+        by_place = record.fields.zip(places).to_h.compact #: Hash[String, String]
         initialize = @namespace.defined_methods.find { !_1.singleton && _1.name == "initialize" }
         if record.kind == "struct"
           return [Signatures.parameters(initialize.parameters)] if initialize
 
-          positional = Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "opt", name: _1) })
-          keywords = Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "key", name: _1) })
-          return { true => [keywords], false => [positional] }.fetch(record.keyword_init) { [positional, keywords] }.uniq
+          positional = Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "opt", name: _1) }, types: by_place)
+          named = Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "key", name: _1) }, types: keywords)
+          return { true => [named], false => [positional] }.fetch(record.keyword_init) { [positional, named] }.uniq
         end
-        return data_constructors(record, initialize) if initialize
+        return data_constructors(record, initialize, by_place, keywords) if initialize
 
-        [Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "req", name: _1) }),
-         Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "keyreq", name: _1) })].uniq
+        [Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "req", name: _1) }, types: by_place),
+         Signatures.parameters(record.fields.map { Facts::Parameter.new(kind: "keyreq", name: _1) }, types: keywords)].uniq
       end
 
       # Data's new hands its positions to initialize as keywords, in the
@@ -8428,8 +8441,10 @@ module Sigfactory
       # positions are required and how many there can be.
       # @rbs record: Facts::Record
       # @rbs initialize: Facts::Method
-      #: (Facts::Record, Facts::Method) -> Array[String]
-      def data_constructors(record, initialize)
+      # @rbs by_place: Hash[String, String]
+      # @rbs types: Hash[String, String]
+      #: (Facts::Record, Facts::Method, Hash[String, String], Hash[String, String]) -> Array[String]
+      def data_constructors(record, initialize, by_place, types)
         keywords = initialize.parameters.reject { _1.kind == "block" || _1.kind == "nokey" }
         return ["(*untyped, **untyped)"] unless keywords.all? { %w[keyreq key keyrest].include?(_1.kind) }
 
@@ -8438,7 +8453,7 @@ module Sigfactory
         taken = record.fields.take_while { any || kinds.key?(_1) }
         required = taken.rindex { kinds[_1] == "keyreq" }
         positional = taken.each_with_index.map { |member, index| Facts::Parameter.new(kind: required && index <= required ? "req" : "opt", name: member) }
-        [Signatures.parameters(positional), Signatures.parameters(initialize.parameters)].uniq
+        [Signatures.parameters(positional, types: by_place), Signatures.parameters(initialize.parameters, types:)].uniq
       end
 
       # @rbs name: String
