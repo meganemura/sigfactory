@@ -1499,7 +1499,7 @@ module CheckHand
     end
   end
 
-  # Keep positional arguments in order. RSpec matches keyword hashes
+  # Keep positional arguments in order. Match keyword hashes
   # by key. Reject duplicate keys, implicit values and splats.
   def stub_inputs(nodes)
     nodes.map do |node|
@@ -1905,8 +1905,8 @@ module CheckHand
         expected = nil
         if entry.is_a?(Prism::CallNode) && entry.name == :with
           next if entry.block || entry.safe_navigation?
-          expected = entry.arguments&.arguments
-          next unless expected && expected.all? { stub_literal?(_1) }
+          next unless entry.arguments
+          expected = stub_inputs(entry.arguments.arguments) or next
 
           entry = entry.receiver
         end
@@ -1941,9 +1941,8 @@ module CheckHand
           end
         end
         next unless read.is_a?(Prism::CallNode) && read.receiver
-        given = read.arguments&.arguments || []
-        next unless given.all? { stub_literal?(_1) }
-        next if expected && stub_inputs(expected) != stub_inputs(given)
+        given = stub_inputs(read.arguments&.arguments || []) or next
+        next if expected && expected != given
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
         next unless entry.receiver&.slice == read.receiver.slice
         names = entry.arguments&.arguments

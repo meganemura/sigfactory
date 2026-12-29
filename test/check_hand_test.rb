@@ -734,6 +734,14 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call(keyed.sub("16", "number"), calls)
     assert_empty review.call(keyed.sub("0x10", "number"), calls)
     assert_empty review.call(keyed.sub(".returns", " { false }.returns"), calls)
+    keywords = source.sub(".returns", ".with(tag: 'box', count: 1).returns")
+                     .sub("Parcel.label", 'Parcel.label(count: 1, tag: "box")')
+    assert_equal 1, review.call(keywords, calls).size
+    assert_empty review.call(keywords.sub('"box"', ':box'), calls)
+    assert_empty review.call(keywords.sub("count: 1", "count: 2"), calls)
+    assert_empty review.call(keywords.sub("count: 1", "**options"), calls)
+    assert_empty review.call(keywords.gsub("count: 1", "count: lookup"), calls)
+    assert_empty review.call(keywords.sub('"box"', '"box", **options'), calls)
     expectation = keyed.sub("stubs(:label)", "expects(:label).once")
     expected_calls = calls.map do |row|
       next row unless row["method_name"] == "stubs"
