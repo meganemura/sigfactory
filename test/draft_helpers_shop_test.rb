@@ -163,14 +163,25 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:status).and_return("paid")
               ParcelProbe.status
             end
+            it "replaces an instance method on the constructed class" do
+              parcel = ParcelProbe.new
+              allow_any_instance_of(ParcelProbe).to receive(:label).and_return(nil)
+              parcel.label
+            end
+            it "accepts the promised instance result" do
+              parcel = ParcelProbe.new
+              allow_any_instance_of(ParcelProbe).to receive(:label).and_return("paid")
+              parcel.label
+            end
           end
         SPEC
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 3, findings.size, findings.join
+        assert_equal 4, findings.size, findings.join
         assert_match(/Review ::ParcelProbe\.status.*nil.*String/, findings.first)
         assert_match(/Review ::ParcelProbe#label.*nil.*String/, findings[1])
-        assert_match(/parcel_probe_spec\.rb:18: Review ::ParcelProbe\.status.*nil/, findings.last)
+        assert_match(/parcel_probe_spec\.rb:18: Review ::ParcelProbe\.status.*nil/, findings[2])
+        assert_match(/parcel_probe_spec\.rb:28: Review ::ParcelProbe#label.*nil/, findings.last)
       end
     end
   end

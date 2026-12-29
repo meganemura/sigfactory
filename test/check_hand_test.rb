@@ -426,6 +426,26 @@ class CheckHandTest < Minitest::Test
     assert_nil inputs.call("tag(key: lookup)")
   end
 
+  def test_any_instance_requires_the_constructed_class_and_rspec_declaration
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def label: () -> String\nend\n" }
+    claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), {})
+    row = ->(name) { [{ "kind" => "typed", "method_decls" => [name] }] }
+    sites = {
+      [2, 0, "allow_any_instance_of"] => row.call("::RSpec::Mocks::ExampleMethods#allow_any_instance_of"),
+      [2, 33, "receive"] => row.call("::RSpec::Mocks::ExampleMethods#receive"),
+      [3, 0, "label"] => row.call("::Parcel#label")
+    }
+    review = lambda do |owner|
+      source = "item = Parcel.new\nallow_any_instance_of(#{owner}).to receive(:label).and_return(nil)\nitem.label"
+      local, setup, read = Prism.parse(source).value.statements.body
+      CheckHand.stub_review("spec/parcel_spec.rb", setup, read, claims, sites, local, [])
+    end
+    assert_match(/Review ::Parcel#label/, review.call("Parcel"))
+    assert_nil review.call("Vendor")
+    sites.delete([2, 0, "allow_any_instance_of"])
+    assert_nil review.call("Parcel")
+  end
+
   def test_grouped_replacements_require_unique_literal_names_and_confirmed_declarations
     hand = { "sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n" }
     claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
