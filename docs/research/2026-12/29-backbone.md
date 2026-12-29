@@ -421,3 +421,62 @@ neither termination nor reachability of a normal result.
 Next, split the 13 block-return methods by the missing evidence on
 their explicit exits and tails. Can the existing closed graph supply
 both labels when one expression is a nonliteral call?
+
+## Do unresolved calls hide agreement at block returns?
+
+Keep the 13 methods containing a return inside a block. Query each
+exit expression separately against the frozen Chain::Exits closure.
+Do not feed probe answers back. Compare exact labels with the graph's
+existing convention that true and false together inhabit bool.
+
+```sh
+ruby -Ilib "$b/exit_inputs.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Of 28 explicit exit alternatives, ten had labels, including bare or
+implicit nil. Twelve depended on unresolved method results, five on
+external calls and one on an unknown receiver. No nonliteral call
+was resolved. Five methods had complete explicit labels. Four of
+these lacked a tail label. Eight lacked both complete explicit and
+complete tail information. Five tails involved block calls.
+
+| Observation across 13 methods | a Forward | b Extra | c Alternative | d Empty or cut |
+|---|---:|---:|---:|---:|
+| Exact literal label | 0 | 0 | 13 | 0 |
+| Boolean type, original closures | 0 | 1 | 12 | 0 |
+| Boolean type, replay with all five exits for the candidate | 1 | 0 | 12 | 0 |
+| Boolean type, add an arbitrary result exit | 0 | 0 | 13 | 0 |
+
+The only complete method has four literal explicit returns and one
+literal tail. Both truth values occur in the projection. Neither
+original closure supplied a type. Chain::Exits recorded hidden_return.
+The previous exact-label measurement therefore missed an invariant
+at the type level. This revises the interpretation of the earlier
+zero while retaining its exact-label count.
+
+For a nonempty set of feasible exits E with outcome sets V(e), bool
+is fixed under the Boolean projection exactly when every outcome in
+their union is true or false. A different outcome supplies a witness
+against bool. Conversely either truth value projects to bool. Check
+nonemptiness of the union separately. This argument is conditional on
+the listed labels representing all normal returns.
+
+Cross six possible callback labels with five exit indices and six
+result candidates. The literal equality at the chosen exit leaves
+30 models. Excluding bool leaves zero. Adding one opaque exit admits
+nil. Shop controls replace a return with an Integer, nil or an unknown
+call, or leave an implicit nil branch. Each destroys agreement.
+A closed Boolean helper instead preserves it.
+
+A forward join supplied with the five labels also decides bool. The
+observed gain comes from representing the missing exits. It gives
+no evidence of an advantage over propagation with the same explicit
+join. The model allows unreachable exits and assumes correct method
+identity, return scope and ordinary control. It proves neither normal
+termination nor the existence of both truth values in execution.
+
+Next, on the same explicit relations, can correlations between guards
+and return values exclude a non-Boolean path that an ordinary join
+retains? Compare stable local guards with intervening assignments and
+independent callback invocations.
