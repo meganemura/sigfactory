@@ -2612,8 +2612,8 @@ module Sigfactory
     # actions alone do not decide.
     # @rbs klass: untyped
     # @rbs kind: Symbol
-    # : (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
-    def self.action_callbacks: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    # : (untyped, Symbol, ?String?) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks: (untyped, Symbol, ?String?) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
 
     # Whether code of the app's can run on the controller once an action
     # has raised: a handler rescue_from names, or an around callback of the

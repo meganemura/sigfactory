@@ -135,7 +135,7 @@ module Sigfactory
       blocks = HeldBlocks.new([*files.values, *Assigned.run(others).values])
       after = [*files.values, *others.values].any? { _1.match?(AFTER) }
       asked = pages ? Rendered.new(variables, pages) : nil
-      nameless = typing ? nil : nameless([*files.values, *others.values], named)
+      nameless = typing ? nil : nameless(others.merge(files), controllers, code)
       notes = variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
@@ -533,17 +533,28 @@ module Sigfactory
     # the controller, nil for what the text does not show. A callback that is
     # no symbol may come from a macro that runs a supplied block or calls
     # a method on the controller, including its conditions and rate key.
-    # @rbs texts: Array[String]
-    #: (Array[String], Set[String]) -> Hash[[String?, String? | :block], Set[Symbol?]]
-    def self.nameless(texts, controllers)
-      effects = {} #: Hash[[String?, String? | :block], Set[Symbol?]]
+    #: (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]
+    def self.nameless(files, hosts, code)
+      texts = files.values
+      controllers = hosts.to_set(&:name)
+      effects = {} #: Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]
       # Walk each file in source order so a later reopening of the
       # same controller sees a preceding literal option. A mutable
       # list can have gained conditions since its assignment.
       options = {} #: Hash[String, Prism::Node?]
       registrations = Set.new #: Set[Integer]
       known = {} #: Hash[Symbol, bool]
-      known[:params] = !texts.any? { |text| text.include?("params") && text.include?("self") && controller_in_params?(Trees.parse(text).value) }
+      writers = Set.new #: Set[String?]
+      texts.each do |text|
+        next unless text.include?("params") && text.include?("self")
+
+        Trees.parse(text).value.statements.body.each do |statement|
+          next unless controller_in_params?(statement)
+
+          name = "::#{statement.constant_path.name}" if statement.is_a?(Prism::ClassNode) && statement.constant_path.is_a?(Prism::ConstantReadNode)
+          writers << (name if name && controllers.include?(name))
+        end
+      end
       separate = ->(name) { known.fetch(name) { known[name] = literal_receiver?(texts, name) } } #: ^(Symbol) -> bool
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
@@ -594,7 +605,13 @@ module Sigfactory
                      :block
                    end
                  end #: String? | :block
-        found = effects[[node.receiver ? nil : owner, method]] ||= Set.new
+        # A sibling's request is independent. A shared registration or
+        # a write in an ancestor or descendant may see the same request.
+        target = node.receiver ? nil : owner
+        known[:params] = writers.none? do |writer|
+          !writer || !target || code.chain(target).include?(writer) || code.chain(writer).include?(target)
+        end
+        found = effects[[target, method]] ||= Set.new
         [*node.arguments&.arguments, node.block].compact.each do |given|
           case given
           when Prism::SymbolNode, Prism::StringNode then next
@@ -627,9 +644,47 @@ module Sigfactory
           end
         end
       end
+      known[:params] = writers.empty?
+      # Prefer the actual predicates of a named callback to a guess
+      # from its registration. Include every block on an ambiguous line.
+      hosts.each do |host|
+        host.callbacks.each do |callback|
+          conditions = callback.conditions
+          next unless callback.method && conditions && !conditions.empty?
+
+          registered = Set.new #: Set[Symbol?]
+          conditions.each do |condition|
+            if condition.is_a?(String)
+              registered << condition.to_sym
+            else
+              predicate_effects(files[condition.path], condition.line, registered, separate)
+            end
+          end
+          effects[[host.name, callback]] = registered
+        end
+      end
       effects
     end
     private_class_method :nameless
+
+    #: (String?, Integer, Set[Symbol?], ^(Symbol) -> bool) -> void
+    def self.predicate_effects(text, line, registered, separate)
+      matched = false
+      if text
+        pending = [Trees.parse(text).value] #: Array[Prism::Node]
+        while (node = pending.pop)
+          next if node.location.start_line > line || node.location.end_line < line
+
+          if node.location.start_line == line && (node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::BlockNode))
+            in_callback(node, registered, separate)
+            matched = true
+          end
+          pending.concat(node.compact_child_nodes)
+        end
+      end
+      registered << nil unless matched
+    end
+    private_class_method :predicate_effects
 
     #: (Prism::Node) -> Prism::Node
     def self.option_body(node)
@@ -734,7 +789,12 @@ module Sigfactory
       when Prism::ArrayNode then node.elements.all? { callback_data?(_1) }
       when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && callback_data?(_1.key) && callback_data?(_1.value) }
       when Prism::CallNode
-        return false if node.block
+        if (block = node.block)
+          return false unless %i[map collect filter_map].include?(node.name) && !node.arguments && block.is_a?(Prism::BlockArgumentNode)
+
+          name = literal_name(block.expression)
+          return !name.nil? && DATA_READERS.include?(name) && callback_data?(node.receiver, separate)
+        end
 
         source = node.receiver
         return !separate.nil? && node.name == :params && !node.arguments && separate.call(:params) if !source || source.is_a?(Prism::SelfNode)
@@ -1245,7 +1305,7 @@ module Sigfactory
       # @rbs @ways_known: (^(String, Symbol, String) -> bool)?
       # @rbs @after: bool
       # @rbs @strays: Strays?
-      # @rbs @nameless: Hash[[String?, String? | :block], Set[Symbol?]]?
+      # @rbs @nameless: Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]?
       # @rbs @sets: Hash[[Integer, Array[String]], Array[String]]
       # @rbs @cleared: Hash[String, bool]?
       # @rbs @controllers: Array[Facts::Controller]
@@ -1274,7 +1334,7 @@ module Sigfactory
       attr_reader :open #: bool
 
 
-      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[String?, String? | :block], Set[Symbol?]]?) -> void
+      #: (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]?) -> void
       def initialize(code, modules, controllers, owner, name, seen: Set.new, written: Set.new, truths: Set.new, unwalked: Set.new, callbacks: Set.new, blocks: nil, outside: nil, replaceable: Set.new, made: ->(_, _) { false }, kin: nil, ways_known: nil, after: true, strays: nil, sets: {}, by_name: ->(_) { [] }, nameless: nil)
         @by_name = by_name
         @nameless = nameless
@@ -1473,10 +1533,10 @@ module Sigfactory
           next unless callback.runs?(action)
 
           # A condition can write even when the named callback never runs.
-          return nil if callback.conditional && @nameless && !harmless?(host, callback.method)
+          return nil if callback.conditional && @nameless && !harmless?(host, callback)
 
           method = callback.method
-          next if method.nil? && harmless?(host, callback.method)
+          next if method.nil? && harmless?(host, callback)
           return nil if method.nil?
 
           key = method.to_sym
@@ -1817,25 +1877,38 @@ module Sigfactory
         guarding = running.select { |callback| (method = callback.method) && answered?(controller, method) && ends_guarded?(controller.name, method.to_sym) }
         last = running.rindex { !_1.conditional && guarding.include?(_1) } or return false
         running.drop(last + 1).all? do |callback|
-          next false if callback.conditional && @nameless && !harmless?(controller, callback.method)
+          next false if callback.conditional && @nameless && !harmless?(controller, callback)
 
           method = callback.method
-          method ? guarding.include?(callback) || (answered?(controller, method) && !writes?(controller.name, method.to_sym)) : harmless?(controller, callback.method)
+          method ? guarding.include?(callback) || (answered?(controller, method) && !writes?(controller.name, method.to_sym)) : harmless?(controller, callback)
         end
       end
 
       # Whether no callback without a name can write the variable. No type
       # stands on this: the app's facts do not say which text a block is.
-      #: (Facts::Controller, String?) -> bool
-      def harmless?(controller, method)
+      #: (Facts::Controller, Facts::ActionCallback) -> bool
+      def harmless?(controller, callback)
+        method = callback.method
         effects = @nameless or return false
+        if (registered = effects[[controller.name, callback]])
+          return preserves?(controller, registered)
+        end
+
         family = @code.chain(controller.name)
         effects.all? do |(owner, filter), names|
+          next true if filter.is_a?(Facts::ActionCallback)
           next true if filter == :block ? method : filter && filter != method
           next true if owner && !family.include?(owner)
-          next false if names.any? { |name| name && REQUEST_READERS.include?(name) && (@code.find(controller.name, name) || @modules.key?(name)) }
-          names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }
+
+          preserves?(controller, names)
         end
+      end
+
+      #: (Facts::Controller, Set[Symbol?]) -> bool
+      def preserves?(controller, names)
+        return false if names.any? { |name| name && REQUEST_READERS.include?(name) && (@code.find(controller.name, name) || @modules.key?(name)) }
+
+        names.none? { _1.nil? || _1 == @name || writes?(controller.name, _1) }
       end
 
       # Whether the def that the classes' texts give the callback's name is the

@@ -7,6 +7,17 @@ require "sigfactory/reflect"
 
 # What Reflect decides from where a class is defined, without a booted app.
 class ReflectTest < Minitest::Test
+  def test_a_named_action_keeps_the_predicates_that_were_registered
+    check = -> { true }
+    callback = Struct.new(:kind, :filter).new(:before, :audit)
+    callback.instance_variable_set(:@if, [:enabled?, check])
+    host = Struct.new(:__callbacks).new({ process_action: [callback] })
+    read = -> { Sigfactory::Reflect.action_callbacks(host, :before, __dir__).first }
+    assert_equal ["enabled?", { path: File.basename(__FILE__), line: check.source_location.last }], read.call[:conditions]
+    callback.instance_variable_set(:@unless, [Object.new])
+    refute read.call.key?(:conditions)
+  end
+
   def test_a_name_in_a_reopened_test_class_waits_for_that_class
     deferred = %w[ActionDispatch::IntegrationTest ActionMailer::TestHelper]
     lookup = ->(path, *nesting) { Sigfactory::Reflect.test_reference?({ "path" => path, "nesting" => nesting }, deferred) }

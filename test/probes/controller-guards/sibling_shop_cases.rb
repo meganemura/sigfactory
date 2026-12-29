@@ -13,6 +13,10 @@ SHOP = {
         CHECKS = [:audit_enabled?]
         before_action :record, if: CHECKS
         before_action :review, if: CHECKS
+        active = -> { true }
+        before_action :report, if: active
+        OPTIONS = { if: :audit_enabled? }.freeze
+        before_action :publish, **OPTIONS
         before_action :notify, if: LedgerChecks::ACTIVE
         before_action :read, if: Proc.new { true }
         before_action :remember, if: (-> { true })
@@ -54,6 +58,8 @@ SHOP = {
         def clear = @total = nil
         def record = nil
         def review = nil
+        def report = nil
+        def publish = nil
         def notify = nil
         def read = nil
         def remember = nil

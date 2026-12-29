@@ -5931,7 +5931,7 @@ def self.check_scripts = @check_scripts
       AbstractController::Base.descendants.select { own?(_1, root) }.sort_by(&:name).map do |klass|
         actions = klass.abstract? ? [] : klass.action_methods.to_a.sort #: Array[String]
         { name: "::#{klass.name}", actions:,
-          callbacks: action_callbacks(klass, :before), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root), named: named_methods(klass) }
+          callbacks: action_callbacks(klass, :before, root), arounds: action_callbacks(klass, :around) { !library_callback?(klass, _1, root) }, defined: defined(klass, root), after_raise: after_raise?(klass, root), named: named_methods(klass) }
       end
     end
 
@@ -6584,8 +6584,8 @@ def self.check_scripts = @check_scripts
     # actions alone do not decide.
     # @rbs klass: untyped
     # @rbs kind: Symbol
-    #: (untyped, Symbol) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
-    def self.action_callbacks(klass, kind)
+    #: (untyped, Symbol, ?String?) ?{ (untyped) -> bool } -> Array[Hash[Symbol, untyped]]
+    def self.action_callbacks(klass, kind, root = nil)
       filter = defined?(AbstractController::Callbacks::ActionFilter) ? AbstractController::Callbacks::ActionFilter : nil #: Class?
       chain = klass.__callbacks[:process_action] or return []
       chain.filter_map do |callback|
@@ -6599,10 +6599,23 @@ def self.check_scripts = @check_scripts
         except, rest = unlesses.partition { filter ? _1.is_a?(filter) : false }
         # ActionFilter keeps its actions in this variable and gives no reader.
         names = ->(found) { found.instance_variable_get(:@actions).to_a.map(&:to_s).sort }
-        { method: callback.filter.is_a?(Symbol) ? callback.filter.to_s : nil,
+        # Resolve arrays, splats and shared options as Rails saw them,
+        # including any edits made before registration.
+        predicates = others + rest
+        conditions = if root && callback.filter.is_a?(Symbol) && !predicates.empty?
+                       predicates.filter_map do |predicate|
+                         case predicate
+                         when Symbol then predicate.to_s
+                         when Proc then place(predicate.source_location, root)
+                         end
+                       end
+                     end
+        row = { method: callback.filter.is_a?(Symbol) ? callback.filter.to_s : nil,
           only: only.empty? ? nil : names.(only.first),
           except: except.flat_map { names.(_1) }.uniq.sort,
-          conditional: !others.empty? || !rest.empty? || only.size > 1 }
+          conditional: !others.empty? || !rest.empty? || only.size > 1 } #: Hash[Symbol, untyped]
+        row[:conditions] = conditions if conditions && conditions.size == predicates.size
+        row
       end
     end
 

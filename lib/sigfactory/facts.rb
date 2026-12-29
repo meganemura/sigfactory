@@ -989,10 +989,16 @@ end
       :method, #: String?
       :only, #: Array[String]?
       :except, #: Array[String]
-      :conditional #: bool
+      :conditional, #: bool
+      :conditions #: Array[String | Place]?
     )
 
     class ActionCallback
+      # The booted chain gives the names and places of all conditions
+      # or none if any of them cannot be located.
+      #: (method: String?, only: Array[String]?, except: Array[String], conditional: bool, ?conditions: Array[String | Place]?) -> void
+      def initialize(method:, only:, except:, conditional:, conditions: nil) = super
+
       # Whether the callback may run for the action.
       #: (String) -> bool
       def runs?(action) = (only.nil? || only.include?(action)) && !except.include?(action)
@@ -1803,7 +1809,14 @@ end
       #: () -> ActionCallback
       def action_callback
         only = self["only"].value.nil? ? nil : each("only") { _1.as(String) }
-        ActionCallback.new(method: optional("method", String), only:, except: each("except") { _1.as(String) }, conditional: boolean("conditional"))
+        conditions = optional("conditions", Array) && each("conditions") do |item|
+          if item.value.is_a?(String)
+            item.as(String)
+          else
+            Place.new(path: item.fetch("path", String), line: item.fetch("line", Integer))
+          end
+        end
+        ActionCallback.new(method: optional("method", String), only:, except: each("except") { _1.as(String) }, conditional: boolean("conditional"), conditions:)
       end
 
       # A template has its Ruby or the reason it has none, never both.

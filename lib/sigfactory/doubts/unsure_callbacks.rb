@@ -64,7 +64,7 @@ module Sigfactory
       facts.with(controllers: facts.controllers.map do |one|
         loose = found.any ? one.defined.keys.to_set | found.names : found.names
         one.with(callbacks: one.callbacks.map { found.any || loose.include?(_1.method.to_s) ? _1.with(conditional: true) : _1 },
-                 arounds: one.arounds + loose.sort.map { Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: true) })
+                 arounds: one.arounds + loose.sort.map { Facts::ActionCallback.new(method: _1, only: nil, except: [], conditional: true, conditions: nil) })
       end)
     end
 

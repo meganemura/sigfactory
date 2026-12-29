@@ -290,9 +290,11 @@ module Sigfactory
     # the controller, nil for what the text does not show. A callback that is
     # no symbol may come from a macro that runs a supplied block or calls
     # a method on the controller, including its conditions and rate key.
-    # @rbs texts: Array[String]
-    # : (Array[String], Set[String]) -> Hash[[String?, String? | :block], Set[Symbol?]]
-    def self.nameless: (Array[String], Set[String]) -> Hash[[ String?, String? | :block ], Set[Symbol?]]
+    # : (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]
+    def self.nameless: (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[ String?, String? | :block | Facts::ActionCallback ], Set[Symbol?]]
+
+    # : (String?, Integer, Set[Symbol?], ^(Symbol) -> bool) -> void
+    def self.predicate_effects: (String?, Integer, Set[Symbol?], ^(Symbol) -> bool) -> void
 
     # : (Prism::Node) -> Prism::Node
     def self.option_body: (Prism::Node) -> Prism::Node
@@ -521,7 +523,7 @@ module Sigfactory
 
       @sets: Hash[[ Integer, Array[String] ], Array[String]]
 
-      @nameless: Hash[[ String?, String? | :block ], Set[Symbol?]]?
+      @nameless: Hash[[ String?, String? | :block | Facts::ActionCallback ], Set[Symbol?]]?
 
       @strays: Strays?
 
@@ -573,8 +575,8 @@ module Sigfactory
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[String?, String? | :block], Set[Symbol?]]?) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[ String?, String? | :block ], Set[Symbol?]]?) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]?) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Hash[[ String?, String? | :block | Facts::ActionCallback ], Set[Symbol?]]?) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -794,8 +796,11 @@ module Sigfactory
 
       # Whether no callback without a name can write the variable. No type
       # stands on this: the app's facts do not say which text a block is.
-      # : (Facts::Controller, String?) -> bool
-      def harmless?: (Facts::Controller, String?) -> bool
+      # : (Facts::Controller, Facts::ActionCallback) -> bool
+      def harmless?: (Facts::Controller, Facts::ActionCallback) -> bool
+
+      # : (Facts::Controller, Set[Symbol?]) -> bool
+      def preserves?: (Facts::Controller, Set[Symbol?]) -> bool
 
       # Whether the def that the classes' texts give the callback's name is the
       # one that the booted app runs: a module put in front of the class may

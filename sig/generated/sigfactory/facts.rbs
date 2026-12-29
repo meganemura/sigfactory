@@ -1511,15 +1511,22 @@ module Sigfactory
 
       attr_reader conditional(): bool
 
-      def self.new: (String? method, Array[String]? only, Array[String] except, bool conditional) -> instance
-                  | (method: String?, only: Array[String]?, except: Array[String], conditional: bool) -> instance
+      attr_reader conditions(): Array[String | Place]?
 
-      def self.members: () -> [ :method, :only, :except, :conditional ]
+      def self.new: (String? method, Array[String]? only, Array[String] except, bool conditional, Array[String | Place]? conditions) -> instance
+                  | (method: String?, only: Array[String]?, except: Array[String], conditional: bool, conditions: Array[String | Place]?) -> instance
 
-      def members: () -> [ :method, :only, :except, :conditional ]
+      def self.members: () -> [ :method, :only, :except, :conditional, :conditions ]
+
+      def members: () -> [ :method, :only, :except, :conditional, :conditions ]
     end
 
     class ActionCallback
+      # The booted chain gives the names and places of all conditions
+      # or none if any of them cannot be located.
+      # : (method: String?, only: Array[String]?, except: Array[String], conditional: bool, ?conditions: Array[String | Place]?) -> void
+      def initialize: (method: String?, only: Array[String]?, except: Array[String], conditional: bool, ?conditions: Array[String | Place]?) -> void
+
       # Whether the callback may run for the action.
       # : (String) -> bool
       def runs?: (String) -> bool
