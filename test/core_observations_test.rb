@@ -608,4 +608,23 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_a_dead_alias_cannot_explain_an_earlier_computed_parent
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    ["class Cart < Alt", "Parent = Alt; class Cart < Parent", "class Cart; include Alt", "class Cart; prepend Alt"].each do |header|
+      kind = header.include?(" < ") ? "class" : "module"
+      source = <<~SOURCE
+        #{kind} Base; def put; @x = :bad; end; end
+        Alt = (Base)
+        #{header}
+          def read; @x = 1.5; put; @x; end
+        end
+        #{kind} Good; end
+        Alt = Good if false
+      SOURCE
+      rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, line_premises: true)
+      rows.each { |row| assert_nil row.derived, header }
+    end
+  end
 end

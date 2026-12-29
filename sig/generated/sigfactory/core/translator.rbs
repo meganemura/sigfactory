@@ -283,7 +283,7 @@ module Sigfactory
 
       @defined_constants: Set[String]
 
-      @declared_owners: Set[String]
+      @namespace_paths: Set[String]
 
       @havocs: Array[Havoc]
 

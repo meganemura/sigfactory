@@ -45,7 +45,7 @@ module Sigfactory
       # @rbs @aliases: Array[AliasDef]
       # @rbs @const_aliases: Array[ConstAlias]
       # @rbs @havocs: Array[Havoc]
-      # @rbs @declared_owners: Set[String]
+      # @rbs @namespace_paths: Set[String]
       # @rbs @defined_constants: Set[String]
       # @rbs @defined_methods: Set[Symbol]
       # @rbs @attr_writers: Hash[String, Set[String]]
@@ -267,7 +267,7 @@ module Sigfactory
         @aliases = [] #: Array[AliasDef]
         @exact_results = Set.new
         @body_names = Hash.new { |h, k| h[k] = Set.new }
-        @declared_owners = Set.new
+        @namespace_paths = Set.new
         @defined_constants = Set.new
         @defined_methods = Set.new
         @attr_writers = Hash.new { |h, k| h[k] = Set.new }
@@ -348,13 +348,20 @@ module Sigfactory
           # Top-level constants are stored on Object. Keeping a separate
           # table for Object::Cart would hide writes from Cart.
           record_havoc("unresolved_namespace", node) if inner.first == "Object" && inner.size > 1
-          @declared_owners << inner.join("::")
+          @namespace_paths << inner.join("::")
+          if node.is_a?(Prism::ClassNode) && (parent = constant_name(node.superclass))
+            @namespace_paths << parent
+          end
           @defined_constants << inner.join("::")
           node.compact_child_nodes.each do |child|
             collect_defined_methods(child, inner, enclosing_method, child.equal?(node.body))
           end
           return
         when Prism::ConstantWriteNode
+          # A later syntactic alias may not execute. Keep the targets
+          # of earlier assignments visible through alias chains too.
+          target = constant_name(node.value)
+          @namespace_paths << target if target
           record_havoc("unresolved_namespace", node) if nesting.first == "Object"
           @defined_constants << (nesting + [node.name.to_s]).join("::")
         when Prism::DefNode
@@ -388,6 +395,14 @@ module Sigfactory
             register_method(n.to_sym, node)
           end
         when Prism::CallNode
+          if MIXIN_CALLS.include?(node.name)
+            refs = node.arguments&.arguments.to_a.dup #: Array[Prism::Node]
+            refs << node.receiver if node.receiver
+            refs.each do |ref|
+              name = constant_name(ref)
+              @namespace_paths << name if name
+            end
+          end
           # Inside a helper the receiver may be an instance or another
           # class. A lexical mixin edge would miss its actual ancestors.
           if MIXIN_CALLS.include?(node.name) && !direct && !nesting.empty? &&
@@ -505,8 +520,8 @@ module Sigfactory
           full_name = (nesting + [node.name.to_s]).join("::")
           # A computed value can also be a class or module. Equality of
           # A and B alone would still not merge A::Child with B::Child.
-          if (!target && @declared_owners.include?(full_name)) ||
-             @declared_owners.any? { |name| name.start_with?("#{full_name}::") }
+          if (!target && @namespace_paths.include?(full_name)) ||
+             @namespace_paths.any? { |name| name.start_with?("#{full_name}::") }
             return record_havoc("unresolved_namespace", node)
           end
           if target
