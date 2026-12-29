@@ -5582,3 +5582,14 @@ and single-exit syntax, three other results and one parameter have
 other guard hypotheses, four results only nil. 101 direct and seven
 downstream targets have no surviving candidate. These counts do not
 waive reviews or establish that a guard accepts every valid value.
+
+### 282. Reverse guard hypotheses at joins
+
+Run reverse_guards.rb. Copy the union of literal evidence across
+each undirected value-transfer component for hypotheses only. Keep
+leaks and forward support unchanged. Outside paid and derived slots,
+55 newly supported slots require 53 participating checks. 40 are
+nil-only. One previously supported slot is lost at nominal width one,
+none with unrestricted unions. Only 15 non-nil-only additions remain.
+A nil fallback is compatible with a non-nil input and cannot justify
+rejecting that input. No actual checks or new derivations.
