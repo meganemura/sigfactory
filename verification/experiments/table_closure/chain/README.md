@@ -5814,3 +5814,14 @@ seven nil alternatives, three safe sends and one match-index call.
 158 rows reaches zero further targets. Predicate names and comparisons
 do not imply boolean results. For example a predicate may return a
 record. No guards installed and no dispatch or result credit.
+
+### 303. Boolean hypotheses inside the guard table
+
+Run boolean_table.rb. Add bool only for screened single-exit results
+with leaks and no incompatible initial value, then repeat pruning.
+Logical guards 408 to 523, open inputs 525 to 678, supported slots
+448 to 565, outside both paid and derived 281 to 398. All 117 new
+outside slots are conditional. Two outside the candidate list still
+have their own guards, one also has an unpaid review. Guard support
+does not establish structural propagation or eliminate any review.
+No executable changes. Even a method ending in ? may return a record.
