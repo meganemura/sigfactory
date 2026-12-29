@@ -303,15 +303,19 @@ module Sigfactory
     # the application replaces them (checked in harmless?).
     REQUEST_READERS: Set[Symbol]
 
+    # Readers that select data, or return another container or scalar.
+    # This list excludes calls that can yield self or run a user block.
+    DATA_READERS: Set[Symbol]
+
     # Follow copies and selections from literal data or request parameters.
     # Do not assume that an arbitrary call preserves the receiver: even
     # request.controller_instance can give the controller back.
-    # : (Prism::Node?) -> bool
-    def self.callback_data?: (Prism::Node?) -> bool
+    # : (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
+    def self.callback_data?: (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
 
     # A literal container cannot be the controller itself. Check every
-    # write of the name across the input, including other classes, and
-    # do not extend the conclusion to what the container may yield.
+    # write and require literal contents. Reject reads that can pass
+    # the container to another writer before a symbol block iterates.
     # : (Array[String], Symbol) -> bool
     def self.literal_receiver?: (Array[String], Symbol) -> bool
 

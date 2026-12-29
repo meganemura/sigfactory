@@ -635,13 +635,22 @@ module Sigfactory
     # the application replaces them (checked in harmless?).
     REQUEST_READERS = %i[request response session params cookies flash headers].to_set.freeze #: Set[Symbol]
 
+    # Readers that select data, or return another container or scalar.
+    # This list excludes calls that can yield self or run a user block.
+    DATA_READERS = %i[
+      [] fetch dig first last values keys dup clone freeze to_s to_i to_a to_h to_hash
+      strip chomp split downcase upcase squish compact compact_blank flatten reverse sort shuffle uniq take drop
+      slice except permit permit! require with_indifferent_access stringify_keys symbolize_keys
+    ].to_set.freeze #: Set[Symbol]
+
     # Follow copies and selections from literal data or request parameters.
     # Do not assume that an arbitrary call preserves the receiver: even
     # request.controller_instance can give the controller back.
-    #: (Prism::Node?) -> bool
-    def self.callback_data?(node)
+    #: (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
+    def self.callback_data?(node, separate = nil)
       case node
       when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
+      when Prism::InstanceVariableReadNode then separate ? separate.call(node.name) : false
       when Prism::ArrayNode then node.elements.all? { callback_data?(_1) }
       when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && callback_data?(_1.key) && callback_data?(_1.value) }
       when Prism::CallNode
@@ -653,17 +662,17 @@ module Sigfactory
 
         if source.is_a?(Prism::CallNode) && (source.receiver.nil? || source.receiver.is_a?(Prism::SelfNode)) && !source.arguments && !source.block
           return true if source.name == :session && %i[to_h to_hash].include?(node.name)
-          return true if source.name == :request && %i[headers params parameters].include?(node.name)
+          return true if source.name == :request && %i[headers params parameters path path_info fullpath original_fullpath url original_url host port query_string request_method remote_ip].include?(node.name)
         end
-        %i[[] fetch dig first last values keys dup clone to_s to_i to_a to_h to_hash strip downcase upcase].include?(node.name) && callback_data?(source)
+        DATA_READERS.include?(node.name) && callback_data?(source, separate)
       else false
       end
     end
     private_class_method :callback_data?
 
     # A literal container cannot be the controller itself. Check every
-    # write of the name across the input, including other classes, and
-    # do not extend the conclusion to what the container may yield.
+    # write and require literal contents. Reject reads that can pass
+    # the container to another writer before a symbol block iterates.
     #: (Array[String], Symbol) -> bool
     def self.literal_receiver?(texts, name)
       written = false
@@ -671,19 +680,25 @@ module Sigfactory
         next unless text.include?(name.to_s.delete_prefix("@"))
         return false if text.match?(/\b(?:attr_accessor|attr_writer|instance_variable_set)\b/)
 
-        pending = [Trees.parse(text).value] #: Array[Prism::Node]
-        while (node = pending.pop)
+        pending = [[Trees.parse(text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+        while (pair = pending.pop)
+          node, parent = pair
           case node
+          when Prism::InstanceVariableReadNode
+            next unless node.name == name
+            return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !parent.arguments
           when Prism::InstanceVariableWriteNode
             if node.name == name
               return false unless node.value.is_a?(Prism::ArrayNode) || node.value.is_a?(Prism::HashNode) || node.value.is_a?(Prism::StringNode)
+
+              return false unless callback_data?(node.value)
 
               written = true
             end
           when Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
             return false if node.name == name
           end
-          pending.concat(node.compact_child_nodes)
+          node.compact_child_nodes.each { pending << [_1, node] }
         end
       end
       written
@@ -706,7 +721,6 @@ module Sigfactory
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) }
           receiver = node.receiver
-          next if receiver.is_a?(Prism::InstanceVariableReadNode) && !node.block && separate.call(receiver.name)
 
           # The method on a request object is not a controller call.
           # Still visit the receiver, arguments and body of any block.
@@ -716,7 +730,7 @@ module Sigfactory
           end
           # A symbol block on a literal collection runs on the elements.
           # An array containing self or an unknown value can call a writer.
-          if callback_data?(receiver)
+          if callback_data?(receiver, separate)
             next unless node.block
             next if %i[each map collect select reject filter filter_map].include?(node.name) && !node.arguments &&
                     (passed = node.block).is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)

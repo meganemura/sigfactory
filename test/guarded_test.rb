@@ -205,6 +205,14 @@ class GuardedTest < Minitest::Test
     assert held.("before_action { session.reset_parcel }")
     receiver = "before_action { @tags.reset_parcel }; def setup; @tags = []; end"
     assert held.(receiver)
+    assert held.(receiver.sub("@tags.reset_parcel", "@tags.sort.reset_parcel"))
+    mapped = receiver.sub("@tags.reset_parcel", "@tags.map(&:reset_parcel)")
+    assert held.(mapped)
+    refute held.(mapped.sub("[]", "[self]"))
+    refute held.("#{mapped}; def change; @tags << self; end")
+    assert held.("before_action { request.path.dup.reset_parcel }")
+    assert held.("before_action { params.fetch(:tags, []).compact.map(&:reset_parcel) }")
+    assert held.("before_action { params.fetch(:user, {}).permit!.reset_parcel }")
     refute held.("#{receiver}; def change; @tags = self; end")
     refute held.("#{receiver}; def change; @tags, x = self, 1; end")
     ["params[:id].to_s", "session.to_hash", "%w[a].first", "'a'.dup", "request.headers"].each do |source|

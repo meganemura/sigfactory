@@ -11,6 +11,9 @@ SHOP = {
           ACTIVE = -> { true }
         end
         before_action :inspect_total, if: Checks::ACTIVE
+        before_action { @names = @tags.map(&:strip) }
+        before_action { @location = request.path.strip }
+        before_action { @parts = params.fetch(:tags, []).compact.map(&:strip) }
         before_action { @tags.clear }
         CHECK = -> { true }.freeze
         before_action :log, if: CHECK
@@ -42,7 +45,7 @@ SHOP = {
         def clear = @total = nil
         def inspect_total = nil
         def load_total
-          @tags = []
+          @tags = [" tag "]
           @total = 7
         end
         def reset = @total = nil
