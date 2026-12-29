@@ -1,0 +1,2 @@
+- Draft checks follow a literal assigned just before a Mocha class method stub when the next statement reads the replacement.
+- Draft checks follow a literal assigned immediately before an RSpec class method stub that returns the saved value.
