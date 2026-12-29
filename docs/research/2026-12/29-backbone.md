@@ -212,3 +212,65 @@ Next, distinguish missing lexical bodies from known bodies whose result
 depends on an argument. Can substituting a call's actual argument recover
 agreement across owners? Challenge it with an omitted implementation
 and an argument rebound before return.
+
+## Do actual arguments explain the opaque bodies?
+
+Use the same four source roots and receiver mode as above.
+
+```sh
+ruby "$b/arguments_test.rb"
+ruby "$b/arguments.rb" "$root1" "$root2" "$root3" "$root4"
+ruby "$b/producers_test.rb"
+ruby "$b/producers.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Attach each call to its graph edge by object identity. For a unique
+definition with required positional parameters and just one direct
+parameter read as its body, substitute the corresponding literal
+argument. Keep unknowns for mismatched arity, splats, keyword hashes
+and nonliteral actuals. A lexical match alone says nothing about
+whether Ruby invokes that body.
+
+Of 205 message edges at 183 positions, 82 had arguments, 32 had a
+recognized literal argument and 23 had arguments and a candidate owner.
+Only one of 2,077 lexical instance method keys met the projection
+condition. It matched zero queried positions. Counts (a,b,c,d) stayed
+(0,5,95,83 empty) under lexical lookup and (0,0,183,0) after adding
+an opaque implementation at every position. All five extras vanished.
+
+In Shop with two possible implementations and exact positional binding,
+the set of results is the image of their selected indices under the
+actual argument labels. Each implementation supplies one witness.
+Selecting different indices still gives (0,1,0,0) for two Integers.
+String and Integer instead give (0,0,1,0). Reassigning the first
+parameter to 1 before returning it defeats substitution of a String.
+The body check rejects this case. All synthetic extras disappear
+with an opaque implementation. Coverage must include indirect changes
+to argument binding and method replacement.
+
+## Can complete producer paths supply a receiver family?
+
+Follow source edges from each receiver until reaching a closed label
+or a literal. Preserve an opaque alternative for missing inputs, nested
+unresolved dispatch and revisited slots. Use the previous literal
+substitution for projections and the closed body label otherwise.
+Each branch can supply a normal result. The same lookup and body
+premises still apply, including exact dispatch for a label.
+
+Six receiver occurrences had a complete singleton summary, five had
+one known label plus an opaque alternative and 194 had only the
+opaque alternative. No complete family had two labels. At 183 positions
+(a,b,c,d) was (0,0,183,0) both before and after adding an unknown
+implementation. The direct receiver rows included 40 occurrences
+blocked solely by the receiver reason among stop kinds, 30 by missing
+visible calls and 21 by local binding.
+
+In Shop, a choice of two constructors with String price bodies gave
+(0,1,0,0). An external producer, an unresolved recursive producer or
+a further opaque price implementation each gave (0,0,1,0). Treating
+recursion as opaque is conservative. This experiment establishes no
+runtime coverage or product signature.
+
+Next, among the 21 local binding stops, how many have one dominating
+assignment whose right side preserves the receiver family? Challenge
+any recovered result with a conditional overwrite and a block capture.
