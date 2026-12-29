@@ -4299,3 +4299,23 @@ non-hash object through the parameter setter can invalidate it.
 A scalar returned by require does not inherit Parameters lookup.
 Neither isolated screen reaches 40. No check is removed from the
 baseline.
+
+### External results without a rooted review path
+
+Run terminal_contracts.rb. Of the 367 external tokens, 210 have no
+receiver request rooted at that token. Group these by indexed origin
+and grant only the result contract, keeping every check in place.
+The application group consists of external tokens with app locations.
+
+| Origin | Tokens | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Other gem source | 82 | 1365 | 1093 | 296 |
+| Application | 39 | 1328 | 1056 | 279 |
+| Generated | 41 | 1319 | 1047 | 276 |
+| Controller | 21 | 1317 | 1045 | 276 |
+| Unresolved | 16 | 1312 | 1040 | 273 |
+| Query | 11 | 1307 | 1035 | 266 |
+
+Only the first group gains at least 40. The controller grant changes
+343 + 953 into 610 + 707. Counting the increase in base alone would
+overstate the net gain of 21. No new contract is assumed.
