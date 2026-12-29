@@ -5,8 +5,8 @@ require_relative "../input"
 
 module Chain
   module SyntaxExits
-    def self.tails(node,expand = false)
-      visit = ->(child) { tails(child,expand) }
+    def self.tails(node,expand = false,&send_site)
+      visit = ->(child) { tails(child,expand,&send_site) }
       case node
       when Prism::BeginNode
         return [node.type] unless expand
@@ -34,7 +34,10 @@ module Chain
         args = node.arguments&.arguments || []
         args.size > 1 ? [:multiple] : visit.call(args.first)
       when Prism::CallNode
-        return [:send] unless node.attribute_write? && node.arguments
+        unless node.attribute_write? && node.arguments
+          send_site&.call(node)
+          return [:send]
+        end
         visit.call(node.arguments.arguments.last) | (node.safe_navigation? ? [:nil_node] : [])
       else
         [node.type]
@@ -46,6 +49,15 @@ module Chain
       nodes = body ? ResponseRoute.nodes(body) : []
       exits = nodes.grep(Prism::ReturnNode)
       values = exits.reduce(tails(body)) { |out,r| out | tails(r) }
+      if detail == :sites
+        sites = {}
+        record = ->(n) { sites[[n.location.start_offset,n.location.end_offset]] = n.name }
+        paths = [body,*exits].flat_map { |n| tails(n,true,&record) }.uniq
+        if (paths - AllocationPool::LITERALS.keys) == [:send]
+          return [values.include?(:send) ? :visible : :hidden,sites.size,sites.values.uniq.size]
+        end
+        return [:remaining]
+      end
       if detail && !values.include?(:send)
         unresolved = values.uniq - AllocationPool::LITERALS.keys
         unless unresolved.empty?
@@ -93,5 +105,5 @@ if $PROGRAM_NAME == __FILE__
   pairs = ARGV.each_slice(3).to_a
   runs = pairs.map { |root,project,_| Chain::MemoSources.gather(root,project,extend_contracts: true) }
   data = Chain::MemoSources.connect(Chain::PaidLimits.prepare(runs),runs)
-  Chain::SyntaxExits.report(data,pairs.map(&:first),pairs.map(&:last),detail: ENV["EXPAND"] == "1" ? :expanded : true)
+  Chain::SyntaxExits.report(data,pairs.map(&:first),pairs.map(&:last),detail: {"1"=>:expanded,"sites"=>:sites}.fetch(ENV["EXPAND"],true))
 end

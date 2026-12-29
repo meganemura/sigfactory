@@ -7218,3 +7218,22 @@ require other evidence. Of the remaining 55, only 1/1/0 reduces to
 literal tags alone. These are syntactic alternatives without a proof
 of reachability or truthiness. No credit. Next measure how many of
 the 81 require several distinct result sources versus one hidden send.
+
+### 406 — Distinct result occurrences after expansion
+
+Run syntax_exits.rb with EXPAND=sites. Deduplicate by source span per
+definition across implicit tails and explicit returns. Count result
+expressions only, excluding nested arguments and receiver evaluations.
+Among the 81 hidden-send targets, 15/14/9 have one site and 66/62/34
+have multiple sites. Counts for 1, 2, 3, 4, 5 and 7 sites are 15, 38,
+18, 7, 2 and 1 respectively (190 occurrences). Only three multi-site
+targets use a single selector throughout. Even those can have different
+receivers. Occurrences are neither necessary decisions nor proof that
+each alternative executes.
+
+Across all 826, another 520/452/154 have one already visible result
+site and no remaining nonliteral alternatives. Three flat syntax
+rounds end here. Switch to B: among the combined 535/466/163, measure
+independent type constraints from downstream consumers for a possible
+result check. Do not use the same expression as its own type witness.
+No checks installed, new assumptions or score change.

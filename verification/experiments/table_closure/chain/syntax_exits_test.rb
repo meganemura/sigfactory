@@ -31,4 +31,17 @@ class SyntaxExitsTest < Minitest::Test
     assert_equal [:other,:send],expanded.call("1; rescue; lookup; ensure; 3")
     assert_equal [:send,false],expanded.call("1; ensure; return lookup")
   end
+
+  def test_count_occurrences_not_visits_or_selectors
+    sites = lambda do |body|
+      tree = Prism.parse("def price; #{body}; end")
+      assert tree.success?
+      Chain::SyntaxExits.screen(tree.value.statements.body.first,detail: :sites)
+    end
+    assert_equal [:visible,1,1],sites.call("return lookup")
+    assert_equal [:hidden,2,1],sites.call("cart.price || order.price")
+    assert_equal [:hidden,2,2],sites.call("price; rescue; fallback; ensure; cleanup")
+    assert_equal [:remaining],sites.call("@price ||= lookup")
+    assert_equal [:hidden,1,1],sites.call("cart.price(lookup) || 1")
+  end
 end
