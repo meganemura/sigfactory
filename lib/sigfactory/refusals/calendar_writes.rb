@@ -85,7 +85,10 @@ module Sigfactory
         return unless value.is_a?(Prism::StringNode)
 
         key = value.unescaped[/\A\s*[+-]?\d+(?:\.\d+)?\s+AS\s+([a-z_]\w*)\s*\z/i, 1] or return
-        given = value.unescaped.include?(".") ? "::Float" : "::Integer"
+        # SQLite promotes decimal integer literals outside its signed
+        # 64-bit range to floating point before the column cast.
+        in_range = value.unescaped.to_i(10).between?(-(2**63), 2**63 - 1)
+        given = in_range && !value.unescaped.include?(".") ? "::Integer" : "::Float"
         action = "projects a number into"
       else
         owner = type[/\A::([\w:]+)\z/, 1] || type[/\A\(::([\w:]+) & ::\1::_Unsaved\)\z/, 1] or return

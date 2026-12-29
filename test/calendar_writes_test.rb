@@ -109,7 +109,11 @@ class CalendarWritesTest < Minitest::Test
       Order.select("1.5 AS placed_at")
       order[:placed_at] ||= 3
       order[:placed_at] ||= 1.5
+      Order.select("9223372036854775807 AS placed_at")
+      Order.select("9223372036854775808 AS placed_at")
+      Order.select("-9223372036854775808 AS placed_at")
+      Order.select("-9223372036854775809 AS placed_at")
     RUBY
-    assert_equal [4, 5, 6, 8, 10], found.map(&:line).sort
+    assert_equal [4, 5, 6, 8, 10, 12, 14], found.map(&:line).sort
   end
 end
