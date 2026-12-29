@@ -28,6 +28,7 @@ module Chain
 
     def audit(modules, reference)
       build
+      @contexts = Hash.new { |h, k| h[k] = Hash.new { |m, owner| m[owner] = Set.new } }
       profiles = Hash.new { |h, k| h[k] = Set.new }
       defs.each do |key, nodes|
         next unless nodes.one?
@@ -42,6 +43,7 @@ module Chain
           if node.is_a?(Prism::CallNode) && node.receiver && !node.safe_navigation? &&
              !node.attribute_write? && (id = receiver_slot(node.receiver, key))
             profiles[id] << node.name.to_s
+            @contexts[id][key] << node.name.to_s
           end
           node.compact_child_nodes.each { walk.call(_1) }
         end

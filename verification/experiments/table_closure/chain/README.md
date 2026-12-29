@@ -1306,3 +1306,17 @@ implication. The converse fails even for three names, each shared by
 the chosen class and a different rival. Any pair suffices but two
 disjoint pairs cannot fit. Disjoint names may share an implementation
 or an invalid assumption. They do not establish independent evidence.
+
+### Removing entire caller methods
+
+Run chain/context_groups.rb with the same roots. Apply the same deletion
+and partition checks to masks intersected per enclosing method. This
+uses Resilience.survives with caller keys as the requirement domain.
+Of 143 singleton profiles, 55 have multiple callers. Removing any one
+caller preserves uniqueness in 38 (18 typed, 11 untyped, nine absent).
+There are disjoint isolating caller groups for 37 and two individual
+isolating callers for 30. Deleting any one name and deleting any one
+caller both preserve uniqueness in 36. Only name deletion succeeds for
+23, only caller deletion for two and neither for 82. The synthetic
+test separates the two directions. Multiple callers can repeat the
+same name, and many distinct names can come from one caller.
