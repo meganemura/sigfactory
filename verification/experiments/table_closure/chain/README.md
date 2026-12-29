@@ -6820,3 +6820,15 @@ ending in another call. Every target has at least one opaque, multiple
 or unmatched predecessor. A global name scan cannot establish dispatch
 or a return class. No waiver. Next test whether the graph itself carries
 independent intermediate value rows for the wider 284 later-step targets.
+
+### 383 — Intermediate expressions absent from output rows
+
+Rebuild all four graphs and match each later private review to the
+preceding call node by identity. Instrument edge emission to record each
+call expression used as an output. All 499 checks on 284/270/122 targets
+map to a predecessor, spanning 444 distinct syntax nodes. None emitted
+an output row for that expression through the instrumented edge builder.
+Syntax reuse does not imply a shared runtime value. Rounds 381–383 added
+zero. End name and path screening. Next test a representation change for
+B: retain intermediate results as auxiliary rows, with no target credit,
+no implicit type transfer from a receiver and no waived checks.
