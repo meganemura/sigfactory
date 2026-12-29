@@ -18,10 +18,7 @@ module Chain
       end
     end
 
-    def price(_key) = 1
-
-    def solve(keys, rows, chosen = Set.new)
-      return super if keys.size <= 6 && keys.all? { price(_1) == 1 }
+    def partition_rows(keys, rows)
       free = keys.to_set
       groups = []
       freq = Hash.new(0)
@@ -34,6 +31,14 @@ module Chain
         linked.each { |s, ids| scope.merge(s); members.concat(ids) }
         groups << [scope, members]
       end
+      [groups, freq]
+    end
+
+    def price(_key) = 1
+
+    def solve(keys, rows, chosen = Set.new)
+      return super if keys.size <= 6 && keys.all? { price(_1) == 1 }
+      groups, freq = partition_rows(keys, rows)
       return [leaf(rows, {}, chosen)] if freq.empty?
       if groups.size > 1
         return groups.map { |s, ids| solve(s.to_a, rows.slice(*ids), chosen) }.reduce { |a,b| product(a,b) }

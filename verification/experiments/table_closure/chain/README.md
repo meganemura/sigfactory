@@ -2799,3 +2799,24 @@ one case open at budget 393. The 389 shared slot-fixed example uses
 299 slots, 342 external inputs and 811 reviews. It reaches four fewer
 followers than the earlier 394 example. Grouping within a kind still
 assumes arbitrary packing and says nothing about contract validity.
+
+### Exact per-application rounding
+
+Run rounded_price.rb on the same four input pairs. Within one application,
+a fixed input costs w and the other inputs cost 1. For each gain retain
+the least total weight C for each review count modulo w (remainder r).
+The separate bill is ceil((C-r)/w) plus one if r is positive. This
+remains ordered under all common extensions with the same starting
+remainder. Round before combining applications. Discard states more
+than 26 below their local maximum because replacing a local solution
+with its maximum cannot hurt independent components. The recurrence
+keeps direct choices out of follower credit. Tests compare against
+all subsets on two synthetic applications.
+
+Minimum costs over all gains at least 1574 resolve the open case.
+Individual reviews with external inputs priced singly require 394
+decisions at width 16 and 389 at width 17. With slots priced singly,
+width 16 costs 392. Shared reviews at width 13 cost 391 with external
+inputs priced singly and 390 with slots priced singly. Together with
+the narrower mixed upper bounds, these certify all four minimum widths
+under arbitrary packing within each application and input kind.
