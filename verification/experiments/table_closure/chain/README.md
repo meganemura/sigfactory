@@ -6297,3 +6297,15 @@ grouped argument syntax. Shift to the common output of the 217
 single-row joins. A B check would require a checkable type hypothesis
 and coverage of every exit. A single row need not mean one executable
 program point. Neither conditions nor placement are assumed.
+
+### 341. Placement candidates for single-row joins
+
+Run join_sites.rb with the four pairs. The 217 targets map to 212
+distinct rows. 93 method tails without screened bypasses touch
+96/89/52 targets. Alternatives are 52 argument entries, 41 field
+rows affecting 42 targets, 16 non-statement bodies affecting 17,
+eight early-control and two exception cases. At the 96 tail targets
+the existing syntactic tests give 26 boolean hints, no literal
+or scalar conversion hits and 70 without these signals. A predicate
+can return a truthy non-boolean. Placement does not certify the type
+or dispatch. No B checks installed. Defer the 26.
