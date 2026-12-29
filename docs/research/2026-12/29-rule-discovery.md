@@ -479,3 +479,11 @@ Run `ruby uniq_masks.rb >/tmp/U.lean && lean /tmp/U.lean`. Double round 53's gra
 Each survivor agrees on 7,776 length-five words over nil, false, integer zero, float zero, empty string and empty array. Removing uniq changes one in 524 cases and no other predicate. Shop separates 0 and 0.0 despite Ruby numeric equality. A constant key block collapses these two and is excluded.
 
 Lean assumes payloads represent stable Ruby hash/eql? classes respecting truthiness. The first four proofs need only equal membership of input and output. The fifth adds duplicate freedom and characterizes the unique truthy class directly on the input. No order premise or verification of Ruby hashing is claimed. The 850df838a comparator knows uniq but lacks these five consumer pairs. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. With a key block, can one infer which truth values survive when the first representative of a class matters?
+
+## 55. Which representative predicts predicates after keyed uniq?
+
+Run `ruby keyed_uniq.rb >/tmp/K.lean && lean /tmp/K.lean`. For each key group try first, last, existential and universal truth. Count all groups or groups with either resulting bit and reuse four count comparisons. These 48 candidates test directional selection against order-independent summaries. On 85 traces through length three with two keys and nil or zero payloads, empty admits all four representatives with zero total groups. The other four uniquely select first. Any, none and one require positive, zero and singleton counts of truthy firsts respectively. All requires zero falsey firsts.
+
+On 46,656 length-six traces with nil, integer zero and float zero keys and false or empty string payloads, all survivors agree. Substituting last fails 10,572 times each for any, none and all and 20,988 times for one. In Shop a shared key on [false, tea] versus [tea, false] reverses all four sensitive results.
+
+Lean proves input-side tallies against a supplied left-to-right scan retaining the first occurrence of each key. The tally tracks all previous keys including repeats, the scan stores keys once. Assume stable key classes, normal block completion and ordinary dispatch. No new pair for a block variant. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. Can independently summarized chunks be merged without losing first representatives?

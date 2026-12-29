@@ -246,3 +246,8 @@ raise unless [tea, tea].uniq.one?
 raise if [0, 0.0].uniq.one?
 raise unless [0, 0.0].uniq { :same }.one?
 raise unless [false, nil, tea, tea].uniq.one?
+
+raise if [false, tea].uniq { :same }.any?
+raise unless [tea, false].uniq { :same }.all?
+keys = [0, 0.0].each
+raise if [tea, tea].uniq { keys.next }.one?
