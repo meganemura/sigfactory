@@ -8182,3 +8182,29 @@ hypothetically while retaining other inputs and gates adds 73/25/12
 direct and 4/2/0 downstream. Only four other places benefit even from
 the full grant. No credit. Next evaluate how many of the 76 require
 distinct callback results even under common framework contracts.
+
+### 447. Callback obligations left by Rails contracts
+
+RailCallbackRoles.report(raw,tables,projects,roots) joins the 76
+block-call rows to the parsed app corpus by span and selector.
+Each category has as many distinct outer call spans as targets.
+These are conditional roles, without a claim of exhaustive dispatch.
+
+| Role | All | Excluding actions | Product untyped |
+|---|---:|---:|---:|
+| Selected response may supply result |46|3|5|
+| Block result may flow through wrapper |19|19|7|
+| Bare format registrations only |4|0|0|
+| Explicit control markers |3|2|2|
+| Record creation or lookup |3|3|0|
+| Batch iteration |1|1|0|
+
+A common wrapper rule still leaves 65/22/12 sites with potentially
+site-specific response or block results. A selected response can be
+absent. Both locked transaction implementations rescue Rollback,
+so even a known normal block result does not cover every exit.
+Creation can return a record even when the block returns a Boolean.
+The remaining 11 are not established as safe uniform results.
+No score change in rounds 445–447. Close the Rails family and move
+to the 271 unseen formals. Next separate entry boundaries with
+independent type evidence from checks requiring a new hypothesis.
