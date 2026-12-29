@@ -8003,3 +8003,33 @@ single key or an array for multiple keys. A receiver check cannot
 establish a uniform return. Defer individual groups below 40.
 Next audit conversion result evidence across all 2,444 potential
 gains, distinguishing missing outputs from explicit alternative tags.
+
+### 439. Missing conversion results across all potential gains
+
+ResultObligations.report(data,projects) walks upstream from each of
+the 2,444 structurally reachable additions at fixed payments. Follow
+value copies, ignore gates, and stop at paid nodes or the first result
+conversion on each branch. Count each projected conversion edge once
+per target even through a diamond. No receiver tags pass through it.
+Tags here are explicit graph literals, excluding paid type choices.
+
+| Conversion on value path | Alternative tags | All | Excluding actions | Product untyped |
+|---|---|---:|---:|---:|
+| Yes | None |478|461|200|
+| Yes | Nil only |55|53|14|
+| Yes | Other present |61|61|27|
+| No | None |1661|1582|675|
+| No | Nil only |123|114|37|
+| No | Other present |66|63|22|
+
+594/575/241 need conversion results, 557 directly and 37 through
+copies. In 528 the only value boundaries encountered are conversions.
+66 also reach paid or opaque inputs. Other paths do not establish
+the missing results. Among 645 distinct edges, 595 support one target,
+44 support two, five support three and one supports six. Even granting
+all 1,850 other targets, at least 395 affected targets must be covered.
+The round 433 fractional bound requires evidence for at least 360
+distinct conversion edges. These are neither additional decisions
+nor physical check counts. No guard, waiver or score change.
+Next compare this requirement to recurring terminal operations and
+separate plausible output checks from unknown results.
