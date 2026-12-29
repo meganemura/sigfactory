@@ -2089,3 +2089,56 @@ This argument uses no template enumeration. It improves the former
 Next, examine the five free requirements of the new witness. Can
 its pattern be extended to arbitrary n with more than n essential
 types, and how much of the repeated-group bound is attainable?
+
+### Extending the thirteen-type example by a path
+
+Run `ruby verification/experiments/keystone_backbone/core_paths.rb`.
+The nine-input witness becomes a path after swapping its third and
+fourth invalid columns and reordering rows. Replace its middle five
+inputs by m >= 1 inputs. Keep two left and two right inputs, four
+impossible rows for each end and one impossible row per middle input.
+Thus n = m + 4 invalid inputs give n + 4 impossible types. The only
+real cell is still (0,0). Bits denote the three supported pairs as
+before. The generator is the explicit matrix specification.
+
+Each middle column i needs its own row for bit 2. That row needs
+bit 4 either at a specified distinct successor column or, for a
+terminal, at the valid input. Allow any such choice independently.
+Every full matrix passes pair propagation. The minimum number of
+impossible types needed to retain a miss is the smaller of
+
+* the length of a shortest directed cycle, if any,
+* eight plus the number of vertices from the first middle input
+  through its terminal, if that path terminates.
+
+Indeed either left column forces the other through the unique bit 1
+of its bit 2 provider. Its bit 4 provider needs a right column for
+bit 2. Either right column forces the other, and the last right
+column's bit 4 provider needs a left column for bit 1. Thus using
+any end column requires all eight end rows. The first right column's
+bit 1 provider needs the first middle column for bit 4. Now follow
+the forced successor chain. If it terminates, those rows and the
+eight end rows suffice since the end rows supply bit 4 throughout
+the middle. If no end column survives, each retained middle column
+needs a predecessor for bit 4, so a finite nonempty set contains a
+cycle. A cycle alone suffices because its rows obtain bit 1 at the
+valid input. This also handles paths that enter a cycle.
+
+Consequently every impossible type is essential iff the first
+middle input starts a path visiting all m vertices and terminating.
+This gives (m-1)! such assignments among m^m. Checked all row subsets
+up to the first surviving size for every assignment at m=1 through
+3, the full histogram through m=6, and every single row deletion
+on terminal paths through m=18.
+
+At m=6 the synthetic population has (a,b,c,d) = (0,46656,0,0)
+by construction, no cutoff. Only 120 need all fourteen impossible
+types. In contrast 17835 have a two-cycle and need only two.
+Removing a single rejection kept 466560 and lost 7185024 across b,
+since only the ten true-row changes per instance preserve fixation.
+The counts describe this constructed family, not all matrices.
+
+For n >= 9 the general lower bound improves to n + 4. The previous
+upper bound is floor(3n/2) + 2. Next, test whether more than four
+extra rows can be forced by replacing the two end pairs or prove
+that the four end columns exhaust the possible surplus.
