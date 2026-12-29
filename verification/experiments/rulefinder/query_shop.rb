@@ -1,0 +1,26 @@
+# frozen_string_literal: true
+
+Product = Data.define(:name)
+class Stock
+  def initialize(items) = @items = items
+  def where(name:) = @items.select { |item| item.name == name }
+end
+
+tea = Product.new("tea")
+stock = Stock.new([tea])
+raise unless stock.where(name: "coffee").first.nil?
+raise unless stock.where(name: "tea").first == tea
+raise unless stock.where(name: "tea").first(1) == [tea]
+raise unless stock.where(name: "tea").first(0) == []
+raise unless stock.where(name: "coffee").first(1) == []
+raise unless Stock.new([String]).where(name: "String").first == String
+
+class OddStock < Stock
+  def where(name:)
+    result = super
+    def result.first(*) = 42
+    result
+  end
+end
+raise unless OddStock.new([tea]).where(name: "tea").first(0) == 42
+puts "Seven synthetic query probes passed"

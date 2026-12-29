@@ -53,3 +53,20 @@ Make the two paths symmetric by adding a no-normal fact. Repeat the previous com
 Four guards cover 25 of 64 worlds under universal safety. One guard excludes both paths. Removing its 16 worlds leaves 9 with a possible return, comprising 4 normal-only, 4 escape-only and 1 with both. Lean proves usable_exact, requiring an abstract witness as well as safety. A witness does not guarantee concrete termination. The three new Shop checks show that an unconditional break in source text can still produce an empty string on empty input or 42 on a nonempty override skipping the block. The no-normal fact needs evidence of invocation and forced escape. The earlier five-world result regenerates unchanged.
 
 Cumulative (a) 1, (b) 5, (c) 5, (d) unmeasured. Next question: can the same search derive a nullable element result for where followed by first, with separate empty and nonempty paths and an adversarial first(limit) overload?
+
+## 6. Does a filtered collection give an optional element or a collection?
+
+Run in verification/experiments/rulefinder.
+
+```sh
+ruby query_shop.rb
+ruby query.rb > /tmp/Query.lean && diff Query.lean /tmp/Query.lean && lean Query.lean
+```
+
+Model where with an explicit predicate as filtering. Model first without an argument as head and first with a natural limit as take. These are explicit semantic assumptions about actual dispatch. No live application or Rails implementation was checked. A Boolean per element records membership in the intended non-nil row type.
+
+Enumerate source lengths 0 through 3, two element classes, all retention masks and limits absent, 0, 1, 2 and 4. The 425 generated examples collapse to 14 distinct fact/result rows. Test all 81 signed conjunctions of source typing, filtered nonemptiness, scalar form and zero limit. To keep overloads separate, allow nonempty subsets of two human-supplied families, nil and row, or empty and nonempty typed arrays. This explicitly makes the optional union available. Keep minimal guards obtaining exactly each target.
+
+Seven guards survive. Scalar results give nil on empty, a row on typed populated input and their union given typing alone. Limited results give an empty array on empty input or zero limit, nonempty typed arrays for typed populated input with positive limit, and typed arrays given source typing and limited form. Nonempty source alone fails when the predicate removes tea. An override returns 42 even at limit zero. Seven independent Shop checks passed.
+
+Lean's filter_bridge connects arbitrary lists, predicates and natural limits to the abstract run relation. All seven implications check. This does not certify SQL, nil or negative arguments, no-argument where, or actual dispatch. Against 850df838a chain/arrays.rb and consumers.rb, first on arrays was known but no where producer occurs in chain/*.rb. Count where-first once across overloads. Cumulative (a) 1, (b) 6, (c) 6, (d) unmeasured. The local target directories lack the four application trees. Next, remove the hand-grouped result families and see whether optionality survives.
