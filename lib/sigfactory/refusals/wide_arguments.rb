@@ -310,9 +310,10 @@ module Sigfactory
       record = @facts.model(model)
       return false unless record && record.primary_key == "id"
 
-      # The row can be an instance of a subclass, or an object with
-      # a singleton method. The model alone does not settle dispatch.
-      return false if @defines.call("id", nil) || @defines.call("respond_to?", nil)
+      # A subclass may change its primary key without defining id.
+      # A singleton method can also replace a step of the read.
+      return false if @facts.models.any? { _1.superclass.delete_prefix("::") == model }
+      return false if %w[id respond_to? _read_attribute read_attribute primary_key primary_key=].any? { @defines.call(_1, nil) }
 
       own = Signatures.own_names(@facts, record)
       return false if own.include?("id") || own.include?("respond_to?")
