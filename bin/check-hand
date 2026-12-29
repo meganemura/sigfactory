@@ -1679,10 +1679,12 @@ module CheckHand
     declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
     required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
     required << [consumer, destination] if consumer
-    return unless stub_declarations?(sites, required + calls.map { |call| [call, read_key] })
+    return unless stub_declarations?(sites, required + [[read, read_key]])
     return if indirect && !yield("::#{owner}", read.name, name.unescaped)
     type = RBS::Parser.parse_type(claim.type)
     calls.each_with_index do |call, index|
+      break unless index.zero? || stub_declarations?(sites, [[call, read_key]])
+
       source = values.fetch(index)
       value = saved ? assigned_stub_value(saved, source) : source
       actual = stub_value(value)
