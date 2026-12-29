@@ -44,13 +44,16 @@ module Sigfactory
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
     # @rbs @writers: Hash[String, Array[String]]?
+    # @rbs @defines: ^(String, String?) -> bool
     # @rbs @listed: Hash[String, String]
 
     # text gives the text of a file by its path from the root.
     # @rbs facts: Facts
+    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    #: (Facts) { (String) -> String? } -> void
-    def initialize(facts, &text)
+    #: (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize(facts, defines, &text)
+      @defines = defines
       @facts = facts
       @text = text
       @programs = {}
@@ -267,7 +270,7 @@ module Sigfactory
       return unless argument && accepted
 
       kind(argument.type, accepted, path + [pair.value]) ||
-        (:wide if records?(argument.type, accepted, key.unescaped.to_s) || single_record?(call.method, argument.type, accepted, key.unescaped.to_s))
+        (:wide if records?(argument.type, accepted, key.unescaped.to_s) || single_record?(call.method, argument.type, accepted, key.unescaped.to_s, path[-2]))
     end
 
     # The model whose id each column of the model holds.
@@ -291,15 +294,25 @@ module Sigfactory
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String
-    #: (String, String, String, String) -> bool
-    def single_record?(method, type, accepted, name)
+    # @rbs hash: Prism::Node?
+    #: (String, String, String, String, Prism::Node?) -> bool
+    def single_record?(method, type, accepted, name, hash)
       return false unless %w[where not].include?(method)
+      return false unless hash.is_a?(Prism::HashNode) || hash.is_a?(Prism::KeywordHashNode)
+
+      # A duplicate key or a splat can replace the value seen by the checker.
+      keys = hash.elements.filter_map { |pair| pair.key.unescaped if pair.is_a?(Prism::AssocNode) && (_ = pair.key).is_a?(Prism::SymbolNode) }
+      return false unless keys.uniq.size == hash.elements.size
 
       model = @listed[name]
       return false unless model && type == "::#{model}"
 
       record = @facts.model(model)
       return false unless record && record.primary_key == "id"
+
+      # The row can be an instance of a subclass, or an object with
+      # a singleton method. The model alone does not settle dispatch.
+      return false if @defines.call("id", nil) || @defines.call("respond_to?", nil)
 
       own = Signatures.own_names(@facts, record)
       return false if own.include?("id") || own.include?("respond_to?")

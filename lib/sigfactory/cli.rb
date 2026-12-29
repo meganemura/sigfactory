@@ -3215,7 +3215,7 @@ module Sigfactory
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
-      wide = WideArguments.new(facts) { text_of(_1) }
+      wide = WideArguments.new(facts, writers(facts, readers: true)) { text_of(_1) }
       # A Steepfile may ask for the checker's own word on these: that one stays.
       hints, checked = checked.partition { |diagnostic,| MissedNils.asked?(diagnostic) }
       kept = presented(checked, facts)
@@ -3269,8 +3269,9 @@ module Sigfactory
     # class where that is given. A def in the body of another model is none of
     # a model that does not descend from it.
     # @rbs facts: Facts
-    #: (Facts) -> ^(String, String?) -> bool
-    def writers(facts)
+    # @rbs readers: bool
+    #: (Facts, ?readers: bool) -> ^(String, String?) -> bool
+    def writers(facts, readers: false)
       known = nil #: Array[Redefined::Definition]?
       models = facts.models.to_h { [_1.name, _1.superclass.delete_prefix("::")] }
       lambda do |name, owner|
@@ -3278,6 +3279,12 @@ module Sigfactory
         above << models.fetch(above.last) while models.key?(above.last) && !above.include?(models[above.last])
         definitions = (known ||= Redefined.definitions(@workspace.other_texts([])))
         definitions.any? do |one|
+          # The model's attribute declaration supplies the column type
+          # that WideArguments checks. A separate reader can replace it.
+          next false if readers && name == "id" && one.label == "attribute" && (names = one.owners) && names.any? && names.all? { models.key?(_1) }
+
+          # A computed method name can replace either reader.
+          next true if readers && one.names.nil? && Redefined::NAMED_DEFINERS.include?(one.label.to_sym)
           next false unless ClosedWorld.gives?(one, name)
 
           owners = one.owners || [] #: Array[String]

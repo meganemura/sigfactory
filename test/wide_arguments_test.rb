@@ -130,6 +130,24 @@ class WideArgumentsTest < Minitest::Test
 
   def test_a_hash_from_a_variable_is_refused_only_for_a_name_the_text_shows = assert_said(HASHES)
 
+  def test_a_computed_reader_can_replace_the_id
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      File.write(File.join(dir, "app/models/gift_coupon.rb"), 'class GiftCoupon < Coupon; define_method("i" + "d") { code }; end')
+      defines = Sigfactory::CLI.new(root: dir).send(:writers, Shop.facts, readers: true)
+      assert defines.call("id", nil)
+    end
+  end
+
+  def test_a_record_of_the_parent_can_supply_an_id_of_another_type
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.cp_r(File.join(__dir__, "probes/library-values/record_id/app/."), File.join(dir, "app"))
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/look.rb")
+      assert_equal 4, out.lines.count { _1.start_with?("app/models/look.rb:") }, out + err
+    end
+  end
+
   def test_a_list_of_records_stands_for_their_ids = assert_said(RECORDS)
 
   def test_a_text_for_a_list_of_names_is_refused_only_where_none_can_fit = assert_said(NAMES)

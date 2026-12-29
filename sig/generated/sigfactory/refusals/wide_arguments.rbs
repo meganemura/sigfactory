@@ -35,6 +35,8 @@ module Sigfactory
 
     @listed: Hash[String, String]
 
+    @defines: ^(String, String?) -> bool
+
     @writers: Hash[String, Array[String]]?
 
     @programs: Hash[String, Prism::Node]
@@ -45,9 +47,10 @@ module Sigfactory
 
     # text gives the text of a file by its path from the root.
     # @rbs facts: Facts
+    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    # : (Facts) { (String) -> String? } -> void
-    def initialize: (Facts) { (String) -> String? } -> void
+    # : (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize: (Facts, ^(String, String?) -> bool) { (String) -> String? } -> void
 
     # The diagnostic with the call as it stands without the arguments that
     # are only wide, or nil where nothing else is wrong with it.
@@ -166,8 +169,9 @@ module Sigfactory
     # @rbs type: String
     # @rbs accepted: String
     # @rbs name: String
-    # : (String, String, String, String) -> bool
-    def single_record?: (String, String, String, String) -> bool
+    # @rbs hash: Prism::Node?
+    # : (String, String, String, String, Prism::Node?) -> bool
+    def single_record?: (String, String, String, String, Prism::Node?) -> bool
 
     # In a list each record stands for its id. Keep the refusal for an
     # unrelated model even if its id has the same underlying type.
