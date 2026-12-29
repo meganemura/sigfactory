@@ -1912,15 +1912,19 @@ module CheckHand
     write.value
   end
 
-  # A single method and its result may be supplied together. Multiple
-  # entries can replace one another, even with differently spelled keys.
-  def mocha_values(entry, setup)
+  def mocha_values(entry, setup, read, consumer)
     args = entry.arguments&.arguments
     return unless args&.one?
 
     name = args.first
     if entry.equal?(setup)
       return unless name.is_a?(Prism::HashNode) || name.is_a?(Prism::KeywordHashNode)
+      if name.elements.size > 1
+        # The same setup could also replace a wrapper or consumer.
+        return if consumer
+        value = grouped_stub_value(entry, read) or return
+        return [read.name.to_s, [value]]
+      end
       pair = name.elements.first
       return unless name.elements.one? && pair.is_a?(Prism::AssocNode)
 
@@ -1999,7 +2003,7 @@ module CheckHand
         next if expected && expected != given
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
         next unless entry.receiver&.slice == read.receiver.slice
-        name, values = mocha_values(entry, setup)
+        name, values = mocha_values(entry, setup, read, consumer)
         next if !values || values.empty?
         next if name != read.name.to_s && (expected || !given.empty?)
         sequence = values.size > 1

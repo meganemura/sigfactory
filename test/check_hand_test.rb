@@ -784,7 +784,12 @@ class CheckHandTest < Minitest::Test
     inline = source.sub("stubs(:label).returns(nil)", "stubs(label: nil)")
     assert_equal 1, review.call(inline, calls).size
     assert_equal 1, review.call(inline.sub("stubs(label: nil)", 'expects({ "label" => nil })'), expected_calls).size
-    assert_empty review.call(inline.sub("label: nil", "label: nil, tag: nil"), calls)
+    assert_equal 1, review.call(inline.sub("label: nil", "label: nil, tag: nil"), calls).size
+    assert_equal 1, review.call(inline.sub("label: nil", "tag: true, label: nil"), calls).size
+    assert_empty review.call(inline.sub("label: nil", 'label: "paid", tag: nil'), calls)
+    assert_empty review.call(inline.sub("label: nil", '"label" => nil, label: "paid"'), calls)
+    assert_empty review.call(inline.sub("label: nil", "label: nil, tag: fetch"), calls)
+    assert_empty review.call(inline.sub("label: nil", "label: nil, **more"), calls)
     assert_empty review.call(inline.sub("label: nil", "**values"), calls)
     assert_empty review.call(inline.sub("label: nil", "label: fetch"), calls)
     assert_empty review.call(inline, calls, "String?")
