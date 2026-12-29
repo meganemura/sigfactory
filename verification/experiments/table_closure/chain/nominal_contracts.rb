@@ -19,7 +19,7 @@ module Chain
       @builder = RBS::DefinitionBuilder.new(env: @env)
     end
 
-    def select(types,argc,actual = [],block: false,receiver: nil)
+    def select(types,argc,actual = [],block: false,receiver: nil,intermediate: false)
       return unless types.all? { |m| RBS::Types::Function === m.type }
       matches = types.select do |m|
         f = m.type
@@ -33,22 +33,26 @@ module Chain
       end
       return if matches.empty? || matches.any? { |m| m.to_s.match?(/\buntyped\b/) }
       values = matches.flat_map do |m|
-        m.type.return_type.to_s.split(" | ").flat_map do |name|
+        result = m.type.return_type
+        if intermediate && RBS::Types::ClassInstance === result && %w[::Array ::Hash].include?(result.name.to_s)
+          next [result.name.to_s]
+        end
+        result.to_s.split(" | ").flat_map do |name|
           name.end_with?("?") ? [name.delete_suffix("?"),"nil"] : [name]
         end
       end
       values.map! { |value| value == "self" ? receiver : value }
-      return unless values.all? { |value| Graph.exact?(value) }
+      return unless values.all? { |value| Graph.exact?(value) || (intermediate && %w[::Array ::Hash].include?(value)) }
       [values.to_set,matches.map(&:to_s)]
     end
 
-    def resolve(owner,eigen,message,argc,actual = [],block: false,receiver: nil)
+    def resolve(owner,eigen,message,argc,actual = [],block: false,receiver: nil,intermediate: false)
       name = RBS::TypeName.parse("::#{owner}")
       return unless @env.class_decls.key?(name)
       definition = eigen ? @builder.build_singleton(name) : @builder.build_instance(name)
       method = definition.methods[message.to_sym]
       return unless method && method.defined_in == name
-      values,used = select(method.method_types,argc,actual,block: block,receiver: receiver)
+      values,used = select(method.method_types,argc,actual,block: block,receiver: receiver,intermediate: intermediate)
       [values,used.map { |sig| [owner,eigen,message,sig] }] if values
     end
   end
@@ -56,7 +60,7 @@ module Chain
   class NominalContracts < NominalCalls
     attr_reader :contracts, :types, :pending
 
-    def contract(call,key,rbs)
+    def contract(call,key,rbs,intermediate: false)
       return unless Prism::CallNode === call && call.receiver && !call.block &&
         !call.safe_navigation? && !call.attribute_write? && call.name != :method_missing
       args = call.arguments&.arguments || []
@@ -71,7 +75,7 @@ module Chain
                  if seeded
                    [seeded]
                  else
-                   result,inner = contract(call.receiver,key,rbs)
+                   result,inner = contract(call.receiver,key,rbs,intermediate: true)
                    return unless result
                    result
                  end
@@ -82,7 +86,7 @@ module Chain
         name = {"nil"=>"NilClass","true"=>"TrueClass","false"=>"FalseClass"}.fetch(name,name)
         owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
         return unless info == 0
-        resolved,used = rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },receiver: type)
+        resolved,used = rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },receiver: type,intermediate: intermediate)
         return unless resolved
         output.merge(resolved)
         inner |= used

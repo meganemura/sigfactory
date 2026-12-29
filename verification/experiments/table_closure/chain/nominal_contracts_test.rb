@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require_relative "nominal_contracts"
+require_relative "nominal_closure"
 
 class NominalContractsTest < Minitest::Test
   def choose(*types)
@@ -52,6 +53,32 @@ class NominalContractsTest < Minitest::Test
     optional = RBS::Parser.parse_method_type("() -> self?")
     assert_equal Set["::Shop","nil"],core.select([optional],0,receiver: "::Shop").first
     assert_nil core.select([optional],0,receiver: "untyped")
+  end
+
+  def test_erased_receiver_only
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    generic = RBS::Parser.parse_method_type("[A] () -> ::Hash[::String, A]")
+    assert_nil core.select([generic],0)
+    assert_equal Set["::Hash"],core.select([generic],0,intermediate: true).first
+    opaque = RBS::Parser.parse_method_type("() -> ::Array[untyped]")
+    assert_nil core.select([opaque],0,intermediate: true)
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true},
+      "Hash"=>{"objects"=>["Hash"],"methods"=>{"size"=>0,"[]"=>0}},
+      "Array"=>{"objects"=>["Array"],"methods"=>{"size"=>0,"first"=>0,"reverse"=>0}}}}
+    run = lambda do |body|
+      tree = Prism.parse("class Shop; def run; #{body}; end; end").value
+      scan = Chain::NominalClosure.new(table,Set.new)
+      g = Chain::Graph.new
+      g.add("m:::Shop#run",:return,stop: :receiver)
+      scan.apply([g],tree,[[2,"/shop.rb",0]],core).first.close["m:::Shop#run"]&.type
+    end
+    assert_equal "::Integer",run.call("a = [external]; a.size")
+    assert_equal "::Integer",run.call("h = {x: external}; h.size")
+    assert_nil run.call("h = {x: external}; h[:x]")
+    assert_equal "::Integer",run.call("a = [external].reverse; a.size")
+    assert_nil run.call("a = [external]; a.first")
+    assert_nil run.call("a = [external]; a = external; a.size")
+    assert_nil run.call("[external].reverse")
   end
 
   def test_native_only

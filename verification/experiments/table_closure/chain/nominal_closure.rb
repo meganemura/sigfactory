@@ -65,6 +65,24 @@ module Chain
     end
 
     def receiver_values(node)
+      # Follow only dominating writes. Never install the erased container
+      # as a fact for a parameter, local, field or method return.
+      source = node
+      while Prism::LocalVariableReadNode === source
+        write = @locals[source.name]
+        break unless source.depth.zero? && write && write.location.end_offset <= source.location.start_offset
+        source = write.value
+      end
+      return Set["::Array"] if Prism::ArrayNode === source
+      return Set["::Hash"] if Prism::HashNode === source
+      if @rbs && Prism::CallNode === source
+        values,used = contract(source,@key,@rbs,intermediate: true)
+        if values && values.intersect?(Set["::Array","::Hash"])
+          @needs << :fixed_definitions << :rbs
+          @signatures |= used
+          return values
+        end
+      end
       aliases = class_aliases(node,@key,@locals)
       return evaluate(node) unless aliases
       @needs << :fixed_definitions

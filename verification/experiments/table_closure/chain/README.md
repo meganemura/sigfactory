@@ -8561,3 +8561,17 @@ product after inference. It depends on fixed definitions and a shared
 contract. No unconditional or follower change. Direct RBS usage rose
 from seven signatures at thirteen slots to eight at fourteen. Original
 1300/1028/262 remains unchanged.
+
+### 499 — Container classes for intermediate dispatch
+
+Use Array and Hash as receiver classes through dominating local writes
+and intermediate native RBS calls. Discard generic arguments only on
+the receiver path. Reject signatures containing untyped and never score
+an erased container or an unresolved element type. Tests cover size,
+element reads, reassignment, and generic intermediate results.
+
+At 393 decisions paired four-app replay moved fixed 389+950 to 391+950
+(1339/1067/264 to 1341/1069/264). Both new String answers matched after
+inference. Both depend on fixed definitions and shared contracts. No
+unconditional or follower gain. RBS usage rose from eight signatures at
+fourteen slots to ten at sixteen. Original 1300/1028/262 is unchanged.
