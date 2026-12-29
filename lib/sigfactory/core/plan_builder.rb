@@ -195,6 +195,7 @@ module Sigfactory
           "program" => { "classes" => lean_classes, "top_level" => top_level },
           "reach" => reach,
           "sub" => sub,
+          "canonical" => uf.keys.to_h { |name| [name, find.call(name)] },
           "queries" => queries
         }
       end
@@ -220,12 +221,13 @@ module Sigfactory
         lean_classes = base["program"]["classes"]
         exact = translator ? translator.exact_results : Set.new
         owners = program.classes.map { |c| [c.name, c.methods] } + program.modules.map { |m| [m.name, m.methods] }
-        canon_of = {} #: Hash[String, String]
-        owners.each_with_index { |(name, _), i| canon_of[name] = lean_classes[i]["name"] }
-        defined = owners.map(&:first).to_set
+        # A mixin host or target may be an alias with no declaration
+        # of its own. Use the same representatives as reach and sub.
+        canon_of = base.fetch("canonical") #: Hash[String, String]
+        defined = lean_classes.map { |cls| cls.fetch("name") }.to_set
         names_by_canon = Hash.new { |h, k| h[k] = Set.new }
         translator&.body_names&.each { |owner, names| names_by_canon[canon_of.fetch(owner, owner)].merge(names) }
-        outside_mixins = program.mixins.reject { |m| m.kind == :extend || defined.include?(m.target) }
+        outside_mixins = program.mixins.reject { |m| m.kind == :extend || defined.include?(canon_of.fetch(m.target, m.target)) }
         owners.each_with_index do |(name, methods), i|
           canon = lean_classes[i]["name"]
           below = Array(base["sub"][canon] || [canon]).to_set

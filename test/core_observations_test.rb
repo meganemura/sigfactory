@@ -678,4 +678,21 @@ class CoreObservationsTest < Minitest::Test
     safe = "class Cart; def x=(v); 1.5; end; attr_writer :y; end"
     assert_equal "::Float", Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => safe }).fetch(0).derived
   end
+
+  def test_mixin_dispatch_uses_the_canonical_host_and_target
+    method = Item.new("Cart", "x=", "::Float", false)
+    source = <<~SOURCE
+      module Mix; attr_writer :x; end
+      class Cart; def x=(v); 1.5; end; end
+      Alt = Cart
+      Writers = Mix
+    SOURCE
+    ["Alt.prepend Mix", "Cart.prepend Writers", "Alt.prepend Writers",
+     "class Child < Cart; end; Sub = Child; Sub.include Writers"].each do |edge|
+      row = Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => source + edge }).fetch(0)
+      assert_nil row.derived, edge
+    end
+    safe = source + "Alt.include Writers"
+    assert_equal "::Float", Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => safe }).fetch(0).derived
+  end
 end

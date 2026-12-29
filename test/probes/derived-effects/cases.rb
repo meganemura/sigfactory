@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["alias host setter", "module Mix; attr_writer :x; end; class Cart; def x=(v); 1.5; end; end; Alt = Cart; Alt.prepend Mix", "Cart.new.public_send(:x=, :bad)", "Cart#x="],
   ["generated setter", "class Cart; def x=(v); 1.5; end; attr_writer :x; end", "Cart.new.public_send(:x=, :bad)", "Cart#x="],
   ["factory override", "class Cart; def read; @x = 1; end; end; CHILD = Class.new(Cart) { def read; :bad; end }", "CHILD.new.read", "Cart#read"],
   ["implicit core parent", "class Exception; def put; @x = :bad; end; end; class StandardError; def read; @x = 1.5; put; @x; end; end", "StandardError.new.read", "StandardError#read"],
