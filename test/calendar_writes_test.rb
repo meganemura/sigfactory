@@ -159,6 +159,20 @@ class CalendarWritesTest < Minitest::Test
     assert_equal [7], diagnostics(body, Shop.facts.with(models: [order])).map(&:line)
   end
 
+  def test_nested_attributes_can_set_the_key_again
+    body = <<~RUBY
+      order.attributes = { id: 46, attributes: { placed_at: Time.now } }
+      order.attributes = { attributes: { id: Time.now }, id: 47 }
+      order.attributes = { "attributes" => { "placed_at" => Time.now }, "id" => 48 }
+      order.attributes = { id: 49, **{attributes: { id: Time.now }} }
+      order.attributes = { id: 50 }
+      order.attributes = { placed_at: 51 }
+      order.attributes = { id: 52, stamp: Time.now }
+    RUBY
+    order = Shop.facts.model("Order").with(primary_key: "placed_at", replaced: { "stamp=" => "Custom" })
+    assert_equal [7, 8], diagnostics(body, Shop.facts.with(models: [order])).map(&:line).sort
+  end
+
   def test_hash_values_are_assigned_after_ordinary_writes
     body = <<~RUBY
       parts = { 1 => 2025, 2 => 1, 3 => 2 }

@@ -259,7 +259,11 @@ module Sigfactory
             field = label.unescaped
             target = destination(model, field, call.name) or next
             if target != field
-              fields = [field, target] + model.aliases.select { |_, column| column == target }.keys
+              # Rails applies nested attributes= recursively after the
+              # ordinary keys. A custom setter can write the key too.
+              fields = [field, target, "attributes"] + model.aliases.select { |_, column| column == target }.keys
+              setters = model.replaced.keys + model.unsaved.defined.keys
+              fields.concat(setters.grep(/=\z/).map { _1.delete_suffix("=") })
               next if earlier_slot?(pairs.take(index), label, fields, tree, node, answers)
               next if pairs.drop(index + 1).any? { may_replace?(_1, fields) }
             end
