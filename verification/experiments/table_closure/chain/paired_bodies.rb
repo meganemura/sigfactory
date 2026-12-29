@@ -44,6 +44,33 @@ module Chain
       :unreadable
     end
 
+    def self.memo_shape(tail,tree)
+      rhs = tail.value
+      if Prism::BeginNode === rhs && !rhs.rescue_clause && !rhs.ensure_clause && !rhs.else_clause
+        rhs = rhs.statements&.body&.last
+      end
+      kind = if Prism::CallNode === rhs && rhs.name == :new
+               :new
+             else
+               rhs&.type
+             end
+      other = ResponseRoute.nodes(tree).any? do |part|
+        part.type.to_s.match?(/\Ainstance_variable_.*(?:write|target)_node\z/) &&
+          part.name == tail.name && part.location.start_offset != tail.location.start_offset
+      end
+      [kind,other]
+    end
+
+    def memo(node,path)
+      file = File.realpath(File.join(@root,path.delete_prefix("/runbox/gems/")))
+      return :unknown unless file.start_with?(@root + "/")
+      @trees ||= {}
+      tree = @trees[file] ||= Prism.parse_file(file)
+      self.class.memo_shape(node.body.body.last,tree.value)
+    rescue SystemCallError
+      :unknown
+    end
+
     def self.report(data,runs,tables,pairs)
       readers = pairs.map { |root,project| new(root,project) }
       counts = Hash.new(0)
@@ -54,6 +81,7 @@ module Chain
         info = tables[i].dig(owner.delete_prefix("::"),eigen ? "own" : "methods",name)
         node = readers[i].body(key,info)
         kind = node ? shape(node) : readers[i].reason(key,info)
+        kind = readers[i].memo(node,info.first) if kind == :instance_variable_or_write_node
         contracts[kind] << [i,token]
         counts[kind] += 1
       end

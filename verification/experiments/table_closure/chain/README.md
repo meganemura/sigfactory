@@ -5522,3 +5522,12 @@ Generated attribute batching 23, association batching seven, proc 15,
 delegate 11 and accessors six (three module and three ordinary).
 All are below 40 individually. The generation site may serve many
 methods with distinct results. Preserve unknown for every such site.
+
+### 276. Memoized gem results and existing values
+
+For the 45 memoized targets, inspect the RHS tail through a plain
+begin and scan the same file for other writes of that field name.
+42 targets (six contracts) end in new and all have competing syntax.
+Three (two contracts) end in another call without a second syntactic
+write in the file. Neither file-local absence nor name equality
+establishes receiver identity. Existing truthy values bypass new.
