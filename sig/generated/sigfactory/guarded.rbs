@@ -22,6 +22,10 @@ module Sigfactory
   # or when it is a before_action itself, which no other code names, and the
   # callbacks that run ahead of it for each of its actions leave the variable
   # guarded in the same way;
+  # or when nothing but after_action names it, which runs once an action has
+  # ended, never after a before_action that stopped the request, so the same
+  # callbacks guard it where nothing since them takes the value away (no type
+  # stands on this one);
   # or when it is private or protected,
   # or public with every call the caller can see (seen), no symbol names
   # it, and the class calls it only where the variable is guarded. A
@@ -209,17 +213,28 @@ module Sigfactory
     # The calls that take the names of before callbacks, or take one away.
     CALLBACKS: Array[Symbol]
 
-    # The names that the texts spell as a before callback and in no other
+    # The same for the callbacks that run after an action.
+    AFTERWARDS: Array[Symbol]
+
+    # The names that the texts spell as a callback of the macros and in no other
     # place, so nothing but the chain of an action runs a def by the name.
     # @rbs texts: Array[String]
+    # @rbs macros: Array[Symbol]
+    # : (Array[String], ?Array[Symbol]) -> Set[Symbol]
+    def self.callback_names: (Array[String], ?Array[Symbol]) -> Set[Symbol]
+
+    # Every name that a text gives a macro of an after callback, spelled in
+    # another place too or not, and each one that `set_callback` takes.
+    # @rbs texts: Array[String]
     # : (Array[String]) -> Set[Symbol]
-    def self.callback_names: (Array[String]) -> Set[Symbol]
+    def self.after_names: (Array[String]) -> Set[Symbol]
 
     # @rbs node: Prism::Node
     # @rbs given: Set[Symbol]
     # @rbs beside: Set[Symbol]
-    # : (Prism::Node, Set[Symbol], Set[Symbol]) -> void
-    def self.spelled: (Prism::Node, Set[Symbol], Set[Symbol]) -> void
+    # @rbs macros: Array[Symbol]
+    # : (Prism::Node, Set[Symbol], Set[Symbol], Array[Symbol]) -> void
+    def self.spelled: (Prism::Node, Set[Symbol], Set[Symbol], Array[Symbol]) -> void
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -470,9 +485,7 @@ module Sigfactory
       # Whether the rounds ask, and types stand on the answer.
       attr_reader typing: bool
 
-      @ends: Hash[[ String, Symbol ], bool]
-
-      @calls: Hash[[ String, Symbol ], Array[bool]]
+      @entries: Hash[[ String, Symbol ], bool]?
 
       @name: Symbol
 
@@ -488,6 +501,10 @@ module Sigfactory
 
       @strays: Strays?
 
+      @afterwards: Set[Symbol]
+
+      @ending: Set[Symbol]
+
       @after: bool
 
       @ways_known: (^(String, Symbol, String) -> bool)?
@@ -502,42 +519,44 @@ module Sigfactory
 
       @code: Assigned::Code
 
-      @passes: Hash[[ String, Symbol, Integer ], bool]
-
-      @by_name: ^(String) -> Array[Integer]
-
-      @writers: Hash[[ String, Symbol ], bool]
-
-      @seen: Set[[ String, Symbol ]]
-
-      @written: Set[[ String, Integer, String ]]
-
-      @truths: Set[[ String, Integer, Integer, String ]]
-
-      @unwalked: Set[Symbol?]
-
-      @sent: Set[Symbol?]
-
-      @callbacks: Set[Symbol]
-
-      @blocks: HeldBlocks?
-
-      @moved: bool
-
-      @loose: bool
+      @all_defs: Array[[ String, Symbol, Assigned::Def ]]?
 
       @outside: OutsideWrites?
 
-      @all_defs: Array[[ String, Symbol, Assigned::Def ]]?
+      @loose: bool
 
-      @entries: Hash[[ String, Symbol ], bool]?
+      @moved: bool
+
+      @blocks: HeldBlocks?
+
+      @callbacks: Set[Symbol]
+
+      @sent: Set[Symbol?]
+
+      @unwalked: Set[Symbol?]
+
+      @truths: Set[[ String, Integer, Integer, String ]]
+
+      @written: Set[[ String, Integer, String ]]
+
+      @seen: Set[[ String, Symbol ]]
+
+      @writers: Hash[[ String, Symbol ], bool]
+
+      @by_name: ^(String) -> Array[Integer]
+
+      @passes: Hash[[ String, Symbol, Integer ], bool]
+
+      @ends: Hash[[ String, Symbol ], bool]
+
+      @calls: Hash[[ String, Symbol ], Array[bool]]
 
       # Whether other code may take the value away between a guard and a read
       # (OutsideWrites), so that whatever may run other code ends a guard.
       attr_reader open: bool
 
-      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?) -> void
-      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?) -> void
+      # : (Assigned::Code, Hash[Symbol, Array[[String, Prism::DefNode]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?truths: Set[[String, Integer, Integer, String]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[String, Integer]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[Integer, Array[String]], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?, ?ending: Set[Symbol], ?afterwards: Set[Symbol]) -> void
+      def initialize: (Assigned::Code, Hash[Symbol, Array[[ String, Prism::DefNode ]]], Array[Facts::Controller], String, Symbol, ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?truths: Set[[ String, Integer, Integer, String ]], ?unwalked: Set[Symbol?], ?callbacks: Set[Symbol], ?blocks: HeldBlocks?, ?outside: OutsideWrites?, ?replaceable: Set[[ String, Integer ]], ?made: ^(String, Symbol) -> bool, ?kin: KinDefs?, ?ways_known: (^(String, Symbol, String) -> bool)?, ?after: bool, ?strays: Strays?, ?sets: Hash[[ Integer, Array[String] ], Array[String]], ?by_name: ^(String) -> Array[Integer], ?nameless: Set[Symbol?]?, ?ending: Set[Symbol], ?afterwards: Set[Symbol]) -> void
 
       # The defs that read the variable where it needs a value, each read
       # guarded.
@@ -742,6 +761,24 @@ module Sigfactory
       # The same of the chains alone, nil when none runs the def.
       # : (String, Symbol) -> bool?
       def chained?: (String, Symbol) -> bool?
+
+      # Whether the def runs as an after callback alone, and each action of each
+      # controller that has it keeps the value that its before_actions gave.
+      # Rails runs no after callback where a before_action stopped the request
+      # or the action raised. Which after callback runs for which action the
+      # facts do not say, so none of them may take the value away. An around
+      # callback that ends the request itself leads to the ones given ahead of
+      # it with no before_action behind it run, and the facts give no order of
+      # the two, so a controller with one says nothing. Nor do they name an action
+      # that has a page and no def, so one of the before_actions that give the
+      # value has to run for every action.
+      # : (String, Symbol) -> bool
+      def ends_action?: (String, Symbol) -> bool
+
+      # Whether the action leaves a value in the variable: each write of it
+      # in the action's own def gives one, and nothing else there may write it.
+      # : (Facts::Controller, String) -> bool
+      def keeps?: (Facts::Controller, String) -> bool
 
       # Whether the before_actions that run for the action leave the
       # variable guarded: one without a condition ends guarded, whatever ran
