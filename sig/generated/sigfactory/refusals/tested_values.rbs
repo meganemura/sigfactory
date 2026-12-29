@@ -355,8 +355,8 @@ module Sigfactory
     def calls_of: (Prism::CallNode, String) -> Array[Parameters::Call]
 
     # The code that may run after the test and before the value is read: what
-    # stands between them, and all of a loop that holds the value
-    # and not the test.
+    # stands between them, but for the branch of an `if` whose `else` holds the
+    # value, and all of a loop that holds the value and not the test.
     # @rbs path: Array[Prism::Node]
     # @rbs test: Prism::Node
     # @rbs value: Prism::Node

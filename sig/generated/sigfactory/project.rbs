@@ -208,8 +208,6 @@ module Sigfactory
   class Project
     @overloads: DeclaredOverloads?
 
-    @known: ^(String) -> bool
-
     @self_of: ^(String) -> String?
 
     @instance_of: ^(String) -> String?
@@ -243,6 +241,10 @@ module Sigfactory
     @read_texts: Hash[String, String]
 
     @written_out: Hash[String, String]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
+
+    @alias_builder: untyped
 
     @library_texts: [ untyped, Hash[String, String] ]?
 
@@ -280,33 +282,37 @@ module Sigfactory
 
     @beside: Set[String]
 
-    @mixed_at: Hash[String, Hash[Integer, String]]
-
-    @modules_at: Hash[String, Hash[Integer, String]]
-
-    @raking: bool
-
-    @file_owners: Hash[String, String]
-
-    @templates: Hash[String, Templates::Read]
-
-    @pages: Array[Templates::Read]
-
-    @view_locals: Hash[String, Array[String]]
-
-    @view_loaded: Hash[String, Hash[String, String]]
-
-    @view_held: Hash[String, Array[String]]
-
-    @loaded: bool
-
-    @checked: Hash[Pathname, untyped]
-
-    @failed: Hash[String, String]
+    @known: ^(String) -> bool
 
     @unmarked: String?
 
-    @alias_builder: untyped
+    @failed: Hash[String, String]
+
+    @checked: Hash[Pathname, untyped]
+
+    @loaded: bool
+
+    @view_held: Hash[String, Array[String]]
+
+    @view_loaded: Hash[String, Hash[String, String]]
+
+    @view_locals: Hash[String, Array[String]]
+
+    @moved: Set[Diagnostic]
+
+    @pages_as_files: bool
+
+    @asking: bool?
+
+    @pages: Array[Templates::Read]
+
+    @templates: Hash[String, Templates::Read]
+
+    @file_owners: Hash[String, String]
+
+    @raking: bool
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -589,6 +595,21 @@ module Sigfactory
     # @rbs reads: Array[Templates::Read]
     # : (Array[Templates::Read]) -> void
     def templating: (Array[Templates::Read]) -> void
+
+    # Yields while each template is a Ruby file like the others, at the path
+    # and the column of the text the checker reads, and gives what the block
+    # gave with each diagnostic at the template's own place. What settles a
+    # refusal in a Ruby file then settles it in a page, with no word of
+    # templates in it.
+    # @rbs &block: () -> Array[[Diagnostic, (Call | Read)?]]
+    # : () { () -> Array[[Diagnostic, (Call | Read)?]] } -> Array[[Diagnostic, (Call | Read)?]]
+    def with_pages_as_files: () { () -> Array[[ Diagnostic, (Call | Read)? ]] } -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The texts of the app's templates while they are files, by the path that
+    # the checker reads them at. A page that sigfactory made for a default or
+    # for a route is no text of the app's.
+    # : () -> Hash[String, String]
+    def page_texts: () -> Hash[String, String]
 
     # The text the checker reads for a template, by the path it reads it at.
     # @rbs checked: String
@@ -875,6 +896,16 @@ module Sigfactory
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def in_templates: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # Whether what the checker says of a page counts where the page does not
+    # write the name.
+    # @rbs on: bool
+    # : (bool) -> void
+    def asking: (bool) -> void
+
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # : (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def placed_in_templates: (Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # A diagnostic or a query in a template at the template's own path and
     # place, so a line never names the text the checker read in its stead.

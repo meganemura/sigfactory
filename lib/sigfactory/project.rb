@@ -391,6 +391,9 @@ module Sigfactory
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @pages: Array[Templates::Read]
+    # @rbs @asking: bool?
+    # @rbs @pages_as_files: bool
+    # @rbs @moved: Set[Diagnostic]
     # @rbs @view_locals: Hash[String, Array[String]]
     # @rbs @view_loaded: Hash[String, Hash[String, String]]
     # @rbs @view_held: Hash[String, Array[String]]
@@ -530,6 +533,8 @@ module Sigfactory
       @file_owners = {}
       @templates = {}
       @pages = []
+      @pages_as_files = false
+      @moved = Set.new
       @view_locals = {}
       @view_held = {}
       @view_loaded = {}
@@ -889,6 +894,31 @@ module Sigfactory
       @templates = reads.to_h { [_1.checked, Templates.with_locals(_1, @view_locals.fetch(_1.view.to_s, []), @view_held.fetch(_1.path, []), @view_loaded[_1.path])] }
     end
 
+    # Yields while each template is a Ruby file like the others, at the path
+    # and the column of the text the checker reads, and gives what the block
+    # gave with each diagnostic at the template's own place. What settles a
+    # refusal in a Ruby file then settles it in a page, with no word of
+    # templates in it.
+    # @rbs &block: () -> Array[[Diagnostic, (Call | Read)?]]
+    #: () { () -> Array[[Diagnostic, (Call | Read)?]] } -> Array[[Diagnostic, (Call | Read)?]]
+    def with_pages_as_files(&block)
+      @pages_as_files = true
+      @moved.clear
+      placed_in_templates(yield)
+    ensure
+      @pages_as_files = false
+    end
+
+    # The texts of the app's templates while they are files, by the path that
+    # the checker reads them at. A page that sigfactory made for a default or
+    # for a route is no text of the app's.
+    #: () -> Hash[String, String]
+    def page_texts
+      return {} unless @pages_as_files
+
+      @templates.reject { |path, _| path.end_with?(DefaultValues::SUFFIX) || path.start_with?(Templates::ROUTES) }.transform_values(&:text)
+    end
+
     # The text the checker reads for a template, by the path it reads it at.
     # @rbs checked: String
     #: (String) -> String
@@ -960,7 +990,7 @@ module Sigfactory
     #: (String) -> String
     def own_text(path)
       @said_anew.fetch(path) do
-        @written_out[path] || begin
+        @templates[path]&.text || @written_out[path] || begin
           text = Inputs.text(File.join(@root, path))
           # One object while the file says the same: Trees knows a text by it.
           @read_texts[path] == text ? @read_texts.fetch(path) : @read_texts[path] = text
@@ -1132,8 +1162,12 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> String
     def noted_text(path)
-      template = @templates[path]
-      return template.text if template
+      if @templates.key?(path)
+        text = @in_place.fetch(path) { own_text(path) }
+        told = @told_at[path]
+        text = ReaderTests.written(text, told) if told
+        return text
+      end
 
       text = own_text(path)
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
@@ -1510,19 +1544,40 @@ module Sigfactory
     # @rbs found: Array[[Diagnostic, (Call | Read)?]]
     #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def in_templates(found)
-      found.filter_map do |diagnostic, call|
-        template = @templates[diagnostic.path] or next [diagnostic, call]
-        next if diagnostic.id == UNDECLARED_DEFINITION
+      own = found.select do |diagnostic,|
+        template = @templates[diagnostic.path] or next true
+        next false if diagnostic.id == UNDECLARED_DEFINITION
         # sigfactory writes the calls of a route, `OrdersController.new.show`,
         # so a controller with no type is said once, at its name.
-        next if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
+        next false if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
 
-        source = Inputs.text(File.join(@root, template.path))
+        # The column is one of the text that the checker just read, which a
+        # pass may have written something into.
+        read = template.with(text: noted_text(template.checked))
+        written = Templates.written(read, Inputs.text(File.join(@root, template.path)), diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
+        @moved << diagnostic if written == :file
+        # A call that a pass wrote to ask the checker something stands in no
+        # line of the page (HandedNils).
+        written != :handler || @asking == true
+      end
+      @pages_as_files ? own : placed_in_templates(own)
+    end
+
+    # Whether what the checker says of a page counts where the page does not
+    # write the name.
+    # @rbs on: bool
+    #: (bool) -> void
+    def asking(on)
+      @asking = on
+    end
+
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    #: (Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def placed_in_templates(found)
+      found.map do |diagnostic, call|
+        template = @templates[diagnostic.path] or next [diagnostic, call]
         placed = in_template(diagnostic)
-        case Templates.written(template, source, diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
-        when :handler then next
-        when :file then placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}")
-        end
+        placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}") if @moved.include?(diagnostic)
         placed = placed.with(message: placed.message.gsub(/\w+/) { template.named.fetch(_1, _1) }) unless template.named.empty?
         [placed, call]
       end
@@ -1632,7 +1687,9 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes(paths = [])
-      checked_sources(paths).flat_map { source_local_writes(_1) }
+      sources = checked_sources(paths)
+      sources += template_sources.select { paths.empty? || paths.include?(_1.to_s) } if @pages_as_files
+      sources.flat_map { source_local_writes(_1) }
     end
 
     # Every call Steep type checked in the given files, or in every file the
@@ -1641,7 +1698,9 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
-      Interfaces.unsettled(checked_sources(paths).flat_map { source_calls(_1) })
+      sources = checked_sources(paths)
+      sources += template_sources.select { paths.empty? || paths.include?(_1.to_s) } if @pages_as_files
+      Interfaces.unsettled(sources.flat_map { source_calls(_1) })
     end
 
     # The same of the templates handed over (`templating`), each at the path

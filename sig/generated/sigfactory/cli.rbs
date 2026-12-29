@@ -42,6 +42,8 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
+    @page_texts: Hash[String, String]
+
     @read_as: Hash[String, String]
 
     @held: Hash[String, Hash[Integer, [ String, String ]]]?

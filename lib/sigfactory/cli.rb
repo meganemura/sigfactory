@@ -118,6 +118,7 @@ module Sigfactory
     # @rbs @left_to_tests: Array[Diagnostic]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @page_texts: Hash[String, String]
     # @rbs @read_as: Hash[String, String]
     # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
     # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
@@ -148,6 +149,7 @@ module Sigfactory
       @left_to_tests = []
       @said = []
       @said_anew = {}
+      @page_texts = {}
       @read_as = {}
       @project = nil
       @publics = nil
@@ -1084,6 +1086,9 @@ module Sigfactory
     def text_of(path)
       anew = @said_anew[path]
       return anew if anew
+
+      page = @page_texts[path]
+      return page if page
 
       full = File.join(@workspace.root, path)
       File.file?(full) ? Inputs.text(full) : nil
@@ -2178,7 +2183,7 @@ module Sigfactory
     #: (Project, ?every: bool) -> Hash[String, String]
     def ruby_texts(project, every: false)
       silent = every ? Set.new : project.only_read #: Set[String]
-      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] }, lists: false)
+      @workspace.by_own_names((project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) } + @page_texts.keys).to_h { [_1, text_of(_1) || ""] }, lists: false)
     end
 
     # What the project takes of the notes: by path, each line with the type
@@ -2272,7 +2277,12 @@ module Sigfactory
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
       hints = [] #: Array[[Diagnostic, (Call | Read)?]]
-      found = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+      found = project.with_pages_as_files do
+        @page_texts = project.page_texts
+        without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+      ensure
+        @page_texts = {}
+      end
       (found + hints).reject { |row,| KeptInMemory.wider?(row.message) }
     end
 
@@ -2466,6 +2476,7 @@ module Sigfactory
       settled = [] #: Array[HandedNils::Taken]
       # The type holds the nil of an `Array#first` whatever the Steepfile says.
       project.returning_nil(true)
+      project.asking(true)
       NILS_BEHIND.times do
         now = settled_at_callers(project, facts, files, waiting, settled)
         settled += now
@@ -2473,6 +2484,7 @@ module Sigfactory
         break if now.empty? || waiting.none?(&:refused)
       end
       project.returning_nil(false)
+      project.asking(false)
       @said, @said_anew, @left_to_tests = kept
       project.saying_anew(@said_anew)
       settled = settled.select(&:refused)
@@ -2607,7 +2619,7 @@ module Sigfactory
     #: (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
     def other_forms(project, rows, paths)
       silent = paths.empty? ? project.only_read : Set.new #: Set[String]
-      read = project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
+      read = (project.checked_files + @page_texts.keys).select { Project.ruby?(_1) && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
       raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
       pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
       splats = read.filter_map { |path, text| (body = OpenSplats.explicit(text)) && [path, body] }.to_h

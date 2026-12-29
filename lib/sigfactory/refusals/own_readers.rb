@@ -27,6 +27,10 @@ module Sigfactory
   # self in the class and the ones below it. Guarded then reads the test and
   # the action as one, and the checker says what is left of its refusals.
   #
+  # A question that a class writes about such a value alone, as
+  # `def signed_in? = current_customer.present?`, is written out where it is
+  # called, so `redirect_to login_path unless signed_in?` is that test too.
+  #
   # `attr_reader :current_customer` is such a reader too. The name has to be
   # that one's: no other def, `attr_reader`, `delegate`, association, or alias
   # may answer it. One straight in the body of a class that is neither above
@@ -46,6 +50,9 @@ module Sigfactory
       :classes, #: Array[String]
       :attribute #: bool
     )
+
+    # The questions that say only whether a value is there.
+    ASKS = %i[nil? present? blank?].freeze #: Array[Symbol]
 
     # Each file's places, as FilteredLists gives them. variables are the
     # owner and the name of each one that may hold nil, and others the texts
@@ -67,18 +74,67 @@ module Sigfactory
         written = (code.classes[owner]&.defs || {}).select { |_, own| reads?(own.node, variable) }.keys
         plain = variable.delete_prefix("@")
         written << plain.to_sym if given.fetch(plain, []).any? { _1.attribute && _1.classes.include?(owner) } && !code.classes[owner]&.defs&.key?(plain.to_sym)
-        written.each do |name|
-          next if outside.key?(name.to_s) || !alone?(given.fetch(name.to_s, []), code, owner)
-
-          code.family(owner).each do |below|
-            code.classes.fetch(below).defs.each_value do |one|
-              calls(one.node, name).each { |place| (found[one.path] ||= []) << FilteredLists.over(place, variable) }
-            end
+        known = written.select { |name| !outside.key?(name.to_s) && alone?(given.fetch(name.to_s, []), code, owner) }
+        known.each { over(code, owner, _1, variable, found) }
+        code.family(owner).each do |below|
+          code.classes.fetch(below).defs.each do |name, own|
+            asked = question(own.node, known, variable) or next
+            over(code, below, name, asked, found) if !outside.key?(name.to_s) && alone?(given.fetch(name.to_s, []), code, below)
           end
         end
       end
       found
     end
+
+    # Writes the text over each call of the name on an object of the class.
+    # @rbs code: Assigned::Code
+    # @rbs owner: String
+    # @rbs name: Symbol
+    # @rbs text: String
+    # @rbs found: Hash[String, Array[FilteredLists::place]]
+    #: (Assigned::Code, String, Symbol, String, Hash[String, Array[FilteredLists::place]]) -> void
+    def self.over(code, owner, name, text, found)
+      code.family(owner).each do |below|
+        code.classes.fetch(below).defs.each_value do |one|
+          calls(one.node, name).each { |place| (found[one.path] ||= []) << FilteredLists.over(place, text) }
+        end
+      end
+    end
+    private_class_method :over
+
+    # What the def asks of the variable, where that is all it does, or nil.
+    # @rbs node: Prism::DefNode
+    # @rbs readers: Array[Symbol]
+    # @rbs variable: String
+    #: (Prism::DefNode, Array[Symbol], String) -> String?
+    def self.question(node, readers, variable)
+      body = node.body
+      return unless node.parameters.nil? && node.receiver.nil? && body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      nots, asked = negated(body.body.first)
+      ask = ""
+      if asked.is_a?(Prism::CallNode) && ASKS.include?(asked.name) && !asked.safe_navigation? && asked.arguments.nil? && asked.block.nil?
+        ask = ".#{asked.name}"
+        asked = asked.receiver
+      end
+      return if ask.empty? && nots.empty?
+
+      own = asked.is_a?(Prism::InstanceVariableReadNode) && asked.name.to_s == variable
+      own ||= asked.is_a?(Prism::CallNode) && readers.include?(asked.name) && asked.receiver.nil? && asked.arguments.nil? && asked.block.nil?
+      "(#{nots}#{variable}#{ask})" if own
+    end
+    private_class_method :question
+
+    # The `!`s in front of a node, and what stands behind them.
+    # @rbs node: Prism::node?
+    #: (Prism::node?) -> [String, Prism::node?]
+    def self.negated(node)
+      return ["", node] unless node.is_a?(Prism::CallNode) && node.name == :!
+
+      nots, inner = negated(node.receiver)
+      ["!#{nots}", inner]
+    end
+    private_class_method :negated
 
     # Whether the def gives the variable, and writes it only while it is nil.
     # @rbs node: Prism::DefNode

@@ -799,7 +799,7 @@ module Sigfactory
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
 
-        @templates.key?(path) ? [] : local_writes_in(path, file)
+        @templates.key?(path) && !@pages_as_files ? [] : local_writes_in(path, file)
       end
     end
 
@@ -820,7 +820,7 @@ module Sigfactory
       entries = file["locals"] || []
       containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
       mark_nil_refused(file)
-      handed = containers.empty? ? Set.new : self.class.handed_writes(@templates[path]&.text || own_text(path), self.class.calls_from(file), containers.to_set)
+      handed = containers.empty? ? Set.new : self.class.handed_writes(own_text(path), self.class.calls_from(file), containers.to_set)
       entries.map do |entry|
         place = [entry.dig("start", "line"), entry.dig("start", "column")]
         Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
@@ -838,7 +838,7 @@ module Sigfactory
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || selected.include?(path))
 
-        @templates.key?(path) ? [] : calls_in(path, file)
+        @templates.key?(path) && !@pages_as_files ? [] : calls_in(path, file)
       end #: Array[Parameters::Call]
       Interfaces.unsettled(found)
     end
@@ -860,7 +860,7 @@ module Sigfactory
     def calls_in(path, file)
       root, parents = tree(path)
       mark_nil_refused(file)
-      calls = self.class.unread_hashes(@templates[path]&.text || own_text(path), self.class.calls_from(file))
+      calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
       return calls unless root
 
       # A typed result selected with an unknown input cannot certify
@@ -1405,7 +1405,7 @@ module Sigfactory
       # A template is a file of its own for the checker, at a path no file
       # of the app has.
       @templates.each_value do |template|
-        changed[template.checked] = template.text if @steep.targets.any? { _1.possible_source_file?(Pathname(template.checked)) }
+        changed[template.checked] = noted_text(template.checked) if @steep.targets.any? { _1.possible_source_file?(Pathname(template.checked)) }
       end
       changed.merge!(@signed)
       # scarp reads the Steepfile of its folder, so the libraries the
@@ -1495,7 +1495,7 @@ module Sigfactory
     def tree(path)
       @trees[path] ||= begin
         # The calls of scarp's document have the names of the text it read.
-        text = @templates[path]&.text || with_picks(own_text(path))
+        text = @templates.key?(path) ? own_text(path) : with_picks(own_text(path))
         read = @parsed[path]
         unless read && read.first == text
           buffer = ::Parser::Source::Buffer.new(path, 1, source: text)

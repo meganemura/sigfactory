@@ -654,8 +654,8 @@ module Sigfactory
     end
 
     # The code that may run after the test and before the value is read: what
-    # stands between them, and all of a loop that holds the value
-    # and not the test.
+    # stands between them, but for the branch of an `if` whose `else` holds the
+    # value, and all of a loop that holds the value and not the test.
     # @rbs path: Array[Prism::Node]
     # @rbs test: Prism::Node
     # @rbs value: Prism::Node
@@ -676,8 +676,12 @@ module Sigfactory
         from = path.grep(Prism::StatementsNode).last&.location&.start_offset || upto
       end
       inside = path.select { AGAIN.include?(_1.class) && !(_1.location.start_offset..._1.location.end_offset).cover?(test.location.start_offset) }
+      others = path.each_cons(2).filter_map { |node, inner| node.statements if (node.is_a?(Prism::IfNode) && inner.equal?(node.subsequent)) || (node.is_a?(Prism::UnlessNode) && inner.equal?(node.else_clause)) } #: Array[Prism::Node]
       path.first&.then do |around|
-        each(around) { found << _1 if _1.location.start_offset >= from && _1.location.end_offset <= upto }
+        each(around) do |node|
+          place = node.location
+          found << node if place.start_offset >= from && place.end_offset <= upto && others.none? { (_1.location.start_offset..._1.location.end_offset).cover?(place.start_offset) }
+        end
       end
       inside.first&.then { |again| each(again) { found << _1 } }
       found
