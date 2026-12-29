@@ -4783,3 +4783,14 @@ with paid evidence, but adds no target. Granting every repeated node
 for free adds only 18 structural targets including propagation at
 unchanged decisions. No savings are spent. Defer this route below
 the 40-target threshold for the fixed selection.
+
+### 219. Review-only barriers
+
+Run review_roots.rb. Among the 120 additions if all checks were free
+at fixed decisions, 67 depend only on paid receiver roots, 32 only
+on structurally derived ones, one mixes these and 20 still require
+other reviewed values upstream. Structural availability is not a
+class proof. Only 29 need step zero alone. The other 91 have last
+unpaid step 1/2/3/4/6 in 53/19/12/6/1 cases. No single root family
+alone covers 40. Check how often the later steps can be explained
+by the same return-preserving operation across different roots.
