@@ -89,8 +89,26 @@ module Chain
       [output,inner]
     end
 
+    attr_reader :initializer_candidates, :literal_chains
+
+    # A begins after eager loading. Record the contract implied by the
+    # final table, but do not feed it into seeds or scored signatures.
+    def inspect_initializers(rbs)
+      @initializer_candidates = {}
+      @literal_chains = 0
+      @initializer_calls.each do |full,(owner,expr)|
+        root = expr
+        root = root.receiver while Prism::CallNode === root
+        next unless root && (LITERALS.key?(root.type) || %i[array_node hash_node].include?(root.type))
+        @literal_chains += 1
+        result = contract(expr,["::#{owner}",true,"<constant>"],rbs) if rbs
+        @initializer_candidates[full] = result if result
+      end
+    end
+
     def apply(row,tree,locations,rbs)
       graph,*rest = connect(row,tree,locations)
+      inspect_initializers(rbs)
       @contracts = {}
       @pending = {}
       @types = {}

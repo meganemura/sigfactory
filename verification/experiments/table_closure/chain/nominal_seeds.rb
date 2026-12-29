@@ -53,8 +53,12 @@ module Chain
         if Prism::StatementsNode === node.body
           node.body.body.grep(Prism::ConstantWriteNode).each do |write|
             full = "#{name}::#{write.name}"
-            next unless @ordinary.include?(full) && @unique_literals&.include?(write)
-            @literal_constants[full] = LITERALS.fetch(write.value.type)
+            next unless @ordinary.include?(full) && @unique_writes&.include?(write)
+            if LITERALS.key?(write.value.type)
+              @literal_constants[full] = LITERALS.fetch(write.value.type)
+            elsif Prism::CallNode === write.value
+              @initializer_calls[full] = [name,write.value]
+            end
           end
         end
         index_scopes(node.body,[name,*nesting]) if node.body
@@ -83,7 +87,8 @@ module Chain
 
     def index_literal_writes(tree)
       @literal_constants = {}
-      @unique_literals = Set.new
+      @unique_writes = Set.new
+      @initializer_calls = {}
       writes = Hash.new { |h,k| h[k] = [] }
       ResponseRoute.nodes(tree).each do |n|
         if Prism::CallNode === n && %i[const_set remove_const autoload].include?(n.name)
@@ -100,7 +105,7 @@ module Chain
       end
       writes.each_value do |list|
         w = list.first
-        @unique_literals << w if list.one? && Prism::ConstantWriteNode === w && LITERALS.key?(w.value.type)
+        @unique_writes << w if list.one? && Prism::ConstantWriteNode === w
       end
     end
 

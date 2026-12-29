@@ -18,6 +18,23 @@ class NominalContractsTest < Minitest::Test
     assert_nil choose("() -> ::String")
   end
 
+  def test_initializer_contract_stays_pending
+    tree = Prism.parse('class Shop; SIZE = "hat".size; def cost; SIZE; end; end').value
+    table = {"modules"=>{"Shop"=>{"class"=>true},"String"=>{"objects"=>["String"],"methods"=>{"size"=>0}}},
+      "constants"=>["Shop"],"others"=>["Shop::SIZE"]}
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    [Set.new,Set[["String","size"]]].each do |late|
+      scan = Chain::NominalContracts.new(table,late)
+      graph = Chain::Graph.new
+      graph.add("m:::Shop#cost",:return,stop: :receiver)
+      result = scan.apply([graph],tree,[[2,"/shop.rb",0]],core).first
+      assert_nil result.close["m:::Shop#cost"]
+      assert_empty scan.contracts
+      expected = late.empty? ? [Set["::Integer"]] : []
+      assert_equal expected,scan.initializer_candidates.values.map(&:first)
+    end
+  end
+
   def test_native_only
     methods = {"size"=>0}
     table = {"modules"=>{"String"=>{"objects"=>["String"],"methods"=>methods}},"constants"=>[]}

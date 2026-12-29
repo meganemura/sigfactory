@@ -8534,3 +8534,15 @@ Both additional String answers matched after inference. Both rely on
 fixed definitions and body identity. No unconditional gain or follower
 change. Original 1300/1028/262 and seven RBS signatures at thirteen
 slots are unchanged.
+
+### 497 — Literal-rooted initializer calls
+
+For unique ordinary constant writes, follow literal-rooted call chains
+through the final native definition table and fixed RBS. Keep the result
+separate from seeds and charged contracts. Initialization can occur before
+the definition snapshot. A method overridden during loading and restored
+before the snapshot could return a different type. A does not cover that
+interval. Of 60 syntactic chains, one yielded a singleton result under
+the final table and none qualified for scoring. Four-app replay at 393
+remains original 1300/1028/262 and fixed 1338/1066/264. No new product
+comparisons or scored signatures.
