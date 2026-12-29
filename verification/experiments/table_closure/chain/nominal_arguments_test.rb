@@ -100,7 +100,31 @@ class NominalArgumentsTest < Minitest::Test
     end
   end
 
+  def test_review_from_local_context
+    id = "m:::Shop#run"
+    target = "m:::Shop#price"
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>{"class"=>true,"objects"=>["Shop"],
+      "methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"],"item"=>["/runbox/app/shop.rb",3,"item"]}}}}
+    check = lambda do |body,late = Set.new|
+      tree = Prism.parse("class Shop\n def price; external; end\n def item; self; end\n def run; #{body}; end\nend").value
+      graph = Chain::Graph.new
+      graph.add(id,:return,source: "root",requires: [:free_result])
+      2.times { |i| graph.add(id,:gate,source: "review:" + JSON.generate([id,0,i])) }
+      graph.add(target,:return,stop: :outside)
+      graph.add("m:::Shop#item",:return,literal: "::Shop")
+      scan = Chain::NominalArguments.new(table,late)
+      result = scan.apply([graph],tree,[[6,"/shop.rb",0]],nil).first
+      assert_nil result.close[id]
+      scan.review_routes.values
+    end
+    assert_equal [target,target],check.call("x = item; x.price")
+    assert_empty check.call("x = item; x.price",Set[["Shop","price"]])
+    assert_empty check.call("x = item; x = external; x.price")
+    assert_empty check.call("return 1 if ok; x = item; x.price")
+  end
+
   def test_review_through_typed_field
+
     id = "m:::Shop#run"
     root = "v:::Shop@item"
     fee = "review:" + JSON.generate([id,0,0])

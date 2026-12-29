@@ -9100,3 +9100,16 @@ The paired four-input replay retained the same 26 resolved gem calls and
 1073 excluding actions, 266 currently untyped), 12 signatures and no new
 concrete differences. Legacy 1300. Three flat rounds after 533 close this
 line of work. Next revisit blocked dependencies requiring call review.
+
+### 537 — verify review paths from caller context
+
+Follow a terminal call after local assignments and allow contiguous
+multi-step review paths. Require all known receiver alternatives to reach
+one indexed definition and depend on its return slot. Reject other exits,
+blocks and handlers. Shop tests an alias, late replacement, reassignment
+and an early return. No route was replaced in four inputs. Of 72 paid
+reviews, three were memo checks and 64 lacked a typed path root. Five
+had a typed root and application lookup, four with one value edge and
+one with three. Lookup alone does not establish the returned expression.
+Same 399 + 946, 1073 excluding action returns, 266 currently untyped,
+12 signatures and unchanged concrete results. Legacy 1300.

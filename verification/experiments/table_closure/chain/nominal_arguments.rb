@@ -42,6 +42,18 @@ module Chain
       indexed_target(facts[root].first,call,locations)
     end
 
+    def context_target(call,locations)
+      return unless call.receiver && !call.block && !call.safe_navigation? && !call.attribute_write?
+      return if %i[method_missing send public_send __send__ eval initialize].include?(call.name)
+      @key,@written,@locals = @contexts.fetch(call)
+      @rebound = @written
+      types = catch(:unknown) { receiver_values(call.receiver) }
+      return unless types && !types.empty?
+      routes = types.map { |type| indexed_target(type,call,locations) }
+      return unless routes.all? && routes.map(&:first).uniq.one?
+      routes.first
+    end
+
     def apply(row,tree,locations,rbs)
       graph,*rest = super
       @review_routes = {}
@@ -51,25 +63,30 @@ module Chain
         next unless ds.one? && key.last != "initialize"
         id = method_id(key)
         edges = graph.rows.fetch(id,[])
-        next unless edges.size == 2
-        gate,path = edges.sort_by { |e| e.kind == :gate ? 0 : 1 }
-        next unless gate.kind == :gate && gate.source == "review:" + JSON.generate([id,0,0])
+        gates,paths = edges.partition { |e| e.kind == :gate }
+        next unless paths.one? && !gates.empty?
+        next unless gates.each_with_index.all? { |g,i| g.source == "review:" + JSON.generate([id,0,i]) }
+        path = paths.first
         next unless path.kind == :return && path.requires.include?(:free_result)
         body = ds.first.body
-        next unless Prism::StatementsNode === body && body.body.one?
-        call = body.body.first
+        next unless Prism::StatementsNode === body
+        call = body.body.last
         next unless Prism::CallNode === call && @contexts.key?(call)
-        next if ResponseRoute.nodes(call).any? { |n| %i[return_node block_node lambda_node].include?(n.type) }
-        next if Prism::LocalVariableReadNode === call.receiver
+        next if ResponseRoute.nodes(ds.first).any? { |n| %i[return_node block_node lambda_node rescue_node ensure_node].include?(n.type) }
         @needs = Set.new
-        dest, = resolve(call,key,locations) || reviewed_target(call,path,key,locations)
+        @signatures = []
+        @rbs = rbs
+        @rebound = @contexts.fetch(call)[1]
+        direct = resolve(call,key,locations) unless Prism::LocalVariableReadNode === call.receiver
+        dest, = direct || reviewed_target(call,path,key,locations) || context_target(call,locations)
         next unless dest
         source = method_id(dest)
         next unless source != id && graph.rows.key?(source)
         # A resolves dispatch, not the result. Depend on the callee slot.
         needs = (path.requires - [:free_result]) | [:fixed_definitions,:body_identity] | @needs.to_a
         copy.rows[id] = [Edge.new(:return,source,nil,nil,needs,nil)]
-        @review_routes[gate.source] = source
+        contracts[id] = @signatures unless @signatures.empty?
+        gates.each { |gate| @review_routes[gate.source] = source }
       end
       [copy,*rest]
     end
