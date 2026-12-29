@@ -2008,6 +2008,19 @@ module CheckHand
     [name.unescaped, values]
   end
 
+  # Require the same class at construction and at any_instance. A custom
+  # constructor can return an object whose methods the stub never replaces.
+  def mocha_instance_owner(proxy, local, target)
+    return unless local && target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth.zero?
+    return unless proxy.name == :any_instance && !proxy.arguments && !proxy.block && !proxy.safe_navigation?
+    owner = Sigfactory::Specs.constant(proxy.receiver) or return
+    constructor = local.value
+    return unless constructor.is_a?(Prism::CallNode) && constructor.name == :new && constructor.receiver&.slice == proxy.receiver.slice
+    return if constructor.arguments || constructor.block || constructor.safe_navigation?
+
+    "::#{owner.delete_prefix("::")}"
+  end
+
   def mocha_stub_entry(call, override: false)
     return unless call.is_a?(Prism::CallNode) && call.name == :returns && !call.block && !call.safe_navigation?
     values = call.arguments&.arguments
@@ -2116,7 +2129,8 @@ module CheckHand
         given = stub_inputs(read.arguments&.arguments || []) or next
         next if expected && expected != given
         next if [entry, setup, read].any? { _1.block || _1.safe_navigation? }
-        next unless entry.receiver&.slice == read.receiver.slice
+        proxy = entry.receiver if entry.receiver.is_a?(Prism::CallNode)
+        next unless proxy || entry.receiver&.slice == read.receiver.slice
         name, values = mocha_values(entry, setup, read, consumer)
         next if !values || values.empty?
         next if name != read.name.to_s && (expected || !given.empty?)
@@ -2127,7 +2141,12 @@ module CheckHand
         end
         argument = values.first
         value = argument
-        if entry.receiver.is_a?(Prism::InstanceVariableReadNode) || entry.receiver.is_a?(Prism::LocalVariableReadNode)
+        if proxy
+          next unless name == read.name.to_s
+          owner = mocha_instance_owner(proxy, local, read.receiver) or next
+          key = "#{owner}##{name}"
+          required << [local.value, "::BasicObject.new"] << [proxy, "::Mocha::ClassMethods#any_instance"] << [read, key]
+        elsif entry.receiver.is_a?(Prism::InstanceVariableReadNode) || entry.receiver.is_a?(Prism::LocalVariableReadNode)
           target = read.receiver
           if entry.receiver.is_a?(Prism::InstanceVariableReadNode)
             # The receiver slices already match. Require a direct method

@@ -1,0 +1,1 @@
+- Check literal Mocha `any_instance` results when a test creates an object, stubs its class and immediately calls the replaced method on that object.

@@ -874,6 +874,40 @@ class CheckHandTest < Minitest::Test
     assert_nil read.call("assert_raise { reset; item.deliver }").first
   end
 
+  def test_mocha_any_instance_needs_the_same_constructor_and_a_direct_read
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "missing label" do
+          item = Parcel.new
+          Parcel.any_instance.stubs(:label).returns(nil)
+          item.label
+        end
+      end
+    RUBY
+    calls = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 11, "new", "::BasicObject.new"],
+      [4, 4, "any_instance", "::Mocha::ClassMethods#any_instance"],
+      [4, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [5, 4, "label", "::Parcel#label"]
+    ].map do |line, column, name, declaration|
+      { "start" => { "line" => line, "column" => column }, "method_name" => name,
+        "kind" => "typed", "method_decls" => [declaration] }
+    end
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def label: () -> String\nend\n" }
+    claims = { ["::Parcel#label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
+    review = lambda do |text, rows = calls|
+      CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims)
+    end
+    assert_match(/:4: Review ::Parcel#label.*nil/, review.call(source).first)
+    assert_empty review.call(source.sub("Parcel.new", "Other.new"))
+    assert_empty review.call(source.sub("item.label", "other.label"))
+    assert_empty review.call(source.sub("Parcel.any_instance", "Other.any_instance"))
+    assert_empty review.call(source.sub("returns(nil)", 'returns("paid")'))
+    assert_empty review.call(source, calls.reject { _1["method_name"] == "any_instance" })
+    assert_empty review.call(source, calls.map { _1 == calls[1] ? _1.merge("method_decls" => ["::Parcel.new"]) : _1 })
+  end
+
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase
