@@ -30,7 +30,7 @@ module Chain
       end
     end
 
-    def self.report(pairs,projects = pairs.map(&:last))
+    def self.report(pairs,projects = pairs.map(&:last), select: :stable)
       groups = Hash.new { |h,k| h[k] = Set.new }
       pairs.each_with_index do |pair,i|
         run,scan = CallShapes.collect_flow(*pair)
@@ -46,7 +46,7 @@ module Chain
           states << :memo if states.empty?
           key = %i[stable write scope one_name field send other missing memo].find { |s| states.include?(s) }
           groups[key] << [i,id]
-          yield i,id,requests,scan,map if block_given? && key == :stable
+          yield i,id,requests,scan,map if block_given? && key == select
         end
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)

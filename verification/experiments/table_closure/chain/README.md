@@ -6138,3 +6138,15 @@ non-safe-navigation ordinary send as a separate earlier top-level
 statement. This is syntactic ordering, not a dominance or successful
 dispatch proof. Branches, reflective writes and method_missing remain
 possible. Defer the seven. No credit.
+
+### 328. Repeated receiver expressions versus repeated projections
+
+Run send_identity.rb with four root/project pairs. Of 660 gated targets
+whose terminal receiver is a send, priority counts are writer 0, safe
+4, block 14, remaining tap 0, new 1, implicit 236, constant 80, other
+325. No writer-based RHS transfer. By Prism object identity, 665
+receiver expressions feed one target, 38 feed two and two feed three.
+The 40 shared expressions touch 75/58/13 distinct targets, each with
+one consuming call node and one message. These are projections of the
+same syntax, not independent observations. Repeated evaluation remains
+possible. No change to review charging or score.
