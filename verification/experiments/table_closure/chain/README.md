@@ -6666,3 +6666,17 @@ Of these gains 782/753/332 require multiple families. Thus at least
 The omission columns overlap. This is not a lower bound for alternate
 graphs or payments. Rounds 361–370 made no score progress. Shift from
 single families to the exact combinations needed by joint targets.
+
+### 371 — Minimal combinations of evidence families
+
+Replay all 64 subsets at fixed payments, retaining every inclusion-minimal
+subset per gained target. All 782 joint targets have a unique minimal subset
+in this graph. Two families suffice for 732/705/303, three for 47/45/26
+and four for 3/3/3. The largest exact subsets are reviews and contracts
+296/285/92, reviews and send stops 238/232/101, send and local stops
+57/56/37, and reviews and local stops 57/57/32. Each remaining subset
+covers fewer than 40. With slack 199, at least 335 of the first two groups
+combined are necessary, including at least 97 from the first and 39 from
+the second. This does not imply that one review or contract suffices per
+target. Next distinguish same-call review and contract requirements from
+independent upstream requirements in the first group. No score change.
