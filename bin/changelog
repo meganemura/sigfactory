@@ -8,6 +8,7 @@
 # commit, the tag, and the publish stay with docs/releasing.md and
 # .github/workflows/release.yml.
 #
+#   bin/changelog check-entries    checks list formatting without reading git history
 #   bin/changelog check            checks every entry and prints the notes
 #   bin/changelog release VERSION  moves the entries into `## [VERSION]`
 #
@@ -100,11 +101,10 @@ module Changelog
 
   # Newest first, as CHANGELOG.md reads: by the time of the commit that added
   # each file, and a file no commit added yet comes first.
-  def entries(root = ROOT)
+  def entries(root = ROOT, release_order: true)
     paths = Dir[File.join(root, "changelog/unreleased/*.md")]
-    paths.map { |path| [added_at(root, path), File.basename(path), path] }
-      .sort_by { |time, name, _| [-time, name] }
-      .map { |_, name, path| Entry.new(name: name, text: File.read(path)) }
+    paths.sort_by! { |path| [-added_at(root, path), File.basename(path)] } if release_order
+    paths.map { |path| Entry.new(name: File.basename(path), text: File.read(path)) }
   end
 
   def added_at(root, path)
@@ -113,12 +113,14 @@ module Changelog
   end
 
   def main(argv, root = ROOT)
-    found = entries(root)
+    found = entries(root, release_order: argv != ["check-entries"])
     bad = found.flat_map { problems(_1) }
     unless bad.empty?
       warn bad
       return 1
     end
+    return 0 if argv == ["check-entries"]
+
     changelog_path = File.join(root, "CHANGELOG.md")
     changelog = File.read(changelog_path)
     case argv
@@ -135,7 +137,7 @@ module Changelog
       found.each { File.delete(File.join(root, "changelog/unreleased", _1.name)) }
       puts "Wrote ## [#{version}] with #{found.size} entries. Commit CHANGELOG.md, changelog/, and the removed files."
     else
-      warn "usage: bin/changelog check | bin/changelog release VERSION"
+      warn "usage: bin/changelog check-entries | bin/changelog check | bin/changelog release VERSION"
       return 2
     end
     0

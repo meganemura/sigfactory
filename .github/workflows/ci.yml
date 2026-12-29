@@ -138,7 +138,7 @@ jobs:
               # Neither bin/probe nor the generator loads them. Keep the
               # caller tests (including Shop), and keep probes on any
               # change to their inputs, even in the same pull request.
-              probes_unread+='|^bin/(?:business-shop|check-hand|lane|typing-list|typing-loss)\z'
+              probes_unread+='|^bin/(?:business-shop|changelog|check-hand|lane|typing-list|typing-loss)\z'
               if grep -zqvP "$probes_unread" "$paths"; then
                 :
               elif [ "$?" = 1 ]; then
@@ -270,13 +270,7 @@ jobs:
       # release order would cost one git log per entry and cannot affect validity.
       - name: Check unreleased entries
         if: steps.paths.outputs.entries == 'true'
-        shell: ruby {0}
-        run: |
-          load "bin/changelog"
-          bad = Dir["changelog/unreleased/*.md"].flat_map do |path|
-            Changelog.problems(Changelog::Entry.new(name: File.basename(path), text: File.read(path)))
-          end
-          abort bad.join("\n") unless bad.empty?
+        run: ruby bin/changelog check-entries
       # Validate the generated files and run Scarp on the same checkout
       # before asking for the test and probe runners. A stale signature
       # used to fail in seconds while the other jobs ran for minutes.
