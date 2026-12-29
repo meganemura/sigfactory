@@ -54,7 +54,7 @@ module Chain
   class ViewLimits
     # Even with all values available, charge one check per distinct message name across every
     # possible template send. Allow all formals to share that check.
-    def self.paid(data)
+    def self.paid(data, per_definition: false)
       data.map do |graph, ids, extra, fees, missing, groups|
         copy = Graph.new
         copy.rows.merge!(graph.rows)
@@ -62,6 +62,7 @@ module Chain
         targets = groups.select { |_,kind| kind == :compatible }.keys
         targets.each do |id|
           name = id.split("#", 2).last.delete_prefix("self.").split("(", 2).first
+          name = id.split("(", 2).first if per_definition
           fee = "review:view:" + name
           copy.add(fee, :review, stop: :outside) if reviews.add?(fee)
           copy.rows[id] = graph.rows.fetch(id).reject { _1.stop == :no_visible_call }

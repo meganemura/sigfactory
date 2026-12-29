@@ -3329,3 +3329,37 @@ sharing across occurrences, owners and parameters. It bounds this
 screened subset if each new send requires an independent review and
 no existing fees disappear. Even that ceiling adds only 17. Defer
 this path. Neither optimistic trial changes the accepted score.
+
+### Effect of a required call review on the ceiling
+
+Run caller_checks.rb for the 152 unseen parameters with a same-name
+call. Grant all argument values and charge only one check per app
+and name or one per destination definition. The latter assumes
+distinct destinations require separate confirmation. It still shares
+a review across all callers and all parameters of a definition.
+
+| Subset | Gain per name | Gain per definition |
+| --- | ---: | ---: |
+| All 152 | 68 | 52 |
+| Ambiguous destination | 40 | 24 |
+| Call syntax | 13 | 13 |
+| Missing value | 9 | 9 |
+| Simple candidate | 1 | 1 |
+
+Run paid_calls.rb for free ceilings and block_checks.rb for a
+minimum charge of one per target with a complex call. This applies
+when resolving the call requires a new independent check. A static
+proof requiring no decision is outside this bound.
+
+| Subset | Free gain | With checks, total / without actions / untyped |
+| --- | ---: | ---: |
+| All 276 | 300 | 1300 / 998 / 257 |
+| Other block | 102 | 1286 / 1012 / 256 |
+| Format response | 52 | 1277 / 975 / 242 |
+| Forwarded block | 41 | 1275 / 1002 / 253 |
+
+Remaining free gains are transaction 37, safe send 29, map 17,
+filter 11 and view helper 10. Even the full paid trial gains only
+25. Subsets can decline because the all-target witness changes.
+No call identity follows from this trial. A method with the same
+name may return a different value or never invoke the block.
