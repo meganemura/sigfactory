@@ -27,7 +27,7 @@ module Sigfactory
           expected = attr.reads.to_s
           id_source = attr.name == model.primary_key || attr.name == model.aliases["id"]
           if id_source
-            expected = expected.delete_suffix(" | nil").delete_suffix(" | ::Integer")
+            expected = expected.delete_suffix(" | nil").delete_suffix(" | ::Float").delete_suffix(" | ::Integer")
           end
           next unless %w[::Date ::Time ::ActiveSupport::TimeWithZone].include?(expected)
 

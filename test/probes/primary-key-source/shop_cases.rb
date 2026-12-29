@@ -60,6 +60,17 @@ SHOP = {
         end
       end
     RUBY
+    "app/models/native_scan.rb" => <<~RUBY,
+      class NativeScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "scanned_at"
+        def compact
+          scan = NativeScan.new(id: 20241231, shipment_id: 1, place: "East")
+          scan.save!
+          scan.reload.id
+        end
+      end
+    RUBY
     "app/models/calendar_scan.rb" => <<~RUBY,
       class CalendarScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -283,6 +294,7 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["compact integer on a native column", nil, "20241231", "NativeScan#compact"],
   ["fresh date on text", nil, "3", "TextDateScan#current_key"],
   ["compact date on text", nil, "require 'date'; Date.new(2024, 12, 31)", "TextDateScan#compact"],
   ["compact datetime on text", nil, "Instance[%w[ActiveSupport::TimeWithZone Object]]", "TextDatetimeScan#compact"],

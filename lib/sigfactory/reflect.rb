@@ -7396,16 +7396,18 @@ def self.check_scripts = @check_scripts
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
       # A temporal key cast can keep an integer before serialization,
-      # regardless of storage. Only integer storage keeps the number on
-      # reload. Text can parse compact dates or give nil, and the time
-      # cast can fail to serialize an integer even on text.
+      # regardless of storage. SQLite can retain integers even on a
+      # native date column. Text parses compact dates or gives nil,
+      # REAL yields floats, and the time cast fails to serialize integers.
       if id_source && row[:reads] && !DECLARED.key?(type_name)
         cast = type_name == TIME_ZONE_CONVERTER ? type.__getobj__.class.name : type_name
         if ZONED.include?(cast) || %w[ActiveModel::Type::Date ActiveRecord::Type::Date].include?(cast)
           storage = column.type unless column.is_a?(Virtual)
           row[:reads] = "#{row[:reads]} | ::Integer"
           row[:reads] += " | nil" if %i[string text].include?(storage)
-          if row[:writes] && %i[integer bigint string text].include?(storage) && !cast.end_with?("::Time")
+          sqlite = klass.connection_db_config.adapter == "sqlite3"
+          row[:reads] += " | ::Float" if sqlite && storage == :float
+          if row[:writes] && (sqlite || %i[integer bigint string text].include?(storage)) && !cast.end_with?("::Time")
             row[:writes] = "#{row[:writes]} | ::Integer"
           end
         end
