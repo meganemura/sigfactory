@@ -18,8 +18,10 @@ module Chain
       end
     end
 
+    def charged?(_key) = true
+
     def solve(keys, rows, chosen = Set.new)
-      return super if keys.size <= 6
+      return super if keys.size <= 6 && keys.all? { charged?(_1) }
       free = keys.to_set
       groups = []
       freq = Hash.new(0)
@@ -40,6 +42,12 @@ module Chain
       rest = freq.keys - [key]
       no = solve(rest, reduce_rows(rows, key, false), chosen)
       yes = solve(rest, reduce_rows(rows, key, true), chosen | [key])
+      unless charged?(key)
+        return Array.new([no.size, yes.size].max) do |k|
+          x, y = no[k], yes[k]
+          x && y ? x.tie(y) : x || y
+        end
+      end
       [no.first] + (1..[no.size - 1, yes.size].max).map do |k|
         x = no[k]
         y = yes[k - 1]

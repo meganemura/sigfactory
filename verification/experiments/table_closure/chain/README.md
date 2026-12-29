@@ -2732,3 +2732,28 @@ components. Even perfect within-component compression needs another
 143 or 141 component visits beyond one per decision. These bounds apply
 to bundling existing inputs only. Introducing new proofs or changing
 the zero-cost baseline changes the problem.
+
+### Which inputs must become cheaper?
+
+Run kind_price.rb with the four pairs. Charge one for each selected
+input of a listed kind and zero otherwise. Free inputs remain optional
+because directly choosing a slot forfeits its follower credit. The
+baseline stays fixed at 342 throughout. These are optimistic bounds on
+the same 1,574 followers, including those obtainable at zero price.
+
+| Charged inputs | Individual minimum | Shared minimum | Individual at 393 | Shared at 393 |
+| --- | ---: | ---: | ---: | ---: |
+| Slot | 299 | 299 | 1600 | 1600 |
+| External | 302 | 302 | 1600 | 1600 |
+| Review | 1008 | 722 | 1329 | 1441 |
+| Slot and external | 626 | 626 | 1341 | 1341 |
+| Slot and review | 1344 | 1057 | 1117 | 1235 |
+| External and review | 1340 | 1051 | 1164 | 1263 |
+| All | 1677 | 1386 | 918 | 1019 |
+
+Free reviews give 15 outcomes at zero price. Moving those 15 to the
+baseline instead recovers the earlier 1,326 at 393 and 650 decisions
+to reach 1,574 additional followers. Even with the more generous fixed
+baseline, review costs and at least one other kind must fall. Minima in
+different rows need not share a witness. Each row replays at zero, 393
+and its first qualifying budget on the original graph.

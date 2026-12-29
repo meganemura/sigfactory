@@ -18,6 +18,8 @@ module Chain
       end
     end
 
+    def kind(key) = @kinds.fetch(key, :slot)
+
     def check(inputs, expected)
       actual = Set.new
       @runs.each_with_index do |(_, _, graph, ids, _, demands, missing), i|
