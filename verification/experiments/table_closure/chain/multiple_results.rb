@@ -26,13 +26,16 @@ module Chain
       caches = tables.map { {} }
       ResidualSends.report(pairs,projects,tables) do |i,id,calls,index,status|
         next unless status == :multiple
+        unresolved = Set.new
         states = calls.map do |call|
           entries = index.fetch(call.name.to_s).uniq
           results = entries.map { |info| caches[i][info] ||= lookup(info,dirs[i],gems[i]) }
+          entries.zip(results).each { |info,r| unresolved << info if r == :unmatched }
           category(results)
         end
         key = %i[missing different same_form same_send literal].find { |k| states.include?(k) }
         groups[key] << [i,id]
+        yield i,id,unresolved if block_given? && key == :missing
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
       groups.each { |key,ids| p [key,CohortCurve.counts(ids,masks)] }

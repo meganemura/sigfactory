@@ -6471,3 +6471,13 @@ have a common send name. No target has matching literal sets for every
 required name. Of 372 distinct indexed positions, 80 unmatched and
 seven literal-shaped. Coarse syntax agreement does not imply type
 agreement. No credit.
+
+### 356. Source lines for unmatched indexed methods
+
+Run multiple_macros.rb with the same tuples. The 80 unmatched
+app/position/name entries occupy 57 app/file/line combinations:
+18 delegate, 18 reader-like, 4 batch, 3 dynamic, 3 without calls
+and 11 other. A delegate line occurs for 61/59/21 targets, including
+36 for which all unmatched entries are on delegate lines. This does
+not establish that the declaration generates the requested method.
+No credit.
