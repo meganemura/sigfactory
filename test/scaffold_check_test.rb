@@ -56,9 +56,18 @@ class ScaffoldCheckTest < Minitest::Test
     end
   RUBY
 
+  # A comment behind the code would have the handler count its line twice.
   SHOW = <<~ERB
     <%= @order.created_at.iso8601 %>
-    <%= @order.created_att %><%# raises %>
+    <%# raises %><%= @order.created_att %>
+    <%= [@order, 1].size %>
+    <% if @order.note? %><b><%= @order.note.upcase %></b><% end %>
+    <%# raises %><% if @order.note.present? %><%= @order.note.upcasee %><% end %>
+    <% if @order.line_items.any? %>
+      <%= @order.line_items.first.sku %>
+    <% end %>
+    <%# raises %><%= Order.last.summary %>
+    <% if (coupon = @order.coupon) && coupon.expires_on&.future? %><%= coupon.expires_on.year %><% end %>
   ERB
 
   NEW = <<~ERB
