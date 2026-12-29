@@ -35,7 +35,7 @@ module FullCheck
     raise "Incomplete check" unless status.exitstatus == (rows.empty? ? 0 : 1)
 
     rows.each { |row| %w[path line column id message].each { row.fetch(_1) } }
-    rows = in_tests(rows) if tests
+    # This comparison includes diagnostics in and outside tests.
     seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round
     report = settings.merge("checker" => "scarp", "target_commit" => revision, "seconds" => seconds, "check" => CheckCounts.count(rows), "diagnostics" => rows)
     File.write(output, JSON.generate(report) + "\n")
