@@ -3465,3 +3465,36 @@ these disjoint groups in priority order.
 
 The last two together add at most 11. Empty containers do not establish
 the element type after writes. None of these grants enters coverage.
+
+### One memoizing write, two uses of its result
+
+Run memo_limits.rb and memo_sources.rb. Forty fields have one indexed
+memoizing write and cover 75 targets including method returns. Granting
+the right sides reaches 1374 / 1102 / 299. With a check for each of
+the 35 direct right-side sends, shared between the field and result
+of the same write, the ceiling becomes 1339 / 1068 / 286.
+
+For an actual link require one indexed write, a single enclosing
+definition without nested definitions, blocks, lambdas or screened
+reflection, an ordinary send with a lexical destination and either a
+unique indexed method or a lookup entry with unchanged name. Charge
+a review of the send plus the source's existing proof or paid external
+contract. A second assignment, such as resetting the field to a
+different value, invalidates the transfer. A truthy previous value
+may skip the send, so it must come from this same source. This
+assumes field identity, complete store coverage, normal return and
+the existing post-initialization convention. It says nothing about
+a read before the first write. These are availability edges only.
+
+Existing inputs support two fields and four targets without changing
+the score. Allowing previously unregistered contracts at the same
+unit price supports five fields and nine targets. With 174 slots,
+146 contracts and 73 reviews the base is 343 / 295 / 39 and followers
+are 953 / 729 / 223. The all-target gain of one costs one place in
+the product-untyped audit under this witness. No type from the audit
+was used to choose between witnesses.
+
+The memo and omit_memo rows use MemoSources.gather with
+extend_contracts enabled and MemoSources.connect after PaidLimits.prepare,
+then PaidLimits.trials and JointLimits.trials. The joint ceiling is
+2058, leaving 1483 uncovered even under the four free grants.
