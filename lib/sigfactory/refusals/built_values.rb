@@ -151,6 +151,7 @@ module Sigfactory
       case (value = call&.receiver)
       when Prism::InstanceVariableReadNode then @built.include?([owner.to_s, value.name.to_s])
       when Prism::CallNode then reader?(value, diagnostic.path)
+      when Prism::LocalVariableReadNode then held?(program, value, diagnostic.path)
       else false
       end
     end
@@ -169,6 +170,22 @@ module Sigfactory
     end
 
     private
+
+    # Whether the def around a read of a local writes it from such readers
+    # alone, as `customer = current_customer` does.
+    # @rbs program: Prism::Node
+    # @rbs read: Prism::LocalVariableReadNode
+    # @rbs path: String
+    #: (Prism::Node, Prism::LocalVariableReadNode, String) -> bool
+    def held?(program, read, path)
+      nodes = [program] #: Array[Prism::Node]
+      nodes.each { |one| nodes.concat(one.compact_child_nodes.select { _1.location.start_offset <= read.location.start_offset && read.location.end_offset <= _1.location.end_offset }) }
+      around = nodes.reverse.find { _1.is_a?(Prism::DefNode) } or return false
+      inside = [around] #: Array[Prism::Node]
+      inside.each { inside.concat(_1.compact_child_nodes) }
+      named = inside.select { !_1.is_a?(Prism::LocalVariableReadNode) && _1.respond_to?(:name) && _1.name == read.name && !_1.is_a?(Prism::CallNode) } # steep:ignore NoMethod
+      named.any? && named.all? { |one| one.is_a?(Prism::LocalVariableWriteNode) && (value = one.value).is_a?(Prism::CallNode) && reader?(value, path) }
+    end
 
     # @rbs node: Prism::Node
     # @rbs path: String

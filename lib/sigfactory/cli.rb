@@ -66,6 +66,7 @@ require_relative "refusals/match_values"
 require_relative "refusals/test_nils"
 require_relative "refusals/kept_in_memory"
 require_relative "refusals/built_values"
+require_relative "refusals/conditional_readers"
 require_relative "refusals/tested_values"
 require_relative "required_constants"
 require_relative "refusals/saved_records"
@@ -116,6 +117,8 @@ module Sigfactory
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
+    # @rbs @left_to_readers: Array[Diagnostic]
+    # @rbs @conditional: Hash[String, [String, String]]
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @page_texts: Hash[String, String]
@@ -147,6 +150,8 @@ module Sigfactory
       # The files a project that answered for another one raised on.
       @unanswered = {}
       @left_to_tests = []
+      @left_to_readers = []
+      @conditional = {}
       @said = []
       @said_anew = {}
       @page_texts = {}
@@ -862,6 +867,8 @@ module Sigfactory
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
         left = @left_to_tests.size
         @err.puts "sigfactory: left #{left == 1 ? "1 call that may be on nil to the test" : "#{left} calls that may be on nil to the tests"} that #{left == 1 ? "makes it" : "make them"}; sigfactory assumed lists #{left == 1 ? "it" : "them"}" if left.positive?
+        behind = @left_to_readers.size
+        @err.puts "sigfactory: left out #{count(behind, "call")} on a value that a method keeps under a condition alone, as a login does; sigfactory assumed lists #{behind == 1 ? "it" : "them"}" if behind.positive?
         @unanswered.sort.each { |path, raised| @err.puts "sigfactory: #{unanswered(path, raised)}" }
         say_types(project, facts, wanted)
       end
@@ -1189,6 +1196,8 @@ module Sigfactory
     # @rbs json: bool
     # Before those stand the types written by hand that meet a value with no
     # type (HandLines): there the writer alone says what it is.
+    # The same goes for a call on what a method keeps under a condition
+    # (ConditionalReaders), as a login does.
     #: (Array[String], json: bool) -> Integer
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
@@ -1236,11 +1245,12 @@ module Sigfactory
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
       hand = hand_lines(project, wanted)
       hand.select(&:alone?).each { @out.puts(json ? JSON.generate({ path: _1.path, line: _1.line, column: _1.column, type: _1.type, of: _1.subject, agree: _1.agree, open: _1.open, message: _1.message }) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
-      (taken + @left_to_tests).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
+      (taken + @left_to_tests + @left_to_readers).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
       @err.puts "#{count(hand.size, "type")} written by hand; #{hand.count(&:alone?)} of them stand on the writer alone at some place" unless hand.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
+      @err.puts "#{count(@left_to_readers.size, "call")} on a value that a method keeps under a condition alone" unless @left_to_readers.empty?
       0
     end
 
@@ -1830,6 +1840,7 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code(project, facts, decisions, unsaved, guarded, declared, sources)
+      @conditional = ConditionalReaders.of(ruby_texts(project).values, decisions)
       held, made, noted = held_lines(project, facts, decisions, taken_lines(unsaved, guarded), declared, sources)
       return if noted.nil?
 
@@ -2472,7 +2483,7 @@ module Sigfactory
       waiting = HandedNils.new(files, decided, rows, models).taken
       return checked if waiting.empty?
 
-      kept = [@said, @said_anew, @left_to_tests] #: [Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Array[Diagnostic]]
+      kept = [@said, @said_anew, @left_to_tests, @left_to_readers] #: [Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Array[Diagnostic], Array[Diagnostic]]
       settled = [] #: Array[HandedNils::Taken]
       # The type holds the nil of an `Array#first` whatever the Steepfile says.
       project.returning_nil(true)
@@ -2485,7 +2496,7 @@ module Sigfactory
       end
       project.returning_nil(false)
       project.asking(false)
-      @said, @said_anew, @left_to_tests = kept
+      @said, @said_anew, @left_to_tests, @left_to_readers = kept
       project.saying_anew(@said_anew)
       settled = settled.select(&:refused)
       return checked if settled.empty?
@@ -3004,7 +3015,8 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, TestedValues). The checker reads the files
+    # LibraryGaps, TestedValues), or on what a method keeps under a condition
+    # (ConditionalReaders). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays. What goes only because a test makes the call is
     # kept in @left_to_tests, since nothing shows that the value is there.
@@ -3017,10 +3029,12 @@ module Sigfactory
       settled = settled_locals(facts)
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       built = built_values(project, facts)
+      kept = BuiltValues.new(@conditional.values.to_set, @conditional, @conditional.empty? ? [] : project.calls(ruby_texts(project).keys)) { text_of(_1) }
       nils = checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq
       tested = tested_values(project, facts, nils.empty? ? [] : project.calls(nils)) { text_of(_1) }
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
-      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
+      behind = checked.map(&:first).select { TestNils.nil?(_1) && !shown.call(_1) && kept.given?(_1) }.to_set
+      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) || behind.include?(_1) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)
@@ -3037,6 +3051,7 @@ module Sigfactory
       end
       gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
       @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
+      @left_to_readers = gone.select { behind.include?(_1) && !@left_to_tests.include?(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
     end
 

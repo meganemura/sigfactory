@@ -6284,7 +6284,8 @@ module Sigfactory
       end
       # How a model's defs read the super that Rails generates (SuperReads).
       supers = facts.models.any? { !_1.supers.empty? } ? texts.flat_map { |path, text| SuperReads.scan(text).map { [[path, _1.line, _1.method], _1] } }.to_h : {} #: Hash[[String, Integer, String], SuperReads::Found]
-      # The defs whose body ends with `@x ||= value` (MemoEnds), which
+      # The defs whose body ends with `@x ||= value`, under a condition or
+      # not (MemoEnds), which
       # Results types from the variable's decision.
       memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "0" ? [] : texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } #: Array[[String, MemoEnds::Found]]
       # The checkers solve a block's type from the value its body ends with
@@ -9485,19 +9486,23 @@ module Sigfactory
     STATIC_HYPOTHESIS = "H_static" #: String
 
     # For each def whose body ends with `@x ||= value`, by "path:line" and
-    # its name, the variable and the type the checker gave the value written
-    # there, or untyped where it reported no such write. A write is known by
-    # its line, so every write of the variable on that line counts.
+    # its name, what it may end with (Results::Memo). A write's value has the
+    # type the checker gave it, or untyped where it reported no such write. A
+    # write is known by its line, so every write of the variable on that line
+    # counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    #: (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
+    #: (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], Results::Memo]
     def self.memos(found, assignments)
       return {} if found.empty?
-    
+
       written = assignments.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.type || "untyped" } }
       found.to_h do |path, memo|
-        types = written.fetch([path, memo.write, memo.name], ["untyped"])
-        [["#{path}:#{memo.line}", memo.method], [memo.name, types.include?("untyped") ? "untyped" : Results.union(types)]]
+        ends = memo.ends.map do |write|
+          types = written.fetch([path, write.line, write.name], ["untyped"])
+          [write.memo ? write.name : nil, types.include?("untyped") ? "untyped" : Results.union(types)] #: [String?, String]
+        end
+        [["#{path}:#{memo.line}", memo.method], Results::Memo.new(ends:, empty: memo.empty, returned: memo.returned)]
       end
     end
 

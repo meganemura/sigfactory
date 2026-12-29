@@ -34,15 +34,15 @@ module Sigfactory
   # write there, or whether the refused nil is one of these, out.
   # It knows Prism and nothing of Steep or files.
   class BuiltValues
-    @built: Set[[ String, String ]]
-
-    @readers: Hash[String, [ String, String ]]
-
-    @text: ^(String) -> String?
+    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
 
     @trees: Hash[String, Prism::ProgramNode]
 
-    @calls: Hash[[ String, Integer, String ], Array[Parameters::Call]]
+    @text: ^(String) -> String?
+
+    @readers: Hash[String, [ String, String ]]
+
+    @built: Set[[ String, String ]]
 
     # The variable that a def with no parameter gives, where its body is
     # that read alone.
@@ -94,6 +94,14 @@ module Sigfactory
     def reader_edits: (String, String) -> Array[FilteredLists::place]
 
     private
+
+    # Whether the def around a read of a local writes it from such readers
+    # alone, as `customer = current_customer` does.
+    # @rbs program: Prism::Node
+    # @rbs read: Prism::LocalVariableReadNode
+    # @rbs path: String
+    # : (Prism::Node, Prism::LocalVariableReadNode, String) -> bool
+    def held?: (Prism::Node, Prism::LocalVariableReadNode, String) -> bool
 
     # @rbs node: Prism::Node
     # @rbs path: String
