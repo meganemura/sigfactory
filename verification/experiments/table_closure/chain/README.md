@@ -6062,3 +6062,14 @@ and singleton overrides. It also cannot certify the next result. No
 guards installed, no waivers. Stop pursuing receiver-only guards here.
 Next measure guardable return boundaries across the same joint gaps,
 requiring independent evidence for a proposed result type.
+
+### 321. Guarding results in the joint gap
+
+Run joint_checks.rb with four root/project pairs. Intersect the original
+GuardTable fixed point with the 296 review-plus-contract targets after
+payment. 232/223/79 lack a forward literal anchor. Each of the other
+64 candidate checks supports just its own target within this cohort.
+37/35/4 have only nil (55 open inputs), leaving 27/27/9 with a non-nil
+alternative (35 inputs). An alternative exit is not evidence that all
+other inputs satisfy its type. No checks installed and no credit.
+Defer the 27. Investigate missing anchors separately.
