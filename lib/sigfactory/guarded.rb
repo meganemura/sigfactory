@@ -1214,6 +1214,16 @@ module Sigfactory
         ungrouped_test(body.body.fetch(0))
       end
 
+      # A truthy result of presence or present? implies a truthy receiver.
+      #: (Prism::Node) -> Prism::Node
+      def positive_test(node)
+        test = ungrouped_test(node)
+        return test unless test.is_a?(Prism::CallNode) && HELD.include?(test.name) && !test.arguments && !test.block &&
+                           !@code.may_define?(test.name) && (receiver = test.receiver)
+
+        positive_test(receiver)
+      end
+
       # A local bound immediately before the test still has the result
       # of performed?, or the method object about to be called. Do not
       # substitute through a block or across intervening assignments.
@@ -1224,7 +1234,7 @@ module Sigfactory
 
         exit_node = body.body.first
         return false unless exit_node.is_a?(Prism::ReturnNode)
-        test = ungrouped_test(part.predicate)
+        test = positive_test(part.predicate)
         if test.is_a?(Prism::LocalVariableReadNode) && test.name == previous.name
           return responded_on?(previous.value, true)
         end
@@ -1263,7 +1273,7 @@ module Sigfactory
 
       #: (Prism::Node, Prism::Node) -> Prism::Node?
       def repeated_statement(earlier, later)
-        return unless earlier.is_a?(Prism::IfNode) && !earlier.subsequent
+        return unless (earlier.is_a?(Prism::IfNode) && !earlier.subsequent) || (earlier.is_a?(Prism::UnlessNode) && !earlier.else_clause)
         return unless (later.is_a?(Prism::IfNode) && !later.subsequent) || (later.is_a?(Prism::UnlessNode) && !later.else_clause)
 
         first = earlier.statements
@@ -1273,7 +1283,7 @@ module Sigfactory
         return unless exit_node.is_a?(Prism::ReturnNode) && !exit_node.arguments
 
         test = later.predicate
-        if later.is_a?(Prism::UnlessNode)
+        if earlier.class != later.class
           return unless test.is_a?(Prism::CallNode) && test.name == :! && !test.safe_navigation? && !@code.may_define?(:!)
 
           test = test.receiver or return
@@ -1525,23 +1535,26 @@ module Sigfactory
         sent_response?(receiver.arguments&.arguments&.first)
       end
 
-      # Follow a helper that does nothing but respond. Check the booted
+      # Follow a helper that must finish with a response. Check the booted
       # definition as well, since a module can override a private method.
       #: (Symbol) -> bool
       def response_helper?(name)
         return false if @modules.key?(name)
         pair = @code.find(@owner, name) or return false
         return false unless pair.first == @owner
-        return false if @controllers.any? { |host| @code.chain(host.name).include?(@owner) && !answered?(host, name.to_s) }
+        @controllers.each do |host|
+          next unless @code.chain(host.name).include?(@owner)
+          return false unless @code.find(host.name, name) == pair && answered?(host, name.to_s)
+        end
 
         body = pair.last.node.body
-        return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+        return false unless body.is_a?(Prism::StatementsNode)
 
-        call = body.body.first
+        call = body.body.last
         return false unless call.is_a?(Prism::CallNode) && !call.block && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
         return false unless ends?(call.name, true)
 
-        pending = call.compact_child_nodes.dup
+        pending = body.compact_child_nodes.dup
         while (node = pending.pop)
           return false if node.is_a?(Prism::ReturnNode)
           pending.concat(node.compact_child_nodes)

@@ -602,6 +602,10 @@ module Sigfactory
       # : (Prism::Node) -> Prism::Node
       def ungrouped_test: (Prism::Node) -> Prism::Node
 
+      # A truthy result of presence or present? implies a truthy receiver.
+      # : (Prism::Node) -> Prism::Node
+      def positive_test: (Prism::Node) -> Prism::Node
+
       # A local bound immediately before the test still has the result
       # of performed?, or the method object about to be called. Do not
       # substitute through a block or across intervening assignments.
@@ -657,7 +661,7 @@ module Sigfactory
       # : (Prism::Node?, Symbol) -> bool
       def bound_response?: (Prism::Node?, Symbol) -> bool
 
-      # Follow a helper that does nothing but respond. Check the booted
+      # Follow a helper that must finish with a response. Check the booted
       # definition as well, since a module can override a private method.
       # : (Symbol) -> bool
       def response_helper?: (Symbol) -> bool

@@ -57,6 +57,15 @@ class GuardedTest < Minitest::Test
     ["return if performed?", "return send('head', :ok)", "unless ready?; head :ok; else; head :gone; end; return", "if blocked?; redirect_to('/'); return; end", "head(:ok) and return", "return (redirect_to '/')", "lambda { return }.call", "return head(:ok)", "return redirect_to('/')", "-> { return }", "def other = 1"].each { refute returns.(_1), _1 }
   end
 
+  def test_a_helper_must_reach_its_response
+    ["response.set_header('X-Test', 'ok'); head :ok", "return if blank?; head :ok"].each_with_index do |body, index|
+      source = "class Pages; def show = finish; private; def finish; #{body}; end; end"
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => source })
+      walk = Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item)
+      assert_equal index.zero?, walk.response?(code.find("::Pages", :show).last.node.body)
+    end
+  end
+
   def test_the_type_at_an_early_exit_must_agree_with_the_last_write
     loaded = lambda do |before, guard = "blank?"|
       source = "class Pages\n  def show\n    @item = Item.#{before}\n    return if #{guard}\n    @item = Item.find(2)\n  end\nend\n"
@@ -72,6 +81,8 @@ class GuardedTest < Minitest::Test
     end
     assert_equal "::Item", loaded.("new\n    done = performed?", "done")
     assert_nil loaded.("new\n    done = blank?", "done")
+    assert_equal "::Item", loaded.("new\n    done = performed?", "done.present?")
+    assert_nil loaded.("new\n    done = performed?", "done.blank?")
     assert_equal "::Item", loaded.("new\n    @item = Item.find(3) if params[:go]", "params[:go]")
     assert_nil loaded.("new\n    @item = Item.new if params[:go]", "params[:go]")
     assert_nil loaded.("new\n    @item = Item.find(3) if params[:go]", "params[:other]")
