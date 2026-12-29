@@ -266,7 +266,26 @@ module Sigfactory
       accepted = taken[key.unescaped.to_s]
       return unless argument && accepted
 
+      return :wide if argument.type == "::Symbol" && string_predicate?(call, key.unescaped.to_s)
+
       kind(argument.type, accepted, path + [pair.value]) || (:wide if records?(argument.type, accepted, key.unescaped.to_s))
+    end
+
+    # ImmutableString#serialize passes a Symbol's name to the database.
+    # A write can expose the Symbol itself through before_type_cast.
+    # @rbs call: Call
+    # @rbs name: String
+    #: (Call, String) -> bool
+    def string_predicate?(call, name)
+      return false unless %w[where not].include?(call.method)
+
+      model, receiver = Diagnosis.receiver_of(call.receiver, @facts)
+      return false unless model && receiver && Registry.find(call.method, receiver)&.kind == :conditions
+
+      model.attributes.any? do |column|
+        column.name == name && column.writes == "::String" &&
+          %w[ActiveModel::Type::String ActiveModel::Type::ImmutableString].include?(column.type)
+      end
     end
 
     # The model whose id each column of the model holds.
