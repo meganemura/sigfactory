@@ -2758,11 +2758,12 @@ module Sigfactory
       defines = ->(name) { writers.call(name, nil) } #: ^(String) -> bool
       queries = queries(ruby_texts(project), facts, defines)
       definitions = Redefined.definitions(@workspace.other_texts([]))
-      above = FilteredReaders.above(facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name, _1.superclass&.delete_prefix("::")] })
+      above = facts.namespaces.filter_map { _1.superclass&.delete_prefix("::") }.to_set + facts.models.flat_map { [_1.name, _1.superclass.delete_prefix("::")] }
+      classes = facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name, !above.include?(_1.name)] }
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
       rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
       files.to_h do |path, text|
-        named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, above)] } #: Hash[Symbol, [String, Prism::CallNode]?]
+        named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
         [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)]
       end

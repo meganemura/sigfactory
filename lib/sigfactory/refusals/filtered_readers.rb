@@ -115,40 +115,26 @@ module Sigfactory
       end.to_h
     end
 
-    # Each class with the ones above it, itself first.
-    # @rbs classes: Hash[String, String?] -- the superclass of each
-    #: (Hash[String, String?]) -> Hash[String, Array[String]]
-    def self.above(classes)
-      classes.keys.to_h do |name|
-        chain = [name] #: Array[String]
-        # A superclass outside the app ends the chain.
-        while (up = classes[chain.last.to_s])
-          break if chain.include?(up)
-
-          chain << up
-        end
-        [name, chain]
-      end
-    end
-
     # What a def gives that is a chain of calls and nothing else:
     #
     #     def sent = Order.placed.order(:placed_at)
     #
-    # definitions are all that may answer the name in the project, and above
-    # gives the classes of the booted app, each with those above it. A def on
-    # a class that does not descend from the first one's answers no call there.
+    # definitions are all that may answer the name in the project. classes says
+    # of each class of the booted app whether it ends its line: no class stands
+    # below it, and it is no model, whose macros write methods too (`scope`,
+    # `has_many`). Only a def on such a class counts, and no def on another
+    # class answers a call there.
     # @rbs text: String
     # @rbs path: String
     # @rbs name: Symbol
     # @rbs definitions: Array[Redefined::Definition]
-    # @rbs above: Hash[String, Array[String]]
-    #: (String, String, Symbol, Array[Redefined::Definition], Hash[String, Array[String]]) -> [String, Prism::CallNode]?
-    def self.list(text, path, name, definitions, above)
+    # @rbs classes: Hash[String, bool]
+    #: (String, String, Symbol, Array[Redefined::Definition], Hash[String, bool]) -> [String, Prism::CallNode]?
+    def self.list(text, path, name, definitions, classes)
       here, others = definitions.partition { _1.path == path }
       only = here.first
-      return unless only && here.one? && only.label == "def" && (owner = only.owners&.first) && only.owners&.one? && above.key?(owner)
-      return unless others.all? { |one| one.label == "def" && one.owners&.all? { above.key?(_1) && !above.fetch(_1).include?(owner) } }
+      return unless only && here.one? && only.label == "def" && (owner = only.owners&.first) && only.owners&.one? && classes[owner]
+      return unless others.all? { |one| one.label == "def" && one.owners&.all? { classes.key?(_1) && _1 != owner } }
 
       written = [] #: Array[Prism::Node?]
       waiting = [Trees.parse(text).value] #: Array[Prism::Node]

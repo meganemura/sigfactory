@@ -95,25 +95,22 @@ module Sigfactory
     # : (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
     def self.scopes: (Hash[String, String]) { (String) -> bool } -> Hash[Symbol, Prism::CallNode]
 
-    # Each class with the ones above it, itself first.
-    # @rbs classes: Hash[String, String?] -- the superclass of each
-    # : (Hash[String, String?]) -> Hash[String, Array[String]]
-    def self.above: (Hash[String, String?]) -> Hash[String, Array[String]]
-
     # What a def gives that is a chain of calls and nothing else:
     #
     #     def sent = Order.placed.order(:placed_at)
     #
-    # definitions are all that may answer the name in the project, and above
-    # gives the classes of the booted app, each with those above it. A def on
-    # a class that does not descend from the first one's answers no call there.
+    # definitions are all that may answer the name in the project. classes says
+    # of each class of the booted app whether it ends its line: no class stands
+    # below it, and it is no model, whose macros write methods too (`scope`,
+    # `has_many`). Only a def on such a class counts, and no def on another
+    # class answers a call there.
     # @rbs text: String
     # @rbs path: String
     # @rbs name: Symbol
     # @rbs definitions: Array[Redefined::Definition]
-    # @rbs above: Hash[String, Array[String]]
-    # : (String, String, Symbol, Array[Redefined::Definition], Hash[String, Array[String]]) -> [String, Prism::CallNode]?
-    def self.list: (String, String, Symbol, Array[Redefined::Definition], Hash[String, Array[String]]) -> [ String, Prism::CallNode ]?
+    # @rbs classes: Hash[String, bool]
+    # : (String, String, Symbol, Array[Redefined::Definition], Hash[String, bool]) -> [String, Prism::CallNode]?
+    def self.list: (String, String, Symbol, Array[Redefined::Definition], Hash[String, bool]) -> [ String, Prism::CallNode ]?
 
     # The one call a lambda's body holds.
     # @rbs node: Prism::Node?
