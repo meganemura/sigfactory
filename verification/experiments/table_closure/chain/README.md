@@ -6150,3 +6150,13 @@ The 40 shared expressions touch 75/58/13 distinct targets, each with
 one consuming call node and one message. These are projections of the
 same syntax, not independent observations. Repeated evaluation remains
 possible. No change to review charging or score.
+
+### 329. Shared terminal checks across all gated targets
+
+Run shared_checks.rb with four pairs. Of 898/866/370, shared terminal
+call nodes touch 89/68/20 targets. The 48 nodes give 50 excess target
+incidences over one per node. No node has two distinct GuardTable
+guard targets with identical surviving type sets. Thus zero candidate
+checks can be merged by this criterion, even before proving that a
+single check covers all incoming alternatives. Memo-only targets
+remain in the denominator. No change to review counts.
