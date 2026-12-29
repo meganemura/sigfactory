@@ -122,6 +122,19 @@ SHOP = {
         def stored = id_in_database
       end
     RUBY
+    "app/models/deferred_scan.rb" => <<~RUBY,
+      class DeferredScan < ApplicationRecord
+        self.table_name = "tracking_scans"
+        self.primary_key = "shipment_id"
+        enum :shipment_id, { local: 1, distant: 2 }, validate: true
+        def current_key = id
+        def assigned
+          assign_attributes(id: 3)
+          id
+        end
+        def ordinary = place
+      end
+    RUBY
     "app/models/zone_scan.rb" => <<~RUBY,
       class ZoneScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -245,6 +258,11 @@ CASES = [
   ["fresh enum key", nil, '"ready"', "StageRecord#label"],
   ["original enum key", nil, "0", "StageRecord#original"],
   ["stored enum key", nil, "0", "StageRecord#stored"],
+  ["deferred mapped key", nil, '"local"', "DeferredScan#current_key"],
+  ["deferred unknown key", nil, "3", "DeferredScan#current_key"],
+  ["deferred arbitrary input", nil, "[3]", "DeferredScan#current_key"],
+  ["deferred assignment", nil, "3", "DeferredScan#assigned"],
+  ["ordinary text beside deferred key", nil, '"East"', "DeferredScan#ordinary"],
   ["new mapped key", nil, '"local"', "ZoneScan#added"],
   ["set mapped key", nil, '"distant"', "ZoneScan#changed_key"],
   ["assign mapped key", nil, '"remote"', "ZoneScan#assigned_key"],

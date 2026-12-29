@@ -7309,6 +7309,14 @@ def self.check_scripts = @check_scripts
         # An explicit enum default replaces the current attribute but
         # Rails keeps the original database default for dirty tracking.
         options = ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
+        if keys.include?(name) && (!options || options[:validate])
+          # Until validation, an unmapped value can be any Ruby object.
+          reason = options ? "enum validation is deferred, so the key can retain an unmapped input" :
+            "the enum declaration was not observed, so key validation may be deferred"
+          row[:untyped] = reason
+          untyped << { subject: "attribute #{name}", reason: reason, fix: nil }
+          return row
+        end
         if options&.key?(:default) && !column.is_a?(Virtual) && !column.default.nil?
           case column.type
           when :integer, :bigint then row[:original] = "::Integer"
