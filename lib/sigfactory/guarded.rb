@@ -1269,6 +1269,7 @@ module Sigfactory
       # value, as in `@item = find || return`, leaves with nothing written.
       #: (String, Prism::Node?) -> Prism::InstanceVariableWriteNode?
       def only_write(owner, body)
+        whole = body.is_a?(Prism::StatementsNode)
         if body.is_a?(Prism::BeginNode)
           return if body.ensure_clause || body.else_clause
 
@@ -1281,6 +1282,12 @@ module Sigfactory
         return unless body.is_a?(Prism::StatementsNode)
 
         parts = body.body
+        alone = parts.first
+        # A body that is the write alone says the class whatever its value may
+        # call: only a bare `|| return` shows that nothing has answered. A type
+        # does not stand on that.
+        return alone if whole && !@typing && parts.one? && alone.is_a?(Prism::InstanceVariableWriteNode) && alone.name == @name && !bare_return?(alone.value)
+
         at = parts.index { Assigned::Code.writes(_1).include?(@name) } or return
         asked = parts[at] #: Prism::Node?
         beside = parts.take(at) + parts.drop(at + 1)
@@ -1299,6 +1306,9 @@ module Sigfactory
 
         write if write.name == @name && !early?(parts.take(at + 1)) && [*beside, write.value].none? { clears?(owner, _1) }
       end
+
+      #: (Prism::Node) -> bool
+      def bare_return?(value) = value.is_a?(Prism::OrNode) && (left = value.right).is_a?(Prism::ReturnNode) && left.arguments.nil?
 
       # What Ruby runs first of a node.
       #: (Prism::Node) -> Prism::Node?
