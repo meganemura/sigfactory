@@ -7398,3 +7398,22 @@ changes remain open. No new credit, checks or assumptions. Three
 flat rounds end the single-entry route. Next ask about the 222
 parameters in wider groups: how much joint evidence can come from
 one call supplying several actuals, preserving separate type costs?
+
+### 414 — Joint explicit supplies within one call
+
+Run joint_entries.rb with the entry_dispatch arguments. Index all 93
+wider signatures (222/222/109 targets). 56 have a same-name site
+(132/132/79), 39 an accepted layout (91/91/52). Require at least two
+targeted actuals in a single accepted binding before taking unions.
+Defaults and arguments from separate sites cannot complete a pair.
+
+35 signatures have joint supplies (79/79/43 explicit targets). Of
+these, 22 need receiver evidence (52/52/31), four need constructor
+reasoning (8/8/4), six have lookup gaps (13/13/5) and three have a
+recorded match (6/6/3). Categories can overlap in general. Two
+signatures have a pair of literal tags, only one with recorded match
+(2/2/2). A second matching signature has a single literal tag.
+Neither one site nor recorded agreement excludes unknown callers.
+No added type assumption, waiver, guard or credit. Next examine
+receiver evidence at the 22 signatures without merging actuals from
+different calls.
