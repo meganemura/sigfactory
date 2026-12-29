@@ -1307,3 +1307,68 @@ remain open.
 Next, test sequential guards. If two checks each preserve the exact
 type set in isolation, does their conjunction still do so? Find a
 minimal counterexample and a condition for reusing a summary.
+
+## Can individually exact guards share a summary?
+
+Keep the post-call state and label unchanged between pure tests. Use
+the preceding union of real rows R and the union B of Cartesian
+products of state and label candidates per input. Only consider ordered
+guard pairs for which each guard alone returns exactly the same labels
+on R and B. Include repetitions. Apply both guards to the same row.
+
+```sh
+ruby "$b/guard_sequences.rb"
+ruby "$b/guard_sequences_test.rb"
+```
+
+| States and inputs | a Projected | b Extra | c Alternative | d Empty | Empty masked by projection |
+|---|---:|---:|---:|---:|---:|
+| Two states, two inputs | 24506 | 0 | 7569 | 21603 | 0 |
+| Three states, one input | 74822 | 1308 | 28561 | 71017 | 912 |
+
+There were no cutoffs. Counts refer to synthetic table and guard
+combinations. The last column is included in the empty count. Simply
+intersecting the two separately returned type sets lost precision in
+7,716 and 25,680 combinations respectively, even when a common row
+could be checked using B.
+
+### A sharp boundary
+
+For two states, consider a label accepted by a common summary row.
+If that row is real, the label has a witness. Otherwise each individual
+guard must have a real witness for this label at the only other state.
+They therefore share a witness. The argument works for arbitrarily
+many individually exact tests with two states.
+
+Three rows suffice to defeat this argument. Take String at states 0
+and 1 and Integer at state 2. The first test excludes (0,String)
+and the second excludes (1,String). Individually both labels survive.
+Together only Integer survives, yet the product admits (2,String).
+At least two real rows of the excluded label are needed to witness
+the separate tests, plus one row for the fixed label. Of the 1,308
+extras, 192 have three rows, 672 four and 444 five. Testing every
+missing row individually preserved fixation in 1,056 extensions and
+destroyed it in 1,308. The destructive row must pass both tests with
+the excluded label. Every extra has exactly one such extension.
+
+### Exact reuse for a finite family
+
+For each row record the set of tests it passes. The summary is exact
+for every positive conjunction iff each summary row has a real row
+of the same label passing at least all those tests. Necessity follows
+by asking for precisely the summary row's tests. Sufficiency follows
+by using its covering real row for any subset. Include the empty
+conjunction and assume R is contained in B. Keeping only inclusion-maximal
+test sets per label preserves all such answers. Negated tests must be
+included explicitly if needed.
+
+For n tests, place String at n different states and Integer at one
+more. Test i excludes just String at state i. Every proper subfamily
+is exact but the full conjunction loses fixation. Checked n from two
+through six. The maximal-set summary also matched direct enumeration
+on 64 three-state relations and all eight subsets of a fixed test family.
+
+No such stability assumption was established for the application
+callbacks. Next, let a transition intervene between tests. Compare
+an identity transition with a state update that preserves labels,
+and determine what information about the successor must be retained.
