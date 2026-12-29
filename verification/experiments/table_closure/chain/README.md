@@ -3092,3 +3092,43 @@ The grant total includes moves from followers to automatic outcomes.
 For instance unseen calls add 389 automatic outcomes but remove 118
 followers. Each trial recomputes a label-blind selection and checks
 closure. Changes are net differences and cannot be added across rows.
+
+### Checking the value flow behind the leading call groups
+
+Run call_links.rb with the four pairs. Split stops before repeating
+the single-class experiment. Only shapes are classified. Method names
+do not establish a dispatch target. At 393, the following changes in
+followers use the original product snapshot, in the same three views.
+
+| Shape | All | Without action returns | Untyped |
+| --- | ---: | ---: | ---: |
+| Other inline blocks | 36 | 35 | 16 |
+| Chained receiver | 26 | 27 | 11 |
+| Forwarded block | 26 | 26 | 4 |
+| Format negotiation | 21 | 1 | 3 |
+| Transaction or lock | 13 | 12 | 5 |
+| Mapping | 12 | 12 | 10 |
+| Filtering | 9 | 8 | 7 |
+| Safe navigation | 7 | 7 | 6 |
+
+These are net changes after reselecting inputs. A subset delta may
+exceed the all-target delta. Key checks before admitting an edge are
+
+* Follow a block result only if the resolved implementation returns it
+  and all exits are covered. A normal array map collects the block
+  results, while select keeps original elements. Mapping prices to
+  strings and selecting prices by a string predicate yield different
+  element types. A break with a symbol can replace either array.
+* A transaction needs the resolved implementation and rollback path.
+  A swallowed rollback can yield nil even with an integer at the end
+  of the block. A forwarded block needs its actual callable and yields.
+* Follow each send in a chain only after identifying the receiver,
+  lookup and applicable return contract at every hop. An empty array's
+  first element can be nil. A safe send skips only nil, never false.
+* An action format block registers handlers. Its last expression need
+  not be the negotiated response. A raise argument is not a normal
+  return from the caller. An override that returns normally prevents
+  treating a method named raise as an unconditional exit.
+* For an external contract, require applicable arguments and complete
+  normal outcomes. A collection argument to find may produce an array.
+  A boolean-only contract omits possible nil for save, update and touch.
