@@ -4114,3 +4114,23 @@ parameter row for each candidate. Groups can overlap.
 Only locals clear 40. The screen allows unrelated owners, nested
 scopes and intervening writes. Even a stable actual at two calls
 cannot exclude other inputs to the same parameters.
+
+Run actual_reviews.rb. Require the existing syntactic owner match.
+Then separately restrict to formal names without detected rebinding,
+nested scopes or listed reflective calls. Neither screen establishes
+dispatch or caller completeness. The paid sensitivity grants all
+value evidence, retains direct review edges and adds one check per
+matched call occurrence shared by its parameters.
+
+| Screen | Slots | Calls | Free total | Replacement total | Stops only (all / without actions / untyped) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Syntactic owner | 83 | 89 | 1356 | 1275 | 1303 / 1031 / 264 |
+| Formal subset | 39 | 41 | 1311 | 1273 | 1296 / 1024 / 262 |
+
+Mandatory replacement removes existing proofs and can lower coverage.
+The stops-only trial preserves rows without direct stops. It changes
+35 rows in the first screen and one in the second. The former gain
+of seven assumes free values even for unrelated incoming calls.
+The latter gives no gain. A reassignment between calls invalidates
+identity, and even the same reference can be mutated. Neither trial
+changes the accepted baseline.

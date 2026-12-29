@@ -19,7 +19,7 @@ module Chain
     def buckets(ids)
       index = defs.select { |_,nodes| nodes.one? && nodes.first.parameters }.keys.group_by(&:last)
       shared = []
-      defs.each_value do |nodes|
+      defs.each do |caller,nodes|
         next unless nodes.one? && nodes.first.body
         uses = Hash.new { |h,k| h[k] = Hash.new { |a,b| a[b] = Set.new } }
         ResponseRoute.nodes(nodes.first.body).grep(Prism::CallNode).each do |call|
@@ -32,6 +32,7 @@ module Chain
               next unless kind == :actual
               value = self.class.value(expr)
               id = parameter_id(key,param)
+              next if block_given? && !yield(caller,nodes.first,call,key,value)
               uses[value][call] << id if value && ids.include?(id)
             end
           end
@@ -39,7 +40,7 @@ module Chain
         uses.each do |value,calls|
           next unless calls.size >= 2
           targets = calls.values.reduce(:|)
-          shared << [value.first,targets] if targets.size >= 2
+          shared << [value.first,targets,calls] if targets.size >= 2
         end
       end
       shared
