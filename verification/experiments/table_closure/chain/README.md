@@ -1442,3 +1442,21 @@ a trailing hash or controller parameters object, converting the latter
 to a hash. Generators.earlier and lastRole model normal completion of
 that split. Equal text does not establish equal captures, conversion
 behavior or final handler contracts. No type follows from position.
+
+### Converging destinations for unknown receivers
+
+Run chain/converge.rb with source and project roots. Of 90 direct
+field arguments with unresolved receivers, 46 have several recorded
+instance destinations. For 39 a single recorded class supplies the
+entry and for five several classes share one entry. The five shared
+entries point into gems. All 44 singleton families have no detected
+instance gap. Of the 39 application occurrences, 32 pass the local
+definition and binding checks, reaching 26 original parameter slots.
+
+Adding module and class objects as possible receivers introduces
+different entries for five occurrences and lookup gaps for all 44.
+The singleton-chain gaps disappear when checking only keys with
+ordinary ASCII constant paths. Excluding other keys has no established
+runtime justification. Lookup.resolved still needs actual dispatch
+coverage. No edge is promoted. A synthetic test includes a class
+method competing with a shared inherited instance method.
