@@ -1,0 +1,1 @@
+- Draft checks compare consecutive Mocha stub results with the declared return type only as matching calls consume them.

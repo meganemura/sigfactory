@@ -1871,7 +1871,12 @@ module CheckHand
         name = names.first.unescaped
         next if name != read.name.to_s && (expected || !given.empty?)
         values = setup.arguments&.arguments
-        next unless values&.one?
+        next if !values || values.empty?
+        sequence = values.size > 1
+        if sequence
+          next unless entry.name == :stubs && !local && read.equal?(body[1])
+          next unless values.all? { stub_value(_1) }
+        end
         argument = values.first
         value = argument
         if local && entry.receiver.is_a?(Prism::LocalVariableReadNode)
@@ -1907,8 +1912,20 @@ module CheckHand
         if parameter && excludes_stub?(RBS::Parser.parse_type(parameter.type), actual, value)
           notes << "#{path}:#{input.location.start_line}: Review #{destination}. The stub on line #{argument.location.start_line} passes #{description} from #{key}, but #{parameter.path}:#{parameter.line} requires #{parameter.type}."
         end
-        if claim && excludes_stub?(RBS::Parser.parse_type(claim.type), actual, value)
-          notes << "#{path}:#{argument.location.start_line}: Review #{key}. The stub returns #{description} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+        if claim
+          type = RBS::Parser.parse_type(claim.type)
+          values.each_with_index do |result, index|
+            call = index.zero? ? read : body[index + 1]
+            unless index.zero?
+              break unless call.is_a?(Prism::CallNode) && call.slice == read.slice
+              break unless stub_declarations?(sites, [[call, key]])
+            end
+            literal = sequence ? result : value
+            kind = stub_value(literal)
+            next unless excludes_stub?(type, kind, literal)
+
+            notes << "#{path}:#{result.location.start_line}: Review #{key}. The stub returns #{stub_description(literal, kind)} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+          end
         end
         notes
       end.flatten(1)
