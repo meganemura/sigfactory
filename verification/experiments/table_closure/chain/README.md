@@ -2657,3 +2657,16 @@ units including the pair. Replay with and without the field matches
 every budget. The first 27 are exactly the earlier two-slot optimum
 in the same input, not 27 additional locations. These costs constrain
 the plan to the original pair and result reviews.
+
+### Free choice upstream of the 40 followers
+
+Run upstream.rb with the same four root/project pairs as path_price.rb.
+Exclude direct decisions at these targets. Each has two minimal proofs.
+Taking unions across targets and discarding supersets leaves two complete
+plans costing 35 and 36. The cheaper one uses exactly the original two
+writer slots (27 followers) plus 33 mandatory send reviews. Sharing by
+root and message prefix gives 33 and 34, with 31 mandatory reviews.
+Only one writer is mandatory across plans. The former external partner
+is optional. Exact budget witnesses and single deletions from complete
+plans replay on the unprojected graph. Review tokens model assumed
+contracts. Equal message prefixes need not imply equal result types.
