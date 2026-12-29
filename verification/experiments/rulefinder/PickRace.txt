@@ -1,0 +1,49 @@
+structure World where
+  i : Nat
+  j : Nat
+  k : Nat
+
+def pick (f : World → Int) : List World → Option World
+  | [] => none
+  | x :: xs =>
+    match pick f xs with
+    | none => some x
+    | some y => if f x ≤ f y then some x else some y
+
+theorem best (f : World → Int) (xs : List World) :
+    match pick f xs with
+    | none => xs = []
+    | some y => y ∈ xs ∧ ∀ x ∈ xs, f y ≤ f x := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih =>
+    simp only [pick]
+    cases h : pick f xs with
+    | none => simp [h] at ih; simp [ih]
+    | some y =>
+      simp [h] at ih
+      split <;> simp <;> grind
+
+def delta (x : World) : Int := (min x.i x.j : Nat) - (x.k : Int)
+
+theorem witness (xs : List World) (g : World → Bool) (f : World → Int)
+    (y : Outcome)
+    (sound : ∀ x, race x.k x.i x.j = y → g x = true)
+    (mono : ∀ x z, g z = true → f z ≤ f x → race x.k x.i x.j = y → race z.k z.i z.j = y) :
+    (∃ x ∈ xs, race x.k x.i x.j = y) ↔
+    (pick f (xs.filter g)).map (fun z => race z.k z.i z.j) = some y := by
+  have h := best f (xs.filter g)
+  cases e : pick f (xs.filter g) with
+  | none =>
+    simp [e] at h
+    simp
+    intro x hx he
+    have := sound x he
+    simp [h x hx] at this
+  | some z =>
+    simp only [e] at h
+    obtain ⟨hz, hf⟩ := h
+    obtain ⟨hm, hg⟩ := List.mem_filter.mp hz
+    simp only [Option.map_some, Option.some.injEq]
+    exact ⟨fun ⟨x, hx, he⟩ => mono x z hg (hf x (List.mem_filter.mpr ⟨hx, sound x he⟩)) he,
+      fun he => ⟨z, hm, he⟩⟩

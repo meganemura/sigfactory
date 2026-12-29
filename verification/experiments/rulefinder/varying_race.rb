@@ -69,3 +69,36 @@ fits.each do |y, ((group, w, dir))|
     #print axioms varying_#{y}
   LEAN
 end
+
+puts File.read(File.join(__dir__, "PickRace.txt"))
+fits.each do |y, ((group, _, dir))|
+  guard = { all: "true", le: "decide (x.i ≤ x.j)", gt: "decide (x.i > x.j)" }.fetch(group)
+  score = dir == :min ? "delta" : "(fun x => -delta x)"
+  puts <<~LEAN
+    theorem selected_#{y} (xs : List World) :
+        (∃ x ∈ xs, race x.k x.i x.j = .#{y}) ↔
+        (pick #{score} (xs.filter (fun #{group == :all ? "_" : "x"} => #{guard}))).map
+          (fun z => race z.k z.i z.j) = some .#{y} := by
+      apply witness
+      · intro x h
+        unfold race at h
+        grind
+      · intro x z hg hf he
+        unfold delta at hf
+        unfold race at *
+        grind
+    #print axioms selected_#{y}
+  LEAN
+end
+
+pool = worlds(:any?, [0, nil], 1)
+(0..4).each do |n|
+  lists = pool.repeated_permutation(n)
+  lists.each do |set|
+    fits.each do |y, (rule)|
+      pick = winners(set, rule).first
+      raise unless (pick&.last == y) == set.any? { _1.last == y }
+    end
+  end
+  warn "ordered length #{n}: #{lists.size}"
+end
