@@ -36,6 +36,7 @@ class WriteSites < ResultSites
     calls = []
     collect(values.first, calls)
     keys = adjacent(calls, hit)
+    yield values.first, hit, calls if block_given?
     [keys.empty? ? :isolated : :adjacent, keys]
   end
 end
