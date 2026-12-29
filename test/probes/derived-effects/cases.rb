@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["conditional replacement", "class Cart; def read; 1.5; end; if true; def read; :bad; end; end; end", "Cart.new.read", "Cart#read"],
+  ["external reader", "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; end; Cart.attr_reader :read", "Cart.new.read", "Cart#read"],
+  ["computed reader", "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; attr_reader ('re' + 'ad'); end", "Cart.new.read", "Cart#read"],
   ["Object-qualified reopening", "class Cart; def read; @x = 1.5; put; @x; end; end; class Object::Cart; def put; @x = :bad; end; end", "Cart.new.read", "Cart#read"],
   ["reopening inside Object", "class Cart; def read; @x = 1.5; put; @x; end; end; class Object; class Cart; def put; @x = :bad; end; end; end", "Cart.new.read", "Cart#read"],
   ["alias of extend", "module Mix; def put; @x = :bad; end; end; class Cart; alias add extend; def read; @x = 1.5; add Mix; put; @x; end; end", "Cart.new.read", "Cart#read"],

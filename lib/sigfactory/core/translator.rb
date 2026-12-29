@@ -352,6 +352,11 @@ module Sigfactory
           # A nested def can install an instance method from a singleton
           # method. Its lexical receiver does not identify its write target.
           record_havoc("nested_def", node) if enclosing_method
+          # A conditional or wrapped definition can replace a direct
+          # declaration without appearing in the direct method table.
+          if !direct && !node.receiver && !nesting.empty?
+            @body_names[nesting.join("::")] << node.name.to_s
+          end
           enclosing_method = node.name
           @defined_methods << node.name
         when Prism::SuperNode, Prism::ForwardingSuperNode
@@ -378,6 +383,9 @@ module Sigfactory
               @defined_methods << n.to_sym
             end
           elsif node.name == :attr_reader && node.arguments
+            local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+            literal = node.arguments.arguments.all? { |arg| literal_sym_or_str(arg) }
+            record_havoc("unresolved_namespace", node) unless direct && local_owner && literal
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
                 @defined_methods << n.to_sym
@@ -387,7 +395,8 @@ module Sigfactory
             # A helper installed via extend can run with another class as
             # self. Only direct declarations have a known lexical owner.
             local_owner = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-            record_havoc("unknown_writer_owner", node) unless direct && local_owner
+            literal = node.arguments.arguments.all? { |arg| literal_sym_or_str(arg) }
+            record_havoc("unknown_writer_owner", node) unless direct && local_owner && literal
             owner = nesting.join("::")
             node.arguments.arguments.each do |arg|
               if (n = literal_sym_or_str(arg))
@@ -1001,7 +1010,7 @@ module Sigfactory
 
       def indirect_dispatch?(name)
         CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name) ||
-          MIXIN_CALLS.include?(name) || %i[reduce inject alias_method].include?(name)
+          MIXIN_CALLS.include?(name) || %i[reduce inject alias_method attr_reader].include?(name)
       end
 
       def meta_name?(name)

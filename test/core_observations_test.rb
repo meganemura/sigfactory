@@ -434,4 +434,19 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_a_direct_definition_may_be_replaced_by_a_conditional_def_or_reader
+    method = Item.new("Cart", "read", "::Float", false)
+    sources = ["if true; def read; :bad; end; end", "[1].each { def read; :bad; end }",
+               "attr_reader ('re' + 'ad')", "self.attr_accessor ('re' + 'ad')"].map do |body|
+      "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; #{body}; end"
+    end
+    sources << "class Cart; def initialize; @read = :bad; end; def read; 1.5; end; end; Cart.attr_reader :read"
+    sources.each do |source|
+      [true, false].each do |line_premises|
+        row = Sigfactory::CoreObservations.collect([], [method], { "cart.rb" => source }, line_premises:).first
+        assert_nil row.derived, source
+      end
+    end
+  end
 end
