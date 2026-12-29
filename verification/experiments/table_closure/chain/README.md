@@ -366,3 +366,30 @@ No method result or field becomes structurally available. The six
 blocked slots have six unresolved source edges and one local binding
 stop. These are dependency counts, with types erased. An external
 bound on a collection of values does not imply a single concrete tag.
+
+## Conditional conversion and predicate results
+
+Run results.rb with a source root and disposable generated project.
+Assume a normal-result contract for each selected message, only on
+explicit sends with no arguments, block or safe navigation and an
+unresolved receiver edge. Compare four conversions and four predicates
+individually by family and together. No method name guarantees a
+contract. These assumptions cover overrides and dynamic dispatch and
+are not verified by this experiment.
+
+On earlier inventories, 64 immediate receiver uses after a lexical
+request index included 38 scalar conversions and 26 predicates. Only
+seven occurred on eligible edges. The others had a surrounding call
+(14), if (13), argument list (9), short circuit (9), association (7),
+when (2), local assignment (2) or safe navigation (1). Matching uses
+the message token so an inner conversion cannot justify an outer call.
+
+In that subset, conversions gave five conditional results and predicates
+gave zero. Two results agreed with simple reference tags and three lacked
+a comparison. Across all receiver stops, conversions gave 28 and
+predicates 24. Together they changed 76 edges on 70 targets and yielded
+52 conditional answers (39 returns, 12 fields, one parameter). Only one
+answer was downstream of the directly modified targets. Thirteen answers
+agreed with simple reference tags, 39 lacked a comparison. No observed
+agreement establishes semantic correctness. The intervention supplies
+no oracle decisions and yields no unconditional types.

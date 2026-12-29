@@ -6,6 +6,8 @@ module Chain
   # Keep the full syntactic population separate from the small subset
   # that contributes directly to external input equations.
   class Reads < Params
+    attr_reader :receiving
+
     def operation(call)
       return :bare unless call
       return :complex if call.safe_navigation? || call.block
@@ -51,6 +53,7 @@ module Chain
       sends = []
       arguments = []
       @eligible = Set.new
+      @receiving = {}
       defs.each do |context, bodies|
         owner, singleton, _ = context
         next if singleton || !bodies.one?
@@ -64,6 +67,7 @@ module Chain
             matched[node.location.start_offset] = operation(call)
             if operation(call) == :index
               if outer.is_a?(Prism::CallNode) && outer.receiver.equal?(call)
+                @receiving[(outer.message_loc || outer.location).start_offset] = outer
                 sends << case outer.name
                          when :to_i, :to_s, :to_f, :to_sym, :to_a, :to_h then :conversion
                          when :nil?, :blank?, :present?, :empty? then :predicate
