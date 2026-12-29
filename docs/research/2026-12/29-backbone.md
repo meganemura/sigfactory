@@ -2922,3 +2922,45 @@ backbone gains for either. No default change.
 Round ten should review the rankings and measure whether backward
 requirements can constrain opaque endpoints by comparing independent
 uses with their joint effect. Keep forward improvements separate.
+
+### Round 10 — Joint demands and retrospective
+
+Run `ruby verification/experiments/keystone_backbone/demand_paths.rb /tmp/backbone.r60xNv/*-src`.
+Keep 4,042 slots. Add successful sends and complete known-name
+inventories to the common three premises. For backward transfer add
+a sixth premise that every transferred source value must support
+the destination demands. This intentionally ignores path separation.
+Propagate distinct names to a fixed point along direct transfers,
+never across a message result. Compare the joint intersection with
+each separate name applied to F on the same slot.
+
+| transfer | unresolved demanded | multiple names | stricter than every single name | gains before widening | joint only | gains after widening |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| direct | 743 | 271 | 39 | 76 | 3 | 0 |
+| sole input | 796 | 299 | 42 | 83 | 3 | 0 |
+| all inputs | 822 | 316 | 47 | 84 | 3 | 0 |
+
+Strict narrowing can include emptiness. With two unrestricted labels,
+F gives (282,0,3760,0), demands alone (0,0,4042,0) and combined
+(270,0,3759,13) for each transfer mode. No cutoff. The 13 empty
+intersections rule out accepting this blanket premise. Of 316
+multi-name slots, 315 admit both outside labels. An outside class
+can implement all requested names together. Even simultaneous
+requirements cannot separate two such alternatives.
+
+Ten rounds have left verified progress at 0 of 40. Uniformity
+manufactured gains across unrelated calls, branches and writes.
+Normal completion improved forward analysis. Shared reads and
+joint method demands did not exclude opaque alternatives. Preserve
+the metric and change the question to where code can establish
+a finite set of alternatives before applying use constraints.
+
+Of 820 demanded unresolved slots admitting outside labels, the
+largest single blocker categories from FieldOrigins are no visible
+call (174), unresolved receiver (161), local binding (118), external
+call (61), complex call (40) and dispatch (38). Another 79 have
+multiple categories. These are coverage ceilings for the respective
+single-category strata, not guaranteed gains. Next audit the 174
+for statically recoverable callers versus genuinely open boundaries.
+Count newly singleton forward results separately and retest demands
+on remaining finite alternatives. No default or denominator change.
