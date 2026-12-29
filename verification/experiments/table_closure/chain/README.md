@@ -6738,3 +6738,14 @@ have a different original name. One each has no chain, opaque lookup or
 safe navigation. Missing lookup cannot exclude dynamic dispatch. No
 subgroup reaches 40 and rounds 374–376 added zero. Move to the 57 targets
 requiring both local and send stops, testing overlap within a method body.
+
+### 377 — Method overlap of local and send stops
+
+For the 57 exact local/send targets, trace uncut stop edges and require
+identity of the recorded expression inside a unique lexical method body.
+All stops share a body for 36/35/25, only some overlap for 4/4/3, and
+12/12/6 have disjoint bodies. Five complex-store cases lack attribution.
+Even within the 36, expression plus receiver is the largest pair at 14.
+Co-location need not mean a common value. A single-body treatment covers
+only 36 confirmed cases, with five unresolved. Defer and inspect the other
+57 targets requiring both local evidence and reviews. No score change.
