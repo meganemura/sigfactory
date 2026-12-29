@@ -239,4 +239,24 @@ class CoreObservationsTest < Minitest::Test
       end
     end
   end
+
+  def test_indirect_dispatch_never_hides_a_write
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    ["[self, :bad].reduce(:x=)", "[self, :bad].inject('x=')", "[:bad].reduce(self, :x=) { 1 }",
+     "[self].each_with_object(:bad, &:x=)", "writer = :x=; [self, :bad].reduce(&writer)",
+     "writer = :x=; [self].each_with_object(:bad, &writer)"].each do |body|
+      source = "class Cart; attr_writer :x; def read; @x = 1.5; #{body}; @x; end; end"
+      row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
+      assert_nil row.derived, body
+    end
+    ["def self.setup; def put; @x = :bad; end; end",
+     "class << self; def setup; def put; @x = :bad; end; end; end"].each do |setup|
+      source = "class Cart; #{setup}; setup; def read; @x = 1.5; put; @x; end; end"
+      row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
+      assert_nil row.derived, setup
+    end
+    source = "class Cart; def read; @x = 1.5; [1].map(&:to_s); [1].reduce(0) { |a,b| a+b }; @x; end; end"
+    row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }).first
+    assert_equal field.type, row.derived
+  end
 end

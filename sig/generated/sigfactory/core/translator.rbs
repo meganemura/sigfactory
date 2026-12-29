@@ -370,7 +370,7 @@ module Sigfactory
 
       def attach_foreign_attr_writes!: () -> untyped
 
-      def collect_defined_methods: (untyped node, untyped nesting) -> untyped
+      def collect_defined_methods: (untyped node, untyped nesting, ?untyped in_method) -> untyped
 
       def wrap_given: (untyped node, untyped name, untyped rhs) -> untyped
 

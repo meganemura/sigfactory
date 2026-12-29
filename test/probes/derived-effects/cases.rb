@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["nested definition", "class Cart; def self.setup; def put; @x = :bad; end; end; setup; def read; @x = 1.5; put; @x; end; end", "Cart.new.read", "Cart#read"],
+  ["writer fold", "class Cart; attr_writer :x; def read; @x = 1.5; [self, :bad].reduce(:x=); @x; end; end", "Cart.new.read", "Cart#read"],
+  ["symbol writer", "class Cart; attr_writer :x; def read; @x = 1.5; [self].each_with_object(:bad, &:x=); @x; end; end", "Cart.new.read", "Cart#read"],
   ["singleton helper writer", "class Cart; attr_writer :x; class << self; def put(c); c.x = :bad; end; end; def read; @x = 1.5; Cart.put(self); @x; end; end", "Cart.new.read", "Cart#read"],
   ["singleton helper alias", "class Cart; attr_writer :x; class << self; def setup; alias_method :save, :x=; end; end; setup; def read; @x = 1.5; save(:bad); @x; end; end", "Cart.new.read", "Cart#read"],
   ["writer alias", "class Cart; attr_writer :x; alias y= x=; def read; @x = 1.5; self.y = :bad; @x; end; end", "Cart.new.read", "Cart#read"],

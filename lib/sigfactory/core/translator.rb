@@ -320,7 +320,7 @@ module Sigfactory
         end
       end
 
-      def collect_defined_methods(node, nesting)
+      def collect_defined_methods(node, nesting, in_method = false)
         return if node.nil?
 
         case node
@@ -328,11 +328,15 @@ module Sigfactory
           raw_path = node.constant_path.slice
           inner = raw_path.start_with?("::") ? [raw_path.delete_prefix("::")] : nesting + [raw_path]
           @defined_constants << inner.join("::")
-          node.compact_child_nodes.each { |child| collect_defined_methods(child, inner) }
+          node.compact_child_nodes.each { |child| collect_defined_methods(child, inner, in_method) }
           return
         when Prism::ConstantWriteNode
           @defined_constants << (nesting + [node.name.to_s]).join("::")
         when Prism::DefNode
+          # A nested def can install an instance method from a singleton
+          # method. Its lexical receiver does not identify its write target.
+          record_havoc("nested_def", node) if in_method
+          in_method = true
           @defined_methods << node.name
         when Prism::AliasMethodNode
           if (n = literal_sym_or_str(node.new_name))
@@ -362,7 +366,7 @@ module Sigfactory
           end
         end
 
-        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting) }
+        node.compact_child_nodes.each { |child| collect_defined_methods(child, nesting, in_method) }
       end
 
       def wrap_given(node, name, rhs)
@@ -771,6 +775,22 @@ module Sigfactory
       end
 
       def translate_call(node, nesting)
+        # Enumerable can dispatch a method named by an argument. A second
+        # argument selects the method form even with a literal block.
+        if %i[reduce inject].include?(node.name)
+          inputs = node.arguments&.arguments.to_a
+          if !node.block.is_a?(Prism::BlockNode) || inputs.size > 1 || inputs.any? { |a| a.is_a?(Prism::SplatNode) }
+            return record_havoc("method_fold", node)
+          end
+        end
+        if node.block.is_a?(Prism::BlockArgumentNode)
+          callable = node.block.expression
+          unless callable.is_a?(Prism::NilNode) ||
+                 (callable.is_a?(Prism::SymbolNode) && !meta_name?(callable.unescaped.to_sym))
+            return record_havoc("indirect_block", node)
+          end
+        end
+
         # Reflection calls are genuinely capable of writing arbitrary ivars and
         # remain Havoc regardless of active hypotheses.
         if REFLECTION_CALLS.include?(node.name)
@@ -926,7 +946,8 @@ module Sigfactory
       end
 
       def meta_name?(name)
-        CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name)
+        CORE_META_CALLS.include?(name) || REFLECTION_CALLS.include?(name) || SEND_CALLS.include?(name) ||
+          %i[reduce inject].include?(name) || name.to_s.end_with?("=")
       end
 
       def contains_ivar_write?(expr)
