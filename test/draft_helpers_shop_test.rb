@@ -580,6 +580,10 @@ class DraftHelpersShopTest < Minitest::Test
           assert_match(/parcel_probe_spec\.rb:#{4 + 4 * i}: Review ::ParcelProbe\.#{name}\./, findings[i])
         end
         assert_empty check.call(["(:open | :paid)", "(1 | 2)", "(true | false)", '("paid" | "open")'])
+        flags = check.call(%w[Symbol Integer TrueClass String])
+        assert_equal 1, flags.size, flags.join
+        assert_match(/Review ::ParcelProbe\.ready\..*TrueClass/, flags.first)
+        assert_empty check.call(%w[Symbol Integer ::FalseClass String])
         assert_empty check.call(%w[Symbol Integer bool String])
         assert_equal findings, check.call([":open", "1", "true", '"paid"'], saved: "before")
         assert_empty check.call(%w[Symbol Integer bool String], saved: "before")
