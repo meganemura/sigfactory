@@ -51,9 +51,20 @@ module Chain
         end
       end
       raise "Incomplete support" unless (problem.close(needed) - base - ids).size == together
+      # The least closure excludes unsupported cycles. Reconstruct the
+      # finite dependency tree of every reached target, sharing subtrees.
+      support = base.to_h { |key| [key, Set.new] }
+      ids.each { |id| support[id] = Set[id] }
+      trace = lambda do |key|
+        support[key] ||= problem.inputs.fetch(key).reduce(Set.new) { |s, dep| s | trace.call(dep) }
+      end
+      widths = (problem.close(ids) - base - ids).map { trace.call(_1).size }.tally
+      raise "Missing support" if widths.key?(0)
+      raise "Individual mismatch" unless widths.fetch(1, 0) == each.sum
+      raise "Support mismatch" unless support.except(*ids).values.reduce(Set.new, :|) == needed
       { sites: contracts.values.sum(&:size), groups: ids.size, repeated: contracts.values.count { _1.size > 1 },
         maximum: contracts.values.map(&:size).max, individual: each.tally, together: together,
-        required: needed.size, joint_only: together - each.sum }
+        required: needed.size, widths: widths, joint_only: together - each.sum }
     end
   end
 end

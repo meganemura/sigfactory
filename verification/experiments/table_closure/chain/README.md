@@ -119,3 +119,13 @@ between collective gain and the sum of individual gains therefore counts
 joint dependencies. The denominator here is 908 missing-family sites,
 which may feed several targets or share a target. All numbers describe
 the graph with types erased. No new type is claimed.
+
+Joint.support proves both directions for finite all-input trees.
+Joint.minimal gives a sufficient set. Joint.joint rules out any singleton
+when two distinct inputs occur. Joint.unique proves that a fresh target
+cannot be credited to two different singleton interventions. This model
+excludes alternative derivations. The Ruby pilot independently checks
+the support union against the backwards walk and counts singleton
+supports against replay. Under origin grouping, 668 new structural
+targets need one key, 68 need two, 12 need three and two need four.
+The graph extraction and its correspondence to trees remain unverified.

@@ -22,6 +22,7 @@ class ContractsTest < Minitest::Test
     RUBY
     split = measure(code, :origin)
     assert_equal 2, split[:joint_only]
+    assert_equal({2 => 2}, split[:widths])
     assert_equal 2, split[:required]
     assert_equal({0 => 2}, split[:individual])
     shared = measure(code, :shape)
