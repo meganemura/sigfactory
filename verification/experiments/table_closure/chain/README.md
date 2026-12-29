@@ -6917,3 +6917,24 @@ Two mixed rows require guards. Right-side evidence cannot constrain an
 unknown truthy left value. No added derivations. Close the three flat
 short-circuit rounds. Next review B across the entire table, separating
 support that depends on risky guards from independently retained support.
+
+### 390 — Retrospective: withdrawal across the original B table
+
+Replayed both fixed budgets. Outside excludes both derived and selected
+targets (hence lower than the 298 outside derivations alone in 236).
+Counts are hypothetical support, never additions to the score.
+
+| Cumulative screen | Checks used | Supported | Outside without A | Outside with A |
+| --- | ---: | --- | --- | --- |
+| All | 408 | 448/410/137 | 281/267/93 | 282/268/94 |
+| Remove 272 nil-only | 136 | 146/137/56 | 120/117/47 | 120/117/47 |
+| Also remove 49 falsey risks | 87 | 96/90/45 | 74/72/36 | 74/72/36 |
+| Only simple method exits | 8 | 8/8/5 | 8/8/5 | 8/8/5 |
+| Require covered syntax | 0 | 0 | 0 | 0 |
+
+Of the 87, 45 are outside the simple exit model, 13 parameter entries,
+21 field checks and eight still have unknown exits. No evidence here that
+all guards are unsafe. Rounds 381–390 added zero. Stop narrowing B by
+syntax. Next revisit A at the level of an individual review obligation:
+which missing conditions would have to be discharged together before an
+actual waiver changes the fixed-budget score?
