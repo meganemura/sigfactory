@@ -6182,3 +6182,15 @@ At this fixed payment, at least 1561 of those 1771 must be reached
 even granting every other unpaid target (3751 eligible, 210 spare).
 This lower bound does not apply to changed payments. Shift from
 same-name dispatch to missing value evidence in this cohort.
+
+### 331. Open value inputs after both optimistic grants
+
+Run residual_origins.rb with four pairs. Follow only GuardTable value
+links and count each projected open edge once per target, even through
+diamonds. Do not follow receiver-to-result edges. Of 1771, 1479 have
+one open edge and 292 have several. Among single-edge targets, 1358
+edges occur once, 59 twice and one three times. Edges are obligations,
+not necessarily distinct runtime origins. Leading homogeneous groups
+(all/excluding actions/untyped) are no visible call 252/252/97,
+complex call 247/203/79, parameter shape 228/228/119 and receiver
+163/160/72. Mixed reasons affect 181/172/105. No credit.

@@ -28,6 +28,7 @@ module Chain
                      elsif raw.values[id]&.any? then :pruned
                      else :empty end
           groups[[stage,evidence]] << [i,id]
+          yield i,id,raw if block_given? && evidence == :empty && %i[blocked missing].include?(stage)
         end
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
