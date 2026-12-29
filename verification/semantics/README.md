@@ -228,3 +228,11 @@ does not constrain the result. The Lean theorem assumes the contract
 holds for the library step. It does not establish how the signature was
 chosen or verify a gem implementation. This experiment writes no types
 to an application.
+
+The same command reads the installed RBS core declarations for String
+length, size and bytesize. The key includes the RBS version, file digest,
+declaration location, receiver class and method name. Each method is
+checked with no premise, its own premise and the other two premises.
+Only a single exact zero-argument Integer signature is eligible. Owner
+selection and the implementation's compliance remain assumptions. The
+declaration is never used to certify the running interpreter.
