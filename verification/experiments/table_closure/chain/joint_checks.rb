@@ -28,6 +28,7 @@ module Chain
                      elsif !table.values.key?(id) then :pruned
                      elsif values == Set["nil"] then :nil_only
                      else :anchored end
+          yield i,id,category if block_given?
           groups[category] << [i,id]
           groups[:all] << [i,id]
         end

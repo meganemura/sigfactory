@@ -6073,3 +6073,14 @@ payment. 232/223/79 lack a forward literal anchor. Each of the other
 alternative (35 inputs). An alternative exit is not evidence that all
 other inputs satisfy its type. No checks installed and no credit.
 Defer the 27. Investigate missing anchors separately.
+
+### 322. Syntax limits for unanchored results
+
+Run joint_messages.rb with the four pairs. Classify terminal messages
+of receiver requests attached to each unanchored target. Of 232, ordinary
+names cover 171/162/52, lookup 12/12/9, operators 28/28/4, predicates
+9/9/7, conversions 2/2/1, mixed 1/1/0 and indirect 9/9/6. Zero writer
+names even among mixed rows. Ordinary source extraction already excludes
+attribute writes from receiver requests. Neither == nor ! guarantees a
+boolean under Ruby overrides. The largest single name touches 28.
+No syntax credit. Next inspect implementation coverage across names.
