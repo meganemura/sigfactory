@@ -396,6 +396,13 @@ class CheckHandTest < Minitest::Test
       CheckHand.stub_inputs(call.arguments.arguments)
     end
     assert_equal inputs.call(%q[tag('box', 16)]), inputs.call(%q[tag("box", 0x10)])
+    refute_nil inputs.call("tag([])")
+    refute_nil inputs.call("tag(keys: [[:box, 16]])")
+    assert_equal inputs.call("tag(keys: [[:box, 16]])"), inputs.call("tag(keys: [[:box, 0x10]])")
+    refute_equal inputs.call("tag([1, 2])"), inputs.call("tag([2, 1])")
+    refute_equal inputs.call("tag([:box])"), inputs.call("tag(['box'])")
+    assert_nil inputs.call("tag([*items])")
+    assert_nil inputs.call("tag(keys: [[lookup]])")
     refute_nil inputs.call("tag(1.25)")
     assert_equal inputs.call("tag(1.25)"), inputs.call("tag(1.250)")
     refute_equal inputs.call("tag(1.25)"), inputs.call("tag(1.5)")

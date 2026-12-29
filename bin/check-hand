@@ -1498,6 +1498,7 @@ module CheckHand
   # distinct from strings even when their unescaped text is identical.
   def stub_input(node)
     case node
+    when Prism::ArrayNode then [node.type, node.elements.map { stub_input(_1) }]
     when Prism::StringNode, Prism::SymbolNode then [node.type, node.unescaped]
     when Prism::IntegerNode, Prism::FloatNode then [node.type, node.value]
     else [node.type]
@@ -1505,6 +1506,8 @@ module CheckHand
   end
 
   def fixed_stub_input?(node)
+    return node.elements.all? { fixed_stub_input?(_1) } if node.is_a?(Prism::ArrayNode)
+
     stub_literal?(node) || (node.is_a?(Prism::FloatNode) && node.value.finite?)
   end
 
