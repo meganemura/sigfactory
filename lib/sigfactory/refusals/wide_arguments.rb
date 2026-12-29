@@ -250,6 +250,23 @@ module Sigfactory
       [diagnostic, call.with(arguments: call.arguments.reject { wide.include?(_1.keyword) })]
     end
 
+    # ImmutableString#serialize passes a Symbol's name to the database.
+    # A write can expose the Symbol itself through before_type_cast.
+    # @rbs call: Call
+    # @rbs name: String
+    #: (Call, String) -> bool
+    def string_predicate?(call, name)
+      return false unless %w[where not].include?(call.method)
+
+      model, receiver = Diagnosis.receiver_of(call.receiver, @facts)
+      return false unless model && receiver && Registry.find(call.method, receiver)&.kind == :conditions
+
+      model.attributes.any? do |column|
+        column.name == name && column.writes == "::String" &&
+          %w[ActiveModel::Type::String ActiveModel::Type::ImmutableString].include?(column.type)
+      end
+    end
+
     # How one pair stands to what the call takes under its key.
     # @rbs diagnostic: Diagnostic
     # @rbs call: Call
@@ -263,6 +280,8 @@ module Sigfactory
       return computed(diagnostic, key, pair.value, taken, path) unless key.is_a?(Prism::SymbolNode)
 
       argument = call.arguments.find { _1.keyword == key.unescaped }
+      return :wide if argument&.type == "::Symbol" && taken.key?(key.unescaped.to_s) && string_predicate?(call, key.unescaped.to_s)
+
       accepted = taken[key.unescaped.to_s]
       return unless argument && accepted
 

@@ -60,6 +60,13 @@ class WideArgumentsTest < Minitest::Test
   }.freeze
 
   NAMES = {
+    "Customer.where(name: :alice)" => nil,
+    "Customer.where.not(name: :alice)" => nil,
+    "Customer.where(name: :alice, emial: text)" => "Customer has no column emial.",
+    "Customer.where(name: :alice, id: :wrong)" => "Customer.id takes",
+    "Customer.create!(name: :alice)" => "Customer.name takes",
+    "Customer.find_or_create_by(name: :alice)" => "Customer.name takes",
+    "Order.where(status: :padi)" => "Order.status takes",
     "Order.where(status: \"PAID\".downcase)" => nil,
     "Order.where(status: \"paid\".to_sym)" => nil,
     "Order.where(status: \"padi\".to_sym)" => "Order.status takes",
