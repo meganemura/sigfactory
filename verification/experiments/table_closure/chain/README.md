@@ -3620,3 +3620,46 @@ and 306 of 517 fields. Even spending all 393 permitted omissions in
 one class requires changing at least 723 results and independently at
 least 415 parameters. These bounds cannot be added to the overall
 deficit. The observed witness remains 1296 / 1024 / 262.
+
+### Evidence in generated methods and bundled declarations
+
+Run origin_limits.rb with the four source/project pairs on the memo
+graph. Bucket the 367 external contract tokens by their lookup entry,
+checking the recorded method name before using source path suffixes.
+Remove the cost of supplying a result contract only. All separate
+receiver checks remain. This is a sensitivity test, not an assumption
+that the source path establishes the return type.
+
+| Origin | Contracts | Gain at 393 |
+| --- | ---: | ---: |
+| Remaining gem paths | 114 | 80 |
+| Application paths | 53 | 34 |
+| Controller paths | 28 | 23 |
+| Attribute generator | 48 | 19 |
+| Query delegation | 35 | 17 |
+| Unresolved | 22 | 17 |
+| Scope generator | 32 | 6 |
+| Current attributes | 7 | 3 |
+| Association generator | 28 | 1 |
+
+Granting all four generator families reaches 1325 / 1053 / 261,
+only 29 more overall. Granting every contract reaches 1498 / 1224 /
+332. A generated reader may be overridden and an association target
+may be absent. Neither generator name nor table column alone proves
+a particular call result.
+
+Run gem_evidence.rb for the 114 remaining gem contracts. Inspect the
+package containing each recorded implementation under the isolated
+gem root, without executing it. For 112 no sig/**/*.rbs file was
+found there. Two have a matching owner and method with concrete
+return candidates. Even granting both gives 1298 / 1026 / 262.
+This does not prove activation, overload applicability or dispatch.
+No files from an application's generated signatures are used.
+
+One hundred match a unique Prism definition by line and name. Granting
+all 100 reaches 1371 / 1099 / 289. Separate ceilings by shape are
+31 for final calls (37 tokens), 25 for other final expressions (38),
+11 for explicit exits (15), 5 for reads (6), and 3 for compound bodies
+(4). Indirect definitions (14) gain 5. Tail syntax cannot establish
+a return when an earlier conditional exit supplies a different value.
+All individual groups are below 40. No grants enter the current score.
