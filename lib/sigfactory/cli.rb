@@ -1641,6 +1641,10 @@ module Sigfactory
       route_entries = routes.map { { "path" => _1.path, "compiled" => "#{_1.path}.rb" } }
       all = reads + routes
       project.templating(all)
+      # A rename needs every possible receiver. An ordinary check can drop
+      # the untyped arm of a branch and report just the other arm's method.
+      project = project.answering_results
+      project.exact_joins(true)
       project.reread
       noted = noted_texts(project)
       files = project.call_files(all.map(&:checked).sort + noted.keys)
