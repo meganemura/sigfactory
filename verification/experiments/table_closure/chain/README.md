@@ -8479,3 +8479,14 @@ All 14 additional slots came from implicit new on class self, zero from
 local aliases. All 14 matched product types after inference. Unconditional
 gain zero. RBS remains four signatures supporting seven slots. The fixed
 budget includes 4 app premises, 146 external, 173 slots and 70 reviews.
+
+### 493 — Implicit factory receivers for initializer arguments
+
+Use the indexed caller's class self for bare new and self.new in a class
+method. Keep instance methods, missing scope, and calls under blocks
+unresolved. Forward arguments only after the native new and initializer
+body checks. Among 346 syntactic new calls, 150 had a class via constants
+or aliases and 17 more via class self. Another 179 remain unresolved.
+All 16 initializer shape slots still hit the app-wide unknown receiver
+veto. No additional comparisons. At 393 decisions original 1300/1028/262
+and fixed 1325/1053/263 are unchanged.

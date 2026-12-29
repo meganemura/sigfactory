@@ -54,14 +54,24 @@ module Chain
       file && info[0] == "/runbox/app#{file}" && info[1] == line-start
     end
 
+    def constructor_receivers(call,key)
+      caller_key,_,locals = @contexts[call]
+      recv = call.receiver
+      if !recv || Prism::SelfNode === recv
+        return unless caller_key && caller_key[1]
+        return unless @modules.dig(caller_key.first.delete_prefix("::"),"class")
+        return Set["singleton(#{caller_key.first})"]
+      end
+      class_aliases(recv,caller_key || key,locals || {})
+    end
+
     def constructor_calls(key)
       name = key.first.delete_prefix("::")
       return :indirect if key[1] || @sites.key?(:initialize)
       return :subclass if @modules.any? { |k,m| k != name && m["objects"]&.include?(name) }
       calls = []
       @sites.fetch(:new,[]).each do |call|
-        recv = call.receiver
-        aliases = class_aliases(recv,key,@contexts.dig(call,2) || {})
+        aliases = constructor_receivers(call,key)
         return :dynamic_new unless aliases
         calls << call if aliases.include?("singleton(#{key.first})")
       end
