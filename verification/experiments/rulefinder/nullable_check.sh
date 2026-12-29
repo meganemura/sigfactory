@@ -10,3 +10,5 @@ for generator in nullable fetch block_fetch yield_index boolean_probes values_at
   grep -q '^theorem ' "$tmp/Test.lean"
   lean "$tmp/Test.lean"
 done
+ruby triple.rb
+lean Cuts.lean
