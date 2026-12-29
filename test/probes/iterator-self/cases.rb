@@ -39,7 +39,20 @@ PACKING = <<~'APP'
   end
 APP
 
+SAME_LINE = <<~'APP'
+  class P; def walk; def (yield 5).stamp; end; nil; end; end; class Q; def walk; yield "box"; nil; end; end
+  class Route
+    def first
+      Q.new.walk { |item| return item }
+      nil
+    end
+  end
+APP
+
 CASES = [
+  ["Separate owners share a line and a name", SAME_LINE, "Route.new.first", "::Route#first"],
+  ["Only one definition shows its yield", SAME_LINE.sub('walk; yield "box"') { 'walk(&b); b.call("box")' },
+   "Route.new.first", "::Route#first"],
   ["Hash keeps the self of a yield", PACKING, "Shipping.new.first_label", "::Shipping#first_label"],
   ["An instance method installed on the hash runs on a ticket",
    PACKING.sub("@items = {}", "@items = {}; @items.define_singleton_method(:each) { |&b| Ticket.new.instance_exec(&b); self }"),

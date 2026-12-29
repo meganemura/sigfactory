@@ -63,10 +63,15 @@ module Sigfactory
 
       found = [] #: Array[Found]
       edits = [] #: Array[[Integer, String]]
-      queue = [parsed.value] #: Array[Prism::Node]
-      while (node = queue.shift)
-        queue.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::DefNode) && (yields = yields_of(node))
+      # The caller joins these rows by file, first line and name. Count
+      # every definition before testing its body, since a second owner
+      # that passes the block on must not borrow the first one's yield.
+      definitions = Trees.nodes(parsed.value).grep(Prism::DefNode)
+      definitions.group_by { [_1.location.start_line, _1.name] }.each_value do |group|
+        next unless group.one?
+
+        node = group.fetch(0)
+        next unless (yields = yields_of(node))
 
         around = blocks_around(node)
         bound = {} #: Hash[String, Array[[Integer, String]?]]

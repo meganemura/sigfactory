@@ -24,6 +24,17 @@ class BlockTypesTest < Minitest::Test
     assert_equal [[1]], found("def self.stamp; yield 1; end; yield self").select { _1.name == "each" }.map { |each| each.yields.map(&:size) }
   end
 
+  def test_only_one_definition_can_supply_a_yield_at_a_line_and_name
+    first = "class P; def walk; def (yield 5).stamp; end; nil; end; end;"
+    second = 'class Q; def walk; yield "box"; nil; end; end'
+    [second, "class Q; def walk(&b); b.call(:tag); end; end", "class Q; def self.walk; end; end"].each do |other|
+      source = "#{first} #{other}"
+      assert_equal [[], source], B.read(source)
+    end
+    assert_equal 2, B.read("#{first}\n#{second}").first.size
+    assert_equal 2, B.read("#{first} #{second.sub('walk', 'pack')}").first.size
+  end
+
   def test_a_block_that_other_code_may_get
     [
       "yield\nyield 1", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",
