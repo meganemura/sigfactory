@@ -685,3 +685,11 @@ Ran ruby caller_screen.rb with the round 71 roots and the caller_screen, slot_ra
 Of twelve matched params to [] parameters, four first failed definition uniqueness, four had other inputs or same-name calls, and four lacked receiver evidence. Two constant matches were in the second group. Of six uncompared parameters one was indirect, four lacked receiver evidence and one passed syntax alone. No new theorem or signature. A 0 to 0, B 0 to 0 for matched projects. Reference 56 pairs, seven additional principles and 49 other examples.
 
 Three flat rounds show how speculative binding inflated the leading screen. Move to params to require (13 source-only). Check whether the enclosing consumers actually preserve the proposed result before searching, and keep product comparison as a separate obligation.
+
+### Round 74 — Which operation owns the return?
+
+Run ruby terminal_screen.rb with the round 71 roots and terminal_screen_test.rb. Follow each unique syntactic tail inward to the nearest matching pair. Keep suffix order and reject safe navigation. The Shop controls include an ignored result, early exit and a two-call suffix. This is a screen only. No grammar or proof changes.
+
+All 13 params to require slots lack product comparison. One ends there, ten end at permit, one continues through permit, compact and merge, and one lacks a unique call exit. The ten are the same ten direct require to permit tails, so never add these counts. All ten use one symbol key for require and no blocks on either operation. Nine use only symbol filters and one also uses a keyword hash. Splitting by filter syntax would hide the common ten-slot opportunity. All eleven errors to add slots fail the exit screen. The artifact query for signatures-campfire still returned zero.
+
+Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles plus 49 examples. Next test whether normal completion and dispatch contracts can cover both filter shapes uniformly, including a non-parameter value returned by require. Keep all ten uncredited until product comparison.
