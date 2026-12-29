@@ -686,6 +686,14 @@ class CheckHandTest < Minitest::Test
     targets = { ["::Parcel.render", "argument", 0] => Sigfactory::HandLines.claims(hand).find { _1.kind == "argument" } }
     check = ->(text, rows) { CheckHand.stub_reviews("test/parcel_test.rb", text, rows, targets) }
     assert_match(/:5: Review ::Parcel.render.*nil/, check.call(saved, shifted).fetch(0))
+    asserted = lambda do |prefix|
+      rows = shifted.take(3) + [calls[2].merge("start" => { "line" => 5, "column" => 4 + prefix.size })]
+      check.call(saved.sub("Parcel.render(text)", "#{prefix}Parcel.render(text)"), rows)
+    end
+    assert_match(/:5: Review ::Parcel.render.*nil/, asserted.call('assert_equal "", ').fetch(0))
+    assert_match(/:5: Review ::Parcel.render.*nil/, asserted.call("assert_empty ").fetch(0))
+    assert_empty asserted.call("assert_equal reset, ")
+    assert_empty asserted.call("assert_nil nil, ")
     assert_empty check.call(saved, shifted.take(3))
     assert_empty check.call(saved.sub("render(text)", "render(other)"), shifted)
     assert_empty check.call(saved.sub("render(text)", "render(text.to_s)"), shifted)

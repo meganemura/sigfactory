@@ -2010,7 +2010,7 @@ module CheckHand
           consumer = read
           required << [read, destination]
           read = input
-        elsif read.equal?(outer) && (consumer = saved_consumer(write, following))
+        elsif read.equal?(outer) && (consumer = saved_consumer(write, assertion_value(following)))
           receiver = Sigfactory::Specs.constant(consumer.receiver)&.delete_prefix("::")
           if receiver
             candidate = "::#{receiver}.#{consumer.name}"
