@@ -7563,3 +7563,20 @@ guard candidate with a non-nil tag. Its support includes zero additional
 open targets outside the 265. No installation, type assumption or
 score change. Next trace the 80 forwarding candidates to destination
 positions, testing for independent evidence at the receiving end.
+
+### 422 — Independent evidence at forwarding destinations
+
+Run forwarded_anchors.rb with the entry_dispatch arguments. Resolve
+plain field stores and directly bound arguments (including keyword
+values) at a unique lexical app definition with matching recorded
+dispatch. Of 80 forwarding candidates, eight reach formal slots and
+two field slots. Walk upstream from destinations with the source
+blocked even through cycles. Eight have no independent tag and two
+(2/2/0) have a non-nil tag. Other inputs to a join cannot establish
+the forwarded argument's type. No guard or new score credit.
+
+70/70/31 remain unmapped. Overlapping route counts are 40/40/18
+without a unique lexical app definition, 13/13/8 lacking a lexical
+receiver, 19/19/5 indirect and 1/1/0 unresolved lookup. Next screen
+the 40 for recorded inherited or gem destinations. Absence of a
+lexical definition alone does not establish external dispatch.

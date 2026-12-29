@@ -46,7 +46,9 @@ module Chain
             next unless param.respond_to?(:name) && param.name
             id = scan.parameter_id(key,param.name)
             next unless ids.delete?(id)
-            groups[classify(rows.first,param.name)] << [i,id]
+            usage = classify(rows.first,param.name)
+            yield i,scan,key,rows.first,param.name,id,usage if block_given?
+            groups[usage] << [i,id]
           end
         end
         ids.each { |id| groups[:unindexed] << [i,id] }
