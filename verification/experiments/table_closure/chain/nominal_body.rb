@@ -67,12 +67,15 @@ module Chain
       end
     end
 
+    def inline_block?(_node) = false
+
     def exits(d,key,rbs = nil)
       return unless Prism::StatementsNode === d.body
       nodes = ResponseRoute.nodes(d)
       return if nodes.any? do |n|
-        (n != d && %i[def_node class_node module_node singleton_class_node lambda_node block_node
+        (n != d && %i[def_node class_node module_node singleton_class_node lambda_node
           ensure_node rescue_node retry_node break_node redo_node].include?(n.type)) ||
+          (Prism::BlockNode === n && !inline_block?(n)) ||
           (Prism::CallNode === n && %i[binding eval local_variable_set instance_variable_set].include?(n.name))
       end
       @key,@rbs = key,rbs

@@ -22,12 +22,13 @@ module Chain
       if info == 0
         args = call.arguments&.arguments || []
         throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
-        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] })
+        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block)
         throw :unknown unless values
         @signatures |= used
         @needs << :rbs
         return values
       end
+      throw :unknown if call.block
       throw :unknown unless Array === info && info[2] == call.name.to_s
       dest = ["::#{owner}",eigen,info[2]]
       throw :unknown unless defs.key?(dest) && defs[dest].one?
@@ -51,7 +52,7 @@ module Chain
         return fetch_types(field(@key,node.name))
       end
       return super unless Prism::CallNode === node
-      throw :unknown if node.block || node.attribute_write? || node.safe_navigation? ||
+      throw :unknown if (node.block && !inline_block?(node.block)) || node.attribute_write? || node.safe_navigation? ||
         %i[method_missing send public_send __send__ eval initialize].include?(node.name)
       if (type = seed(node,@key))
         @needs << :fixed_definitions

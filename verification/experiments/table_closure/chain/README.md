@@ -8356,3 +8356,13 @@ overloads lose argument precision. These are not demonstrated type errors.
 Of 2,439 unresolved indexed slots, 719 wait on dependencies and the
 largest direct stop is complex_call (265). The structural score does not
 supply concrete types for all selected decisions.
+
+### Terminal blocks (482)
+
+Run nominal_blocks.rb with the same input groups. An inline terminal
+block can use a native RBS contract only when the block overload has
+a representable result independent of block type variables. Reject
+nonlocal control transfers, variable writes, nested blocks and forwarded
+callbacks. Literal containers identify the receiver only, never its
+element types. Replay remains 361 + 950. Of 265 unresolved complex
+calls, 170 have a terminal inline block, including 96 implicit receivers.

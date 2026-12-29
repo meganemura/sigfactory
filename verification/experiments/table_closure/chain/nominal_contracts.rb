@@ -19,12 +19,12 @@ module Chain
       @builder = RBS::DefinitionBuilder.new(env: @env)
     end
 
-    def select(types,argc,actual = [])
+    def select(types,argc,actual = [],block: false)
       return unless types.all? { |m| RBS::Types::Function === m.type }
       matches = types.select do |m|
         f = m.type
         min = f.required_positionals.size + f.trailing_positionals.size
-        !m.block&.required && f.required_keywords.empty? && argc >= min &&
+        (block ? m.block : !m.block&.required) && f.required_keywords.empty? && argc >= min &&
           (f.rest_positionals || argc <= min + f.optional_positionals.size)
       end
       actual.each_with_index do |type,i|
@@ -41,13 +41,13 @@ module Chain
       [values.to_set,matches.map(&:to_s)]
     end
 
-    def resolve(owner,eigen,message,argc,actual = [])
+    def resolve(owner,eigen,message,argc,actual = [],block: false)
       name = RBS::TypeName.parse("::#{owner}")
       return unless @env.class_decls.key?(name)
       definition = eigen ? @builder.build_singleton(name) : @builder.build_instance(name)
       method = definition.methods[message.to_sym]
       return unless method && method.defined_in == name
-      values,used = select(method.method_types,argc,actual)
+      values,used = select(method.method_types,argc,actual,block: block)
       [values,used.map { |sig| [owner,eigen,message,sig] }] if values
     end
   end
