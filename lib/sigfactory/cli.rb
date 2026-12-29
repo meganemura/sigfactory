@@ -8,6 +8,7 @@ require "optparse"
 require "tempfile"
 require_relative "premise_roots"
 require_relative "refusals/answering_classes"
+require_relative "refusals/asked_callbacks"
 require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
@@ -2171,7 +2172,12 @@ module Sigfactory
         read.with(message: Diagnosis.saved(read.message))
       end
       project.unsaved_at(noted(unsaved))
-      found
+      return found if found.empty?
+
+      # One that the checker gives with none of these notes too went for
+      # another reason, as a condition of the callback that rules its nil out.
+      plain = project.diagnostics(paths).to_set { |one, _| [one.path, one.line, one.column, one.id] }
+      found.reject { plain.include?([_1.path, _1.line, _1.column, _1.id]) }
     end
 
     # The app's checked Ruby files by path, each with its text. A file that
@@ -2762,10 +2768,15 @@ module Sigfactory
       classes = facts.namespaces.select { _1.kind == "class" }.to_h { [_1.name, !above.include?(_1.name)] }
       tested = tested_values(project, facts, calls) { |path| files[path] || text_of(path) }
       rewriting = SavedRecords.rewriting(saved.empty? ? [] : [*ruby_texts(project).values, *@workspace.other_texts([]).values])
+      truths, filled = facts.models.flat_map(&:attributes).partition { _1.reads.to_s.match?(/\bbool\b/) }
+      models = filled.map(&:name).to_set - truths.map(&:name)
+      # `email?` of an enum with that value asks nothing of the column.
+      taken = facts.models.flat_map { |model| model.enums.flat_map { |enum| enum.values.map { Signatures.enum_method(enum, _1) } } + [*model.replaced.keys, *model.accessors].map { _1.delete_suffix("?") } }
+      asked = AskedCallbacks.new(@workspace.other_texts([]).merge(ruby_texts(project)).values, models | queries.associations, models - taken, &defines)
       files.to_h do |path, text|
         named = text.scan(/\bdef (?:self\.)?(\w+[?!]?)/).to_h { |name,| [name.to_s.to_sym, FilteredReaders.list(text, path, name.to_s.to_sym, definitions.select { |one| ClosedWorld.gives?(one, name.to_s) }, classes)] } #: Hash[Symbol, [String, Prism::CallNode]?]
         lists = ->(name) { named[name] } #: ^(Symbol) -> [String, Prism::CallNode]?
-        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path), defines:, rewriting:)]
+        [path, LiteralShapes.new(text, found.fetch(path, []), queries.with(lists:), saved, reads.fetch(path, []) + tested.edits(path) + asked.edits(Trees.parse(text).value), defines:, rewriting:)]
       end
     end
 

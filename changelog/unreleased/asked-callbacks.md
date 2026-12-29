@@ -1,0 +1,2 @@
+- `sigfactory check` no longer refuses a nil that the condition of a model's callback rules out: `before_save :squish_note, if: :note?` runs `def squish_note = self.note = note.squish` only with a note. A read behind a call that may change the column keeps its finding.
+- `sigfactory check` and `sigfactory assumed` count as reads of a saved record only the ones that stand on that, and no more those that another rule let pass.
