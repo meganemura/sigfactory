@@ -1460,3 +1460,23 @@ ordinary ASCII constant paths. Excluding other keys has no established
 runtime justification. Lookup.resolved still needs actual dispatch
 coverage. No edge is promoted. A synthetic test includes a class
 method competing with a shared inherited instance method.
+
+### Inserting conditional field inputs
+
+Run chain/insert.rb with source and project roots. Assume the recorded
+instance family is exhaustive for these calls. Insert all 32 proposed
+edges, replacing only no-visible-call markers. Six of 18 input fields
+need new unknown rows. Of 26 targets, 21 had no visible calls. All 26
+still lack inputs. Both original and extended binding graphs gain,
+lose and change zero answers, including when simple reference labels
+outside the targets are restored. Insert.addInputs explains why a new
+input can invalidate an old answer. A synthetic example loses two.
+
+As a connectivity probe give each field a distinct synthetic label.
+Nine field labels feed 20 added direct answers. Four of those fields
+were absent from the original graph. Using one common label instead
+allows 21 direct answers requiring 11 fields. Neither probe adds a
+follower. Each required field occurs directly on a target, dropping
+any one from the full seed set loses an answer and the reported subset
+suffices. Insert.requirement states the input obligation. The probes
+do not justify any label or establish a global minimum.
