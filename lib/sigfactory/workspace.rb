@@ -3761,6 +3761,15 @@ module Sigfactory
       nil
     end
 
+    # Only follow the direct receive syntax. The older stub APIs, their
+    # method objects and the mock proxy can replace a constructor without
+    # naming it as the argument of any matcher.
+    OTHER_MOCKS = /\A(?:
+      stubs? | stub_chain(?:_on)? | stub_object | unstub | as_stubbed_const
+      | expects | should(?:_not)?_receive | receive_\w+ | proxy_for
+      | add_(?:simple_|default_|message_)?(?:stub|expectation)
+    )\z/nx #: Regexp
+
     # A partial double can replace the class method new without naming
     # the class. For instance, allow(allow(item).class) receives a class
     # from the library. Only put a stub of new aside when its target is a
@@ -3769,7 +3778,7 @@ module Sigfactory
     def self.mock_stub(texts)
       targets = {} #: Hash[String, String]
       texts.each do |path, text|
-        next unless text.match?(/\b(?:allow|allow_any_instance_of|receive\w*|stub|stubs|expects|expect_with|mock_with|should_receive|should_not_receive)\b|\\/)
+        next unless text.match?(/\b(?:allow|allow_any_instance_of|receive\w*|\w*stub\w*|expects|expect_with|mock_with|should_receive|should_not_receive|proxy_for|add_\w*expectation)\b|\\/)
 
         tree = Trees.of(text)
         return path unless tree.success?
@@ -3782,7 +3791,7 @@ module Sigfactory
           # mixes in, even when the example never mentions the module.
           case item
           when Prism::SymbolNode, Prism::StringNode
-            return path if item.unescaped == "receive"
+            return path if item.unescaped == "receive" || item.unescaped.b.match?(OTHER_MOCKS)
           when Prism::DefNode
             return path if %i[allow receive allow_any_instance_of].include?(item.name)
           end
@@ -3792,15 +3801,15 @@ module Sigfactory
             arguments = node.arguments&.arguments
             return path unless arguments && arguments.one? && CollectionFlow.literal_name(arguments.first) == :rspec
           end
-          next unless %i[receive receive_messages receive_message_chain stub stubs expects should_receive should_not_receive].include?(node.name)
+          return path if node.name.to_s.b.match?(OTHER_MOCKS)
+          next unless node.name == :receive
 
           name = CollectionFlow.literal_name(node.arguments&.arguments&.first)
           return path unless name
-          return path if node.name == :receive_message_chain
           return path if %i[allow allow_any_instance_of receive].include?(name)
           next unless name == :new
 
-          target = node.name == :receive ? mock_subject(calls, node) : node.receiver
+          target = mock_subject(calls, node)
           owner = Specs.constant(target) if target
           return path unless target && owner
           # The check of each constructor already covers its own name.

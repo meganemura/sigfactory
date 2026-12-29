@@ -360,6 +360,23 @@ class TestLibrariesTest < Minitest::Test
     assert workspace.mock_stub("spec.rb" => "allow(target).to receive_messages(new: 12)")
   end
 
+  def test_mocks_can_replace_a_constructor_without_a_receive_matcher
+    receiver = "allow(:parcel).class.superclass"
+    [
+      "#{receiver}.stub_chain(:new).and_return(42)",
+      "receive(:price).class.stub_chain(:new).and_return(42)",
+      "#{receiver}.method(:stub).call(:new).and_return(42)",
+      "#{receiver}.public_send(:stub, :new).and_return(42)",
+      'klass.method(:"st\x75b").call(:new).and_return(42)',
+      "RSpec::Mocks.space.proxy_for(#{receiver}).add_simple_stub(:new, 42)",
+      "RSpec::Mocks.space.proxy_for(#{receiver}).add_message_expectation(:new).twice.and_return(42)",
+      "stubs.stub_object(Object, :new) { |*| 42 }"
+    ].each do |line|
+      assert_equal "spec.rb", Sigfactory::Workspace.mock_stub("spec.rb" => line), line
+    end
+    assert_nil Sigfactory::Workspace.mock_stub("spec.rb" => "allow(Parcel).to receive(:price).and_return(42)")
+  end
+
   def test_an_expectation_adapter_can_supply_mock_methods_too
     workspace = Sigfactory::Workspace
     unchanged = "RSpec.configure { |config| config.expect_with :rspec }"

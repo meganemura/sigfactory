@@ -1459,6 +1459,11 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], String) -> String?
     def self.factory_group_override: (Hash[String, String], Array[Redefined::Definition], String) -> String?
 
+    # Only follow the direct receive syntax. The older stub APIs, their
+    # method objects and the mock proxy can replace a constructor without
+    # naming it as the argument of any matcher.
+    OTHER_MOCKS: Regexp
+
     # A partial double can replace the class method new without naming
     # the class. For instance, allow(allow(item).class) receives a class
     # from the library. Only put a stub of new aside when its target is a
