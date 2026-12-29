@@ -29,6 +29,18 @@ class GuardedTest < Minitest::Test
     end
   end
 
+  # Rails renders the page of an action that returned with nothing rendered.
+  def test_a_return_ahead_of_the_write_leaves_the_page_an_earlier_value
+    early = lambda do |body, extra = ""|
+      code = Sigfactory::Assigned::Code.new({ "pages.rb" => "class Pages\n  def show\n    #{body}\n  end\nend\n#{extra}" })
+      Sigfactory::Guarded::Walk.new(code, {}, [], "::Pages", :@item).early?(code.find("::Pages", :show).last.node.body.body)
+    end
+    ["return", "return nil if old?", "return unless performed?", "if old?\n redirect_to(:x) if new?\n return\n end", "old? and return", "items.each { return if _1 }",
+     "return gate.head(:ok)", "@item = find || (return)", "if performed?\n else\n return\n end"].each { |body| assert early.(body), body }
+    ["render(:x)", "return head(:ok) if old?", "redirect_to(:x) and return if old?", "if old?\n redirect_to :x\n return\n end", "return if performed?", "@item = find"].each { |body| refute early.(body), body }
+    assert early.("return head(:ok)", "class Pages\n  def head(status) = nil\nend\n")
+  end
+
   PARCELS = <<~RUBY
     class ParcelsController < ApplicationController
       before_action :find_parcel, only: [:show, :edit]

@@ -1,0 +1,1 @@
+- Report the nil of a new record in a page that Rails renders after an early `return`: `@order = Order.new; return if params[:blank]; @order = Order.find(1)` had the page read the loaded record alone.
