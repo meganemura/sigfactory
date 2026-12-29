@@ -2965,6 +2965,11 @@ module Sigfactory
       #: () -> String?
       def chosen_list = @written[CHOSEN]
 
+      # The last names of the classes of the texts with a new or a [] of
+      # their own (OwnBrackets), nil where any class may have one.
+      #: () -> Array[String]?
+      def own_brackets = @written[BRACKETS]&.split
+
       # Where a text of the app lists the model with many others
       # (ModelLists).
       # @rbs model: String
@@ -8379,12 +8384,26 @@ module Sigfactory
         overloads = constructors(record).map { "#{_1} #{BLOCK} -> instance" }
         constructors = %w[new []].filter_map do |name|
           next if defines?(true, name) || declared?(:singleton, name)
+          next "alias self.[] self.new" if name == "[]" && brackets_as_new?(record)
 
           head = "def self.#{Signatures.method_name(name)}:"
           "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{" " * (head.size - 1)}| #{_1}" }.join}"
         end
         # RBS declares self.members for a Struct class and not for a Data one.
         readers + constructors + (record.kind == "data" && !defines?(true, "members") && !declared?(:singleton, "members") ? ["def self.members: () -> ::Array[::Symbol]"] : [])
+      end
+
+      # Whether the signature that a person wrote for new says what []
+      # takes too. Ruby gives the class both names for one function, so a
+      # value that new refuses is as wrong in `Book[title: 42]`, unless a
+      # text gives the class one of the two (OwnBrackets) or a module may.
+      # @rbs record: Facts::Record
+      #: (Facts::Record) -> bool
+      def brackets_as_new?(record)
+        return false unless declared?(:singleton, "new") && !defines?(true, "new")
+
+        taken = @writer.own_brackets or return false
+        @namespace.extends.empty? && @namespace.superclass == (record.kind == "data" ? "Data" : "Struct") && !taken.include?(@name.split("::").last.to_s)
       end
 
       # @rbs record: Facts::Record
@@ -8694,6 +8713,9 @@ module Sigfactory
       "ActiveModel::Type::BigInteger" => %w[to_i], "ActiveModel::Type::Decimal" => %w[to_d to_s], "ActiveModel::Type::Float" => %w[to_f],
       "ActiveModel::Type::ImmutableString" => %w[to_s], "ActiveModel::Type::Integer" => %w[to_i], "ActiveModel::Type::String" => %w[to_s]
     }.freeze #: Hash[String, Array[String]]
+
+    # The key under which the classes with a new or a [] of their own stand.
+    BRACKETS = "new or [] of" #: String
 
     # The method that a generated reader of ActiveModel::Attributes calls.
     # The types of a form's attributes hold while the app holds the bodies

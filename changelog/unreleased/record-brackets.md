@@ -1,0 +1,2 @@
+- `sigfactory check` refuses `Book[42]` where a hand-written signature of `new` on a class made by `Data.define` or `Struct.new` refuses `Book.new(42)`. It took any argument before. Where the code defines `new` or `[]` itself, `[]` still takes anything.
+- Accept a hand-written `[]` constructor on a class made by `Data.define` when checking a gem for missing methods.

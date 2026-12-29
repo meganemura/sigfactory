@@ -814,6 +814,16 @@ module Sigfactory
     # : (Array[String], Facts, ?Declarations?) -> Hash[String, String]
     def written_variables: (Array[String], Facts, ?Declarations?) -> Hash[String, String]
 
+    # The answer of OwnBrackets for the signatures: the last names of the
+    # classes with a new or a [] of their own under Signatures::BRACKETS,
+    # and no key where a text may give one to any class. Asked only where
+    # a class has a written signature for new and none for [].
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    # : (Hash[String, String], Facts, Declarations?) -> Hash[String, String]
+    def own_brackets: (Hash[String, String], Facts, Declarations?) -> Hash[String, String]
+
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs declared: Declarations?
