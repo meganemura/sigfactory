@@ -7928,3 +7928,31 @@ External tokens are outside the B target table by construction.
 At least 94 of these 332 external-root reviews need evidence under
 the round 433 bound. No checks placed or waived. Defer the 16 and
 next measure candidate generation for external results separately.
+
+### 436. B proposals at memoized external readers
+
+ExternalGuardCalls.report takes the same inputs as GuardedDispatch,
+with ExternalGuardCalls.new(root,project,dir) readers replacing tables.
+Screen the 332 external first steps. Require pinned reader bodies whose
+memoization RHS ends in the expected constructor for params or errors.
+Propose testing the returned object at each use, including cached values.
+Compare recorded descendants, the downstream pinned definition and
+argument shape. Product labels enter only after grouping.
+
+| Outcome | Review occurrences | Affected all / excluding actions / untyped |
+|---|---:|---|
+| Parameters, existing binder |61|63 / 62 / 19|
+| Parameters, positional rest extension |15|19 / 19 / 11|
+| Errors, unresolved argument shape |46|32 / 32 / 1|
+| No proposal |202|216 / 207 / 82|
+| Reader lookup gap |8|6 / 6 / 4|
+
+Targets can overlap. The two proposals cover 122 occurrences, with
+76 conditional shape matches. The rest extension only handles simple
+positional calls with required prefix and suffix counts satisfied.
+A shape failure can mean unsupported syntax. The pinned params= setter
+stores non-Hash values unchanged. A truthy String can therefore bypass
+construction and fail a proposed Parameters check. No guarantee that
+a check preserves behavior, no installed check, no waived review or
+derived type. Next measure the remaining path obligations for the 76,
+keeping hypothetical guard support separate from score credit.
