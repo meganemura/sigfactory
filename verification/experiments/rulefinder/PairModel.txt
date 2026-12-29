@@ -1,0 +1,54 @@
+def expand {V : Type} (xs : List (V × V)) := xs.flatMap fun p => [p.1, p.2]
+
+theorem length_expand {V : Type} (xs : List (V × V)) :
+    (expand xs).length = 2 * xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons p xs ih =>
+    change ([p.1, p.2] ++ expand xs).length = _
+    rw [List.length_append, ih]
+    simp
+    omega
+
+theorem column {V : Type} (xs : List (V × V)) (j : Nat) (v : V)
+    (hit : (expand xs)[j]? = some v) :
+    ∃ p ∈ xs, (j % 2 = 0 ∧ p.1 = v) ∨ (j % 2 = 1 ∧ p.2 = v) := by
+  induction xs generalizing j with
+  | nil => simp [expand] at hit
+  | cons p xs ih =>
+    change (p.1 :: p.2 :: expand xs)[j]? = some v at hit
+    cases j with
+    | zero => exact ⟨p, by simp, .inl ⟨rfl, Option.some.inj hit⟩⟩
+    | succ j =>
+      cases j with
+      | zero => exact ⟨p, by simp, .inr ⟨rfl, Option.some.inj hit⟩⟩
+      | succ j =>
+        obtain ⟨q, mem, h⟩ := ih j hit
+        exact ⟨q, List.mem_cons_of_mem _ mem, by rw [show j.succ.succ % 2 = j % 2 by omega]; exact h⟩
+
+def inside (n : Nat) (i : Int) : Prop := -(2 * (n : Int)) ≤ i ∧ i < 2 * (n : Int)
+
+theorem select_pair {V : Type} (xs : List (Option V × Option V)) (i : Int) :
+    let v := (slot (expand xs) i).join
+    (¬inside xs.length i ∧ v = none) ∨
+    (inside xs.length i ∧ ∃ p ∈ xs, (i % 2 = 0 ∧ p.1 = v) ∨ (i % 2 = 1 ∧ p.2 = v)) := by
+  have len := length_expand xs
+  rcases slot_spec (expand xs) i with ⟨e, out⟩ | ⟨lo, hi, v, _, h⟩
+  · left
+    rw [e]
+    exact ⟨by unfold inside; omega, rfl⟩
+  · right
+    refine ⟨by unfold inside; omega, ?_⟩
+    rw [h]
+    unfold slot at h
+    generalize he : (if i < 0 then i + ((expand xs).length : Int) else i) = j at h
+    dsimp only at h
+    split at h
+    · contradiction
+    · obtain ⟨p, mem, eq⟩ := column xs _ v h
+      refine ⟨p, mem, ?_⟩
+      change (i % 2 = 0 ∧ p.1 = v) ∨ (i % 2 = 1 ∧ p.2 = v)
+      split at he <;> rcases eq with ⟨par, e⟩ | ⟨par, e⟩
+      all_goals first | exact .inl ⟨by omega, e⟩ | exact .inr ⟨by omega, e⟩
+
+#print axioms select_pair

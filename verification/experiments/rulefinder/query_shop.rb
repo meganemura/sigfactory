@@ -71,3 +71,13 @@ raise unless matches.values_at == []
 raise unless stock.where(name: "coffee").values_at(0, -1) == [nil, nil]
 raise unless [false, nil].values_at(1, 0, 2) == [nil, false, nil]
 puts "Four multiple-index controls passed"
+
+products = [tea, Product.new("coffee")]
+pairs = products.flat_map { |p| [p, p.name] }
+raise unless pairs.values_at(-4, 2) == products
+raise unless pairs.values_at(1, -1) == %w[tea coffee]
+raise unless pairs.values_at(0, 4) == [tea, nil]
+ragged = products.flat_map { |p| p == tea ? [p] : [p, p.name] }
+raise unless ragged.values_at(2) == ["coffee"]
+raise unless products.flat_map { break [42] }.values_at(0) == [42]
+puts "Five pair projection controls passed"
