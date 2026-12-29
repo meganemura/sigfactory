@@ -5895,3 +5895,27 @@ one has a method without a matching literal reader declaration at its
 source line. The remaining seven have neither signal. Tag extraction
 is heuristic and 16 joined fragments failed parsing. Name overlap does
 not establish a render path or initialization order. No credit.
+
+### 310. Withhold one premise at fixed payment
+
+Run premise_loss.rb with four root/project pairs. Force each group of
+rows requiring a tag to stop, then close from the same paid keys. Losses
+overlap. Columns are lost base, total lost, excluding action returns,
+and currently untyped lost. Baseline 343 / 1296 / 1024 / 262.
+
+| withheld | base | all | filtered | untyped |
+|---|---:|---:|---:|---:|
+| lexical_self |343|1289|1017|260|
+| dispatch |56|877|657|181|
+| body_identity |238|877|605|107|
+| constant_identity |11|597|379|89|
+| external_coverage |0|550|334|60|
+| after_initialization |68|265|263|90|
+| same tag restricted to zero-payment closure |68|69|68|15|
+| all_calls |42|260|260|107|
+
+Retrospective 301–310. Neither boolean hypotheses nor name overlap
+justified extra credit. The base-only initialization cut misses 196
+losses including 75 currently untyped. Next isolate the non-base
+initialization obligations and their first reads. These are dependencies
+of conditional proofs, not observed errors or possible score gains.
