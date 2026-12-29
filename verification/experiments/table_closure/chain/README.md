@@ -5758,3 +5758,14 @@ indexed outer body and five combine both limitations. Zero bind
 to an application formal. Distinguish direct keyword values from
 nested hashes and explicit return argument lists. For 61 targets
 there is at least one outer call to investigate outside the index.
+
+### 298. Consumer layouts in pinned gems
+
+Run consumer_gems.rb with eager triples. For 61 targets, require the
+recorded first entry for lexical destinations. For unknown receivers
+try any same-name recorded gem body as an optimistic screen. Require
+a pinned body and an actual-to-formal match. 42 have no match, six
+only lexical matches, nine only name matches, one both, and three
+name matches with other unmatched occurrences. Even the 19 with
+any match fall below 40. Binding alone supplies no parameter type.
+Retire consumer tracking after three unchanged rounds.

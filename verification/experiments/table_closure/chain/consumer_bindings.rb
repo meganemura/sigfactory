@@ -43,6 +43,7 @@ module Chain
                         :shape
                       end
                     end
+            yield method_id(source),call,outer,key,state if block_given?
             rows[method_id(source)] << state
           end
         end
