@@ -284,6 +284,8 @@ For a local object, the test can assign it first and then stub a method.
 A call on that object may read the replacement inside the app. For
 example, `assert_raises(ArgumentError) { item.deliver }` can exercise
 a stub of `item.label` when `deliver` starts with `code = label`.
+Both `assert_raise` and `assert_raises` work with no arguments or with
+exception classes named by constants.
 The draft check follows one such call when the checker identifies a
 single definition with no parameters. A read in the opening condition
 of an `if` or `unless` happens before Ruby chooses a branch. Check reads

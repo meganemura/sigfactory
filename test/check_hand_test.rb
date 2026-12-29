@@ -857,6 +857,23 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_raising_assertions_only_follow_static_exception_arguments
+    read = lambda do |source|
+      required = []
+      call = Prism.parse(source).value.statements.body.first
+      value = CheckHand.mocha_read(call, required)
+      [value&.slice, required.first&.last]
+    end
+    assert_equal ["item.deliver", "::ActiveSupport::Testing::Assertions#assert_raise"],
+      read.call("assert_raise(ArgumentError) { item.deliver }")
+    assert_equal ["item.deliver", "::ActiveSupport::Testing::Assertions#assert_raises"],
+      read.call("assert_raises { item.deliver }")
+    assert_equal "item.deliver", read.call("assert_raises(ArgumentError, ::TypeError) { item.deliver }").first
+    assert_nil read.call("assert_raise(lookup) { item.deliver }").first
+    assert_nil read.call("assert_raises(*errors) { item.deliver }").first
+    assert_nil read.call("assert_raise { reset; item.deliver }").first
+  end
+
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase

@@ -1961,15 +1961,15 @@ module CheckHand
   end
 
   def mocha_read(node, required)
-    return node unless node.is_a?(Prism::CallNode) && !node.receiver && node.name == :assert_raises
+    return node unless node.is_a?(Prism::CallNode) && !node.receiver && %i[assert_raises assert_raise].include?(node.name)
 
-    args = node.arguments&.arguments
-    return unless args&.one? && Sigfactory::Specs.constant(args.first)
+    args = node.arguments&.arguments || []
+    return unless args.all? { Sigfactory::Specs.constant(_1) }
     block = node.block
     return unless block.is_a?(Prism::BlockNode) && !block.parameters && block.body.is_a?(Prism::StatementsNode)
     return unless block.body.body.one?
 
-    required << [node, "::ActiveSupport::Testing::Assertions#assert_raises"]
+    required << [node, "::ActiveSupport::Testing::Assertions##{node.name}"]
     block.body.body.first
   end
 
