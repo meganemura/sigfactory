@@ -4900,3 +4900,18 @@ The 1734-stop relaxation needs relief on at least 415 targets and
 targets. The corresponding minima are 424 targets and 503 checks.
 Even the all-waived ceiling drops to 3762 (N at least 213). These
 are necessary conditions only. The four premises are not adopted.
+
+### 227. Keep all overlapping review obligations
+
+Run overlap_floor.rb. In the hypothetical all-signatures-per-owner
+scenario, require direct reviews even for the 249 targets that also
+have a stop. Of 1887 stops, 1638 have no direct review. If x of
+these 1638 are omitted, at most 393 - x reviewed targets may be
+omitted. At least 505 + x of the 898 must therefore be covered.
+Bound owner units from below using both 1494 total required stops
+and 1638 - x required review-free stops. Reserve four decisions.
+Use the remaining budget on the disjoint review cost curve. Across
+all x the lower bounds are 611 targets benefiting from waivers
+and 739 waived checks. These bounds only apply if bundled signatures
+do not themselves replace required reviews. Retire the alternative
+accounting experiment after three unchanged passes.
