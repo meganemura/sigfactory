@@ -66,15 +66,20 @@ module Sigfactory
       return field if writer == "_write_attribute"
       return model.aliases.fetch(field, field) if writer == "update_column"
 
-      if %w[[]= write_attribute].include?(writer)
-        # An override can still call super. Retain the direct field
-        # check when the redirected destination cannot be established.
-        return field if writer == "[]=" && (model.replaced.key?("write_attribute") || model.unsaved.defined.key?("write_attribute"))
-
-        field = model.aliases.fetch(field, field)
-      elsif field == "id" && (model.replaced.key?("id=") || model.unsaved.defined.key?("id="))
+      # A compound assignment gives the checker a read, not the setter.
+      # Check the full write path before attributing a new redirect to
+      # Rails. An override can still forward the original field to super.
+      indexed = %w[[]= write_attribute].include?(writer)
+      path = if indexed
+        writer == "[]=" ? ["[]=", "write_attribute"] : ["write_attribute"]
+      elsif field == "id"
+        ["id=", "_write_attribute"]
+      else
         return field
       end
+      return field if path.any? { |name| model.replaced.key?(name) || model.unsaved.defined.key?(name) }
+
+      field = model.aliases.fetch(field, field) if indexed
       return field unless field == "id" && model.primary_key
 
       model.key_attribute&.name

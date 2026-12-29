@@ -39,7 +39,14 @@ class CalendarWritesTest < Minitest::Test
     assert_equal "id", writer.destination(model, "id", "_write_attribute")
     assert_equal "placed_at", writer.destination(model, "id", "assign_attributes")
     assert_equal "id", writer.destination(model.with(replaced: { "id=" => "Custom" }), "id", "assign_attributes")
-    assert_equal "id", writer.destination(model.with(replaced: { "write_attribute" => "Custom" }), "id", "[]=")
+    %w[[]= write_attribute].each do |name|
+      custom = model.with(replaced: { name => "Custom" })
+      assert_equal "id", writer.destination(custom, "id", "[]=")
+      assert_equal "placed_at", writer.destination(custom, "id", "assign_attributes")
+    end
+    custom = model.with(replaced: { "_write_attribute" => "Custom" })
+    assert_equal "id", writer.destination(custom, "id", "update_attribute")
+    assert_equal "placed_at", writer.destination(custom, "id", "[]=")
   end
 
   def test_an_override_can_forward_direct_calendar_writes
