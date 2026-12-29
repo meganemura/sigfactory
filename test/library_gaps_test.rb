@@ -10,62 +10,21 @@ class LibraryGapsTest < Minitest::Test
     plain = text.delete("«»")
     row = Sigfactory::Diagnostic.new(path: "a.rb", line: text[0...at].count("\n") + 1, column: at - (text[0...at].rindex("\n") || -1) - 1, severity: "error", id: "Ruby::NoMethod",
                                      message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::LibraryGaps.new(->(name, _owner) { defines == true || defines == name }) { plain }.known?(row)
+    Sigfactory::LibraryGaps.new(->(_name, _owner) { defines }) { plain }.known?(row)
   end
 
   RUN = "Cannot find compatible overloading of method `capture2e` of type `singleton(::Open3)`"
 
-  def test_a_spawn_directory_must_be_a_path
-    call = ->(dir) { %Q[«Open3».capture2e({"A" => "1"}, "ruby", "-v", chdir: #{dir})] }
-    ['"."', 'Pathname.new(".")', "dir"].each { |dir| assert known?(call.call(dir), RUN), dir }
-    %w[nil true false :tmp 1 1.5 {} [] /tmp/].each { |dir| refute known?(call.call(dir), RUN), dir }
-  end
-
-  def test_spawn_reads_only_the_last_directory_and_allows_path_conversions
-    call = ->(dir) { %Q[«Open3».capture2e({"A" => "1"}, "ruby", "-v", chdir: #{dir})] }
-    assert known?(call.call('nil, chdir: "."'), RUN)
-    refute known?(call.call('".", chdir: nil'), RUN)
-    %w[capture2e popen2e popen_run spawn to_path to_str method_missing].each do |name|
-      assert known?(call.call(':work'), RUN, defines: name), name
+  def test_a_spawn_directory_can_change_before_it_reaches_spawn
+    # A conversion, a wrapper or a copy of the options can turn :work
+    # into a path. Run each in isolation so the patches cannot escape.
+    %w[spawn_directory/app/services computed_directory/lib wrapped_directory/lib copied_directory/lib].each do |folder|
+      file = File.join(__dir__, "probes/command-line-options", folder, "path_job.rb")
+      text = File.readlines(file).find { _1.include?("def custom") }
+      assert known?(text.sub("Open3", "«Open3»"), RUN), folder
+      assert system(RbConfig.ruby, "-W0", "-r#{file}", "-e", "exit PathJob.new.custom.last.success?"), folder
     end
-    refute known?(call.call(':work'), RUN, defines: "capture3")
-    refute known?(call.call(':work'), RUN)
-  end
-
-  def test_path_conversions_on_another_literal_or_a_model_do_not_hide_bad_directories
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "app/models"))
-      File.write(File.join(dir, "app/models/item.rb"), <<~RUBY)
-        class Item < ApplicationRecord
-          delegate_missing_to :details
-        end
-        class Symbol
-          def to_path = "."
-        end
-      RUBY
-      model = Struct.new(:name, :superclass).new("Item", "ApplicationRecord")
-      facts = Struct.new(:models) do
-        def model(name) = models.find { _1.name == name }
-      end.new([model])
-      writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
-      assert writes.call("to_path", "Symbol")
-      refute writes.call("capture2e", "Open3")
-      refute writes.call("to_path", "NilClass")
-      refute writes.call("method_missing", "Integer")
-      assert writes.call("method_missing", nil)
-    end
-  end
-
-  def test_a_computed_conversion_name_can_still_supply_a_path
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "lib"))
-      File.write(File.join(dir, "lib/path_job.rb"), 'class Symbol; define_method("to_" + "path") { "." }; end')
-      facts = Struct.new(:models).new([])
-      writes = Sigfactory::CLI.new(root: dir).send(:writers, facts)
-      assert writes.call("to_path", "Symbol")
-      refute writes.call("capture2e", "Open3")
-      refute writes.call("to_path", "Integer")
-    end
+    assert known?('«Open3».capture2e({ "A" => "1" }, "ruby", "-v", chdir: nil, chdir: ".")', RUN)
   end
 
   def test_the_environment_of_a_process

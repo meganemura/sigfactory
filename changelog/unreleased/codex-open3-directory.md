@@ -1,1 +1,0 @@
-- Keep Open3 overload diagnostics for invalid literal working directories alongside an environment hash. Only the last `chdir` counts. A possible definition on the literal of `to_path`, `to_str` or `method_missing` leaves the call unchecked by this rule.

@@ -6,8 +6,8 @@ module Sigfactory
   # code, not of an app.
   #
   # `Open3.capture2e(env, "git", "clone")`: the first argument may be a hash of
-  # environment variables. Even signatures that accept this hash can
-  # omit spawn options such as chdir.
+  # environment variables, as `Process.spawn` takes it, and the signatures
+  # know only strings.
   #
   # `uri.host.present? && uri.path.length`: `URI::Generic#path` is a String or
   # nil, since `mailto:` has no path. The parser gives a path to each URI that
@@ -120,25 +120,6 @@ module Sigfactory
     # @rbs way: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def environment?: (Array[Prism::Node]) -> bool
-
-    # The classes of these literals are disjoint. A conversion defined
-    # on a module may still reach any of them.
-    DIRECTORY_CLASSES: Hash[Class, String]
-
-    # A computed definition can supply a conversion without spelling
-    # its name. Keep unknown owners and modules in play. A conversion
-    # on another literal class or on a model cannot reach this literal.
-    # @rbs definition: Redefined::Definition
-    # @rbs name: String
-    # @rbs owner: String
-    # @rbs facts: Facts
-    # : (Redefined::Definition, String, String, Facts) -> bool
-    def self.conversion?: (Redefined::Definition, String, String, Facts) -> bool
-
-    # A missing chdir keyword in RBS can mask an invalid directory.
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def possible_path?: (Prism::Node) -> bool
 
     # Whether the node is such a hash, written out or in a local that the
     # block or def around it writes once.

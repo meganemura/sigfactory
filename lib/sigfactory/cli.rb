@@ -3278,15 +3278,9 @@ module Sigfactory
         above << models.fetch(above.last) while models.key?(above.last) && !above.include?(models[above.last])
         definitions = (known ||= Redefined.definitions(@workspace.other_texts([])))
         definitions.any? do |one|
-          owners = one.owners || [] #: Array[String]
-          if owner == "Open3" && %w[capture2 capture2e capture3 popen2 popen2e popen3 popen_run spawn].include?(name)
-            next LibraryGaps.conversion?(one, name, owner, facts)
-          end
-          if owner && LibraryGaps::DIRECTORY_CLASSES.value?(owner) && %w[to_path to_str method_missing].include?(name)
-            next LibraryGaps.conversion?(one, name, owner, facts)
-          end
           next false unless ClosedWorld.gives?(one, name)
 
+          owners = one.owners || [] #: Array[String]
           other = one.label == "def" && models.key?(owner) && owners.any? && owners.all? { models.key?(_1) && !above.include?(_1) }
           !other
         end

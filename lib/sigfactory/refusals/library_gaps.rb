@@ -12,8 +12,8 @@ module Sigfactory
   # code, not of an app.
   #
   # `Open3.capture2e(env, "git", "clone")`: the first argument may be a hash of
-  # environment variables. Even signatures that accept this hash can
-  # omit spawn options such as chdir.
+  # environment variables, as `Process.spawn` takes it, and the signatures
+  # know only strings.
   #
   # `uri.host.present? && uri.path.length`: `URI::Generic#path` is a String or
   # nil, since `mailto:` has no path. The parser gives a path to each URI that
@@ -161,63 +161,7 @@ module Sigfactory
       options = rest.pop if rest.last.is_a?(Prism::KeywordHashNode)
       return false unless variables?(env, way) && rest.any? && rest.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) || _1.is_a?(Prism::SplatNode) }
 
-      return true unless options.is_a?(Prism::KeywordHashNode)
-
-      # Ruby evaluates all the values but passes only the last one for
-      # each keyword. A splat or an unknown option still ends the match.
-      directory = nil #: Prism::Node?
-      options.elements.each do |pair|
-        return false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped)
-
-        directory = pair.value if key.unescaped == "chdir"
-      end
-      return true if !directory || possible_path?(directory)
-
-      # A wrapper can translate the keyword anywhere on its way to spawn.
-      name = call.name.to_s
-      [name, name.sub(/\Acapture/, "popen"), "popen_run", "spawn"].uniq.any? { @defines.call(_1, "Open3") }
-    end
-
-    # The classes of these literals are disjoint. A conversion defined
-    # on a module may still reach any of them.
-    DIRECTORY_CLASSES = {
-      Prism::NilNode => "NilClass", Prism::TrueNode => "TrueClass", Prism::FalseNode => "FalseClass",
-      Prism::SymbolNode => "Symbol", Prism::IntegerNode => "Integer", Prism::FloatNode => "Float",
-      Prism::HashNode => "Hash", Prism::ArrayNode => "Array", Prism::RegularExpressionNode => "Regexp"
-    }.freeze #: Hash[Class, String]
-
-    # A computed definition can supply a conversion without spelling
-    # its name. Keep unknown owners and modules in play. A conversion
-    # on another literal class or on a model cannot reach this literal.
-    # @rbs definition: Redefined::Definition
-    # @rbs name: String
-    # @rbs owner: String
-    # @rbs facts: Facts
-    #: (Redefined::Definition, String, String, Facts) -> bool
-    def self.conversion?(definition, name, owner, facts)
-      return false unless ClosedWorld.hits?(definition, name)
-      # A load site supplies no definition itself. Check definitions
-      # in the application files that the workspace read.
-      return false if definition.label == Redefined::COMPUTED_LOAD
-
-      owners = definition.owners
-      return true unless owners && owners.any?
-
-      owners.any? do |target|
-        next true if [owner, "Object", "BasicObject", "Numeric"].include?(target)
-        next false if DIRECTORY_CLASSES.value?(target) || facts.model(target)
-
-        space = facts.namespace(target) || (facts.outside || []).find { _1.namespace.name == target }&.namespace
-        !space || space.kind != "class"
-      end
-    end
-
-    # A missing chdir keyword in RBS can mask an invalid directory.
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool
-    def possible_path?(node)
-      owner = DIRECTORY_CLASSES[node.class]
-      !owner || %w[to_path to_str method_missing].any? { @defines.call(_1, owner) }
+      !options.is_a?(Prism::KeywordHashNode) || options.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped) }
     end
 
     # Whether the node is such a hash, written out or in a local that the
