@@ -3397,3 +3397,38 @@ Removing exact owner identity leaves F. No verified gain.
 Next check the 14 complex-store sites. Rank compound assignment,
 destructuring and memoized writes, keeping initial state alternatives
 and comparing with the earlier memoized result trial.
+
+### Round 24 — Complex stores and initial states
+
+Run `ruby verification/experiments/keystone_backbone/store_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Keep the three common premises and both outside labels. Use Ruby
+parallel assignment positions for matching explicit lists of equal
+length without splats. Follow only depth-zero unmodified formals.
+Retain the entire entry domain if incoming values are unknown.
+A single call on the right may destructure via to_ary and is left
+open. This differs from round 22's analysis of the result of ||=.
+Its field may still be observed before the first assignment.
+
+The 14 demanded sites comprise 11 multi-write targets, two ||= stores
+and one operator-update field. Nine multi-write sites map directly
+to initializer parameters (six required keywords). All nine retain
+both outside alternatives. The other two receive call results.
+An integer reset does not constrain an unknown arithmetic operand
+to preserve the integer label. Neither memoized RHS satisfies the
+literal or constructor screen. Across the population, 14 fields have
+only matched parameter stores, zero have all parameters bounded.
+These 14 are a separate count from the demanded stratum.
+
+The copy links alone permit all labels. F and combined both give
+(282,0,3760,0) on 4,042 slots, links alone (0,0,4042,0). No cutoff.
+Even removing the initial-state alternative cannot exclude unknown
+parameter labels. No gain, and no change to the four conditional
+finder sites.
+
+The remaining single-category argument-shape stratum has seven
+sites, below threshold. The isolated screens mostly produced
+forward facts or kept one opaque input. Next rank combinations by
+the number of distinct slots newly bounded only when both forward
+rules apply. Start with finder, collection and cache transfers.
+Test whether these create new finite multiple domains on which a
+use requirement can discriminate. Keep prior finder gains separate.
