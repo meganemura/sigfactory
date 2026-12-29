@@ -5182,3 +5182,12 @@ one (0) and include explicit returns for 25 (1). Other screens:
 Even a literal tail requires normal exit and dispatch evidence.
 The 41 outside targets bound direct additions, but existing
 contracts may also account for many of the 146 paid external keys.
+
+### 245. Paid contracts at external roots
+
+Run paid_external_roots.rb. Of 146 paid external keys, 119 support
+the 388 derived external-only targets and 27 serve other needs.
+39 targets use multiple keys. 64 keys have one direct user here.
+The three largest reach 67, 46 and 42 (before deduplication).
+Send and local tails account for 25 and six keys with 165 and 82
+uses. These counts are incidences, not independent gains.
