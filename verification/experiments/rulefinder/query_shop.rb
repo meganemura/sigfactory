@@ -153,3 +153,10 @@ puts "Shared flag count controls passed"
   raise unless picked.fetch(-2) == (a || !b ? tea : 0)
 end
 puts "Interleaved selection controls passed"
+
+tuples = [false, true].repeated_permutation(3).map do |a, b, c|
+  [a && 0, b && 1, !a && 2, c && 3, !b && 4, !c && 5].filter_map(&:itself).values_at(0, 1)
+end
+raise unless tuples.any? { |x, _| x == 1 } && tuples.any? { |_, y| y == 3 }
+raise if tuples.include?([1, 3])
+puts "Joint position controls passed"
