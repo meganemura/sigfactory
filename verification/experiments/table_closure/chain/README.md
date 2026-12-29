@@ -6997,3 +6997,15 @@ The 140 contract, 172 slot and 69 result tokens occur in at most 85,
 29 and 30 locations per token respectively, including joins. Tokens are
 local to each app. These are structural dependencies, not verified types.
 No added credit. Next inspect which result tokens need multiple inputs.
+
+### 395 — How many distinct result holes remain per expression?
+
+On the four fixed graphs, group the SymbolicResults.report block by
+the count of distinct result tokens and the set of other token kinds.
+119/115/39 expressions need one result: 68/66/22 use it alone (54
+distinct result edges), 16/14/4 also carry literals and 35/35/13
+also carry paid symbols, possibly with literals. Three more (3/3/1)
+need two results. A single missing result does not imply a single
+dispatch or a known type. All 122 already count toward the structural
+score. Completing these expressions alone cannot increase it. Next look
+outside the closure for reusable return evidence across unpaid inputs.
