@@ -3,17 +3,19 @@
 require_relative "demand_paths"
 require_relative "shared_origins"
 
-class ReceiverBoundary < DemandPaths
-  def initialize(source)
-    super
+class TracedBoundary < DemandPaths
+  def initialize(source, stop: :receiver)
+    @stop = stop
+    super(source)
     trace = SharedOrigins::Trace.new.initialize_mode(%i[branch short_circuit receiver])
     trace.scan(Prism.parse(source).value)
+    @trace = trace
     rows = trace.build.rows
     raise unless rows == @rows
     @calls = {}.compare_by_identity
     rows.each do |id, edges|
       edges.each_with_index do |e, i|
-        @calls[@rows[id][i]] = trace.origins.fetch(e) if e.stop == :receiver
+        @calls[@rows[id][i]] = trace.origins.fetch(e) if e.stop == @stop
       end
     end
   end
@@ -21,13 +23,16 @@ class ReceiverBoundary < DemandPaths
   def origins(id, seen = Set.new)
     return [] unless seen.add?(id)
     @rows.fetch(id, []).flat_map do |e|
-      next [@calls.fetch(e)] if e.stop == :receiver
+      next [@calls.fetch(e)] if e.stop == @stop
       next [] unless e.source
       dest = e.message ? "m:#{@closed.fetch(e.source).type}##{e.message}" : e.source
       origins(dest, seen)
     end
   end
 
+end
+
+class ReceiverBoundary < TracedBoundary
   def chain(call)
     names = []
     while call.is_a?(Prism::CallNode)

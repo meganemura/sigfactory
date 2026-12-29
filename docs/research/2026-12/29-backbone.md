@@ -3028,3 +3028,31 @@ a count refresh on a Lobsters user association. Neither is credited.
 Defer the two-site finite-choice screen. Next take the 118 local
 binding sites from round 10. Rank missing definitions, multiple
 writes and scope barriers before projecting finite alternatives.
+
+### Round 13 — Which binding blocks the local reads?
+
+Run `ruby verification/experiments/keystone_backbone/local_boundary.rb /tmp/backbone.r60xNv/*-src`.
+Use the three common premises and round 10 selection. The shared
+trace also reproduces round 12's 161 sites and two conditional
+forward gains outside them. Group each site by all blocking reads.
+Prefer positive lexical depth (capture), then nested scope, then
+same-name store count. Counts of writes are syntactic and do not
+prove which binding reaches the use.
+
+Of 118 sites, 44 are nested, 27 captured, 22 have no matching
+store, nine have a single simple write, nine multiple writes,
+three one complex write and four mixed categories. Within nested
+sites 42 match explicit required block parameters. The largest
+iterator screens are each (18) and map (7). Their receivers are
+calls at 15 sites, local reads at seven and parenthesized expressions
+at three. No direct array literal or single dominating local array
+literal covers these reads. A parenthesized sum of two collections
+illustrates why the element type cannot follow from container syntax.
+
+For this literal-array screen the additional relation has no rows
+in the stratum. With other sites unchanged, F gives (282,0,3760,0),
+the empty relation alone (0,0,4042,0) and both (282,0,3760,0).
+No cutoff, no iterator semantics needed and no verified gain.
+No claim about arbitrary collection producers. Next examine the
+27 captures for binding identity across scopes and possible writes
+before moving to the 22 without stores.
