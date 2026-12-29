@@ -5794,3 +5794,12 @@ did not reconnect any singleton. Shared stores save at most 29
 checks, consumer layouts reach 19 and schema names leave 36 after
 owner filtering. Move from names to explicit conversions in the
 expression itself. Keep guards outside the score.
+
+### 301. Explicit result conversion syntax at the fixed selection
+
+Run conversion_exits.rb. Inspect unique unresolved unpaid return
+definitions with explicit exits and terminal expressions. Five have
+only partial coverage by conversion names, one has complex syntax,
+two include container conversions and zero have only plain scalar
+conversions. Granting all eight rows adds two downstream. Names alone
+do not establish Ruby dispatch. Defer this screen below 40.
