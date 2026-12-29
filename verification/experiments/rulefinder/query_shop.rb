@@ -185,3 +185,6 @@ puts "Predicate controls passed"
   raise unless [keep && tea, !keep && 0].filter_map(&:itself).one?
 end
 puts "Shared singleton controls passed"
+raise if [tea].map { nil }.empty?
+raise if [tea].map { false }.all?
+raise unless [tea, nil].map { |x| x && 0 }.one?
