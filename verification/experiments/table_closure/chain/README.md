@@ -2088,3 +2088,21 @@ With extra decisions, terminal scores after omission are 272 greedy,
 285 to 286 width two across ties, and 290 optimal. The extra reach
 reflects the ability to continue after immediate positive gains run out.
 This is a sensitivity check on the original sample, not a held-out test.
+
+### Which decisions survive a budget change?
+
+Run chain/choices.rb with the four input pairs. Maximize symbolic followers,
+then minimize decisions. Enumerate local subsets and combine exact costs.
+Tied alternatives add counts, intersect mandatory decisions and union
+possible ones. Independent products multiply counts and union the masks.
+The masks concern review choices only. They establish no Ruby type.
+
+The two-decision optimum is unique and required at every budget from two
+through saturation. At ten, ten optimal sets share eight decisions, with
+two more drawn from five possibilities. The earliest maximum of followers
+minus decisions occurs at 42 decisions and 132 followers. This equal-unit
+comparison is a diagnostic, not an assumed review price. The unique set
+contains 22 method results, 14 parameters and six fields. Every minimum-cost
+maximizer from 42 through 247 retains all 42. At saturation the unique
+247 comprise 138 results, 91 parameters and 18 fields. Counts concern
+conditional symbolic coverage on these inputs only.
