@@ -2984,3 +2984,26 @@ Both continuations attain their ceilings. These maxima are exact across
 all first-stage optima. Time to 1574 improves by 54 and 18 decisions
 over the original witnesses. The deadlines are specific to the selected
 prefixes and may improve with other ties.
+
+### Exact earliest 40% after any optimal 393-prefix
+
+Run prefix_core.rb with the same pairs. Intersect and unite input
+masks on tied maximum gains. The optimum strictly increases at 393,
+so every optimum uses the full budget and no redundant choice can
+occur. This measures common **decisions** across optimal selections.
+It makes no claim about a type being common across solutions.
+
+| Reviews | Mandatory inputs | External / slot / review | Possible inputs | Mandatory gain | Earliest 1574 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Individual | 142 | 77 / 55 / 10 | 560 | 661 | 1698 |
+| Shared | 201 | 88 / 59 / 54 | 613 | 819 | 1397 |
+
+Every continuation that keeps an optimal prefix must contain its
+mandatory inputs. Freeze only these and solve the remaining problem
+to bound the earliest threshold from below. Within a minimum-cost
+threshold witness, optimize again at 393 using only its inputs.
+Both restricted optima equal the unrestricted prefix gains, 918 and
+1019. This certifies attainability and makes the extra 21 and 11
+decisions unavoidable for a nested pair of optimal-prefix and
+threshold selections. The direct-choice tie breaker also attained
+both lower bounds on these data.
