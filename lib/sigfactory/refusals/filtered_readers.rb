@@ -43,14 +43,20 @@ module Sigfactory
     # `left_joins` of the same one next to them changes nothing of it.
     JOINS = %i[joins associated].freeze #: Array[Symbol]
 
-    # Active Support's methods that give a time or a date for each receiver
-    # that has them, and the ones that give a range from one time to another.
+    # Active Support's methods that give a time or a date, and the ones that give a range from one time to another.
     TIMES = %i[
       ago from_now beginning_of_minute end_of_minute beginning_of_hour end_of_hour beginning_of_day end_of_day at_beginning_of_day at_end_of_day
       at_midnight beginning_of_week end_of_week at_beginning_of_week at_end_of_week beginning_of_month end_of_month at_beginning_of_month at_end_of_month
       beginning_of_quarter end_of_quarter beginning_of_year end_of_year at_beginning_of_year at_end_of_year
     ].freeze #: Array[Symbol]
     SPANS = %i[all_day all_week all_month all_quarter all_year].freeze #: Array[Symbol]
+
+    # The lengths of time that a written number answers (`1.week.ago`).
+    LENGTHS = %i[second seconds minute minutes hour hours day days week weeks fortnight fortnights month months year years].freeze #: Array[Symbol]
+
+    # Who has the methods above. A column, or a member of a Struct, may have
+    # one of the names too, and hold no value.
+    TIMERS = /\A::(?:Date|Time|DateTime|DateAndTime::Calculations|ActiveSupport::(?:TimeWithZone|Duration))#/ #: Regexp
 
     # What the reader of a column of times or dates gives.
     TIMED = %w[::ActiveSupport::TimeWithZone ::Time ::Date].freeze #: Array[String]
@@ -80,9 +86,9 @@ module Sigfactory
     # (`::Order.where`, where no class or module of the app has its own), and
     # the query of each scope (`scopes`), the names of the columns whose
     # `placed_at?` is Rails' own, the columns of times whose reader the project
-    # does not write, the names of TIMES, SPANS, and NOW that it does not write, and what
-    # the one method of a name in the text gives, with the name that the checker
-    # has for it.
+    # does not write, the names of TIMES, SPANS, NOW, and LENGTHS that it does not
+    # write, and what the one method of a name in the text gives, with the name
+    # that the checker has for it.
     Queries = Data.define(
       :associations, #: Set[String]
       :starts, #: Set[String]
@@ -257,7 +263,7 @@ module Sigfactory
           break unless [:not, *JOINS, *KEEPS].include?(node.name) && known?(node, queries, reached)
 
           found.concat(columns(node, queries.associations)) if node.name == :not
-          found.concat(ranged(node, queries)) if node.name == :where
+          found.concat(ranged(node, queries, reached)) if node.name == :where
           found.concat(joined(node, queries.associations)) if JOINS.include?(node.name)
           found.concat(filled(picked(node), queries.columns)) if PICKS.include?(node.name)
         end
@@ -317,32 +323,35 @@ module Sigfactory
 
     # The columns that `where(placed_at: 1.week.ago..)` asks to lie in a range
     # of times. SQL finds no row for a column with no value there, while a range
-    # with no end at all finds every row, so one end has to show a time.
+    # with no end at all finds every row, so one end has to show a time. A
+    # `**more` may give the column another value, and so may a second pair.
     # @rbs node: Prism::CallNode
     # @rbs queries: Queries
-    #: (Prism::CallNode, Queries) -> Array[String]
-    def self.ranged(node, queries)
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::CallNode, Queries, ^(Prism::CallNode) -> Array[String]) -> Array[String]
+    def self.ranged(node, queries, reached)
       only, *more = node.arguments&.arguments || []
       return [] unless only.is_a?(Prism::KeywordHashNode) && more.empty?
 
-      only.elements.filter_map do |pair|
-        next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && queries.readers.include?(key.unescaped) && span?(pair.value, queries.times)
+      pairs = only.elements.filter_map { |pair| [pair.key, pair.value] if pair.is_a?(Prism::AssocNode) }
+      names = pairs.filter_map { |key, _| key.unescaped if key.is_a?(Prism::SymbolNode) }
+      return [] unless names.uniq.size == only.elements.size
 
-        "!\0.#{key.unescaped}.nil?"
-      end
+      names.zip(pairs).filter_map { |name, pair| "!\0.#{name}.nil?" if pair && queries.readers.include?(name) && span?(pair.last, queries.times, reached) }
     end
     private_class_method :ranged
 
     # @rbs node: Prism::Node
     # @rbs times: Set[Symbol]
-    #: (Prism::Node, Set[Symbol]) -> bool
-    def self.span?(node, times)
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::Node, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.span?(node, times, reached)
       case node
-      when Prism::RangeNode then [node.left, node.right].any? { time?(_1, times) }
+      when Prism::RangeNode then [node.left, node.right].any? { time?(_1, times, reached) }
       when Prism::ParenthesesNode
         inner = node.body
-        inner.is_a?(Prism::StatementsNode) && inner.body.one? && (only = inner.body.first) ? span?(only, times) : false
-      when Prism::CallNode then !node.safe_navigation? && !node.receiver.nil? && SPANS.include?(node.name) && times.include?(node.name)
+        inner.is_a?(Prism::StatementsNode) && inner.body.one? && (only = inner.body.first) ? span?(only, times, reached) : false
+      when Prism::CallNode then SPANS.include?(node.name) && timed?(node, times, reached)
       else false
       end
     end
@@ -351,15 +360,32 @@ module Sigfactory
     # Whether the text shows a time or a date, and no nil.
     # @rbs node: Prism::Node?
     # @rbs times: Set[Symbol]
-    #: (Prism::Node?, Set[Symbol]) -> bool
-    def self.time?(node, times)
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::Node?, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.time?(node, times, reached)
       return false unless node.is_a?(Prism::CallNode) && !node.safe_navigation? && (from = node.receiver)
-      return time?(from, times) if %i[+ -].include?(node.name)
-      return false unless times.include?(node.name)
+      return time?(from, times, reached) if %i[+ -].include?(node.name)
+      return times.include?(node.name) && CLOCK.match?(from.slice) if NOW.include?(node.name)
 
-      NOW.include?(node.name) ? CLOCK.match?(from.slice) : TIMES.include?(node.name)
+      TIMES.include?(node.name) && timed?(node, times, reached)
     end
     private_class_method :time?
+
+    # Whether a time, a date, or a length of time answers the call: the text
+    # writes one in front of it, or the checker knows it for one.
+    # @rbs node: Prism::CallNode
+    # @rbs times: Set[Symbol]
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    #: (Prism::CallNode, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.timed?(node, times, reached)
+      return false unless times.include?(node.name) && !node.safe_navigation? && (from = node.receiver)
+      return true if time?(from, times, reached)
+      return true if from.is_a?(Prism::CallNode) && from.receiver.is_a?(Prism::IntegerNode) && LENGTHS.include?(from.name) && times.include?(from.name)
+
+      names = reached.call(node)
+      !names.empty? && names.all? { TIMERS.match?(_1) }
+    end
+    private_class_method :timed?
 
     # The questions with the column in place of `order.placed_at?`, which
     # finds it filled.

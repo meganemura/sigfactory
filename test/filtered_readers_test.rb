@@ -30,6 +30,7 @@ class FilteredReadersTest < Minitest::Test
     Order.where(placed_at: Date.current.beginning_of_month..Date.current.end_of_month, status: "paid").map(&:placed_at).map(&:to_date)
     Order.where(placed_at: Time.zone.now - 3600...Time.zone.now).map { |order| order.placed_at.to_date }
     Order.where(placed_at: Time.current.all_day).pluck(:placed_at).map(&:to_date)
+    Order.where(placed_at: Order.first!.created_at.beginning_of_day..).map { |order| order.placed_at.to_date }
     Order.lately.map { |order| order.placed_at.to_date }
   RUBY
 
@@ -63,6 +64,10 @@ class FilteredReadersTest < Minitest::Test
     Order.where.not(placed_at: 1.week.ago..).map { |order| order.placed_at.to_date }
     Order.where(created_at: 1.week.ago..).map { |order| order.placed_at.to_date }
     Order.where(placed_at: Order.ends..).map { |order| order.placed_at.to_date }
+    Order.where(placed_at: Struct.new(:end_of_day).new(nil).end_of_day..).map { |order| order.placed_at.to_date }
+    Order.where(placed_at: ..Hours.new(nil).end_of_day).map { |order| order.placed_at.to_date }
+    Order.until(Hours.new(nil)).map { |order| order.placed_at.to_date }
+    Order.where(placed_at: 1.week.ago.., **{ placed_at: nil }).map { |order| order.placed_at.to_date }
     Order.where(placed_at: 1.week.ago..).unscope(:where).map { |order| order.placed_at.to_date }
     Order.where(placed_at: 1.week.ago..).map { |order| order.placed_at.to_dat }
     Order.where(placed_at: 1.week.ago..).or(Order.where(note: "a")).map { |order| order.placed_at.to_date }
@@ -76,6 +81,7 @@ class FilteredReadersTest < Minitest::Test
   scope :cut, -> { joins(:coupon) }
   scope :lately, -> { where(placed_at: 1.week.ago..).order(:placed_at) }
   def self.ends = nil
+  scope :until, ->(hours) { where(placed_at: ..hours.end_of_day) }
   scope :unsent, -> { where(placed_at: nil) }
   scope :maybe_sent, ->(sent) { where.not(placed_at: nil) if sent }
   scope :shadowed, -> { where.not(placed_at: nil) }
@@ -138,7 +144,7 @@ class FilteredReadersTest < Minitest::Test
       Probe.write(dir, "app/services/labels.rb", "class Labels\n#{lines.each_with_index.map { |line, at| "  def m#{at} = (#{line})\n" }.join}end\n")
       path = File.join(dir, "app/models/order.rb")
       File.write(path, File.read(path).sub(/^end\s*\z/) { SCOPES + "end\n" })
-      Probe.write(dir, "app/services/shadow.rb", "class Shadow\n  def shadowed = 1\nend\n")
+      Probe.write(dir, "app/services/shadow.rb", "class Shadow\n  def shadowed = 1\nend\nHours = Struct.new(:end_of_day)\n")
       out = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/labels.rb")[1]
       found = out.lines.grep(%r{\Aapp/services/labels\.rb}).map { lines[_1[/:(\d+):/, 1].to_i - 2] }.uniq
       assert_equal REFUSED.lines(chomp: true), found, out

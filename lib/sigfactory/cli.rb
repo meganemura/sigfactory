@@ -2782,7 +2782,7 @@ module Sigfactory
       others = facts.models.flat_map { |model| model.attributes.reject { FilteredReaders::TIMED.include?(_1.reads) }.map(&:name) }
       FilteredReaders::Queries.new(
         columns: columns.reject { defines.call("#{_1}?") }.to_set, readers: (columns - others).reject { defines.call(_1) }.to_set,
-        times: [*FilteredReaders::TIMES, *FilteredReaders::SPANS, *FilteredReaders::NOW].reject { defines.call(_1.to_s) }.to_set,
+        times: [*FilteredReaders::TIMES, *FilteredReaders::SPANS, *FilteredReaders::NOW, *FilteredReaders::LENGTHS].reject { defines.call(_1.to_s) }.to_set,
         associations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set, starts: FilteredReaders.starts(facts.models.map(&:name), own), scopes: FilteredReaders.scopes(texts, &defines), lists: FilteredReaders::NO_LISTS
       )
     end

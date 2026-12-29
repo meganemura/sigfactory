@@ -36,11 +36,17 @@ module Sigfactory
     # `left_joins` of the same one next to them changes nothing of it.
     JOINS: Array[Symbol]
 
-    # Active Support's methods that give a time or a date for each receiver
-    # that has them, and the ones that give a range from one time to another.
+    # Active Support's methods that give a time or a date, and the ones that give a range from one time to another.
     TIMES: Array[Symbol]
 
     SPANS: Array[Symbol]
+
+    # The lengths of time that a written number answers (`1.week.ago`).
+    LENGTHS: Array[Symbol]
+
+    # Who has the methods above. A column, or a member of a Struct, may have
+    # one of the names too, and hold no value.
+    TIMERS: Regexp
 
     # What the reader of a column of times or dates gives.
     TIMED: Array[String]
@@ -68,9 +74,9 @@ module Sigfactory
     # (`::Order.where`, where no class or module of the app has its own), and
     # the query of each scope (`scopes`), the names of the columns whose
     # `placed_at?` is Rails' own, the columns of times whose reader the project
-    # does not write, the names of TIMES, SPANS, and NOW that it does not write, and what
-    # the one method of a name in the text gives, with the name that the checker
-    # has for it.
+    # does not write, the names of TIMES, SPANS, NOW, and LENGTHS that it does not
+    # write, and what the one method of a name in the text gives, with the name
+    # that the checker has for it.
     class Queries < Data
       attr_reader associations(): Set[String]
 
@@ -201,22 +207,34 @@ module Sigfactory
 
     # The columns that `where(placed_at: 1.week.ago..)` asks to lie in a range
     # of times. SQL finds no row for a column with no value there, while a range
-    # with no end at all finds every row, so one end has to show a time.
+    # with no end at all finds every row, so one end has to show a time. A
+    # `**more` may give the column another value, and so may a second pair.
     # @rbs node: Prism::CallNode
     # @rbs queries: Queries
-    # : (Prism::CallNode, Queries) -> Array[String]
-    def self.ranged: (Prism::CallNode, Queries) -> Array[String]
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Queries, ^(Prism::CallNode) -> Array[String]) -> Array[String]
+    def self.ranged: (Prism::CallNode, Queries, ^(Prism::CallNode) -> Array[String]) -> Array[String]
 
     # @rbs node: Prism::Node
     # @rbs times: Set[Symbol]
-    # : (Prism::Node, Set[Symbol]) -> bool
-    def self.span?: (Prism::Node, Set[Symbol]) -> bool
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::Node, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.span?: (Prism::Node, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
 
     # Whether the text shows a time or a date, and no nil.
     # @rbs node: Prism::Node?
     # @rbs times: Set[Symbol]
-    # : (Prism::Node?, Set[Symbol]) -> bool
-    def self.time?: (Prism::Node?, Set[Symbol]) -> bool
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::Node?, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.time?: (Prism::Node?, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+
+    # Whether a time, a date, or a length of time answers the call: the text
+    # writes one in front of it, or the checker knows it for one.
+    # @rbs node: Prism::CallNode
+    # @rbs times: Set[Symbol]
+    # @rbs reached: ^(Prism::CallNode) -> Array[String]
+    # : (Prism::CallNode, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
+    def self.timed?: (Prism::CallNode, Set[Symbol], ^(Prism::CallNode) -> Array[String]) -> bool
 
     # The questions with the column in place of `order.placed_at?`, which
     # finds it filled.
