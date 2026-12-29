@@ -1843,3 +1843,15 @@ same two conditional fields and eight writes. One same-named cache assignment
 has no overlap with recorded helper receiver ancestry. QueryReturn.cachedHelper
 requires both cached and supplied values to respect the model-or-nil contract.
 Mapping evidence does not establish either runtime premise.
+
+### Opaque model constructors
+
+Of 142 recorded Active Record classes, 37 have an own new entry with no
+source location above the standard inheritance implementation, 104 resolve
+to the inheritance module and one has another result. The 37 account for
+17 constant-receiver new sites and ten create or create! sites in two inputs.
+These are syntax counts. The Rails schema-load optimization can install
+Class#new directly and schema reload can remove it. The snapshot cannot
+prove that history. Rebinding Class#superclass under the same name gives
+the same owner and location marker with a different result. Original names
+separate this synthetic pair but are not a general identity proof.
