@@ -5119,3 +5119,17 @@ These are conservative risks, not observed failures. After three
 unchanged passes retire scalar tail checks. Next ask how much
 guard pressure comes from restricting the candidate language
 rather than independent missing evidence.
+
+### 240. Candidate width retrospective
+
+Run guard_width.rb. With the same seeds and all sources required,
+allow two nominal alternatives besides optional nil, then three,
+then unrestricted finite unions of observed source tags. All three
+give 793 candidates, 409 logical checks and 449 supported targets,
+including the same 272 nil-only guards. Only three more candidates
+survive than at width one. The main score remains 1296 without A,
+1292 with A. The 344 outside guard reach still depend on structural
+premises and are not a new score. The unrestricted language cannot
+invent an anchor on an unresolved cycle or external input. Next
+separate directly unanchored producers from users eliminated because
+a different input has no candidate. Keep unknown values explicit.

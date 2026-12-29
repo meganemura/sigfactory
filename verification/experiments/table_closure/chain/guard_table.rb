@@ -29,7 +29,8 @@ module Chain
       end
     end
 
-    def solve
+    def solve(max_classes: 1)
+      raise ArgumentError unless max_classes.positive?
       # Only forward value-preserving links anchor hypotheses.
       loop do
         before = values.values.sum(&:size)
@@ -43,7 +44,7 @@ module Chain
         reject = values.filter_map do |id,types|
           names = types - %w[nil true false bool]
           bool = types.intersect?(Set["true","false","bool"])
-          id if types.empty? || names.size + (bool ? 1 : 0) > 1 || sources[id].any? { |key| !values.key?(key) }
+          id if types.empty? || names.size + (bool ? 1 : 0) > max_classes || sources[id].any? { |key| !values.key?(key) }
         end
         break if reject.empty?
         @rounds += 1
