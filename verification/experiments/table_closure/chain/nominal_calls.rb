@@ -26,7 +26,38 @@ module Chain
       indexed_target(type,call,locations)
     end
 
+    attr_reader :expanded_calls
+
+    def expanded_call(call)
+      return call unless call.arguments
+      changed = false
+      args = call.arguments.arguments.flat_map do |arg|
+        if Prism::SplatNode === arg && Prism::ArrayNode === arg.expression
+          elements = arg.expression.elements
+          return call if elements.any? { |e| Prism::SplatNode === e || Prism::KeywordHashNode === e }
+          changed = true
+          elements
+        elsif Prism::KeywordHashNode === arg
+          pairs = arg.elements.flat_map do |pair|
+            next [pair] unless Prism::AssocSplatNode === pair && Prism::HashNode === pair.value
+            changed = true
+            pair.value.elements
+          end
+          return call unless pairs.all? { |p| Prism::AssocNode === p && Prism::SymbolNode === p.key }
+          return call unless pairs.map { |p| p.key.unescaped }.uniq.size == pairs.size
+          pairs.empty? ? [] : [arg.copy(elements: pairs)]
+        else
+          [arg]
+        end
+      end
+      return call unless changed
+      return call if args.any? { |n| Prism::SplatNode === n || Prism::ForwardingArgumentsNode === n }
+      (@expanded_calls ||= Set.new) << call.location.start_offset
+      call.copy(arguments: args.empty? ? nil : call.arguments.copy(arguments: args))
+    end
+
     def nominal_bindings(params,call)
+      call = expanded_call(call)
       return if call.block || call.attribute_write? || call.safe_navigation?
       return ({} unless call.arguments) unless params
       Binding.match(params.copy(block: nil),call,expand_rest: true)

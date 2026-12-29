@@ -8796,3 +8796,19 @@ Original 1300/1028/262 and fixed 1343/1071/266 at 393 decisions remain
 unchanged. Rounds 511–513 did not move the score. Leave the common-input
 experiment and address the 265 complex calls by preserving argument shape
 when contents of a splatted literal are statically available.
+
+### 514 — Literal splat expansion
+
+Expand explicit array splats and symbol-keyed hash splats at nominal
+argument and contract checks. Reject nested dynamic spreads, duplicate
+keywords and unresolved forwarding. The fixed apps contain no eligible
+calls. This rules out the proposed explanation for complex-call stops.
+At 393 decisions original 1300/1028/262 and fixed 1343/1071/266 are
+unchanged. No additional comparisons.
+
+Of 265 unresolved complex-call slots, 249 were method results. By syntax
+present anywhere in the body, 192 contained blocks alone among the three
+features, 23 blocks and writes, 11 blocks and safe navigation and 23
+safe navigation alone. The rest were 12 fields and four parameters.
+The 226 block-containing bodies are candidates, not confirmed causes.
+Defer splats and test propagation from block exits to call results.

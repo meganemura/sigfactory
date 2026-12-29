@@ -110,7 +110,7 @@ module Chain
     def contract(call,key,rbs,intermediate: false)
       return unless Prism::CallNode === call && call.receiver && !call.block &&
         !call.safe_navigation? && !call.attribute_write? && call.name != :method_missing
-      args = call.arguments&.arguments || []
+      args = expanded_call(call).arguments&.arguments || []
       return if args.any? { |x| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(x.type) }
       return if Prism::LocalVariableReadNode === call.receiver
       inner = []

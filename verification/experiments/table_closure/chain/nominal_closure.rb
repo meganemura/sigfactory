@@ -70,7 +70,7 @@ module Chain
     def shared_result(owner,eigen,call)
       token = "external:" + JSON.generate([["::#{owner}",eigen,call.name.to_s],nil])
       return unless %i[verified literal].include?(external_status[token]) && facts.key?(token)
-      args = call.arguments&.arguments || []
+      args = expanded_call(call).arguments&.arguments || []
       return if args.any? { |n| %i[splat_node forwarding_arguments_node].include?(n.type) }
       @shared_uses[token] << call.location.start_offset
       fetch_types(token)
@@ -85,7 +85,7 @@ module Chain
         if type.start_with?("singleton(") && call.name == :new && !call.block && [owner,eigen] == ["Class",false]
           return Set["::#{name}"]
         end
-        args = call.arguments&.arguments || []
+        args = expanded_call(call).arguments&.arguments || []
         throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
         values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] },block: !!call.block,receiver: type)
         throw :unknown unless values
