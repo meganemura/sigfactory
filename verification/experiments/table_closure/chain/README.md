@@ -4733,3 +4733,19 @@ are 257 unique checks. Maximum unpaid step (zero based) is 1 for
 alone exceeds 35. Test two-step paths across families. The first
 call can return a different object, so no receiver class carries
 forward by default.
+
+### 215. Framework entry roles and separate interface candidates
+
+Run entry_roles.rb. Among 271 unseen-call parameters the lexical
+screen finds 3 actions, 20 job perform parameters, 19 on mailer
+classes, 1 callback name, 0 route candidates, 91 view words and
+137 unmatched. The five nonempty candidate roles sum to 134,
+below 150 even allowing accidental name collisions. This is a
+screen, not exhaustive recognition of framework entry points.
+
+Direct non-safe sends on unreassigned named formals give 121/271
+and 62/243 parameter-shape candidates, separately from the score.
+Exclude rest, keyword rest, block parameters and reflective sends.
+A conditional send need not be required on every path. These
+183 candidates do not establish complete interfaces. The former
++284 sensitivity included propagation and is not a parameter count.
