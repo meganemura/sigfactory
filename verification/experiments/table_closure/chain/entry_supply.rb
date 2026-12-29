@@ -52,6 +52,7 @@ module Chain
           hits = indexes[i][key]
           %i[boundary expression literal default shape].find { hits.include?(_1) } || :absent
         end.uniq
+        yield i,id,keys if block_given? && states == [:absent]
         groups[states.one? ? states.first : :mixed] << [i,id]
       end
       masks = CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)

@@ -6617,3 +6617,16 @@ expressions, zero literal rank, 3/3/1 defaults, 44/44/26 unsupported,
 Absent includes unknown receivers and ambiguous bodies and cannot establish
 external origin. Next look for compatible app calls beyond lexical resolution.
 No credit.
+
+### 368 — Shape-compatible supplies beyond lexical receivers
+
+Search all calls in the scanned application input by name, including new
+for instance initialize. For the 460 absent targets from 367, require an
+actual argument for every entry root. At least one root lacks even a name
+match for 187/187/65. Another 61/61/38 lack a supported actual binding.
+Among the remaining 212/212/103, four have only literal calls for every
+root. For 86/86/36 each non-literal-only root has one syntactic call.
+The remaining 122/122/64 have multiple same-name calls for at least one
+non-literal-only root, including incompatible calls. A different receiver
+can supply all apparent matches. No dispatch or type credit. Next measure
+fixed-payment closure after hypothetically supplying those roots.
