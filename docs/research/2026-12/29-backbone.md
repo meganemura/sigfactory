@@ -480,3 +480,66 @@ Next, on the same explicit relations, can correlations between guards
 and return values exclude a non-Boolean path that an ordinary join
 retains? Compare stable local guards with intervening assignments and
 independent callback invocations.
+
+## Can equal guards defeat local consistency on the same constraints?
+
+Run on the same four private source roots.
+
+```sh
+ruby -Ilib "$b/guards_test.rb"
+ruby -Ilib "$b/guards.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Consider this synthetic Shop method.
+
+```ruby
+def shop(flag)
+  return true if flag
+  flag ? 1 : false
+end
+```
+
+Let g denote truthiness. Let A be the early type, B the type of the
+second true arm and C the type of the second false arm. The two tables
+are t = if g then B else C and r = if g then A else t. Here t is a
+hypothetical fallback label. No unexecuted expression needs to run.
+
+Apply support filtering in both directions in each table until stable.
+Both guard values survive. Both fallback labels have support in the
+outer table. The result domain is {A,B,C}. In particular the outer
+table supports B with g false and t = B. When B differs from C, that
+pair has no support in the inner table. Joining the very same tables
+on both shared variables gives exactly {A,C}. Hence a result fixed
+only globally occurs exactly when A = C and B differs. In Shop the
+type is bool even though both truth values occur.
+
+Exhaust all 125 triples over bool, Integer, String, nil and Other.
+Each has two full models. Check the result against the first witness
+and exclude its label. Counting just the result in each experiment,
+(a,b,c,d) = (5,20,100,0). All 20 extras survive adding a fresh type
+to the unreachable true arm. Each loses invariance if that type is
+possible on the reachable false arm. Splitting the guard permits the
+first read to be false and the second true. A reassignment or a second
+independent callback can realize this counterexample. A block write
+also disables sharing. An unknown dead arm is harmless. An unknown
+live arm admits alternatives.
+
+### Source comparison
+
+Use unique non-initializer bodies with at least two if or unless nodes.
+Compile explicit returns and tail branches to a decision tree. An
+unhandled return makes the result opaque. Treat unsupported expressions
+as free labels. The local pass unions both children. The exact pass
+retains guard bindings on each path. Share only depth-zero local reads
+without any syntactic write, nested scope or recognized reflection.
+This assumes binding identity and no hidden mutation. Other predicates
+are independent. This experiment has its own baseline and cohort.
+
+Of 298 methods, (a,b,c,d) = (14,0,284,0). Only one method repeated an
+eligible local predicate syntactically. No repeated guard survived on
+a single supported result path. No candidate narrowed. This is a
+coverage limitation of this fragment. The 20 extras above are synthetic.
+
+Next, include short-circuit expressions. Can the truthiness of a value
+that reaches the right operand also constrain a later local read?
+Retain false and nil separately until after testing reachability.
