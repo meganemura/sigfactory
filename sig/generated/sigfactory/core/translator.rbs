@@ -385,6 +385,11 @@ module Sigfactory
       # : (Prism::Node?, Array[String]) -> Data
       def translate_node: (Prism::Node?, Array[String]) -> Data
 
+      # Default expressions run only for omitted arguments. Include both
+      # paths for writes and leave the body's value last on normal return.
+      # : (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, Array[String]) -> Data
+      def translate_body: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, Array[String]) -> Data
+
       def collect_body_names: (untyped node, untyped owner) -> untyped
 
       # Whether every node of a method body is one whose translation keeps its

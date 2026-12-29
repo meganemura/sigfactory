@@ -84,3 +84,8 @@ Symbol in the variable. A conversion premise still needs to account for
 the assignment. In `@x = (false && 1)`, only the left operand runs.
 A translation collecting writes from both operands cannot use the final
 operand as the value of the assignment.
+
+Omitting `n` in `def price(n = (@x = :bad)); @x; end` can replace an
+Integer with a Symbol. The same applies to keyword parameters, blocks
+and lambdas. The four plans in `CompareDerived.default_plans` check that
+the written value reaches the union even when a caller can supply `n`.

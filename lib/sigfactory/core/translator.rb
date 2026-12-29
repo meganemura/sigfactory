@@ -402,12 +402,12 @@ module Sigfactory
           if node.receiver
             if node.receiver.is_a?(Prism::SelfNode) && !nesting.empty?
               # Singleton method on self inside a class/module body (Lemma 3).
-              translate_node(node.body, nesting)
+              translate_body(node, nesting)
             else
               record_havoc("singleton_def:#{node.name}", node)
             end
           else
-            translate_node(node.body, nesting)
+            translate_body(node, nesting)
           end
         when Prism::AliasMethodNode
           new_n = literal_sym_or_str(node.new_name)
@@ -515,7 +515,7 @@ module Sigfactory
         when Prism::ArgumentsNode
           Seq.new(exprs: node.arguments.map { |a| translate_node(a, nesting) })
         when Prism::BlockNode
-          translate_node(node.body, nesting)
+          translate_body(node, nesting)
         when Prism::CallNode
           translate_call(node, nesting)
         when Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode
@@ -538,7 +538,7 @@ module Sigfactory
         when Prism::BlockArgumentNode
           node.expression ? translate_node(node.expression, nesting) : Lit.new(ty: :nil)
         when Prism::LambdaNode
-          translate_node(node.body, nesting)
+          translate_body(node, nesting)
         when Prism::ItLocalVariableReadNode, Prism::ItParametersNode, Prism::NumberedReferenceReadNode
           Lit.new(ty: :unknown)
         when Prism::SplatNode
@@ -608,6 +608,25 @@ module Sigfactory
         end
       end
 
+      # Default expressions run only for omitted arguments. Include both
+      # paths for writes and leave the body's value last on normal return.
+      #: (Prism::DefNode | Prism::BlockNode | Prism::LambdaNode, Array[String]) -> Data
+      def translate_body(node, nesting)
+        parameters = node.parameters
+        parameters = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
+        defaults = [] #: Array[Data]
+        if parameters.is_a?(Prism::ParametersNode)
+          parameters.compact_child_nodes.each do |param|
+            next unless param.is_a?(Prism::OptionalParameterNode) || param.is_a?(Prism::OptionalKeywordParameterNode)
+
+            defaults << Branch.new(cond: Lit.new(ty: :bool), then_branch: translate_node(param.value, nesting),
+                                   else_branch: Lit.new(ty: :nil))
+          end
+        end
+        body = translate_node(node.body, nesting)
+        defaults.empty? ? body : Seq.new(exprs: defaults + [body])
+      end
+
       def collect_body_names(node, owner)
         return unless node.is_a?(Prism::Node)
         return if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
@@ -672,10 +691,10 @@ module Sigfactory
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
-            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
             @exact_results << [name, child.name.to_s] if value_exact?(child.body)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
-            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
           else
             collect_body_names(child, name)
             body_exprs << translate_node(child, inner)
@@ -703,10 +722,10 @@ module Sigfactory
         stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
         stmts.each do |child|
           if child.is_a?(Prism::DefNode) && child.receiver.nil?
-            methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
             @exact_results << [name, child.name.to_s] if value_exact?(child.body)
           elsif child.is_a?(Prism::DefNode) && child.receiver.is_a?(Prism::SelfNode)
-            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_node(child.body, inner))
+            singleton_methods << MethodDef.new(name: child.name.to_s, body: translate_body(child, inner))
           else
             collect_body_names(child, name)
             body_exprs << translate_node(child, inner)

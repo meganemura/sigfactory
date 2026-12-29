@@ -126,4 +126,14 @@ class CoreObservationsTest < Minitest::Test
     files = { "cart.rb" => "class Cart; def add; @count += 1; end; end" }
     assert_nil Sigfactory::CoreObservations.collect([variable], [], files).first.derived
   end
+
+  def test_optional_parameters_can_write_before_the_body
+    variable = Item.new("Cart", "@count", "nil | ::Integer", false)
+    method = Item.new("Cart", "price", "::Integer", false)
+    ["n = (@count = :bad)", "n: (@count = :bad)", "n = 0, k: (@count = :bad)"].each do |params|
+      source = "class Cart; def initialize; @count = 1; end; def price(#{params}); 7; end; end"
+      rows = Sigfactory::CoreObservations.collect([variable], [method], { "cart.rb" => source })
+      assert_equal ["nil | ::Integer | ::Symbol", "::Integer"], rows.map(&:derived)
+    end
+  end
 end

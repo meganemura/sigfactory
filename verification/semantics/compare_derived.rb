@@ -76,6 +76,17 @@ module CompareDerived
     plans
   end
 
+  def default_plans
+    ["def add(n = (@x = :bad)); 7; end", "def add(n: (@x = :bad)); 7; end",
+     "def add; ->(n = (@x = :bad)) { n }; end",
+     "def add; yield_to { |n = (@x = :bad)| n }; end; def yield_to; end"].map do |method|
+      plan = plans_for("class Cart; def initialize; @x = 1; end; #{method}; end").first
+      expected = ["nil | ::Integer | ::Symbol"]
+      raise "missed a default write" unless Sigfactory::PlanReader.run(plan) == expected
+      plan
+    end
+  end
+
   def random_plans
     plans = []
     Hegel.test(test_cases: 100, seed: 7821) do |tc|
@@ -146,6 +157,7 @@ if $PROGRAM_NAME == __FILE__
   CompareDerived.compare("Shop", CompareDerived.plans_for(shop))
   CompareDerived.compare("Line premises", CompareDerived.line_plans)
   CompareDerived.compare("Write values", CompareDerived.write_plans)
+  CompareDerived.compare("Optional parameters", CompareDerived.default_plans)
   CompareDerived.compare("Literal classes", CompareDerived.literal_class_plans)
   CompareDerived.compare("Hegel", CompareDerived.random_plans)
   expressions = ["@count = 1", "@count = if true; 1; else; 2; end", "@count = if true; 1; else; nil; end"]
