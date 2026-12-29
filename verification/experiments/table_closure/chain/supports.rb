@@ -63,12 +63,12 @@ module Chain
       @barriers = Hash.new(0)
     end
 
-    def add(index, graph, missing, original, writers:, literals: false)
+    def add(index, graph, missing, original, writers:, literals: false, additional: [])
       ids = original.reject { |id| id.start_with?("m:") && id.end_with?("#initialize") }
       @population += ids.size
       targets = ids - missing
       choices = writers ? targets.grep(/^v:/) : targets
-      proofs = Supports.solve(graph, choices.to_set, literals: literals)
+      proofs = Supports.solve(graph, choices.to_set | additional, literals: literals)
       targets.each do |id|
         paths = proofs.fetch(id).reject { _1.include?(id) }
         if paths.any?(&:empty?)

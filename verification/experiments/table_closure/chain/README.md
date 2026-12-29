@@ -2260,3 +2260,33 @@ the conditional baseline still lacks 1,625 and followers lack 1,167
 against the rounded 50/40 percent goals. These are decision budgets
 with premise review excluded. Extra assumptions include normal results
 of conversions, argument binding, post-state and exit coverage.
+
+### External result contracts as decisions
+
+Run chain/external_inputs.rb with four pairs. Match stopped external
+calls against the first method in the cached lookup chain. Require
+the recorded method name to agree. Leave 110 missing, 81 opaque, 17
+without chains and 11 renamed calls blocked. The other 829 edges
+(749 gem, 48 application and 32 other) may consume a new symbolic
+decision. No external types or observed values enter the search.
+
+One decision must cover every normal return across all relevant uses
+of an owner, singleton flag and method name in a single application.
+The second run splits by syntactic argument count as a sensitivity test.
+Neither grouping verifies contract existence, precision, constant
+identity, lookup completeness or dispatch. One contract may cost more
+than a single slot review. Count input decisions outside the denominator.
+
+| Budget | No external inputs | Per method | Split by argument count |
+| ---: | ---: | ---: | ---: |
+| 1 | 9 | 58 | 48 |
+| 2 | 27 | 107 | 91 |
+| 10 | 70 | 265 | 218 |
+| 42 | 144 | 459 | 420 |
+| 393 | 407 | 910 | 895 |
+
+The baseline stays 342 out of 3,934. At 393 one per-method optimum
+uses 162 external and 231 slot decisions. It is 664 followers short
+of 1,574. Positive greedy reaches 881. Saturation at 963 followers
+costs 476 units, or 492 when split. All counts include existing slots
+and discarded results. They are not estimates of new annotations.
