@@ -4536,3 +4536,19 @@ writers, subclasses, deserialization and overridden allocation remain
 open for errors. The absence of a visible competing store cannot
 remove unknown. Counts remain 14 finite, four indexed singletons,
 zero unconditional dispatch proofs and zero waived targets.
+
+### Receiver pass 5: follow expression roots
+
+Run expression_flow.rb to reconstruct each original request from
+the source scan and retain its receiver expression by node identity.
+Follow parentheses, statement tails, simple assignment results and
+the existing lexical substitutions. Union branch results, including
+nil on fallthrough and unknown on any unresolved alternative. Keep
+both short-circuit operands as an overapproximation. Do not treat an
+unresolved method result as the receiver's class.
+
+Of 898 targets, 16 have finite sets for every step including five
+with a single indexed owner for each send. Of 1677 steps, 29 are
+finite including six indexed singletons. The remaining 882 targets
+have unknowns. This adds two finite targets without eliminating
+a review. Ordinary control and binding premises remain conditional.
