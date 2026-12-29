@@ -5486,3 +5486,13 @@ requested name among the shared modules. One covers some names and
 one has a single module covering all names. Even this does not prove
 dispatch because an earlier ancestor can override the implementation.
 Defer below 40.
+
+### 272. Joint external and review dependencies
+
+Run paired_evidence.rb. For the 296 RE-only targets, compare every
+unpaid review path's receiver root with all unpaid contract tokens.
+Three involve memo checks, ten have no direct overlap, 24 partial
+overlap, 99 complete overlap with multi-step paths, 15 multiple
+single-step reviews and 145 one review and one matching receiver
+contract. For the 145 the contract describes the input to the send,
+not its result. A shared dependency does not waive either cost.
