@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["unrelated method", "class Other; def method; end; end; class Cart; attr_writer :x; def read; @x = 1.5; method(:x=)[:bad]; @x; end; end", "Cart.new.read", "Cart#read"],
+  ["unrelated to_proc", "class Other; def to_proc; end; end; class Cart; attr_writer :x; def read; @x = 1.5; :x=.to_proc[self, :bad]; @x; end; end", "Cart.new.read", "Cart#read"],
   ["aliased dispatch", "class Cart; attr_writer :x; alias put send; def read; @x = 1.5; put(:x=, :bad); @x; end; end", "Cart.new.read", "Cart#read"],
   ["writer super", "class Box; attr_writer :x; end; class Cart < Box; def x=(v); super(:bad); end; def read; @x = 1.5; self.x = 2.5; @x; end; end", "Cart.new.read", "Cart#read"],
   ["nested definition", "class Cart; def self.setup; def put; @x = :bad; end; end; setup; def read; @x = 1.5; put; @x; end; end", "Cart.new.read", "Cart#read"],

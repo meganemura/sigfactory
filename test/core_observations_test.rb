@@ -272,4 +272,31 @@ class CoreObservationsTest < Minitest::Test
       assert_nil row.derived, source
     end
   end
+
+  def test_unrelated_definitions_do_not_hide_reflective_calls
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", field.type, false)
+    ["method(:x=)[:bad]", "public_method(:x=)[:bad]", ":x=.to_proc[self, :bad]",
+     "method(:send)[:x=, :bad]", "method(:instance_variable_set)[:@x, :bad]"].each do |call|
+      source = <<~SOURCE
+        class Other
+          def method; end
+          def public_method; end
+          def to_proc; end
+        end
+        class Cart
+          attr_writer :x
+          def read
+            @x = 1.5
+            #{call}
+            @x
+          end
+        end
+      SOURCE
+      [[], ["H_lib_ivar_frame"]].each do |hypotheses|
+        rows = Sigfactory::CoreObservations.collect([field], [method], { "cart.rb" => source }, hypotheses:)
+        rows.each { |row| assert_nil row.derived, call }
+      end
+    end
+  end
 end

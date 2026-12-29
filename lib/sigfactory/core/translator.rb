@@ -907,12 +907,15 @@ module Sigfactory
           end
         end
 
+        # A same-named method elsewhere does not establish which method
+        # this receiver runs. Check reflective operations before that shortcut.
+        if (reason = core_meta_reason(node))
+          return record_havoc(reason, node)
+        end
+
         unless @defined_methods.include?(node.name) || SAFE_CORE_METHODS.include?(node.name)
           if @hypotheses.empty?
             return record_havoc("unlisted_call:#{node.name}", node)
-          end
-          if (reason = core_meta_reason(node))
-            return record_havoc(reason, node)
           end
 
           recv = node.receiver ? translate_node(node.receiver, nesting) : nil
