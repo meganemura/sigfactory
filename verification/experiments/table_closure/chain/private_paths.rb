@@ -40,6 +40,7 @@ module Chain
             gain.each { |id| gains[kind] << [i,id] }
           end
         end
+        yield gains[:all] - gains[:first],paths if block_given?
         masks = CohortCurve.masks(paths.keys.to_set,projects)
         groups.each { |k,v| p [k,CohortCurve.counts(v.keys.to_set,masks),PrivateInputs.floor(v,slack)] }
         %i[first all].each do |k|

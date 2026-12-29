@@ -6809,3 +6809,14 @@ roots. Structural availability is not receiver class evidence. At unchanged
 payments, optimistically waiving only private first steps adds 22/22/12;
 waiving every private step adds 79/78/41. No actual waiver. Next inspect
 the 57 incremental targets for evidence across successive calls.
+
+### 382 — Intermediate returns in the 57 later-step gains
+
+For each later private check in the all-minus-first waiver difference,
+inspect the preceding message, never the terminal result. Among 62
+app/name pairs, 36 have opaque entries, 14 multiple locations, ten one
+location without a matching explicit definition and two a matched body
+ending in another call. Every target has at least one opaque, multiple
+or unmatched predecessor. A global name scan cannot establish dispatch
+or a return class. No waiver. Next test whether the graph itself carries
+independent intermediate value rows for the wider 284 later-step targets.
