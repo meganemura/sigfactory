@@ -1013,12 +1013,13 @@ module CheckHand
     when RBS::Types::Tuple
       pair && type.types.size == 2 && excludes_original?(type.types.first, attribute, false)
     when RBS::Types::Literal
-      return false if pair || !type.literal.is_a?(String)
+      return true if pair
+      return !type.literal.is_a?(Integer) if attribute.original == "::Integer"
+      return true unless type.literal.is_a?(String)
 
       # Reflect records a raw string only when it is outside the labels.
       # An extra literal in a draft may itself be that code.
-      attribute.original == "::Integer" ||
-        Sigfactory::Results.arms(attribute.reads.to_s).include?(type.literal.inspect)
+      Sigfactory::Results.arms(attribute.reads.to_s).include?(type.literal.inspect)
     else
       !pair && excludes_stub?(type, attribute.original.delete_prefix("::"), nil)
     end

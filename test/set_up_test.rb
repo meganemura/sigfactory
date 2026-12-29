@@ -13,6 +13,33 @@ class SetUpTest < Minitest::Test
 
   WRITE = "  def setup\n    @order = Order.new\n  end\n"
 
+  def test_setup_reads_survive_unrelated_definitions
+    read = "  def test_order\n    @order.total\n  end\n"
+    ["FIELDS = [:label]; attr_reader(*FIELDS)", "Helper = Class.new { def setup; end }",
+     "class << self; attr_reader :setup; end", "class NestedTest < ActiveSupport::TestCase; def setup; end; end"].each do |extra|
+      assert written(WRITE + "  #{extra}\n" + read), extra
+    end
+    assert written("  attr_reader :setup\n" + WRITE + read)
+    assert written("  setup { @order = Order.new }\n  attr_reader :setup\n" + read)
+  end
+
+  def test_rechecking_a_setup_read_beside_another_diagnostic
+    text = in_class(WRITE + <<~RUBY)
+      test "an order" do
+        charge("two")
+        @order.total
+      end
+    RUBY
+    setup = Sigfactory::SetUp.new(text, ->(_, name) { name == "@order" })
+    read = Sigfactory::Diagnostic.new("test/order_test.rb", 7, 9, "error", "Ruby::NoMethod",
+                                     "Type `(::Order | nil)` does not have method `total`", nil, nil, nil, nil, nil)
+    other = read.with(line: 6, column: 9, id: "Ruby::ArgumentTypeMismatch", message: "Expected Integer")
+    assert_equal [read], setup.gone([read, other], [other])
+    assert_empty setup.gone([read], [other])
+    assert_empty setup.gone([read, other], [other.with(message: "Expected String")])
+    assert_empty setup.gone([read, other], [other, other])
+  end
+
   def test_a_shared_setup_can_replace_the_constructor_or_the_helper
     stubbed = ->(text, rspec = false) { Sigfactory::SetUp.helper_stubbed?([text], "meter", "Parcel::Meter", rspec:) }
     assert stubbed.call("setup { Meter.stubs(:new) }")
@@ -544,13 +571,25 @@ class SetUpTest < Minitest::Test
             [1, 2].first(@late)
           end
         end
+
+        class ReplacedSetupTest < ActiveSupport::TestCase
+          def setup
+            @size = 1
+          end
+          def setup
+          end
+          test "a replaced setup" do
+            [1].first(@size)
+            [1].frist
+          end
+        end
       RUBY
       File.write(File.join(dir, "test/support/late.rb"), "class ActiveSupport::TestCase\n  def late = @late = nil\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/set_up_orders_test.rb")
       found = out.lines.filter_map { _1[/_test\.rb:(\d+):/, 1] }.uniq
       # Line 35 reads what Rails' own test class writes when it is opened again,
       # which has no type, so the check says nothing there.
-      assert_equal %w[15 23 27 31], found, out + err
+      assert_equal %w[15 23 27 31 46 47], found, out + err
     end
   end
 end

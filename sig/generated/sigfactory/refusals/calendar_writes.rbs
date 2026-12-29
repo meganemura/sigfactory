@@ -16,11 +16,37 @@ module Sigfactory
     # : (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
     def self.of: (Hash[String, String], Array[Parameters::Call], Facts) -> Array[Diagnostic]
 
+    # Public attribute writes redirect id to the primary key. The low-level
+    # writer and column updates instead address a physical column.
+    # : (Facts::Model, String, String) -> String?
+    def self.destination: (Facts::Model, String, String) -> String?
+
+    # A later splat can replace the input before Rails sees the hash.
+    # Inspect literal splats only to establish whether a redirect survives.
+    # : (Prism::Node, Array[String]) -> bool
+    def self.may_replace?: (Prism::Node, Array[String]) -> bool
+
+    # Only trust a literal assigned in this straight-line sequence and
+    # used solely as a hash splat. An escaped hash can gain date parts.
+    # : (Prism::Node, Prism::CallNode, Prism::LocalVariableReadNode) -> Prism::HashNode?
+    def self.local_hash: (Prism::Node, Prism::CallNode, Prism::LocalVariableReadNode) -> Prism::HashNode?
+
+    type answers = Hash[Array[Integer | String], Array[Parameters::Call]]
+
+    # : (Prism::Node, answers) -> bool
+    def self.ordinary?: (Prism::Node, answers) -> bool
+
+    # Replacing a hash value retains the first insertion slot. Rails
+    # applies distinct keys in that order, even if both call the same
+    # setter. A prior splat may already have inserted this exact key.
+    # : (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String], Prism::Node, Prism::CallNode, answers) -> bool
+    def self.earlier_slot?: (Array[Prism::Node], Prism::StringNode | Prism::SymbolNode, Array[String], Prism::Node, Prism::CallNode, answers) -> bool
+
     # @rbs call: Parameters::Call
     # @rbs node: Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode
     # @rbs columns: Hash[String, Hash[String, String]]
-    # : (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
-    def self.check: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]]) -> Diagnostic?
+    # : (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts, Prism::Node, answers) -> Diagnostic?
+    def self.check: (Parameters::Call, Prism::CallNode | Prism::IndexOrWriteNode | Prism::IndexAndWriteNode, Hash[String, Hash[String, String]], Facts, Prism::Node, answers) -> Diagnostic?
 
     # @rbs call: Parameters::Call
     # @rbs value: Prism::Node

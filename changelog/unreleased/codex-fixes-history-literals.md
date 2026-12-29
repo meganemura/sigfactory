@@ -1,0 +1,1 @@
+- `bin/check-hand` now catches literal unions such as `:ready | :sent` that cannot include the integer on the old side of an enum change.

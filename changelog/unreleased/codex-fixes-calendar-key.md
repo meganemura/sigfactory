@@ -1,0 +1,1 @@
+- Check numeric writes through `id` when Rails sends them to a date or datetime primary key. Direct column updates still address the physical column.

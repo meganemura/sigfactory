@@ -222,6 +222,21 @@ class CheckHandShopTest < Minitest::Test
     assert_equal 3, check.call(model.with(replaced: { "status_was" => "Other" })).size
   end
 
+  def test_an_enum_history_literal_must_allow_the_old_values_class
+    original = Struct.new(:original, :reads)
+    integer = original.new("::Integer", '"ready" | "sent"')
+    string = original.new("::String", '"ready" | "sent"')
+    rejects = ->(source, text, pair = false) { CheckHand.excludes_original?(RBS::Parser.parse_type(text), source, pair) }
+
+    assert rejects.call(integer, "(:ready | :sent)?")
+    assert rejects.call(integer, '[("ready" | false)?, String]?', true)
+    assert rejects.call(string, '("ready" | 1)?')
+    assert rejects.call(string, "[:ready, String]?", true)
+    refute rejects.call(integer, '(0 | "ready")?')
+    refute rejects.call(string, '("r" | :ready)?')
+    refute rejects.call(integer, "[0, :ready]?", true)
+  end
+
   def test_enum_key_history_distinguishes_a_stored_code_from_a_label
     order = Shop.facts.models.find { _1.name == "Order" }
     status = order.attributes.find { _1.name == "status" }
