@@ -876,7 +876,11 @@ module Sigfactory
         # methods are covered by H_lib_ivar_frame when hypotheses are enabled.
         if SEND_CALLS.include?(node.name)
           arg_nodes = node.arguments&.arguments.to_a
-          if arg_nodes.size == 1 && node.block.nil? && !@hypotheses.empty?
+          # A single syntax node may forward the method name plus values.
+          argument = arg_nodes.first
+          expands = argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::ForwardingArgumentsNode) ||
+                    argument.is_a?(Prism::KeywordHashNode)
+          if arg_nodes.size == 1 && !expands && node.block.nil? && !@hypotheses.empty?
             recv = node.receiver ? translate_node(node.receiver, nesting) : nil
             args = arg_nodes.map { |a| translate_node(a, nesting) }
             return Ext.new(hyps: ["H_lib_ivar_frame"], recv: recv, args: args, blk: nil)

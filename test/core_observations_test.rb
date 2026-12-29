@@ -531,4 +531,20 @@ class CoreObservationsTest < Minitest::Test
       assert_nil row.derived, op
     end
   end
+
+  def test_a_single_splat_can_dispatch_a_writer_even_under_a_library_frame
+    field = Item.new("Cart", "@x", "nil | ::Float", false)
+    hypotheses = ["H_lib_ivar_frame"]
+    %w[send public_send __send__].product([":x=, :bad", ":instance_variable_set, :@x, :bad"]).each do |dispatch, args|
+      source = "class Cart; attr_writer :x; def read; @x = 1.5; #{dispatch}(*[#{args}]); @x; end; end"
+      row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }, hypotheses:).first
+      assert_nil row.derived, source
+    end
+    source = "class Cart; attr_writer :x; def forward(...); send(...); end; def read; @x = 1.5; forward(:x=, :bad); @x; end; end"
+    row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }, hypotheses:).first
+    assert_nil row.derived
+    source = "class Cart; def read(m); @x = 1.5; send(m); @x; end; end"
+    row = Sigfactory::CoreObservations.collect([field], [], { "cart.rb" => source }, hypotheses:).first
+    assert_equal field.type, row.derived
+  end
 end
