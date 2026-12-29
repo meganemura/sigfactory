@@ -546,7 +546,7 @@ module Sigfactory
       known = {} #: Hash[[String?, Symbol], bool]
       writers = Set.new #: Set[String?]
       texts.each do |text|
-        next unless text.match?(/\b(?:params|session|flash|cookies)\b/) && text.match?(/self|controller_instance|action_controller\.instance/)
+        next unless text.match?(/\b(?:params|session|flash|cookies)\b/)
 
         Trees.parse(text).value.statements.body.each do |statement|
           next unless controller_in_params?(statement)
@@ -556,7 +556,8 @@ module Sigfactory
         end
       end
       target = nil #: String?
-      separate = ->(name) do
+      separate = ->(name, observing = false) do
+        next !!target && observer?(code, target, name) if observing
         key = [target, name] #: [String?, Symbol]
         known.fetch(key) do
           known[key] = if name == :params
@@ -564,12 +565,12 @@ module Sigfactory
                            !writer || !target || code.chain(target).include?(writer) || code.chain(writer).include?(target)
                          end
                        elsif !name.to_s.start_with?("@")
-                         !!target && literal_binding?(code, target, name)
+                         !!target && literal_binding?(code, target, name, known.fetch([target, :params], writers.empty?))
                        else
                          literal_receiver?(texts, name, known.fetch([target, :params], writers.empty?), target, controllers, code)
                        end
         end
-      end #: ^(Symbol) -> bool
+      end #: ^(Symbol, ?bool) -> bool
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
@@ -688,7 +689,7 @@ module Sigfactory
     end
     private_class_method :nameless
 
-    #: (String?, Integer, Set[Symbol?], ^(Symbol) -> bool) -> void
+    #: (String?, Integer, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
     def self.predicate_effects(text, line, registered, separate)
       matched = false
       if text
@@ -752,7 +753,7 @@ module Sigfactory
 
     # Conditions can be lists. A value supplied by another expression may
     # be an arbitrary callable, so there is no bound on what it can write.
-    #: (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
+    #: (Prism::Node, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
     def self.callback_option(value, found, separate)
       value = option_body(value)
       case value
@@ -786,6 +787,14 @@ module Sigfactory
         handed = false
         pending = [scope]
         while (node = pending.pop)
+          # A helper on the right of an assignment may return self,
+          # even when its definition lives in another file.
+          if node.is_a?(Prism::CallNode) && %i[[]= store merge! update replace push << concat].include?(node.name)
+            root_call = node.receiver
+            if root_call.is_a?(Prism::CallNode) && %i[params session cookies flash].include?(root_call.name)
+              return true unless node.arguments&.arguments.to_a.all? { callback_data?(_1) }
+            end
+          end
           params = true if node.is_a?(Prism::CallNode) && %i[params session flash cookies].include?(node.name)
           handed = true if node.is_a?(Prism::CallNode) && %i[itself controller_instance headers env].include?(node.name)
           node.compact_child_nodes.each do |child|
@@ -832,7 +841,7 @@ module Sigfactory
       when Prism::InterpolatedStringNode, Prism::RegularExpressionNode then true
       when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
       when Prism::ConstantReadNode, Prism::InstanceVariableReadNode then separate ? separate.call(node.name) : false
-      when Prism::ArrayNode then node.elements.all? { callback_data?(_1) }
+      when Prism::ArrayNode then node.elements.all? { callback_data?(_1, separate) }
       when Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && callback_data?(_1.key) && callback_data?(_1.value) }
       when Prism::CallNode
         if (block = node.block)
@@ -880,13 +889,28 @@ module Sigfactory
     end
     private_class_method :callback_data?
 
+    # Passing self to a helper does not let it escape when the only
+    # use of the argument is a presence test. Still visit the helper.
+    #: (Assigned::Code, String, Symbol) -> bool
+    def self.observer?(code, target, name)
+      method = code.find(target, name)&.last&.node or return false
+      params = method.parameters
+      return false unless params && params.compact_child_nodes.one? && (arg = params.requireds.first).is_a?(Prism::RequiredParameterNode)
+      body = method.body
+      return false unless body.is_a?(Prism::StatementsNode) && body.body.one?
+      call = body.body.first
+      call.is_a?(Prism::CallNode) && %i[present? blank? nil?].include?(call.name) && !call.arguments && !call.block &&
+        (read = call.receiver).is_a?(Prism::LocalVariableReadNode) && read.name == arg.name && !code.may_define?(call.name)
+    end
+    private_class_method :observer?
+
     # Only a single literal return supplies a known collection. Never
     # run an application method to find out what it returns.
-    #: (Assigned::Code, String, Symbol) -> bool
-    def self.literal_binding?(code, target, name)
+    #: (Assigned::Code, String, Symbol, bool) -> bool
+    def self.literal_binding?(code, target, name, parameters)
       definition = code.find(target, name)&.last or return false
       body = definition.node.body
-      body.is_a?(Prism::StatementsNode) && body.body.one? && callback_data?(body.body.first)
+      body.is_a?(Prism::StatementsNode) && body.body.one? && callback_data?(body.body.first, ->(reader) { reader == :params && parameters })
     end
     private_class_method :literal_binding?
 
@@ -921,6 +945,10 @@ module Sigfactory
           node, parent, outer = pair
           case node
           when Prism::CallNode
+            # A block can mutate an inner collection through its parameter.
+            if (passed = node.block).is_a?(Prism::BlockNode) && receiver_rooted_at?(node.receiver, name)
+              return false if passed.slice.match?(/\bself\b|\bitself\b|controller_instance/)
+            end
             # Reading a nested item can expose a mutable child. Follow
             # selections back to the field before allowing another use.
             next_read = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) &&
@@ -1010,7 +1038,7 @@ module Sigfactory
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs found: Set[Symbol?]
-    #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
+    #: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
     def self.in_callback(block, found, separate)
       elements = Set.new #: Set[Integer]
       # A local immediately bound to a literal can be consumed by the
@@ -1034,7 +1062,9 @@ module Sigfactory
           next if elements.include?(node.object_id)
 
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
-          found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) && !elements.include?(_1.object_id) }
+          if node.arguments&.arguments&.any? { held.include?(_1.class) && !elements.include?(_1.object_id) }
+            found << nil unless !node.receiver && !node.block && node.arguments&.arguments&.one? && separate.call(node.name, true)
+          end
           receiver = node.receiver
           next if receiver && elements.include?(receiver.object_id) && !node.block
 

@@ -293,8 +293,8 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[String?, String? | :block | Facts::ActionCallback], Set[Symbol?]]
     def self.nameless: (Hash[String, String], Array[Facts::Controller], Assigned::Code) -> Hash[[ String?, String? | :block | Facts::ActionCallback ], Set[Symbol?]]
 
-    # : (String?, Integer, Set[Symbol?], ^(Symbol) -> bool) -> void
-    def self.predicate_effects: (String?, Integer, Set[Symbol?], ^(Symbol) -> bool) -> void
+    # : (String?, Integer, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
+    def self.predicate_effects: (String?, Integer, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
 
     # : (Prism::Node) -> Prism::Node
     def self.option_body: (Prism::Node) -> Prism::Node
@@ -304,8 +304,8 @@ module Sigfactory
 
     # Conditions can be lists. A value supplied by another expression may
     # be an arbitrary callable, so there is no bound on what it can write.
-    # : (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
-    def self.callback_option: (Prism::Node, Set[Symbol?], ^(Symbol) -> bool) -> void
+    # : (Prism::Node, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
+    def self.callback_option: (Prism::Node, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
 
     # A method can put its controller among the parameters, including
     # through a local or a multi-line expression. A call on self alone
@@ -327,10 +327,15 @@ module Sigfactory
     # : (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
     def self.callback_data?: (Prism::Node?, ?(^(Symbol) -> bool)?) -> bool
 
+    # Passing self to a helper does not let it escape when the only
+    # use of the argument is a presence test. Still visit the helper.
+    # : (Assigned::Code, String, Symbol) -> bool
+    def self.observer?: (Assigned::Code, String, Symbol) -> bool
+
     # Only a single literal return supplies a known collection. Never
     # run an application method to find out what it returns.
-    # : (Assigned::Code, String, Symbol) -> bool
-    def self.literal_binding?: (Assigned::Code, String, Symbol) -> bool
+    # : (Assigned::Code, String, Symbol, bool) -> bool
+    def self.literal_binding?: (Assigned::Code, String, Symbol, bool) -> bool
 
     # : (Prism::Node?, Symbol) -> bool
     def self.receiver_rooted_at?: (Prism::Node?, Symbol) -> bool
@@ -356,8 +361,8 @@ module Sigfactory
     # one on self.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs found: Set[Symbol?]
-    # : (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
-    def self.in_callback: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol) -> bool) -> void
+    # : (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
+    def self.in_callback: (Prism::BlockNode | Prism::LambdaNode, Set[Symbol?], ^(Symbol, ?bool) -> bool) -> void
 
     # Whether the class is one that no controller descends from: it names a
     # class above it, and neither is one of theirs by its last name.
