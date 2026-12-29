@@ -40,7 +40,7 @@ class HiddenTest < Minitest::Test
           3.times { options.each { |x, ys| known << x unless known.disjoint?(ys) } }
           count = known.size - k
           assert_operator count, :<=, bounds[:upper]
-          assert_operator count, :<=, bounds[:candidates] - [bounds[:disjoint] - k, 0].max
+          assert_operator count, :<=, bounds[:candidates] - bounds[:isolated_loops] - [bounds[:disjoint] - k, 0].max
         end
       end
     end

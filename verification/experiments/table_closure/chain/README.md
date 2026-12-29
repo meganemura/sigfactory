@@ -831,3 +831,28 @@ gains do not appear in any single gain. Each has a sufficient pair of
 decisions and fails when either member is removed. One already had a
 typed reference and the other an interface. This is joint propagation
 within the model, with no new product claim.
+
+### Unresolved callers
+
+Run `REFERENCE=PROJECT ruby "$d/chain/unseen.rb" ROOT` separately per
+input. Of 213 irregular parameters without lexical calls, 99 have no
+matching name in the scanned method bodies, 18 have no supported shape,
+29 have only other lexical destinations, 11 remain ambiguous and 56
+have unique supported candidates at each compatible unresolved send.
+Of these 56, 13 receive defaults only. Only eight have matching receiver
+names across the proposed sends using the older reference labels.
+Among 292 ordinary unseen parameters, 82 have unique supported candidates
+and 14 have matching receiver names by that check. No receiver matches
+were established solely by the conditional table. Lookup.resolved needs
+coverage and preservation by the shape filter. Lookup.missing exhibits
+an unindexed compatible destination.
+
+Extend the relaxed ancestor calculation with direct receiver slots and
+mentions in supplied arguments. This uses no reference labels. Restricting
+to unique supported candidates gives 1,763 candidates and 632 disjoint
+ancestor sets. Allowing ambiguous matches gives 1,798 and 617. In both
+cases one candidate has only itself as input. It cannot follow and is
+excluded from the packing because its strict ancestor set is empty.
+Thus the respective bounds at 393 decisions are 1,523 and 1,573.
+No other cycle deduction is combined with the packing. These upper
+bounds do not certify attainability, dispatch, or a typed solution.

@@ -70,6 +70,7 @@ module Chain
         xs.all? { |id| options.fetch(id).subset?(group) }
       end
       roots = closed.count { |xs| options.fetch(xs.first).empty? }
+      isolated_loops = options.count { |id, xs| xs == Set[id] }
       ancestors = options.filter_map do |target, inputs|
         next if inputs.empty?
         visited = Set.new
@@ -87,7 +88,7 @@ module Chain
         packed.merge(xs)
       end
       { candidates: options.size - roots, cycles: closed.size - roots, upper: options.size - closed.size,
-        disjoint: disjoint }
+        disjoint: disjoint, isolated_loops: isolated_loops }
     end
 
     def report
