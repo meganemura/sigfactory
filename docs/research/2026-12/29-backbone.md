@@ -1512,3 +1512,57 @@ hidden input. If H is forced by the first observed bit, no gap remains.
 Next, test three transitions sharing the same input and type. Does
 checking every pair of transition tables suffice, and how does input
 domain size bound the number needed?
+
+### How many shared-input constraints must be checked together?
+
+Run `ruby verification/experiments/keystone_backbone/shared_width.rb`.
+Use three ordered tables over the same two variables, a binary type
+and an input with n values. For each k-subset intersect its tables,
+then propagate individual type and input domains through all such
+intersections to a fixed point. Compare with the full intersection.
+All tables remain in the problem. Width k measures how many constraints
+a local check sees, not the cost of computing the exact solution.
+
+| n | k | a | b | c | d empty | masked empty | kept | lost |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1 | 1326 | 144 | 225 | 2401 | 48 | 120 | 228 |
+| 2 | 2 | 1470 | 0 | 225 | 2401 | 0 | 0 | 0 |
+| 3 | 1 | 93158 | 22776 | 28561 | 117649 | 6468 | 52092 | 44226 |
+| 3 | 2 | 115922 | 12 | 28561 | 117649 | 0 | 0 | 36 |
+
+No cutoffs. Kept and lost count adding each missing entry of the
+excluded type separately across b. An input missing from exactly one
+table supplies a new solution upon that addition. Any other single
+addition leaves at least one blocker for that input.
+
+For m tables, any globally excluded type has a certificate of at most
+min(n,m) tables. Choose one rejecting table for each input. Their
+intersection rules out the type. This bound is tight even with input
+feedback. Partition the inputs into min(n,m) nonempty groups. Each
+table forbids String in one distinct group and always permits Integer.
+Pad with universal tables. Every smaller block admits String somewhere
+and Integer everywhere. Verified the singleton-group construction for
+n=m from two through ten at every width. Directly intersecting input
+bit sets per type avoids enumerating blocks when only the answer matters.
+
+A sharper criterion holds at k >= 2 for binary types. An input without
+a solution has one rejecting table per type, so at most two tables
+remove it. All supported inputs survive. Thus when Integer alone is
+possible, restrict String supports to the globally valid inputs. A
+miss occurs iff every k tables share some restricted String input.
+Indeed the restricted domain and both types then form a fixed point.
+For n=m=3 and k=2 each input must be valid and each table must reject
+a distinct single String input. The 12 cases are six permutations
+times two choices of surviving type.
+
+If the excluded type's supports are intervals in one common input
+order, two checks together suffice regardless of n. Either one set
+is empty or the largest lower endpoint exceeds the smallest upper
+endpoint, giving a disjoint pair. Tested triples of intervals over
+five inputs with every nonempty survivor subset. This is a synthetic
+condition, not an assumption about application callbacks.
+
+Next, can the interval guarantee be recognized when no input order
+is supplied? Compare existence of a common order with the weaker
+condition that every subfamily with empty intersection has a disjoint
+pair, including after candidate widening.
