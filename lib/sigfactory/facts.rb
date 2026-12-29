@@ -260,6 +260,11 @@ module Sigfactory
     )
 
     class Attribute
+      # @rbs!
+      #   def self.new: (String, bool, String?, String?, String, String?) -> instance
+      #               | (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?) -> instance
+      #               | ...
+
       #: (name: String, null: bool, reads: String?, writes: String?, type: String, untyped: String?, ?original: String?) -> void
       def initialize(name:, null:, reads:, writes:, type:, untyped:, original: nil) = super
     end
