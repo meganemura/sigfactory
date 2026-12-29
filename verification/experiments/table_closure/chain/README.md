@@ -2640,3 +2640,20 @@ marginal gain is 40. With two, three and four contracts it reaches
 relaxation one contract yields 46 and eleven yield 54. Without free
 receiver results the field contributes zero even with all external
 contracts. Thus the single-slot headline hides additional costs.
+
+### Charge each intermediate result in the 40-target example
+
+Run chain/path_price.rb with the four pairs. Rediscover the field and
+its best external partner. Keep both fixed and require a separate review
+for each ordinary send in each receiver path. The sharing scenario
+groups identical message prefixes from the same root within one app.
+It assumes a review can establish one contract across the corresponding
+arguments and contexts. A matching prefix alone cannot establish that.
+
+Incremental gains over the external partner alone are zero at zero
+reviews, 27 at one, 28 at two, 31 at five and 38 at 23. Full gain of
+40 requires 34 reviews separately or 32 with sharing, hence 36 or 34
+units including the pair. Replay with and without the field matches
+every budget. The first 27 are exactly the earlier two-slot optimum
+in the same input, not 27 additional locations. These costs constrain
+the plan to the original pair and result reviews.
