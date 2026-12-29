@@ -20,6 +20,17 @@ class UndefinedClaimsTest < Minitest::Test
     Sigfactory::UndefinedClaims.new({ "lib/crate.rb" => text }) { every.include?(_1) }.of([claim]).map(&:message)
   end
 
+  def test_data_defines_brackets_on_the_record_class
+    head = "Shelf = Data.define(:title) do"
+    assert_empty undefined("", head:, name: "[]", singleton: true)
+    assert_empty undefined("def self.new(title) = self[title.to_s]", head:, name: "[]", singleton: true)
+    assert_empty undefined("", head: "Shelf = ::Data.define(:title) do", name: "[]", singleton: true)
+    refute_empty undefined("", head:, name: "[]")
+    refute_empty undefined("", head:, name: "fetch_title", singleton: true)
+    refute_empty undefined("", head: "class Shelf < Data", name: "[]", singleton: true)
+    refute_empty undefined("", "module Crate::Data; end", head:, name: "[]", singleton: true)
+  end
+
   def test_a_method_that_no_text_defines_is_said_at_its_claim
     said = ["The signature declares Crate::Shelf#label, but the gem defines no label there"]
     assert_equal said, undefined("def title = 1")

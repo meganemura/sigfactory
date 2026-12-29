@@ -89,6 +89,16 @@ module Sigfactory
       return false if @every_object.call(method.name) || Class.method_defined?(method.name) || Class.private_method_defined?(method.name)
 
       family = @families.fetch(owner) { @families[owner] = family_of(owner) } or return false
+      # Data.define installs [] on the class it returns. Data itself
+      # does not answer it, and an ordinary subclass need not either.
+      if method.singleton && method.name == "[]"
+        family.each do |name|
+          @spaces.fetch(name, []).each do |space|
+            parent = space.superclass
+            return false if space.record&.kind == "data" && parent && resolved(parent) == "Data"
+          end
+        end
+      end
       kin = family | @spaces.keys.select { |name| related?(name, owner) }
       return false if kin.any? { |name| @spaces.fetch(name, []).any? { |space| space.defined_methods.any? { _1.name == method.name } } }
       return false if family.any? { ruby_answers?(_1, method.name) }
