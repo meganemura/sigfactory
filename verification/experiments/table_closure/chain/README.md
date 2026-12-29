@@ -5352,3 +5352,13 @@ Only 27 of these 62 have exclusively gem paths. A single recorded
 entry cannot establish reachability. For instance an unrelated receiver
 can implement the name via method_missing. Retain all unknowns and
 waive no review. Defer the gem-only subset below 40.
+
+### 260. Source location collisions
+
+In definition_names.rb, ten of 808 collisions reduce to one recorded
+path, line and original name per requested name. The other 798 do not.
+Closures generated from the same line can capture different classes
+or values, so equality is not dispatch proof. Defer below 40.
+Rounds 251-260 left the score unchanged. Transfer sharing and name
+uniqueness have little reach. Next separate the impact of review costs
+from that of missing value inputs on the unresolved population.

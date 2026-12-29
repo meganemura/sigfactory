@@ -14,5 +14,7 @@ class DefinitionNamesTest < Minitest::Test
     assert_equal({single_gem: 1},audit.call)
     mod["own"]["sell"] = nil
     assert_equal({multiple: 1},audit.call)
+    mod["own"]["sell"] = mod["methods"]["sell"] = ["shop.rb",5,"sell"]
+    assert_equal({same_location: 1},audit.call)
   end
 end

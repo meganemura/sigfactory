@@ -7,9 +7,9 @@ module Chain
     def self.audit(row,run,modules)
       graph,ids,_,fees = row
       counts = Hash.new(0)
-      locations = {}
+      locations = Hash.new { |h,k| h[k] = Set.new }
       modules.each_value do |mod|
-        %w[methods own].each { |side| mod.fetch(side).each { |name,info| counts[name] += 1; locations[name] = info } }
+        %w[methods own].each { |side| mod.fetch(side).each { |name,info| counts[name] += 1; locations[name] << info } }
       end
       ids.grep_v(/^m:.*#initialize$/).filter_map do |id|
         checks = graph.rows.fetch(id,[]).count { |e| fees.include?(e.source) }
@@ -18,8 +18,14 @@ module Chain
         next :unaligned unless names.size == checks && names.all? { |name| String === name }
         sizes = names.map { |name| counts[name] }
         next :absent if sizes.include?(0)
-        next :multiple unless sizes.max == 1
-        paths = names.map { |name| Array(locations[name]).first.to_s }
+        if sizes.max > 1
+          next :multiple unless names.all? do |name|
+            entries = locations[name]
+            entries.size == 1 && (entries.first in [String,Integer,^name])
+          end
+          next :same_location
+        end
+        paths = names.map { |name| Array(locations[name].first).first.to_s }
         paths.all? { |path| path.start_with?("/runbox/gems/") } ? :single_gem : :single_other
       end.tally
     end
