@@ -4,6 +4,31 @@ require "test_helper"
 require_relative "ci_impact"
 
 class CIImpactTest < Minitest::Test
+  def test_commands_keep_their_callers_even_when_they_are_slow
+    files = CIImpact::CALLERS + %w[test/shop_test.rb]
+    paths = %w[bin/lane Archspec.rb verification/lean/LedgerMain.lean .github/workflows/ci.yml]
+    [paths, %w[bin/changelog AGENTS.md test/changelog_test.rb], %w[bin/review-pending]].each do |changed|
+      refute CIImpact.full_tests?(changed)
+      assert CIImpact.full?(changed)
+      assert_equal CIImpact::CALLERS, CIImpact.tests(changed, files, JSON.parse(File.read("test/times.json")))
+    end
+    %w[lib/sigfactory/signatures.rb Gemfile.lock bin/test test/test_helper.rb test/fixture/shop/Gemfile
+       test/probes/topic/cases.rb test/unknown.rb verification/unknown/check.rb].each do |file|
+      assert CIImpact.full_tests?(paths + [file]), file
+    end
+  end
+
+  def test_review_commands_and_the_draft_fixture_keep_their_suites
+    review = %w[bin/queue bin/probe test/queue_tool_test.rb AGENTS.md .github/workflows/reviews.yml]
+    draft = %w[bin/check-hand test/check_hand_test.rb test/probes/lazy-collections/draft.rb]
+    [[review, CIImpact::PROBE_TESTS], [draft, CIImpact::HAND_TESTS]].each do |paths, required|
+      refute CIImpact.full_tests?(paths)
+      assert CIImpact.full?(paths)
+      assert_equal required, CIImpact.tests(paths, required, {})
+      assert CIImpact.full_tests?(paths + ["test/probes/lazy-collections/cases.rb"])
+    end
+  end
+
   def test_probe_changes_keep_all_probes_and_the_tools_that_read_their_results
     [%w[bin/probe], %w[bin/probe test/probe_tool_test.rb], %w[bin/probe .github/workflows/reviews.yml]].each do |paths|
       assert CIImpact.full?(paths)
