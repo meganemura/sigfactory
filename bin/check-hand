@@ -1600,14 +1600,14 @@ module CheckHand
       # The sole argument can itself be metadata such as skip: true.
       next [] if group_args.first.is_a?(Prism::KeywordHashNode) || group_args.first.is_a?(Prism::HashNode) || group_args.first.is_a?(Prism::SplatNode)
 
-      stub_examples(group).filter_map do |example|
-        next unless example.block.is_a?(Prism::BlockNode)
+      stub_examples(group).flat_map do |example|
+        next [] unless example.block.is_a?(Prism::BlockNode)
         args = example.arguments&.arguments
-        next if args && !(args.one? && args.first.is_a?(Prism::StringNode))
-        next if example.block.parameters
+        next [] if args && !(args.one? && args.first.is_a?(Prism::StringNode))
+        next [] if example.block.parameters
 
         statements = example.block.body
-        next unless statements.is_a?(Prism::StatementsNode)
+        next [] unless statements.is_a?(Prism::StatementsNode)
         body = statements.body
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
         setup, read, *following = body.drop(local ? 1 : 0)
@@ -1617,14 +1617,18 @@ module CheckHand
         argument, = stub_argument(value)
         if argument.is_a?(Prism::CallNode)
           # A computed receiver can change the stub before arguments run.
-          next unless Sigfactory::Specs.constant(value.receiver)
+          next [] unless Sigfactory::Specs.constant(value.receiver)
 
-          next stub_review(path, setup, argument, claims, sites, local, [], value) ||
-               stub_review(path, setup, argument, claims, sites, local, [])
+          consumer = value
+          value = argument
+        else
+          consumer = saved_consumer(read, following.first)
         end
-        consumer = saved_consumer(read, following.first)
-        review = stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
-        review || stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        # A result and the parameter it flows into can both need review.
+        reviews = []
+        reviews << stub_review(path, setup, value, claims, sites, local, [], consumer) if consumer
+        reviews << stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
+        reviews.compact
       end
     end
   end

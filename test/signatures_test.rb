@@ -260,6 +260,26 @@ class SignaturesTest < Minitest::Test
     selects.each { |columns, _| refute_includes columns, "::String" }
   end
 
+  def test_enum_database_default_only_changes_the_old_side
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(attributes: model.attributes.map { |a| a.name == "status" ? a.with(original: "::Integer") : a })
+    end
+    facts = Shop.facts.with(models: models)
+    order = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs")
+    labels = '"pending" | "paid" | "shipped"'
+    current = "(#{labels})?"
+    previous = "(#{labels} | ::Integer)?"
+    assert_includes order, "def status: () -> #{current}"
+    %w[status_was status_previously_was status_in_database status_before_last_save].each do |name|
+      assert_includes order, "def #{name}: () -> #{previous}"
+    end
+    %w[status_change status_change_to_be_saved status_previous_change saved_change_to_status].each do |name|
+      assert_includes order, "def #{name}: () -> [#{previous}, #{current}]?"
+    end
+  end
+
   # One text that reads a value from before a change takes the type of the
   # model's select away, and leaves the other models alone.
   def test_a_value_from_before_a_change_keeps_the_select_untyped

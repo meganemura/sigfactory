@@ -9681,12 +9681,16 @@ module Sigfactory
           held = columns.include?(attribute.name) && unsaved.include?(attribute.name)
           writes = attribute.writes || "untyped"
           emptied = @skeleton.emptied_key?(@model.name, attribute.name)
+          # Only the old side of a change can carry the database default.
+          original = attribute.original
+          previous = original ? "#{reads} | #{original}" : reads
+          previous = "untyped" if reads == "untyped" || original == "untyped"
           types = {
             reads: (projected_id || emptied || Signatures.reads_nil?(attribute)) ? Signatures.optional(reads) : Signatures.group(reads),
             writes: attribute.null ? Signatures.optional(writes) : Signatures.group(writes),
             compared: Signatures.optional(writes),
-            was: Signatures.optional(reads),
-            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(reads)}, #{Signatures.optional(reads)}]?"
+            was: Signatures.optional(previous),
+            change: reads == "untyped" ? "untyped" : "[#{Signatures.optional(previous)}, #{Signatures.optional(reads)}]?"
           }
           ATTRIBUTE_METHODS.map do |pattern, type|
             written = define(format(pattern, attribute.name), [format(type, **types)])

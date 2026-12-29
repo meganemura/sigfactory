@@ -23,9 +23,11 @@ on:
       - "bin/check-hand"
       - "bin/typing-list"
       - "bin/typing-loss"
+      - "bin/typing-origins"
       - "test/check_hand_test.rb"
       - "test/typing_list_test.rb"
       - "test/typing_loss_test.rb"
+      - "test/typing_origins_test.rb"
       # The PR runs changed Shop suites. Reviews compares probe
       # cases on main, even when the test workflow does not start.
       - "test/check_hand_shop_test.rb"
@@ -138,7 +140,7 @@ jobs:
               # Neither bin/probe nor the generator loads them. Keep the
               # caller tests (including Shop), and keep probes on any
               # change to their inputs, even in the same pull request.
-              probes_unread+='|^bin/(?:business-shop|changelog|check-hand|lane|typing-list|typing-loss)\z'
+              probes_unread+='|^bin/(?:business-shop|changelog|check-hand|lane|typing-list|typing-loss|typing-origins)\z'
               if grep -zqvP "$probes_unread" "$paths"; then
                 :
               elif [ "$?" = 1 ]; then
@@ -214,13 +216,13 @@ jobs:
               while IFS= read -r -d '' path; do
                 case "$path" in
                   test/check_hand_shop_test.rb|test/draft_helpers_shop_test.rb) tools=true; hand_shop=true ;;
-                  bin/check-hand|bin/typing-loss|bin/typing-list|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb) tools=true ;;
+                  bin/check-hand|bin/typing-loss|bin/typing-list|bin/typing-origins|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb|test/typing_origins_test.rb) tools=true ;;
                   docs/*.md|.agents/skills/*/SKILL.md|changelog/unreleased/*.md) continue ;;
                   *) tools=false; break ;;
                 esac
               done < "$paths"
               if [ "$tools" = true ]; then
-                for tool in check-hand typing-loss typing-list; do
+                for tool in check-hand typing-loss typing-list typing-origins; do
                   if [[ ! -f "bin/$tool" || ! -f "test/${tool//-/_}_test.rb" ]]; then
                     tools=false
                     break
@@ -228,9 +230,9 @@ jobs:
                 done
               fi
               # A mixed change can introduce a collection reader in any
-              # of the five suites. Missing files also take the full route.
+              # of the six suites. Missing files also take the full route.
               if [ "$tools" = true ]; then
-                suites=(test/{check_hand,typing_loss,typing_list,check_hand_shop,draft_helpers_shop}_test.rb)
+                suites=(test/{check_hand,typing_loss,typing_list,typing_origins,check_hand_shop,draft_helpers_shop}_test.rb)
                 if ! ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' "${suites[@]}"; then
                   tools=false
                   collection=true
@@ -309,7 +311,7 @@ jobs:
         run: bundle exec bin/test test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb
       # A change to one report can break its callers. Use a fresh Ruby
       # for each so a preceding test cannot supply a missing dependency.
-      - name: Test all three reporting tools
+      - name: Test all four reporting tools
         if: steps.paths.outputs.tools == 'true'
         env:
           SIGFACTORY_CHECKER: scarp
@@ -318,6 +320,7 @@ jobs:
           bundle exec bin/test test/check_hand_test.rb
           bundle exec bin/test test/typing_loss_test.rb
           bundle exec bin/test test/typing_list_test.rb
+          bundle exec bin/test test/typing_origins_test.rb
 
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that
@@ -539,7 +542,11 @@ jobs:
       # A case that holds here cannot fail the job, so its base does not run
       # (--new-holes), which halves a run that finds no rows. The Reviews
       # workflow runs both sides in full after the merge.
-      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes ${{ steps.early.outcome == 'success' && steps.early.outputs.cache-matched-key && '--stable-shops --shard 2/12' || format('--shard {0}/20', matrix.shard) }} test/probes
+      # Only a wiring PR with unchanged generator inputs and no matching
+      # main cache attempts the early restore. On a clean miss, exercise
+      # the same command with every tenth group from shard zero. Both
+      # Shop and plain groups start at zero. Restore errors retain 0/20.
+      - run: bundle exec ${{ github.workflow == 'CI' && github.event_name == 'pull_request' && 'ruby test/ci_impact.rb' || '' }} bin/probe --checker scarp -j 4 --base HEAD^1 --new-holes ${{ steps.early.outcome == 'success' && steps.early.outputs.cache-matched-key && '--stable-shops --shard 2/12' || steps.early.outcome == 'success' && '--shard 0/200' || format('--shard {0}/20', matrix.shard) }} test/probes
       # A row this run did not read belongs to other code. Saved again, the
       # rows of every commit would pile up in each cache.
       - if: always()
