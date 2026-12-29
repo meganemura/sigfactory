@@ -1722,3 +1722,16 @@ and successful dispatch of every selected message on that class. Dynamic
 methods, unreachable calls and mixed field values can violate these premises.
 No application signature is inferred unconditionally. The subset solver is
 checked against exhaustive search on 512 synthetic constraint sequences.
+
+### Auditing the model restriction
+
+Across 573 lexical field keys (graph, demands and reads), 346 have no selected
+ordinary message and 227 have demands. Of those, 57 have no recorded model
+candidate, 83 have several and 87 have one. Widening to recorded named classes
+removes uniqueness in nine of the 87. Of the remaining 78, 26 match the
+existing nominal class ignoring nil, 13 match only after projecting away
+unsaved state, 24 are untyped and 15 lack a signature entry. All 45 comparable
+model singletons agree at the nominal level. No conclusion follows about
+nullability, state, missing methods, completeness or the 42 unchecked cases.
+An index stops at missing ancestor data. A unique indexed hit can still hide
+other receivers. These are review candidates only.
