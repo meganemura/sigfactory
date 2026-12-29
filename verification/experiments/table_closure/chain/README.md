@@ -3392,3 +3392,39 @@ A review is shared by all arguments and all sites for one destination,
 so these are optimistic limits under a separate confirmation requirement
 per destination. A default can be overridden by an unseen caller.
 No score change.
+
+### Capturing an incoming formal across lexical scopes
+
+Run local_limits.rb on the previous paid formal graph. With a new
+check per target (sharing parameter checks within one method), external
+calls gain at most 13 and local reads 55. Free ceilings for 51 reads
+without a visible assignment and 48 outer reads are 58 and 54.
+The first group includes block arguments, whose values depend on
+the yielding method. For instance, a hash iterator need not yield a
+single value of the type of the receiver.
+
+Run captured_formal.rb to trace the second group. Count block and
+lambda boundaries from the precise read to the method, requiring
+equality with Prism's lexical depth even for a depth-zero read. Require
+a named positional or keyword formal, one definition, no nested
+definition or class scope, no syntactic rebind of the name and no
+screened reflective access. This is conditional on ordinary lexical
+binding and no hidden write. A nested block reading an outer block's
+same-name parameter fails the depth test. An assignment inside a
+closure can change the value even after the enclosing method returns.
+Only the source of a read is linked. No call result or block execution
+is asserted by this rule.
+
+The remaining local-only targets fall from 151 to 119. Of these, 51
+have a matching name in block locals, 13 are written captures and
+three have other bindings. These are screens, not dispatch proofs.
+At 393 decisions (177 slots, 144 external contracts and 72 reviews),
+base stays 343 / 295 / 39 and followers rise from 932 / 708 / 216 to
+952 / 728 / 224. Coverage becomes 1295 / 1023 / 263. The additional
+20 are net gains with a new witness, not necessarily the same targets
+as the 32 released barriers.
+
+The captured and omit_captured rows of paid_limits.csv repeat the
+single and joint trials on CapturedFormal.gather. The four-class
+ceiling is now 2056. Removing unseen calls, binding, local definitions
+or receiver resolution costs 326, 285, 143 or 16 respectively.
