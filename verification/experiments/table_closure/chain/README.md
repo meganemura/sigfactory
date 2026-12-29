@@ -6218,3 +6218,13 @@ gives 15/15/12, other self 23/23/12, unresolved receivers 7/7/3 and
 other constant forms 1/1/0. A shared file can define unrelated modules.
 This is a spelling screen, not exclusion of dynamic calls. No credit.
 Defer the 15 and examine the 247 complex calls.
+
+### 334. Block exit evidence among complex calls
+
+Run residual_blocks.rb with four pairs. Map each residual input to
+its original AST by edge identity. Homogeneous groups: block call tail
+138/95/38, non-inline block 41/40/10, other body 28/28/13, safe
+navigation 22/22/10, literal shape 6/6/2, control transfers 4/4/2,
+container 3/3/1, local 3/3/1. Mixed 2/2/2. Literal block values alone
+do not settle a call result (each may return its receiver even when
+the block returns an integer). Defer the six. No credit.
