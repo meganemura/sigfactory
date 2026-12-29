@@ -9059,3 +9059,18 @@ were previously followers. With 4 A decisions, 144 external, 173 slot and
 became 399 + 946 = 1345, 1073 excluding actions and 266 currently untyped.
 No new unconditional results. Twelve shared signatures. Legacy remains
 1300/1028/262. Next distinguish the argument shapes blocking 135 calls.
+
+### 534 — trailing keyword hash at gem calls
+
+For a verified Ruby method without keyword parameters or keyword rest,
+count statically nonempty keywords as one positional Hash. Require the
+resulting arity to fit and do not infer any hash contents. Shop checks
+required, optional and rest positions, dynamic and empty expansions,
+keyword rejection and missing arguments.
+
+Paired four-input replay moved 133 of 135 shape failures: one more call
+resolved (26 total) and 132 reached unknown exits (417 total). Two
+forwarding failures remain. The same 399 base and 946 followers remained
+(1073 outside action returns, 266 currently untyped). No changed concrete
+types or new contracts (12 signatures). Legacy 1300. Next trace the values
+returned through local assignments in verified gem bodies.

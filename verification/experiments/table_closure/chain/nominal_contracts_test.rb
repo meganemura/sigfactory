@@ -182,7 +182,27 @@ class NominalContractsTest < Minitest::Test
     end
   end
 
+  def test_shop_options_hash
+    scan = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+    check = lambda do |params,args|
+      tree = Prism.parse("def price(#{params}); true; end; price(#{args})")
+      assert tree.success?
+      d,call = tree.value.statements.body
+      scan.gem_shape?(d.parameters,call)
+    end
+    assert check.call("options","id: 1, tax: true")
+    assert check.call("id, options = {}","1, **{tax: true}")
+    assert check.call("*args","id: 1")
+    refute check.call("id, options","id: 1")
+    refute check.call("options","1, tax: true")
+    refute check.call("options","**options")
+    refute check.call("options","**{}")
+    refute check.call("options, **nil","id: 1")
+    refute check.call("options, tax:","id: 1")
+  end
+
   def test_independent_gem_block
+
     Dir.mktmpdir do |dir|
       source = File.join(dir,"shop.rb")
       File.write(source,<<~SRC)
