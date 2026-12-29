@@ -127,7 +127,18 @@ class NominalArgumentsTest < Minitest::Test
     assert_empty check.call("return 1 if ok; x = item; x.price")
   end
 
+  def test_application_options
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("take(value, tax: true)",formal: "x, options").facts[id]
+    assert_equal Set["::Integer"],infer("take(1, **{tax: false})",formal: "x, options = {}").facts["m:::Shop#run"]
+    assert_nil infer("take(tax: 1)",formal: "x").facts[id]
+    assert_nil infer("take(1, **opts)",formal: "x, options").facts[id]
+    assert_nil infer("take(1, tax: true)",formal: "x, **nil").facts[id]
+    assert_nil infer("take(tax: 1)",formal: "x, options").facts[id]
+  end
+
   def test_review_with_trailing_options
+
     id = "m:::Shop#run"
     root = "m:::Shop#item"
     fee = "review:" + JSON.generate([id,0,0])

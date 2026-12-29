@@ -290,17 +290,7 @@ module Chain
     end
 
     def positional_shape?(params,call)
-      bindings = nominal_bindings(params,call)
-      return true if Hash === bindings
-      return false unless bindings == :hash_conversion && params.keywords.empty? && !params.keyword_rest
-      # Ruby passes nonempty keywords as one final positional Hash when
-      # the definition has no keyword parameters. Check arity only; do
-      # not make any inference about the contents of that Hash.
-      args,keys = contract_arguments(call)
-      return false unless args && !keys.empty?
-      count = args.size + 1
-      minimum = params.requireds.size + params.posts.size
-      count >= minimum && (params.rest || count <= minimum + params.optionals.size)
+      Hash === nominal_bindings(params,call)
     end
 
     def gem_literal(source,line,message,call: nil,receiver: nil,&nested)

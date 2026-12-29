@@ -4,7 +4,7 @@ require_relative "hidden"
 
 module Chain
   class Binding < Hidden
-    def self.match(params, call, expand_rest: false)
+    def self.match(params, call, expand_rest: false, positional_hash: false)
       return :complex_formals if params.block
       if expand_rest
         return :forwarded if params.keyword_rest && !params.keyword_rest.is_a?(Prism::KeywordRestParameterNode)
@@ -18,7 +18,16 @@ module Chain
       return :complex_call if call.block || call.safe_navigation? || call.attribute_write?
       args = (call.arguments&.arguments || []).dup
       kw = {}
-      if args.last.is_a?(Prism::KeywordHashNode)
+      if positional_hash && args.last.is_a?(Prism::KeywordHashNode) && params.keywords.empty? && !params.keyword_rest
+        # Keep the keyword node opaque in the positional list. Only the
+        # surrounding arguments and the arity are evidence.
+        keys = args.last.elements.map do |pair|
+          return :dynamic_keyword unless Prism::AssocNode === pair && Prism::SymbolNode === pair.key
+          pair.key.unescaped
+        end
+        return :duplicate unless keys.uniq.size == keys.size
+        return :hash_conversion if keys.empty?
+      elsif args.last.is_a?(Prism::KeywordHashNode)
         return :hash_conversion if params.keywords.empty? && !params.keyword_rest
         args.pop.elements.each do |pair|
           return :dynamic_keyword unless pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode)

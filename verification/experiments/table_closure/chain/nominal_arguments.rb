@@ -21,20 +21,6 @@ module Chain
       routes.uniq.one? ? routes.first : :mixed
     end
 
-    # Only verify the producer's shape. The final positional Hash is not
-    # a new value fact, and its entries are never propagated as arguments.
-    def reviewed_producer(call,key,locations)
-      direct = resolve(call,key,locations)
-      return direct if direct
-      return if call.block || call.attribute_write? || call.safe_navigation? || call.name == :method_missing
-      return if call.receiver && !call.receiver.is_a?(Prism::SelfNode)
-      return unless @modules.dig(key.first.delete_prefix("::"),"class")
-      type = key[1] ? "singleton(#{key.first})" : key.first
-      indexed_target(type,call,locations) do |dest,params|
-        [dest] if positional_shape?(params,call)
-      end
-    end
-
     def reviewed_target(call,path,key,locations)
       return if call.block || call.attribute_write? || call.safe_navigation? ||
         %i[method_missing send public_send __send__ eval].include?(call.name)
@@ -44,7 +30,7 @@ module Chain
       case recv
       when Prism::CallNode
         return if Prism::LocalVariableReadNode === recv.receiver
-        dest, = reviewed_producer(recv,key,locations)
+        dest, = resolve(recv,key,locations)
         return unless dest && method_id(dest) == root
       when Prism::InstanceVariableReadNode
         return if key[1] || @dynamic.include?(key.first) || field(key,recv.name) != root

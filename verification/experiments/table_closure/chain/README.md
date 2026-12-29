@@ -9143,3 +9143,20 @@ followers remained. Two new conditional followers give 1347 total,
 1075 outside actions and 267 currently untyped. No unconditional gain,
 new concrete labels or new signatures (12). Both gains are structural;
 no additional product type comparison was possible. Legacy 1300/1028/262.
+
+### 540 — ordinary application options and ten-round review
+
+Use one opt-in positional hash matcher for app dispatch, reviews and gem
+shape checks. Keep the hash opaque and bind other fixed slots normally.
+The original matcher defaults remain unchanged. Shop covers optional
+and required slots, unknown expansion, keyword rejection and wrong arity.
+Paired replay at 393 retained both sets (399 + 948, 1075 excluding actions,
+267 currently untyped), 12 signatures and unchanged concrete labels.
+Legacy 1300/1028/262.
+
+Rounds 531–540: A rose from 1344 to 1347. Independent blocks in checked
+gem bodies gained one in 533. Verified options-hash receiver producers
+gained two in 539. Net reviews 72 to 69, non-action count +3, currently
+untyped +1. Only one remaining non-memo review has a typed root. The
+other 65 include 38 starting at external results. Shift from call shape
+to proving the types of missing roots shared by several reviews.
