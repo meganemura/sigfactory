@@ -2965,3 +2965,22 @@ chooses directly. Replay the combined witnesses independently.
 Both prefix optima admit a continuation to the 40% goal. The extra 75
 and 29 decisions versus unrestricted thresholds apply to these fixed
 prefixes. Other tied prefixes may have cheaper continuations.
+
+### Preserve the most future followers among tied optima
+
+Run direct_tie.rb with the four pairs. Among maximum-gain selections
+at each budget minimize the number of directly chosen potential
+followers. Union bit masks across residual subproblems so that common
+branch choices count once. Check every primary optimum against the
+original solver. With 1601 candidate targets, a prefix directly choosing
+d of them has an eventual ceiling of 1601 minus d.
+
+| Reviews | Gain at 393 | Minimum direct | Eventual maximum | First 1574 for this prefix |
+| --- | ---: | ---: | ---: | ---: |
+| Individual | 918 | 8 | 1593 | 1698 |
+| Shared | 1019 | 7 | 1594 | 1397 |
+
+Both continuations attain their ceilings. These maxima are exact across
+all first-stage optima. Time to 1574 improves by 54 and 18 decisions
+over the original witnesses. The deadlines are specific to the selected
+prefixes and may improve with other ties.

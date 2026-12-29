@@ -22,10 +22,10 @@ module Chain
       [pending.merge(active), earned.size - active.size]
     end
 
-    def report(shared)
+    def report(shared, strategy: Residual)
       budget = population / 10
       goal = (population * 2).ceildiv(5)
-      solver = Residual.new(ways)
+      solver = strategy.new(ways)
       exact = solver.ranges
       prefix = solver.selected(exact.fetch(budget))
       check(prefix, exact[budget].gain)
@@ -39,7 +39,9 @@ module Chain
         raise "Bad suffix" unless inputs.disjoint?(prefix) && inputs.size <= k
         check(inputs | prefix, curve[k].gain + constant)
       end
-      p shared: shared, prefix: prefix.size, gain: exact[budget].gain, direct: (prefix & ways.keys).size,
+      direct = (prefix & ways.keys).size
+      yield exact, direct, curve.last.gain + constant if block_given?
+      p shared: shared, prefix: prefix.size, gain: exact[budget].gain, direct: direct,
         threshold: threshold && budget + threshold, maximum: curve.last.gain + constant
     end
   end
