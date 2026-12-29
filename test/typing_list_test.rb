@@ -237,6 +237,33 @@ class TypingListTest < Minitest::Test
     end
   end
 
+  def test_receive_without_an_explicit_response_is_a_lead_for_the_reader
+    path = "spec/item_spec.rb"
+    tests = { path => <<~RUBY }
+      allow(item).to receive(:price)
+      expect(@cart.item).to receive(:price).with(1).exactly(2).times
+      expect(item).not_to receive(:price)
+      allow(item).to receive(:price).and_return(1)
+      expect(item).to receive(:price) { 2 }
+      allow(item).to receive(:price).and_call_original
+      expect(item).to receive(dynamic_name)
+      expect(item).to receive(:price).with(1) do
+        2
+      end
+      other.allow(item).to receive(:price)
+      expect(item).to receive(:price).and_raise("missing")
+      allow(item).to receive(:size)
+    RUBY
+    original = TypingList.report(FILES, [RBS], RESULTS)
+    report = TypingList.report(FILES, [RBS], RESULTS, {}, tests)
+    price = report[:files].fetch("lib/item.rb").find { _1[:subject] == "Item#price" }
+    assert_equal [
+      { path:, line: 1, receiver: "item", kind: "receive_without_response" },
+      { path:, line: 2, receiver: "@cart.item", kind: "receive_without_response" }
+    ], price.delete(:possible_replacements)
+    assert_equal original, report
+  end
+
   def test_tests_outside_the_inventory_can_supply_replacement_sites
     Dir.mktmpdir do |dir|
       Dir.chdir(dir) do

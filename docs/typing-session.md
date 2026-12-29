@@ -151,6 +151,11 @@ A test can disprove a signature. Values observed in tests cannot justify it.
 Check `possible_replacements` in the preview or inventory. In Shop, a
 test can define `def @item.price = nil` on a single item. Follow that
 object to the call and check whether the replacement is still active.
+A `receive_without_response` entry flags a call such as
+`expect(cart).to receive(:items)` with no explicit response. Check for
+an earlier stub. If the call can return nil, follow that value to the
+next argument as well as checking the result type.
+
 These sites match by name across the checked Ruby files, including the
 tests added by `check_tests`. Search separately for stubs and dynamic
 definitions even when the field is absent.
