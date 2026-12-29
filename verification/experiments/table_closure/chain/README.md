@@ -686,3 +686,21 @@ without decisions, zero unconditional, 39 more using decisions and
 to the decisions. On comparable derived answers 216 matched and
 27 were narrower Boolean candidates. These checks do not validate
 uncompared answers or discharge the premises.
+
+### Receiver roots after the combined replay
+
+`ruby "$d/chain/receivers.rb" ROOT PROJECT` counts outstanding receiver
+edges, including multiple occurrences at the same target. Of 787 uses
+at 677 targets, only 12 directly identified groups had distinct message
+names. Fields and method results denote possible shared contracts, not
+necessarily the same runtime object. Local assignment groups use the
+write location within one definition.
+
+Of 497 unresolved call expressions serving as receivers, walking inward
+found 205 implicit calls, 147 qualified calls, 111 slots, 15 assignments
+and 19 other expressions. Among implicit roots 25 of 144 families reached
+multiple targets. For qualified roots 20 of 110 did. The maximum fanout
+was five and six respectively. Omitting the enclosing owner inflated the
+qualified maximum to 15. These are lexical review groups only. Constant
+lookup, block self, arguments, overrides and different invocations can
+all invalidate a proposed shared result. No answer is added by grouping.
