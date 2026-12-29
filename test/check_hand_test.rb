@@ -552,9 +552,10 @@ class CheckHandTest < Minitest::Test
       FileUtils.mkdir_p(File.join(root, "test"))
       File.write(File.join(root, path), source)
       claims = Sigfactory::HandLines.claims("sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n")
-      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, claims).first)
-      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, claims).first
-      assert_empty CheckHand.draft_sources(root, root, nil, [path], true, []).first
+      results = CheckHand.stub_claims(claims, {})
+      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, results).first)
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, results).first
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], true, {}).first
     end
   end
 
@@ -612,18 +613,6 @@ class CheckHandTest < Minitest::Test
     end
   end
 
-  def test_a_mocha_expectation_alone_selects_the_test_file
-    Dir.mktmpdir do |root|
-      path = "test/parcel_test.rb"
-      FileUtils.mkdir_p(File.join(root, "test"))
-      source = "Parcel.expects(:label).once.returns(nil)\nParcel.label\n"
-      File.write(File.join(root, path), source)
-      claims = Sigfactory::HandLines.claims("sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n")
-      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, claims).first)
-      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, claims).first
-    end
-  end
-
   def test_a_mocha_replacement_can_conflict_with_two_separate_drafts
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase
@@ -663,6 +652,19 @@ class CheckHandTest < Minitest::Test
     assert_empty review.call("String?", "String?")
     assert_empty review.call("String", "String", calls.take(3))
     assert_empty review.call("String?", "String", calls.reject { _1["method_name"] == "render" })
+  end
+
+  def test_a_mocha_expectation_alone_selects_the_test_file
+    Dir.mktmpdir do |root|
+      path = "test/parcel_test.rb"
+      FileUtils.mkdir_p(File.join(root, "test"))
+      source = "Parcel.expects(:label).once.returns(nil)\nParcel.label\n"
+      File.write(File.join(root, path), source)
+      claims = Sigfactory::HandLines.claims("sig/parcel.rbs" => "class Parcel\n  def self.label: () -> String\nend\n")
+      results = CheckHand.stub_claims(claims, {})
+      assert_equal({ path => source }, CheckHand.draft_sources(root, root, nil, [path], true, results).first)
+      assert_empty CheckHand.draft_sources(root, root, nil, [path], false, results).first
+    end
   end
 
   def test_a_mocha_stub_needs_both_declarations_and_an_immediate_read
@@ -1941,5 +1943,75 @@ class CheckHandTest < Minitest::Test
         refute File.exist?(".sigfactory")
       end
     end
+  end
+
+  def test_optional_stub_parameters_leave_room_for_the_required_suffix
+    hand = { "hand.rbs" => "class Parcel\n  def self.label: (?Integer, ?String, String?, Symbol, tag: String) -> String\nend\n" }
+    trailing = {}
+    CheckHand.draft_names(hand, trailing)
+    claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), trailing)
+    parameter = lambda do |position, args|
+      call = Prism.parse("Parcel.label(#{args}, tag: 'paid')").value.statements.body.first
+      CheckHand.stub_parameter(claims, "::Parcel.label", position, call)&.type
+    end
+    assert_nil parameter.call(0, "source")
+    assert_equal "String?", parameter.call(0, "source, :box")
+    assert_equal "Integer", parameter.call(0, "source, nil, :box")
+    assert_equal "String?", parameter.call(1, "1, source, :box")
+    assert_equal "String", parameter.call(1, "1, source, nil, :box")
+    assert_equal "Symbol", parameter.call(3, "1, 'item', nil, source")
+  end
+
+  def test_keyword_syntax_can_supply_a_positional_hash_after_an_optional_argument
+    hand = { "hand.rbs" => "class Parcel\n  def self.label: (?String?, Hash[Symbol, String]) -> String\nend\n" }
+    trailing = {}
+    CheckHand.draft_names(hand, trailing)
+    claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), trailing)
+    call = Prism.parse("Parcel.label(source, tag: 'paid')").value.statements.body.first
+    _, position = CheckHand.stub_argument(call)
+    assert_equal "String?", CheckHand.stub_parameter(claims, "::Parcel.label", position, call)&.type
+    assert_equal "Hash[Symbol, String]", CheckHand.stub_parameter(claims, "::Parcel.label", 1, call)&.type
+  end
+
+  def test_test_arities_leave_the_mirrored_app_signature_intact
+    Dir.mktmpdir do |root|
+      Dir.mktmpdir do |dir|
+        path = "sig/hand/parcel.rbs"
+        draft = "class Parcel\n  def self.label: (?Integer, String) -> String\nend\n"
+        FileUtils.mkdir_p(File.join(root, "sig/hand"))
+        File.write(File.join(root, path), draft)
+        hand = { path => draft }
+        CheckHand.mirror(root, dir, hand)
+        copy = File.join(dir, path)
+        assert_equal draft, File.read(copy)
+        CheckHand.with_test_arities(dir, hand) do |expanded|
+          assert expanded
+          assert_includes File.read(copy), "(String) -> String | (Integer, String) -> String"
+          assert_equal draft, File.read(File.join(root, path))
+        end
+        assert_equal draft, File.read(copy)
+      end
+    end
+  end
+
+  def test_fixed_arities_keep_required_suffixes_and_keywords_in_the_copy
+    draft = <<~RBS
+      class Parcel
+        @name: String?
+        def self.label: (Integer, ?Symbol, ?bool, String, tag: String) -> String
+        def self.rest: (?Integer, *String, String) -> String
+        def self.simple: (String, ?Integer) -> String
+      end
+    RBS
+    original = draft.dup
+    copy = CheckHand.fixed_arities("hand.rbs", draft)
+    assert_equal original, draft
+    assert_equal draft.lines.drop(3), copy.lines.drop(3)
+    assert_equal draft.lines[1], copy.lines[1]
+    member = RBS::Parser.parse_signature(copy).last.first.members.fetch(1)
+    assert_equal ["(Integer, String, tag: String) -> String",
+                  "(Integer, Symbol, String, tag: String) -> String",
+                  "(Integer, Symbol, bool, String, tag: String) -> String"],
+                 member.overloads.map { _1.method_type.to_s }
   end
 end

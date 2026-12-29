@@ -1,0 +1,1 @@
+- Check stub results against optional and trailing required arguments in tests while preserving the original draft for app method bodies.

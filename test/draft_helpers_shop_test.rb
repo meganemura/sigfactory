@@ -625,6 +625,42 @@ class DraftHelpersShopTest < Minitest::Test
         assert_equal 1, saved.size, saved.join
         assert_match(/parcel_probe_spec\.rb:6: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label/, saved.first)
         assert_empty check.call("String?")
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "supplies the optional argument" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.pair("order", ParcelSource.label, "paid")
+            end
+            it "omits the optional argument" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.pair("order", ParcelSource.label)
+            end
+          end
+        RUBY
+        supplied = check.call("String", "String, ?String, String?")
+        assert_equal 1, supplied.size, supplied.join
+        assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe\.pair.*nil/, supplied.first)
+        omitted = check.call("String", "String, ?String?, String")
+        assert_equal 1, omitted.size, omitted.join
+        assert_match(/parcel_probe_spec\.rb:9: Review ::ParcelProbe\.pair.*nil/, omitted.first)
+        assert_empty check.call("String", "String, ?String?, String?")
+        File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
+        listed = check.call("String", "String, ?String?, String").grep(/^spec\//)
+        assert_equal omitted, listed
+        File.write("spec/parcel_probe_spec.rb", <<~RUBY)
+          require "rails_helper"
+          RSpec.describe ParcelProbe do
+            it "passes a positional hash after the replacement" do
+              allow(ParcelSource).to receive(:label).and_return(nil)
+              ParcelProbe.pair("order", ParcelSource.label, tag: "paid")
+            end
+          end
+        RUBY
+        assert_empty check.call("String", "String, ?String?, Hash[Symbol, String]")
+        conflicts = check.call("String", "String, ?String, Hash[Symbol, String]")
+        assert_equal 1, conflicts.size, conflicts.join
+        assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe\.pair.*nil/, conflicts.first)
         assert_equal generated, File.binread("sig/sigfactory/parcel_probe.rbs")
       end
     end
