@@ -1424,12 +1424,22 @@ module CheckHand
 
   # A union rules out the literal only when every arm does. Leave aliases,
   # interfaces and unknown classes to the checker.
-  def excludes_stub?(type, actual)
+  def excludes_stub?(type, actual, value)
     case type
     when RBS::Types::Union
-      type.types.all? { excludes_stub?(_1, actual) }
+      type.types.all? { excludes_stub?(_1, actual, value) }
     when RBS::Types::Optional
-      actual != "nil" && excludes_stub?(type.type, actual)
+      actual != "nil" && excludes_stub?(type.type, actual, value)
+    when RBS::Types::Literal
+      case value
+      when Prism::SymbolNode
+        !type.literal.is_a?(Symbol) || type.literal.to_s != value.unescaped
+      when Prism::StringNode then type.literal != value.unescaped
+      when Prism::IntegerNode then type.literal != value.value
+      when Prism::TrueNode then type.literal != true
+      when Prism::FalseNode then type.literal != false
+      else true
+      end
     when RBS::Types::Bases::Nil
       actual != "nil"
     when RBS::Types::Bases::Bool
@@ -1617,7 +1627,7 @@ module CheckHand
     calls.each_with_index do |call, index|
       value = values.fetch(index)
       actual = stub_value(value)
-      next unless actual && excludes_stub?(type, actual)
+      next unless actual && excludes_stub?(type, actual, value)
 
       if consumer
         return "#{path}:#{argument.location.start_line}: Review #{destination}. The stub on line #{value.location.start_line} passes #{actual} from #{key}, but #{claim.path}:#{claim.line} requires #{claim.type}."
@@ -1627,13 +1637,32 @@ module CheckHand
     nil
   end
 
+  # A filtered hook only skips some examples. Require a plain before
+  # hook whose first statement skips every example in this group.
+  def skips_examples?(hook)
+    return false unless hook.name == :before && !hook.receiver && hook.block.is_a?(Prism::BlockNode)
+    args = hook.arguments&.arguments || []
+    unless args.empty?
+      return false unless args.one? && args.first.is_a?(Prism::SymbolNode) && %w[each example].include?(args.first.unescaped)
+    end
+
+    body = hook.block.body
+    return false unless body.is_a?(Prism::StatementsNode)
+
+    first = body.body.first
+    first.is_a?(Prism::CallNode) && first.name == :skip && !first.receiver && !first.block
+  end
+
   # Follow only literal nested groups. An example declared in a hook or
   # passed to a shared example can reach a different set of replacements.
   def stub_examples(group)
     block = group.block
     return [] unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
 
-    block.body.body.grep(Prism::CallNode).flat_map do |node|
+    calls = block.body.body.grep(Prism::CallNode)
+    return [] if calls.any? { skips_examples?(_1) }
+
+    calls.flat_map do |node|
       next [] if node.receiver
       next [node] if %i[it example specify].include?(node.name)
       next [] unless %i[context describe].include?(node.name) && Sigfactory::Specs.opening(node)
