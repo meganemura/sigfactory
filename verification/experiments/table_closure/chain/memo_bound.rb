@@ -15,6 +15,13 @@ module Chain
           counts[:all] += memo.size
           counts[:paid] += (paid & memo).size
           counts[:extra] += ((model.close(paid | memo) - model.close(paid)) & targets).size
+          fields = targets.select { |key| key.start_with?("v:") && kinds[key] == :complex_store }.to_set
+          old = model.close(paid)
+          {fields: fields, both: fields | memo}.each do |label,grant|
+            gain = (model.close(paid | grant) - old) & targets
+            counts[label] += gain.size
+            counts[[label,:downstream]] += (gain - grant).size
+          end
         end
       end
       p counts

@@ -4935,3 +4935,19 @@ all 39 outright, even without a field contract. Closure adds 36
 targets and no further consumers. Thus explaining the expression
 result alone cannot reach 40 at fixed decisions. This differs from
 also resolving the field itself. Defer this direction.
+
+### 230. Retrospective on memo results and field coverage
+
+Run memo_bound.rb with both grants. Supplying every complex-store
+field gives 62 additional targets, including one downstream. Granting
+both the fields and memo results gives 98, still only one downstream.
+The two gains add exactly at fixed decisions. There is no further
+interaction here. This overcounts any proof limited to the 29 pairs.
+
+Ten passes left the score unchanged. Owner-level assumptions still
+need at least 739 waived checks under the retained review model.
+Stop studying memoization. Next ask which shared producer contracts
+can remove several independent blockers on the same normal result,
+including direct stops and review obligations together. Start with
+the 249 overlapping targets and distinguish evidence concerning the
+same expression from unrelated branches or arguments.
