@@ -6846,3 +6846,23 @@ inputs across paths for 10/9/7 targets. Each supports only itself. The
 original candidate map is identical in both runs. No checks installed.
 Defer conversion checks. Next measure the ceiling for guarded terminal
 outputs with independent anchors, avoiding any receiver-to-result copying.
+
+### 385 — Independent anchors on terminal rows
+
+Inspect 889 rows with nonempty path requests (excluding memo-only checks),
+677 with private path checks and 284 with later private checks. Keep
+GuardTable's independent literal or transfer anchors. Remove any target
+requiring a guard outside the tested subset, even at joins. Figures below
+are logical guard candidates, supported rows and supported rows outside
+the fixed paid closure. This is a subset of existing B support.
+
+| Scope | All candidates | Exclude nil-only | Single-exit built-ins |
+| --- | --- | --- | --- |
+| All path terminals | 159/174/138 | 77/80/70 | 32/31/31 |
+| Private | 131/127/127 | 62/59/59 | 28/25/25 |
+| Later private | 46/45/45 | 34/33/33 | 15/14/14 |
+
+The 70 outside are 70 excluding action returns and 29 currently untyped.
+The narrower 31 are 31 and nine. These hypotheses can reject legitimate
+values. No checks installed or credited. Next inspect the 70 for placement
+and contradictory exit evidence across all producer kinds.
