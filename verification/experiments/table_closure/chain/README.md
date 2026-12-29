@@ -1480,3 +1480,24 @@ follower. Each required field occurs directly on a target, dropping
 any one from the full seed set loses an answer and the reported subset
 suffices. Insert.requirement states the input obligation. The probes
 do not justify any label or establish a global minimum.
+
+### Sharing an optional field contract across descendants
+
+Run chain/lineage.rb with source and generated project roots. For fields
+without a visible store collect same-named writes in the recorded instance
+ancestry. Group by the full set of writer slots, keeping every input.
+Among 17 fields with no visible store, 15 have ancestor candidates.
+One group in one project has 13 fields and two writer slots. Four fields
+are new to the expanded graph. These slots represent a common contract
+on separate objects, not a single shared mutable location.
+
+Both writer reference labels are identical optional unions. Freeze them
+as two hypotheses. A synthetic label tests reach, then a separate pass
+requires every input to carry the entire contract by identity, with no
+literal, barrier or message transfer. Excluding intermediate fields,
+eight slots pass on the original graph and 25 on the expanded graph
+(24 parameters and one further field, 18 interfaces and seven untyped).
+Removing either hypothesis loses all 25. The two-input minimum is only
+for this fixed pair. Lineage.transport permits an initial nil and
+preserves the optional bound. It requires all actual writes and transfers
+to be covered. No signature is validated or narrowed by this result.
