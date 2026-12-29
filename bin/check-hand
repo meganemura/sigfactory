@@ -1829,6 +1829,8 @@ module CheckHand
       return false unless args&.one?
       call = args.first
     end
+    # Ruby evaluates the receiver first. Do not follow arguments or blocks.
+    call = call.receiver while call.is_a?(Prism::CallNode) && call.receiver.is_a?(Prism::CallNode)
     return false unless call.is_a?(Prism::CallNode) && call.name.to_s == name && !call.arguments && !call.block
     return false if call.receiver && !call.receiver.is_a?(Prism::SelfNode)
 

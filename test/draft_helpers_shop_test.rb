@@ -26,6 +26,13 @@ class DraftHelpersShopTest < Minitest::Test
             def explicit_label
               return self.label
             end
+            def rendered
+              label.to_s.strip
+            end
+            def delayed
+              to_s
+              label.to_s.strip
+            end
             def optional_label
               label if false
             end
@@ -76,6 +83,16 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:status).and_return(status)
               ParcelProbe.status
             end
+            it "reads the receiver before calling its methods" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return(nil)
+              parcel.rendered
+            end
+            it "runs other code before the receiver" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return(nil)
+              parcel.delayed
+            end
           end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
@@ -89,9 +106,10 @@ class DraftHelpersShopTest < Minitest::Test
         end
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 3, findings.size, findings.join
+        assert_equal 4, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe#label.*nil.*String/, findings[1])
-        assert_match(/parcel_probe_spec\.rb:30: Review ::ParcelProbe\.status.*nil.*String/, findings.last)
+        assert_match(/parcel_probe_spec\.rb:30: Review ::ParcelProbe\.status.*nil.*String/, findings[2])
+        assert_match(/parcel_probe_spec\.rb:46: Review ::ParcelProbe#label.*nil.*String/, findings.last)
         assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe#label.*nil.*String/, findings.first)
       end
     end
