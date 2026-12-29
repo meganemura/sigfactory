@@ -7497,3 +7497,21 @@ parameter shape: 37 required positional, three optional positional
 and three optional keyword. No new credit or guard. Defer the 33.
 Next test independent binding of those 43 without treating captured
 values as ordinary inputs or assuming every call omits optionals.
+
+### 419 — Fixed arguments alongside captures
+
+Run sibling_binding.rb with the entry_dispatch arguments. Map ordinary
+positionals and explicit keyword pairs separately from captured
+surplus. Keep omission distinct from an explicit nil. Reject splats,
+forwarding arguments, post parameters, dynamic keywords and uncertain
+keyword-to-hash conversion. A mapping is conditional on normal entry.
+
+Of 43/43/18 open siblings, 27/27/8 have no named call in indexed
+bodies and 4/4/1 have no accepted layout. Of 12/12/9 with a layout,
+two have only omissions and two have unknown receivers with unknown
+actuals. Seven have a recorded location match but unknown actuals.
+One has a matched string, another unresolved lookup and a symbol
+sent to a different implementation. No complete caller evidence or
+new credit. Defer this route below 40. Next quantify how many of
+the 818 parameters could even receive explicit argument evidence in
+indexed bodies, across all layouts supported by either binder.
