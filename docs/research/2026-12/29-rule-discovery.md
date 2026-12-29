@@ -118,3 +118,19 @@ Run `sh verification/experiments/rulefinder/query_check.sh` and `ruby verificati
 Of 425 inputs, 38 change tag. A matching product followed by a matching foreign object changes row to foreign for the scalar form and rows to mixed at limit one. Nevertheless both full tables have the same 14 distinct rows and 18 rules. Pick one concrete input per minimum first row. Group choices within each row by the last outcome. Of 16 distinct assignments, only four recover all rules. Eight produce five unsound rules each, two produce seven each and two produce ten each. These assignments have unequal multiplicities. The first-enumerated representatives lose the untyped-source row and rows outcomes. Across assignments zero, one or two added rows restore the table of rules.
 
 Lean shows that classifying the last element or the suffix obtained by dropping length minus limit agrees with classifying a reversed list at the front. This transfers all 18 Run implications under the filter and actual suffix contracts, independent of the finite enumeration. This proves tag equality under reversal, not array order equality. Four Shop checks passed. Like where-first, where-last is absent as a pair from the explicit chain baseline although last on arrays is known. Counts (a) 1, (b) 7, (c) 7, (d) unmeasured. Can representative selection avoid the observed losses without looking at last outcomes?
+
+## 11. Can twelve examples both transfer and detect a wrong end?
+
+Repeat the round 10 shell check. Keep the grammar fixed. Score representatives using source, filtered tags and limit before evaluating last. This is a retrospective design after inspecting transfer failures. Compare all possible last-tag assignments among tied choices. Also count differing tags in the first tie break as a test of replacing last by first.
+
+| Selection | Exact assignments / possible | Differences in chosen twelve |
+|---|---:|---:|
+| Enumeration | 4/16 | 2 |
+| Shortest source | 1/4 | 2 |
+| Shortest filtered list | 1/1 | 0 |
+| Most distinct tags | 4/16 | 3 |
+| Different ends then shortest filtered | 1/2 | 3 |
+| Also minimize limit | 1/1 | 4 |
+| Also ignore ends at zero | 1/1 | 4 |
+
+A mixed two-item input with a limit covering both ends cannot distinguish the ends. Favoring the smaller limit resolves this tie. At zero, favoring distinct ends can leave an unpaired input without changing the result. Ignoring the ends at zero gives a canonical sample closed under reversal of filtered tags at fixed typing and limit. Ruby checks closure and equal observation tallies. Lean transfer_closed proves that closure suffices for equal observation multisets for arbitrary sample lengths. It does not establish that every tie break is closed or that closure is necessary. Counts (a) 1, (b) 7, (c) 7, (d) unmeasured. Next, test transfer to an index consumer where zero names the first position and an out-of-range index yields nil.

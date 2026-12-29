@@ -16,3 +16,4 @@ lean "$tmp/All.lean"
 ruby transfer.rb
 cat "$tmp/All.lean" Last.txt > "$tmp/Query.lean"
 lean "$tmp/Query.lean"
+ruby representatives.rb

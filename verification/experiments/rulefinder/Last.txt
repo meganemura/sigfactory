@@ -37,3 +37,21 @@ theorem last_bridge {V : Type} (source : List V) (keep belongs : V → Bool)
   simpa only [List.isEmpty_reverse, reverse_result] using bridge xs.reverse n t preserve
 
 #print axioms last_bridge
+
+-- Reversal-closed samples preserve the full multiset of labelled cases.
+abbrev Case := Bool × List Bool × Option Nat
+
+def flipCase (c : Case) : Case := (c.1, c.2.1.reverse, c.2.2)
+
+def observe (op : List Bool → Option Nat → Tag) (c : Case) :=
+  (c.1, !c.2.1.isEmpty, c.2.2.isNone, c.2.2 == some 0, op c.2.1 c.2.2)
+
+theorem transfer_closed (cs : List Case) (closed : (cs.map flipCase).Perm cs) :
+    (cs.map (observe suffix)).Perm (cs.map (observe classify)) := by
+  have eq : observe suffix = observe classify ∘ flipCase := by
+    funext c
+    simp [observe, flipCase, reverse_result]
+  rw [eq, ← List.map_map]
+  exact closed.map _
+
+#print axioms transfer_closed
