@@ -42,6 +42,7 @@ module Chain
             mapping[e] = [kind, owner, arity, dest.last]
           end
         end
+        return yield(ext, modules, graph, missing, original, mapping) if block_given?
         [graph, missing, original, mapping]
       end
     end

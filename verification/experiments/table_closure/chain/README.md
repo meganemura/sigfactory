@@ -2364,3 +2364,20 @@ another 2,236 are needed. Seven categories miss by 31. Eight clear
 this necessary threshold only in the relaxation. This is a bound on
 category coverage in the current representation, not on the number of
 implementation changes or the sufficiency of any rule.
+
+### Decisions that make receiver expressions available
+
+Run chain/receiver_budget.rb on the four pairs. Restrict to the 889
+targets with only receiver stops. Require all blocked receivers for
+each target, using the existing slot equations and supported local
+substitutions. Exclude a target when directly selected. This measures
+symbolic inputs for later dispatch checks, not resolved methods or
+typed results. Other producers of the target may still be unknown.
+
+Ten have decision-free receivers. Of the remainder, 727 have at least
+one unmapped receiver, five lack a non-self proof and 147 are individually
+reachable, including 71 untyped. One field makes four untyped targets
+ready. At ten decisions the optimum is 23 versus 22 greedy. At 42 it
+is 59 versus 56, with 15 to 43 untyped across optima. The maximum joint
+gain is 139 at 125 decisions because selected targets cannot also earn
+credit. Independent replay matched each of the 126 budget witnesses.
