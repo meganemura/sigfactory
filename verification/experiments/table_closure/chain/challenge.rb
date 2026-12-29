@@ -56,6 +56,7 @@ module Chain
                      else
                        :other
                      end
+            yield id, status, expr, caller if block_given?
             rows << [id, status, expr&.type, status == :same_field ? slot : nil]
           end
         end
@@ -124,7 +125,7 @@ module Chain
           [id, templates.sum { _1.scan(Challenge.pattern(key)).size }]
         end
         extras = hits.select { |_, n| n.positive? }.keys
-        yield rows, hits, expected if block_given?
+        yield rows, hits, expected, fields if block_given?
         blocked = others | extras
         retained = targets - blocked
         loop do

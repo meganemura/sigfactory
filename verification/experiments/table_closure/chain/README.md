@@ -1534,3 +1534,16 @@ allows copying the bounded value or leaving an absent field, provided
 the value remains stable until read. ViewInputs.nameOnly shows why
 matching names alone fail. Keep all six holds until those obligations
 are covered. Even discharging them would leave two Ruby-side holds.
+
+### Following omitted inputs
+
+Run chain/alternate.rb with the same roots. One callback argument has
+a matching direct belongs_to declaration and first recorded generated
+association reader. Its result requires a separate bound. The other
+argument reads an enclosing required formal with matching lexical depth
+and no detected rebinding. One Ruby call supplies a field in the shared
+group. Two template calls supply same-named fields. The callback
+classification uses a lexical class name and assumes the validation
+receiver and generated method identity. Neither classification proves
+coverage. Alternate.join isolates the missing callback obligation and
+Alternate.captured requires a stable binding. All seven holds remain.
