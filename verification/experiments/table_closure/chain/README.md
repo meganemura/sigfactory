@@ -1063,3 +1063,27 @@ The endpoints differ by 454 checks for 89 decisions. The cheapest
 plan can mix both approaches. Trade.replace proves substitution by a
 finite proof at the same label and Trade.prune proves the additive
 dominance step. Exhaustive synthetic comparisons test the optimizer.
+
+### Reverse constraints at the retained frontier
+
+Run `ruby "$d/chain/backflow.rb" ROOT PROJECT`. Follow direct value
+sources backward, stopping at known labels. Deduplicate paths by
+origin and exclude dynamic message edges. Among 2,850 open slots
+only one is upstream of the current answers. Supplying the two other
+simple references reaches three in reverse and none extra forward.
+Within the open graph 390 slots have downstream consumers and 64 have
+multiple consumers. This count ignores whether the consumers are known.
+
+Treating all 849 remaining typed references as hypothetical boundaries
+reaches five open inputs with no convergence. Also including interfaces
+gives 1,241 boundaries and reaches 41 inputs. Nine have multiple origins,
+eight with distinct recorded labels. These counts use no parsing of
+complex labels and imply no valid reverse type. Of the nine, five
+are fields and one a method result. The three parameters involve case
+arms, short-circuit evaluation or a branch plus indirect calls.
+The syntax markers describe possible gates, not execution coverage.
+
+Backflow.pull requires a same-value witness for each active use.
+Backflow.branches permits a union of intersections across alternative
+paths. Backflow.exclusive refutes intersecting every possible use.
+This probe adds no label and leaves all review counts unchanged.
