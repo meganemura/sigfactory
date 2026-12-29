@@ -6481,3 +6481,13 @@ and 11 other. A delegate line occurs for 61/59/21 targets, including
 36 for which all unmatched entries are on delegate lines. This does
 not establish that the declaration generates the requested method.
 No credit.
+
+### 357. Literal delegate targets at competing positions
+
+Run multiple_delegates.rb with the same tuples. Of 28 app/position/name
+entries on delegate lines, 14 list the requested spelling and use a
+literal method-like target with no enabled allow_nil or prefix. These
+touch 43/42/15 targets. The other 14 lack a matching literal method
+argument and touch 18/17/6. A dynamic list can still include the name.
+No field or constant receiver was established. The 43 still need the
+reader result, delegated dispatch and competing alternatives. No credit.
