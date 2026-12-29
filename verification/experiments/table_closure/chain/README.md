@@ -5300,3 +5300,15 @@ type and a local leak. Of 45 additions, 14 reproduce with slots alone
 overlap. 44 have local leaks. The remaining downstream result needs
 a union. Defer sole symbols (35 below 40), without assuming a symbol
 can be translated to a class test.
+
+### 255. Shared guard boundaries
+
+Run guard_boundaries.rb on the original single nominal candidate table.
+Assume one check on each method's normal completion (including early
+returns) and one at each parameter entry after binding. Exceptions
+must propagate unchanged. 439 result inputs reduce to 356 boundaries,
+33 parameter inputs to 23. Keep 53 field inputs separate because a
+read may intervene between writes. Thus 525 input obligations become
+432 in this placement model, versus 408 ideal logical slots. These
+are graph inputs, not distinct syntax positions. 59 method/parameter
+slots merge inputs, 34 of them nil-only. No wrapper or guard installed.
