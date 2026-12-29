@@ -395,6 +395,65 @@ class DraftHelpersShopTest < Minitest::Test
               allow(ParcelProbe).to receive(:label).and_return("paid")
               result = ParcelProbe.label
             end
+            it "uses the first of two results" do
+              allow(ParcelProbe).to receive(:label).and_return(nil, "sent")
+              ParcelProbe.label
+            end
+            it "reads two consecutive results" do
+              allow(ParcelProbe).to receive(:label).and_return("sent", nil)
+              ParcelProbe.label
+              ParcelProbe.label
+            end
+            it "never reads the second value" do
+              allow(ParcelProbe).to receive(:label).and_return("sent", nil)
+              ParcelProbe.label
+            end
+            it "replaces the stub before the second call" do
+              allow(ParcelProbe).to receive(:label).and_return("sent", nil)
+              ParcelProbe.label
+              allow(ParcelProbe).to receive(:label).and_return("sent")
+              ParcelProbe.label
+            end
+            it "expects a message and sets its result" do
+              expect(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+            it "expects a matching result" do
+              expect(ParcelProbe).to receive(:label).and_return("sent")
+              ParcelProbe.label
+            end
+            it "expects a message with no draft" do
+              expect(ParcelProbe).to receive(:other).and_return(nil)
+              ParcelProbe.other
+            end
+            it "returns a literal list" do
+              allow(ParcelProbe).to receive(:label).and_return(["sent"])
+              ParcelProbe.label
+            end
+            it "returns a literal mapping" do
+              allow(ParcelProbe).to receive(:label).and_return({ sent: 1 })
+              ParcelProbe.label
+            end
+            it "builds an element by calling a method" do
+              allow(ParcelProbe).to receive(:label).and_return([ParcelProbe.other])
+              ParcelProbe.label
+            end
+            specify "a missing label" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+            example do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+            xit "does not run a skipped example" do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
+            it "uses skip metadata", skip: true do
+              allow(ParcelProbe).to receive(:label).and_return(nil)
+              ParcelProbe.label
+            end
           end
           RSpec.describe ParcelProbe do
             it "has skipped metadata", skip: true do
@@ -437,7 +496,7 @@ class DraftHelpersShopTest < Minitest::Test
           out.string.lines.grep(/parcel_probe_spec\.rb/)
         end
         findings = check.call("String")
-        assert_equal 8, findings.size, findings.join
+        assert_equal 15, findings.size, findings.join
         assert_match(/parcel_probe_spec\.rb:4: Review ::ParcelProbe\.label.*nil.*String/, findings.first)
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String/, findings[1])
         assert_match(/parcel_probe_spec\.rb:12: Review ::ParcelProbe\.label.*nil/, findings[2])
@@ -446,10 +505,17 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:38: Review ::ParcelProbe\.label.*nil/, findings[5])
         assert_match(/parcel_probe_spec\.rb:43: Review ::ParcelProbe\.label.*nil/, findings[6])
         assert_match(/parcel_probe_spec\.rb:72: Review ::ParcelProbe\.label.*nil/, findings[7])
+        assert_match(/parcel_probe_spec\.rb:86: Review ::ParcelProbe\.label.*nil.*line 87,/, findings[8])
+        assert_match(/parcel_probe_spec\.rb:90: Review ::ParcelProbe\.label.*nil.*line 92,/, findings[9])
+        assert_match(/parcel_probe_spec\.rb:105: Review ::ParcelProbe\.label.*nil.*line 106,/, findings[10])
+        assert_match(/parcel_probe_spec\.rb:117: Review ::ParcelProbe\.label.*Array.*String/, findings[11])
+        assert_match(/parcel_probe_spec\.rb:121: Review ::ParcelProbe\.label.*Hash.*String/, findings[12])
+        assert_match(/parcel_probe_spec\.rb:129: Review ::ParcelProbe\.label.*nil/, findings[13])
+        assert_match(/parcel_probe_spec\.rb:133: Review ::ParcelProbe\.label.*nil/, findings[14])
         optional = check.call("String?")
-        assert_equal 1, optional.size, optional.join
+        assert_equal 3, optional.size, optional.join
         assert_match(/parcel_probe_spec\.rb:8: Review ::ParcelProbe\.label.*bool.*String\?/, optional.first)
-        assert_empty check.call("(String | bool | nil)")
+        assert_empty check.call("(String | bool | nil | Array[String] | Hash[Symbol, Integer])")
         assert_empty check.call("untyped")
         File.write("Steepfile", "target :app do\n  signature 'sig'\n  check 'app', 'spec'\nend\n")
         assert_equal findings, check.call("String")

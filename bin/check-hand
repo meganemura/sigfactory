@@ -1355,7 +1355,7 @@ module CheckHand
       actual != "bool"
     when RBS::Types::ClassInstance
       name = type.name.to_s.delete_prefix("::")
-      %w[String Integer Symbol Float Array].include?(name) && actual != name
+      %w[String Integer Symbol Float Array Hash].include?(name) && actual != name
     else
       false
     end
@@ -1366,6 +1366,23 @@ module CheckHand
     when Prism::StringNode then !node.slice.start_with?("<<")
     when Prism::SymbolNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode then true
     else false
+    end
+  end
+
+  # Only compare the outer class. A matching collection says nothing
+  # about its element types. Do not follow splats or computed elements.
+  def stub_value(node)
+    case node
+    when Prism::NilNode then "nil"
+    when Prism::TrueNode, Prism::FalseNode then "bool"
+    when Prism::StringNode then "String"
+    when Prism::IntegerNode then "Integer"
+    when Prism::SymbolNode then "Symbol"
+    when Prism::FloatNode then "Float"
+    when Prism::ArrayNode
+      "Array" if node.elements.all? { stub_literal?(_1) }
+    when Prism::HashNode
+      "Hash" if node.elements.all? { _1.is_a?(Prism::AssocNode) && stub_literal?(_1.key) && stub_literal?(_1.value) }
     end
   end
 
@@ -1382,7 +1399,7 @@ module CheckHand
 
   # Only the immediate send in the same example. A second stub, an
   # intervening call or a conditional could change what it returns.
-  def stub_review(path, setup, read, claims, sites, local = nil)
+  def stub_review(path, setup, read, claims, sites, local, following)
     return unless read.is_a?(Prism::CallNode) && !read.block && !read.safe_navigation?
     target = read.receiver
     if local
@@ -1399,24 +1416,27 @@ module CheckHand
     key = "::#{owner}#{local ? "#" : "."}#{read.name}"
     claim = claims[key] or return
     return unless setup.is_a?(Prism::CallNode) && setup.name == :to && !setup.block && !setup.safe_navigation?
-    allow = setup.receiver
-    return unless allow.is_a?(Prism::CallNode) && allow.name == :allow && !allow.receiver && !allow.block &&
-                  allow.arguments&.arguments&.map(&:slice) == [target.slice]
+    entry = setup.receiver
+    return unless entry.is_a?(Prism::CallNode) && %i[allow expect].include?(entry.name) && !entry.receiver && !entry.block &&
+                  entry.arguments&.arguments&.map(&:slice) == [target.slice]
     args = setup.arguments&.arguments
     return unless args&.one?
     action = args.first
     return unless action.is_a?(Prism::CallNode) && action.name == :and_return && !action.block && !action.safe_navigation?
     values = action.arguments&.arguments
-    return unless values&.one?
-    actual = case values.first
-             when Prism::NilNode then "nil"
-             when Prism::TrueNode, Prism::FalseNode then "bool"
-             when Prism::StringNode then "String"
-             when Prism::IntegerNode then "Integer"
-             when Prism::SymbolNode then "Symbol"
-             when Prism::FloatNode then "Float"
-             end
-    return unless actual && excludes_stub?(RBS::Parser.parse_type(claim.type), actual)
+    return unless values && !values.empty?
+    # A sequence advances only across consecutive identical sends.
+    # Never report an unused later value or evaluate a dynamic argument.
+    calls = [read]
+    if values.size > 1
+      return unless values.all? { stub_value(_1) }
+
+      following.take(values.size - 1).each do |other|
+        break unless other.is_a?(Prism::CallNode) && other.slice == read.slice
+
+        calls << other
+      end
+    end
     # Evaluating an argument could install a different stub. Only accept
     # simple literals, and require the same ones for a constrained stub.
     given = read.arguments&.arguments || []
@@ -1432,15 +1452,24 @@ module CheckHand
     return unless receive.is_a?(Prism::CallNode) && receive.name == :receive && !receive.receiver && !receive.block
     names = receive.arguments&.arguments
     return unless names&.one? && names.first.is_a?(Prism::SymbolNode) && names.first.unescaped == read.name.to_s
-    [allow, receive, read].each do |node|
+    declaration = entry.name == :allow ? "::RSpec::Mocks::ExampleMethods#allow" : "::RSpec::Matchers#expect"
+    required = [[entry, declaration], [receive, "::RSpec::Mocks::ExampleMethods#receive"]]
+    (required + calls.map { |call| [call, key] }).each do |node, expected|
       loc = node.location
       rows = sites[[loc.start_line, loc.start_character_column, node.name.to_s]]
       return unless rows&.one?
       row = rows.first
-      expected = node == read ? key : "::RSpec::Mocks::ExampleMethods##{node.name}"
       return unless row["kind"] == "typed" && row["method_decls"] == [expected]
     end
-    "#{path}:#{values.first.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{read.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+    type = RBS::Parser.parse_type(claim.type)
+    calls.each_with_index do |call, index|
+      value = values.fetch(index)
+      actual = stub_value(value)
+      next unless actual && excludes_stub?(type, actual)
+
+      return "#{path}:#{value.location.start_line}: Review #{key}. The stub returns #{actual} before the call on line #{call.location.start_line}, but #{claim.path}:#{claim.line} promises #{claim.type}."
+    end
+    nil
   end
 
   # Follow only literal nested groups. An example declared in a hook or
@@ -1451,7 +1480,7 @@ module CheckHand
 
     block.body.body.grep(Prism::CallNode).flat_map do |node|
       next [] if node.receiver
-      next [node] if node.name == :it
+      next [node] if %i[it example specify].include?(node.name)
       next [] unless %i[context describe].include?(node.name) && Sigfactory::Specs.opening(node)
       args = node.arguments&.arguments
       next [] unless args&.one? && args.first.is_a?(Prism::StringNode)
@@ -1474,18 +1503,18 @@ module CheckHand
       stub_examples(group).filter_map do |example|
         next unless example.block.is_a?(Prism::BlockNode)
         args = example.arguments&.arguments
-        next unless args&.one? && args.first.is_a?(Prism::StringNode)
+        next if args && !(args.one? && args.first.is_a?(Prism::StringNode))
         next if example.block.parameters
 
         statements = example.block.body
         next unless statements.is_a?(Prism::StatementsNode)
         body = statements.body
         local = body.first if body.first.is_a?(Prism::LocalVariableWriteNode)
-        setup, read = body.drop(local ? 1 : 0)
+        setup, read, *following = body.drop(local ? 1 : 0)
         # The right side runs immediately, even if assertions on the
         # saved result follow. Do not descend into conditional writes.
-        read = read.value if read.is_a?(Prism::LocalVariableWriteNode)
-        stub_review(path, setup, expected_value(read), claims, sites, local)
+        value = read.is_a?(Prism::LocalVariableWriteNode) ? read.value : expected_value(read)
+        stub_review(path, setup, value, claims, sites, local, value == read ? following : [])
       end
     end
   end
