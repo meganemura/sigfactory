@@ -6579,3 +6579,16 @@ mixed 5/5/2. Independently 52/41/6 direct and 13/13/4 continued targets have
 at least one initial new. The rest split into 35 direct and 28 continued.
 Next test constructor ownership for those 65. A class can override new to
 return an unrelated object. No type or review credit from spelling.
+
+### 365 — Recorded constructor owners
+
+Screen relative roots against lexical owner prefixes and recorded ancestors
+(including pending and noncanonical names). This approximates lexical scope.
+Stop at the first new entry, including undef. Of 65 targets, 15 reach a
+source-less Class#new entry (10/10/2 direct, five continued), 24 have an
+opaque implementation, 21 a gem source, one another source, three potential
+shadows and one missing. Eight continued targets also have non-new paths.
+The largest shared recorded source key covers 19. Source-less does not
+establish native identity or exclude later changes. No waiver. Defer each
+subgroup below 40. Test whether constructor checks can be shared across
+the full graph beyond this restricted sample.
