@@ -1410,3 +1410,17 @@ has a different source location and nine have no usable location or
 entry. FieldLookup.before proves that success skips only known absences.
 The recorded chain, constant identity and complete caller coverage
 remain assumptions. A matching argument alone supplies no signature.
+
+### Gem argument packing
+
+Run chain/gem_inputs.rb with source, generated project and local gem
+roots. Read only Ruby sources identified by frozen gem locations inside
+the local gem tree. Of 82 occurrences, 44 lack an exact matching def
+at the recorded line. Four have an ordinary binding. Of 34 rejected
+by ordinary binding, 12 are values inside a positional hash, six are
+rest elements, four are inside hashes in rest arguments and six are
+forwarded. Six remain opaque. The 28 packing occurrences have nine
+distinct within-project combinations of owner, entry, file contents
+and role. These are possible shared checks on argument packing only.
+GemInputs.packed and rest require element-level predicates. A container
+shape or a forwarding signature alone gives no such evidence.
