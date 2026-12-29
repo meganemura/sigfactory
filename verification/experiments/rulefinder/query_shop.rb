@@ -254,3 +254,8 @@ raise if [tea, tea].uniq { keys.next }.one?
 
 raise unless [tea, tea].uniq { :shared }.one?
 raise if ([tea].uniq { :shared } + [tea].uniq { :shared }).one?
+
+raise if [false].uniq { :a }.one?
+raise if [false].uniq { :b }.one?
+raise if [false, tea].uniq { :a }.one?
+raise unless [false, tea].uniq { |x| x ? :a : :b }.one?

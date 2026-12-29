@@ -495,3 +495,11 @@ Run `ruby keyed_merge.rb >/tmp/M.lean && lean /tmp/M.lean`. Search 32 merges. On
 All 46,656 length-six traces over three keys and two truth bits agree under both parenthesizations of three length-two chunks. Naive concatenation of chunk summaries fails one in 17,712 cases. Two singleton Shop chunks with tea and a shared key give two truthy entries separately but one together.
 
 Lean proves the generated merge equals scanning the concatenation for arbitrary chunks by tracking keys already seen. This preserves order for further composition. The model uses precomputed stable key and truth traces and makes no claim about independently executing an effectful Ruby block. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. How much key identity can be discarded for just one consumer, and can a distinguishing continuation certify that a proposed compression loses information?
+
+## 57. Which continuations distinguish keyed one states?
+
+Run `ruby key_probes.rb >/tmp/KP.lean && lean /tmp/KP.lean`. Each of n keys is absent, first false or first true. Use all 3^n canonical prefixes and continuations, one occurrence per present key. Round 56 justifies merging and order between distinct keys does not affect counts. Enumerate subsets of the empty suffix and all singleton key/bit suffixes, minimizing probe count while preserving the full response partition.
+
+For one through four keys, 3, 9, 27 and 81 prefixes collapse to 3, 7, 15 and 31 classes. Every minimum suite uses all truthy singletons plus either empty or one falsey singleton. A false prefix at key A versus B has the same current result and counts. Appending true at A distinguishes them in Shop. Once two truthy keys have appeared, no continuation can restore one. With zero truthy and all keys seen the same permanent failure occurs.
+
+Lean proves that agreement on empty and all true singletons is equivalent to agreement on arbitrary continuations under the stable scan model. This covers unbounded keys and repeated, reordered inputs. The bounded minimum search alone does not establish global minimum probe size. Counts (a) 1, (b) 47, (c) 47, (d) unmeasured. Which probes suffice for any, none, all and empty?
