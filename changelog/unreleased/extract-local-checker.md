@@ -1,0 +1,1 @@
+- Retire the optional external Lean gates and their environment switches. The packaged checker runs locally and leaves existing signatures intact.

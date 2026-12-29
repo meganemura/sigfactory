@@ -1,8 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Research wrapper invoked via SIGFACTORY_CORE_CHECKER=bin/core-ruby-ivar-gate
-# when SIGFACTORY_CORE_IVAR=1 or SIGFACTORY_CORE_RESULTS=1 is set. Reads a JSON
+# Standalone research wrapper. Reads a JSON
 # file of `{ "rule": "ivar"|"result", "files": { path => text }, "hypotheses": [...],
 # "rails_generated": [...], "site_types": {...} }`, builds a Core Ruby plan, and
 # runs the proved Lean checker (CoreRubyCheck.lean) via bin/lean-run. Not shipped
