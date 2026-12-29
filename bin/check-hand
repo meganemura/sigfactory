@@ -997,20 +997,25 @@ module CheckHand
         # The physical id and the primary key can have different types.
         # Only these readers delegate to the key. A dirty change tuple,
         # for instance, can still belong to the physical column.
+        attribute = model.attributes.find { _1.name == name }
         if %w[id id_was id_in_database].include?(name) && model.primary_key != "id"
           key = model.key_attribute
           next unless key && !model.replaced.key?(name)
 
           actual = key.reads.to_s.delete_prefix("::")
           draft = claim.type.delete_prefix("::").delete_suffix("?")
-          next unless [actual, draft].sort == %w[Integer String]
+          if [actual, draft].sort == %w[Integer String]
+            next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
+                 "Rails reads primary key `#{key.name}` (#{key.reads})."
+          end
 
-          next "#{claim.path}:#{claim.line}: Review #{model.name}##{name} (#{claim.type}). " \
-               "Rails reads primary key `#{key.name}` (#{key.reads})."
+          # A matching id declaration can still hide nil in a validation.
+          next unless name == "id"
+
+          attribute = key
         end
 
         association = model.associations.find { _1.macro == "belongs_to" && _1.name == name && _1.model }
-        attribute = model.attributes.find { _1.name == name }
         expected = association&.model || attribute&.reads
         next unless expected && expected != "untyped" && claim.type.delete_prefix("::") == expected.delete_prefix("::")
         next if claim.type.match?(/[?|]/)
