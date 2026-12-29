@@ -32,7 +32,8 @@ module Sigfactory
   # that match (MatchValues), what a process left behind (ChildStatus), a slice
   # from the start (LeadingSlices), the rows of a list written out
   # (LiteralRows), a list whose length is (FilledTargets), a StringIO in the place of `$stdout`
-  # (StringStreams), and the path of a Tempfile (TempPaths). The caller hands
+  # (StringStreams), the path of a Tempfile (TempPaths), and the parts of an
+  # address on the web (WebAddresses). The caller hands
   # in what else is to be written, as a value that a test in front of it
   # settles (TestedValues).
   #
