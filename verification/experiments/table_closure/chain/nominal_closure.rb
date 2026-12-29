@@ -1,0 +1,155 @@
+# frozen_string_literal: true
+
+require_relative "nominal_body"
+
+module Chain
+  class NominalClosure < NominalBody
+    attr_reader :rounds, :derived, :facts
+
+    def fetch_types(id)
+      values = facts[id]
+      throw :unknown unless values
+      @needs.merge(@premises.fetch(id,[]))
+      @signatures |= @proofs.fetch(id,[])
+      values
+    end
+
+    def dispatch(type,call)
+      name = type.delete_prefix("singleton(").delete_suffix(")").delete_prefix("::")
+      name = {"true"=>"TrueClass","false"=>"FalseClass","nil"=>"NilClass"}.fetch(name,name)
+      owner,eigen,info = lookup(name,type.start_with?("singleton("),call.name.to_s)
+      @needs << :fixed_definitions
+      if info == 0
+        args = call.arguments&.arguments || []
+        throw :unknown if args.any? { |a| %i[splat_node keyword_hash_node forwarding_arguments_node].include?(a.type) }
+        values,used = @rbs.resolve(owner,eigen,call.name.to_s,args.size,args.map { |arg| LITERALS[arg.type] })
+        throw :unknown unless values
+        @signatures |= used
+        @needs << :rbs
+        return values
+      end
+      throw :unknown unless Array === info && info[2] == call.name.to_s
+      dest = ["::#{owner}",eigen,info[2]]
+      throw :unknown unless defs.key?(dest) && defs[dest].one?
+      d = defs[dest].first
+      line = d.location.start_line
+      _,file,start = @locations.find { |limit,*| limit >= line }
+      throw :unknown unless file && info[0] == "/runbox/app#{file}" && info[1] == line-start
+      throw :unknown unless d.parameters ? Hash === Binding.match(d.parameters,call) : !call.arguments
+      fetch_types(method_id(dest))
+    end
+
+    def evaluate(node)
+      return super unless @iterating
+      if Prism::LocalVariableReadNode === node && !@locals.key?(node.name)
+        throw :unknown if @written.include?(node.name) || !node.depth.zero?
+        return fetch_types(parameter_id(@key,node.name))
+      end
+      if Prism::InstanceVariableReadNode === node
+        throw :unknown if @key[1] || @dynamic.include?(@key.first)
+        @needs << :after_initialization << :all_stores << :field_identity
+        return fetch_types(field(@key,node.name))
+      end
+      return super unless Prism::CallNode === node
+      throw :unknown if node.block || node.attribute_write? || node.safe_navigation? ||
+        %i[method_missing send public_send __send__ eval initialize].include?(node.name)
+      if (type = seed(node,@key))
+        @needs << :fixed_definitions
+        return Set[type]
+      end
+      recv = node.receiver
+      types = if !recv || Prism::SelfNode === recv
+                throw :unknown unless @modules.dig(@key.first.delete_prefix("::"),"class")
+                Set[@key[1] ? "singleton(#{@key.first})" : @key.first]
+              elsif Prism::ConstantReadNode === recv || Prism::ConstantPathNode === recv
+                Set[seed(recv,@key) || throw(:unknown)]
+              else
+                evaluate(recv)
+              end
+      types = (types - ["bool"]) | ["true","false"] if types.include?("bool")
+      types.reduce(Set.new) { |out,t| out | dispatch(t,node) }
+    end
+
+    def apply(row,tree,locations,rbs)
+      graph,*rest = super
+      @locations = locations
+      @facts = {}
+      @proofs = contracts.dup
+      @premises = {}
+      @derived = {}
+      @rounds = []
+      @iterating = true
+      loop do
+        size = facts.size
+        fresh = Graph.new
+        fresh.rows.merge!(graph.rows)
+        fresh.close.each do |id,answer|
+          next if answer.requires.include?(:free_result)
+          @facts[id] ||= Set[answer.type]
+          @premises[id] = answer.requires
+        end
+        batch = {}
+        defs.each do |key,ds|
+          next unless ds.one? && key.last != "initialize"
+          id = method_id(key)
+          next if facts.key?(id) || !graph.rows.key?(id)
+          edges = graph.rows[id]
+          next unless edges.any? && edges.all? { |e| %i[return gate].include?(e.kind) }
+          @written = ResponseRoute.nodes(ds.first).filter_map do |n|
+            n.name if n.type.to_s.match?(/local_variable_.*(write|target)/)
+          end.to_set
+          values = exits(ds.first,key,rbs)
+          next unless values && !values.empty?
+          batch[id] = [values,@needs.to_a,@signatures]
+        end
+        batch.each do |id,(values,needs,sigs)|
+          @facts[id] = values
+          @proofs[id] = sigs
+          @premises[id] = needs
+          next unless values.one? && Graph.exact?(values.first)
+          @derived[id] = values.first
+          contracts[id] = sigs unless sigs.empty?
+          graph.rows[id] = [Edge.new(:return,nil,values.first,nil,needs,nil)]
+        end
+        break if facts.size == size
+        rounds << batch.size
+      end
+      out = Graph.new
+      out.rows.merge!(graph.rows)
+      [out,*rest]
+    end
+  end
+end
+if $PROGRAM_NAME == __FILE__
+  inputs = ARGV.each_slice(5).to_a
+  runs = inputs.map { |root,project,*| Chain::MemoSources.gather(root,project,extend_contracts: true) }
+  rows = Chain::MemoSources.connect(Chain::PaidLimits.prepare(runs),runs)
+  scans = []
+  data = rows.map.with_index do |row,i|
+    root,_,_,dir,gems = inputs[i]
+    tree = Prism.parse(Input.read(root)).value
+    audit = Chain::LateNames.new
+    audit.inventory(dir,gems)
+    p app: i, leaks: audit.leaks
+    table = JSON.parse(File.read(File.join(dir,"out/table.json")))
+    scans << Chain::NominalClosure.new(table,audit.named)
+    Chain::CaseStrings.extend_row(row,tree)
+  end
+  trial = data.map.with_index do |row,i|
+    scans[i].apply(row,Prism.parse(Input.read(inputs[i].first)).value,Chain::NominalClosure.locations(inputs[i].first),Chain::FixedContracts.load(inputs[i].first,inputs[i].last))
+  end
+  results = {original: Chain::PaidLimits.measure(data,nil),
+             reserved: Chain::PaidLimits.measure(data,nil,reserved: 4),
+             calls: Chain::PaidLimits.measure(trial,nil,reserved: 4)}
+  p signatures: scans.flat_map { |s| s.contracts.values.flatten(1) }.uniq.size, direct: scans.sum { |s| s.contracts.size }, pending: scans.sum { |s| s.pending.size }
+  projects = inputs.map { |args| args[2] }
+  Chain::PaidLimits.report(data,results,projects)
+  scans.each_with_index do |scan,i|
+    labels = inventory(projects[i])
+    graph = trial[i].first
+    bound = scan.arguments.rows.keys.select { |id| graph.rows[id].equal?(scan.arguments.rows[id]) }
+    results = graph.close.slice(*(scan.derived.keys | scan.body_added.keys | scan.contracts.keys | scan.added.keys | scan.returns.keys | bound))
+    p app: i, verified: scan.verified.size, candidates: scan.arguments.rows.size,
+      audit: results.map { |id,a| status,type = labels[id]; status == :typed ? (type == a.type ? :equal : :different) : status }.tally
+  end
+end

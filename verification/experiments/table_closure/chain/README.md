@@ -8331,3 +8331,28 @@ The saved four-app graph adds five conditional memo results (four typed
 matches and one untyped). One optional String case agrees with the product
 but stays outside the exact single-type score. At 393 decisions, A reaches
 355 + 950, with 1,033 excluding action results and 261 currently untyped.
+
+### Fixed point (481)
+
+Use nominal_closure.rb with the same inputs as nominal_body.rb. Each round
+reads a snapshot of complete results, including unions. No arm may be
+unknown. A result is inserted only after all its dependencies are ready.
+A recursive component with no ground result remains unknown. Never use a
+free-result path as a type witness. Paid slots without supplied nominal
+types remain structural inputs only. Application binding runs before
+iteration; only the supported return expressions are revisited.
+
+| Replay at 393 | Base | Followers | Total | Without action returns | Currently untyped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 346 | 954 | 1300 | 1028 | 262 |
+| Four reservations only | 346 | 950 | 1296 | 1024 | 260 |
+| Frozen definitions and closure | 361 | 950 | 1311 | 1039 | 263 |
+
+This adds 15 conditional base results, including seven supported by four
+core signatures. Fourteen match typed product results and one is untyped.
+Of 12 unscored unions, six differ in precision. Four use false where the
+product uses bool. The symbol case loses literal precision and numeric
+overloads lose argument precision. These are not demonstrated type errors.
+Of 2,439 unresolved indexed slots, 719 wait on dependencies and the
+largest direct stop is complex_call (265). The structural score does not
+supply concrete types for all selected decisions.
