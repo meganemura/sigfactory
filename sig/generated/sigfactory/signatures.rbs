@@ -4742,6 +4742,11 @@ module Sigfactory
     # : (Facts::Model, Facts) -> Array[String]
     def self.tables: (Facts::Model, Facts) -> Array[String]
 
+    # A generated alias for id takes precedence over PrimaryKey's
+    # public methods, without changing the key the database uses.
+    # : (Facts::Model) -> Facts::Attribute?
+    def self.id_source: (Facts::Model) -> Facts::Attribute?
+
     # An ordinary Rails string key casts integers to decimal strings.
     # The writer returns its input, even though the next read is a string.
     # : (Facts::Attribute?) -> String

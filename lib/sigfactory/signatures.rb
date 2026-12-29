@@ -9025,8 +9025,8 @@ module Sigfactory
       held = model.attributes.reject { reads_nil?(_1) || (_1.reads || "untyped") == "untyped" }.map(&:name)
       attributes = (model.attributes + model.virtual_attributes).map(&:name)
       aliases = model.aliases.select { |name, target| held.include?(target) && !attributes.include?(name) }.keys
-      if model.primary_key != "id" && held.include?("id")
-        key = model.key_attribute
+      if (model.primary_key != "id" || model.aliases.key?("id")) && held.include?("id")
+        key = id_source(model)
         held.delete("id") unless key && held.include?(key.name)
       end
       held + aliases +
@@ -9060,6 +9060,17 @@ module Sigfactory
       tables.uniq
     end
 
+    # A generated alias for id takes precedence over PrimaryKey's
+    # public methods, without changing the key the database uses.
+    #: (Facts::Model) -> Facts::Attribute?
+    def self.id_source(model)
+      return model.key_attribute unless model.aliases.key?("id")
+
+      target = model.aliases.fetch("id")
+
+      (model.attributes + model.virtual_attributes).find { _1.name == target }
+    end
+
     # An ordinary Rails string key casts integers to decimal strings.
     # The writer returns its input, even though the next read is a string.
     #: (Facts::Attribute?) -> String
@@ -9089,8 +9100,9 @@ module Sigfactory
       attributes = model.attributes + model.virtual_attributes
       keywords = (attributes + aliased(model, attributes)).to_h do |attribute|
         writes = attribute.writes || "untyped"
-        source = attribute.name == "id" && model.primary_key != "id" ? model.key_attribute : attribute
-        writes = key_input(source) if attribute.name == "id" && model.primary_key != "id" && writes != "untyped"
+        redirected = attribute.name == "id" && (model.primary_key != "id" || model.aliases.key?("id"))
+        source = redirected ? id_source(model) : attribute
+        writes = key_input(source) if redirected && writes != "untyped"
         [attribute.name, source&.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
       model.associations.each do |association|
@@ -9701,10 +9713,14 @@ module Sigfactory
         attributes = @model.attributes + @model.virtual_attributes
         # An attribute alias reads and writes the physical column even
         # when PrimaryKey redirects id. An RBS alias would follow id.
-        distinct = @model.primary_key != "id" || key_family.size > 1
+        distinct = @model.primary_key != "id" || key_family.size > 1 || @model.aliases.key?("id")
         physical = attributes.find { _1.name == "id" } if distinct
         aliases = physical ? Signatures.aliased(@model, [physical]) : [] #: Array[Facts::Attribute]
+        source = Signatures.id_source(@model)
         (attributes + aliases).flat_map do |attribute|
+          if attribute.name == "id" && @model.aliases.key?("id") && source
+            attribute = source.with(name: "id")
+          end
           aliased = aliases.include?(attribute)
           reads = attribute.reads || "untyped"
           # A projected row may lack its id even after persistence.
@@ -9732,13 +9748,13 @@ module Sigfactory
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
               history = name == "id_was" || name == "id_in_database"
               result = reads == "untyped" ? "untyped" : family_key_reads(history)
-              input = writes == "untyped" ? "untyped" : Signatures.key_input(@model.key_attribute)
+              input = writes == "untyped" ? "untyped" : Signatures.key_input(source)
               optional = projected_id || emptied || key_family.any? do |member|
-                key = member.key_attribute
+                key = Signatures.id_source(member)
                 !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(member.name, key.name)
               end
               signature = format(type, reads: optional ? Signatures.optional(result) : Signatures.group(result),
-                                 was: Signatures.optional(result), writes: @model.key_attribute&.null ? Signatures.optional(input) : Signatures.group(input))
+                                 was: Signatures.optional(result), writes: source&.null ? Signatures.optional(input) : Signatures.group(input))
               # The assignment expression keeps the input, not the cast
               # result. Keep a union overload for variables with either type.
               overloads = [signature]
@@ -9794,7 +9810,7 @@ module Sigfactory
       #: (bool) -> String
       def family_key_reads(history)
         types = key_family.flat_map do |member|
-          key = member.key_attribute
+          key = Signatures.id_source(member)
           values = [key&.reads || "untyped"]
           original = key&.original
           values << original if history && original

@@ -296,6 +296,18 @@ class SignaturesTest < Minitest::Test
     assert_includes rbs.fetch("comment.rbs"), "def id: () -> ::Integer"
   end
 
+  def test_a_generated_id_alias_answers_before_the_key_methods
+    models = Shop.facts.models.map do |model|
+      next model unless model.name == "Order"
+
+      model.with(primary_key: "status", aliases: { "id" => "note" })
+    end
+    order = Sigfactory::Signatures.of(Shop.facts.with(models: models), Shop.declarations, Shop.outlines).fetch("order.rbs")
+    %w[id id_was id_in_database].each { assert_includes order, "def #{_1}: () -> ::String?" }
+    assert_includes order, "def id_change: () -> [::String?, ::String?]?"
+    assert_includes order, "def assign_attributes: (?id: (::String | ::Integer)?"
+  end
+
   def test_enum_primary_key_history_includes_the_original_value
     models = Shop.facts.models.map do |model|
       next model unless model.name == "Order"
