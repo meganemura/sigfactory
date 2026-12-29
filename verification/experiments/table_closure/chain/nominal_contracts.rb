@@ -14,12 +14,21 @@ module Chain
       new(Pathname(dirs.first),gems: gems,pins: pins.to_set)
     end
 
-    def gem_contract(path,owner,eigen,message)
+    def pinned_source(path)
       match = path.match(%r{\A/runbox/gems/(ruby/[\d.]+/gems/([\w.-]+))/lib/[a-zA-Z0-9_./-]+\.rb\z})
       return :unverified_path unless @gems && match && @pins.include?(match[2])
       root = File.join(@gems,match[1])
       source = File.join(@gems,path.delete_prefix("/runbox/gems/"))
       return :unverified_path unless File.file?(source) && File.realpath(source) == source
+      [root,source]
+    rescue SystemCallError
+      :unreadable
+    end
+
+    def gem_contract(path,owner,eigen,message)
+      pair = pinned_source(path)
+      return pair if Symbol === pair
+      root, = pair
       dir = File.join(root,"sig")
       return :no_signature_files unless File.directory?(dir) && File.realpath(dir) == dir
       files = Dir.glob("#{dir}/**/*.rbs")
@@ -149,6 +158,46 @@ module Chain
       end
     end
 
+    def literal_exits(node)
+      case node
+      when nil then ["nil"]
+      when Prism::StatementsNode then literal_exits(node.body.last)
+      when Prism::ReturnNode
+        args = node.arguments&.arguments || []
+        args.size <= 1 ? literal_exits(args.first) : [nil]
+      when Prism::IfNode then literal_exits(node.statements) + literal_exits(node.subsequent)
+      when Prism::UnlessNode then literal_exits(node.statements) + literal_exits(node.else_clause)
+      when Prism::ElseNode then literal_exits(node.statements)
+      when Prism::CaseNode
+        node.conditions.flat_map { |arm| literal_exits(arm.statements) } + literal_exits(node.else_clause)
+      else [LITERALS[node.type]]
+      end
+    end
+
+    def gem_literal(source,line,message)
+      @gem_defs ||= {}
+      index = @gem_defs[source] ||= begin
+        tree = Prism.parse_file(source)
+        return :unreadable unless tree.success?
+        ResponseRoute.nodes(tree.value).grep(Prism::DefNode).group_by { |d| [d.location.start_line,d.name.to_s] }
+      end
+      entries = index.fetch([line,message],[])
+      return :no_body unless entries.one?
+      d = entries.first
+      nodes = ResponseRoute.nodes(d)
+      return :control if nodes.any? do |n|
+        n != d && (%i[def_node block_node lambda_node rescue_node ensure_node yield_node
+          class_node module_node singleton_class_node break_node retry_node redo_node].include?(n.type) ||
+          (Prism::CallNode === n && %i[eval binding instance_eval class_eval module_eval].include?(n.name)))
+      end
+      types = (literal_exits(d.body) + nodes.grep(Prism::ReturnNode).flat_map { |r| literal_exits(r) }).uniq
+      return :other_exit if types.include?(nil)
+      return "bool" if types.sort == %w[false true]
+      types.one? ? types.first : :union
+    rescue SystemCallError
+      :unreadable
+    end
+
     attr_reader :external_status
 
     def attach_external(graph,tokens,rbs)
@@ -173,6 +222,18 @@ module Chain
                                     end
           next unless @external_status[token] == :gem && info[2] == message && message != "method_missing" && rbs
           result = rbs.gem_contract(path,owner,eigen,message)
+          if result == :no_signature_files
+            _,source = rbs.pinned_source(path)
+            literal = gem_literal(source,info[1],message)
+            @external_status[token] = literal
+            next if Symbol === literal
+            edges = graph.rows.fetch(token,[])
+            next unless edges.one? && edges.first.kind == :contract && edges.first.stop == :outside
+            needs = edges.first.requires | %i[fixed_definitions body_identity ordinary_control exit_coverage]
+            graph.rows[token] = [edges.first.with(stop: nil,literal: literal,requires: needs)]
+            @external_status[token] = :literal
+            next
+          end
           if Symbol === result
             @external_status[token] = result
             next

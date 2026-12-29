@@ -82,6 +82,28 @@ class NominalContractsTest < Minitest::Test
     assert_nil run.call("[external].reverse")
   end
 
+  def test_gem_exits
+    Dir.mktmpdir do |dir|
+      source = File.join(dir,"shop.rb")
+      File.write(source,<<~RUBY)
+        class Shop
+          def open; return false if closed; true; end
+          def price; return external if sale; 1; end
+          def code; if ok; "ok"; end; end
+          def label; case key; when 1; :a; else :b; end; end
+          def unsafe; yield; 1; end
+        end
+      RUBY
+      scan = Chain::NominalContracts.new({"modules"=>{},"constants"=>[]},Set.new)
+      assert_equal "bool",scan.gem_literal(source,2,"open")
+      assert_equal :no_body,scan.gem_literal(source,3,"open")
+      assert_equal :other_exit,scan.gem_literal(source,3,"price")
+      assert_equal :union,scan.gem_literal(source,4,"code")
+      assert_equal "::Symbol",scan.gem_literal(source,5,"label")
+      assert_equal :control,scan.gem_literal(source,6,"unsafe")
+    end
+  end
+
   def test_bundled_contract
     Dir.mktmpdir do |dir|
       relative = "ruby/3.4.0/gems/shop-1.0"

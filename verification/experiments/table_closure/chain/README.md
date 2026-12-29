@@ -8702,3 +8702,17 @@ only materializes the first. The other two are structural counts under
 the existing metric. Two currently untyped followers entered and three
 followers left. The remaining 112 paid gem tokens had 78 missing sig
 directories/files and 34 unverified paths including 32 Bundler paths.
+
+### 508 — Literal exits in pinned gem sources
+
+For verified gem paths without bundled signatures, parse the source
+without running it. Match a unique def by line and original name. Merge
+explicit returns with the tail, including implicit nil for missing arms.
+Require a single literal type or a boolean pair. Reject unknown exits,
+nested bodies, yield, reflection and unsupported control flow.
+
+Of 178 candidates, 103 lacked a matching def, 27 failed control checks
+and 48 had other exits. The corresponding 78 paid contracts split
+28/20/30. No substitution or new product comparison. At 393 decisions
+original remains 1300/1028/262 and fixed 1343/1071/266. Next distinguish
+generated definitions by their source sites before following their exits.
