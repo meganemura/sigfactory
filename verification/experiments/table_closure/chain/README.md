@@ -3757,3 +3757,37 @@ an argument may raise, and a caller may deliberately pass an invalid
 value. For example, a fallback rescue can return normally after a
 missing method. Successful execution requirements do not describe
 all incoming values. A nominal test can also just return false.
+
+### Outcomes independent of argument types
+
+Run outcome_limits.rb and outcome_checks.rb on the memo graph.
+Screen explicit returns and expression tails together, including
+conditional branches, rescue alternatives and both logical operands.
+In a first relaxation grant the complete method result without inputs
+to every matching target. This is a ceiling for the screened population,
+not a Ruby typing rule. A predicate name can return a record, an
+overridden comparison can return a symbol, and a match can return
+an offset or nil. A raise may eliminate a normal exit entirely.
+
+| Syntactic outcome group | Targets | Free gain |
+| --- | ---: | ---: |
+| Comparisons and negation | 76 | 77 |
+| Predicate names | 99 | 72 |
+| Containers plus optional literal exits | 32 | 35 |
+| Mixed screened forms | 34 | 35 |
+| Raise or fail plus optional literal exits | 19 | 20 |
+| Literals | 158 | 7 |
+| Self | 2 | 2 |
+| Conversion names | 17 | 0 |
+
+All screened forms reach 1543 / 1268 / 327. Comparisons, predicates
+and conversions together reach 1444 / 1171 / 306 with no charge.
+Only 76 comparisons and 77 predicate results in these three groups
+are outside the current base. Give each of those an additional proof
+for a single review, regardless of how many sends must be checked.
+Even then the total is 1300 / 1029 / 258, a gain of four. Individually
+the gains are one and three. The original paths survive: an internal
+node can be derived as before or paid for by the review. Its public
+target simply reads it. A direct choice of the public target cannot
+help other targets, so there is no double credit. Keep the accepted
+score unchanged.
