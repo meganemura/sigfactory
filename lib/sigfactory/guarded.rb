@@ -546,7 +546,7 @@ module Sigfactory
       known = {} #: Hash[[String?, Symbol], bool]
       writers = Set.new #: Set[String?]
       texts.each do |text|
-        next unless text.match?(/\b(?:params|session|flash|cookies)\b/) && text.include?("self")
+        next unless text.match?(/\b(?:params|session|flash|cookies)\b/) && text.match?(/self|controller_instance|action_controller\.instance/)
 
         Trees.parse(text).value.statements.body.each do |statement|
           next unless controller_in_params?(statement)
@@ -787,7 +787,7 @@ module Sigfactory
         pending = [scope]
         while (node = pending.pop)
           params = true if node.is_a?(Prism::CallNode) && %i[params session flash cookies].include?(node.name)
-          handed = true if node.is_a?(Prism::CallNode) && node.name == :itself
+          handed = true if node.is_a?(Prism::CallNode) && %i[itself controller_instance headers env].include?(node.name)
           node.compact_child_nodes.each do |child|
             if child.is_a?(Prism::DefNode)
               scopes << child
@@ -890,6 +890,14 @@ module Sigfactory
     end
     private_class_method :literal_binding?
 
+    #: (Prism::Node?, Symbol) -> bool
+    def self.receiver_rooted_at?(node, name)
+      return receiver_rooted_at?(node.receiver, name) if node.is_a?(Prism::CallNode)
+
+      node.is_a?(Prism::InstanceVariableReadNode) && node.name == name
+    end
+    private_class_method :receiver_rooted_at?
+
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
     # the container to another writer before a symbol block iterates.
@@ -912,11 +920,19 @@ module Sigfactory
         while (pair = pending.pop)
           node, parent, outer = pair
           case node
+          when Prism::CallNode
+            # Reading a nested item can expose a mutable child. Follow
+            # selections back to the field before allowing another use.
+            next_read = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) &&
+                        (DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map sort_by any? all? none? one?].include?(parent.name))
+            if !next_read && %i[first last [] fetch dig values].include?(node.name)
+              return false if receiver_rooted_at?(node.receiver, name)
+            end
           when Prism::InstanceVariableReadNode
             next unless node.name == name
             return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
             return false unless parent.arguments&.arguments.to_a.all? { callback_data?(_1) }
-            return false unless (outer.is_a?(Prism::StatementsNode) && !parent.block && !parent.arguments) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map sort_by clear].include?(parent.name)
+            return false unless (outer.is_a?(Prism::StatementsNode) && !parent.block && !parent.arguments) || DATA_READERS.include?(parent.name) || %i[each map collect select reject filter filter_map sort_by clear any? all? none? one?].include?(parent.name)
           when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
             if node.name == name
               value = node.value
@@ -955,27 +971,40 @@ module Sigfactory
     end
     private_class_method :element_send
 
-    # The sole argument of a single call may be the element yielded by
-    # a collection. Record the read itself, not every use of its name.
-    #: (Prism::BlockNode) -> Prism::Node?
-    def self.element_argument(block)
-      body = block.body
-      return unless body.is_a?(Prism::StatementsNode) && body.body.one?
-      call = body.body.first
-      return unless call.is_a?(Prism::CallNode) && !call.block && (args = call.arguments) && args.arguments.one?
-      return unless !call.receiver || callback_data?(call.receiver)
-
-      read = args.arguments.first
+    # In a predicate without assignments or nested scopes, every read
+    # of the sole block parameter sees an element. Keep visiting the
+    # calls: a helper that receives an element may write the controller.
+    #: (Prism::BlockNode, Set[Integer]) -> bool
+    def self.element_reads(block, elements)
       params = block.parameters
-      return read if read.is_a?(Prism::ItLocalVariableReadNode)
-      return unless read.is_a?(Prism::LocalVariableReadNode)
-      return read if params.is_a?(Prism::NumberedParametersNode) && read.name == :_1
-      return unless params.is_a?(Prism::BlockParametersNode) && (list = params.parameters)
-      return unless list.compact_child_nodes.one? && (parameter = list.requireds.first).is_a?(Prism::RequiredParameterNode)
+      if params.is_a?(Prism::BlockParametersNode) && (list = params.parameters)
+        return false unless list.compact_child_nodes.one? && (parameter = list.requireds.first).is_a?(Prism::RequiredParameterNode)
+        name = parameter.name
+      elsif params.is_a?(Prism::NumberedParametersNode)
+        name = :_1
+      end
+      body = block.body
+      return false unless body.is_a?(Prism::StatementsNode)
 
-      read if read.name == parameter.name
+      reads = [] #: Array[Integer]
+      nodes = body.body.dup
+      while (node = nodes.pop)
+        case node
+        when Prism::LocalVariableReadNode
+          reads << node.object_id if node.name == name
+        when Prism::ItLocalVariableReadNode
+          reads << node.object_id
+        when Prism::CallNode, Prism::ArgumentsNode, Prism::AndNode, Prism::OrNode, Prism::ParenthesesNode, Prism::StatementsNode, Prism::ArrayNode
+          nodes.concat(node.compact_child_nodes)
+        when Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::InstanceVariableReadNode
+          next
+        else return false
+        end
+      end
+      reads.each { elements << _1 }
+      !reads.empty?
     end
-    private_class_method :element_argument
+    private_class_method :element_reads
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
@@ -1007,6 +1036,7 @@ module Sigfactory
           held = [Prism::SelfNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode]
           found << nil if node.arguments&.arguments&.any? { held.include?(_1.class) && !elements.include?(_1.object_id) }
           receiver = node.receiver
+          next if receiver && elements.include?(receiver.object_id) && !node.block
 
           # The method on a request object is not a controller call.
           # Still visit the receiver, arguments and body of any block.
@@ -1020,10 +1050,7 @@ module Sigfactory
             next unless (passed = node.block)
             if %i[any? all? none? one? each map collect select reject filter filter_map sort_by].include?(node.name) && !node.arguments
               next if passed.is_a?(Prism::BlockArgumentNode) && passed.expression.is_a?(Prism::SymbolNode)
-              if passed.is_a?(Prism::BlockNode) && (argument = element_argument(passed))
-                elements << argument.object_id
-                next
-              end
+              next if passed.is_a?(Prism::BlockNode) && element_reads(passed, elements)
               if passed.is_a?(Prism::BlockNode) && (send_node = element_send(passed))
                 elements << send_node.object_id
                 next

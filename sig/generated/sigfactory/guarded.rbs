@@ -332,6 +332,9 @@ module Sigfactory
     # : (Assigned::Code, String, Symbol) -> bool
     def self.literal_binding?: (Assigned::Code, String, Symbol) -> bool
 
+    # : (Prism::Node?, Symbol) -> bool
+    def self.receiver_rooted_at?: (Prism::Node?, Symbol) -> bool
+
     # A literal container cannot be the controller itself. Check every
     # write and require literal contents. Reject reads that can pass
     # the container to another writer before a symbol block iterates.
@@ -343,10 +346,11 @@ module Sigfactory
     # : (Prism::BlockNode) -> Prism::CallNode?
     def self.element_send: (Prism::BlockNode) -> Prism::CallNode?
 
-    # The sole argument of a single call may be the element yielded by
-    # a collection. Record the read itself, not every use of its name.
-    # : (Prism::BlockNode) -> Prism::Node?
-    def self.element_argument: (Prism::BlockNode) -> Prism::Node?
+    # In a predicate without assignments or nested scopes, every read
+    # of the sole block parameter sees an element. Keep visiting the
+    # calls: a helper that receives an element may write the controller.
+    # : (Prism::BlockNode, Set[Integer]) -> bool
+    def self.element_reads: (Prism::BlockNode, Set[Integer]) -> bool
 
     # Rails may hand the block the controller, so a call on a local counts as
     # one on self.
