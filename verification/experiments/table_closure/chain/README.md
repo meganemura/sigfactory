@@ -5938,3 +5938,25 @@ Total 196/195/75. These are target counts. A prior callback could
 initialize a field before entry and a constructor could return before
 its store. The scan establishes neither reachability nor a nil value.
 No score change.
+
+### 312. Paid external roots
+
+Run external_roots.rb with four root/project/probe-directory triples.
+At fixed payment 498/51/1 affected targets require one/two/three external
+contracts. The 146 paid contracts split into 113 gem, 19 application,
+5 other and 9 unknown by test lookup at the recorded owner. Group gem
+entries by owner, method, versioned path suffix and line. 18 pairs
+recur across applications, saving at most 18 decisions by this criterion.
+No sharing credited. Identical implementations can return the supplied
+argument or invoke different overrides.
+
+| external inputs required | all | excluding actions | untyped |
+|---|---:|---:|---:|
+| only repeated gem entries |346|154|15|
+| other gem-only sets |146|130|24|
+| application only |29|24|7|
+| other only |5|5|1|
+| mixed |5|3|2|
+| unknown only |19|18|11|
+
+These are proof dependencies, not independent value origins.
