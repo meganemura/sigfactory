@@ -7340,6 +7340,10 @@ def self.check_scripts = @check_scripts
         # Its cast rounds to the scale, and BigDecimal#round gives an Integer
         # for a scale of 0 or below.
         row[:reads], row[:writes] = ["::Integer", BUILT_IN.fetch(DECIMAL).last]
+      elsif type_name == "ActiveModel::Type::Binary" && keys.include?(name)
+        # Binary.cast keeps an integer key until serialization. Saving
+        # then reads the same key back as bytes.
+        row[:reads] = row[:writes] = "::String | ::Integer"
       elsif (built_in = BUILT_IN.fetch(type_name, nil))
         row[:reads], row[:writes] = built_in
       elsif rich_text?(klass.attribute_types.fetch(name))

@@ -37,6 +37,22 @@ SHOP = {
         def bad_optional = id.upcase
       end
     RUBY
+    "app/models/binary_scan.rb" => <<~RUBY,
+      class BinaryScan < ApplicationRecord
+        self.table_name = "tracking_shipments"
+        self.primary_key = "number"
+        attribute :number, :binary
+        def fresh_key = BinaryScan.new(id: 3).id
+        def current_key = id
+        def stored_key = id_in_database
+        def invalid = id.to_intt
+        def written = (self.id = 3).succ
+        def assigned
+          assign_attributes(id: 3)
+          id
+        end
+      end
+    RUBY
     "app/models/flag_scan.rb" => <<~RUBY,
       class FlagScan < ApplicationRecord
         self.table_name = "tracking_scans"
@@ -167,6 +183,12 @@ CASES = [
   ["child resets key", nil, "1", "LabelTicket#inherited_key"],
   ["parent string key", nil, '"xyz"', "LabelTicket#inherited_key"],
   ["nullable key", nil, "nil", "NullableTicket#optional"],
+  ["fresh binary key", nil, "3", "BinaryScan#fresh_key"],
+  ["assigned binary key", nil, "3", "BinaryScan#assigned"],
+  ["current binary key", nil, "3", "BinaryScan#current_key"],
+  ["saved binary key", nil, '"3"', "BinaryScan#current_key"],
+  ["stored binary key", nil, '"3"', "BinaryScan#stored_key"],
+  ["binary input", nil, "4", "BinaryScan#written"],
   ["create boolean key", nil, "true", "FlagScan#added"],
   ["set boolean key", nil, "false", "FlagScan#changed_key"],
   ["assign boolean key", nil, "true", "FlagScan#assigned_key"],
