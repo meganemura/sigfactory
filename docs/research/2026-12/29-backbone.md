@@ -2553,3 +2553,55 @@ Next, audit the twelve gains requiring both call classes. Count
 which calls can be linked to a lexical body, whether any path
 writes the field, and whether a conservative effect check preserves
 any gain without assuming all calls are harmless.
+
+### Which calls are necessary for the twelve conditional gains?
+
+No new ticket comments at start. Run on the four static roots.
+
+```sh
+ruby "$b/call_effects_test.rb"
+ruby "$b/call_effects.rb" "$root1" "$root2" "$root3" "$root4"
+```
+
+Keep constant barriers. Select each receiver fixed when both call
+classes preserve the field but ambiguous under either class alone.
+Replay with one syntactic call at a time restoring the incoming
+field domain while retaining other preservation assumptions.
+Count a dependency if that receiver's singleton changes. This
+establishes individual necessity within this model. It does not
+establish that all remaining calls are harmless together.
+
+All twelve reads across three fields depend individually on calls
+of both classes. There are 80 call/read pairs at 40 distinct calls.
+For direct sends to the field, use the receiver singleton at call
+entry, before arguments. Otherwise use Chain::Source lexical origin.
+The results are conditional on that proposed dispatch.
+
+| distinct calls | unknown owner | owner but no body | body with nested sends |
+| --- | ---: | ---: | ---: |
+| same field | 0 | 9 | 3 |
+| other | 16 | 6 | 6 |
+
+The nine matched calls reach six distinct lexical definitions.
+No direct same-name field write or detected nested write was found
+in those checks. All remain opaque. Of the twelve targets, five
+have both lookup gaps and no matched body, five have both gaps
+and a matched body, one has only the owner gap plus a body, and
+one has only the definition gap plus a body.
+
+As a control preserve only a unique simple positional body with
+a restricted syntax of reads and literals or recursively checked
+self sends. Reject writes, cycles, blocks, missing callees and
+unsupported syntax. With the earlier constructor and predicate
+premises, exact lexical dispatch and no implicit effects, this
+recovers zero of twelve. Across 881 reads (a,b,c,d) remains
+(78,1,802,0) with successful nil exclusion and (78,0,803,0)
+without. The one extra survives two outside labels as before.
+Absence of a visible write alone cannot justify preservation.
+Shop recovers a later read across two simple bodies, then loses
+it when a helper calls a reset or unknown callback.
+
+Next, distinguish restoring the whole field domain from admitting
+only a specific additional write. For each conditional gain ask
+which alternative labels can actually reach it and whether the
+required method excludes them, keeping the unrestricted control.

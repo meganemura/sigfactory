@@ -88,12 +88,15 @@ class ReceiverFlow < FieldJoin
       after = walk(node.arguments, state)
       after |= state if node.safe_navigation?
       return [] if after.empty?
-      preserve = @stable == true || (@stable == :same && field?(node.receiver)) ||
-                 (@stable == :other && !field?(node.receiver))
-      preserve && !node.block ? after : @full
+      !node.block && preserves?(node, state) ? after : @full
     else
       values.empty? ? [] : @full
     end
+  end
+
+  def preserves?(node, _state)
+    @stable == true || (@stable == :same && field?(node.receiver)) ||
+      (@stable == :other && !field?(node.receiver))
   end
 
   def trace(id, constructors: true, stable: false, constants: false, stores: true, guards: true, unknown: false)
