@@ -11,10 +11,11 @@
 - decimal 型は `BigDecimal` を返し、`Integer` も受け付けます。
 - クエリ条件では、カラムが受け付ける型に加えて `nil`、その配列（`Array`）、`Set`、`Range` も受け付けます。
 - `where`、`find_by`、`find` では、暗黙の整数の `id` は `params[:id]` のような文字列（`String`）も受け付けます。
-  Active Record は数字だけの文字列を整数に変換し、それ以外の文字列ではどの行も見つかりません。
-  外部キー（`coupon_id` など）を含むほかの整数のカラムは、`Integer` だけを受け付けます。
-  変換のしかたは同じですが、それらのカラムについてはまだ契約で確かめていません。
-  そのため `Order.find_by(coupon_id: params[:id])` は `Order.coupon_id takes Integer, not String.` として拒否されます。
+  Active Record は数字で始まる文字列をその整数として読み（`"12"` も `"12-blue"` も 12）、それ以外の文字列ではどの行も見つかりません。
+  `where` と `find_by` では、`belongs_to` の整数の外部キーも同じように文字列を受け付けます（`Order.find_by(coupon_id: params[:id])`）。
+  それ以外の整数のカラムは `Integer` だけを受け付けます。
+  代入と、コレクションに対する条件では、どの整数のカラムも `Integer` だけを受け付けます。
+  たとえば `coupon.orders.where(coupon_id: "12")` は拒否されます。
 
 ## 保存済みレコードの前提
 

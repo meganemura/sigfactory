@@ -9153,9 +9153,9 @@ module Sigfactory
         # a custom attribute still take only what their own type says.
         @string_id = skeleton.string_ids? && !key.nil? && key.name == "id" && Signatures.casts_text?(key) #: bool
         # A foreign key comes from a request as text too, and the database
-        # casts it as it casts the id.
-        foreign = model.associations.select { _1.macro == "belongs_to" }.map(&:foreign_key) #: Array[String | Array[String]]
-        @string_keys = model.attributes.select { foreign.include?(_1.name) && Signatures.casts_text?(_1) }.map(&:name) #: Array[String]
+        # casts it as it casts the id, whatever type the id itself has.
+        foreign = skeleton.string_ids? ? model.associations.select { _1.macro == "belongs_to" }.map(&:foreign_key) : [] #: Array[String | Array[String]]
+        @string_keys = [*("id" if @string_id), *model.attributes.select { foreign.include?(_1.name) && Signatures.casts_text?(_1) }.map(&:name)].uniq #: Array[String]
         @key_reads = key&.reads || "untyped" #: String
         @key_writes = key&.writes || "untyped" #: String
         # The proxy class is the model's, whichever association holds it, so
@@ -10271,29 +10271,30 @@ module Sigfactory
       def overloads(entry, receiver)
         scans = @scanned && receiver == :proxy && entry.kind == :key
         relation = relation_of(receiver)
-        return overloads_of(entry, @string_id && entry.kind == :key, relation, scans: scans) if (@string_id && receiver == :proxy && entry.kind == :conditions) || scans
+        return overloads_of(entry, relation, text_keys: [], scans: scans) if (@string_keys.any? && receiver == :proxy && entry.kind == :conditions) || scans
 
         fresh = {} #: Hash[Registry::Entry, Array[String]]
         cache = @overloads[relation] ||= fresh.compare_by_identity
-        cache[entry] ||= overloads_of(entry, @string_id, relation)
+        cache[entry] ||= overloads_of(entry, relation)
       end
 
       # A loaded collection whose association names inverse_of finds by a
       # scan (scans), and one id in an Array that no record has gives
       # [nil]: the scan puts the record it did not find in the Array, and
       # the count it checks is the Array's.
+      # text_keys names the integer columns that take text in a condition.
       # @rbs entry: Registry::Entry
-      # @rbs string_id: bool
       # @rbs relation: String
+      # @rbs text_keys: Array[String]
       # @rbs scans: bool
-      #: (Registry::Entry, bool, String, ?scans: bool) -> Array[String]
-      def overloads_of(entry, string_id, relation, scans: false)
+      #: (Registry::Entry, String, ?text_keys: Array[String], ?scans: bool) -> Array[String]
+      def overloads_of(entry, relation, text_keys: @string_keys, scans: false)
         returns = returns(entry.returns, relation)
         written = case entry.kind
         when :conditions
           conditions = Signatures.conditions(@model, @facts)
-          if string_id && %w[where find_by find_by!].include?(entry.name)
-            ["id", *@string_keys].each { |name| conditions[name] = "#{conditions.fetch(name)} | ::String" }
+          if %w[where find_by find_by!].include?(entry.name)
+            text_keys.each { |name| conditions[name] = "#{conditions.fetch(name)} | ::String" }
           end
           creates = entry.name.match?(/create|initialize/)
           open = taken_otherwise(entry, returns) if creates
@@ -10329,7 +10330,7 @@ module Sigfactory
           @skeleton.unextended? ? ["(#{UNEXTENDED} other) -> #{returns}", "(untyped other) -> untyped"] : ["(untyped other) -> untyped"]
         when :key
           key = Signatures.group(@key_writes)
-          single = string_id ? "(::Integer | ::String)" : key
+          single = @string_id ? "(::Integer | ::String)" : key
           many = "::Array[#{@name}#{"?" if scans}]"
           # The id of two columns is an Array itself, so an Array may ask for
           # one record or for several. Ids given one by one give an Array, but
