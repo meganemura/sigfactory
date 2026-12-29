@@ -3585,3 +3585,38 @@ free. Reading a key can return nil, a scalar, an array or nested
 parameters. A known wrapper does not justify eliminating later checks.
 The first step of Active Record paths alone adds 29. A lookup on a
 base class cannot exclude overrides on subclasses.
+
+### How many targets need different evidence?
+
+Run evidence_floor.rb on the memo graph. A target counts as unchanged
+when it still has to satisfy its current direct stops, eligibility,
+review and contract obligations. For a generous upper bound, erase all
+ordinary slot dependencies (including all downstream effects), and
+ignore every review or contract except one per unblocked target.
+
+| Direct obligations | No review | Review |
+| --- | ---: | ---: |
+| Blocked or excluded, no contract | 1612 | 235 |
+| Blocked or excluded, contract | 37 | 14 |
+| Eligible without stops, no contract | 830 | 250 |
+| Eligible without stops, contract | 557 | 399 |
+
+Thus 1898 have a stop or exclusion and 898 have a direct review, with
+249 in both. At least 1505 of the first group must become eligible and
+obtain inputs. Counting that requirement again as review work would
+overstate the deficit. The 830 with neither obligation get free credit
+even if their ordinary producers are unknown. For the remaining 1206
+eligible targets, retain the first review if present, otherwise one
+contract. Each distinct token can credit at most the number assigned
+to it in its own app. The largest 393 such groups cover 770 targets.
+Consequently at most 1600 targets with unchanged direct obligations
+can contribute. At least 3541 - 1600 = 1941 credited targets need
+changed evidence. Even fixing all 1898 requires at least 43 further
+changes. This counts affected targets, not independent rules or edits.
+
+Giving each slot class the entire decision budget separately, the
+same relaxed ceilings are 1146 of 2262 results, 347 of 1155 parameters
+and 306 of 517 fields. Even spending all 393 permitted omissions in
+one class requires changing at least 723 results and independently at
+least 415 parameters. These bounds cannot be added to the overall
+deficit. The observed witness remains 1296 / 1024 / 262.
