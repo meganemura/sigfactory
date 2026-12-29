@@ -39,6 +39,40 @@ module Chain
       value if String === value && Graph.exact?(value)
     end
 
+    # Record actual lexical nesting. A qualified class header does not
+    # introduce the enclosing namespaces of its textual path.
+    def index_scopes(node,nesting = [])
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        path = node.constant_path.slice
+        return if !nesting.empty? && path.include?("::")
+        return unless path.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        name = [nesting.first,path.delete_prefix("::")].compact.join("::")
+        return unless @modules.key?(name)
+        index_scopes(node.body,[name,*nesting]) if node.body
+        return
+      when Prism::SingletonClassNode then return
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        (@scopes ||= {})[node] = nesting unless nesting.empty?
+      end
+      node.compact_child_nodes.each { |child| index_scopes(child,nesting) }
+    end
+
+    def scoped_name(expr,owner,name)
+      nesting = @scopes&.fetch(expr,nil)
+      return unless nesting && nesting.first == owner && @modules.dig(owner,"class")
+      chain = @modules.dig(owner,"objects")
+      return unless chain && chain.include?("Object")
+      head,tail = name.split("::",2)
+      (nesting + chain).each do |scope|
+        candidate = scope == "Object" ? head : "#{scope}::#{head}"
+        next unless @shadow.include?(candidate)
+        return unless @constants.include?(candidate)
+        return [candidate,tail].compact.join("::")
+      end
+      nil
+    end
+
     def seed(expr,key)
       return unless expr
       owner = key.first.delete_prefix("::")
@@ -48,11 +82,13 @@ module Chain
         key[1] ? "singleton(::#{owner})" : "::#{owner}"
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         name = expr.slice.delete_prefix("::")
-        return unless @constants.include?(name) && @modules.dig(name,"class")
         unless expr.slice.start_with?("::")
           suffix = "::#{name.split("::").first}"
-          return if @shadow.any? { |n| n.end_with?(suffix) }
+          if @shadow.any? { |n| n.end_with?(suffix) }
+            name = scoped_name(expr,owner,name)
+          end
         end
+        return unless @constants.include?(name) && @modules.dig(name,"class")
         "singleton(::#{name})"
       when Prism::CallNode
         return unless expr.name == :new && !expr.block && !expr.safe_navigation?
@@ -71,6 +107,7 @@ module Chain
       g,*rest = row
       copy = Graph.new
       copy.rows.merge!(g.rows)
+      index_scopes(tree)
       scan(tree)
       defs.each do |key,ds|
         next unless ds.one? && key.last != "initialize"

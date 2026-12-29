@@ -8490,3 +8490,18 @@ or aliases and 17 more via class self. Another 179 remain unresolved.
 All 16 initializer shape slots still hit the app-wide unknown receiver
 veto. No additional comparisons. At 393 decisions original 1300/1028/262
 and fixed 1325/1053/263 are unchanged.
+
+### 494 — Constant lookup in lexical nesting and class ancestors
+
+For a shadowed head, index lexical class/module bodies from the syntax
+tree. Check lexical nesting before the class ancestor chain through Object.
+The first recorded non-class/module or delayed binding blocks fallback.
+Skip ambiguous nested qualified headers and singleton class scopes.
+
+Paired four-app replay with scoped lookup off/on: fixed 375+950 to
+385+950 (1325/1053/263 to 1335/1063/264). Original 1300/1028/262.
+The 10 additional base answers all matched existing product types.
+No unconditional gain. Three followers entered and three left, accounting
+for the net one extra currently untyped slot. Budget: 4 fixed premises,
+146 external, 172 slot, 71 review. Direct RBS use rose from 4 signatures
+at 7 slots to 6 at 12. Of 346 new receivers, 224 resolved versus 167.
