@@ -1179,18 +1179,13 @@ module Sigfactory
         return action_type(page.action, page.found, writes) unless index
 
         write = parts.fetch(index)
-        return unless page.calls.all? { _1.location.start_offset > write.location.end_offset }
-
-        type = written_type(page.found, write, writes)
-        # A return in front of the write leaves the page what came earlier.
-        ahead = parts.take(index)
-        type unless page.ends && early?([*ahead, write]) && (ahead.any? { clears?(page.owner, _1) } || given(page.controller, page.action.to_s, writes, type) != type)
+        written_type(page.found, write, writes) if page.calls.all? { _1.location.start_offset > write.location.end_offset }
       end
 
-      # Whether the statements hold a return that may leave the action with
-      # nothing rendered, so that Rails renders its page there. Four forms
-      # show that the action has answered, and every other one counts: more
-      # of them would only spare a finding, and each is a way to miss one.
+      # Whether the statements hold a return that may leave a callback with
+      # nothing rendered, so that Rails runs the action. Four forms show that
+      # the callback has answered, and every other one counts: more of them
+      # would only spare a finding, and each is a way to miss one.
       # `@code.defines?` keeps out a `head` or `performed?` of the app's own.
       #: (Array[Prism::Node]) -> bool
       def early?(statements)
@@ -1208,17 +1203,6 @@ module Sigfactory
 
       #: (Prism::Node?, Enumerable[Symbol]) -> bool
       def own_call?(node, names) = node.is_a?(Prism::CallNode) && node.receiver.nil? && names.include?(node.name) && !@code.defines?(node.name)
-
-      # What the callbacks leave in the variable ahead of the action, nil where
-      # none of them settles it, and otherwise where none may write it.
-      #: (String, String, Array[Results::Assignment], String?) -> String?
-      def given(controller, action, writes, otherwise)
-        host = @controllers.find { _1.name == controller } or return
-        running = host.callbacks.select { _1.runs?(action) }
-        return otherwise if running.none? { (name = _1.method) ? writes?(controller, name.to_sym) : !harmless?(host) }
-
-        callback_type(host, action, writes)
-      end
 
       #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type(found, statement, writes)

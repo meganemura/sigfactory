@@ -599,10 +599,10 @@ module Sigfactory
       # : (ViewVariables::Page, Array[Results::Assignment]) -> String?
       def page_type: (ViewVariables::Page, Array[Results::Assignment]) -> String?
 
-      # Whether the statements hold a return that may leave the action with
-      # nothing rendered, so that Rails renders its page there. Four forms
-      # show that the action has answered, and every other one counts: more
-      # of them would only spare a finding, and each is a way to miss one.
+      # Whether the statements hold a return that may leave a callback with
+      # nothing rendered, so that Rails runs the action. Four forms show that
+      # the callback has answered, and every other one counts: more of them
+      # would only spare a finding, and each is a way to miss one.
       # `@code.defines?` keeps out a `head` or `performed?` of the app's own.
       # : (Array[Prism::Node]) -> bool
       def early?: (Array[Prism::Node]) -> bool
@@ -612,11 +612,6 @@ module Sigfactory
 
       # : (Prism::Node?, Enumerable[Symbol]) -> bool
       def own_call?: (Prism::Node?, Enumerable[Symbol]) -> bool
-
-      # What the callbacks leave in the variable ahead of the action, nil where
-      # none of them settles it, and otherwise where none may write it.
-      # : (String, String, Array[Results::Assignment], String?) -> String?
-      def given: (String, String, Array[Results::Assignment], String?) -> String?
 
       # : (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
       def written_type: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
