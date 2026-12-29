@@ -232,3 +232,8 @@ raise if [nil, tea].select(&:nil?).all?
 raise unless [nil, tea].select(&:nil?).none?
 raise unless [nil, tea].select { |x| x }.one?
 raise unless [nil, tea].select { break [0] }.all?
+
+raise unless [nil, tea].reject(&:nil?).all?
+raise if [nil, tea].reject { |x| x }.empty?
+raise unless [false, tea].reject { nil }.one?
+raise unless [false, tea].reject { 0 }.empty?

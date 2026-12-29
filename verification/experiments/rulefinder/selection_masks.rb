@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "map_predicates"
+require_relative "retention_table"
 
 def observations(producer, values, flags, lengths)
   lengths.flat_map do |n|
@@ -42,10 +43,11 @@ def learn_masks(producer, condition)
       theorem #{producer}_#{op} {A V : Type} (xs : List A) (x : A → Value V) (b : A → Bool) :
           eval_#{op} ((xs.filter (fun a => #{condition})).map x) = true ↔
           (xs.filter (fun a => #{pred})).length #{cmp} := by
-        have eq : (fun a => #{pred}) = (fun a => #{feature} && #{condition}) := by
+        have eq : (fun a => #{pred}) = (fun a => #{feature} && table_#{producer} (truthy (x a)) (b a)) := by
           funext a
           cases truthy (x a) <;> cases b a <;> rfl
         rw [eq]
+        simp only [retention_#{producer}]
         unfold eval_#{op}
         simp [#{["List.isEmpty_iff", "anyCount", "anyCount", "allCount", "List.length_map"][j]}#{j.zero? ? "" : ", List.filter_map, List.filter_filter, Function.comp_def"}] <;> grind
       #print axioms #{producer}_#{op}
@@ -53,4 +55,4 @@ def learn_masks(producer, condition)
   end
 end
 
-learn_masks(:select, "b a")
+%i[select reject].each { |producer| learn_masks(producer, infer_retention(producer)) }
