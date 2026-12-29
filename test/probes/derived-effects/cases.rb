@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 CASES = [
+  ["singleton helper writer", "class Cart; attr_writer :x; class << self; def put(c); c.x = :bad; end; end; def read; @x = 1.5; Cart.put(self); @x; end; end", "Cart.new.read", "Cart#read"],
+  ["singleton helper alias", "class Cart; attr_writer :x; class << self; def setup; alias_method :save, :x=; end; end; setup; def read; @x = 1.5; save(:bad); @x; end; end", "Cart.new.read", "Cart#read"],
   ["writer alias", "class Cart; attr_writer :x; alias y= x=; def read; @x = 1.5; self.y = :bad; @x; end; end", "Cart.new.read", "Cart#read"],
   ["writer method alias", "class Cart; attr_writer :x; alias_method :y=, :x=; def read; @x = 1.5; self.y = :bad; @x; end; end", "Cart.new.read", "Cart#read"],
   ["exception matcher", "class Cart; def read; @x = 1.5; begin; Missing; rescue (@x = :bad; NameError); end; @x; end; end", "Cart.new.read", "Cart#read"],

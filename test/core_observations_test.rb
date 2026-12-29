@@ -209,4 +209,34 @@ class CoreObservationsTest < Minitest::Test
       assert_equal fields.last.type, other.derived, declaration
     end
   end
+
+  def test_singleton_definitions_keep_effects_on_instances
+    variable = Item.new("Cart", "@x", "nil | ::Float", false)
+    method = Item.new("Cart", "read", variable.type, false)
+    ["c.x = :bad", "c.x, = [:bad]", "c.instance_variable_set(:@x, :bad)",
+     "alias_method :save, :x=; c.save(:bad)", "@x = :class_only"].each do |body|
+      source = <<~SOURCE
+        class Cart
+          attr_writer :x
+          class << self
+            def put(c)
+              #{body}
+            end
+          end
+          def read
+            @x = 1.5
+            Cart.put(self)
+            @x
+          end
+        end
+      SOURCE
+      field, result = Sigfactory::CoreObservations.collect([variable], [method], { "cart.rb" => source })
+      if body == "@x = :class_only"
+        assert_equal variable.type, field.derived
+      else
+        refute_equal variable.type, field.derived, body
+        refute_equal variable.type, result.derived, body
+      end
+    end
+  end
 end

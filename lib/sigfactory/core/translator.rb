@@ -597,8 +597,10 @@ module Sigfactory
           if node.expression.is_a?(Prism::SelfNode) && !nesting.empty?
             # Methods inside `class << self` are class singleton methods, not instance methods
             # on `c`, so their `@x = ...` writes target the Class object, not instances of `c`.
-            # Still translate non-def body statements (e.g. reflection or mixins) for havoc checks.
+            # Visit definitions for aliases, foreign writes and global havoc,
+            # just as for def self.m. Exclude their class-object stores.
             stmts = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
+            stmts.each { |stmt| translate_node(stmt, nesting) if stmt.is_a?(Prism::DefNode) }
             non_defs = stmts.reject { |s| s.is_a?(Prism::DefNode) }
             non_defs.empty? ? Lit.new(ty: :nil) : Seq.new(exprs: non_defs.map { |s| translate_node(s, nesting) })
           else
