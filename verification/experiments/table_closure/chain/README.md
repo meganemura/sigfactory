@@ -7545,3 +7545,21 @@ Change the question to B at the 265 unsupplied parameters: how many
 are unused, forwarded unchanged, transformed or used for dispatch?
 Measure which checks could protect downstream uses without claiming
 that unused arguments have a known type.
+
+### 421 — Uses of parameters without a mapped explicit supply
+
+Run unsupplied_uses.rb with the entry_dispatch arguments. For the
+265/265/109 left by the broad explicit screen, classify same-name
+local reads in the indexed definition, including defaults. No read
+13/13/13 does not imply unused: bare super can forward an argument.
+Nested reads 27/27/10 and competing writes among remaining reads
+4/4/3 stay separate. The rest partition into direct argument, block,
+association value or store syntax 80/80/34, non-conversion receiver
+58/58/10, conversion 10/10/6, mixed 42/42/19 and other 31/31/14.
+These are syntactic candidates, without a binding or type guarantee.
+
+Intersect with GuardTable after elimination. Only 1/1/1 is a logical
+guard candidate with a non-nil tag. Its support includes zero additional
+open targets outside the 265. No installation, type assumption or
+score change. Next trace the 80 forwarding candidates to destination
+positions, testing for independent evidence at the receiving end.

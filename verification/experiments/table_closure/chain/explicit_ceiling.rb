@@ -34,6 +34,7 @@ module Chain
           scan.add_file(Prism.parse_file(file).value,file.sub(root,"/runbox/app"))
         end
         scan.inspect_sites(tables[i],parameters) { |id,n,labels| statuses[id] = category(n,labels) }
+        yield i,scan,statuses,known if block_given?
         statuses.each { |id,label| groups[label] << [i,id] }
         {any: %i[other literal unknown],matched: %i[literal unknown],tagged: [:literal]}.each do |k,labels|
           grants = statuses.select { |_,v| labels.include?(v) }.keys.to_set
