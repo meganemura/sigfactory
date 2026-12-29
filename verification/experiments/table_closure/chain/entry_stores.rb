@@ -34,6 +34,7 @@ module Chain
           widths.concat(entries.values.map(&:size))
           scan = new
           scan.scan(Prism.parse(Input.read(roots[i])).value)
+          yield i,scan,entries,kinds if block_given?
           links = scan.stores(inputs)
           multi = entries.values.select { |v| v.size > 1 }.flatten.to_set
           stores = links.values.reduce(Set.new,:|)

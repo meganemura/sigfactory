@@ -7356,3 +7356,25 @@ overlap does not prove an individual causal link. Defer the sub-40
 store route. No new assumption, guard or score credit. Next separate
 the 230 singles by entry shape and independent default evidence, keeping
 explicit supplies and unobserved callers open.
+
+### 412 — Entry evidence for single-target signatures
+
+Run entry_shapes.rb with the entry_stores arguments. Among 230/230/91
+singles, 178 are required positional parameters, four required
+keywords, 15 rest, three keyword rest, two block and 28 optional.
+Use calls in indexed bodies with matching selector (new for instance
+initialize), then Binding.match. This does not establish dispatch.
+
+Among the 182 required parameters, 81 lack a same-name call, 13 have
+no accepted layout, 86/86/29 include an unclassified actual and only
+2/2/2 have one literal class across accepted layouts. Of 28 defaults,
+eight lack named calls, two lack accepted layouts, seven have only
+omissions among matches and eleven have unknown evidence when comparing
+explicit supplies and defaults. None establishes agreement with all
+explicit callers. Even a literal default can be overridden by nil.
+Neither omitted arguments nor unknown callers justify an entry type.
+
+Defer the default subset below 40. No added credit, guards or
+assumptions. Next test the 86 unknown-actual candidates against
+recorded dispatch, separating actual producer evidence from unrelated
+same-name calls and preserving unobserved callers.
