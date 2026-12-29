@@ -23,11 +23,33 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[String]?
     def self.taken: (Hash[String, String]) -> Set[String]?
 
+    # The calls on a class that give no way to put a class below it.
+    CALLS: Array[Symbol]
+
+    # The calls that only ask of the class they are handed.
+    ASKED: Array[Symbol]
+
     # The last names of the constants that a class of the texts may inherit
     # from, nil where a text makes a class below a value it does not name.
+    # It lists the uses of a constant that hand its class to nothing: a
+    # call on it, a question, and its own opening. Any other use, as a
+    # superclass, a value of another constant, or what a method gives, may
+    # lead to a class below, and so may a text that spells the name.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[String]?
     def self.inherited: (Hash[String, String]) -> Set[String]?
+
+    # The constants in a node that it only opens, calls, or asks about, and
+    # the front of a longer name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node?]
+    def self.plain_uses: (Prism::Node) -> Array[Prism::Node?]
+
+    # Whether a node makes a class below a value that is no constant.
+    # Data.define and Struct.new give a class that no text holds yet.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.below_unnamed?: (Prism::Node) -> bool
 
     # The last names that the texts open as a class and never as a module.
     # @rbs texts: Hash[String, String]

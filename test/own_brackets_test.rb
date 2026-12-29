@@ -28,8 +28,19 @@ class OwnBracketsTest < Minitest::Test
 
   def test_a_class_with_one_below_it_counts
     assert_equal Set["Book"], taken("#{BOOK}class Novel < Book; end")
-    assert_equal Set["Rows", "Book"], taken("Novel = Class.new(Rows::Book) { def initialize(title:) = super }")
-    assert_equal Set["Data"], taken("class Book < Data.define(:title); end")
+    assert_equal Set["Book"], taken("Novel = Class.new(Rows::Book) { def initialize(title:) = super }")
+    [
+      "Tome = Book\nclass Novel < Tome; end", "module Kit\n  def self.base = Book\nend", "Novel = Class.send(:new, Book)", "Tome, X = Book, 1",
+      "Object.const_set(:Tome, Book)", "Tome = Object.const_get(:Book)", "K = Class\nK.new(Book)", "Tome = Object.const_get(\"Rows::Book\")"
+    ].each { assert_includes taken(BOOK + _1), "Book", _1 }
+    assert_nil taken("class Novel < KINDS[:a]; end")
+  end
+
+  def test_a_call_and_a_question_make_no_class_below
+    text = "#{BOOK}class Shelf\n  def all(one) = one.is_a?(Book) ? [Book[1, 2], Book.new(1, 2)] : []\n  def ask(one)\n    case one\n    when Book then 1\n    end\n  end\nend"
+    refute_includes taken(text), "Book"
+    refute_includes taken("#{BOOK}def ask(one)\n  case one\n  in Book[title:] | Book then 'Book of rows'\n  end\nend"), "Book"
+    refute_includes taken("module Rows\n#{BOOK}end\nclass Rows::Book; end"), "Book"
   end
 
   def test_a_text_that_may_give_any_class_one_answers_nothing
@@ -81,6 +92,13 @@ class OwnBracketsTest < Minitest::Test
                     | (?title: untyped, ?pages: Integer) -> instance
       end
     RBS
+  end
+
+  # A nil that a test rules out is none in brackets either, though the line
+  # holds two calls of the name `[]`.
+  def test_a_nil_that_a_test_rules_out_is_no_finding
+    lines = ["Book[ENV[\"A\"], 1] if ENV[\"A\"]", "ENV[\"A\"] && Book[title: ENV[\"A\"], pages: 1]", "Book[text[1..], 1] if text.start_with?(\"@\")", "Book[ENV[\"A\"], 1] if ENV[\"B\"]"]
+    assert_equal [6], project("#{BOOK}class Shelf\n#{lines.map { "  def read(text = \"@ab\") = (#{_1})\n" }.join}end\n")
   end
 
   # Only the types of the arguments go over. The rest of what a person says
