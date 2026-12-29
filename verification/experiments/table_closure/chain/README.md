@@ -7460,3 +7460,23 @@ are below 40. Three flat rounds end wider entry search. Next change
 the question from reconstructing callers to what existing executable
 entry checks already guarantee on normal continuation, across all
 open parameters. Separate a checked local from its original input.
+
+### 417 — Input versus continuation after existing checks
+
+Run entry_continuation.rb with the entry_stores arguments. Reuse
+EntryChecks for nominal predicates and first-statement rejection
+patterns across all 818/818/358 open eligible parameters. Assign each
+target its first applicable category in this order: rejection syntax
+1/1/0, leading unless with early return 1/1/1, other nominal syntax
+23/23/19, constant case arms zero, protocol query 2/2/1, presence
+query 28/28/23, selected conversions 25/25/18, none 738/738/296.
+
+Even if the predicate and raise have standard behavior and the local
+still denotes the input, rejection narrows the continuation only.
+An early return on mismatch may complete normally for an unrelated
+type. Later checks can inspect a replacement value. A conversion
+does not imply the receiver has its result class. No caller exclusion,
+guard installation, type assumption or waiver. Defer 25 nominal
+candidates. Next examine whether argument packing itself guarantees
+container classes for rest and keyword-rest entries independently of
+who called, separating shape from element evidence and block capture.
