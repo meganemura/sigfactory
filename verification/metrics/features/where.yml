@@ -1,4 +1,4 @@
 feature: where conditions
 calls: [where]
 lean: [ModelQuery]
-checked_on: [writebook, codetriage]
+checked_on: [writebook, codetriage, lobsters]

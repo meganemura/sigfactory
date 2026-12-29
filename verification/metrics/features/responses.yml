@@ -1,4 +1,4 @@
 feature: Response formats
 calls: [respond_to]
 lean: [ControllerResponses]
-checked_on: [writebook, codetriage]
+checked_on: [writebook, codetriage, lobsters]

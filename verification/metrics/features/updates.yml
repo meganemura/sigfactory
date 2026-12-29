@@ -1,4 +1,4 @@
 feature: Record updates
 calls: [update, update!]
 lean: [Updates]
-checked_on: []
+checked_on: [writebook, lobsters]

@@ -1,4 +1,4 @@
 feature: Record removal
 calls: [destroy, destroy!]
 lean: [RecordPersistence]
-checked_on: []
+checked_on: [writebook, lobsters]

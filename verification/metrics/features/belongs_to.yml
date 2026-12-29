@@ -1,4 +1,4 @@
 feature: belongs_to associations
 calls: [belongs_to]
 lean: [AssociationMacros]
-checked_on: []
+checked_on: [writebook, lobsters]
