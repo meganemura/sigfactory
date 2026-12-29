@@ -19,6 +19,7 @@ PlanReader semantics/compare_arguments.rb
 PlanReader semantics/compare_derived.rb
 PlanReader semantics/compare_library.rb
 PlanReader semantics/control_derived.rb
+PlanReader semantics/direct_write.rb
 PlanReader semantics/shop_guards.rb
 PlanReader semantics/shop_parent.rb
 PremiseRoots inference/review_evidence.rb
