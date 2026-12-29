@@ -2778,3 +2778,24 @@ and 822 review inputs. Packing those two kinds separately would cost
 91 for this witness. The external-fixed witness spends 307 on external
 inputs and can fit 336 slots and 780 reviews in 26 and 60 groups even
 without mixing kinds. These are abstract capacity bounds only.
+
+### Separate input kinds and application boundaries
+
+Run separate_packing.rb with the same four pairs. For each witness
+round the two bundled counts up independently, then repeat within
+each application. Replay expanded inputs on the original graph.
+The mixed optimum one width lower rules out every narrower partition.
+
+| Reviews | Individually charged | Width | Narrower upper | Decisions for 1574 by kind | By kind and app |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Individual | Slot | 16 | 1570 | 392 | 393 |
+| Individual | External | 16 | 1570 | 393 | 394 |
+| Shared | Slot | 13 | 1572 | 389 | 391 |
+| Shared | External | 13 | 1572 | 389 | 392 |
+
+These are witness costs, not necessarily minima. Widths are tight for
+kind-only grouping. With application boundaries the 394 witness leaves
+one case open at budget 393. The 389 shared slot-fixed example uses
+299 slots, 342 external inputs and 811 reviews. It reaches four fewer
+followers than the earlier 394 example. Grouping within a kind still
+assumes arbitrary packing and says nothing about contract validity.
