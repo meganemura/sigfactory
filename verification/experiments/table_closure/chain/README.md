@@ -3791,3 +3791,44 @@ node can be derived as before or paid for by the review. Its public
 target simply reads it. A direct choice of the public target cannot
 help other targets, so there is no double credit. Keep the accepted
 score unchanged.
+
+### How wide must a new paid proof be?
+
+Run individual_proofs.rb. Keep eligibility and the original graph.
+Give each eligible non-base target its own additional proof costing
+one review. The result is 1586 / 1320 / 422 including the unchanged
+base of 343 / 295 / 39. The witness spends 319 on reviews (existing
+and new) and 74 on external contracts. Independently, replacing each
+new proof by a direct decision preserves downstream uses and loses at
+most one credited target. Thus even without the exact replay the
+ceiling is 1296 + 393 = 1689. This argument applies only to proofs
+of single selectable targets with no other new edges.
+
+Run batch_floor.rb for a broader test. Keep the 830 free credits from
+the direct-obligation relaxation. Each of the 393 decisions can buy
+either one existing bucket or a new proof covering at most b targets
+with changed direct obligations. For an upper bound ignore overlap,
+ordinary data dependencies and every further check. Existing buckets
+larger than b contribute their excess over b, up to the budget.
+
+| Maximum new proof width | Ceiling | Shortfall |
+| ---: | ---: | ---: |
+| 1 | 1600 | 1941 |
+| 2 | 1922 | 1619 |
+| 3 | 2279 | 1262 |
+| 4 | 2648 | 893 |
+| 5 | 3021 | 520 |
+| 6 | 3396 | 145 |
+| 7 | 3775 | 0 |
+
+With no new free proofs and no expansion of existing buckets, some
+new decision must cover at least seven targets directly. Seven is
+necessary, not sufficient. A static rule requiring no review escapes
+this bound, as does a proof that changes existing bucket membership.
+
+Run signature_floor.rb. Even granting every argument and result
+of a method together for one new decision gives a relaxed ceiling
+of 2135. Of 1999 nonempty method groups only two cover seven or
+more direct obligations. The calculation even permits counting a
+target in both a signature and an existing bucket. No new free
+evidence has been claimed in any of these trials.
