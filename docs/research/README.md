@@ -10,6 +10,8 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 
 ### 2026
 
+- [29 — Discovering conditional chain rules](2026-12/29-rule-discovery.md)
+
 - [December](2026-12/) · [17 — When can we trust the result of `params.permit`?](2026-12/17.md)
 - [December](2026-12/) · [18 — Which overrides can their own body type?](2026-12/18.md)
 - [December](2026-12/) · [19 — How should derived library signatures rest on each other?](2026-12/19.md)
