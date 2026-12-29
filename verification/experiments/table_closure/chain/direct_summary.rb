@@ -14,12 +14,34 @@ module Chain
       call_or_write_node: :assignment, numbered_reference_read_node: :match_capture
     }.freeze
 
+    # All recorded instance and singleton entries must identify the
+    # same original app definition. Unrecorded dispatch stays unknown.
+    def application_candidate(name)
+      @recorded ||= Hash.new { |hash,k| hash[k] = Set.new }.tap do |index|
+        @table.each_value do |entry|
+          %w[methods own].each do |side|
+            entry.fetch(side,{}).each { |key,info| index[key] << info }
+          end
+        end
+      end
+      hits = @recorded[name]
+      return unless hits.size == 1
+      info = hits.first
+      return unless Array === info && info[0].to_s.start_with?("/runbox/app/") &&
+                    Integer === info[1] && info[2] == name
+      info
+    end
+
     def classify(id,edge)
       reason,type,span = edge
       if reason == :expression && EXPRESSIONS.key?(type)
         return [EXPRESSIONS.fetch(type),:derive,[@app,span]]
       end
-      super
+      prior = super
+      if prior[0,2] == [:unknown,:receiver] && (info = application_candidate(edge[3]))
+        return [:app_receiver,:derive,[@app,info]]
+      end
+      prior
     end
 
     def row(id,edges)

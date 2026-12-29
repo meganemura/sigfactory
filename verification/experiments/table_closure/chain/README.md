@@ -8132,3 +8132,11 @@ one target counts once. Record product categories after ranking.
 The 14 Rails keys cover 116 rows, including 112 for the first ten.
 A shared method key may require several overloads and additional
 receiver evidence. No type or dispatch assumption made free.
+
+### 444. Direct source census and scenario
+
+[Aggregate table, classification boundaries and scenario](direct_sources_444.md).
+Use direct_summary.rb with the same four tuples as round 442. The full
+source replay agrees with the cached extraction. Candidate application
+locations are grouped only after all recorded same-name definitions
+agree. Unknown receivers are retained for dispatch. No score change.

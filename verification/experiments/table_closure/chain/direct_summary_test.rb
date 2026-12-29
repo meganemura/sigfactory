@@ -11,6 +11,15 @@ class DirectSummaryTest < Minitest::Test
     assert_equal [11,12,13],Chain::DirectSummary.coverage(rows.reverse)
   end
 
+  def test_unresolved_receiver_requires_unique_recorded_app_location
+    info = ["/runbox/app/fixture.rb",1,"sell"]
+    table = {"Shop"=>{"methods"=>{"sell"=>info}}}
+    edge = [:receiver,:call_node,[0,5],"sell",nil,false]
+    assert_equal :app_receiver,Chain::DirectSummary.new(table,0).row("x",[edge]).first
+    table["Other"] = {"own"=>{"sell"=>0}}
+    assert_equal :unknown,Chain::DirectSummary.new(table,0).row("x",[edge]).first
+  end
+
   def test_mixed_routes_stay_unknown
     scan = Chain::DirectSummary.new({},0)
     a = [:expression,:yield_node,[1,5]]
