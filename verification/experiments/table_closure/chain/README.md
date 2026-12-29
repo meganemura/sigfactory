@@ -1174,3 +1174,21 @@ operand. Truth.reject needs a genuine lower bound. The right operand
 is still included even if unreachable, so a mandatory equation atom
 need not occur at runtime. Exact atom comparison also ignores subtyping.
 Use discrepancies to investigate modeling assumptions only.
+
+### Gating the right operand
+
+Enumerate all four Boolean selectors per operator, observing operand
+identity and whether the right thunk runs. Training on nil and true
+leaves one rule each. False, zero, an empty string, an empty array and
+a fresh object give the same results independently. Choice.unique
+establishes pointwise uniqueness within this grammar. Choice.exactResult
+proves the two directions for an independent-operand semantics. Correlated
+values or state updates require separate treatment.
+
+Run chain/choice.rb with a source root. The replay uses explicit guards,
+independent of synthetic execution. A fresh internal slot represents each
+left operand. Allow the right only if a left value can pass through.
+This empties eight further minima, leaving 295 of the original 306
+flexible slots with required atoms. No maximum shrinks, so the number
+of nonempty fixed sets stays at 211. An empty minimum allows external
+inputs with no normal result. It does not imply unreachable Ruby code.
