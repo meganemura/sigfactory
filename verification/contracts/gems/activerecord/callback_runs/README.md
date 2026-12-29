@@ -38,6 +38,7 @@ Self in the blocks of the other callbacks stays what the signatures of the app's
 
 ## What it assumes
 
+- The model speaks of `save`, `update`, and `destroy` of one record that is valid, on SQLite. Of any other option, state, adapter, or type of value it says nothing.
 - The model has one write of a record, in a transaction of its own. The conformance holds what the `_commit` callbacks do in an open transaction, with one write and with two.
 - Each callback is given with no `if:`, `unless:`, or `on:`, and one stands on each hook.
 - The model keeps the registration methods of Active Record, and no gem puts a callback of its own on the chains. The callbacks that associations add, such as the ones of `dependent:`, run on the same chains and are not in the model.

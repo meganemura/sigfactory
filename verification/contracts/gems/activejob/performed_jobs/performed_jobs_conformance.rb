@@ -63,6 +63,15 @@ Contracts::Conformance.run("performed_jobs", application: false, plan: :required
       before = runs
       [before, job.queue_name, job.queue_name, runs] == [0, "mail", "mail", 1]
     end
+    check.holds("an error raises through where its handler raises again, and at the last attempt of retry_on") do
+      again = Class.new(StandardError)
+      { failing.call { rescue_from(trouble) { raise again } } => again, failing.call { retry_on trouble, attempts: 1 } => trouble }.all? do |job, error|
+        job.perform_now
+        false
+      rescue error
+        true
+      end
+    end
     performed = endings.transform_values do |job|
       case value = job.perform_now
       when :value then "value"

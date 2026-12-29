@@ -34,5 +34,6 @@ What is here is the model that such types would stand on, and the calls that hol
 
 ## What it assumes
 
+- The model speaks of the four helpers with the arguments of the table and the options that the conformance gives them. Of any other option, state, adapter, or type of value it says nothing.
 - The words of a locale are Strings.
 - The text that `truncate` is handed is a String.

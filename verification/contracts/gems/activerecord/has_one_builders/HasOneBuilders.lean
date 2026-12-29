@@ -6,8 +6,7 @@
    create_x! ask first whether the owner is saved and raise where it is
    not. create_x gives the record whether it was saved or not, and
    create_x! raises where it was not. The model speaks of an owner that has
-   no record there yet, or one that can be let go: README.md says what
-   happens else. Ruby decodes what one run saw. -/
+   no record there yet: README.md says what the conformance saw else. Ruby decodes what one run saw. -/
 namespace Sigfactory.HasOneBuilders
 
 inductive Method where

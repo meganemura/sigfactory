@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class ColumnAggregates < Contract
-    about "minimum, maximum, and average of a column give nil where no row has a value, and else a value of the column's type (a decimal with no scale is read as an Integer, and the average of an integer or a decimal as a BigDecimal); sum gives the column's zero there, and the Integer 0 on a relation made with none; with group each gives a Hash of them."
+    about "minimum, maximum, and average of a column give nil where no row has a value, and else a value of the column's type (a decimal with no scale is read as an Integer, and the average of an integer or a decimal as a BigDecimal); sum gives the column's zero there, and the Integer 0 on a relation made with none; with group each gives a Hash of them. It speaks of relations with no limit and no offset."
     after "collection_counts"
 
     stands_on "activerecord",
@@ -34,6 +34,7 @@ module Contracts
       ]
     at_run_time "the type of the column", free: "the model takes it as a part of the call; an attribute that a model declares with a type of its own gives what that type makes"
     at_run_time "the number that the database gives for a sum or an average of a column that holds no numbers", free: "the model says a number, and the conformance shows what SQLite gives"
+    at_run_time "the offset and the limit of the relation", guarded: "the model speaks of relations with neither; the conformance holds that an offset leaves no value"
     at_run_time "@none", free: "a relation made with none gives nil, or the Integer 0 for a sum, without a statement"
     observed_by "column_aggregates_conformance"
 

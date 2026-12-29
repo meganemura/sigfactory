@@ -30,5 +30,6 @@ What is here is the model that such a type would stand on, and the calls that ho
 
 ## What it assumes
 
+- The model speaks of the two helpers with the options of the conformance (none, `locale:`, `raise: true`), and `unit:`. Of any other option, state, adapter, or type of value it says nothing.
 - The value is one of the table. `number_with_delimiter` gives any other back where it reads no number in it, as `true` or a Symbol; the conformance holds these two.
 - The formats of a locale are Strings.

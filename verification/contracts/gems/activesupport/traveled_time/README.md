@@ -33,5 +33,6 @@ The result of a call with a block stays what the signature in the app's bundle s
 
 ## What it assumes
 
+- The model speaks of one call after another on one thread. Of any other option, state, adapter, or type of value it says nothing.
 - Times are whole seconds: the model counts days, and has no part of a second.
 - Nothing else stubs these four methods, and the test class defines none of the helpers for itself.

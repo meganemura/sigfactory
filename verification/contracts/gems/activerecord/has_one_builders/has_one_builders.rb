@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class HasOneBuilders < Contract
-    about "build_x, create_x, and create_x! of a has_one take attributes of the target model and give a record of it; create_x and create_x! raise on an owner that is not saved, and create_x! on a record that is not valid. It holds where the owner has no such record yet, or one that can be let go: else all three raise."
+    about "build_x, create_x, and create_x! of a has_one take attributes of the target model and give a record of it; create_x and create_x! raise on an owner that is not saved, and create_x! on a record that is not valid. It speaks of an owner that has no such record yet."
     after "singular_associations"
 
     stands_on "activerecord",
@@ -41,7 +41,7 @@ module Contracts
       ]
     at_run_time "whether the owner is saved", free: "the model takes it as a part of the call"
     at_run_time "whether the record is valid", free: "the model takes it as a part of the call: create gives the record unsaved, and create! raises"
-    at_run_time "the record that the owner has in the association already", guarded: "the model speaks of an owner with none, or with one that can be let go; the conformance holds that the calls raise where it cannot"
+    at_run_time "the record that the owner has in the association already", guarded: "the model speaks of an owner with none; the conformance runs five cases of an owner with one, which README.md lists"
     observed_by "has_one_builders_conformance"
 
     METHODS = %w[build create create!].freeze

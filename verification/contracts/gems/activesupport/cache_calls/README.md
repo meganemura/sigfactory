@@ -37,6 +37,7 @@ The value under a key is whatever some process wrote there, at any time, so `rea
 
 ## What it assumes
 
+- The model speaks of two keys, plain values, one time to live for the whole store, and the two stores named. Of any other option, state, adapter, or type of value it says nothing.
 - The calls run outside a local cache. The model has none; the conformance holds what the null store gives inside one, and runs the memory store in both.
 - No other process or thread writes between two calls, and the memory store is not full, since a full one drops older entries.
 - `force:`, `race_condition_ttl:`, and `version:` are not in the model.

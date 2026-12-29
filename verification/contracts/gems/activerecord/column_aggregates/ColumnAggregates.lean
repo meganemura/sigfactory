@@ -89,7 +89,8 @@ def grouped (operation : Operation) (kind : Kind) (groups : List (Nat × Rows)) 
 theorem sum_is_never_nil (kind : Kind) (rows : Rows) : gives .sum kind rows ≠ .nothing := by
   cases kind <;> cases rows <;> decide
 
-/-- The others give nil exactly where no row has a value. -/
+/-- The others give nil exactly where no row has a value, on the relations
+    of the model: one with an offset is none of them. -/
 theorem the_rest_give_nil_for_no_value (operation : Operation) (kind : Kind) (rows : Rows) (h : operation ≠ .sum) :
     gives operation kind rows = .nothing ↔ found rows = false := by
   cases operation <;> cases kind <;> cases rows <;> simp_all [gives, found, ofColumn, ofNumber]

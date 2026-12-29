@@ -12,6 +12,8 @@ module SigfactoryBulkInserts; end
 Contracts::Conformance.run("bulk_inserts", database: :memory, plan: :required) do |check|
   check.table(:sigfactory_bulk_rows, primary_key: :code) { |t| t.integer :label }
   model = SigfactoryBulkInserts.const_set(:Row, Class.new(ActiveRecord::Base) { self.table_name = "sigfactory_bulk_rows" })
+  check.table(:sigfactory_indexed_rows, primary_key: :code) { |t| t.integer :label, index: { unique: true } }
+  indexed = SigfactoryBulkInserts.const_set(:Indexed, Class.new(ActiveRecord::Base) { self.table_name = "sigfactory_indexed_rows" })
   given = {
     "nothing" => [], "new" => [{ code: 3, label: 5 }, { code: 4, label: 6 }], "one is there" => [{ code: 2, label: 5 }, { code: 3, label: 6 }],
     "both are there" => [{ code: 1, label: 5 }, { code: 2, label: 6 }], "no such column" => [{ code: 3, colour: 5 }],
@@ -31,6 +33,15 @@ Contracts::Conformance.run("bulk_inserts", database: :memory, plan: :required) d
     check.holds("upsert_all of the key alone leaves a key out that is there, and with returning: false it gives no row") do
       fill.()
       [model.upsert_all([{ code: 1 }, { code: 3 }]).rows, model.upsert_all([{ code: 1, label: 5 }], returning: false).rows, model.find(1).label] == [[[3]], [], 5]
+    end
+    check.holds("with another unique index, insert_all leaves a row out that conflicts there, and upsert_all raises") do
+      indexed.insert_all!([{ code: 1, label: 9 }])
+      indexed.insert_all([{ code: 2, label: 9 }]).rows == [] && begin
+        indexed.upsert_all([{ code: 2, label: 9 }])
+        false
+      rescue ActiveRecord::RecordNotUnique
+        true
+      end
     end
     check.holds("a relation takes both, and hands on what its where says") do
       fill.()

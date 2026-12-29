@@ -41,6 +41,10 @@ Contracts::Conformance.run("column_aggregates", database: :memory, plan: :requir
     check.holds("a relation, a collection of it, and the model give the same") do
       [row.minimum(:integer), row.all.minimum(:integer), row.sum(:decimal), row.average(:integer), row.maximum(:enum)] == [1, 1, BigDecimal("4"), BigDecimal("1.5"), 3]
     end
+    check.holds("an offset skips the one row of the result, so no value is left") do
+      page = row.order(:id).limit(1).offset(1)
+      [page.minimum(:integer), page.maximum(:integer), page.average(:integer), page.sum(:integer)] == [nil, nil, nil, 0]
+    end
     check.holds("a scale of 0 is no scale") { %i[sum average minimum maximum].all? { |call| row.public_send(call, :units).eql?(row.public_send(call, :boxes)) } }
     %w[sum average minimum maximum].to_h do |operation|
       check.holds("#{operation} with group gives a Hash of what each group gives by itself, and an empty one for no group") do

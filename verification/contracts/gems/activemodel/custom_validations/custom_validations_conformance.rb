@@ -44,6 +44,11 @@ Contracts::Conformance.run("custom_validations", application: false, plan: :requ
       note.wrong = false
       [first, note.valid?] == [false, true]
     end
+    check.holds("a check with prepend: true runs in front of those before it") do
+      order = []
+      made.call { validate { order << :first }; validate(prepend: true) { order << :second } }.new.valid?
+      order == %i[second first]
+    end
     check.holds("validate refuses an option that it does not know, as presence:, beside a name") do
       made.call { validate :look, presence: true }
       false

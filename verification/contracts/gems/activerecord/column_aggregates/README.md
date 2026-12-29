@@ -1,6 +1,6 @@
 # Column aggregates
 
-What `orders.sum(:price)`, `orders.average(:price)`, `orders.minimum(:price)`, and `orders.maximum(:price)` give, by the type of the column.
+What `orders.sum(:price)`, `orders.average(:price)`, `orders.minimum(:price)`, and `orders.maximum(:price)` give, by the type of the column, on a relation with no `limit` and no `offset`.
 
 | the column | `minimum`, `maximum` | `average` | `sum` |
 | --- | --- | --- | --- |
@@ -35,12 +35,13 @@ Nothing. The contract writes no signature, and the gem ships no type from it, so
 
 ## What Lean proves
 
-- `sum_is_never_nil`, and `the_rest_give_nil_for_no_value`: the other three give nil where no row has a value and nowhere else.
+- `sum_is_never_nil`, and `the_rest_give_nil_for_no_value`: the other three give nil where no row has a value, and nowhere else among the relations of the model.
 - `sum_of_a_decimal_hangs_on_none` and `average_of_whole_numbers`, and `units_are_whole` of a decimal with no scale.
 - `a_group_gives_its_own`.
 - `agrees_sound`: the checker that `certify` asks about one run holds each class to the model's.
 
 ## What it assumes
 
+- The model speaks of a relation that a `where` or `none` made, on SQLite. With an `offset`, as on the second page of a list, the three give `nil` and `sum` gives 0 though rows have values, which the conformance holds. Of any other option, state, adapter, or type of value it says nothing.
 - The type of each column is one of the table above, as SQLite's adapter gives it from the schema. Other types, such as an interval or an array of PostgreSQL, are not in the model.
 - The calls name one column. An expression in SQL has no column whose type would read the result, and `sum` with a block adds up records that are loaded. An attribute that a model declares with a type of its own gives what that type makes.

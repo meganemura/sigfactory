@@ -15,7 +15,7 @@ require_relative "../../../contract"
 
 module Contracts
   class BulkInserts < Contract
-    about "insert_all and upsert_all give an ActiveRecord::Result with a row for each row they wrote: insert_all leaves a row out whose key is there, and upsert_all writes over it, where the row has a column beside the key. With returning: false the Result has no row. Both raise for a name that is no column, and for rows with other names than the first."
+    about "insert_all and upsert_all give an ActiveRecord::Result with a row for each row they wrote: insert_all leaves a row out whose key is there, and upsert_all writes over it, where the row has a column beside the key. With returning: false the Result has no row. Both raise for a name that is no column, and for rows with other names than the first. It speaks of a table whose key is its only unique index."
     after "row_counts"
 
     stands_on "activerecord",
@@ -33,6 +33,7 @@ module Contracts
     at_run_time "the columns of the model's table", free: "the model takes them as a part of the call"
     at_run_time "whether the database can return the rows of an INSERT", free: "SQLite and PostgreSQL can; where one cannot, the result is a Result with no row, so its class is the same"
     at_run_time "whether the rows of upsert_all have a column beside the key", guarded: "the model speaks of rows that have one; the conformance holds that rows of the key alone are left out where the key is there"
+    at_run_time "the unique indexes of the table", guarded: "the model speaks of a table whose key is the only one; the conformance runs both calls with another"
     observed_by "bulk_inserts_conformance"
 
     # The rows that each call is given, as [code, label], with the names of

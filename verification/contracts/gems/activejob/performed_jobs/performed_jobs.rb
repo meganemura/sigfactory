@@ -13,7 +13,7 @@ require_relative "../../../contract"
 
 module Contracts
   class PerformedJobs < Contract
-    about "perform_now gives what perform gives, false where a callback halts the job, and the error itself where a handler took it; queue_as takes a name, or a block that runs with the job as self."
+    about "perform_now gives what perform gives, false where a before_perform callback halts the job, and the error itself where a handler took it and did not raise again; queue_as takes a name, or a block that runs with the job as self."
     after "enqueued_jobs"
 
     stands_on "activejob",

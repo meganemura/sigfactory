@@ -39,6 +39,7 @@ Which rows the Result holds hangs on the database: one that has no `INSERT ... R
 
 ## What it assumes
 
-- The rows hold a column beside the key, and `returning:`, `update_only:`, `on_duplicate:`, and `record_timestamps:` are not given. The model has none of the four; the conformance holds what rows of the key alone and `returning: false` give.
-- The table has one key. With `unique_by`, or another unique index, a conflict is one on that index.
+- The model speaks of the class methods on SQLite, with rows of whole numbers. Of any other option, state, adapter, or type of value it says nothing.
+- The rows hold a column beside the key that may be written again (none of `attr_readonly`), and `returning:`, `update_only:`, `on_duplicate:`, and `record_timestamps:` are not given. The model has none of the four; the conformance holds what rows of the key alone and `returning: false` give.
+- The table has one key. It is the only unique index, and `unique_by:` is not given. Under another unique index `upsert_all` raises `ActiveRecord::RecordNotUnique` for a conflict there, and `insert_all` leaves the row out, which the conformance holds.
 - No two rows of an `upsert_all` have the same key. The model writes them one after the other, as SQLite does, and PostgreSQL refuses them.

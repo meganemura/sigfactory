@@ -35,6 +35,7 @@ Nothing. The contract writes no signature, and the gem ships no type from it.
 
 ## What it assumes
 
+- The model speaks of a new record, the four texts of the conformance and their kind (a text that is empty, one that fits in 72 bytes, and one that does not), and `password` as the name. Of any other option, state, adapter, or type of value it says nothing.
 - A digest of bcrypt answers `true` for the text that it was made of and `false` for any other of at most 72 bytes.
 - No `password_challenge` is given. The model has none; the conformance holds that a wrong one makes the record invalid and the right one does not.
 - The model defines none of these methods for itself.

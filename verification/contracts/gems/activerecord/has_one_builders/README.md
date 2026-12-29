@@ -2,7 +2,7 @@
 
 What `customer.build_card(street: "Elm")`, `customer.create_card(...)`, and `customer.create_card!(...)` take and give, for `Customer has_one :card`.
 
-The table holds for an owner that has no card yet, or whose card can be let go:
+For an owner that has no card yet, a `Card` that holds its validations alone, and a table with no constraint that refuses the row:
 
 | the call | a saved owner | an owner that is not saved |
 | --- | --- | --- |
@@ -10,9 +10,13 @@ The table holds for an owner that has no card yet, or whose card can be let go:
 | `create_card` | a card, saved where it is valid | raises `ActiveRecord::RecordNotSaved` |
 | `create_card!` | a saved card; raises `ActiveRecord::RecordInvalid` where it is not valid | raises `ActiveRecord::RecordNotSaved` |
 
-A saved owner that has a card lets go of it first, for `build_card` too: the key of the old card is set to nil and the card is saved, or it is deleted with `dependent: :destroy` or `:delete`.
-Where the old card cannot be saved so, all three raise: `ActiveRecord::RecordNotSaved` where it is no longer valid, as under a `belongs_to` that is required, and `ActiveRecord::NotNullViolation` where the key may not be nil.
-`create_card` and `create_card!` have saved the new card by then, so its row is in the table beside the old one.
+An owner that has a card already is not in the table, since what happens hangs on the association, on `Card`, and on the database. The conformance runs these cases on a saved owner:
+
+- The key of the old card may be nil and nothing asks for it: the old card keeps its row with no key, at once, for `build_card` too.
+- The old card is no longer valid without its owner, as under a `belongs_to` that is required: the three raise `ActiveRecord::RecordNotSaved`, and a `create_card` has saved the new row by then.
+- The key may not be nil: the three raise `ActiveRecord::NotNullViolation`.
+- `dependent: :destroy`: the old card is deleted and the new one is there.
+- A unique index on the key: `create_card` and `create_card!` raise `ActiveRecord::RecordNotUnique`, since the new row is written before the old one goes.
 
 The attributes are the ones of `Card`. A name that only `Customer` has a column of raises `ActiveModel::UnknownAttributeError`, and a name that both have goes to the card.
 The reader `customer.card` is the contract [singular_associations](../singular_associations/README.md).
@@ -29,7 +33,7 @@ What is here is the model that such types would stand on, and the calls that hol
 - `build_record` ends in `klass.new(attributes)` of the target's class.
 - A has_one raises on an owner that is not saved before it makes a record.
 - `_create_record` gives the record whether it was saved or not, and raises only for `create!`.
-- `has_one_builders_conformance.rb` calls the three on tables of its own in memory, on both kinds of owner, with an attribute that the target has, that only the owner has, that both have, that neither has, and with a value that is not valid. It also holds that a record built on a saved owner takes the place of the one before it, whose key is cleared at once, and that the three raise where the old record cannot let go of its key.
+- `has_one_builders_conformance.rb` calls the three on tables of its own in memory, on both kinds of owner, with an attribute that the target has, that only the owner has, that both have, that neither has, and with a value that is not valid. It also holds that a record built on a saved owner takes the place of the one before it, whose key is cleared at once, and it runs the cases of an owner that has a card, which stand above.
 
 ## What Lean proves
 
@@ -40,5 +44,5 @@ What is here is the model that such types would stand on, and the calls that hol
 
 ## What it assumes
 
-- The owner has no record in the association yet, or one that can be let go. The model has no field for the record that is there; the conformance holds what happens where it cannot go.
+- The model speaks of an owner with no record in the association, one attribute, and a target whose validations alone may refuse it: no callback, no constraint of the table. Of any other option, state, adapter, or type of value it says nothing.
 - The association has no scope, whose values would be set on the new record too, and the target defines none of these methods, `new`, or `save` for itself.

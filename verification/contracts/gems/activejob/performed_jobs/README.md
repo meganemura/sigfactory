@@ -32,4 +32,5 @@ The result of `perform_now` is not the type of `perform` alone: a callback adds 
 
 ## What it assumes
 
-- The job class defines none of these methods for itself, and no `around_perform` callback leaves out its `yield`.
+- The model speaks of a job with one ending of the table: a `before_perform` that halts, an error that one handler takes and does not raise again, an attempt of `retry_on` that is not the last, or none of these. Of any other option, state, adapter, or type of value it says nothing.
+- The job class defines none of these methods for itself, and has no `around_perform` callback. A handler that raises again raises through the call, and so does the last attempt of a `retry_on` with no block; the conformance holds both.

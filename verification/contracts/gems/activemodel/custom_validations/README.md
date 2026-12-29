@@ -9,7 +9,7 @@ class Order < ApplicationRecord
 end
 ```
 
-- Each check is added to the validation chain of the class, and runs at `valid?`, `save`, and what calls them, in the order it was added.
+- Each check is added to the validation chain of the class, and runs at `valid?`, `save`, and what calls them, in the order it was added; one with `prepend: true` runs in front of those before it.
 - A name is sent to the record. A block runs with the record as self, whether it takes no parameter or takes the record.
 - What a check gives is dropped. The record is valid where no check that ran added an error, so a check that gives `false` refuses nothing.
 - `throw :abort` ends the chain and adds no error: the checks behind it do not run, and the record is valid if none before it added one.
@@ -37,4 +37,5 @@ Self in such a block stays what the signature of `validate` in the app's bundle 
 
 ## What it assumes
 
+- The model speaks of a list of checks, each added once, with no `prepend: true`, which puts a check in front. Of any other option, state, adapter, or type of value it says nothing.
 - The class defines no `validate`, `valid?`, or `run_validations!` of its own. Active Model's callbacks around the chain are in [callback_runs](../../activerecord/callback_runs/README.md).
