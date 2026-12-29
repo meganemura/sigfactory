@@ -629,6 +629,33 @@ class CheckHandTest < Minitest::Test
     end
   end
 
+  def test_a_mocha_instance_variable_requires_the_same_receiver_and_typed_read
+    source = <<~RUBY
+      class ParcelTest < ActiveSupport::TestCase
+        test "delivery" do
+          @item.stubs(:label).returns(nil)
+          @item.label
+        end
+      end
+    RUBY
+    rows = [
+      [2, 2, "test", "::ActiveSupport::TestCase.test"],
+      [3, 4, "stubs", "::Mocha::ObjectMethods#stubs"],
+      [4, 4, "label", "::Parcel#label"]
+    ].map do |line, column, method, declaration|
+      { "start" => { "line" => line, "column" => column }, "kind" => "typed",
+        "method_name" => method, "method_decls" => [declaration] }
+    end
+    rows[1]["receiver_type"] = "::Parcel"
+    hand = { "sig/parcel.rbs" => "class Parcel\n  def label: () -> String\nend\n" }
+    claims = CheckHand.stub_claims(Sigfactory::HandLines.claims(hand), {})
+    check = ->(text, sites) { CheckHand.stub_reviews("test/parcel_test.rb", text, sites, claims) }
+    assert_equal 1, check.call(source, rows).size
+    assert_empty check.call(source.sub("@item.label", "@other.label"), rows)
+    assert_empty check.call(source, rows.map { _1.except("receiver_type") })
+    assert_empty check.call(source, rows.take(2))
+  end
+
   def test_a_mocha_replacement_read_by_the_first_statement_of_an_app_method
     source = <<~RUBY
       class ParcelTest < ActiveSupport::TestCase

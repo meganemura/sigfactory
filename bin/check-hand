@@ -2090,10 +2090,16 @@ module CheckHand
         end
         argument = values.first
         value = argument
-        if local && entry.receiver.is_a?(Prism::LocalVariableReadNode)
+        if entry.receiver.is_a?(Prism::InstanceVariableReadNode) || entry.receiver.is_a?(Prism::LocalVariableReadNode)
           target = read.receiver
-          next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == depth
-          next unless entry.receiver.is_a?(Prism::LocalVariableReadNode) && entry.receiver.depth.zero?
+          if entry.receiver.is_a?(Prism::InstanceVariableReadNode)
+            # The receiver slices already match. Require a direct method
+            # read on this variable, never another object of the same type.
+            next if local || name != read.name.to_s || !target.is_a?(Prism::InstanceVariableReadNode)
+          else
+            next unless local && entry.receiver.depth.zero?
+            next unless target.is_a?(Prism::LocalVariableReadNode) && target.name == local.name && target.depth == depth
+          end
           loc = entry.location
           rows = sites[[loc.start_line, loc.start_character_column, entry.name.to_s]]
           next unless rows&.one?
