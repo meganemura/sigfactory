@@ -9257,3 +9257,20 @@ Granting just these inputs in the separate availability trial yields
 402 + 950 = 1352 (1079 excluding actions, 264 currently untyped), with
 132 external, 161 slot, 96 review and four A decisions. No concrete labels
 or signatures added to the official run.
+
+### 546 — Explicit call shapes for shared nullary inputs
+
+BundledSites checks every explicit same-name Prism call in the scanned
+app input, including ambiguous receivers. Require at least one lexical
+origin resolving to the owner via late-filtered lookup outside blocks.
+For the 17 inputs, all 674 token/site pairs have no arguments or block.
+568 match the lexical lookup. This does not certify runtime receivers,
+implicit calls, or dynamic sends. No reviews are waived.
+
+Filtering 545 by nullary shape and a witness retains all 17 and 1352
+targets (1079 excluding actions, 264 currently untyped). Requiring equal
+site and witness counts per token retains seven and yields 400 + 948 =
+1348 (1076, 264) with 144 external, 173 slot, 72 review, four A decisions.
+Both remain conditional on shipped assumptions and outstanding guards.
+No new official labels. After three rounds the body/shape checks have not
+moved A. Leave this family and investigate sharing receiver evidence.
