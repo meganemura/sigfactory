@@ -9,6 +9,10 @@ export LEAN_PATH="$(cd "$work" && pwd)"
 d=verification/experiments/table_closure
 (cd verification/lean && lean -o "$LEAN_PATH/CoreRuby.olean" CoreRuby.lean)
 (cd "$d" && lean -o "$LEAN_PATH/Closure.olean" Closure.lean && lean Prune.lean)
+ruby -W0 -Ilib "$d/chain/graph_test.rb"
+ruby "$d/chain/puzzle_test.rb"
+ruby "$d/chain/minimum_test.rb"
+(cd "$d" && lean chain/Receiver.lean && lean chain/Bounds.lean)
 ruby "$d/guards_test.rb"
 ruby "$d/transfer_test.rb"
 ruby "$d/roots_test.rb"

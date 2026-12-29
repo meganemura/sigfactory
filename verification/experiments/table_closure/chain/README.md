@@ -1,0 +1,72 @@
+# Candidate sets and finite evidence
+
+This experiment is off the product path. It emits no signatures. Run from
+the repository root with the same pinned source and a separate disposable
+generated project. Use a fresh private destination outside the repository.
+The JSON contains locations and must stay private.
+
+```sh
+d=verification/experiments/table_closure/chain
+for script in trial narrow demand_trial cut; do
+  ruby -W0 -Ilib "$d/$script.rb" "$root" "$project" "$private/$script.json"
+done
+ruby "$d/minimum.rb" "$root"
+```
+
+The scanner models lexical method results, parameters and fields. A return
+means a normal result. Reads presuppose initialization and matching storage.
+Visible writes and calls need separate coverage assumptions. Unknown sites
+are recorded separately and cannot be assigned to arbitrary targets.
+The scanner is incomplete, especially for dynamic scopes, callbacks,
+nested constants, mutation, argument binding and exceptional control flow.
+An inferred lexical owner is not evidence of runtime dispatch.
+
+* Trial holds out one simple signature at a time and asks for one step.
+  The collective experiment starts with the source closure and restores one
+  missing signature at a time. Count only other slots that depend on that
+  decision. Depth counts edges from a root. A narrower Boolean is tracked
+  separately. Agreement with generated signatures does not prove validity.
+  Barrier groups can overlap. Supplying available answers in a group
+  measures sensitivity to that intervention. The isolated syntax switches
+  instead change the equations and rerun inference. The rejected query
+  inventory uses one immediate explanation per query.
+* Narrow enables branches and short circuits as unions of possible values.
+  Each external input permits the whole alphabet including nil and an
+  outside atom. A Boolean expands to both truth values. Iteration from
+  bottom and top computes extremal solutions on a finite powerset. Unequal
+  bounds show ambiguity. Equal bounds need not be singletons. Even a unique
+  singleton depends on coverage. Cutting a fully open equation replaces
+  its inputs with a hypothetical answer. Removed bits count slot and atom
+  pairs, excluding the decision. Alphabet sizes vary across projects.
+* Demand tests a stronger assumption of a uniform class throughout each
+  connected component. It intersects domains and then filters by ordinary
+  method lookup in a frozen snapshot. Unknown ancestors and outside
+  classes remain eligible. Dynamic dispatch and heterogeneous stores
+  can invalidate this assumption. Discard conflicts and keep this
+  experiment separate from forward derivations.
+* Minimum erases types and requires every producer. Exclude instance
+  initializer results but retain their parameters and writes. Every
+  stopped slot must be supplied. Each cyclic component remaining after
+  those decisions needs at least one more decision. Start with all cycle
+  vertices and delete redundant ones, checking closure again. The result
+  bounds structural coverage only. Cut restores available simple signatures
+  on that proposed set and rechecks type agreement among producers. It
+  counts reviews once per derived slot and local premise category.
+  Decisions need their own review. Different bodies can need distinct
+  checks even within one category. Missing signatures and incompatible
+  inputs remain unresolved.
+
+On the four fixed inputs the structural graph has 3,934 targets. The
+3,426 forced slots break all cycles. Another 211 slots have source-only
+structural support and 297 follow structurally. This does not establish a
+consistent complete typing. The bounds for a complete Ruby typing remain
+open.
+
+Receiver proves a normal explicit send given a typed receiver and coverage
+of every reachable lookup after argument and block evaluation. The Shop
+witness starts from an existing object. Bounds proves finite paths form
+the least fixed point of value flow. A loop alone admits both full and
+empty solutions and has no finite evidence. The trace covers initial nil,
+an intermediate write and a later value. Translation from Ruby execution
+to those paths remains an explicit obligation. Neither theorem verifies
+the scanner or the generated reference inventory.
