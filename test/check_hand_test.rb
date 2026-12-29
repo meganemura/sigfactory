@@ -707,6 +707,7 @@ class CheckHandTest < Minitest::Test
       project = Struct.new(:root).new(root)
       project.define_singleton_method(:call_files) { |_| [{ "calls" => [inner] }] }
       review = lambda do |body, text = source, prefix: "code = "|
+        inner["start"]["column"] = 4 + (prefix + body).index(/(?:\w+\.)?label/)
         File.write(File.join(root, path), "class Parcel\n  def deliver\n    #{prefix}#{body}\n  end\nend\n")
         CheckHand.stub_reviews("test/parcel_test.rb", text, calls, claims) do |owner, method, name|
           CheckHand.first_stub_read?(project, definitions, owner, method, name)
@@ -715,6 +716,10 @@ class CheckHandTest < Minitest::Test
       assert_equal 1, review.call("label").size
       assert_equal 1, review.call("self.label").size
       assert_equal 1, review.call("label", prefix: "return ").size
+      assert_equal 1, review.call("label then 1 end", prefix: "if ").size
+      assert_equal 1, review.call("label then 1 end", prefix: "unless ").size
+      assert_empty review.call("ready? && label then 1 end", prefix: "if ")
+      assert_empty review.call("ready? then label end", prefix: "unless ")
       assert_empty review.call("self.label if ready?", prefix: "return ")
       assert_empty review.call("other.label", prefix: "return ")
       assert_empty review.call("label, other", prefix: "return ")
