@@ -104,6 +104,14 @@ theorem argumentGivenSound {lib Γ p reach sub c x₀}
     exact (ofTy_injective eq).symm ▸ value
 
 #print axioms argumentGivenSound
+/-- A promised parameter must hold at method entry. Parsing a declaration
+does not supply this premise. -/
+theorem copyAtEntry {lib p self x t entry v} (value : Val.hasTy v t) :
+    Eval lib p self (.ivarWrite x (.lit t)) entry (entry.writeIvar self x v) (.val v) :=
+  .ivarWrite (.lit value)
+
+#print axioms copyAtEntry
+
 
 /-- A direct copy needs no second evaluation of the caller's expression.
 The abstract literal admits the very same value, including object identity.
@@ -120,7 +128,7 @@ theorem directWrite_simulates {lib p caller inventory calls e before after v r}
   cases args with
   | cons first _ =>
     obtain ⟨t, eq, value⟩ := deriveArgument_value derived (order.mem_iff.mpr covered) first
-    exact ⟨t, eq, .ivarWrite (.lit value)⟩
+    exact ⟨t, eq, copyAtEntry value⟩
 
 #print axioms directWrite_simulates
 end Sigfactory.CoreRuby.Chain

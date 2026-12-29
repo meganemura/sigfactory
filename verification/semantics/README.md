@@ -288,3 +288,18 @@ and a direct copy, `directWrite_simulates` shows that the abstract literal
 write can produce the same value and heap update at method entry.
 The control keeps initial nil and refuses a second opaque write. This
 simulation covers one step. It does not establish coverage of Ruby calls.
+
+### Shop constructor contracts
+
+Run `bundle exec ruby verification/semantics/shop_promises.rb`. The RBS
+parser locates the hand-written Integer parameters for Money and TypedId.
+Each conditional plan assumes that the corresponding parameter really is
+a Core Ruby integer at entry, including calls from outside the app. The
+fixture checks the exact direct copy and models its write with
+`copyAtEntry`. The contract is tied to a signature line. Neither parsing
+nor this simulation proves that callers honor the contract.
+
+The script prints every additional assumption, keeps nil in the answer,
+checks that the other queries remain unanswered and removes the parameter
+contract as a negative control. These specialized plans do not change the
+regular translation or count as verified application signatures.

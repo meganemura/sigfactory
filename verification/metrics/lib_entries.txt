@@ -22,6 +22,7 @@ PlanReader semantics/control_derived.rb
 PlanReader semantics/direct_write.rb
 PlanReader semantics/shop_guards.rb
 PlanReader semantics/shop_parent.rb
+PlanReader semantics/shop_promises.rb
 PremiseRoots inference/review_evidence.rb
 Receivers contracts/shipped.rb
 Receivers inference/memo_receivers.rb
