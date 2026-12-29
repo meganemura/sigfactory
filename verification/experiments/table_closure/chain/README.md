@@ -1547,3 +1547,22 @@ classification uses a lexical class name and assumes the validation
 receiver and generated method identity. Neither classification proves
 coverage. Alternate.join isolates the missing callback obligation and
 Alternate.captured requires a stable binding. All seven holds remain.
+
+### Shared writers beyond argument passing
+
+Run chain/readers.rb with source and project roots. Count explicit
+instance field reads in unique instance methods outside nested scopes.
+Among 1,223 reads of 302 lexical fields, 66 fields have no visible
+local store. Ancestors offer candidates for 52. Across three apps,
+48 fields share writer sets with another field, covering 273 reads
+in 144 methods. Their union contains nine writer slots. These are
+obligations for review, not inferred labels.
+
+Also project each body to named classes whose recorded first instance
+entry matches the owner and name in application code. Within shared
+groups this counts 2,185 class/read combinations but only 345 distinct
+source reads. In 54 the lexical method owner is itself among possible
+writers. Nine have different writer sets in different shared groups.
+This projection excludes unshared and incomplete contexts. Readers.pooled
+requires the union across all possible contexts, including excluded ones.
+Do not add lexical and projected counts or extrapolate coverage.
