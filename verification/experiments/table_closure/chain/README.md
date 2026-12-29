@@ -5460,3 +5460,20 @@ and ten complete position-only matches. A leading positional before
 a splat can be identified, but a later splat in keywords may override
 an earlier pair. Neither direct syntax nor same names prove dispatch.
 Defer the 11. These are structural ceilings, including dependents.
+
+### 270. Common nominal guard hypotheses from uses
+
+Run protocol_guards.rb with eager triples. For unresolved unpaid
+parameters with ordinary prefix sends and no explicit nominal tests,
+intersect the recorded ordinary-class masks. Of 247 profiles, 30
+have one recorded class and 25 share a non-root class. Another 170
+share only modules after excluding Kernel and 22 neither. Granting
+the first 55 complete parameter rows would reach only two additional
+targets. Unknown receivers remain possible in every group. A common
+ancestor need not implement the requested names, and method_missing
+may serve entirely different receivers. No assumption or check added.
+
+Rounds 261-270 left the gap at 2245. Neither recovering individual
+argument positions nor guarding common receiver classes gives broad
+propagation. Next screen common modules for actual method definitions,
+excluding incidental shared ancestors.
