@@ -34,6 +34,7 @@ module Sigfactory
     ROW = "_sigfactory_row" #: String
     SAID = /\AType `::String` does not have method `#{LOADED}`/ #: Regexp
 
+    # @rbs @known: Set[String]
     # @rbs @loaded: Hash[HandedNils::Taken, String]
 
     # @rbs texts: Hash[String, String]
@@ -42,6 +43,7 @@ module Sigfactory
     #: (Hash[String, String], Array[Parameters::Decision], Array[Diagnostic]) -> void
     def initialize(texts, decided, refused)
       super(texts, [], [], Set.new)
+      @known = texts.keys.to_set
       @loaded = {}
       rows = decided.filter_map { |row| (record = LoadedArguments.record(row.type)) && [row, record] } #: Array[[Parameters::Decision, String]]
       by_path = refused.group_by(&:path)
@@ -95,9 +97,9 @@ module Sigfactory
       by_line = asked.group_by { |path, value| [path, value.location.start_line] }
       loaded = by_line.select { |line, rows| answers.fetch(line, 0) >= rows.size }.keys.to_set
       loop do
-        reads = held.flat_map { |one| one.reads.map { [one.path, _1.location.start_offset, @loaded.fetch(one)] } }.to_set #: Set[[String, Integer, String]]
+        reads = held.flat_map { |one| one.reads.map { [one.path, _1.location.start_offset, _1.location.end_offset, @loaded.fetch(one)] } }.to_set #: Set[[String, Integer, Integer, String]]
         left = held.select do |one|
-          given.fetch(one).all? { |path, value| loaded.include?([path, value.location.start_line]) || reads.include?([path, value.location.start_offset, @loaded.fetch(one)]) }
+          given.fetch(one).all? { |path, value| loaded.include?([path, value.location.start_line]) || reads.include?([path, value.location.start_offset, value.location.end_offset, @loaded.fetch(one)]) }
         end
         return left.select(&:refused) if left.size == held.size
 
@@ -113,13 +115,14 @@ module Sigfactory
     private
 
     # What each call hands on for the parameter, by the file it is in, and nil
-    # where a call does not show it, or none is there.
+    # where a call does not show it, or none is there. A file that the check
+    # says nothing of, as a Rake task, is none of the texts, and its calls count.
     # @rbs one: HandedNils::Taken
     # @rbs calls: Array[Parameters::Call]
     #: (HandedNils::Taken, Array[Parameters::Call]) -> Array[[String, Prism::Node]]?
     def given(one, calls)
       found = calls.select { _1.reached.include?(one.name) }.group_by { [_1.path, _1.line] }.flat_map do |(path, _), rows|
-        values = rows.any?(&:spread) ? [] : handed(one, rows) #: Array[Prism::Node]
+        values = rows.any?(&:spread) || !@known.include?(path) ? [] : handed(one, rows) #: Array[Prism::Node]
         return nil if values.size < rows.size || values.any? { _1.location.start_line != _1.location.end_line }
 
         values.map { [path, _1] } #: Array[[String, Prism::Node]]

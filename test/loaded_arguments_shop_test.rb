@@ -31,6 +31,9 @@ class LoadedArgumentsShopTest < Minitest::Test
           picked(id ? LineItem.find(1) : LineItem.new)
           by_symbol(LineItem.find(1))
           [LineItem.new].each { |line| looped(line) }
+          again(LineItem.find(1))
+          RestockJob.new.perform(LineItem.find(1))
+          RestockJob.perform_now(LineItem.new)
         end
 
         private
@@ -46,6 +49,14 @@ class LoadedArgumentsShopTest < Minitest::Test
         def one(line) = line.unit_price.cents # told
         def picked(line) = line.unit_price.cents # told
         def looped(line) = line.unit_price.cents # told
+
+        def again(line)
+          shown(line.dup)
+          labelled(line: line.order.line_items.new)
+        end
+
+        def shown(line) = line.created_at.year # told
+        def labelled(line:) = line.unit_price.cents # told
 
         def written(line, again)
           line = LineItem.new if again
@@ -78,6 +89,20 @@ class LoadedArgumentsShopTest < Minitest::Test
         end
 
         def line_json(line) = { price: line.unit_price.cents }
+      end
+    RUBY
+    "app/models/stamp.rb" => <<~RUBY,
+      class Stamp
+        def first = stamp_line(LineItem.find(1))
+        def stamp_line(line) = line.unit_price.cents # told
+      end
+    RUBY
+    "lib/tasks/stamps.rake" => <<~RUBY,
+      task(stamp: :environment) { Stamp.new.stamp_line(LineItem.new) }
+    RUBY
+    "app/jobs/restock_job.rb" => <<~RUBY,
+      class RestockJob < ActiveJob::Base
+        def perform(line) = line.unit_price.cents # told
       end
     RUBY
     "app/helpers/bills_helper.rb" => <<~RUBY,

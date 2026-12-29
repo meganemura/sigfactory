@@ -32,6 +32,8 @@ module Sigfactory
 
     SAID: Regexp
 
+    @known: Set[String]
+
     @loaded: Hash[HandedNils::Taken, String]
 
     # @rbs texts: Hash[String, String]
@@ -66,7 +68,8 @@ module Sigfactory
     private
 
     # What each call hands on for the parameter, by the file it is in, and nil
-    # where a call does not show it, or none is there.
+    # where a call does not show it, or none is there. A file that the check
+    # says nothing of, as a Rake task, is none of the texts, and its calls count.
     # @rbs one: HandedNils::Taken
     # @rbs calls: Array[Parameters::Call]
     # : (HandedNils::Taken, Array[Parameters::Call]) -> Array[[String, Prism::Node]]?
