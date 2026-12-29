@@ -10,11 +10,32 @@ module Chain
       raise "Missing RBS pin" unless version
       dirs = Dir.glob(File.join(gems,"ruby/*/gems/rbs-#{version}/core"))
       raise "Missing or ambiguous core" unless dirs.one?
-      new(Pathname(dirs.first))
+      pins = File.read(File.join(root,"Gemfile.lock")).scan(/^    ([\w.-]+) \(([^)]+)\)$/).map { |n,v| "#{n}-#{v}" }
+      new(Pathname(dirs.first),gems: gems,pins: pins.to_set)
     end
 
-    def initialize(core)
+    def gem_contract(path,owner,eigen,message)
+      match = path.match(%r{\A/runbox/gems/(ruby/[\d.]+/gems/([\w.-]+))/lib/[a-zA-Z0-9_./-]+\.rb\z})
+      return :unverified_path unless @gems && match && @pins.include?(match[2])
+      root = File.join(@gems,match[1])
+      source = File.join(@gems,path.delete_prefix("/runbox/gems/"))
+      return :unverified_path unless File.file?(source) && File.realpath(source) == source
+      dir = File.join(root,"sig")
+      return :no_signature_files unless File.directory?(dir) && File.realpath(dir) == dir
+      files = Dir.glob("#{dir}/**/*.rbs")
+      return :no_signature_files if files.empty?
+      return :unverified_path unless files.all? { |p| File.realpath(p) == p }
+      contracts = @bundles[dir] ||= self.class.new(@core,signature_dir: dir)
+      contracts.invariant(owner,eigen,message) || :no_invariant
+    rescue RBS::BaseError, SystemCallError
+      :unreadable
+    end
+
+    def initialize(core,gems: nil,pins: Set.new,signature_dir: nil)
+      @core,@gems,@pins,@signature_dir = core,gems,pins,signature_dir
+      @bundles = {}
       loader = RBS::EnvironmentLoader.new(core_root: core)
+      loader.add(path: Pathname(signature_dir)) if signature_dir
       @env = RBS::Environment.from_loader(loader).resolve_type_names
       @builder = RBS::DefinitionBuilder.new(env: @env)
     end
@@ -54,6 +75,9 @@ module Chain
       method = definition.methods[message.to_sym]
       return unless method && method.defined_in == name
       types = method.method_types
+      if @signature_dir
+        return unless types.all? { |t| t.location&.buffer&.name.to_s.start_with?("#{@signature_dir}/") }
+      end
       return unless types.all? { |m| RBS::Types::Function === m.type && !m.to_s.match?(/\buntyped\b/) }
       results = types.map { |m| m.type.return_type.to_s }.uniq
       return unless results.one? && Graph.exact?(results.first)
@@ -147,11 +171,18 @@ module Chain
                                     else
                                       :other
                                     end
-          next
+          next unless @external_status[token] == :gem && info[2] == message && message != "method_missing" && rbs
+          result = rbs.gem_contract(path,owner,eigen,message)
+          if Symbol === result
+            @external_status[token] = result
+            next
+          end
+          type,used = result
+        else
+          @external_status[token] = :unsupported
+          next unless info == 0 && rbs && message != "method_missing"
+          type,used = rbs.invariant(owner,eigen,message)
         end
-        @external_status[token] = :unsupported
-        next unless info == 0 && rbs && message != "method_missing"
-        type,used = rbs.invariant(owner,eigen,message)
         edges = graph.rows.fetch(token,[])
         next unless type && edges.one? && edges.first.kind == :contract && edges.first.stop == :outside
         graph.rows[token] = [edges.first.with(stop: nil,literal: type,requires: edges.first.requires | [:fixed_definitions,:rbs])]

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "tmpdir"
 require_relative "nominal_contracts"
 require_relative "nominal_closure"
 
@@ -79,6 +80,23 @@ class NominalContractsTest < Minitest::Test
     assert_nil run.call("a = [external]; a.first")
     assert_nil run.call("a = [external]; a = external; a.size")
     assert_nil run.call("[external].reverse")
+  end
+
+  def test_bundled_contract
+    Dir.mktmpdir do |dir|
+      relative = "ruby/3.4.0/gems/shop-1.0"
+      root = File.join(dir,relative)
+      FileUtils.mkdir_p("#{root}/lib")
+      File.write("#{root}/lib/shop.rb","class Shop; def price; 1; end; end")
+      core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT,gems: dir,pins: Set["shop-1.0"])
+      path = "/runbox/gems/#{relative}/lib/shop.rb"
+      assert_equal :no_signature_files,core.gem_contract(path,"Shop",false,"price")
+      Dir.mkdir("#{root}/sig")
+      File.write("#{root}/sig/shop.rbs","class Shop\n  def price: () -> Integer\nend\n")
+      assert_equal "::Integer",core.gem_contract(path,"Shop",false,"price").first
+      assert_equal :no_invariant,core.gem_contract(path,"String",false,"size")
+      assert_equal :unverified_path,core.gem_contract(path.sub("shop-1.0","shop-2.0"),"Shop",false,"price")
+    end
   end
 
   def test_shared_external_token

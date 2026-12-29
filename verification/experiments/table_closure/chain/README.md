@@ -8682,3 +8682,23 @@ tokens split into gem paths 113, application paths 17, other paths 5,
 and missing or mismatched lookup 11. No new product comparisons. Original
 1300/1028/262 and fixed 1341/1069/264 at 393 decisions remain unchanged.
 The next source of contracts to test is RBS shipped by the pinned gems.
+
+### 507 — Gem-bundled external contracts
+
+Match the frozen method path against a lockfile-pinned gem directory and
+its lib source. Load that gem's sig directory with the pinned core. Require
+all signature locations in that directory and an invariant exact result.
+Reject other versions, aliases, inherited core signatures and missing files.
+
+Two of 294 gem tokens matched, including one of 113 previously paid.
+At 393 decisions fixed moved from 391+950 to 394+949 (1341/1069/264 to
+1343/1071/266). External 145, slot 172, review 72, fixed 4. Original
+1300/1028/262 unchanged. No unconditional gain. The two new signatures
+support three base locations, bringing usage to 12 signatures (14 prior
+direct locations plus two external tokens). Following the literal leaves
+of the three new base equations yielded one String and two String | nil,
+all matching post-inference product labels. The single-type graph evaluator
+only materializes the first. The other two are structural counts under
+the existing metric. Two currently untyped followers entered and three
+followers left. The remaining 112 paid gem tokens had 78 missing sig
+directories/files and 34 unverified paths including 32 Bundler paths.
