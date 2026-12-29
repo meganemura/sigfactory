@@ -28,6 +28,9 @@ on:
       - "test/typing_list_test.rb"
       - "test/typing_loss_test.rb"
       - "test/typing_origins_test.rb"
+      - "test/typing_forecast_test.rb"
+      - "test/typing_impact_test.rb"
+      - "test/typing_receivers_test.rb"
       # The PR runs changed Shop suites. Reviews compares probe
       # cases on main, even when the test workflow does not start.
       - "test/check_hand_shop_test.rb"
@@ -211,10 +214,18 @@ jobs:
               # nor probes load them. On a tools-only PR run their tests on
               # this runner before changes can succeed. Keep the ordinary
               # jobs if a command or its test has gone away.
+              targets=false
+              target_missing=false
               hand_shop=false
               tools=false
               while IFS= read -r -d '' path; do
                 case "$path" in
+                  test/typing_forecast_test.rb|test/typing_impact_test.rb|test/typing_receivers_test.rb|\
+                  verification/targets/typing_forecast.rb|verification/targets/typing_impact.rb|verification/targets/typing_receivers.rb)
+                    tools=true
+                    targets=true
+                    [[ -f "$path" ]] || target_missing=true ;;
+                  verification/targets/README.md|verification/targets/typing_forecast.md|verification/targets/typing_impact.md|verification/targets/typing_receivers.md) continue ;;
                   test/check_hand_shop_test.rb|test/draft_helpers_shop_test.rb) tools=true; hand_shop=true ;;
                   bin/check-hand|bin/typing-loss|bin/typing-list|bin/typing-origins|test/check_hand_test.rb|test/typing_loss_test.rb|test/typing_list_test.rb|test/typing_origins_test.rb) tools=true ;;
                   docs/*.md|.agents/skills/*/SKILL.md|changelog/unreleased/*.md) continue ;;
@@ -230,11 +241,22 @@ jobs:
                 done
               fi
               # A mixed change can introduce a collection reader in any
-              # of the six suites. Missing files also take the full route.
+              # suite. A target report and its test must appear together.
               if [ "$tools" = true ]; then
                 suites=(test/{check_hand,typing_loss,typing_list,typing_origins,check_hand_shop,draft_helpers_shop}_test.rb)
-                if ! ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' "${suites[@]}"; then
+                # The forecast calls typing-list. Include its test when the
+                # command alone changes, even on branches without the other reports.
+                for name in typing_forecast typing_impact typing_receivers; do
+                  report="verification/targets/$name.rb"
+                  suite="test/${name}_test.rb"
+                  if [[ -f "$report" || -f "$suite" ]]; then
+                    [[ -f "$report" && -f "$suite" ]] || tools=false
+                    suites+=("$suite")
+                  fi
+                done
+                if [ "$target_missing" = true ] || [ "$tools" != true ] || ! ruby -r./test/collection_readers -e 'exit ARGV.none? { |file| CollectionReaders.reads?(file) }' "${suites[@]}"; then
                   tools=false
+                  tests=true
                   collection=true
                 elif [ "$hand_shop" = true ]; then
                   echo "hand_shop=true" >> "$GITHUB_OUTPUT"
@@ -244,6 +266,14 @@ jobs:
               if [ "$tools" = true ]; then
                 tests=false
                 probes=false
+                if [ "$targets" = true ]; then
+                  echo "preflight=true" >> "$GITHUB_OUTPUT"
+                fi
+                # Learning examples still need the Lean job.
+                if [ "$targets" = true ] && [ "$verified" = true ] && ! grep -zqP '^docs/learn/examples/' "$paths"; then
+                  echo "layout=true" >> "$GITHUB_OUTPUT"
+                  verified=false
+                fi
                 echo "tools=true" >> "$GITHUB_OUTPUT"
               fi
               # The architecture rules inspect lib and lean_to_ruby. The
@@ -311,7 +341,7 @@ jobs:
         run: bundle exec bin/test test/check_hand_shop_test.rb test/draft_helpers_shop_test.rb
       # A change to one report can break its callers. Use a fresh Ruby
       # for each so a preceding test cannot supply a missing dependency.
-      - name: Test all four reporting tools
+      - name: Test the reporting tools and their callers
         if: steps.paths.outputs.tools == 'true'
         env:
           SIGFACTORY_CHECKER: scarp
@@ -321,6 +351,9 @@ jobs:
           bundle exec bin/test test/typing_loss_test.rb
           bundle exec bin/test test/typing_list_test.rb
           bundle exec bin/test test/typing_origins_test.rb
+          for suite in test/typing_{forecast,impact,receivers}_test.rb; do
+            if [ -f "$suite" ]; then bundle exec bin/test "$suite"; fi
+          done
 
   # The fixture tests boot test/fixture/shop with its own bundle, so it is
   # installed first, and SIGFACTORY_FIXTURE=required fails a test that

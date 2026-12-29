@@ -1,0 +1,1 @@
+- Fixed fixture readers promising an array when the second argument might be the `:reload` flag. The string `"reload"` still names a fixture.
