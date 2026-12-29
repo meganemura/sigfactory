@@ -22,6 +22,9 @@ class DraftHelpersShopTest < Minitest::Test
               value = label
               value.to_s
             end
+            def explicit_label
+              return self.label
+            end
             def optional_label
               label if false
             end
@@ -35,6 +38,11 @@ class DraftHelpersShopTest < Minitest::Test
               parcel = ParcelProbe.new
               allow(parcel).to receive(:label).and_return(nil)
               expect(parcel.format_label).to eq("")
+            end
+            it "returns the replacement from self" do
+              parcel = ParcelProbe.new
+              allow(parcel).to receive(:label).and_return(nil)
+              parcel.explicit_label
             end
             it "may skip the call" do
               parcel = ParcelProbe.new
@@ -64,7 +72,8 @@ class DraftHelpersShopTest < Minitest::Test
         end
         assert_empty check.call("String?")
         findings = check.call("String")
-        assert_equal 1, findings.size, findings.join
+        assert_equal 2, findings.size, findings.join
+        assert_match(/parcel_probe_spec\.rb:10: Review ::ParcelProbe#label.*nil.*String/, findings.last)
         assert_match(/parcel_probe_spec\.rb:5: Review ::ParcelProbe#label.*nil.*String/, findings.first)
       end
     end
