@@ -1179,11 +1179,12 @@ module Sigfactory
         return action_type(page.action, page.found, writes) unless index
 
         write = parts.fetch(index)
+        return unless page.calls.all? { _1.location.start_offset > write.location.end_offset }
+
+        type = written_type(page.found, write, writes)
         # A return in front of the write leaves the page what came earlier.
         ahead = parts.take(index)
-        return if page.ends && early?([*ahead, write]) && (ahead.any? { clears?(page.owner, _1) } || given?(page.controller))
-
-        written_type(page.found, write, writes) if page.calls.all? { _1.location.start_offset > write.location.end_offset }
+        type unless page.ends && early?([*ahead, write]) && (ahead.any? { clears?(page.owner, _1) } || given(page.controller, page.action.to_s, writes, type) != type)
       end
 
       # Whether the statements hold a return that may leave the action with
@@ -1208,11 +1209,15 @@ module Sigfactory
       #: (Prism::Node?, Enumerable[Symbol]) -> bool
       def own_call?(node, names) = node.is_a?(Prism::CallNode) && node.receiver.nil? && names.include?(node.name) && !@code.defines?(node.name)
 
-      # Whether a callback of the controller may give the variable a value.
-      #: (String) -> bool
-      def given?(controller)
-        host = @controllers.find { _1.name == controller } or return true
-        host.callbacks.any? { (name = _1.method) ? writes?(controller, name.to_sym) : !harmless?(host) }
+      # What the callbacks leave in the variable ahead of the action, nil where
+      # none of them settles it, and otherwise where none may write it.
+      #: (String, String, Array[Results::Assignment], String?) -> String?
+      def given(controller, action, writes, otherwise)
+        host = @controllers.find { _1.name == controller } or return
+        running = host.callbacks.select { _1.runs?(action) }
+        return otherwise if running.none? { (name = _1.method) ? writes?(controller, name.to_sym) : !harmless?(host) }
+
+        callback_type(host, action, writes)
       end
 
       #: (Assigned::Def, Prism::Node, Array[Results::Assignment]) -> String?
