@@ -3978,3 +3978,25 @@ a different definition after reopening. A signature match neither
 proves the actual receiver nor certifies the next call. No credit
 was taken for either assumption. Pause repeated producers after
 three unchanged trials.
+
+### Local roots of return expressions
+
+Run local_roots.rb. The 93 repeated-selector results with local
+receivers split into 58 formal, 21 prior assignment, 7 conditional
+and 7 complex candidates. Extend the screen to any method with at
+least one exit reading a local directly or via a receiver chain.
+Keep the original denominator and grant the whole result separately
+for each row.
+
+| Local root | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Formal without detected write | 139 | 1438 | 1166 | 345 |
+| Single prior top-level assignment | 87 | 1384 | 1108 | 309 |
+| Other single assignment | 36 | 1336 | 1063 | 284 |
+| Complex binding | 28 | 1332 | 1057 | 291 |
+| Mixed | 9 | 1305 | 1033 | 270 |
+
+This is a name and syntax screen. It does not resolve shadowing,
+other return alternatives, binding mutation or result contracts of
+calls on the local. For example, a conditional assignment may leave
+the variable nil. Defer complex and mixed groups.
