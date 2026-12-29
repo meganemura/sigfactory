@@ -1,0 +1,1 @@
+- Checking a template that reads a loaded record no longer depends on what the model’s own `first!` returns.
