@@ -729,3 +729,11 @@ Run ruby argument_paths.rb with the round 71 roots and both argument tests. Keep
 * URL helper into redirect_to: eight direct returns, two if tails, all uncompared. The shipped controller_results.json overload gives Integer for accepted options including String, Proc and Array, with an untyped fallback. Argument evidence can enable this existing overload. A URL helper is not uniquely necessary and its name alone proves neither option type nor actual dispatch. No new rule credited.
 
 Three flat rounds. Move past raw argument nesting to the question of whether an argument class can be established statically for the twelve simple find targets. Measure before synthesis, including how many have evidence for a single key and scalar input. Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples.
+
+### Round 79 — Are single-key and scalar-ID premises visible?
+
+Run ruby key_screen.rb with the round 71 roots. Read db/schema.rb from each pinned tree as text. The key and argument path tests pass. A simple constant with a top-level record subclass, no detected table or key setter, and one conventional create_table line is a hint only. Inflection, inherited overrides, runtime schema and actual dispatch remain unchecked. Reject missing tables, explicit primary keys and disabled IDs in the control. No grammar change.
+
+All twelve simple slots use a raw symbol lookup on params with no conversion at the argument. No local expression establishes a scalar. The same lookup syntax permits a list, so even conventional key evidence would not select the single-record overload. Route constraints and earlier guards are outside this screen. Seven receivers are calls (including the only product-matched slot). Five have conventional model and table hints, all uncompared. Eleven lack the fourth product signature, still absent from the artifact query. These blockers overlap. No slot has both premises verified.
+
+Matched lower bounds A 0 to 0 and B 0 to 0. Reference 56 pairs, seven additional principles and 49 examples. Defer the single-record specialization. For the ten-round review, measure the residual product-unknown pool after the receiver, local and argument screens by slot kind and exit form. Decide which missed flow to rank next without merging unrelated small pairs.

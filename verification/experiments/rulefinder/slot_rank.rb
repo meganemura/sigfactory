@@ -143,7 +143,7 @@ def rank_slots(argv, graph_class: SlotRank)
       unknown = product.load_zip(File.join(argv.fetch(1), "#{code}.zip"))
       pool -= product.typed
     end
-    yield graph, pool, code ? unknown : nil if block_given?
+    yield graph, pool, (code ? unknown : nil), app if block_given?
     key = code ? :matched : :uncompared
     pool.each { |s| totals[[key,s.first]] += 1 }
     graph.single.each do |id, leaves|
