@@ -1516,3 +1516,21 @@ leaves 18 provisional paths. Challenge.exclude propagates holds through
 required inputs. The three visible field writes match by count in the
 scanned ancestor scopes. Neither counts nor lexical matches establish
 identity, runtime reachability or completeness. No labels are accepted.
+
+### Checking template argument shapes
+
+Run chain/view_inputs.rb with source and project roots. Extract Ruby
+chunks from simple ERB tags without running templates. All six flagged
+ERB files parse in this restricted model. The 17 mentions match calls
+with compatible argument shapes on six formals. Each supplies a field
+of the expected name, with no direct write detected in the same template.
+The extractor is not a general ERB compiler. Matching syntax cannot
+establish the render context, dispatch or indirect writes.
+
+In the relevant local Rails sources, view_assigns collects unprotected
+instance variables, view_context passes the result to the constructor
+and assign sets instance variables on the view. ViewInputs.snapshot
+allows copying the bounded value or leaving an absent field, provided
+the value remains stable until read. ViewInputs.nameOnly shows why
+matching names alone fail. Keep all six holds until those obligations
+are covered. Even discharging them would leave two Ruby-side holds.
