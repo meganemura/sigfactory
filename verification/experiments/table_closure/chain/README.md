@@ -8652,3 +8652,18 @@ declaration site as conditional evidence.
 63 reader locations matched across the four apps. Only five fields had
 nominal facts. No new answers or product comparisons. At 393 decisions
 original 1300/1028/262 and fixed 1341/1069/264 are unchanged.
+
+### 505 — Symbolic reader dependencies before field decisions
+
+Record reader-to-field dependencies without inventing a type. The trial
+adds a producer to an outside contract when both endpoints exist. A field
+decision remains a prerequisite and the external token remains selectable.
+Both this trial and concrete reader expansion require standard_reader_at_load.
+Keep that premise outside the official fixed-definition replay because the
+final table alone cannot attest to macro dispatch during loading.
+
+Of 63 recorded pairs, five had both endpoints, 37 only the field, three
+only the contract and 18 neither. At 393 decisions both fixed and trial
+yielded 391+950 (1341/1069/264). Trial changed external/slot/review from
+146/172/71 to 148/170/71 with no net gain. Original 1300/1028/262 remains
+unchanged. No new product comparisons. Defer this narrow contract route.

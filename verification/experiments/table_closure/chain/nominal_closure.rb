@@ -16,7 +16,29 @@ module Chain
 
     def block_result(*) = throw(:unknown)
 
-    attr_reader :reader_fields
+    attr_reader :reader_fields, :reader_dependencies
+
+    # The external token is shared across occurrences. Preserve it as a
+    # decision option and only supply a conditional alternative producer.
+    def reader_trial(row)
+      graph,ids,extra,*rest = row
+      copy = Graph.new
+      copy.rows.merge!(graph.rows)
+      @reader_dependencies = {}
+      reader_fields.each do |(owner,name),field_id|
+        next if @dynamic.include?("::#{owner}")
+        token = "external:" + JSON.generate([["::#{owner}",false,name],nil])
+        @reader_dependencies[token] = field_id
+        next unless extra.include?(token) && graph.rows.key?(field_id)
+        edges = graph.rows.fetch(token,[])
+        next unless edges.one? && edges.first.stop == :outside && edges.first.kind == :contract
+        needs = %i[standard_reader_at_load fixed_definitions after_initialization all_stores field_identity]
+        copy.rows[token] = [Edge.new(:contract,field_id,nil,nil,needs,nil)]
+      end
+      [copy,ids,extra,*rest]
+    end
+
+    attr_writer :standard_reader_at_load
 
     def index_scopes(node,nesting = [])
       super
@@ -63,6 +85,8 @@ module Chain
       return block_result(owner,eigen,info,call) if call.block
       throw :unknown unless Array === info && info[2] == call.name.to_s
       if !eigen && type == "::#{owner}" && !call.arguments && (id = reader_fields[[owner,info[2]]])
+        throw :unknown unless @standard_reader_at_load
+        @needs << :standard_reader_at_load
         throw :unknown if @key.last == "initialize" || @dynamic.include?(type)
         @needs << :after_initialization << :all_stores << :field_identity
         return fetch_types(id)

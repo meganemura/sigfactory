@@ -21,14 +21,16 @@ class NominalClosureTest < Minitest::Test
     shop = {"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>","Module"],
       "own"=>{},"methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}
     table = {"constants"=>["Shop"],"modules"=>{"Shop"=>shop,"Module"=>{"methods"=>{"attr_reader"=>0}}}}
-    run = lambda do |expr,late = Set.new|
+    run = lambda do |expr,late = Set.new,standard = true|
       tree = Prism.parse("class Shop\n attr_reader :price\n def run; #{expr}; end\nend").value
       scan = Chain::NominalClosure.new(table,late)
+      scan.standard_reader_at_load = standard
       graph = Chain::Graph.new
       graph.add("v:::Shop@price",:write,literal: "::Integer")
       graph.add("m:::Shop#run",:return,stop: :receiver)
       scan.apply([graph],tree,[[5,"/shop.rb",0]],nil).first.close["m:::Shop#run"]
     end
+    assert_nil run.call("price",Set.new,false)
     result = run.call("price")
     assert_equal "::Integer",result.type
     assert_includes result.requires,:after_initialization
@@ -39,6 +41,32 @@ class NominalClosureTest < Minitest::Test
     shop["methods"]["price"][1] = 2
     shop["own"]["attr_reader"] = ["custom",1,"attr_reader"]
     assert_nil run.call("price")
+  end
+
+  def test_symbolic_reader_dependency
+    shop = {"class"=>true,"objects"=>["Shop"],"itself"=>["<Shop>","Module"],
+      "own"=>{},"methods"=>{"price"=>["/runbox/app/shop.rb",2,"price"]}}
+    table = {"constants"=>["Shop"],"modules"=>{"Shop"=>shop,"Module"=>{"methods"=>{"attr_reader"=>0}}}}
+    tree = Prism.parse("class Shop\n attr_reader :price\nend").value
+    token = "external:" + JSON.generate([["::Shop",false,"price"],nil])
+    field = "v:::Shop@price"
+    graph = Chain::Graph.new
+    graph.add(field,:write,stop: :outside)
+    graph.add(token,:contract,stop: :outside)
+    [Set.new,Set[["Shop","price"]]].each do |late|
+      scan = Chain::NominalClosure.new(table,late)
+      row = scan.apply([graph,[field],Set[token]],tree,[[4,"/shop.rb",0]],nil)
+      trial = scan.reader_trial(row).first
+      assert_nil trial.close[token]
+      assert_nil row.first.close({field => "::Integer"})[token]
+      answer = trial.close({field => "::Integer"})[token]
+      if late.empty?
+        assert_equal Set[field],answer.decisions
+        assert_includes answer.requires,:standard_reader_at_load
+      else
+        assert_nil answer
+      end
+    end
   end
 
   def test_implicit_class_constructor
