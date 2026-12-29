@@ -7672,3 +7672,29 @@ finite set, guard or credit. Three flat rounds end selector screens.
 Next switch to B across all target kinds: measure the loss caused
 by rejecting mixed nominal joins versus missing value evidence,
 retaining each alternative and keeping checks outside the score.
+
+### 427. Can broader unions rescue the unpaid B rows?
+
+OpenGuardCauses.report(data,projects) freezes the 174 slot, 146 external,
+73 review replay. Solve on the full graph before intersecting with the
+2,453 open targets. Product labels enter only in the last audit column.
+
+| B outcome | All | Excluding action returns | Product untyped |
+|---|---:|---:|---:|
+| Survives with non-nil evidence |120|117|47|
+| Survives with only nil |162|151|46|
+| Additional survivors with unlimited width |1|1|0|
+| Tagged but still missing an upstream branch |24|24|8|
+| Untagged with value links |165|157|85|
+| Untagged without value links |1981|1892|795|
+
+The last row comprises 1,010 returns, 717 parameters and 254 fields.
+Of those, 1,475/1,406/593 have only opaque inputs, 403/390/163 only
+free_result conversions, 42/42/15 only sources outside the table and
+61/54/24 mixed categories. A receiver tag does not type its result.
+With 208 open slots dispensable, at least 1,773 of these rows need a
+new tag or incoming link for this B model to cover the gap, even granting
+every other row. This bounds rows needing evidence, not distinct decisions
+or guards. Even fixing all conversion-only rows leaves at least 1,370.
+No installed guards or additional credit. Next isolate opaque inputs
+that could share evidence through a common producer.
