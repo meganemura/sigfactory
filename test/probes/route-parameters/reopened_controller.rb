@@ -2,6 +2,7 @@
 
 # Standalone Shop bundle probe. After boot a test can reopen a new
 # object under a name previously held by an ordinary library class.
+require "tmpdir"
 require "action_controller"
 require "active_support/test_case"
 require "action_controller/test_case"
@@ -36,3 +37,13 @@ test = TicketControllerTest.new("test_paths")
 test.instance_variable_set(:@routes, routes)
 test.instance_variable_set(:@controller, TicketController.new.tap { _1.set_request!(ActionDispatch::TestRequest.create) })
 raise unless test.later_path == 17 && test.early_path == "/early"
+
+# Even one def at a single location may run twice on different classes.
+Dir.mktmpdir do |dir|
+  file = File.join(dir, "ink.rb")
+  File.write(file, "class Ink; def early_path = 17; end")
+  require file
+  Object.send(:const_set.to_s, :Ink, TicketController)
+  load file
+  raise unless test.early_path == 17
+end

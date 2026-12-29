@@ -5361,6 +5361,7 @@ module Sigfactory
         # namespaces. Use the superclass Ruby saw before merging outlines.
         outside = (@facts.outside || []).select { _1.namespace.name == name }
         return true if outside.empty?
+        return false if @written.key?(ControllerTests::OPEN)
 
         entry = outside.fetch(0)
         outside.one? && entry.library.nil? && entry.namespace.kind == "class" &&

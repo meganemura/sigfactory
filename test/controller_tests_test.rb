@@ -161,12 +161,40 @@ class ControllerTestsTest < Minitest::Test
     "opened" => ["test/support/opened_place.rb", "class Loofah::Scrubber\n  def opened_path = 1\nend", "refused"],
     "reopened" => ["test/support/reopened_place.rb", "Object.send(*[:const_set, :ReopenedPlace, OrdersController])\nclass ReopenedPlace; def reopened_path = 17; end", "refused"],
     "repeated" => ["test/support/repeated_place.rb", "class RepeatedPlace; def repeated_path = 17; end", "refused"],
-    "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "helper"],
-    "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "helper"],
+    # The constant writes above leave even a single loaded definition open.
+    "loaded" => ["lib/loaded_place.rb", "class LoadedPlace\n  def loaded_path = 1\nend", "refused"],
+    "nested" => ["lib/nested_place.rb", "module ShippingLabels; class Printer; def nested_path = 1; end; end", "refused"],
     "inherited" => ["lib/inherited_place.rb", "class InheritedPlace < ActionController::Base; def inherited_path = 1; end", "refused"],
     "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
     "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
   }.freeze
+
+  def test_the_same_file_can_be_loaded_again_after_constant_replacement
+    facts = Shop.facts
+    controller = Sigfactory::Facts::Namespace.new(name: "OrdersController", kind: "class", superclass: "ActionController::Base",
+      includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], record: nil, url_helpers: "paths",
+      generated_methods: [], mailer_actions: [], mailer_prefixes: [], prepends: [], gem_methods: [])
+    method = Sigfactory::Facts::Method.new(name: "ink_path", singleton: false, visibility: "public", parameters: [])
+    space = controller.with(name: "Ink", superclass: nil, url_helpers: nil, defined_methods: [method])
+    ink = Sigfactory::Facts::Outside.new(namespace: space, library: nil, app_methods: [method])
+    facts = facts.with(namespaces: facts.namespaces + [controller], outside: facts.outside + [ink], route_helpers: facts.route_helpers + ["ink_path"])
+    Dir.mktmpdir do |dir|
+      workspace = Sigfactory::Workspace.new(dir)
+      ["", "Object.send(:const_set.to_s, :Ink, OrdersController)\nload 'lib/ink.rb'"].each do |before|
+        texts = {
+          "app/controllers/orders_controller.rb" => "class OrdersController < ActionController::Base; end",
+          "lib/ink.rb" => "class Ink; def ink_path = 17; end",
+          "test/controllers/orders_controller_test.rb" => "#{before}\nclass OrdersControllerTest < ActionController::TestCase; end"
+        }
+        write(dir, texts)
+        written = workspace.written_variables(texts.keys, facts, Shop.declarations)
+        outlines = workspace.outlines(facts, texts.keys)
+        writer = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, outlines, Sigfactory::Contracts.shipped, written: written)
+        writer.files
+        assert_equal before.empty?, writer.send(:controller_test_routes).join.include?("def ink_path:")
+      end
+    end
+  end
 
   def test_only_a_method_that_a_test_or_a_controller_can_have_takes_the_helper_away
     Dir.mktmpdir do |dir|
