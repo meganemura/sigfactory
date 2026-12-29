@@ -97,6 +97,7 @@ ruby "$d/chain/helper_mapping_test.rb"
 ruby "$d/chain/allocation_test.rb"
 ruby "$d/chain/allocation_reach_test.rb"
 ruby "$d/chain/allocation_joint_test.rb"
+ruby "$d/chain/scope_joint_test.rb"
 (cd "$d" && lean chain/QueryCardinality.lean)
 (cd "$d" && lean chain/QuerySetter.lean)
 (cd "$d" && lean chain/QueryReturn.lean)

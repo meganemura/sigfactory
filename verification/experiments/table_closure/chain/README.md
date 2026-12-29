@@ -1878,3 +1878,15 @@ one is untyped. No additional argument or return slots require combinations.
 Minimal rule sets are relative to these switches, not independent type
 decisions. The trial assumes ordinary allocation and complete lexical writes,
 and extends path witnesses to all relevant executions conditionally.
+
+### Scope preservation sensitivity
+
+Starting from the full allocation/path trial, one direct keyword where
+scope adds one field and one method result. Assuming preservation for an
+unverified named scope adds one result in another input. Assuming it for
+two calls to application code adds two fields and two results. The seven
+nominal comparisons agree, including two after state projection. These
+are cumulative increments with distinct premises retained on each answer.
+A generated scope can return a different relation. Only the first group
+has a direct filter shape, still subject to standard dispatch and scope
+semantics. No opaque scope is certified by the trial.
