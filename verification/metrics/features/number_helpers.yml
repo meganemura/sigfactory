@@ -1,0 +1,4 @@
+feature: Number helpers
+calls: [number_to_currency, number_with_delimiter]
+lean: [NumberTexts]
+checked_on: []

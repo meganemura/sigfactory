@@ -1,0 +1,4 @@
+feature: Text helpers
+calls: [truncate, pluralize, simple_format, time_ago_in_words]
+lean: [TextResults]
+checked_on: []

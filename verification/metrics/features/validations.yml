@@ -1,4 +1,4 @@
 feature: Validations
 calls: [validates, validate]
-lean: []
+lean: [Validations, CustomValidations]
 checked_on: []

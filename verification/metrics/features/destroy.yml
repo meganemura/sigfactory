@@ -1,4 +1,4 @@
 feature: Record removal
 calls: [destroy, destroy!]
-lean: []
+lean: [RecordPersistence]
 checked_on: []
