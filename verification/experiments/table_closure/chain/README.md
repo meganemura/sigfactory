@@ -2334,3 +2334,33 @@ the lower endpoint falls in two inputs. The aggregate gain at small
 budgets does not justify a fixed weight across budgets. Tie breaking
 preserves total reach by construction but can exclude a higher untyped
 outcome. These are retrospective comparisons on the same four inputs.
+
+### How much is beyond decision selection?
+
+Run chain/remainder.rb with the same inputs. Among 1,330 untyped slots,
+39 have decision-free expressions and 226 have nontrivial supports.
+The remaining 1,065 consist of 494 results, 409 parameters and 162
+fields. Receiver-only stops account for 365, parameter shape for 122,
+no visible call for 104, complex calls for 94 and local binding for 93.
+
+Across all slots, 2,629 have no nontrivial support or baseline proof.
+Group each by its complete set of recorded stops. Enumerate all subsets
+of 17 categories. Optimistically grant every row whose recorded stops
+are covered, ignoring producer cost, type agreement and any other gaps.
+Count bridges, self cycles and residual upstream gaps separately. Choose
+categories by total reach alone and inspect untyped coverage afterward.
+
+| Categories | Optimistic extra slots | Untyped among them |
+| ---: | ---: | ---: |
+| 1 | 889 | 365 |
+| 3 | 1,452 | 574 |
+| 5 | 1,903 | 796 |
+| 7 | 2,205 | 900 |
+| 8 | 2,303 | 939 |
+
+The rounded baseline and follower goals require 3,541 distinct slots.
+Even granting 342 baseline and all 963 possible followers for free,
+another 2,236 are needed. Seven categories miss by 31. Eight clear
+this necessary threshold only in the relaxation. This is a bound on
+category coverage in the current representation, not on the number of
+implementation changes or the sufficiency of any rule.
