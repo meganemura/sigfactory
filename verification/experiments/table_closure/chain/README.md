@@ -1967,3 +1967,15 @@ The other application has one use with four named candidates, two models
 and one indexed through owner. Restricting to through owners can manufacture
 uniqueness. Neither lookup provenance nor the demand index proves the
 stored value, nil exclusion or closed-world dispatch.
+
+### Generated attribute writes
+
+For the 13-use group, method bodies contain one direct assignment, one
+internal assignment and one scoped binding. The binding reads a generated
+association whose declared default refers back to the same attribute.
+The one-use group has two direct and one internal assignment. These are
+syntactic candidates, excluding indirect writes outside the scanned forms.
+CurrentStores.lean proves preservation through nil reset, bounded external
+writes, copying an already bounded value and restoring a prior value.
+A default can preserve an invariant without establishing it. Persisted
+association values still require a separate bound. No non-nil claim follows.

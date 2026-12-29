@@ -104,6 +104,8 @@ ruby "$d/chain/through_chain_test.rb"
 ruby "$d/chain/through_uses_test.rb"
 ruby "$d/chain/through_yield_test.rb"
 ruby "$d/chain/through_roots_test.rb"
+ruby "$d/chain/current_stores_test.rb"
+(cd "$d" && lean chain/CurrentStores.lean)
 (cd "$d" && lean chain/ScopeComposition.lean)
 (cd "$d" && lean chain/QueryCardinality.lean)
 (cd "$d" && lean chain/QuerySetter.lean)
