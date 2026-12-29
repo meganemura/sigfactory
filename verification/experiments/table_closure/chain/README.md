@@ -2526,3 +2526,25 @@ before replaying the reported witnesses.
 Matching paths saves 17 decisions at the target. Even ignoring the
 version directory leaves a gap of 223 decisions. The maximum remains
 1,585. This experiment changes prices only, without supplying new types.
+
+### Structural minimum for covering the entire population
+
+Run chain/input_cut.rb with the four pairs. Supply all 364 external
+contracts and grant intermediate receiver results as before. Inline
+non-population helpers. Missing producer rows remain blocked. Require
+every original non-initializer slot, including the 11 previously used
+only as bridges. This is a completeness calculation, with no claim of
+type agreement.
+
+Of 3,934 slots, 1,977 require a whole-slot decision because at least
+one producer is unavailable (883 results, 857 parameters, 237 fields).
+After these inputs are given, four self cycles and one two-slot cycle
+force at least five more decisions. Replaying a cut of 1,982 on the
+original equations covers the population. Thus the lower and upper
+bounds coincide. A budget of 393 needs a reduction of 1,589 decisions.
+Even resolving every remaining cycle saves only five.
+
+For comparison, excluding the 11 bridge slots from both choices and
+targets yields 3,923 slots and a minimum of 1,981 decisions, leaving
+1,942 non-manual results as before. Including them raises that count
+to 1,952. The two conventions should not be mixed.
