@@ -5421,3 +5421,15 @@ on the appropriate recorded chain. 208 have no recorded ancestor
 definition of the name, 35 reach gem paths and nine opaque entries.
 Defer the 35. An overriding method can accept extra parameters, and
 a same-name ancestor establishes neither callers nor argument types.
+
+### 267. ERB helper lookup witnesses
+
+Run view_ancestors.rb with eager triples. Of 252 targets, 178 have
+no indexed match, eight fail shape or uniqueness and 19 only match
+explicit non-self receivers. 47 match compatible implicit/self calls
+and an owner in a named Helper, Helpers or ActionView::Base chain.
+All 47 match only the defining owner, none through a different named
+helper in this screen. Actual forms are 17 field reads, 16 calls,
+ten mixed, two locals and two symbols. Matching a helper's own name
+does not show installation in the concrete (possibly anonymous) view
+context or exhaustive caller coverage. No templates executed.
