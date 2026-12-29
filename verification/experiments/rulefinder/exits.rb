@@ -2,15 +2,18 @@
 
 # Each exit carries alternative local ways to establish a fact.
 # Missing facts permit arbitrary outcomes. Explore every exit still possible.
+both = ARGV == ["--both"]
 features = %i[normalArray normalDispatch noBreak breakArray breakDispatch]
+features += [:noNormal] if both
 worlds = [true, false].repeated_permutation(features.size).map { features.zip(_1).to_h }
 def outcomes(w)
-  paths = [[w[:normalArray], w[:normalDispatch]]]
+  paths = []
+  paths << [w[:normalArray], w[:normalDispatch]] unless w[:noNormal]
   paths << [w[:breakArray], w[:breakDispatch]] unless w[:noBreak]
   paths.flat_map { |array, dispatch| array && dispatch ? [:target] : %i[target other] }.uniq
 end
 
-safe, unsafe = worlds.partition { outcomes(_1) == [:target] }
+safe, unsafe = worlds.partition { !outcomes(_1).include?(:other) }
 # A guard must hit the false facts of every adverse world.
 guards = [[]]
 unsafe.each do |w|
@@ -26,12 +29,17 @@ guards.each do |g|
   end
 end
 warn "#{safe.size}/#{worlds.size} safe, #{guards.inspect}"
+warn "Unreachable: #{safe.count { outcomes(_1).empty? }}"
 warn "Ignoring break dispatch admits #{unsafe.count { |w| w[:normalArray] && w[:normalDispatch] && w[:breakArray] }} bad worlds"
 
-puts "-- Generated with ruby exits.rb"
+puts "-- Generated with ruby exits.rb#{both ? " --both" : ""}"
 puts "def inferred (#{features.join(' ')} : Bool) : Bool :="
 puts "  " + guards.map { |g| "(#{g.join(' && ')})" }.join(" || ")
-puts DATA.read
+if both
+  puts File.read(File.join(__dir__, "Both.txt"))
+else
+  puts DATA.read
+end
 __END__
 
 -- Independent relational semantics. No constraint on a missing contract.

@@ -52,3 +52,16 @@ raise unless receipt([nil], Names["coffee"]) == 42
 raise unless [1].select { break [2] }.length == 1
 raise unless [1].select { break AlteredCount[2] }.length == "many"
 puts "Five exit-specific dispatch probes passed"
+
+class SkipsBlock < Array
+  def map = Names["ignored"]
+end
+
+def forced_receipt(stock)
+  stock.map { break ["tea"] }.join
+end
+
+raise unless forced_receipt([1]) == "tea"
+raise unless forced_receipt([]) == ""
+raise unless forced_receipt(SkipsBlock[1]) == 42
+puts "Forced exit, empty and skipped block probes passed"
