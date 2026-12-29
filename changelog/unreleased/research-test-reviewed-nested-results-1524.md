@@ -1,0 +1,2 @@
+- Check fixed nested arrays and hashes in stub results against draft return types.
+- Check literal hashes returned by stubs even when the braces are omitted.
