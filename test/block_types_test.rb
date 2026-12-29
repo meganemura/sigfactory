@@ -267,6 +267,30 @@ class BlockTypesTest < Minitest::Test
     end
   end
 
+  def test_a_boolean_and_nil_can_also_be_taken_apart
+    %w[true false nil].each do |value|
+      desk = "class Desk\n  def one = yield(#{value})\n  def two = yield(#{value}, 1)\nend\n"
+      type = value == "nil" ? "nil" : "bool"
+      assert_equal({ "one" => type, "two" => "#{type}, ::Integer" }, blocks_of(desk))
+      header = "class #{value.capitalize}Class\n  def to_ary = [42, 43]\nend\n"
+      assert_equal({ "two" => "#{type}, ::Integer" }, blocks_of(header + desk))
+    end
+  end
+
+  def test_a_builtin_can_answer_the_conversion_through_method_missing
+    text = <<~APP
+      class Integer
+        def respond_to_missing?(name, *) = name.to_s == ["to", "ary"].join("_") || super
+        def method_missing(name, *) = name.to_s == ["to", "ary"].join("_") ? ["box", 2] : super
+      end
+      class Desk
+        def one = yield(1)
+        def other = yield("parcel")
+      end
+    APP
+    assert_equal({ "other" => "::String" }, blocks_of(text))
+  end
+
   # A module that the text does not show may answer it on the class it goes
   # into, and on any where the text does not say the class.
   def test_an_object_whose_class_takes_a_module

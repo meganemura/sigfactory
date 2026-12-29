@@ -1,1 +1,2 @@
 - A method that yields `self` directly inside an iterator can keep that block parameter type when a change to the collection affects only its contents.
+- A block with multiple parameters can take a single value apart through `to_ary`, even for `nil` or a boolean. Check for that conversion before typing the first parameter.
