@@ -202,11 +202,12 @@ class GuardedTest < Minitest::Test
     controller = controller.with(callbacks: [*PARCELS_CONTROLLER.callbacks, controller.callbacks.last.with(method: "remember", conditional: true)])
     refute held.("before_action :remember, if: -> { reset_parcel; false }")
     assert held.("before_action { Register.reset_parcel }")
+    assert held.("before_action { Register.new.reset_parcel }")
     safe = "before_action :remember, if: -> { @parcel.present? }"
     assert held.(safe)
     assert held.("#{safe}; before_action :audit, if: :reset_parcel, only: :edit")
     assert held.(safe, others: { "vault.rb" => "module Vault; class ParcelsController < ApplicationController; before_action :remember, if: :reset_parcel; end; end" })
-    ["class :: ParcelsController", "AliasController = ParcelsController; class AliasController"].each do |opening|
+    ["class :: ParcelsController", "AliasController = ParcelsController; class AliasController", "AliasController = ParcelsController; class AliasController < ApplicationController"].each do |opening|
       refute held.(safe, others: { "again.rb" => "#{opening}; before_action :remember, if: :reset_parcel; end" })
     end
     %w[OtherController ApplicationController].each do |owner|

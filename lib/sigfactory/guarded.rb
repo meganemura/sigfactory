@@ -537,6 +537,8 @@ module Sigfactory
     #: (Array[String]) -> Hash[[String?, String?], Set[Symbol?]]
     def self.nameless(texts)
       effects = {} #: Hash[[String?, String?], Set[Symbol?]]
+      # A class header can reopen an alias, even with a superclass.
+      assigned = texts.flat_map { _1.scan(/\b[A-Z]\w*(?=\s*=(?!=|>))/) }.to_set
       pending = [] #: Array[[Prism::Node, String, String?]]
       texts.each do |text|
         pending << [Trees.parse(text).value, "", nil] if text.match?(/_action\b|\b(?:set_callback|rate_limit|content_security_policy)\b/)
@@ -549,7 +551,7 @@ module Sigfactory
                 when Prism::ClassNode, Prism::ModuleNode
                   path = node.constant_path.slice.gsub(/\s+/, "")
                   nesting = path.start_with?("::") ? path : "#{nesting}::#{path}"
-                  nesting if node.is_a?(Prism::ClassNode) && node.superclass
+                  nesting if node.is_a?(Prism::ClassNode) && node.superclass && nesting.split("::").none? { assigned.include?(_1) }
                 when Prism::StatementsNode then owner
                 end
         node.compact_child_nodes.each { pending << [_1, nesting, scope] }
@@ -618,7 +620,10 @@ module Sigfactory
             found << literal_name(passed.expression)
           end
 
-          next if node.receiver.is_a?(Prism::ConstantReadNode) || node.receiver.is_a?(Prism::ConstantPathNode)
+          receiver = node.receiver
+          next if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+          next if receiver.is_a?(Prism::CallNode) && receiver.name == :new &&
+                  (receiver.receiver.is_a?(Prism::ConstantReadNode) || receiver.receiver.is_a?(Prism::ConstantPathNode))
           by_name = BY_NAME.include?(node.name) || %i[instance_variable_set remove_instance_variable].include?(node.name)
           found << (by_name ? literal_name(node.arguments&.arguments&.first) : node.name)
         when Prism::CallTargetNode, Prism::IndexTargetNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::SuperNode, Prism::ForwardingSuperNode

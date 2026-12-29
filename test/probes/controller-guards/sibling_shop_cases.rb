@@ -23,7 +23,7 @@ SHOP = {
         def audit = nil
       end
       LedgerAlias = LedgerController
-      class LedgerAlias
+      class LedgerAlias < ActionController::Base
         before_action(only: :edit) { reset }
       end
       class :: LedgerController
