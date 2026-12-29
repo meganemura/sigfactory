@@ -4093,3 +4093,24 @@ An indirect location can designate the same macro invocation for
 multiple methods with different results. A final variable read still
 depends on the writes. All gains fall below 40. Close the constant
 screen without adding type or lookup assumptions.
+
+### Repeated actual arguments within a caller
+
+Run shared_actuals.rb. Match each selector (new to initialize) to
+unique definitions with compatible simple argument binding. Require
+at least two call nodes in a caller body and two target parameters
+across them. Group depth-zero locals and fields by name, self by
+syntax, and bare zero-argument calls by selector. Grant the entire
+parameter row for each candidate. Groups can overlap.
+
+| Expression | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| Union | 162 | 1425 | 1153 | 318 |
+| Local | 126 | 1401 | 1129 | 310 |
+| Field | 36 | 1320 | 1048 | 273 |
+| Self | 4 | 1300 | 1028 | 262 |
+| Bare call | 2 | 1297 | 1025 | 262 |
+
+Only locals clear 40. The screen allows unrelated owners, nested
+scopes and intervening writes. Even a stable actual at two calls
+cannot exclude other inputs to the same parameters.
