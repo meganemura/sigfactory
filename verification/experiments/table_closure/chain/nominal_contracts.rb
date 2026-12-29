@@ -46,6 +46,20 @@ module Chain
       [values.to_set,matches.map(&:to_s)]
     end
 
+    # External tokens omit arity. A single result must cover every overload.
+    def invariant(owner,eigen,message)
+      name = RBS::TypeName.parse("::#{owner}")
+      return unless @env.class_decls.key?(name)
+      definition = eigen ? @builder.build_singleton(name) : @builder.build_instance(name)
+      method = definition.methods[message.to_sym]
+      return unless method && method.defined_in == name
+      types = method.method_types
+      return unless types.all? { |m| RBS::Types::Function === m.type && !m.to_s.match?(/\buntyped\b/) }
+      results = types.map { |m| m.type.return_type.to_s }.uniq
+      return unless results.one? && Graph.exact?(results.first)
+      [results.first,types.map { |m| [owner,eigen,message,m.to_s] }]
+    end
+
     def resolve(owner,eigen,message,argc,actual = [],block: false,receiver: nil,intermediate: false)
       name = RBS::TypeName.parse("::#{owner}")
       return unless @env.class_decls.key?(name)
@@ -111,10 +125,46 @@ module Chain
       end
     end
 
+    attr_reader :external_status
+
+    def attach_external(graph,tokens,rbs)
+      @external_status = {}
+      tokens.each do |token|
+        next unless token.start_with?("external:")
+        (scope,eigen,message),arity = JSON.parse(token.delete_prefix("external:"))
+        next unless arity.nil?
+        owner = scope.delete_prefix("::")
+        dest = lookup(owner,eigen,message)
+        @external_status[token] = :missing
+        next unless dest && dest.take(2) == [owner,eigen]
+        info = dest.last
+        if Array === info
+          path = info.first.to_s
+          @external_status[token] = if path.start_with?("/runbox/app/")
+                                      :app
+                                    elsif path.include?("/gems/")
+                                      :gem
+                                    else
+                                      :other
+                                    end
+          next
+        end
+        @external_status[token] = :unsupported
+        next unless info == 0 && rbs && message != "method_missing"
+        type,used = rbs.invariant(owner,eigen,message)
+        edges = graph.rows.fetch(token,[])
+        next unless type && edges.one? && edges.first.kind == :contract && edges.first.stop == :outside
+        graph.rows[token] = [edges.first.with(stop: nil,literal: type,requires: edges.first.requires | [:fixed_definitions,:rbs])]
+        contracts[token] = used
+        @external_status[token] = :verified
+      end
+    end
+
     def apply(row,tree,locations,rbs)
       graph,*rest = connect(row,tree,locations)
       inspect_initializers(rbs)
       @contracts = {}
+      attach_external(graph,row[2] || [],rbs)
       @pending = {}
       @types = {}
       defs.each do |key,ds|

@@ -8667,3 +8667,18 @@ only the contract and 18 neither. At 393 decisions both fixed and trial
 yielded 391+950 (1341/1069/264). Trial changed external/slot/review from
 146/172/71 to 148/170/71 with no net gain. Original 1300/1028/262 remains
 unchanged. No new product comparisons. Defer this narrow contract route.
+
+### 506 — Shared external results from fixed core RBS
+
+For an external contract shared across arities, require the frozen lookup
+to match the precise owner and side, a native implementation, and one
+exact return shared by all declared overloads. Reject untyped signatures,
+receiver-dependent results and Ruby overrides. Preserve dispatch premises
+on consuming edges. The input projection already tends to select methods
+with Ruby source locations.
+
+Across four apps none of the 367 external tokens qualified. The 146 paid
+tokens split into gem paths 113, application paths 17, other paths 5,
+and missing or mismatched lookup 11. No new product comparisons. Original
+1300/1028/262 and fixed 1341/1069/264 at 393 decisions remain unchanged.
+The next source of contracts to test is RBS shipped by the pinned gems.

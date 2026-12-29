@@ -81,6 +81,23 @@ class NominalContractsTest < Minitest::Test
     assert_nil run.call("[external].reverse")
   end
 
+  def test_shared_external_token
+    core = Chain::FixedContracts.new(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT)
+    token = "external:" + JSON.generate([["::String",false,"size"],nil])
+    run = lambda do |info,late|
+      table = {"modules"=>{"String"=>{"objects"=>["String"],"methods"=>{"size"=>info}}},"constants"=>[]}
+      scan = Chain::NominalContracts.new(table,late)
+      graph = Chain::Graph.new
+      graph.add(token,:contract,stop: :outside)
+      scan.apply([graph,[],Set[token]],Prism.parse("").value,[],core).first.close[token]
+    end
+    assert_equal "::Integer",run.call(0,Set.new).type
+    assert_nil run.call(["/gems/shop.rb",2,"size"],Set.new)
+    assert_nil run.call(0,Set[["String","size"]])
+    assert_nil core.invariant("String",false,"[]")
+    assert_nil core.invariant("Kernel",false,"itself")
+  end
+
   def test_native_only
     methods = {"size"=>0}
     table = {"modules"=>{"String"=>{"objects"=>["String"],"methods"=>methods}},"constants"=>[]}
