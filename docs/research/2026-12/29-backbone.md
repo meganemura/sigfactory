@@ -792,3 +792,68 @@ four-input conditional with short-circuit fallback.
 Next, test how this bound changes when a predicate can distinguish
 nil from false. Seek a minimal three-label witness and compare the
 result with the existing predicate pass on the 96 methods.
+
+## When does nil? require a third opaque label?
+
+Use the same four roots. Apply the preceding predicate pass with
+ordinary nil? and ! behavior. Restrict only free opaque operands.
+Stable locals retain their own domain and literals remain exact.
+
+```sh
+ruby -Ilib "$b/predicate_domains.rb" "$root1" "$root2" "$root3" "$root4"
+ruby -Ilib -e 'ARGV.each { |f| require_relative f }' "$b"/*_test.rb
+```
+
+Define width as the least k for which the union over every k-element
+subset of the seven opaque labels recovers the full type set. Each
+occurrence chooses independently within the subset. In synthetic Shop
+consider this expression.
+
+```ruby
+(a().nil? && !(b() && nil).nil? && c()) ? 1 : :ok
+```
+
+The first test accepts only nil. The middle test accepts only false,
+because a truthy operand yields nil and a falsey operand passes through.
+The last test accepts only truthy values. Exactly five of 343 assignments
+reach Integer. Every pair misses it, leaving an apparent Symbol singleton.
+Adding a fresh truthy candidate preserves this discrepancy. Three opaque
+reads are minimal by the number of distinct labels a witness can use.
+Across all 27 ordered triples of these three tests, width equals the
+number of distinct required classes. Six require three, 18 require two
+and three require one. Checked against Cartesian enumeration.
+
+### Why three representatives suffice
+
+Replace any opaque truthy operand by a fresh marker. Keep nil and false
+distinct. All three tests and operand selection are preserved. If an
+opaque truthy operand reaches the output, the marker identifies it.
+Expand that marker to every truthy type, including bool for true.
+Conversely each expansion is witnessed by replacing the marker with
+the chosen truthy value. Literal and predicate results must never be
+expanded this way. This argument assumes a common unrestricted domain
+at each opaque site and no operation observing finer distinctions.
+Overridden predicates or a class-sensitive lookup can violate it.
+
+### Application comparison
+
+| Cohort | Width 1 | Width 2 | Width 3 | a Forward | b Extra | c Alternative | d Empty or cut |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Repeated eligible reads | 84 | 12 | 0 | 2 | 0 | 94 | 0 |
+| All short-circuit methods | 380 | 49 | 0 | 10 | 0 | 419 | 0 |
+
+The first group is contained in the second. Of the 15 eligible methods
+where the predicate pass applied, 11 needed one label and four needed
+two. The full cohort includes 39 unsupported return shapes treated as
+free results throughout. The marker pass and the union of the five
+triples containing nil and false each reproduced all 429 type sets.
+
+One-label restriction produced six false singletons among the 96 and
+22 overall. In all 22 a mixed truthy and falsey pair admitted an
+alternative. No pair of the same truthiness did. This counts a defect
+of the restricted model. No application signature follows.
+
+Next, test unequal opaque domains. When two truthy sources can return
+different classes, can the marker retain source identity and expand
+only the returning source's domain? Challenge the change with a
+non-returning source that admits a competing label.
