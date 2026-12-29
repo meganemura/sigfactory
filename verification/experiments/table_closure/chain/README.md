@@ -7279,3 +7279,24 @@ lookup, aliases, missing hosts or runtime dispatch. A consumer name
 does not prove a class. Defer these 38 below threshold, with no new
 guards or credit. Next test whether local storage between production
 and use exposes additional consumers missed by direct nesting.
+
+### 409 — Local stores between production and receiver use
+
+Compare result_consumers.rb in default, MODE=wide and MODE=strict
+modes on the same 499. Wide pairs a plain local assignment from a
+call with a later same-name receiver read in source order. This
+deliberately includes shadowing and overwrites. A block parameter
+can supply an unrelated value even when the spelling agrees.
+
+24 targets have this name pattern. Ten match a recorded producer
+location, two already matched directly and eight additional (8/8/5).
+Strict requires one top-level plain store, a top-level use at depth
+zero, and rejects competing writes and nested blocks or definitions.
+Two name patterns remain and neither matches the recorded producer.
+This does not cover arbitrary aliases or prove dynamic behavior.
+
+No guard, assumption or credit added. Three flat B rounds end the
+consumer search. Next quantify how much of the total deficit would
+remain even with complete evidence for all method returns, keeping
+the other inputs and the decision set fixed. Separate root grants
+from downstream gains to guide the next question.

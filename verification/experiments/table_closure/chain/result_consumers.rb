@@ -11,7 +11,32 @@ module Chain
       scan(tree)
     end
 
-    def index(table,targets)
+    def pairs(body,mode)
+      nodes = ResponseRoute.nodes(body)
+      calls = nodes.grep(Prism::CallNode)
+      return calls.map { |use| [use.receiver,use] } if mode == :direct
+      stores = nodes.grep(Prism::LocalVariableWriteNode).group_by(&:name)
+      calls.flat_map do |use|
+        read = use.receiver
+        next [] unless Prism::LocalVariableReadNode === read
+        writes = stores.fetch(read.name,[])
+        if mode == :strict
+          next [] unless writes.one? && Prism::StatementsNode === body
+          next [] unless body.body.include?(writes.first) && body.body.include?(use)
+          next [] unless read.depth.zero? && writes.first.depth.zero?
+          next [] if nodes.any? do |n|
+            %i[def_node lambda_node block_node match_write_node].include?(n.type) ||
+              (n.type.to_s.start_with?("local_variable_") && n.name == read.name &&
+               n != writes.first && !(Prism::LocalVariableReadNode === n))
+          end
+        end
+        writes.filter_map do |w|
+          [w.value,use] if w.location.end_offset <= read.location.start_offset
+        end
+      end
+    end
+
+    def index(table,targets,mode: :direct)
       @owners = {}.compare_by_identity
       names = targets.map { |id| id.split(/[.#]/).last }.to_set
       seen = Set.new
@@ -19,8 +44,7 @@ module Chain
       defs.each do |owner,definitions|
         definitions.each do |definition|
           next unless definition.body
-          ResponseRoute.nodes(definition.body).grep(Prism::CallNode).each do |use|
-            call = use.receiver
+          pairs(definition.body,mode).each do |call,use|
             next unless Prism::CallNode === call && names.include?(call.name.to_s)
             seen << call.name.to_s
             @owners[call] = owner
@@ -72,7 +96,7 @@ if $PROGRAM_NAME == __FILE__
     Dir.glob("#{root}/app/**/*.rb").reject { |f| f.include?("/vendor/") }.each do |file|
       scan.add_file(Prism.parse_file(file).value,file.sub(root,"/runbox/app"))
     end
-    scan.index(table,targets[i]).each { |id,status| groups[status] << [i,id] }
+    scan.index(table,targets[i],mode: ENV.fetch('MODE','direct').to_sym).each { |id,status| groups[status] << [i,id] }
   end
   masks = Chain::CohortCurve.masks(groups.values.reduce(Set.new,:|),projects)
   groups.each { |k,v| p [k,Chain::CohortCurve.counts(v,masks)] }

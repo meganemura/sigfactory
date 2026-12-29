@@ -17,4 +17,18 @@ class ResultConsumersTest < Minitest::Test
     info.replace(["shop.rb",2,"price"])
     assert_equal :name_only,scan.index(table,[key])[key]
   end
+
+  def test_storage_requires_an_earlier_write_and_strict_rejects_rebinding
+    scan = Chain::ResultConsumers.new
+    names = lambda do |src,mode|
+      tree = Prism.parse("def total; #{src}; end")
+      assert tree.success?
+      scan.pairs(tree.value.statements.body.first.body,mode).map { |call,use| [call.name,use.name] }
+    end
+    assert_equal [[:price,:round]],names.call("x = price; x.round",:strict)
+    assert_empty names.call("x = price; x = tax; x.round",:strict)
+    assert_empty names.call("x = price; x ||= tax; x.round",:strict)
+    assert_equal [[:price,:round]],names.call("x = price; x.round; x = tax",:wide)
+    assert_empty names.call("x = price; items.each { |x| x.round }",:strict)
+  end
 end
