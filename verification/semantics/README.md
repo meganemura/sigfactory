@@ -131,3 +131,22 @@ return values remain unknown. Multiple steps on a line share the name.
 A missing location, parse failure or unresolved superclass stays opaque.
 No line premise is proved here. A conditional match must never be counted
 as an unconditional match or used to change the signatures.
+
+### Checking a change before running tests
+
+Run `bundle exec ruby verification/semantics/shop_change.rb` with the
+Shop bundle installed. Two disposable Rails copies enable inference and
+test checking. Only the second allows ShippingLabel#code to return nil.
+The check must report both unsafe sends (one in the model, one in its
+test) and neither safe navigation. Unrelated diagnostics must stay
+identical. The command boots the fixture for facts and never runs its
+test suite. Reading test sources for inference alone does not enable
+test diagnostics.
+
+Run `bundle exec ruby verification/semantics/line_change.rb` for the
+separate one-line experiment on a minimal Ruby shop. It prints the line,
+matches that require a frame assumption, matches for the same existing
+types after replacing the opaque expression, and the remaining named
+premises. The replacement is a control in the invented fixture. It does
+not establish that the original expression was harmless. The result
+measures a dependency of the checker, not a runtime call graph.
