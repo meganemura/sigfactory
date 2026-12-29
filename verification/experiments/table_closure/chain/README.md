@@ -1192,3 +1192,21 @@ This empties eight further minima, leaving 295 of the original 306
 flexible slots with required atoms. No maximum shrinks, so the number
 of nonempty fixed sets stays at 211. An empty minimum allows external
 inputs with no normal result. It does not imply unreachable Ruby code.
+
+### Generated accessors
+
+Run chain/access.rb with source and generated project roots. Expand direct
+symbol declarations as synthetic method bodies in the original graph.
+Skip duplicate or explicitly defined names. Require standard macros,
+stable dispatch, matching field identity, initialization and complete
+write and call coverage. The model excludes attribute assignment syntax
+from ordinary result calls. A writer with no visible calls contributes
+an unknown store. Access.read proves the invariant for initialized
+reads in a one-field history. Access.transfer covers immediate readback.
+
+71 readers and 35 writers survive, with one conflict. Outside nested
+scopes, 39 readers have 100 syntactically resolved calls, 64 as receivers,
+12 as arguments and 24 elsewhere. Only two original slots directly
+consume a reader in the graph. No original answers are gained or lost
+without decisions. Restoring all simple reference labels as decisions
+adds one unchecked original slot. Synthetic slots are excluded.
