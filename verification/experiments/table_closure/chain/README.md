@@ -5531,3 +5531,12 @@ begin and scan the same file for other writes of that field name.
 Three (two contracts) end in another call without a second syntactic
 write in the file. Neither file-local absence nor name equality
 establishes receiver identity. Existing truthy values bypass new.
+
+### 277. Reset versus alternative memo values
+
+The second part of the memo key now lists alternative write shapes.
+23 targets (three contracts) have only literal nil/false resets in
+the file and 19 (three contracts) have conditional assignments.
+Neither crosses 40. A reset forces re-evaluation on the next read but
+does not rule out outside writes, dynamic setters or custom new.
+Defer both without granting any contracts.

@@ -54,11 +54,19 @@ module Chain
              else
                rhs&.type
              end
-      other = ResponseRoute.nodes(tree).any? do |part|
+      other = ResponseRoute.nodes(tree).select do |part|
         part.type.to_s.match?(/\Ainstance_variable_.*(?:write|target)_node\z/) &&
           part.name == tail.name && part.location.start_offset != tail.location.start_offset
       end
-      [kind,other]
+      writes = other.map do |part|
+        next :unknown unless Prism::InstanceVariableWriteNode === part
+        case part.value
+        when Prism::NilNode, Prism::FalseNode then :reset
+        when Prism::CallNode then part.value.name == :new ? :construction : :send
+        else part.value.type
+        end
+      end
+      [kind,writes.uniq.sort]
     end
 
     def memo(node,path)
