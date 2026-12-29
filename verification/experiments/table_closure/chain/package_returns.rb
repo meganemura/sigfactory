@@ -33,7 +33,9 @@ module Chain
         index = SignedInputs.new
         next unless paths.all? { |f| File.realpath(f).start_with?(root + "/") }
         paths.each { |f| index.read(RBS::Parser.parse_signature(File.read(f)).last) }
-        signed.merge(keys.select { |key| index.signed?(key) })
+        matches = keys.select { |key| index.signed?(key) }
+        yield root,matches if block_given?
+        signed.merge(matches)
       rescue RBS::ParsingError, SystemCallError
         failed += 1
       end

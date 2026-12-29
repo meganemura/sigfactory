@@ -7161,3 +7161,22 @@ signed owners. For example Shop.price and a string's price can
 share a name while only the singleton method has a signature.
 No credit. Next separate signatures belonging to tool dependencies
 from application dependencies using the fixed application lockfiles.
+
+### 403 — Registry package versions in the fixed application locks
+
+Run locked_returns.rb with the package_dispatch arguments. Require an
+installed directory basename matching a GEM spec including platform.
+Git and path specs are outside this filter. This checks membership,
+not activation or application use. Of 7972 keys, 814, 814, 1660 and
+2588 remain (5876 total). All discarded keys are from rbs 4.3.0,
+524 per application. The fixed locks list other RBS versions.
+
+Selector overlap drops from 95/92/51 to 69/66/37. Non-self drops
+from 93/90/50 to 68/65/36. All 68 still have a name collision.
+51/48/30 have unknown receivers, 10/10/1 opaque definitions, 6/6/4
+missing chains and 1/1/1 mixed unknown and opaque. No self match or
+confirmed non-self match. No type or dispatch premise added. After
+three flat rounds end package signature screening. Next ask whether
+Ruby syntax alone supplies normal results outside the current closure
+when an opaque call occurs in a discarded value position, including
+assignment expressions. Screen all exits before crediting any target.
