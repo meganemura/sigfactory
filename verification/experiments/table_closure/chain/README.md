@@ -2864,3 +2864,21 @@ review) attain it on precisely the same 27 targets. Both sets appear
 in proofs for 46 targets and are mandatory as sets at zero. Filtering
 on mandatory support would discard both. Expanded witnesses replay
 on the source graph. These are conditional outcomes, not verified types.
+
+### Ordering the remaining proofs
+
+Run adaptive.rb with the same four pairs. After each batch subtract
+the chosen inputs, discard supersets and rank each remaining proof by
+net new followers per decision. Charge every input individually.
+Break density ties in favor of shorter proofs. Update only the affected
+component. Width limits apply to remaining proof size, not arbitrary
+combinations. Compare every prefix including partial batches.
+
+| Reviews | One at 393 | Two | Three | Unlimited | Exact | Unlimited final |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Individual | 883 | 913 | 914 | 914 | 918 | 1529 |
+| Shared | 928 | 1006 | 1013 | 1014 | 1019 | 1543 |
+
+Unlimited proof size keeps the maximum gap through 393 at 15 in both
+models, but neither sequence reaches 1574. No prefix loses followers
+on these runs. Breakpoints replay on the original graph.
