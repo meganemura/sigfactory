@@ -285,7 +285,22 @@ A call on that object may read the replacement inside the app. For
 example, `assert_raises(ArgumentError) { item.deliver }` can exercise
 a stub of `item.label` when `deliver` starts with `code = label`.
 The draft check follows one such call when the checker identifies a
-single definition with no parameters. Check conditional reads by hand.
+single definition with no parameters. A read in the opening condition
+of an `if` or `unless` happens before Ruby chooses a branch. Check reads
+inside either branch by hand.
+
+In an RSpec helper example, suppose `buyer` and `viewer` are typed
+`let` values and the checker identifies `buyer` as a `Customer`.
+
+```ruby
+allow_any_instance_of(Customer).to receive(:badge).and_return(nil)
+expect(helper.caption(buyer, viewer)).to eq("no")
+```
+
+If `caption(customer, viewer)` starts with `if customer.badge(viewer)`,
+the draft check flags a `String` result for `Customer#badge`. A `String?`
+result allows the replacement. Check the helper yourself if it can
+return before calling `badge`.
 
 For a handwritten instance variable, check test calls to
 `instance_variable_set` that use the same literal symbol or string.
