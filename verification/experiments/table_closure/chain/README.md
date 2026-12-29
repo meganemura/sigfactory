@@ -4360,3 +4360,21 @@ parameter shape 284, external call 152, local binding 121,
 expression 86, unknown value 77, container 64, complex store 61,
 memoization 43, external constructor 42, control flow 27 and
 argument shape 5. Defer the final two. No grant is adopted.
+
+Run unseen_consumers.rb. Of 271 unseen-call arguments, 36 already
+consume one decision each in the current witness. They have 26, 9
+and 1 instances with one, two and three direct users respectively.
+Partition the rest by distinct nonmissing target rows naming them
+as a source. A consumer with its own stop is still blocked.
+
+| Argument group | Targets | All | Without actions | Untyped |
+| --- | ---: | ---: | ---: | ---: |
+| No direct user | 182 | 1478 | 1206 | 332 |
+| Already chosen | 36 | 1368 | 1096 | 300 |
+| One user without a stop | 44 | 1356 | 1084 | 290 |
+| Multiple users, some without a stop | 4 | 1303 | 1031 | 263 |
+| All users blocked | 5 | 1301 | 1029 | 265 |
+
+Granting all 182 without users changes only the base. It adds zero
+followers. This describes the projected graph, not whether a method
+reads its arguments in Ruby. No missing caller is inferred.
