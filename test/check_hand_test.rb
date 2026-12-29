@@ -689,12 +689,18 @@ class CheckHandTest < Minitest::Test
       claims = { ["::Parcel.label", "result", nil] => Sigfactory::HandLines.claims(hand).first }
       CheckHand.stub_reviews("test/parcel_test.rb", text, rows, claims, &forward)
     end
-    asserted = lambda do |prefix|
+    asserted = lambda do |prefix, suffix = ""|
       rows = calls.take(2) + [calls.last.merge("start" => { "line" => 4, "column" => 4 + prefix.size })]
-      review.call(source.sub("Parcel.label", "#{prefix}Parcel.label"), rows)
+      review.call(source.sub("Parcel.label", "#{prefix}Parcel.label#{suffix}"), rows)
     end
     assert_equal 1, asserted.call("assert_nil ").size
     assert_equal 1, asserted.call("assert_equal nil, ").size
+    assert_equal 1, asserted.call("assert_nil ", ', "missing"').size
+    assert_equal 1, asserted.call("assert_equal nil, ", ', "missing"').size
+    assert_equal 1, asserted.call("assert_equal ", ", nil").size
+    assert_equal 1, asserted.call("refute_equal ", ', "paid", "unexpected"').size
+    assert_empty asserted.call("assert_equal reset_stub, ", ', "changed"')
+    assert_empty asserted.call("assert_nil nil, ")
     assert_empty asserted.call("assert_equal reset_stub, ")
     assert_empty asserted.call("other.assert_nil ")
     wrapper = source.sub("Parcel.label", "Parcel.summary")

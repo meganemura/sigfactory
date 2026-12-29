@@ -1849,11 +1849,17 @@ module CheckHand
     return node unless node.is_a?(Prism::CallNode) && !node.receiver && !node.block
 
     args = node.arguments&.arguments
+    return node unless args
+
+    # An optional message follows the operands. Never treat it as one.
     case node.name
     when :assert, :refute, :assert_nil, :refute_nil
-      return args.first if args&.one?
+      return args.first if args.size.between?(1, 2)
     when :assert_equal, :refute_equal
-      return args.last if args&.size == 2 && stub_literal?(args.first)
+      return node unless args.size.between?(2, 3)
+
+      return args[1] if stub_literal?(args.first)
+      return args.first if stub_literal?(args[1])
     end
     node
   end
