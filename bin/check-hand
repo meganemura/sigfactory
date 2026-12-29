@@ -1888,7 +1888,7 @@ module CheckHand
     case node.name
     when :assert, :refute, :assert_nil, :refute_nil
       return args.first if args.size.between?(1, 2)
-    when :assert_equal, :refute_equal
+    when :assert_equal, :refute_equal, :assert_same, :refute_same
       return node unless args.size.between?(2, 3)
 
       return args[1] if stub_literal?(args.first)
