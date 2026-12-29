@@ -1,0 +1,8 @@
+inductive Value (V : Type) where
+  | nilVal
+  | falseVal
+  | other (x : V)
+
+def truth {V : Type} : Value V → Option (Value V)
+  | .nilVal | .falseVal => none
+  | .other x => some (.other x)

@@ -94,3 +94,10 @@ raise unless [[nil], [tea]].flat_map(&:itself).first.nil?
 raise unless [[tea], [nil]].flat_map(&:itself).last.nil?
 raise unless [[], [], [false]].flat_map(&:itself).first == false
 puts "Three partial endpoint controls passed"
+
+raise unless [nil, tea].filter_map(&:itself).first == tea
+raise unless [tea, nil].filter_map(&:itself).last == tea
+raise unless [false, 0, nil].filter_map(&:itself) == [0]
+raise unless products.filter_map { false }.last.nil?
+raise unless products.filter_map { break [false] }.first == false
+puts "Five filter_map controls passed"
