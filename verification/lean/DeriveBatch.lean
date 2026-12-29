@@ -1,8 +1,12 @@
 import DeriveLibrary
+import DeriveArms
 
 open Lean Sigfactory.CoreRuby Sigfactory.CoreRubyCheck
 
 def answers (j : Json) : Except String Json := do
+  if let .ok xs := j.getObjValAs? (List String) "leftArms" then
+    let ys ← j.getObjValAs? (List String) "rightArms"
+    return toJson (Chain.sameArms xs ys)
   if let .ok key := j.getObjValAs? String "signatureKey" then
     let e ← parseExpr (← j.getObjVal? "expr")
     let gamma ← parseHypotheses j

@@ -181,10 +181,12 @@ module SigfactoryDerivedCore
   def self.expr_opt_used_sites: (option[layout_expr]) -> ::Array[::String]
   def self.expr_list_used_sites: (::Array[layout_expr]) -> ::Array[::String]
   def self.list_flat_map_tr_go_at_program_used_sites_spec_2: (::Array[layout_expr], ::Array[::String]) -> ::Array[::String]
+  def self.chain_same_arms: (::Array[::String], ::Array[::String]) -> bool
+  def self.list_all_at_expr_hyps_in_spec_1: (::Array[::String], ::Array[::String]) -> bool
+  def self.list_elem_at_expr_hyps_in_spec_0: (::String, ::Array[::String]) -> bool
   def self.chain_write_library: (::Array[::String], ::String, layout_ty, layout_expr) -> option[::String]
   def self.chain_library_type: (::Array[::String], ::String, layout_ty, layout_expr) -> option[layout_ty]
   def self.chain_result_key: (::String) -> ::String
-  def self.list_elem_at_expr_hyps_in_spec_0: (::String, ::Array[::String]) -> bool
   def self.chain_of_ty: (layout_ty) -> layout_chain_rbs
   def self.chain_emit: (option[layout_chain_rbs]) -> option[::String]
   def self.chain_rbs_resolved: (layout_chain_rbs) -> bool
@@ -216,7 +218,6 @@ module SigfactoryDerivedCore
   def self.list_all_at_program_hyps_in_spec_1: (::Array[::String], ::Array[layout_class_def]) -> bool
   def self.list_all_at_program_hyps_in_spec_0: (::Array[::String], ::Array[layout_method_def]) -> bool
   def self.expr_hyps_in: (::Array[::String], layout_expr) -> bool
-  def self.list_all_at_expr_hyps_in_spec_1: (::Array[::String], ::Array[::String]) -> bool
   def self.expr_opt_hyps_in: (::Array[::String], option[layout_expr]) -> bool
   def self.expr_list_hyps_in: (::Array[::String], ::Array[layout_expr]) -> bool
   def self.list_all_at_program_hyps_in_spec_2: (::Array[::String], ::Array[layout_expr]) -> bool

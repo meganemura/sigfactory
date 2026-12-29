@@ -16,6 +16,7 @@ MessageShape targets/ledger.rb
 PatchLeaks inference/review_evidence.rb
 PlanReader semantics/argument_inventory.rb
 PlanReader semantics/compare_arguments.rb
+PlanReader semantics/compare_arms.rb
 PlanReader semantics/compare_derived.rb
 PlanReader semantics/compare_library.rb
 PlanReader semantics/compare_parents.rb

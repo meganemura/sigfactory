@@ -89,4 +89,9 @@ module Sigfactory::PlanReader
       answer.value if answer.is_a?(SigfactoryDerivedCore::Some)
     end
   end
+
+  #: (Array[String], Array[String]) -> bool
+  def self.same_arms?(left, right)
+    SigfactoryDerivedCore.chain_same_arms(left, right)
+  end
 end

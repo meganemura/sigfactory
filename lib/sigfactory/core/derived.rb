@@ -412,6 +412,66 @@ module SigfactoryDerivedCore
     end
   end
 
+  def self.chain_same_arms(left_1, right_2)
+    v_3 = self.list_all_at_expr_hyps_in_spec_1(right_2, left_1)
+    case v_3
+    when false
+      v_3
+    when true
+      v_4 = self.list_all_at_expr_hyps_in_spec_1(left_1, right_2)
+      v_4
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.list_all_at_expr_hyps_in_spec_1(v_1, x_2)
+    case x_2
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = true
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_2.first
+      tail_5 = x_2.drop(1)
+      v_6 = self.list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
+      case v_6
+      when false
+        v_6
+      when true
+        v_7 = self.list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
+        v_7
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
+  def self.list_elem_at_expr_hyps_in_spec_0(a_1, x_2)
+    case x_2
+    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
+      v_3 = false
+      v_3
+    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
+      head_4 = x_2.first
+      tail_5 = x_2.drop(1)
+      v_6 = string_eq(a_1, head_4)
+      v_7 = v_6
+      case v_7
+      when false
+        v_8 = self.list_elem_at_expr_hyps_in_spec_0(a_1, tail_5)
+        v_8
+      when true
+        v_7
+      else
+        ::Kernel.raise ::ArgumentError, "invalid constructor"
+      end
+    else
+      ::Kernel.raise ::ArgumentError, "invalid constructor"
+    end
+  end
+
   def self.chain_write_library(gamma_1, key_2, ty_3, e_4)
     v_5 = self.chain_library_type(gamma_1, key_2, ty_3, e_4)
     case v_5
@@ -494,30 +554,6 @@ module SigfactoryDerivedCore
     v_2 = "H_result:"
     v_3 = v_2 + key_1
     v_3
-  end
-
-  def self.list_elem_at_expr_hyps_in_spec_0(a_1, x_2)
-    case x_2
-    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
-      v_3 = false
-      v_3
-    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
-      head_4 = x_2.first
-      tail_5 = x_2.drop(1)
-      v_6 = string_eq(a_1, head_4)
-      v_7 = v_6
-      case v_7
-      when false
-        v_8 = self.list_elem_at_expr_hyps_in_spec_0(a_1, tail_5)
-        v_8
-      when true
-        v_7
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
-    end
   end
 
   def self.chain_of_ty(x_1)
@@ -1580,29 +1616,6 @@ module SigfactoryDerivedCore
     else
       v_50 = true
       v_50
-    end
-  end
-
-  def self.list_all_at_expr_hyps_in_spec_1(v_1, x_2)
-    case x_2
-    when ->(xs) { xs.is_a?(::Array) && xs.empty? }
-      v_3 = true
-      v_3
-    when ->(xs) { xs.is_a?(::Array) && !xs.empty? }
-      head_4 = x_2.first
-      tail_5 = x_2.drop(1)
-      v_6 = self.list_elem_at_expr_hyps_in_spec_0(head_4, v_1)
-      case v_6
-      when false
-        v_6
-      when true
-        v_7 = self.list_all_at_expr_hyps_in_spec_1(v_1, tail_5)
-        v_7
-      else
-        ::Kernel.raise ::ArgumentError, "invalid constructor"
-      end
-    else
-      ::Kernel.raise ::ArgumentError, "invalid constructor"
     end
   end
 

@@ -36,6 +36,14 @@ module Sigfactory
 
     def self.typed: (untyped items) -> untyped
 
+    # Compare only non-generic absolute names and the two primitive
+    # spellings. A relative name can mean different things in two scopes.
+    # : (untyped) -> Array[String]?
+    def self.arms: (untyped) -> Array[String]?
+
+    # : (String, String) -> bool
+    def self.same_arms?: (String, String) -> bool
+
     def self.compare: (untyped rule, untyped items, untyped plan) -> untyped
   end
 end

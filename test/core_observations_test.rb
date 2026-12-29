@@ -148,4 +148,18 @@ class CoreObservationsTest < Minitest::Test
       assert_equal(target == "@x" ? method.type : variable.type, result.derived)
     end
   end
+
+  def test_equivalent_union_members_do_not_inflate_exact_matches
+    item = Item.new("Cart", "@count", "::Integer?", false)
+    row = Sigfactory::CoreObservations.collect([item], [], { "cart.rb" => CART }).first
+    assert_equal "different spelling or type", row.reason
+    assert_includes row.evidence, "same union members"
+    assert_equal "::Integer?", row.existing
+    assert_equal "nil | ::Integer", row.derived
+    ["::Integer", "Integer?", "untyped", "void", "nil | ::String", "(", "::Array[::Integer]?"].each do |text|
+      refute Sigfactory::CoreObservations.same_arms?(text, row.derived), text
+    end
+    assert Sigfactory::CoreObservations.same_arms?("::String | bool | nil", "bool? | ::String | bool")
+    refute Sigfactory::CoreObservations.same_arms?("::Array[::Integer]?", "nil | ::Array[::Integer]")
+  end
 end

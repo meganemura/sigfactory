@@ -20,4 +20,7 @@ module Sigfactory::PlanReader
 
   # : (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
   def self.run: (Hash[String, untyped]) ?{ (Array[String], Array[String], bool) -> void } -> Array[String?]
+
+  # : (Array[String], Array[String]) -> bool
+  def self.same_arms?: (Array[String], Array[String]) -> bool
 end

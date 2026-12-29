@@ -51,6 +51,41 @@ module Sigfactory
       items.select { |item| item.type && item.type != "untyped" }
     end
 
+    # Compare only non-generic absolute names and the two primitive
+    # spellings. A relative name can mean different things in two scopes.
+    #: (untyped) -> Array[String]?
+    def self.arms(type)
+      case type
+      when RBS::Types::Union
+        list = [] #: Array[String]
+        type.types.each do |part|
+          values = arms(part)
+          return nil unless values
+
+          list.concat(values)
+        end
+        list
+      when RBS::Types::Optional
+        values = arms(type.type)
+        values && values + ["nil"]
+      when RBS::Types::Bases::Nil, RBS::Types::Bases::Bool
+        [type.to_s]
+      when RBS::Types::ClassInstance
+        [type.to_s] if type.args.empty? && type.name.absolute?
+      end
+    end
+
+    #: (String, String) -> bool
+    def self.same_arms?(left, right)
+      a = arms(RBS::Parser.parse_type(left, require_eof: true))
+      b = arms(RBS::Parser.parse_type(right, require_eof: true))
+      return false unless a && b
+
+      PlanReader.same_arms?(a, b)
+    rescue RBS::ParsingError, SystemStackError
+      false
+    end
+
     def self.compare(rule, items, plan)
       hypotheses = sites = [] #: Array[String]
       havoc = false
@@ -91,6 +126,9 @@ module Sigfactory
           owner = canonical.fetch(id)
           reach = plan.fetch("reach").fetch(owner) { [owner] }
           evidence << (rule == "ivar" ? "deriveIvar" : "deriveResult")
+          if item.type && item.type != derived && same_arms?(item.type, derived)
+            evidence << "same union members"
+          end
           evidence << "closed reach for #{owner}: #{reach.join(", ")}"
           if rule == "ivar"
             evidence << "initial nil and all reachable writes"

@@ -767,6 +767,7 @@ jobs:
           bundle exec ruby verification/semantics/control_derived.rb
           bundle exec ruby verification/semantics/compare_derived.rb
           bundle exec ruby verification/semantics/compare_arguments.rb
+          bundle exec ruby verification/semantics/compare_arms.rb
           bundle exec ruby verification/semantics/compare_library.rb
           bundle exec ruby verification/semantics/compare_parents.rb
           bundle exec ruby verification/semantics/argument_inventory_test.rb

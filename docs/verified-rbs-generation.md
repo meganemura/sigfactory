@@ -32,6 +32,15 @@ type and equal the existing spelling. For example, a write of an integer
 can leave the variable with type `nil | ::Integer` because an earlier read
 can see `nil`. That does not confirm a decision of `::Integer`.
 
+For different spellings, `same union members` in the evidence means
+both parsed types contain exactly the same alternatives, allowing
+reordering, repetitions and optional notation. This does not increase
+the exact-match count. The check accepts only absolute class names
+without arguments, bool and nil. It does not resolve relative names or
+perform subtyping. `sameArms_sound` proves that equal sets of keys
+have the same meaning under any shared interpretation of those keys.
+The parser and its conversion of optionals into unions remain trusted.
+
 A singleton method, a missing query or a refusal is unconfirmed. A
 `havoc` means that the translation includes effects the rule cannot
 account for. A spelling difference alone does not decide which type is
