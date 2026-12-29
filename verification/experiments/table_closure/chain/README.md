@@ -9350,3 +9350,19 @@ official types. The controller trial gets a definition for most first
 steps but only one more derived slot. Next separate container-preserving
 returns from unknown payloads using checked library bodies, retaining
 review costs where the result is not proved.
+
+### 551 — Same-class construction at library exits
+
+The pinned library evaluator already follows direct self exits. Add
+self.class.new(...) on normal return only for a concrete nominal receiver
+with frozen Kernel#class and Class#new, no block or safe navigation.
+Keep explicit returns in the union. A different receiver, a replaced
+constructor or an unknown alternative does not prove a common result.
+
+Neither fixed replay reached a qualifying builder. Of the 75 located
+first steps in 550, the pinned bodies end in another call for 50,
+a conditional for 24 and a local read for one (occurrences, not distinct
+definitions). No target fact changed. A 399 + 948 = 1347 (1075, 267),
+entry trial 400 + 948 = 1348 (1076, 267), both 69 reviews.
+Legacy 1300 (1028, 262). Next follow delegated returns with argument
+binding and cycle rejection, without assigning types to payloads.
