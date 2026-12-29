@@ -14,7 +14,7 @@ module Chain
               elsif known.include?(key) then :derived
               else :unresolved
               end
-      [state,ReceiverLimits.family(key),step]
+      [state,ReceiverLimits.family(key),step,run[5].fetch(id).fetch(index).last.take(step)]
     end
 
     def self.report(data,runs)
@@ -32,7 +32,11 @@ module Chain
         end
         p rows.size,rows.map { |r| r.map(&:first).uniq.sort }.tally
         p rows.map { |r| r.map { |x| x[1] }.uniq.sort }.tally
-        p rows.map { |r| r.map(&:last).max }.tally
+        p rows.map { |r| r.map { |x| x[2] }.max }.tally
+        prefixes = rows.map { |r| r.flat_map { |x| x[3] || [] }.uniq.sort }.reject(&:empty?)
+        query = %w[where order not merge offset select joins left_joins includes preload eager_load group having limit distinct reorder references unscope rewhere extending none all]
+        p prefixes.size, prefixes.flatten.tally.values.max, prefixes.select(&:one?).flatten.tally.values.max,
+          prefixes.count { |names| (names - query).empty? }, prefixes.count { |names| !(names & query).empty? }
       end
     end
   end

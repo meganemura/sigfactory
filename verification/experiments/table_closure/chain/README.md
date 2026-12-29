@@ -4794,3 +4794,20 @@ class proof. Only 29 need step zero alone. The other 91 have last
 unpaid step 1/2/3/4/6 in 53/19/12/6/1 cases. No single root family
 alone covers 40. Check how often the later steps can be explained
 by the same return-preserving operation across different roots.
+
+### 220. Retrospective on cross-root dispatch sharing
+
+Run review_roots.rb again. Collect all selectors preceding unpaid
+later steps per target. Of 91 rows, the most frequent prefix selector
+appears in 13 and a single repeated selector covers at most six
+complete prefix sets. A broad query-name list touches 21 and covers
+eight. This is only a name screen. For example, select with a block
+can materialize an array and where without arguments may return a
+chain object. Neither preserves the receiver class in general.
+
+Ten passes produced no score gain. Even perfect review evidence
+alone adds 120 at fixed decisions. Return to the 249 complex-call
+results still blocked after all reviews and external contracts.
+Can argument and block syntax distinguish normal result producers
+that do not depend on callback results from those that do? Measure
+the whole-row ceiling before inspecting individual implementations.
