@@ -1,0 +1,1 @@
+- `sigfactory checked` and `sigfactory templates` keep a receiver untyped when either branch of a conditional can supply an unknown value. A rename tool can then stop before editing a call that might reach a different method.
