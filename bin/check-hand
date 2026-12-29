@@ -1020,7 +1020,7 @@ module CheckHand
       attribute.original == "::Integer" ||
         Sigfactory::Results.arms(attribute.reads.to_s).include?(type.literal.inspect)
     else
-      !pair && excludes_stub?(type, attribute.original.delete_prefix("::"))
+      !pair && excludes_stub?(type, attribute.original.delete_prefix("::"), nil)
     end
   end
 
