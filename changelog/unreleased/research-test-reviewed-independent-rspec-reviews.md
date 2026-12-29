@@ -1,0 +1,1 @@
+- Draft checks review an RSpec replacement against both the replaced method’s result and the argument receiving it.

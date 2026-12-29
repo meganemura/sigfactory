@@ -363,6 +363,16 @@ class DraftHelpersShopTest < Minitest::Test
         assert_match(/parcel_probe_spec\.rb:23: Review ::ParcelProbe\.render.*nil.*ParcelSource\.label.*String/, findings.last)
         assert_empty check.call("String?")
         assert_empty check.call("untyped")
+
+        # The same replacement can contradict two independent claims.
+        # A nullable prefix accepts nil even when the source promises String.
+        File.write("sig/hand/parcel_source.rbs", "class ParcelSource\n  def self.label: () -> String\nend\n")
+        both = check.call("String")
+        arguments, results = both.partition { _1.include?("Review ::ParcelProbe.render.") }
+        assert_equal findings, arguments
+        assert_equal 5, results.size, results.join
+        assert results.all? { _1.include?("Review ::ParcelSource.label.") }
+        assert_equal results, check.call("String?")
       end
     end
   end
