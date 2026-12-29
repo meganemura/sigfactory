@@ -48,6 +48,7 @@ module Chain
             checks << [i,(tokens & row[3]).first]
             widths[[i,token]] += 1
             types[location(token,tables[i])] += 1
+            yield i,token if block_given? && location(token,tables[i]) == :gem
           end
         end
       end

@@ -5504,3 +5504,13 @@ distinct app-local external tokens (48 singletons, maximum 16) and
 141 review tokens. Eager owner/name lookup with original-name match
 records gem paths for 128 targets, other paths for 15 and leaves two
 unknown. Paths alone do not establish a version or result type.
+
+### 274. Locked gem bodies for paired gaps
+
+Run paired_bodies.rb with EAGER_DIRS as in 265. Match locked paths,
+owner, name, unique definition and line. Of 128 targets (66 contracts),
+51 match (13 contracts). 45 end in field ||= (eight contracts), four
+in calls and two in control expressions. Among 77 misses, 62 have a
+call starting at the reported line, one a same-name def and 14 neither.
+A call at a source location is not necessarily a method generator.
+A memoized result also needs all existing field values accounted for.
