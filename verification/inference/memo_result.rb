@@ -77,7 +77,8 @@ module MemoResult
       nodes = [ast.value]
       nodes.each do |n|
         nodes.concat(n.compact_child_nodes)
-        next unless n.is_a?(Prism::DefNode) && (last = Sigfactory::MemoEnds.last_of(n.body))
+        next unless n.is_a?(Prism::DefNode) && (ends = Sigfactory::MemoEnds.ends_of(n.body)) && ends.one?
+        last = ends.first
         reason = if n.receiver || n.parameters || n.body.body != [last] then :context
                  elsif literal(last.value) then :literal
                  else last.value.type

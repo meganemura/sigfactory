@@ -1,0 +1,35 @@
+# Generated from lib/sigfactory/refusals/conditional_nils.rb with RBS::Inline
+
+module Sigfactory
+  # The types that stand on a method which keeps a value under a condition
+  # (ConditionalReaders), without their nil: `@customer` below among them.
+  #
+  #     @customer = current_customer
+  #
+  # The written type holds that nil, and `sigfactory check` reads the types
+  # without it (CLI#beyond_conditions). It is not followed from place to
+  # place: the rounds that give such a method no type say which rows stand on
+  # one, since they decide those otherwise. A row they decide alike keeps its
+  # type whole. A row that stands on one may hold a nil of its own too, which
+  # goes with the other, so the caller also asks what the check says under the
+  # decisions of those rounds.
+  #
+  # It is pure: two sets of decisions in, the changed one out. It knows
+  # nothing of the checker, files, or Rails.
+  module ConditionalNils
+    # A refusal of a value with a nil for its place.
+    MISFIT: Regexp
+
+    # The decisions with no nil in the type of each row that the others decide
+    # otherwise.
+    # @rbs decisions: Results::Decisions
+    # @rbs without: Results::Decisions -- the same with no type for such a method
+    # : (Results::Decisions, Results::Decisions) -> Results::Decisions
+    def self.told: (Results::Decisions, Results::Decisions) -> Results::Decisions
+
+    # The type with no nil beside another type in it, at any depth.
+    # @rbs type: String
+    # : (String) -> String
+    def self.bare: (String) -> String
+  end
+end

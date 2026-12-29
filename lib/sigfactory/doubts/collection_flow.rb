@@ -6,6 +6,7 @@ require_relative "../closed_world"
 require_relative "places"
 require_relative "../results"
 require_relative "widened"
+require_relative "../ends/memo_ends"
 require_relative "../trees"
 require "set"
 
@@ -1201,10 +1202,9 @@ module Sigfactory
       end
       queue = [] #: Array[Assigned::Def]
       methods.each do |entry|
-        body = entry.node.body
-        last = body.body.last if body.is_a?(Prism::StatementsNode)
+        ends = MemoEnds.memos(entry.node.body)
         inner = nodes.fetch(entry)
-        next if inner.none? { |node| KEEPS.include?(node.class) && !(node.equal?(last) && node.is_a?(Prism::InstanceVariableOrWriteNode)) }
+        next if inner.none? { |node| KEEPS.include?(node.class) && ends.none? { _1.equal?(node) } }
         next queue << entry unless (carried = CollectionFlow.carried(inner))
 
         found.merge(carried)

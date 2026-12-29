@@ -64,6 +64,25 @@ module Sigfactory
       def initialize: (path: String, line: Integer, owner: String?, name: String, singleton: bool, body: String, body_text: String?, returns: Array[String], ?input: String?, ?built: bool) -> void
     end
 
+    # What a body that ends with memos (MemoEnds) may end with. ends holds
+    # each write, as the variable of a `||=`, or nil for a plain write, with
+    # the type of the value. empty is true where a condition may leave the
+    # body with nil, and returned where a `return` may give another value.
+    class Memo < Data
+      attr_reader ends(): Array[[ String?, String ]]
+
+      attr_reader empty(): bool
+
+      attr_reader returned(): bool
+
+      def self.new: (Array[[ String?, String ]] ends, bool empty, bool returned) -> instance
+                  | (ends: Array[[ String?, String ]], empty: bool, returned: bool) -> instance
+
+      def self.members: () -> [ :ends, :empty, :returned ]
+
+      def members: () -> [ :ends, :empty, :returned ]
+    end
+
     # A write of an instance variable, with the type of the value. within
     # is the def the write is in, nil at class level; it is not named
     # method, which would hide Object#method. built is true when the value
@@ -385,7 +404,7 @@ module Sigfactory
     # memos holds the defs ("path:line" and the name) whose body ends with
     # `@x ||= value`, each with the variable and the type the checker gave
     # that write's value.
-    # @rbs memos: Hash[[String, String], [String, String]]
+    # @rbs memos: Hash[[String, String], Memo]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -418,8 +437,8 @@ module Sigfactory
     # viewed gives what a view answers under a name, where a delegate's
     # target is a view that the code hands on as one of its helper modules.
     # @rbs viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[ String, String, bool ], Decision]) -> ViewAnswer?) -> Array[Decision]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], Memo], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[String, String, bool], Decision]) -> ViewAnswer?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], Memo], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String], ?viewed: ^(String, String, Hash[[ String, String, bool ], Decision]) -> ViewAnswer?) -> Array[Decision]
 
     # @rbs decisions: Array[Decision]
     # : (Array[Decision]) -> Hash[[String, String, bool], String?]
@@ -504,14 +523,23 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
-    # @rbs memos: Hash[[String, String], [String, String]]
+    # @rbs memos: Hash[[String, String], Memo]
     # @rbs writers: Set[[String, String, bool]]
     # @rbs away: Set[String]
     # @rbs supers: Set[String]
     # @rbs under: Set[String]
     # @rbs early: Set[String]
-    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], [ String, String ]], ?writers: Set[[ String, String, bool ]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [ String?, String? ]
+    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], Memo], ?writers: Set[[String, String, bool]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], Memo], ?writers: Set[[ String, String, bool ]], ?away: Set[String], ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [ String?, String? ]
+
+    # The type of a body that ends with memos (MemoEnds): the union of what
+    # each way gives, or nil where one of them has no type. The block gives
+    # the type decided for a variable.
+    # @rbs memo: Memo
+    # @rbs left: bool -- whether a `return` may give nil
+    # @rbs &decided: (String) -> String?
+    # : (Memo, bool) { (String) -> String? } -> String?
+    def self.memo_ends: (Memo, bool) { (String) -> String? } -> String?
 
     # The type of `@x ||= value` from the variable's decided type and the
     # type of the value: the variable's arms that are truthy, with the

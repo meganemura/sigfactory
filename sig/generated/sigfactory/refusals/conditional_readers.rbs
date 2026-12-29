@@ -1,0 +1,43 @@
+# Generated from lib/sigfactory/refusals/conditional_readers.rb with RBS::Inline
+
+module Sigfactory
+  # The methods that keep a value under a condition:
+  #
+  #     def current_customer
+  #       @current_customer ||= Customer.find_by(id: session[:id]) if session[:id]
+  #     end
+  #
+  # The type holds a nil, which is true: the condition may not hold. Behind a
+  # login it does, but what shows that is a callback, a key that no code has
+  # taken away since, and every way Rails may run the method that asks. So a
+  # call that is refused for that nil alone is not reported
+  # (CLI#beyond_conditions), wherever the value went (ConditionalNils), and
+  # `sigfactory assumed` lists it. A misspelled call stays refused.
+  # docs/open-questions/nil-of-a-memo-under-a-condition.md has what is unsure.
+  #
+  # It is pure: the texts and the decided types in, the methods out. One whose
+  # type or variable a person wrote is not among them: the decisions hold
+  # none. It knows Prism and nothing of Steep or files.
+  module ConditionalReaders
+    # What a `return` inside returns from is another def, or a lambda.
+    MAKES: Array[singleton(Prism::Node)]
+
+    # Each such method as the checker names it, with its class and its name.
+    # @rbs texts: Array[String]
+    # @rbs decisions: Results::Decisions
+    # : (Array[String], Results::Decisions) -> Hash[String, [String, String]]
+    def self.of: (Array[String], Results::Decisions) -> Hash[String, [ String, String ]]
+
+    # Each method of an object whose body ends with memos, by its class and
+    # its name, with their variables and whether one stands under a condition.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Hash[[String, String], [Array[String], bool]]
+    def self.memos: (Array[String]) -> Hash[[ String, String ], [ Array[String], bool ]]
+
+    # The variables that a def of an object ends with, and whether a condition
+    # or a `return` stands in front of the `||=`.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> [Array[String], bool]?
+    def self.names: (Prism::DefNode) -> [ Array[String], bool ]?
+  end
+end

@@ -66,6 +66,8 @@ require_relative "refusals/match_values"
 require_relative "refusals/test_nils"
 require_relative "refusals/kept_in_memory"
 require_relative "refusals/built_values"
+require_relative "refusals/conditional_readers"
+require_relative "refusals/conditional_nils"
 require_relative "refusals/tested_values"
 require_relative "required_constants"
 require_relative "refusals/saved_records"
@@ -116,6 +118,10 @@ module Sigfactory
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
+    # @rbs @left_to_readers: Array[Diagnostic]
+    # @rbs @without_conditions: Hash[String, String]
+    # @rbs @with_none: Hash[String, String]
+    # @rbs @conditions: bool
     # @rbs @said: Array[[Diagnostic, (Call | Read)?]]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @page_texts: Hash[String, String]
@@ -147,6 +153,10 @@ module Sigfactory
       # The files a project that answered for another one raised on.
       @unanswered = {}
       @left_to_tests = []
+      @left_to_readers = []
+      @conditions = false
+      @without_conditions = {}
+      @with_none = {}
       @said = []
       @said_anew = {}
       @page_texts = {}
@@ -862,6 +872,8 @@ module Sigfactory
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
         left = @left_to_tests.size
         @err.puts "sigfactory: left #{left == 1 ? "1 call that may be on nil to the test" : "#{left} calls that may be on nil to the tests"} that #{left == 1 ? "makes it" : "make them"}; sigfactory assumed lists #{left == 1 ? "it" : "them"}" if left.positive?
+        behind = @left_to_readers.size
+        @err.puts "sigfactory: left out #{count(behind, "call")} on a value that a method keeps under a condition alone, as a login does; sigfactory assumed lists #{behind == 1 ? "it" : "them"}" if behind.positive?
         @unanswered.sort.each { |path, raised| @err.puts "sigfactory: #{unanswered(path, raised)}" }
         say_types(project, facts, wanted)
       end
@@ -1189,6 +1201,8 @@ module Sigfactory
     # @rbs json: bool
     # Before those stand the types written by hand that meet a value with no
     # type (HandLines): there the writer alone says what it is.
+    # The same goes for a call on what a method keeps under a condition
+    # (ConditionalReaders), as a login does.
     #: (Array[String], json: bool) -> Integer
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
@@ -1236,11 +1250,12 @@ module Sigfactory
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
       hand = hand_lines(project, wanted)
       hand.select(&:alone?).each { @out.puts(json ? JSON.generate({ path: _1.path, line: _1.line, column: _1.column, type: _1.type, of: _1.subject, agree: _1.agree, open: _1.open, message: _1.message }) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
-      (taken + @left_to_tests).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
+      (taken + @left_to_tests + @left_to_readers).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
       @err.puts "#{count(hand.size, "type")} written by hand; #{hand.count(&:alone?)} of them stand on the writer alone at some place" unless hand.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
+      @err.puts "#{count(@left_to_readers.size, "call")} on a value that a method keeps under a condition alone" unless @left_to_readers.empty?
       0
     end
 
@@ -1780,7 +1795,10 @@ module Sigfactory
       else
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
-      unsaved = prepare_calls(project, facts, declared, sources, decisions)
+      unsaved = prepare_calls(project, facts, declared, sources, beyond_conditions(project, facts, declared, sources, decisions))
+      # What a test passes is held to the types as they are written.
+      project.lending(decisions.parameters)
+      project.signing(@without_conditions) if @conditions
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
     end
 
@@ -1799,6 +1817,86 @@ module Sigfactory
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
       note_code(project, facts, declared, sources, decisions)
+    end
+
+    # The decisions as the check reads them: without the nil of a method that
+    # keeps a value under a condition alone (ConditionalReaders), wherever it
+    # goes. The rounds run once more with no type for such a method, and each
+    # row that they decide otherwise then stands on one, so its type loses
+    # every nil here (ConditionalNils). What the check says without those
+    # types stays said (with_conditions). An app with no such method costs
+    # nothing here.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Results::Decisions
+    def beyond_conditions(project, facts, declared, sources, decisions)
+      return decisions if ConditionalReaders.of(ruby_texts(project).values, decisions).empty?
+
+      without = @workspace.without_conditions(project, facts) { decided_apart(facts, declared, sources) }
+      told = ConditionalNils.told(decisions, without)
+      written = written(project, facts, declared)
+      calls = @workspace.module_calls(project.checked_files)
+      signed = ->(each) { @workspace.signatures_as(facts, declared, sources, each, written:, calls:, project:) } #: ^(Results::Decisions) -> Hash[String, String]
+      @without_conditions = signed.call(told)
+      @with_none = signed.call(without)
+      @conditions = true
+      told
+    end
+
+    # The decisions of a run by a project of its own, since the rounds leave
+    # their notes in the one that ran them.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Facts, Declarations, Array[Outline::Namespace]) -> Results::Decisions
+    def decided_apart(facts, declared, sources)
+      before = @project
+      begin
+        project = open_project
+        read_as(project, facts)
+        _, decisions, = write_signatures(project, facts, declared, sources)
+        decisions
+      ensure
+        @project = before
+      end
+    end
+
+    # What the check says of an app with a method that keeps a value under a
+    # condition. The signatures it read leave that nil out. What it says with
+    # no type for such a method is said as well, so the types hide no finding.
+    # A refusal of a nil that the types as they are written give, and neither
+    # of the two does, is counted (@left_to_readers).
+    # @rbs project: Project
+    # @rbs paths: Array[String]
+    # @rbs found: Array[[Diagnostic, (Call | Read)?]]
+    # @rbs told: ^(Hash[String, String]) -> Hash[String, String]
+    # @rbs &again: () -> Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[String], Array[[Diagnostic, (Call | Read)?]], ^(Hash[String, String]) -> Hash[String, String]) { () -> Array[[Diagnostic, (Call | Read)?]] } -> Array[[Diagnostic, (Call | Read)?]]
+    def with_conditions(project, paths, found, told, &again)
+      place = ->(row) { [row.path, row.line, row.column] } #: ^(Diagnostic) -> [String, Integer, Integer]
+      said = lambda do |texts|
+        project.signing(told.call(texts))
+        project.diagnostics(paths).map(&:first)
+      end #: ^(Hash[String, String]) -> Array[Diagnostic]
+      left = said.call(@without_conditions).to_set(&place)
+      every = said.call({})
+      full = every.to_set(&place)
+      # A value that holds the nil by itself does not fit a type that the check
+      # reads without it. The written type takes it.
+      found = found.reject { |row, _| row.message.match?(ConditionalNils::MISFIT) && !full.include?(place.call(row)) }
+      none = said.call(@with_none).to_set(&place)
+      kept = [@said, @said_anew, @left_to_tests] #: [Array[[Diagnostic, (Call | Read)?]], Hash[String, String], Array[Diagnostic]]
+      always = again.call
+      @said, @said_anew, @left_to_tests = kept
+      @left_to_readers = every.select { ReaderTests.nil?(_1) }.reject { |row| none.include?(place.call(row)) || left.include?(place.call(row)) || TestNils.may?(row) }.sort_by(&place)
+      there = found.to_set { |row,| place.call(row) }
+      back = always.reject { |row,| there.include?(place.call(row)) }
+      (found + back).each_with_index.sort_by { |(row, _), at| [*place.call(row), at] }.map(&:first)
+    ensure
+      project.signing(told.call(@without_conditions))
     end
 
     # Gives the project what sigfactory writes into the code for the
@@ -2272,14 +2370,18 @@ module Sigfactory
       written = written(project, facts, declarations(project))
       # An association that code may write in memory reads as a loaded record
       # gives it (KeptInMemory).
-      project.signing(@workspace.loaded_signatures(facts, written))
+      told = ->(texts) { @workspace.loaded_signatures(facts, written, texts) } #: ^(Hash[String, String]) -> Hash[String, String]
+      project.signing(told.call(@without_conditions))
       # The hints cost a run of the checker, so an app with no such line of its
       # own is not asked for them.
       asked = MissedNils.written(signature_texts).any? { MissedNils.nilless?(_1.absolute) }
       hints = [] #: Array[[Diagnostic, (Call | Read)?]]
       found = project.with_pages_as_files do
         @page_texts = project.page_texts
-        without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+        alone = without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:, hints: asked ? hints : nil))
+        next alone unless @conditions
+
+        with_conditions(project, paths, alone, told) { without_handed_nils(project, facts, checked_alone(project, facts, paths, untyped:)) }
       ensure
         @page_texts = {}
       end

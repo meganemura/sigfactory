@@ -50,21 +50,39 @@ class ResultsTest < Minitest::Test
   def test_a_memo_takes_the_truthy_part_of_its_variable
     method = method_of("label")
     memo = result("label", "untyped", body_text: "@label ||= name")
-    memos = { ["app/models/parcel.rb:3", "label"] => ["@label", "::String"] }
+    memos = { ["app/models/parcel.rb:3", "label"] => R::Memo.new(ends: [["@label", "::String"]], empty: false, returned: false) }
     variable = R::Variable.new(owner: OWNER, name: "@label", type: "::String | nil", reason: nil)
     assert_nil R.decide([method], [memo], variables: [variable]).first.type, "off without the memos"
     assert_equal "::String", R.decide([method], [memo], memos:, variables: [variable]).first.type
     assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "::Integer | ::String | nil")]).first.type
     assert_equal "::String | true", R.decide([method], [memo], memos:, variables: [variable.with(type: "::String | bool")]).first.type
     assert_equal "::Integer | ::String", R.decide([method], [memo], memos:, variables: [variable.with(type: "(::Integer | ::String)?")]).first.type
-    assert_equal "::String | nil", R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => ["@label", "::String?"] }, variables: [variable]).first.type
+    assert_equal "::String | nil", R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => R::Memo.new(ends: [["@label", "::String?"]], empty: false, returned: false) }, variables: [variable]).first.type
     # No decided type, an untyped value, a return, or a singleton def keep it untyped.
     assert_nil R.decide([method], [memo], memos:).first.type
     assert_nil R.decide([method], [memo], memos:, variables: [variable.with(type: nil, reason: "written elsewhere")]).first.type
-    assert_nil R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => ["@label", "untyped"] }, variables: [variable]).first.type
+    assert_nil R.decide([method], [memo], memos: { ["app/models/parcel.rb:3", "label"] => R::Memo.new(ends: [["@label", "untyped"]], empty: false, returned: false) }, variables: [variable]).first.type
     assert_nil R.decide([method], [memo.with(returns: ["::Integer"])], memos:, variables: [variable]).first.type
     single = method_of("label", singleton: true)
     assert_nil R.decide([single], [memo.with(singleton: true)], memos:, variables: [variable]).first.type
+  end
+
+  def test_a_memo_under_a_condition_gives_what_each_way_gives
+    method = method_of("label")
+    row = R::Result.new(path: "app/models/parcel.rb", line: 3, owner: OWNER, name: "label", singleton: false, body: "untyped", body_text: "@label ||= name if open?", returns: [])
+    variables = [R::Variable.new(owner: OWNER, name: "@label", type: "::String | nil", reason: nil), R::Variable.new(owner: OWNER, name: "@size", type: "::Integer | nil", reason: nil)]
+    type = lambda do |ends, empty: true, returned: false, returns: []|
+      memo = R::Memo.new(ends:, empty:, returned:)
+      R.decide([method], [row.with(returns:)], memos: { ["app/models/parcel.rb:3", "label"] => memo }, variables:).first.type
+    end
+    assert_equal "::String | nil", type.call([["@label", "::String"]])
+    assert_equal "::Integer | ::String | nil", type.call([["@label", "::String"], ["@size", "::Integer"]])
+    assert_equal "::String | ::Symbol", type.call([["@label", "::String"], [nil, "::Symbol"]], empty: false)
+    assert_equal "::String | nil", type.call([["@label", "::String"]], empty: false, returns: ["nil"])
+    assert_nil type.call([["@label", "::String"], [nil, "untyped"]])
+    assert_nil type.call([["@label", "::String"], ["@gone", "::String"]])
+    assert_nil type.call([["@label", "::String"]], returned: true, returns: ["nil"])
+    assert_nil type.call([["@label", "::String"]], returns: ["::Integer"])
   end
 
   def test_single_arms_keep_trimming_and_unwrapping_without_splitting_nested_types
