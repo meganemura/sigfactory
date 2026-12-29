@@ -528,6 +528,13 @@ class DraftHelpersShopTest < Minitest::Test
               ParcelProbe.label
             end
           end
+          RSpec.describe ParcelProbe do
+            before { skip "disabled" }
+            it "never reads a replacement after a skip" do
+              allow(ParcelProbe).to receive(:label).and_return("open")
+              ParcelProbe.label
+            end
+          end
         RUBY
         _, _, err = Shop.sigfactory(dir, "rbs")
         assert File.file?("sig/sigfactory/parcel_probe.rbs"), err

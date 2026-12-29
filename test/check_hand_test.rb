@@ -363,6 +363,8 @@ class CheckHandTest < Minitest::Test
   def test_stub_examples_stay_inside_unconditional_groups_without_metadata
     tree = Prism.parse(<<~RUBY)
       RSpec.describe Parcel do
+        before { skip if disabled? }
+        before(slow: true) { skip }
         context "a customer" do
           describe "an order" do
             it("uses a label") { label }
@@ -370,6 +372,10 @@ class CheckHandTest < Minitest::Test
         end
         context "skipped", skip: true do
           it("never runs") { label }
+        end
+        context "disabled by a hook" do
+          before { skip }
+          it("does not read a label") { label }
         end
         before do
           it("in a hook") { label }

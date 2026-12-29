@@ -1582,13 +1582,32 @@ module CheckHand
     nil
   end
 
+  # A filtered hook only skips some examples. Require a plain before
+  # hook whose first statement skips every example in this group.
+  def skips_examples?(hook)
+    return false unless hook.name == :before && !hook.receiver && hook.block.is_a?(Prism::BlockNode)
+    args = hook.arguments&.arguments || []
+    unless args.empty?
+      return false unless args.one? && args.first.is_a?(Prism::SymbolNode) && %w[each example].include?(args.first.unescaped)
+    end
+
+    body = hook.block.body
+    return false unless body.is_a?(Prism::StatementsNode)
+
+    first = body.body.first
+    first.is_a?(Prism::CallNode) && first.name == :skip && !first.receiver && !first.block
+  end
+
   # Follow only literal nested groups. An example declared in a hook or
   # passed to a shared example can reach a different set of replacements.
   def stub_examples(group)
     block = group.block
     return [] unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
 
-    block.body.body.grep(Prism::CallNode).flat_map do |node|
+    calls = block.body.body.grep(Prism::CallNode)
+    return [] if calls.any? { skips_examples?(_1) }
+
+    calls.flat_map do |node|
       next [] if node.receiver
       next [node] if %i[it example specify].include?(node.name)
       next [] unless %i[context describe].include?(node.name) && Sigfactory::Specs.opening(node)
