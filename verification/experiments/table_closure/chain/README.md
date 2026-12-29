@@ -6966,3 +6966,16 @@ witness. A paid contract token carries availability, not an exact runtime
 class. No waiver. Each subgroup is below 40. Next measure across all 120
 whether any full review boundary can use independent receiver evidence
 instead of assuming classes from the payment tokens.
+
+### 393 — Independent receiver evidence at the waiver boundary
+
+Screen all 270 unpaid requirements using literal-return syntax and the
+zero-payment closure. Of 131 initial checks, 127 lack either route and
+four carry only premise-dependent tags. No literal-only witness. Keep
+139 intermediate results unknown rather than borrowing the root class.
+Only 1/1/1 target has conditional tags throughout. 28/28/14 lack initial
+evidence alone, 87/85/44 also need intermediate evidence, three have
+conditional roots plus intermediate steps and one mixes all three states.
+No waiver. Rounds 391–393 did not move the score. End this A screen.
+Next quantify which existing structural gains actually carry complete
+value evidence and what is missing when paid inputs are left symbolic.
