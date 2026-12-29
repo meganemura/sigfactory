@@ -1566,3 +1566,53 @@ Next, can the interval guarantee be recognized when no input order
 is supplied? Compare existence of a common order with the weaker
 condition that every subfamily with empty intersection has a disjoint
 pair, including after candidate widening.
+
+### Pair checks under input restriction and support widening
+
+Run `ruby verification/experiments/keystone_backbone/support_families.rb`.
+Take four distinct unordered String support sets over four inputs,
+including the possibility of an empty set. Integer accepts the whole
+current nonempty domain D. Check every subfamily for the Helly property
+here meaning that a nonempty family with empty intersection has an
+empty member or a disjoint pair. Call this robust if it holds on
+restriction to every D.
+
+Of 1820 families, 1490 admit a common interval order and 51 more
+are robust. Another 36 pass only before some restriction and 243
+already fail on the full domain. For example {01,02,03,0123} is
+robust but 0 cannot be adjacent to three inputs. Digits denote set
+members. In {012,013,023,0123} all sets contain 0, yet removing 0
+leaves a triangle among the first three. Integer alone survives
+though every pair still admits String.
+
+For all subfamilies and all restrictions, pair checks suffice iff
+there are no three rows and three inputs whose membership matrix
+has zeros on the diagonal and ones everywhere else, up to ordering.
+Such a triangle directly gives a miss. Conversely take a minimal
+empty intersection after restriction with at least three rows. For
+each row choose an input surviving all the others. It must be missing
+from that row. These witnesses are distinct and any three give the
+matrix. This is the hereditary Helly condition. A triangle need not
+cause a miss with every row present since another row may block it.
+
+Using all four rows on each of 15 domains gave (a,b,c,d) =
+(24881,203,2216,0) with no cutoffs. Integer always has a witness.
+Checked the pair criterion against the previous fixed-point propagator.
+For each b add each missing String entry in the original universe,
+including inactive inputs. Fixation survived 612 and disappeared
+524 times. Separately, 1272 single-entry edits to robust families
+created a triangle, counting edits rather than distinct families.
+
+The minimum additions needed to break robustness are obtained by
+choosing three rows and three distinct inputs missing respectively
+from those rows. Count the missing off-diagonal entries and minimize.
+Every future triangle requires its diagonal to be absent already,
+and filling just those off-diagonal holes suffices. With no such
+assignment robustness survives arbitrary additions. Distances 0
+through 4 occurred 279, 789, 584, 144 and 18 times, with six
+unreachable. Checked against shortest single-entry edit sequences
+on all 3876 four-row multisets including duplicates.
+
+Next, distinguish breaking robustness from breaking a specific fixed
+query. Find the cheapest edits making every pair admit String while
+the whole family still excludes it, without dropping any constraints.
