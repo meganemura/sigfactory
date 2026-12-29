@@ -1,0 +1,1 @@
+- Draft checks review a literal RSpec replacement passed directly or through a saved local to a required positional parameter of a class method.
