@@ -79,6 +79,17 @@ SHOP = {
         self.table_name = "tracking_shipments"
         self.primary_key = "number"
         alias_attribute :physical, :id
+        def created_with_integer = Ticket.new(id: 26).tap(&:save!).reload.id
+        def changed_with_integer
+          self.id = 27
+          save!
+          reload.id
+        end
+        def assigned_with_integer
+          assign_attributes(id: 28)
+          save!
+          reload.id
+        end
         def actual_column = physical
         def bad_conversion = physical.upcase
         def bad_write = self.physical = []
@@ -112,6 +123,9 @@ CASES = [
   ["key before change", nil, '"abc"', "Ticket#previous"],
   ["stored key", nil, '"abc"', "Ticket#stored"],
   ["number reader", nil, '"xyz"', "Ticket#printed"],
+  ["create with integer", nil, '"26"', "Ticket#created_with_integer"],
+  ["write integer", nil, '"27"', "Ticket#changed_with_integer"],
+  ["assign integer", nil, '"28"', "Ticket#assigned_with_integer"],
   ["physical id alias", nil, "1", "Ticket#actual_column"],
   ["ordinary id", nil, "1", "Ticket#ordinary"]
 ].freeze

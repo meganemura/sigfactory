@@ -4742,6 +4742,11 @@ module Sigfactory
     # : (Facts::Model, Facts) -> Array[String]
     def self.tables: (Facts::Model, Facts) -> Array[String]
 
+    # An ordinary Rails string key casts integers to decimal strings.
+    # The writer returns its input, even though the next read is a string.
+    # : (Facts::Attribute?) -> String
+    def self.key_input: (Facts::Attribute?) -> String
+
     # Each keyword an assignment of attributes takes, with its type: a
     # column, an attribute with no column, or an alias of either, and an
     # association by what its writer takes. Rails hands every other key to

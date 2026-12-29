@@ -272,6 +272,9 @@ class SignaturesTest < Minitest::Test
     refute_includes Sigfactory::Signatures.unsaved_readers(nullable), "id"
     text = same.with(attributes: [id, alternate.with(reads: "::String", writes: "::String")])
     assert_equal "::String", Sigfactory::Signatures.assignments(text)["id"]
+    string = alternate.with(reads: "::String", writes: "::String", type: "ActiveModel::Type::String")
+    assert_equal "(::String | ::Integer)", Sigfactory::Signatures.assignments(text.with(attributes: [id, string]))["id"]
+    assert_equal "::String", Sigfactory::Signatures.key_input(string.with(type: "CustomString"))
   end
 
   def test_a_physical_id_does_not_type_the_primary_key_methods

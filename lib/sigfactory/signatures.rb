@@ -9060,6 +9060,21 @@ module Sigfactory
       tables.uniq
     end
 
+    # An ordinary Rails string key casts integers to decimal strings.
+    # The writer returns its input, even though the next read is a string.
+    #: (Facts::Attribute?) -> String
+    def self.key_input(key)
+      writes = key&.writes || "untyped"
+      return writes unless key && writes == "::String"
+
+      case key.type
+      when "ActiveModel::Type::String", "ActiveModel::Type::ImmutableString", "ActiveRecord::Type::Text"
+        "::String | ::Integer"
+      else
+        writes
+      end
+    end
+
     # Each keyword an assignment of attributes takes, with its type: a
     # column, an attribute with no column, or an alias of either, and an
     # association by what its writer takes. Rails hands every other key to
@@ -9073,7 +9088,7 @@ module Sigfactory
       keywords = (attributes + aliased(model, attributes)).to_h do |attribute|
         writes = attribute.writes || "untyped"
         source = attribute.name == "id" && model.primary_key != "id" ? model.key_attribute : attribute
-        writes = source&.writes || "untyped" if writes != "untyped"
+        writes = key_input(source) if attribute.name == "id" && model.primary_key != "id" && writes != "untyped"
         [attribute.name, source&.null ? Signatures.optional(writes) : Signatures.group(writes)]
       end
       model.associations.each do |association|
@@ -9710,7 +9725,7 @@ module Sigfactory
             name = format(pattern, attribute.name)
             if attribute.name == "id" && distinct && %w[id id= id_was id_in_database].include?(name)
               result = reads == "untyped" ? "untyped" : family_key_reads
-              input = writes == "untyped" ? "untyped" : @model.key_attribute&.writes || "untyped"
+              input = writes == "untyped" ? "untyped" : Signatures.key_input(@model.key_attribute)
               optional = projected_id || emptied || key_family.any? do |member|
                 key = member.key_attribute
                 !key || Signatures.reads_nil?(key) || @skeleton.emptied_key?(member.name, key.name)
