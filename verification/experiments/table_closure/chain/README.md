@@ -2187,3 +2187,23 @@ A perfect check strictly improves on regret 21 through four units, ties
 at five and loses from six onward by nested feasibility. At higher
 fees the bounds can diverge. This prices information only in hypothetical
 review units. It neither verifies dispatch nor estimates its actual cost.
+
+### Joint budget for type decisions and local dispatch reviews
+
+Run chain/local_cost.rb on the four input pairs. Hold the 211 conditional
+baseline expressions fixed. Charge one unit per additional equation
+requiring dispatch, independent of call count. A successful check covers
+all incoming calls in that equation and is shared across its descendants.
+A whole-slot decision bypasses that equation. Keep the two kinds of
+review distinct. This is a unit-cost scenario, not a measured effort.
+
+Add a separate Boolean prerequisite per charged equation. Use these
+prerequisites only for optimization. Independently replay each selected
+set by blocking unchecked equations, so no check becomes a type tag.
+All 491 budgets matched. The two-decision gain falls from 27 to 17.
+At 42 units the maximum is 63 versus 132 with free dispatch. Across
+minimum-cost maximizers the number of checks ranges from 2 to 13.
+Reaching 132 first takes 123 units. At 393 units the maximum is 277
+with 203 to 205 checks. Saturation needs 247 decisions and 243 checks
+to reach all 317 followers. Neither baseline validation nor other
+premise categories are included in these costs.
