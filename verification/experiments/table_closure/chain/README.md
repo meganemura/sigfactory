@@ -7872,3 +7872,32 @@ Leaving joint-only reviews unresolved caps the score at
 These obligations can share proofs. No new waiver, decision or guard.
 Next examine the 873 first steps for shared definition evidence
 across otherwise distinct paths, keeping receiver identity explicit.
+
+### 434. First-step reuse with receiver identity retained
+
+Run FirstReviewReuse.report(data,runs,scans,tables,projects) with
+CallShapes.collect_flow runs and test eager tables. Verify each review
+token against its original path. Compare within apps only. The 873
+joint-only initial reviews are occurrences, distinct from the original
+898 locations. Affected cohorts overlap.
+
+| Screen | Reviews | Affected all / excluding actions / untyped |
+|---|---:|---|
+| Unknown class with slot and simple positional arity |607|560 / 535 / 227|
+| Other unknown |239|253 / 246 / 112|
+| Opaque lookup |22|19 / 19 / 4|
+| Recorded lookup |5|7 / 7 / 3|
+
+The five class-set, definition, location and arity signatures are
+distinct. Late mutation risk remains. For the 607, an optimistic
+grouping by receiver slot, name and arity gives 410 groups including
+330 singletons. The largest has 29 reviews. Repeated groups could
+collapse at most 197 duplicates. Even granting this grouping, the
+round 433 bound requires at least 166 groups, including at least 93
+singletons. Without grouping the corresponding lower bound is 313
+reviews. A slot can contain different classes on different executions.
+No actual confirmation shared, no score change.
+
+Close three flat prerequisite audits. Next switch to B and test what
+a class check on the receiver itself can establish at these paths,
+including subclass overrides that survive a nominal check.
