@@ -6513,3 +6513,19 @@ lookup is opaque for 47/47/13 and explicit def matching fails for
 eight conditionals and four constructor shapes. No literal endpoints.
 Counterfactual lexical lookup does not resolve inherited overrides,
 constant identity or unknown inputs. No credit.
+
+### 360. Retrospective on nested opaque sends
+
+Run opaque_chains.rb with four eager triples. Of 72/70/51 targets,
+maximum receiver-chain lengths 3/4/5/6/7 account for 37/19/12/2/2.
+Origins by first receiver syntax: self 33, constant 11, local 18,
+field 6, mixed 2 and other 2. Even across apps the largest combination
+of first receiver form and first message touches six. No credit.
+
+351–360: heading from terminal message names toward implementations
+has not changed the score. Of 816 targets at least 606 are necessary
+at fixed payment. Even resolving all 302 outside opaque competition
+leaves at least 304 needed inside it. Shift to the caller side: test
+how many of the 514 depend on parameters or fields with statically
+traceable assignments, including inputs outside the immediate send.
+Keep dynamic alternatives and do not count identity by spelling.
