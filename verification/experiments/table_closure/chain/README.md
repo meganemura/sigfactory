@@ -6309,3 +6309,14 @@ the existing syntactic tests give 26 boolean hints, no literal
 or scalar conversion hits and 70 without these signals. A predicate
 can return a truthy non-boolean. Placement does not certify the type
 or dispatch. No B checks installed. Defer the 26.
+
+### 342. Entry checks and argument evidence at joins
+
+Run join_entries.rb with four pairs. Of 52 argument targets, 51 have
+statement bodies and one a begin body. No explicit same-name local
+access was found in parameter syntax. Five declare defaults. Across
+shape-compatible same-name calls and declared defaults, 44 have a
+mapped call value, 38 have only opaque expressions, eight no value,
+five partial literal evidence and one uniform literal set. Three of
+the six with literal evidence have only nil as a literal. Matching
+names do not prove dispatch or caller coverage. No checks or credit.
