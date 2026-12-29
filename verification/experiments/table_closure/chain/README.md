@@ -2207,3 +2207,31 @@ Reaching 132 first takes 123 units. At 393 units the maximum is 277
 with 203 to 205 checks. Saturation needs 247 decisions and 243 checks
 to reach all 317 followers. Neither baseline validation nor other
 premise categories are included in these costs.
+
+### Share dispatch review by callee
+
+Run chain/shared_cost.rb with the four pairs. Repeat with --separate
+before the pairs. Charge one review per app and lexical callee, keeping
+singleton and instance methods distinct. Passing one call's result to
+another may need both callees. Assume a successful review covers every
+relevant dispatch to that body. A lexical match alone cannot prove this.
+The control charges each equation-callee pair independently.
+
+Across 243 equations the 274 pairs use 231 distinct callees. Of these,
+195 occur once, 33 twice, two three times and one seven times. At full
+coverage sharing saves 43 units against separate pairs and 12 against
+the earlier one-check-per-equation model. Replay matched at every budget.
+
+| Units | Separate pairs | Per equation | Shared by callee |
+| ---: | ---: | ---: | ---: |
+| 2 | 17 | 17 | 17 |
+| 10 | 31 | 31 | 36 |
+| 42 | 63 | 63 | 69 |
+| 100 | 115 | 115 | 126 |
+| 393 | 275 | 277 | 292 |
+| First budget reaching 132 | 123 | 123 | 107 |
+| First budget reaching 317 | 521 | 490 | 478 |
+
+The first five rows count conditional followers. The last two count
+units. Reviews of previously derived baseline slots remain outside this
+budget, with no credit for reuse of their premises.

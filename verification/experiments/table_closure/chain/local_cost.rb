@@ -8,6 +8,10 @@ module Chain
       "check:#{id}"
     end
 
+    def self.gates(id, edges)
+      edges.any? { _1.requires.include?(:dispatch) } ? [gate(id)] : []
+    end
+
     def self.charged(graph, missing, original)
       # Conditional baseline contracts are held fixed and already paid.
       base = Replay.evaluate(graph, []).keys.to_set
@@ -16,12 +20,14 @@ module Chain
       checks = []
       graph.rows.each do |id, edges|
         next if base.include?(id) || edges.empty? || edges.any? { _1.stop || _1.message }
-        next unless edges.any? { _1.requires.include?(:dispatch) }
-        fee = gate(id)
-        raise "Conflicting gate" if graph.rows.key?(fee)
-        copy.add(fee, :check, stop: :pending)
-        copy.add(id, :condition, source: fee)
-        checks << fee
+        gates(id, edges).each do |fee|
+          raise "Conflicting gate" if graph.rows.key?(fee)
+          unless copy.rows.key?(fee)
+            copy.add(fee, :check, stop: :pending)
+            checks << fee
+          end
+          copy.add(id, :condition, source: fee)
+        end
       end
       [copy, missing, original + checks]
     end
@@ -31,7 +37,7 @@ module Chain
       @runs = runs
       @bases = runs.map { |graph,| Replay.evaluate(graph, []).keys.to_set }
       runs.each_with_index do |args, i|
-        graph, missing, ids = LocalCost.charged(*args)
+        graph, missing, ids = self.class.charged(*args)
         add(i, graph, missing, ids, writers: false, literals: true)
         @population -= ids.size - args.last.size
       end
@@ -46,8 +52,8 @@ module Chain
         base = @bases[i]
         cut = Graph.new
         graph.rows.each do |id, edges|
-          if !base.include?(id) && edges.any? { _1.requires.include?(:dispatch) } &&
-             !checks.include?(LocalCost.gate(id))
+          if !base.include?(id) && edges.none? { _1.stop || _1.message } &&
+             !(self.class.gates(id, edges) - checks).empty?
             cut.add(id, :blocked, stop: :pending)
           else
             cut.rows[id] = edges
