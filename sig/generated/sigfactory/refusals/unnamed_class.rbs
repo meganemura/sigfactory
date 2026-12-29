@@ -90,14 +90,17 @@ module Sigfactory
 
     @known: ^(String) -> bool
 
+    @controllers: Set[String]
+
     @text: String
 
     # known says whether a signature declares a class of the name.
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs known: ^(String) -> bool
-    # : (String, Array[Diagnostic], ^(String) -> bool) -> void
-    def initialize: (String, Array[Diagnostic], ^(String) -> bool) -> void
+    # @rbs controllers: Set[String]
+    # : (String, Array[Diagnostic], ^(String) -> bool, Set[String]) -> void
+    def initialize: (String, Array[Diagnostic], ^(String) -> bool, Set[String]) -> void
 
     # The text the checker is to read, or nil where nothing is left to ask.
     # : () -> String?

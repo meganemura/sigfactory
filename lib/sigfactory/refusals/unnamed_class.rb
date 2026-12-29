@@ -75,6 +75,7 @@ module Sigfactory
     def self.may?(text) = text.match?(/\b(?:Class|Struct|Module)\.new\b|\bData\.define\b|\bdef\s+[a-z_]\w*\s*\.|\bdefine_singleton_method\b|^\s*scope\b|\bhelper(?:\(\))?\s*(?:do\b|\{)/)
 
     # @rbs @text: String
+    # @rbs @controllers: Set[String]
     # @rbs @known: ^(String) -> bool
     # @rbs @refused: Array[Diagnostic]
     # @rbs @gone: Array[Diagnostic]
@@ -84,8 +85,10 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs known: ^(String) -> bool
-    #: (String, Array[Diagnostic], ^(String) -> bool) -> void
-    def initialize(text, refused, known)
+    # @rbs controllers: Set[String]
+    #: (String, Array[Diagnostic], ^(String) -> bool, Set[String]) -> void
+    def initialize(text, refused, known, controllers)
+      @controllers = controllers
       @text = text
       @known = known
       @refused = refused
@@ -223,6 +226,8 @@ module Sigfactory
         end
         if %i[scope helper].include?(call.name) && call.receiver.nil? && call.block.equal?(node)
           around = way.first(index).filter_map { Implements.path(_1.constant_path) if _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }.join("::")
+          return if call.name == :helper && !@controllers.include?(around)
+
           above = call.name == :scope ? known(around)&.+(RELATION) : known("#{VIEWS}#{around}") || known(VIEW)
           return Made.new(block: node, above:, open: false, mixed: true, instance: Implements.own_defs(node.body).map { _1.name.to_s }, own: [])
         end

@@ -2293,7 +2293,7 @@ module Sigfactory
       found = without_ranged_rand(project, found, paths)
       found = without_given_paths(project, found)
       found = without_literal_shapes(project, facts, found)
-      found = without_first_values(project, without_unnamed_class(project, found))
+      found = without_first_values(project, without_unnamed_class(project, facts, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       found = without_wrapped_lists(project, found)
@@ -2853,8 +2853,10 @@ module Sigfactory
       refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
       return checked if refused.empty?
 
+      namespaces = facts.namespaces.to_h { [_1.name, _1] }
+      mailers = facts.namespaces.select { Signatures.superclasses(_1, namespaces).include?(Signatures::MAILER_BASE) }.to_set { "::#{_1.name}" }
       extended = facts.namespaces.select { _1.kind == "class" }.flat_map { |one| one.extends.map { [_1, "::#{one.name}"] } }.reverse.to_h #: Hash[String, String]
-      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:)] }
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path), extended:, mailers:)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -2867,12 +2869,14 @@ module Sigfactory
     # with a method of its own, answers (UnnamedClass). The checker reads the
     # files again where such a class has one above it.
     # @rbs project: Project
+    # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_unnamed_class(project, checked)
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_unnamed_class(project, facts, checked)
+      controllers = facts.controllers.to_set { _1.name.delete_prefix("::") }
       rows = checked.map(&:first).select { [UnnamedClass::UNDECLARED, "Ruby::NoMethod"].include?(_1.id) }.group_by(&:path)
       known = ->(name) { project.signed?(name) } #: ^(String) -> bool
-      read = ruby_texts(project).slice(*rows.keys).filter_map { |path, text| [path, UnnamedClass.new(text, rows.fetch(path), known)] if UnnamedClass.may?(text) }.to_h
+      read = ruby_texts(project).slice(*rows.keys).filter_map { |path, text| [path, UnnamedClass.new(text, rows.fetch(path), known, controllers)] if UnnamedClass.may?(text) }.to_h
       return checked if read.empty?
 
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h

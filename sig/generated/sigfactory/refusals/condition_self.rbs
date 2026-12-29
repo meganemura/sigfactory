@@ -50,12 +50,14 @@ module Sigfactory
 
       attr_reader to(): Integer
 
-      def self.new: (Integer from, Integer to) -> instance
-                  | (from: Integer, to: Integer) -> instance
+      attr_reader default(): bool
 
-      def self.members: () -> [ :from, :to ]
+      def self.new: (Integer from, Integer to, bool default) -> instance
+                  | (from: Integer, to: Integer, default: bool) -> instance
 
-      def members: () -> [ :from, :to ]
+      def self.members: () -> [ :from, :to, :default ]
+
+      def members: () -> [ :from, :to, :default ]
     end
 
     @found: Array[[ Condition, String, Array[Diagnostic] ]]
@@ -72,8 +74,9 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, String]
-    # : (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
-    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
+    # @rbs mailers: Set[String]
+    # : (String, Array[Diagnostic], ?extended: Hash[String, String], ?mailers: Set[String]) -> void
+    def initialize: (String, Array[Diagnostic], ?extended: Hash[String, String], ?mailers: Set[String]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
@@ -110,7 +113,8 @@ module Sigfactory
 
     # @rbs node: Prism::Node
     # @rbs given: bool -- whether a lambda with a parameter counts
-    # : (Prism::Node, bool) -> Condition?
-    def condition_of: (Prism::Node, bool) -> Condition?
+    # @rbs default: bool
+    # : (Prism::Node, bool, ?bool) -> Condition?
+    def condition_of: (Prism::Node, bool, ?bool) -> Condition?
   end
 end

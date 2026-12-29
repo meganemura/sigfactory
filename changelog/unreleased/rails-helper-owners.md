@@ -1,0 +1,1 @@
+- Checking a block passed to `helper` outside a controller or mailer, or a lambda passed to `default` outside a mailer, keeps warnings about calls that only the Rails receiver would answer.

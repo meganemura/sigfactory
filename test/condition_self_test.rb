@@ -6,14 +6,14 @@ require "test_helper"
 # and the check of a booted shop.
 class ConditionSelfTest < Minitest::Test
   # Each refused call is written as «name».
-  def condition(text)
+  def condition(text, mailers: Set.new)
     plain = text.delete("«»")
     rows = text.to_enum(:scan, /«(\w+)»/).map do
       before = Regexp.last_match.pre_match.delete("«»")
       Sigfactory::Diagnostic.new(path: "a.rb", line: before.count("\n") + 1, column: before.lines.last.to_s.delete_suffix("\n").size, severity: "error", id: "Ruby::NoMethod",
                                  message: "Type `singleton(::Pages)` does not have method `#{Regexp.last_match(1)}`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
     end
-    [Sigfactory::ConditionSelf.new(plain, rows), rows]
+    [Sigfactory::ConditionSelf.new(plain, rows, mailers:), rows]
   end
 
   def test_the_condition_runs_on_a_controller
@@ -46,8 +46,9 @@ class ConditionSelfTest < Minitest::Test
   end
 
   def test_a_mailer_runs_the_lambdas_of_its_defaults
-    assert_equal "default from: -> {::Pages.new.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n").first.written
-    assert_equal "default from: ->(mail) {::Pages.new.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n").first.written
+    assert_nil condition("default from: -> { «sender» }\n").first.written
+    assert_equal "default from: -> {::Pages.new.instance_exec{ sender }}, to: \"a@b.c\"\n", condition("default from: -> { «sender» }, to: \"a@b.c\"\n", mailers: Set["::Pages"]).first.written
+    assert_equal "default from: ->(mail) {::Pages.new.instance_exec{ sender }}\n", condition("default from: ->(mail) { «sender» }\n", mailers: Set["::Pages"]).first.written
   end
 
   # The value of another key, a lambda with a parameter, a call outside the
@@ -102,7 +103,13 @@ class ConditionSelfTest < Minitest::Test
           def sender = "from@example.com"
         end
       RUBY
+      fixture = Module.new
+      path = File.join(__dir__, "probes/callback-self/macro_owners_shop_cases.rb")
+      fixture.module_eval(File.read(path), path)
+      fixture.const_get(:SHOP).fetch("write").each { |file, text| File.write(File.join(dir, file), text) }
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[5], out.lines.filter_map { _1[/cards_controller\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[4], out.lines.filter_map { _1[/leaflet\.rb:(\d+):/, 1] }, out + err
       assert_equal %w[3], out.lines.filter_map { _1[/notes_mailer\.rb:(\d+):/, 1] }, out + err
       assert_equal %w[7 9 11 13], out.lines.filter_map { _1[/pages_controller\.rb:(\d+):/, 1] }, out + err
     end

@@ -50,7 +50,8 @@ module Sigfactory
     # A lambda: where its body starts and ends.
     Condition = Data.define(
       :from, #: Integer
-      :to #: Integer
+      :to, #: Integer
+      :default #: bool
     )
 
     # @rbs @text: String
@@ -71,8 +72,9 @@ module Sigfactory
     # @rbs text: String
     # @rbs refused: Array[Diagnostic]
     # @rbs extended: Hash[String, String]
-    #: (String, Array[Diagnostic], ?extended: Hash[String, String]) -> void
-    def initialize(text, refused, extended: {})
+    # @rbs mailers: Set[String]
+    #: (String, Array[Diagnostic], ?extended: Hash[String, String], ?mailers: Set[String]) -> void
+    def initialize(text, refused, extended: {}, mailers: Set.new)
       @text = text
       starts = [0] #: Array[Integer]
       text.each_line { starts << (starts.fetch(-1) + _1.bytesize) }
@@ -88,7 +90,7 @@ module Sigfactory
       @found = conditions.filter_map do |condition|
         rows = within.call(condition)
         owners = rows.filter_map { REFUSED.match(_1.message)&.[](1) }.uniq
-        [condition, owners.fetch(0), rows] if owners.one?
+        [condition, owners.fetch(0), rows] if owners.one? && (!condition.default || mailers.include?(owners.fetch(0)))
       end
       return if extended.empty?
 
@@ -143,7 +145,7 @@ module Sigfactory
         if body.is_a?(Prism::BlockNode) && node.receiver.nil?
           holder = "#{nesting}::ClassMethods" if node.name == :class_methods
           # A block in this one runs on the same object.
-          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset), holder) if node.name == :define_method && holder
+          return yield(Condition.new(from: (body.parameters || body.opening_loc).then { _1.is_a?(Prism::Location) ? _1.end_offset : _1.location.end_offset }, to: body.closing_loc.start_offset, default: false), holder) if node.name == :define_method && holder
         end
       end
       node.compact_child_nodes.each { defining(_1, nesting, holder, &block) }
@@ -174,7 +176,7 @@ module Sigfactory
             next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
 
             handler = name == DEFAULTS || handlers&.include?(key.unescaped) || false
-            condition = condition_of(pair.value, handler) if handler || CONDITIONS.include?(key.unescaped)
+            condition = condition_of(pair.value, handler, name == DEFAULTS) if handler || CONDITIONS.include?(key.unescaped)
             found << condition if condition
           end
         end
@@ -184,13 +186,14 @@ module Sigfactory
 
     # @rbs node: Prism::Node
     # @rbs given: bool -- whether a lambda with a parameter counts
-    #: (Prism::Node, bool) -> Condition?
-    def condition_of(node, given)
+    # @rbs default: bool
+    #: (Prism::Node, bool, ?bool) -> Condition?
+    def condition_of(node, given, default = false)
       held = node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[proc lambda].include?(node.name) ? node.block : node
       return unless (held.is_a?(Prism::LambdaNode) || held.is_a?(Prism::BlockNode)) && held.body
       return unless held.parameters.nil? || (given && held.is_a?(Prism::LambdaNode))
 
-      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset)
+      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset, default:)
     end
   end
 end
