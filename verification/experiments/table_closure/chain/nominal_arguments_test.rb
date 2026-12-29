@@ -4,6 +4,17 @@ require "minitest/autorun"
 require_relative "nominal_arguments"
 
 class NominalArgumentsTest < Minitest::Test
+  def test_block_and_short_circuit
+    id = "p:::Shop#take(x)"
+    assert_equal Set["::Integer"],infer("s = self; s.take(value) { false }").facts[id]
+    assert_equal Set["::Integer"],infer("s = self; s.take(value, &callback)").facts[id]
+    assert_equal Set["::Integer"],infer("s = ok ? self : nil; s&.take(value)").facts[id]
+    assert_equal Set["::Integer"],infer("s = self; nil&.take(external); s.take(1)").facts[id]
+    assert_nil infer("nil&.take(1)").facts[id]
+    assert_nil infer("s = ok ? self : false; s&.take(1)").facts[id]
+    assert_nil infer("s = self; s.take(*values) { 1 }").facts[id]
+  end
+
   def test_sibling_scope
     id = "p:::Shop#take(x)"
     assert_equal Set["::Integer"],infer("s = self; items.each { |x| log(x) }; s.take(value)").facts[id]

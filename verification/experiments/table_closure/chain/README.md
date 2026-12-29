@@ -8408,3 +8408,11 @@ closures remain in the same-name coverage check with unknown context.
 Unsupported contexts fell from 49 to 34. The 15 newly examined formals
 stopped at receiver evaluation (8), argument shape (6), or lookup (1).
 The 393-decision totals did not change.
+
+### Blocks and safe sends at argument sites (487)
+
+Match ordinary arguments independently of the block channel. Exclude
+nil receivers only on safe calls, and require at least one dispatch
+before publishing any type. A false receiver still needs lookup. Among
+235 unresolved unpaid formals, shape barriers dropped from 22 to 20;
+the other two now need receiver types. The paired scores did not move.

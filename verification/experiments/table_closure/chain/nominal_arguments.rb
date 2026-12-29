@@ -64,7 +64,9 @@ module Chain
               @barriers[id] = :context
               @key,@written,@locals = @contexts.fetch(call) { throw :unknown }
               @barriers[id] = :shape
-              bindings = Binding.match(params,call)
+              # A block occupies no positional slot. Keep splat and keyword checks.
+              throw :unknown if call.attribute_write? || p == params.block
+              bindings = Binding.match(params.copy(block: nil),call.copy(block: nil,flags: 0))
               throw :unknown unless Hash === bindings
               @barriers[id] = :receiver
               recv = call.receiver
@@ -76,6 +78,10 @@ module Chain
                       else
                         evaluate(recv)
                       end
+              if call.safe_navigation?
+                types = types - ["nil","::NilClass"]
+                next out if types.empty? # No dispatch or argument evaluation.
+              end
               @barriers[id] = :lookup
               throw :unknown unless types.all? { |t| target?(t,call,key,ds.first) }
               @barriers[id] = :argument
